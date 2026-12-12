@@ -93,6 +93,11 @@ Follow "How the unblock session works with the owner" in `tools/queue/README.md`
    - default overturned: post the note, `label <n> --remove confirm-default`, and open a
      follow-up issue the owner queues; fix it in this session only when the owner says so
    - ticket wrong: edit the issue body with the owner, then requeue
+   Any ticket written here (a follow-up, a split, an idea made ready) follows the
+   `to-tickets` skill's guidelines (`.claude/skills/to-tickets/SKILL.md`, sections 3 to 5):
+   tracer-bullet slices that fit one fresh session, its body template with **Blocked by** first,
+   no file paths or code, and its quiz (granularity, blocking edges, seams, card assumptions)
+   put to the owner before anything is created.
 4. A new owner ruling also gets a row in `docs/rulings.md`; a design decision goes where
    the project keeps them (glossary, ADR, spec), committed.
 
