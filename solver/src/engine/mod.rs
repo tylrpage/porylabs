@@ -1056,8 +1056,13 @@ pub enum Put {
     Benched,
     /// The Stadium in play.
     Stadium,
-    /// A Benched Pokémon of the owner's (`card` its bottom card) switched with their Active.
+    /// A Benched Pokémon of the owner's (`card` its bottom card) switched with their Active,
+    /// or moved up to the Active Spot when it is empty (the promotion).
     Active,
+    /// Taken out of play (a Pokémon by its bottom card, with its whole stack and attached
+    /// cards; a card attached to a Pokémon; the Stadium) into its owner's hand or discard pile
+    /// (`Zone::Hand`, `Zone::Discard`); into the deck it leaves every zone the copy tracks.
+    Out(crate::game::action::Zone),
 }
 
 #[derive(Debug)]
@@ -1361,7 +1366,8 @@ impl<'c> Session<'c> {
     }
 
     /// A copy of the position with `card` taken from its owner's hand, discard pile or the
-    /// Pokémon it is attached to and put at `to`, nothing else done (no trigger, no rule
+    /// Pokémon it is attached to and put at `to` (or with `Put::Out`, taken out of play),
+    /// nothing else done (no trigger, no rule
     /// checked): what a card not in play yet does to a cost is asked of the engine on it
     /// (ADR 0010, "The engine is asked"). The copy is for queries only.
     pub fn with_card_put(&self, card: Id, to: Put) -> Session<'c> {
@@ -1369,6 +1375,29 @@ impl<'c> Session<'c> {
         let Some(owner) = copy.state.cards.get(&card).map(|c| c.owner) else {
             return copy;
         };
+        if let Put::Out(zone) = to {
+            let mut gone = vec![card];
+            if copy.state.stadium.contains(&card) {
+                copy.state.stadium.clear();
+            }
+            let me = &mut copy.state.players[owner as usize];
+            for pk in me.active.iter_mut().chain(me.bench.iter_mut()) {
+                pk.attached.retain(|&id| id != card);
+            }
+            if me.active.as_ref().is_some_and(|pk| pk.stack[0] == card) {
+                let pk = me.active.take().expect("checked");
+                gone = pk.stack.into_iter().chain(pk.attached).collect();
+            } else if let Some(i) = me.bench.iter().position(|pk| pk.stack[0] == card) {
+                let pk = me.bench.remove(i);
+                gone = pk.stack.into_iter().chain(pk.attached).collect();
+            }
+            match zone {
+                crate::game::action::Zone::Hand => me.hand.extend(gone),
+                crate::game::action::Zone::Discard => me.discard.extend(gone),
+                _ => {}
+            }
+            return copy;
+        }
         let me = &mut copy.state.players[owner as usize];
         me.hand.retain(|&id| id != card);
         me.discard.retain(|&id| id != card);
@@ -1404,13 +1433,17 @@ impl<'c> Session<'c> {
             }),
             Put::Stadium => copy.state.stadium = vec![card],
             Put::Active => {
-                if let Some(i) = me.bench.iter().position(|pk| pk.stack[0] == card)
-                    && let Some(active) = me.active.take()
-                {
-                    let benched = std::mem::replace(&mut me.bench[i], active);
-                    me.active = Some(benched);
+                if let Some(i) = me.bench.iter().position(|pk| pk.stack[0] == card) {
+                    match me.active.take() {
+                        Some(active) => {
+                            let benched = std::mem::replace(&mut me.bench[i], active);
+                            me.active = Some(benched);
+                        }
+                        None => me.active = Some(me.bench.remove(i)),
+                    }
                 }
             }
+            Put::Out(_) => unreachable!("taken out above"),
         }
         copy
     }

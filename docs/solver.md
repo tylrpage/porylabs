@@ -2968,15 +2968,24 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      Tool, a Stadium, benching, evolving; and by **any move of a Benched Pokémon to the Active
      Spot** (M6c 15), since the piece reads whatever Pokémon is Active: a switch of any
      source (Switch, Surfing Beach's use, Subjugating Chains) and the promotion when the
-     Active leaves play (the retreat needs the piece itself, so it is never one). Such a way,
-     once the card is where its move takes it from, is **judged by the
-     engine on a copy of the position** (`Session::with_card_put`: the card put there, or the
-     Benched Pokémon switched with the Active, nothing else done) by the same code as a card
-     in play: it is alive only when, for some card
+     Active leaves play (the retreat needs the piece itself, so it is never one); and by **any
+     move that takes a card out of play** (M6c 26: a Pokémon, a card attached to one or the
+     Stadium, to the hand, the discard pile or the deck: Tool Scrapper's discard of the
+     player's own Tools, Run Away Draw). Such a way, once the card is where its move takes it
+     from, is **judged by the engine on a copy of the position** with the way's moves made
+     (`Session::with_card_put`: the card put there, the Benched Pokémon switched with the
+     Active, or with `Put::Out` the card taken out of play, a Pokémon with its whole stack and
+     attached cards; nothing else done) by the same code as a card in play. One check for the
+     whole effect: a Benched Pokémon moved up goes with the entry's move out of the Active
+     Spot, since the Spot holds one Pokémon (benched: a switch; out of play: the Active taken
+     out, Run Away Draw's promotion), and a copy whose Active Spot is left empty is tried with
+     each Benched Pokémon promoted (rulebook). A way is alive only when, for some card
      passing its need and some place it can go (each Pokémon at the move's place; for
      evolving, one its "Evolves from" names; for a switch, the Benched Pokémon passing its
-     need, each brought up), the engine finds the Active fewer Energy short
-     of its Retreat Cost (`Session::retreat_short`), else dead ("no nearer"). So Air Balloon
+     need, each brought up; for a card taken out, that card), the engine finds the Active
+     fewer Energy short of its Retreat Cost (`Session::retreat_short`), else dead ("no
+     nearer"). Only a card in play can be taken out of play: a print elsewhere is never nearer
+     by leaving it. Nothing about what the removed card did is read from its card file. So Air Balloon
      onto the Active, a Stadium that lowers the cost and Latias ex benched for a Basic Active
      are ways with nothing written for them, Air Balloon onto a Benched Pokémon or Latias ex
      for an evolved Active are dead, and a Tool that raises the cost only makes the need
@@ -2990,7 +2999,9 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      the Pokémon the piece reads (attached to it, evolving it, a switch), reaches a Pokémon
      holding a card with such a word (attached to it, evolving it), replaces one (a Stadium
      over a Stadium in play with such a word), or a word in play (either player's) has a
-     condition on the board (`when`), which any put may make hold. Any other put leaves every
+     condition on the board (`when`), which any put may make hold; a card taken out of play,
+     when it is or leaves such a Pokémon (it, or the Pokémon it is attached to), its own file
+     has such a word, or such a word in play has a condition. Any other put leaves every
      card the piece reads as it was, so it is never tried: Makuhita or Riolu benched beside
      Latias ex in the hand, or Makuhita in the deck under Precious Trolley. The map reads only
      that a word touches the piece, never its direction or its filter; the engine still
@@ -3002,10 +3013,15 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      unseen cards (the deck as they know it, their unknown prizes too) as a new card of that
      print (`Session::with_print_put`). Which card actually arrives stays the search's
      `Prizes` chance or the draw, so this is never clairvoyant. While the way's need of the
-     card doesn't hold, it is judged over the zones that need could still come to hold from
-     (where the need is, the hand, the discard pile, the deck): alive (unmet) when some
-     print there brings the piece nearer, else dead ("no nearer") by any route; once the
-     need holds, over the cards where it is. Where the card is decides only whether the
+     card doesn't hold, **every print among the player's cards is tried, wherever it is**
+     (M6c 26, overturning the zone list of M6c 17: the hand, the discard pile, the deck as
+     they know it, their Pokémon in play and the cards attached to them, their Stadium in
+     play, their prizes and Lost Zone; a card in play by its print, as a new card): alive
+     (unmet) when some print brings the piece nearer, else dead ("no nearer") by any route.
+     No zone is named: the check asks only what the print would do if the way's move were
+     made, and whether a card can be brought there is the map's, by the ways it grows to the
+     way's needs (a card in the discard pile with no recovery is tried, helps, and still
+     gives no line). Once the need holds, it is judged over the cards where it is. Where the card is decides only whether the
      way's needs can be met, which the map grows as ways. So Latias ex benched for a Basic
      Active is the same way searched to the hand and benched (Ultra Ball), benched straight
      from the deck (Precious Trolley), drawn and benched (Gwynn): the print found is wanted
@@ -3068,18 +3084,14 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      the map's code that would make a way dead, skip a piece or give nothing is either a
      fact (commented where the code decides it) or **not judged yet**: neither alive nor
      dead, never played, shown in the dump with the piece, the way and the case ("Run Away
-     Draw → p2: a card taken out of play, for the Retreat Cost paid"), and listed in
-     `MapAnswer::not_judged`. The cases not judged yet: for a piece judged by the engine, a
-     way that takes a card out of play (a Pokémon,
-     a card attached to one, or the Stadium, to the hand, the discard pile or the deck), which
-     the copy check can't do, unless the same entry also puts a card into play or switches
-     (one play, judged by that move: Run Away Draw from the Active and its promotion); a way
+     Draw → p2: an Ability that fires on its own, for the Retreat Cost paid"), and listed in
+     `MapAnswer::not_judged`. The cases not judged yet: a way
      by an Ability that fires on its own; a piece of a kind no way is grown to yet, not
      holding (`Piece::not_grown`: the Stadium in play used, by another Stadium
      played; a Bench spot free, by a Benched Pokémon leaving play or a bigger Bench); and in
      the catalogue, an effect that moves the player's cards in a way `Effect::moves` doesn't
      list yet (`Effect::unread`, sorted kind by kind: the hand shuffled into the deck or put
-     on its bottom, a Stage 2 skipping the Stage 1, a devolve, Tools discarded from play, a
+     on its bottom, a Stage 2 skipping the Stage 1, a devolve, a
      discard from anywhere but the hand, an attachment other than the discard pile to the
      Bench, a search from or to a place the map has no piece for, a Retreat Cost changed for
      the turn, an effect not classified); and a **choice the way doesn't settle** (M6c 22,

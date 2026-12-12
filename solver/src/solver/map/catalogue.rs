@@ -54,7 +54,7 @@ pub(crate) enum Source {
 /// One thing an effect moves: the player's own cards passing `cards`, from one place to
 /// another; with `onto`, each goes on top of a Pokémon at `to` that it evolves from (the card's
 /// own "Evolves from", in the card data). `drawn`: whichever cards come off the deck (a draw),
-/// not chosen.
+/// not chosen. `this`: the card moved is the Pokémon whose Ability it is, of that print.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Moved {
     pub(crate) cards: Filter,
@@ -62,6 +62,7 @@ pub(crate) struct Moved {
     pub(crate) to: Spot,
     pub(crate) onto: bool,
     pub(crate) drawn: bool,
+    pub(crate) this: Option<Print>,
 }
 
 impl Moved {
@@ -81,6 +82,7 @@ impl Moved {
             to,
             onto: false,
             drawn: false,
+            this: None,
         }
     }
 }
@@ -346,7 +348,10 @@ fn walk(effect: &Effect, source: &Source, needs: &[Piece], modes: &mut Vec<u32>,
             cards: Group::print(print),
             at,
         };
-        let mut moves = vec![Moved::new(m.cards, m.from, m.to)];
+        let mut moves = vec![Moved {
+            this: Some(print.clone()),
+            ..Moved::new(m.cards, m.from, m.to)
+        }];
         let out_of_play = !matches!(m.to, Spot::Active | Spot::Bench);
         if m.from == Spot::Active && out_of_play {
             moves.push(Moved::new(&ANY, Spot::Bench, Spot::Active));

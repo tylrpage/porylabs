@@ -5,66 +5,67 @@ PIECES
   p2  the Retreat Cost paid: doesn't hold, has a way
   p3  Riolu on the Bench: holds
   p4  a Pokémon passing [Pokemon] on the Bench: holds
-  p5  the Energy attachment not used this turn: holds
-  p6  a card passing [Energy] in the hand: holds
-  p7  a Bench spot free: holds
-  p8  a card passing [Pokemon, Stage(Basic)] in the hand: doesn't hold, no way
-  p9  a card passing [Pokemon, Evolution] in the hand: holds
-  p10  Makuhita in the Active Spot: holds
-  p11  Makuhita on the Bench: holds
-  p12  Switch in the hand: holds
-  p13  Makuhita passing [Pokemon, Stage(Basic)] in the hand: doesn't hold, no way
-  p14  a card passing [Tool] in the hand: doesn't hold, no way
-  p15  the Stadium play not used this turn: holds
-  p16  a card passing [Stadium] in the hand: doesn't hold, no way
-  p17  a Pokémon passing [Pokemon] in the Active Spot: holds
-  p18  a card passing [Pokemon] passing [Pokemon, Stage(Basic)] in the hand: doesn't hold, no way
-  p19  a card passing [Pokemon] passing [Pokemon, Evolution] in the hand: holds
-  p20  Riolu passing [Pokemon, Stage(Basic)] in the hand: doesn't hold, no way
+  p5  a card attached to the Active: doesn't hold, no way
+  p6  the Energy attachment not used this turn: holds
+  p7  a card passing [Energy] in the hand: holds
+  p8  a Bench spot free: holds
+  p9  a card passing [Pokemon, Stage(Basic)] in the hand: doesn't hold, no way
+  p10  a card passing [Pokemon, Evolution] in the hand: holds
+  p11  Makuhita in the Active Spot: holds
+  p12  Makuhita on the Bench: holds
+  p13  Switch in the hand: holds
+  p14  Makuhita passing [Pokemon, Stage(Basic)] in the hand: doesn't hold, no way
+  p15  a card passing [Tool] in the hand: doesn't hold, no way
+  p16  the Stadium play not used this turn: holds
+  p17  a card passing [Stadium] in the hand: doesn't hold, no way
+  p18  a Pokémon passing [Pokemon] in the Active Spot: holds
+  p19  a card passing [Pokemon] passing [Pokemon, Stage(Basic)] in the hand: doesn't hold, no way
+  p20  a card passing [Pokemon] passing [Pokemon, Evolution] in the hand: holds
+  p21  Riolu passing [Pokemon, Stage(Basic)] in the hand: doesn't hold, no way
 WAYS
   w0  retreat → p0 [puts a card into the Active Spot]  needs p1, p2, p3  moves Bench → Active Spot; Active Spot → Bench; attached to the Active → discard pile: unmet
-  w1  attach an Energy → p2 [puts a card onto the Active]  needs p5, p6  moves passing [Energy] hand → attached to the Active; passing [Energy] hand → attached to a Benched Pokémon: alive
-  w2  attach an Energy → p2 [puts a card onto a Benched Pokémon]  needs p5, p6  moves passing [Energy] hand → attached to the Active; passing [Energy] hand → attached to a Benched Pokémon: dead (on a copy with the card put into play, p2 is no nearer)
-  w3  bench → p2 [puts a card onto the Bench]  needs p7, p8  moves passing [Pokemon, Stage(Basic)] hand → Bench: dead (p8 has no way)
-  w4  evolve → p2 [puts a card into the Active Spot]  needs p9, p10  moves passing [Pokemon, Evolution] hand → Active Spot onto what it evolves from; passing [Pokemon, Evolution] hand → Bench onto what it evolves from: dead (on a copy with the card put into play, p2 is no nearer)
-  w5  Switch → p10 [puts a card into the Active Spot]  needs p12, p11  moves Bench → Active Spot; Active Spot → Bench: alive
-  w6  bench → p11 [puts a card onto the Bench]  needs p7, p13  moves passing [Pokemon, Stage(Basic)] hand → Bench: dead (p13 has no way)
-  w7  evolve → p2 [puts a card onto the Bench]  needs p9, p11  moves passing [Pokemon, Evolution] hand → Active Spot onto what it evolves from; passing [Pokemon, Evolution] hand → Bench onto what it evolves from: dead (on a copy with the card put into play, p2 is no nearer)
-  w8  Switch → p11 [puts a card onto the Bench]  needs p12, p10  moves Bench → Active Spot; Active Spot → Bench: alive
-  w9  attach a Tool → p2 [puts a card onto the Active]  needs p14  moves passing [Tool] hand → attached to the Active; passing [Tool] hand → attached to a Benched Pokémon: dead (p14 has no way)
-  w10  attach a Tool → p2 [puts a card onto a Benched Pokémon]  needs p14  moves passing [Tool] hand → attached to the Active; passing [Tool] hand → attached to a Benched Pokémon: dead (p14 has no way)
-  w11  play a Stadium → p2 [puts a card into play as the Stadium]  needs p15, p16  moves passing [Stadium] hand → Stadium in play: dead (p16 has no way)
-  w12  Switch → p2 [puts a card into the Active Spot]  needs p12, p4  moves Bench → Active Spot; Active Spot → Bench: dead (on a copy with the card put into play, p2 is no nearer)
-  w13  bench → p4 [puts a card onto the Bench]  needs p7, p18  moves passing [Pokemon, Stage(Basic)] hand → Bench: dead (p18 has no way)
-  w14  evolve → p4 [puts a card onto the Bench]  needs p19, p11  moves passing [Pokemon, Evolution] hand → Active Spot onto what it evolves from; passing [Pokemon, Evolution] hand → Bench onto what it evolves from: alive
-  w15  Switch → p4 [puts a card onto the Bench]  needs p12, p17  moves Bench → Active Spot; Active Spot → Bench: alive
-  w16  evolve → p17 [puts a card into the Active Spot]  needs p19, p10  moves passing [Pokemon, Evolution] hand → Active Spot onto what it evolves from; passing [Pokemon, Evolution] hand → Bench onto what it evolves from: alive
-  w17  bench → p3 [puts a card onto the Bench]  needs p7, p20  moves passing [Pokemon, Stage(Basic)] hand → Bench: dead (p20 has no way)
-  w18  Switch → p0 [puts a card into the Active Spot]  needs p12, p3  moves Bench → Active Spot; Active Spot → Bench: alive
+  w1  attach an Energy → p2 [puts a card onto the Active]  needs p6, p7  moves passing [Energy] hand → attached to the Active; passing [Energy] hand → attached to a Benched Pokémon: alive
+  w2  attach an Energy → p2 [puts a card onto a Benched Pokémon]  needs p6, p7  moves passing [Energy] hand → attached to the Active; passing [Energy] hand → attached to a Benched Pokémon: dead (on a copy with the way's moves made, p2 is no nearer)
+  w3  bench → p2 [puts a card onto the Bench]  needs p8, p9  moves passing [Pokemon, Stage(Basic)] hand → Bench: dead (p9 has no way)
+  w4  evolve → p2 [puts a card into the Active Spot]  needs p10, p11  moves passing [Pokemon, Evolution] hand → Active Spot onto what it evolves from; passing [Pokemon, Evolution] hand → Bench onto what it evolves from: dead (on a copy with the way's moves made, p2 is no nearer)
+  w5  Switch → p11 [puts a card into the Active Spot]  needs p13, p12  moves Bench → Active Spot; Active Spot → Bench: alive
+  w6  bench → p12 [puts a card onto the Bench]  needs p8, p14  moves passing [Pokemon, Stage(Basic)] hand → Bench: dead (p14 has no way)
+  w7  evolve → p2 [puts a card onto the Bench]  needs p10, p12  moves passing [Pokemon, Evolution] hand → Active Spot onto what it evolves from; passing [Pokemon, Evolution] hand → Bench onto what it evolves from: dead (on a copy with the way's moves made, p2 is no nearer)
+  w8  Switch → p12 [puts a card onto the Bench]  needs p13, p11  moves Bench → Active Spot; Active Spot → Bench: alive
+  w9  attach a Tool → p2 [puts a card onto the Active]  needs p15  moves passing [Tool] hand → attached to the Active; passing [Tool] hand → attached to a Benched Pokémon: dead (p15 has no way)
+  w10  attach a Tool → p2 [puts a card onto a Benched Pokémon]  needs p15  moves passing [Tool] hand → attached to the Active; passing [Tool] hand → attached to a Benched Pokémon: dead (p15 has no way)
+  w11  play a Stadium → p2 [puts a card into play as the Stadium]  needs p16, p17  moves passing [Stadium] hand → Stadium in play: dead (p17 has no way)
+  w12  Switch → p2 [puts a card into the Active Spot]  needs p13, p4  moves Bench → Active Spot; Active Spot → Bench: dead (on a copy with the way's moves made, p2 is no nearer)
+  w13  bench → p4 [puts a card onto the Bench]  needs p8, p19  moves passing [Pokemon, Stage(Basic)] hand → Bench: dead (p19 has no way)
+  w14  evolve → p4 [puts a card onto the Bench]  needs p20, p12  moves passing [Pokemon, Evolution] hand → Active Spot onto what it evolves from; passing [Pokemon, Evolution] hand → Bench onto what it evolves from: alive
+  w15  Switch → p4 [puts a card onto the Bench]  needs p13, p18  moves Bench → Active Spot; Active Spot → Bench: alive
+  w16  evolve → p18 [puts a card into the Active Spot]  needs p20, p11  moves passing [Pokemon, Evolution] hand → Active Spot onto what it evolves from; passing [Pokemon, Evolution] hand → Bench onto what it evolves from: alive
+  w17  bench → p3 [puts a card onto the Bench]  needs p8, p21  moves passing [Pokemon, Stage(Basic)] hand → Bench: dead (p21 has no way)
+  w18  Switch → p0 [puts a card into the Active Spot]  needs p13, p3  moves Bench → Active Spot; Active Spot → Bench: alive
 LOOKUP
-  Basic Fighting Energy (MEE-14): meets [p6], is []
-  Switch (MEG-130): meets [p12], is [w5, w8, w12, w15, w18]
-  Makuhita (MEG-72): meets [p4, p8, p10, p11, p13, p17, p18], is []
-  Hariyama (MEG-73): meets [p4, p9, p17, p19], is []
-  Riolu (MEG-76): meets [p0, p3, p4, p8, p17, p18, p20], is []
+  Basic Fighting Energy (MEE-14): meets [p5, p7], is []
+  Switch (MEG-130): meets [p5, p13], is [w5, w8, w12, w15, w18]
+  Makuhita (MEG-72): meets [p4, p5, p9, p11, p12, p14, p18, p19], is []
+  Hariyama (MEG-73): meets [p4, p5, p10, p18, p20], is []
+  Riolu (MEG-76): meets [p0, p3, p4, p5, p9, p18, p19, p21], is []
 LINES
   by w1: attach an Energy: short, its piece's other ways follow
-  by w2: no play: dropped: no line makes p5
-  by w3: no play: dropped: on a copy with a card of any zone put into play, p2 is no nearer
-  by w4: no play: dropped: on a copy with the card put into play, p2 is no nearer
-  by w7: no play: dropped: on a copy with the card put into play, p2 is no nearer
-  by w9: no play: dropped: on a copy with a card of any zone put into play, p2 is no nearer
-  by w10: no play: dropped: on a copy with a card of any zone put into play, p2 is no nearer
-  by w11: no play: dropped: on a copy with a card of any zone put into play, p2 is no nearer
-  by w12: no play: dropped: on a copy with the card put into play, p2 is no nearer
-  by w2: no play: dropped: on a copy with the card put into play, p2 is no nearer
-  by w3: no play: dropped: on a copy with a card of any zone put into play, p2 is no nearer
-  by w4: no play: dropped: on a copy with the card put into play, p2 is no nearer
-  by w7: no play: dropped: on a copy with the card put into play, p2 is no nearer
-  by w9: no play: dropped: on a copy with a card of any zone put into play, p2 is no nearer
-  by w10: no play: dropped: on a copy with a card of any zone put into play, p2 is no nearer
-  by w11: no play: dropped: on a copy with a card of any zone put into play, p2 is no nearer
-  by w12: no play: dropped: on a copy with the card put into play, p2 is no nearer
+  by w2: no play: dropped: no line makes p6
+  by w3: no play: dropped: on a copy with any print of the player's moved by the way, p2 is no nearer
+  by w4: no play: dropped: on a copy with the way's moves made, p2 is no nearer
+  by w7: no play: dropped: on a copy with the way's moves made, p2 is no nearer
+  by w9: no play: dropped: on a copy with any print of the player's moved by the way, p2 is no nearer
+  by w10: no play: dropped: on a copy with any print of the player's moved by the way, p2 is no nearer
+  by w11: no play: dropped: on a copy with any print of the player's moved by the way, p2 is no nearer
+  by w12: no play: dropped: on a copy with the way's moves made, p2 is no nearer
+  by w2: no play: dropped: on a copy with the way's moves made, p2 is no nearer
+  by w3: no play: dropped: on a copy with any print of the player's moved by the way, p2 is no nearer
+  by w4: no play: dropped: on a copy with the way's moves made, p2 is no nearer
+  by w7: no play: dropped: on a copy with the way's moves made, p2 is no nearer
+  by w9: no play: dropped: on a copy with any print of the player's moved by the way, p2 is no nearer
+  by w10: no play: dropped: on a copy with any print of the player's moved by the way, p2 is no nearer
+  by w11: no play: dropped: on a copy with any print of the player's moved by the way, p2 is no nearer
+  by w12: no play: dropped: on a copy with the way's moves made, p2 is no nearer
   by w0: no play: dropped: no line makes p2
   by w18: Switch: makes it
 ANSWER  100%: Switch

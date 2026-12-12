@@ -185,7 +185,7 @@ fn latias_ex_does_nothing_for_an_evolved_active() {
     assert!(
         answer
             .dump
-            .contains("on a copy with the card put into play, p2 is no nearer"),
+            .contains("on a copy with the way's moves made, p2 is no nearer"),
         "{}",
         answer.dump
     );

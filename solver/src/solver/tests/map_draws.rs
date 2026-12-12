@@ -248,14 +248,24 @@ fn dudunsparce_drawn_evolved_and_its_run_away_draw_used() {
         &[GWYNN, HARIYAMA, BLANK_ITEM, BLANK_ITEM],
     );
     let unseen: u32 = crate::solver::map::unseen_count(&s, 0);
-    let answer = checked_with(
-        &s,
-        &riolu_active(),
-        &["a card taken out of play, for the Retreat Cost paid"],
-    );
+    let answer = checked(&s, &riolu_active());
     assert_odds(&answer, at_least_one(unseen, 1, 3));
     assert_eq!(ways(&answer), ["Gwynn", "evolve", "Dudunsparce's Run Away Draw"]);
     assert!(active_is(&played(&s, &answer), &[RIOLU]));
+    // Run Away Draw by a Benched Dudunsparce takes it out of play, which changes nothing about
+    // the Active's Retreat Cost: on a copy with it taken out the engine finds the piece no
+    // nearer, and no case is named (#181).
+    assert!(
+        answer
+            .dump
+            .lines()
+            .any(|l| l.contains("Dudunsparce's Run Away Draw → p2 ")
+                && l.contains(
+                    "moves Bench → deck: dead (on a copy with the way's moves made, p2 is no nearer)"
+                )),
+        "{}",
+        answer.dump
+    );
 }
 
 fn riolu_or_pawniard_active() -> Goal {

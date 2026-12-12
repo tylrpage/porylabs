@@ -64,8 +64,8 @@ pub struct MapAnswer {
     /// Spot").
     pub no_way: Option<String>,
     /// Each case the map doesn't judge yet (ADR 0009, "No silent dead ends"): a way met on a
-    /// line, with the piece and the case ("Run Away Draw → p2: a card taken out of play, for the
-    /// Retreat Cost paid"), or a card of the decklist with an effect the catalogue can't read. A way
+    /// line, with the piece and the case ("Run Away Draw → p2: an Ability that fires on its own,
+    /// for the Retreat Cost paid"), or a card of the decklist with an effect the catalogue can't read. A way
     /// not judged is never played; its read counts it toward the ceiling. A card the catalogue
     /// can't read (a hole) may be any line: the ceiling is the goal's at the node (#180).
     pub not_judged: Vec<String>,
@@ -405,7 +405,7 @@ fn dump(
             } => format!("dead for the turn (p{piece})"),
             Status::Dead { piece, .. } => format!("dead (p{piece} has no way)"),
             Status::NoNearer => format!(
-                "dead (on a copy with the card put into play, p{} is no nearer)",
+                "dead (on a copy with the way's moves made, p{} is no nearer)",
                 way.serves
             ),
             Status::NotJudged { piece, case } => {

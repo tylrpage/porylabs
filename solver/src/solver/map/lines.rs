@@ -882,7 +882,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                     way: Some(way),
                     plays: Vec::new(),
                     end: End::Dropped(format!(
-                        "on a copy with a card of any zone put into play, p{serves} is no nearer"
+                        "on a copy with any print of the player's moved by the way, p{serves} is no nearer"
                     )),
                 });
                 (None, Vec::new())
@@ -965,7 +965,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             match self.map.nearer(way, &b.s, self.player, false) {
                 Ok(Some(chosen)) => Some(chosen),
                 Ok(None) => {
-                    let why = format!("on a copy with the card put into play, p{serves} is no nearer");
+                    let why = format!("on a copy with the way's moves made, p{serves} is no nearer");
                     drop(self, &b.plays, why);
                     return (None, alts);
                 }
@@ -1095,7 +1095,7 @@ impl<'m, 'c> Lines<'m, 'c> {
         };
         let target = match &chosen {
             Some((_, Put::Onto(b) | Put::Evolved(b))) => Some(*b),
-            Some((Candidate::Card(b), Put::Active)) => Some(*b),
+            Some((Candidate::Card(b), Put::Active | Put::Out(_))) => Some(*b),
             _ => None,
         };
         let mut prints = self.wanted.clone();
@@ -1309,12 +1309,21 @@ impl<'m, 'c> Lines<'m, 'c> {
                     (picks, asked)
                 }
                 ChoiceKind::Discard | ChoiceKind::RetreatCost if choice.only.is_empty() => {
-                    let wanted = if matches!(served, Piece::InDiscard(_)) {
+                    // The way's own card when its move ends in the discard pile.
+                    let wanted = if matches!(served, Piece::InDiscard(_)) || w.to == Spot::Discard {
                         moved
                     } else {
                         None
                     };
-                    let picks = self.picked(&s, &choice, wanted, choice.min, &[]);
+                    let mut picks = self.picked(&s, &choice, wanted, choice.min, &[]);
+                    // The card the engine found on the copy, first.
+                    if let Some(t) = target
+                        && choice.options.contains(&Pick::Card(t))
+                        && !picks.contains(&Pick::Card(t))
+                        && !picks.is_empty()
+                    {
+                        picks[0] = Pick::Card(t);
+                    }
                     let asked = picks.iter().filter(|p| passes(wanted, p)).cloned().collect();
                     (picks, asked)
                 }

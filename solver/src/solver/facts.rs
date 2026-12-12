@@ -34,6 +34,7 @@ pub(crate) static ANY: Filter = Filter {
 
 /// Evolution Pokémon cards: what a devolve puts back into the hand.
 static EVOLUTIONS: LazyLock<Filter> = LazyLock::new(cards::dsl::evolution_pokemon);
+static TOOLS: LazyLock<Filter> = LazyLock::new(cards::dsl::pokemon_tool);
 
 /// A discard: the player picks cards that pass `filter` from `from`.
 #[derive(Clone, Copy, Debug)]
@@ -454,6 +455,12 @@ impl Effect {
                 drawn: true,
                 ..MoveFact::new(&ANY, Spot::Deck, Spot::Hand)
             }],
+            // The chosen Pokémon Tools of the player's, from their Pokémon in play to the
+            // discard pile (the opponent's are theirs).
+            Effect::DiscardTools { .. } => vec![
+                MoveFact::new(&TOOLS, Spot::OnActive, Spot::Discard),
+                MoveFact::new(&TOOLS, Spot::OnBench, Spot::Discard),
+            ],
             // The Pokémon using the Ability, with its attached cards, from wherever it is in
             // play into the deck.
             Effect::ShuffleThisPokemonIntoDeck => [Spot::Active, Spot::Bench]
@@ -483,6 +490,7 @@ impl Effect {
             | Effect::DrawUntil { .. }
             | Effect::DrawFor { .. }
             | Effect::ShuffleThisPokemonIntoDeck
+            | Effect::DiscardTools { .. }
             | Effect::Attach {
                 from: Zone::Discard,
                 to: Zone::Bench,
@@ -503,7 +511,6 @@ impl Effect {
                 Some("a Stage 2 from the hand evolving a Basic, skipping the Stage 1")
             }
             Effect::Devolve { .. } => Some("Evolution cards from a Pokémon in play into the hand"),
-            Effect::DiscardTools { .. } => Some("Pokémon Tools discarded from Pokémon in play"),
             Effect::Unclassified => Some("an effect of a kind not classified"),
             Effect::ThisTurn(effect) => match &effect.kind {
                 ContinuousKind::Modifier(ModifierKind::RetreatCost(_)) => {

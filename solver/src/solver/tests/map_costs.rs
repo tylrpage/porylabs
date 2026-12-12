@@ -11,7 +11,8 @@
 //! Basic. Air Balloon (ASC-181): "The Retreat Cost of the Pokémon this card is attached to is
 //! {C}{C} less." Light Test Stadium (TEST-37): each Pokémon in play's Retreat Cost is {C}
 //! less. Heavy Test Tool (TEST-38): the Retreat Cost of the Pokémon it is attached to is {C}
-//! more. Clinging Test Pokémon (TEST-27), Clinging Bite: "During your opponent's next turn,
+//! more. Tool Scrapper (ASC-212): "Choose up to 2 Pokémon Tools attached to Pokémon (yours
+//! or your opponent's) and discard them." Clinging Test Pokémon (TEST-27), Clinging Bite: "During your opponent's next turn,
 //! the Defending Pokémon can't retreat." Switch: "Switch your Active Pokémon with 1 of your
 //! Benched Pokémon." The rulebook: once a turn an Energy card from the hand may be attached to
 //! one of your Pokémon, and the Active may retreat by discarding Energy for its Retreat Cost;
@@ -29,6 +30,7 @@ const AIR_BALLOON: &str = "ASC-181";
 const LIGHT_STADIUM: &str = "TEST-37";
 const HEAVY_TOOL: &str = "TEST-38";
 const CLINGING: &str = "TEST-27";
+const TOOL_SCRAPPER: &str = "ASC-212";
 
 fn riolu_active() -> Goal {
     in_play(RIOLU, Place::Active)
@@ -142,6 +144,52 @@ fn a_tool_raising_the_cost_past_what_can_be_paid_with_no_switch_is_0_percent() {
     // The attachment is played and leaves the cost short; nothing else serves it.
     assert!(
         answer.dump.contains("by w0: no play: dropped: no line makes p2"),
+        "{}",
+        answer.dump
+    );
+}
+
+#[test]
+fn tool_scrapper_takes_the_tool_raising_the_cost_off_and_the_retreat_is_paid() {
+    // Makuhita with the Heavy Test Tool: Retreat Cost 3, one Energy attached and one to
+    // attach. Tool Scrapper discards the Tool (Retreat Cost 2) and the attachment pays it: the
+    // engine finds the piece nearer on a copy with the Tool taken out of play (#181).
+    let mut s = board(&[HEAVY_TOOL, TOOL_SCRAPPER], false);
+    tool_onto_active(&mut s, HEAVY_TOOL);
+    let answer = checked(&s, &riolu_active());
+    assert_eq!(answer.floor, 1.0, "{}", answer.dump);
+    let line = ways(&answer);
+    assert!(line.contains(&"Tool Scrapper"), "{line:?}");
+    assert_eq!(line.last(), Some(&"retreat"));
+    let after = played(&s, &answer);
+    assert!(riolu_is_active(&after));
+    let me = &after.state().players[0];
+    assert!(
+        me.discard
+            .iter()
+            .any(|&id| after.state().print_of(id) == Some(HEAVY_TOOL))
+    );
+    assert!(!answer.dump.contains("not judged yet"), "{}", answer.dump);
+}
+
+#[test]
+fn tool_scrapper_with_the_tool_on_a_benched_pokemon_is_no_nearer() {
+    // The twin: the Heavy Test Tool is on Riolu, so taking it off leaves Makuhita's cost as
+    // it was; the attachment pays the printed cost of 2 on its own.
+    let mut s = board(&[HEAVY_TOOL, TOOL_SCRAPPER], false);
+    let card = crate::cards::testing::in_hand(&s, HEAVY_TOOL)[0];
+    let riolu = benched(&s, 0);
+    s.submit(Command::PlayCard { card }).unwrap();
+    s.answer(&[Pick::Card(riolu)]).unwrap();
+    let answer = checked(&s, &riolu_active());
+    assert_eq!(answer.floor, 1.0);
+    assert_eq!(ways(&answer), ["attach an Energy", "retreat"]);
+    // Its way taking a Tool off a Benched Pokémon; the one off the Active has no Tool there.
+    assert!(
+        answer
+            .dump
+            .lines()
+            .any(|l| l.contains("Tool Scrapper → p2 ") && l.ends_with("p2 is no nearer)")),
         "{}",
         answer.dump
     );
