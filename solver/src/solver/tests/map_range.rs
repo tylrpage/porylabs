@@ -11,13 +11,14 @@
 //! Switch: "Switch your Active Pokémon with 1 of your Benched Pokémon." Makuhita, Retreat Cost
 //! 2, can't retreat with no Energy; Riolu Benched.
 
+use super::can_attack::decklist;
 use super::in_play_piece::in_play;
 use super::inert::SWITCH;
 use super::line_rules::question;
 use super::map_active::{checked, checked_with, played};
 use super::map_draws::{ENRICHING_ENERGY, GWYNN, makuhita_stuck};
 use super::*;
-use crate::cards::testing::{BLANK_ITEM, DRAW_2_POKEMON, in_hand as hand_cards};
+use crate::cards::testing::{BLANK_ITEM, DRAW_2_POKEMON, as_you_saw_it, in_hand as hand_cards};
 use crate::engine::{Command, Outcome, Pause, Session};
 use crate::solver::map::{Limits, MapAnswer, Stop, map_answer_with};
 use crate::solver::{Place, Question, Thinning};
@@ -34,7 +35,11 @@ fn range(s: &Session, width: f64, max_positions: u64) -> MapAnswer {
             thinning: Thinning::All,
             ..question(record, &goal)
         },
-        Limits { width, max_positions },
+        Limits {
+            width,
+            max_positions,
+            group_ceilings: true,
+        },
     )
     .unwrap()
 }
@@ -222,4 +227,205 @@ fn a_second_pokemon_of_a_print_uses_its_ability_when_the_first_has() {
     );
     let closed_form = 1.0 - (unseen - 2) as f64 * (unseen - 3) as f64 / (unseen as f64 * (unseen - 1) as f64);
     assert!((answer.floor - closed_form).abs() < 1e-12, "{}", answer.dump);
+}
+
+// #178: an open group's own ceiling, the goal's ceiling at the group's position.
+
+const PECHARUNT_EX: &str = "SFA-39";
+const PAWNIARD: &str = "PR-SV-111";
+
+fn pecharunt_active() -> Goal {
+    in_play(PECHARUNT_EX, Place::Active)
+}
+
+fn range_of(s: &Session, goal: &Goal, width: f64, max_positions: u64, group_ceilings: bool) -> MapAnswer {
+    map_answer_with(
+        &Question {
+            thinning: Thinning::All,
+            ..question(s.record(), goal)
+        },
+        Limits {
+            width,
+            max_positions,
+            group_ceilings,
+        },
+    )
+    .unwrap()
+}
+
+/// Going second at your first turn, as you saw it (no prize known): Makuhita Active with no
+/// Energy, Pawniard Benched; Ultra Ball, Gwynn, Switch and 3 Hariyama in the hand; the one
+/// Pecharunt ex among the 52 unseen cards, the rest Hariyama.
+fn pecharunt_two_ways() -> Session<'static> {
+    let list = [
+        (MAKUHITA, 1),
+        (PAWNIARD, 1),
+        (PECHARUNT_EX, 1),
+        (ULTRA_BALL, 1),
+        (GWYNN, 1),
+        (SWITCH, 1),
+    ];
+    let s = your_turn_1_going_second(
+        decklist(&list),
+        &[MAKUHITA, PAWNIARD, ULTRA_BALL, GWYNN, SWITCH, HARIYAMA, HARIYAMA],
+        1,
+        &[HARIYAMA; 6],
+        HARIYAMA,
+    );
+    as_you_saw_it(&s, 0)
+}
+
+#[test]
+fn a_group_whose_own_ceiling_is_0_is_closed_and_never_valued() {
+    // Two ways to Pecharunt ex in the hand. Ultra Ball is the first look at the deck, so its
+    // Prizes chance: Pecharunt ex in the deck (46/52: benched, then Switch) or prized (6/52:
+    // no copy outside the prizes, so the goal's ceiling there is 0). Gwynn's 3 cards:
+    // Pecharunt ex drawn (3/52) or not (49/52; the ceiling there is 43/49, the chance it isn't
+    // among the 6 prizes of the 49 cards still unseen).
+    let s = pecharunt_two_ways();
+    let goal = pecharunt_active();
+    let closed_form = 1.0 - 6.0 / 52.0;
+    let reference = odds_at(s.record(), s.record().main_line_end(), &goal);
+    assert!((reference - closed_form).abs() < 1e-12);
+    // The map read once: four groups, each with its own ceiling; the prized one is closed, so
+    // it isn't left out. Before, both of Ultra Ball's groups were.
+    let first = range_of(&s, &goal, 0.0, 0, true);
+    assert_eq!(first.ceiling_positions, 4, "{}", first.dump);
+    assert!(
+        first.dump.contains("; 1 groups closed by a ceiling of 0"),
+        "{}",
+        first.dump
+    );
+    let groups = |a: &MapAnswer, line: &str| a.left_out.iter().find(|l| l.line == line).map(|l| l.groups);
+    assert_eq!(groups(&first, "Ultra Ball"), Some(1), "{}", first.dump);
+    assert_eq!(groups(&first, "Gwynn"), Some(2), "{}", first.dump);
+    let old_first = range_of(&s, &goal, 0.0, 0, false);
+    assert_eq!(groups(&old_first, "Ultra Ball"), Some(2), "{}", old_first.dump);
+    assert_eq!(old_first.ceiling_positions, 0);
+    // Ranked by their own gaps, Ultra Ball's group in the deck (46/52 of 1) comes before
+    // Gwynn's other cards (49/52 of 43/49 = 43/52): one group valued and the range is closed.
+    let budget = first.positions + 1;
+    let new = range_of(&s, &goal, 0.0, budget, true);
+    assert_eq!(new.stop, Stop::Explored, "{}", new.dump);
+    assert!((new.floor - closed_form).abs() < 1e-12, "{}", new.dump);
+    assert!((new.ceiling - new.floor).abs() < 1e-12, "{}", new.dump);
+    // The rule before, at the same budget, valued Gwynn's other cards first (49/52 of 1):
+    // still 0% to 88.46%.
+    let old = range_of(&s, &goal, 0.0, budget, false);
+    assert_eq!(old.stop, Stop::Budget, "{}", old.dump);
+    assert_eq!(old.floor, 0.0, "{}", old.dump);
+    assert!((old.ceiling - closed_form).abs() < 1e-12, "{}", old.dump);
+    assert!(new.ceiling - new.floor < old.ceiling - old.floor);
+    // Run to the end, the rule before makes more positions, ceilings included.
+    let old_full = range_of(&s, &goal, 0.0, u64::MAX, false);
+    assert!((old_full.floor - closed_form).abs() < 1e-12);
+    assert!(
+        new.positions < old_full.positions,
+        "{} vs {}",
+        new.positions,
+        old_full.positions
+    );
+}
+
+/// The ranges a board stops at, budget by budget from the first read to the end, each once in
+/// the order met.
+fn ranges(s: &Session, goal: &Goal, group_ceilings: bool) -> Vec<(f64, f64)> {
+    let reference = odds_at(s.record(), s.record().main_line_end(), goal);
+    let full = range_of(s, goal, 0.0, u64::MAX, group_ceilings).positions;
+    let mut out: Vec<(f64, f64)> = Vec::new();
+    for budget in 0..=full {
+        let at = range_of(s, goal, 0.0, budget, group_ceilings);
+        inside(&at, reference);
+        if out
+            .last()
+            .is_none_or(|&(f, c)| (f - at.floor).abs() > 1e-12 || (c - at.ceiling).abs() > 1e-12)
+        {
+            out.push((at.floor, at.ceiling));
+        }
+    }
+    out
+}
+
+#[test]
+fn the_reference_is_inside_at_every_budget_and_the_ranges_only_narrow_sooner() {
+    // Riolu is on the Bench in both boards, so every group's own ceiling is 1: the same groups
+    // are valued in the same order and the ranges are the old ones, each reached one position
+    // per group later (the cost of the ceilings, with nothing saved).
+    let gwynn = makuhita_stuck(
+        &[(GWYNN, 1), (SWITCH, 1), (BLANK_ITEM, 4)],
+        &[GWYNN, HARIYAMA, BLANK_ITEM, BLANK_ITEM, BLANK_ITEM],
+        BLANK_ITEM,
+    );
+    for s in [enriching_energy_board(), gwynn] {
+        assert_eq!(
+            ranges(&s, &riolu_active(), true),
+            ranges(&s, &riolu_active(), false)
+        );
+    }
+    // With a group closed by its ceiling of 0, the ranking goes straight to the group that
+    // settles the answer: the same ranges, the last at a smaller budget (15 positions, 18
+    // before).
+    let s = pecharunt_two_ways();
+    let goal = pecharunt_active();
+    assert_eq!(ranges(&s, &goal, true), ranges(&s, &goal, false));
+    let closed_at = |group_ceilings: bool| {
+        (0..)
+            .find(|&b| range_of(&s, &goal, 0.0, b, group_ceilings).stop == Stop::Explored)
+            .unwrap()
+    };
+    assert!(
+        closed_at(true) < closed_at(false),
+        "{} vs {}",
+        closed_at(true),
+        closed_at(false)
+    );
+}
+
+/// The #152 budget and width boards, before and after #178: the positions (the groups' own
+/// ceilings apart) and the time to reach each stop. By hand:
+/// `cargo test --release --lib positions_and_time_before_and_after -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn positions_and_time_before_and_after_178() {
+    let gwynn = makuhita_stuck(
+        &[(GWYNN, 1), (SWITCH, 1), (BLANK_ITEM, 4)],
+        &[GWYNN, HARIYAMA, BLANK_ITEM, BLANK_ITEM, BLANK_ITEM],
+        BLANK_ITEM,
+    );
+    let boards = [
+        ("Enriching Energy", enriching_energy_board(), riolu_active()),
+        ("Gwynn, one Switch", gwynn, riolu_active()),
+        (
+            "Ultra Ball or Gwynn for Pecharunt ex",
+            pecharunt_two_ways(),
+            pecharunt_active(),
+        ),
+    ];
+    println!("| board | stop at | rule | range | positions (ceilings) | time |");
+    println!("|---|---|---|---|---|---|");
+    for (name, s, goal) in &boards {
+        for (at, width, budget) in [
+            ("budget 20", 0.0, 20),
+            ("width 1 point", 0.01, u64::MAX),
+            ("width 5 points", 0.05, u64::MAX),
+            ("the end", 0.0, u64::MAX),
+        ] {
+            for (rule, on) in [("before", false), ("after", true)] {
+                let started = std::time::Instant::now();
+                let mut a = range_of(s, goal, width, budget, on);
+                for _ in 1..20 {
+                    a = range_of(s, goal, width, budget, on);
+                }
+                let time = started.elapsed() / 20;
+                println!(
+                    "| {name} | {at} | {rule} | {:.2}% to {:.2}% | {} ({}) | {:.1} ms |",
+                    a.floor * 100.0,
+                    a.ceiling * 100.0,
+                    a.positions,
+                    a.ceiling_positions,
+                    time.as_secs_f64() * 1000.0
+                );
+            }
+        }
+    }
 }

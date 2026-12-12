@@ -342,8 +342,9 @@ The answer of an analysis: the floor is the best odds over what the solver explo
 above the truth; the ceiling is never below it; they meet when everything was explored. The
 solver works on whatever could still move the answer most and stops when the range is narrow
 enough or at the budget ([ADR 0011](docs/adr/0011-the-odds-are-a-range.md)). Never sampled.
-A draw group not valued yet is **open**: the floor counts it for nothing, the ceiling for the
-most it could give. The **width** is how narrow the range must be to stop (1 percentage point
+A draw group not valued yet is **open**: the floor counts it for nothing, the ceiling for its
+**own ceiling**, the goal's ceiling at the group's position (after its outcome). An open group
+whose own ceiling is 0 is **closed** without being valued. The **width** is how narrow the range must be to stop (1 percentage point
 to start). The ceiling is above every line the map holds; a missed line can be above it.
 _Avoid_: estimate, About, confidence interval, margin of error
 

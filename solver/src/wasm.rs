@@ -179,7 +179,7 @@ pub fn line_tree(
 /// `line_tree`), stopping at `width` (0 to 1; `undefined`: `map::WIDTH`) or `max_positions`
 /// (`undefined`: no budget). Returns JSON, hand-built since the page is the only reader:
 /// `{ kind: "answer", floor, ceiling, stop, leftOut: [{ line, groups, chance }], positions,
-/// alreadyTrue, line: [way], noWay, notJudged: [text], dump }`, `{ kind: "notAnsweredYet" }`
+/// ceilingPositions, alreadyTrue, line: [way], noWay, notJudged: [text], dump }`, `{ kind: "notAnsweredYet" }`
 /// or `{ kind: "tooBig" }`; any other error is thrown. Only with the `map-page` feature: the
 /// site's WASM leaves it out.
 #[cfg(feature = "map-page")]
@@ -220,6 +220,7 @@ pub fn map_answer(
     let limits = map::Limits {
         width: width.unwrap_or(map::WIDTH),
         max_positions: max_positions.map_or(u64::MAX, |n| n.max(1.0) as u64),
+        group_ceilings: true,
     };
     let json = match map::map_answer_with(&question, limits) {
         Ok(a) => serde_json::json!({
@@ -233,6 +234,7 @@ pub fn map_answer(
                 "chance": l.chance,
             })).collect::<Vec<_>>(),
             "positions": a.positions,
+            "ceilingPositions": a.ceiling_positions,
             "alreadyTrue": a.already_true,
             "line": a.line.iter().map(|p| p.way.clone()).collect::<Vec<_>>(),
             "noWay": a.no_way,

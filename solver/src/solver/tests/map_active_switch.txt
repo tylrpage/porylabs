@@ -68,3 +68,4 @@ LINES
   by w0: no play: dropped: no line makes p2
   by w18: Switch: makes it
 ANSWER  100%: Switch
+POSITIONS  2, 0 of them for the groups' own ceilings; 0 groups closed by a ceiling of 0

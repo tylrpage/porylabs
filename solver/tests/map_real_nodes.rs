@@ -13,7 +13,9 @@
 //!   deck, so its biggest map), for the time the map takes to build.
 //!
 //! Each answer prints a row: the map's build time (with its pieces and ways) apart from the
-//! valuing time. The build stops past `BUILD_CAP`, flagged as needing optimization; the
+//! valuing time, the positions with those for the groups' own ceilings apart, and the same
+//! question under the rule before #178 (an open group counts 1): its range, stop, positions and
+//! valuing time. The range must lie inside that one. The build stops past `BUILD_CAP`, flagged as needing optimization; the
 //! position cap covers the valuing only. Stale games are run too: the map reads the card
 //! files as they are, and nothing here is compared to the kept odds. The full sweep over every
 //! kept node is a later ticket's.
@@ -108,9 +110,9 @@ fn on_a_sample_of_real_nodes_the_range_holds_the_reference_for_x_is_active() {
     let mut answered = 0;
     let only = |var: &str, value: &str| std::env::var(var).is_ok_and(|v| v != value);
     println!(
-        "| game | node | kind | X is Active | range | stop | positions | reference | pieces | ways | build | valuing | reference time |"
+        "| game | node | kind | X is Active | range | stop | positions (groups' ceilings) | reference | pieces | ways | build | valuing | reference time | before #178 |"
     );
-    println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+    println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
     let mut runs: Vec<(&str, usize, Kind)> = Vec::new();
     for kind in [Kind::Sample, Kind::Probe] {
         for game in GAMES {
@@ -163,12 +165,29 @@ fn on_a_sample_of_real_nodes_the_range_holds_the_reference_for_x_is_active() {
                 Limits {
                     width: WIDTH,
                     max_positions: CAP,
+                    group_ceilings: true,
                 },
                 BUILD_CAP,
             );
+            // The rule before #178 (an open group counts 1), for its positions and time, and
+            // to check the new range lies inside its range.
+            let old = match &answer {
+                Ok(a) if !a.already_true => Some(map_answer_timed(
+                    &question,
+                    Limits {
+                        width: WIDTH,
+                        max_positions: CAP,
+                        group_ceilings: false,
+                    },
+                    BUILD_CAP,
+                )),
+                _ => None,
+            };
             let what = format!("{game} node {node}, {name} is Active");
             let mut problems = Vec::new();
             let (mut stop, mut positions, mut compared) = (String::new(), 0, "-".to_string());
+            let mut ceiling_positions = 0;
+            let mut before = "-".to_string();
             let mut reference_time = Duration::ZERO;
             let shown = match &answer {
                 Ok(a) => {
@@ -208,6 +227,26 @@ fn on_a_sample_of_real_nodes_the_range_holds_the_reference_for_x_is_active() {
                     }
                     .to_string();
                     positions = a.positions;
+                    ceiling_positions = a.ceiling_positions;
+                    if let Some((Ok(o), old_cost)) = &old {
+                        if a.floor < o.floor - 1e-9 || a.ceiling > o.ceiling + 1e-9 {
+                            problems.push(format!(
+                                "{what}: {:.4}% to {:.4}% not inside the old rule's {:.4}% to {:.4}%",
+                                a.floor * 100.0,
+                                a.ceiling * 100.0,
+                                o.floor * 100.0,
+                                o.ceiling * 100.0
+                            ));
+                        }
+                        before = format!(
+                            "{:.2}% to {:.2}%, {:?}, {} positions, {} ms",
+                            o.floor * 100.0,
+                            o.ceiling * 100.0,
+                            o.stop,
+                            o.positions,
+                            old_cost.valuing.as_millis()
+                        );
+                    }
                     if a.stop == Stop::Budget {
                         for l in a.left_out.iter().take(3) {
                             println!(
@@ -263,7 +302,7 @@ fn on_a_sample_of_real_nodes_the_range_holds_the_reference_for_x_is_active() {
                 }
             };
             println!(
-                "| {game} | {node} | {} | {name} | {shown} | {stop} | {positions} | {compared} | {} | {} | {} ms | {} ms | {} ms |",
+                "| {game} | {node} | {} | {name} | {shown} | {stop} | {positions} ({ceiling_positions}) | {compared} | {} | {} | {} ms | {} ms | {} ms | {before} |",
                 kind_name,
                 cost.pieces,
                 cost.ways,

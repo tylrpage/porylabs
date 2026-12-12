@@ -316,17 +316,21 @@ fn two_ways_that_conflict_over_the_switch_are_each_valued_and_the_better_kept() 
     // With only Ultra Ball and the Switch besides it, Ultra Ball must discard the Switch and
     // Draw 4 Supporter: what it finds can't be moved up, so the draw wins.
     let s = conflict(4, &[ULTRA_BALL, SWITCH]);
-    // With both prized, Ultra Ball's search takes nothing where it could take another
-    // Pokémon; and after the draw its discard has more than one answer (M6c 22).
+    // After the draw Ultra Ball's discard has more than one answer (M6c 22). With both
+    // prized, its search would take nothing where it could take another Pokémon, but that
+    // group's own ceiling is 0 (no Riolu or Pawniard left outside the prizes): it is closed,
+    // never played (#178).
     let answer = checked_with(
         &s,
         &riolu_or_pawniard_active(),
         &[
             "the hand shuffled into the deck",
-            "a choice the way doesn't settle (which cards and how many the search takes)",
             "a choice the way doesn't settle (which cards and how many to discard)",
         ],
     );
+    assert!(!answer.dump.contains("; 0 groups closed"), "{}", answer.dump);
+    // Before #178 that case counted toward the ceiling: 1.41% to 1.70%; now it meets the floor.
+    assert!((answer.ceiling - answer.floor).abs() < 1e-12, "{}", answer.dump);
     assert!(answer.floor > 0.0, "{}", answer.dump);
     assert_eq!(ways(&answer)[0], "Draw 4 Supporter", "{}", answer.dump);
     assert!(

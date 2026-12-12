@@ -3118,23 +3118,31 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      step (worth its groups' chances times what each is worth). The answer is a tree: a
      **read** of the map at a position is the best of its lines; a chance step is the sum of
      its groups, each weighed by its chance; a group is **open** until valued. Each node has a
-     floor (open groups worth 0) and a ceiling (open groups worth 1, and a read never more
-     than the goal's ceiling at its position, `ceiling.rs`, the same function the site's
-     solver's ceiling stop uses: the chance the goal's cards aren't all prized). They meet when
-     nothing open could move the answer. **A need made by a line ending in a chance step** is
+     floor (open groups worth 0) and a ceiling (each open group worth **its own ceiling**, and
+     a read never more than the goal's ceiling at its position). The ceilings are `ceiling.rs`,
+     the same function the site's solver's ceiling stop uses (the chance the goal's cards
+     aren't all prized), used as it is: a group's own ceiling is the goal's ceiling at the
+     group's position, the position after its outcome of the chance step (one position: the
+     outcome called on a copy), the whole ceiling when that is at the player's commands, else
+     only where the goal's cards may be (`only_prizes`: mid-effect the card being played is in
+     no zone the rest reads, as for the capped groups). A chance step's ceiling is then the sum
+     of its groups' chances times their ceilings, and a read's still never more than the
+     goal's ceiling at the read (#178, owner 2026-12-12; before it an open group counted 1). A
+     group whose own ceiling is 0 is **closed**: worth 0 without being valued, never ranked and
+     never left out. They meet when nothing open could move the answer. **A need made by a line ending in a chance step** is
      a line of its own beside the need's line with no chance step (which the way goes on
      from): each is an option at the read, since nothing is played after a chance step but
      the map read again from the goal. A chance step reached through several pieces with the
      same moves is one line, kept once. **One ranking**: the open groups by the chance of
      reaching them (the product of the chances on the way from the start) times their gap
-     (all of it, 1, as nothing is known of an open group); the top one is valued next: its
+     (their own ceiling, as nothing else is known of an open group); the top one is valued next: its
      outcome called, the rest of the play driven, and the map read again there, every way
      from that position followed at once (they share its chance and its gap, so they tie in
      the ranking). A group under a line whose ceiling is no more than its read's floor can't
      move the answer and is never valued. **It stops** when the ceiling less the floor (the
      ceiling the open groups give, apart from the ways not judged yet, M6c 16) is
      under the width (`Limits::width`; `WIDTH`, 1 percentage point, to start), when the
-     positions (each play proposed, each group valued) reach the budget
+     positions (each play proposed, each group's own ceiling, each group valued) reach the budget
      (`Limits::max_positions`; a read once begun is finished), or with nothing open that
      could move the answer (`Stop::Explored`), and says which (`MapAnswer::stop`). **What was
      left out** (`MapAnswer::left_out`): the open groups that could still move the answer,
@@ -3287,7 +3295,31 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      nothing where it could take another Pokémon (Ultra Ball for Pecharunt ex, for Latias ex,
      the second conflict board); Precious Trolley may bench more than Latias ex (both Trolley
      boards).
-     An open group's own ceiling, in place of 1, is #178.
+     **An open group's own ceiling** (#178). Its positions are made once the read has kept
+     its line (a chance step reached through several pieces is one line, and the copies
+     dropped get no ceiling), and reported apart (`MapAnswer::ceiling_positions`, the dump's
+     `POSITIONS` line with the groups closed, the dev page). The ceiling is the goal's chance
+     over the prize splits, so for a step that only reveals cards the groups' ceilings sum to
+     the step's: a group's own ceiling narrows the range only where a group can't make the
+     goal at all (every copy prized, say) or where a line's plays lowered the goal's ceiling,
+     and it changes which group the ranking takes first. Seams (`map_range.rs`): Pecharunt ex
+     Active (Makuhita Active with no Energy, Pawniard Benched), Ultra Ball (its Prizes chance:
+     in the deck 46/52, prized 6/52) or Gwynn's 3 cards (Pecharunt ex drawn 3/52; not, 49/52,
+     ceiling 43/49) and Switch in the hand: the prized group is closed and not left out (before:
+     both of Ultra Ball's groups left out); Ultra Ball's group in the deck (46/52 of 1) ranks
+     above Gwynn's other cards (49/52 of 43/49), so one group valued closes the range at
+     1 − 6/52 at a budget of 15 positions, where the rule before still had 0% to 88.46% (it
+     valued Gwynn's other cards first; 27 positions to the end before, 24 now with 4 for the
+     ceilings). At every budget the reference is inside the range; where every group's own
+     ceiling is 1 (the Enriching Energy and Gwynn boards, Riolu on the Bench), the ranges are
+     the old ones in the same order, each one position per group later, nothing saved. Every
+     board of `map_active::checked` run to the end against the rule before: the same floor,
+     the ceiling the same or narrower (the Ultra Ball and Draw 4 Supporter conflict board: the
+     prized group's case "which cards the search takes" no longer counts, 1.41% to 1.70%
+     before, 1.41% now). First run, the Mega Lucario ex game's sample: node 125 the same
+     range at the width (0% to 100%, its cases not judged yet) in 5,166 positions, 72 of them
+     ceilings, against 5,094 (the time the same within noise); node 149 unchanged (no chance
+     step).
 
    **Draws on the map** (M6c 07). A drawing effect is one way to every hand piece, read from
    what the effect does (a draw move), so a Supporter, an Ability and an attach trigger are

@@ -15,6 +15,8 @@ export type MapResult =
       stop: 'Explored' | 'NotJudged' | 'Width' | 'Budget'
       leftOut: { line: string; groups: number; chance: number }[]
       positions: number
+      /** Of `positions`, those for the groups' own ceilings. */
+      ceilingPositions: number
       alreadyTrue: boolean
       line: string[]
       noWay: string | null

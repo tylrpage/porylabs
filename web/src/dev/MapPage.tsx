@@ -358,6 +358,7 @@ function MapView({ run }: { run: Run<MapResult> }) {
         </p>
         <p>
           Stopped: <output aria-label="Stop">{STOPS[a.stop]}</output>, after {a.positions} positions
+          ({a.ceilingPositions} for the groups&rsquo; own ceilings)
         </p>
         {a.noWay && <p>No way to: {a.noWay}</p>}
         <h3>Line</h3>

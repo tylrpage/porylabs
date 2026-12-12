@@ -17,7 +17,7 @@ use super::inert::SWITCH;
 use super::line_rules::question;
 use super::*;
 use crate::engine::{Command, Session};
-use crate::solver::map::{MapAnswer, Stop, map_answer};
+use crate::solver::map::{Limits, MapAnswer, Stop, map_answer, map_answer_with};
 use crate::solver::{Attempt, GoalAnswer, Place, Question, Thinning, rules_attempt};
 
 const KIERAN: &str = "PRE-113";
@@ -170,6 +170,29 @@ pub(super) fn checked_with(s: &Session, goal: &Goal, not_judged: &[&str]) -> Map
             at.floor
         );
     }
+    // The rule before #178 (an open group counts 1), run to the end: the same floor, and the
+    // ceiling the same or narrower (a case not judged yet in a group whose own ceiling is 0
+    // no longer counts).
+    let old = map_answer_with(
+        &Question {
+            thinning: Thinning::All,
+            ..question(record, goal)
+        },
+        Limits {
+            group_ceilings: false,
+            ..Limits::TO_THE_END
+        },
+    )
+    .unwrap();
+    assert!(
+        (old.floor - answer.floor).abs() < 1e-12 && answer.ceiling <= old.ceiling + 1e-12,
+        "before #178 {} to {}, now {} to {}\n{}",
+        old.floor,
+        old.ceiling,
+        answer.floor,
+        answer.ceiling,
+        answer.dump
+    );
     for play in &answer.line {
         assert!(
             answer.dump.contains(&play.way),

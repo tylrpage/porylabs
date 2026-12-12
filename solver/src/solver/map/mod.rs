@@ -50,8 +50,11 @@ pub struct MapAnswer {
     pub stop: Stop,
     /// The groups not valued that could still move the answer, by the line they are on.
     pub left_out: Vec<LeftOut>,
-    /// The positions made (each play proposed, each group valued).
+    /// The positions made (each play proposed, each group's own ceiling, each group valued):
+    /// what the budget counts.
     pub positions: u64,
+    /// Of `positions`, those made for the groups' own ceilings (each group's outcome called).
+    pub ceiling_positions: u64,
     /// The goal holds at the node: no play.
     pub already_true: bool,
     /// The line kept (the best floor, then the fewest plays to its likeliest end), to its
@@ -77,6 +80,8 @@ pub const WIDTH: f64 = 0.01;
 pub struct Limits {
     pub width: f64,
     pub max_positions: u64,
+    /// An open group counts its own ceiling (#178); off, 1 (the rule before, for comparing).
+    pub group_ceilings: bool,
 }
 
 impl Limits {
@@ -84,6 +89,7 @@ impl Limits {
     pub const TO_THE_END: Limits = Limits {
         width: 0.0,
         max_positions: u64::MAX,
+        group_ceilings: true,
     };
 }
 
@@ -163,6 +169,7 @@ fn answer(
                 stop: Stop::Explored,
                 left_out: Vec::new(),
                 positions: 0,
+                ceiling_positions: 0,
                 already_true: true,
                 line: Vec::new(),
                 no_way: None,
@@ -200,14 +207,15 @@ fn answer(
         cost.build = now - at;
         now
     });
-    let ceiling = |at: &Session| search.ceiling(at).unwrap_or(1.0);
-    let mut lines = Lines::new(&map, player, &ceiling);
+    let ceiling = |at: &Session, only_prizes: bool| search.ceiling_of(at, only_prizes).unwrap_or(1.0);
+    let mut lines = Lines::new(&map, player, &ceiling, limits.group_ceilings);
     let range = lines.range(&s, limits.width, limits.max_positions);
     if let Some(at) = valuing {
         cost.valuing = at.elapsed();
     }
     let tried = std::mem::take(&mut lines.tried);
     let positions = lines.positions.get();
+    let ceiling_positions = lines.ceiling_positions.get();
     let no_way = (range.floor == 0.0
         && map.way_left(map.root, &s, player, &mut Vec::new()) == graph::Left::No)
         .then(|| map.pieces[map.root].describe(q.cards));
@@ -219,13 +227,20 @@ fn answer(
             .map_or(u.print.clone(), |c| c.name.clone());
         not_judged.push(format!("{name} ({}): {}", u.print, u.what));
     }
-    let dump = dump(&map, &s, player, &tried, &range, no_way.as_deref(), &not_judged);
+    let mut dump = dump(&map, &s, player, &tried, &range, no_way.as_deref(), &not_judged);
+    writeln!(
+        dump,
+        "POSITIONS  {positions}, {ceiling_positions} of them for the groups' own ceilings; {} groups closed by a ceiling of 0",
+        lines.closed
+    )
+    .unwrap();
     Ok(MapAnswer {
         floor: range.floor,
         ceiling: range.ceiling,
         stop: range.stop,
         left_out: range.left_out,
         positions,
+        ceiling_positions,
         already_true: false,
         line: range.line,
         no_way,

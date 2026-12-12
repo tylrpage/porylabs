@@ -13,9 +13,11 @@
 //! position is the best of its lines (a line that makes the goal with no chance step, worth 1,
 //! or a line ending in a chance step, worth its groups' chances times what each is worth); a
 //! group is **open** until valued. The **floor** counts each open group for nothing, the
-//! **ceiling** for the most it could give (1, and a read never more than the goal's ceiling
-//! there, `ceiling.rs`). **One ranking**: the open groups by the chance of reaching them times
-//! the gap there (all of it, as nothing is known of an open group), the top one valued next
+//! **ceiling** for the most it could give: its own ceiling, the goal's ceiling at the
+//! group's position (`ceiling.rs`, the position after its outcome), and a read never more than
+//! the goal's ceiling there. A group whose own ceiling is 0 is closed, never valued. **One
+//! ranking**: the open groups by the chance of reaching them times the gap there (the group's
+//! own ceiling, as nothing else is known of an open group), the top one valued next
 //! (a read of the map there, which follows every way from that position at once: they share
 //! its chance and its gap). A group under a line that can no longer be the best is never
 //! valued. It stops when the range is narrower than the width, at the position budget, or
@@ -239,10 +241,17 @@ pub(crate) struct Lines<'m, 'c> {
     pub(crate) player: Player,
     /// Every line tried, in the order tried, for the dump.
     pub(crate) tried: Vec<Tried>,
-    /// Positions made so far (each play proposed, each group valued).
+    /// Positions made so far (each play proposed, each group's own ceiling, each group valued).
     pub(crate) positions: std::cell::Cell<u64>,
-    /// The goal's ceiling at a position (`ceiling.rs`).
-    pub(crate) ceiling: &'m dyn Fn(&Session<'c>) -> f64,
+    /// The goal's ceiling at a position (`ceiling.rs`); `true`: only where the goal's cards
+    /// may be, as anywhere in the turn (`Reacher::ceiling`'s `only_prizes`).
+    pub(crate) ceiling: &'m dyn Fn(&Session<'c>, bool) -> f64,
+    /// Whether an open group gets its own ceiling (#178); off, it counts 1, as before.
+    pub(crate) group_ceilings: bool,
+    /// Of `positions`, those made for the groups' own ceilings (each group's outcome called).
+    pub(crate) ceiling_positions: std::cell::Cell<u64>,
+    /// How many groups were closed by an own ceiling of 0.
+    pub(crate) closed: usize,
     /// Each case met that the map doesn't judge yet, once, in the order met.
     pub(crate) not_judged: Vec<String>,
     /// How many times a case not judged yet was met.
@@ -258,13 +267,21 @@ pub(crate) struct Lines<'m, 'c> {
 }
 
 impl<'m, 'c> Lines<'m, 'c> {
-    pub(crate) fn new(map: &'m Map, player: Player, ceiling: &'m dyn Fn(&Session<'c>) -> f64) -> Self {
+    pub(crate) fn new(
+        map: &'m Map,
+        player: Player,
+        ceiling: &'m dyn Fn(&Session<'c>, bool) -> f64,
+        group_ceilings: bool,
+    ) -> Self {
         Lines {
             map,
             player,
             tried: Vec::new(),
             positions: std::cell::Cell::new(0),
             ceiling,
+            group_ceilings,
+            ceiling_positions: std::cell::Cell::new(0),
+            closed: 0,
             not_judged: Vec::new(),
             hits: 0,
             unsettled: std::cell::RefCell::new(Vec::new()),
@@ -359,7 +376,8 @@ impl<'m, 'c> Lines<'m, 'c> {
         n
     }
 
-    /// The groups of a chance step, each open, under one `Sum`.
+    /// The groups of a chance step, each open, under one `Sum` (their own ceilings are worked
+    /// out by `settle`, once the read has kept the line).
     fn chance_node(&mut self, step: Step<'c>) -> usize {
         let mut children = Vec::new();
         for (outcome, p) in step.outcomes {
@@ -374,6 +392,24 @@ impl<'m, 'c> Lines<'m, 'c> {
             children.push(self.add(Vec::new(), p, Kind::Open(Box::new(open))));
         }
         self.over(Kind::Sum(children), 1.0)
+    }
+
+    /// A group's own ceiling: the goal's ceiling at the position after its outcome (one
+    /// position), the whole ceiling at the player's commands, else only where the goal's cards
+    /// may be (mid-effect, the card being played is in no zone the rest reads). 1 when the
+    /// rule is off or the outcome is refused (valuing drops it).
+    fn group_ceiling(&self, at: &Session<'c>, outcome: &Outcome) -> f64 {
+        if !self.group_ceilings {
+            return 1.0;
+        }
+        self.count(1);
+        self.ceiling_positions.set(self.ceiling_positions.get() + 1);
+        let mut s = at.clone();
+        if s.call(outcome.clone()).is_err() {
+            return 1.0;
+        }
+        let mine = matches!(s.pause(), Pause::Commands(p) if *p == self.player);
+        (self.ceiling)(&s, !mine)
     }
 
     /// Reads the map at `s` from the goal: a `Best` of its lines (made now, their chance steps'
@@ -441,7 +477,7 @@ impl<'m, 'c> Lines<'m, 'c> {
         let cap = if children.is_empty() {
             0.0
         } else {
-            (self.ceiling)(s)
+            (self.ceiling)(s, false)
         };
         self.over(Kind::Best(children), cap)
     }
@@ -451,6 +487,19 @@ impl<'m, 'c> Lines<'m, 'c> {
     /// ranking, then carries the change up from `changed` (an older node whose children they
     /// are).
     fn settle(&mut self, from: usize, changed: Option<usize>) {
+        // Each new open group's own ceiling; a group whose ceiling is 0 is closed (worth 0, never
+        // valued). Groups of a line the read didn't keep are no longer open here.
+        for n in from..self.nodes.len() {
+            let Kind::Open(open) = &self.nodes[n].kind else {
+                continue;
+            };
+            let cap = self.group_ceiling(&open.at, &open.outcome);
+            if cap <= 0.0 {
+                self.closed += 1;
+                self.nodes[n].kind = Kind::Sum(Vec::new());
+            }
+            self.nodes[n].cap = cap.max(0.0);
+        }
         for n in from..self.nodes.len() {
             let (lo, hi, hv) = self.worth(n);
             self.nodes[n].lo = lo;

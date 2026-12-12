@@ -12,12 +12,17 @@ Decided (owner grill, 2026-12-11, #129): the answer is a **range**, from a **flo
 - **The floor** is the best odds over what was explored: never above the truth. **The
   ceiling** is never below it (`ceiling.rs` already gives one from where the goal's cards may
   be). They meet when everything was explored.
+- **An open draw group has its own ceiling** (owner, 2026-12-12, #178; it overturned counting
+  each open group as 1): the goal's ceiling at the group's own position, after its outcome,
+  from `ceiling.rs` as it is. A read's ceiling is still never more than the goal's ceiling at
+  the read. A group whose own ceiling is 0 is closed without being valued. Each group's
+  ceiling costs one position, counted toward the budget and reported apart.
 - **Easing is only by leaving work out**: a way not followed, a draw group not valued. A way
   not followed is never played, so the cards only it reads count as harmless and the odds stay
   exact for the lines tried. **No sampling**, as before.
 - **One ranking.** Ways and draw groups still open are ranked together by how much they could
   still move the answer: the chance of reaching them times the gap between floor and ceiling
-  there. A 90% group comes before a 10% one; the most likely path to the goal comes first, a
+  there (for an open group, its own ceiling). A 90% group comes before a 10% one; the most likely path to the goal comes first, a
   path with no draw on it having chance 1. The solver always works on the top one.
 - **It stops** when the range is narrower than a set width, 1 percentage point to start with,
   or at the position budget. Later the page may show the number at that width and keep
