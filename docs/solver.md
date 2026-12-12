@@ -2972,9 +2972,21 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      onto the Active, a Stadium that lowers the cost and Latias ex benched for a Basic Active
      are ways with nothing written for them, Air Balloon onto a Benched Pokémon or Latias ex
      for an evolved Active are dead, and a Tool that raises the cost only makes the need
-     bigger. A way whose card isn't there yet is judged once it is (a card in the discard
-     pile is put from there on the copy; a card still in the deck isn't judged yet, so a
-     search straight onto the Bench for this piece is "not judged yet", M6c 16, below). A need that
+     bigger. **A way is judged by its card from any zone** (M6c 17; ADR 0009, "The same card
+     by every route"): the copy check asks what the card's print does where the way's move
+     puts it, whatever zone the card is in now (`Map::candidates`): a card in the hand, the
+     discard pile, attached or in play is put from there, and a print among the player's
+     unseen cards (the deck as they know it, their unknown prizes too) as a new card of that
+     print (`Session::with_print_put`). Which card actually arrives stays the search's
+     `Prizes` chance or the draw, so this is never clairvoyant. While the way's need of the
+     card doesn't hold, it is judged over the zones that need could still come to hold from
+     (where the need is, the hand, the discard pile, the deck): alive (unmet) when some
+     print there brings the piece nearer, else dead ("no nearer") by any route; once the
+     need holds, over the cards where it is. Where the card is decides only whether the
+     way's needs can be met, which the map grows as ways. So Latias ex benched for a Basic
+     Active is the same way searched to the hand and benched (Ultra Ball), benched straight
+     from the deck (Precious Trolley), drawn and benched (Gwynn): the print found is wanted
+     while the way's needs are made, and a search for them picks a card of it first. A need that
      doesn't hold is grown in turn, with the same kinds of piece wherever they sit: lines of
      several plays. **A draw** (a move of whichever cards come off the deck) is one way to
      every piece that wants a card in the hand, whatever gives it (a Supporter, an Ability,
@@ -3031,11 +3043,10 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
    - *No silent dead ends* (M6c 16; ADR 0009, "How a session checks itself"). Every case in
      the map's code that would make a way dead, skip a piece or give nothing is either a
      fact (commented where the code decides it) or **not judged yet**: neither alive nor
-     dead, never played, shown in the dump with the piece, the way and the case ("Precious
-     Trolley → p2: a card in the deck, for the Retreat Cost paid"), and listed in
+     dead, never played, shown in the dump with the piece, the way and the case ("Run Away
+     Draw → p2: a card taken out of play, for the Retreat Cost paid"), and listed in
      `MapAnswer::not_judged`. The cases not judged yet: for a piece judged by the engine, a
-     way whose card comes from a place the copy check takes none from (the deck, the Active
-     Spot, the Stadium: `Map::copy_from`), and a way that takes a card out of play (a Pokémon,
+     way that takes a card out of play (a Pokémon,
      a card attached to one, or the Stadium, to the hand, the discard pile or the deck), which
      the copy check can't do, unless the same entry also puts a card into play or switches
      (one play, judged by that move: Run Away Draw from the Active and its promotion); a way
@@ -3068,8 +3079,9 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      boards), Run Away Draw from the Bench for the Retreat Cost paid (the Dudunsparce board),
      the full Bench. Seam (`map_ways.rs`): Makuhita Active with no Energy, Riolu Benched,
      Precious Trolley in the hand and Latias ex only in the deck: the Trolley way to the
-     Retreat Cost paid is not judged yet (it was dead "no nearer"), 0% to 100%, the
-     reference's 88.46% inside. First run of the sample with the refusal (M6c 16): on the
+     Retreat Cost paid was not judged yet (it was dead "no nearer"), 0% to 100%, the
+     reference's 88.46% inside; since M6c 17 a card from the deck is judged by its print, and
+     the way is played at the reference's odds. First run of the sample with the refusal (M6c 16): on the
      Mega Lucario ex game every node answered meets a case, so the sample fails there:
      Meowth ex's Last-Ditch Catch (an Ability that fires on its own) as a way to a card in the
      hand; Lillie's Determination and Judge (the hand shuffled into the deck); a Bench spot
@@ -3172,6 +3184,12 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      games every map not already true hits the build cap, having grown 526 to 572 pieces and
      258 to 301 ways by then (the same piece grown once per set of pieces above it), so the
      sample checks nothing there until the build is made faster.
+     `map_ways.rs` (M6c 17, the same card by every route): Makuhita Active with no Energy,
+     Riolu Benched, Latias ex only in the deck with 4 Pawniard before it in the decklist, no
+     prize known: Precious Trolley benching it from the deck (1 − 6/52, the search's Prizes
+     chance; it picks Latias ex over the Pawniard), Ultra Ball then the bench (the same),
+     Gwynn's 3 cards then the bench (3/52); with no search or draw, no line and the bench's
+     need (a Basic Pokémon in the hand) has no way, nothing not judged yet.
      `map_range.rs` (M6c 08): every board above, run to the end, has its floor and ceiling
      meet (`map_active::checked`), but those that meet a case not judged yet (M6c 16). Gwynn drawing 3 with one Switch among the 52 unseen cards:
      two groups, Switch drawn (3/52) and the other cards (49/52, last in the chance's order);

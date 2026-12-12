@@ -1415,6 +1415,23 @@ impl<'c> Session<'c> {
         copy
     }
 
+    /// A copy of the position with a new card of `print`, the player's, put at `to`, as
+    /// `with_card_put`: what a card of a print among the player's unseen cards (their deck as
+    /// they know it) would do there. Which card arrives is the search's or the draw's own
+    /// chance step; the copy only asks what the print does, so nothing leaves the deck.
+    pub fn with_print_put(&self, player: Player, print: &str, to: Put) -> Session<'c> {
+        let mut copy = self.clone();
+        let card = copy.new_id();
+        copy.state.cards.insert(
+            card,
+            crate::game::state::CardInfo {
+                owner: player,
+                card: Some(print.into()),
+            },
+        );
+        copy.with_card_put(card, to)
+    }
+
     /// The lockouts from attacks in force on the player this turn (`lockout::lockouts`).
     pub fn lockouts(&self, player: Player) -> Lockouts {
         lockout::lockouts(self, player)

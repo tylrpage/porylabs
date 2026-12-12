@@ -28,12 +28,12 @@ use std::rc::Rc;
 use crate::engine::{Choice, ChoiceKind, Command, Outcome, Pause, Pick, Put, Session};
 use crate::game::queries::abilities_used_this_turn;
 use crate::game::state::Pokemon;
-use crate::game::{Id, Player};
+use crate::game::{Id, Player, Print};
 use crate::solver::Move;
 
 use super::catalogue::{Action, Source};
 use super::chance;
-use super::graph::{At, Map, Piece, Unjudged};
+use super::graph::{At, Candidate, Map, Piece, Unjudged};
 use crate::solver::facts::Spot;
 
 /// How many reads of the map lie above a group at most: each read follows a chance step that
@@ -113,6 +113,14 @@ enum Driven<'c> {
     Chance(Step<'c>),
 }
 
+/// What a play's choices aim at: the Pokémon the engine found (`target`), and the prints
+/// wanted for the ways above it (`prints`): a search picks a card of one of them first.
+#[derive(Clone, Debug, Default)]
+struct Aim {
+    target: Option<Id>,
+    prints: Vec<Print>,
+}
+
 /// A chance step on a play: the session paused at it, its groups, and how the play goes on.
 struct Step<'c> {
     at: Rc<Session<'c>>,
@@ -120,7 +128,7 @@ struct Step<'c> {
     /// The way being played (`None`: the draw for the turn).
     way: Option<usize>,
     mode: usize,
-    target: Option<Id>,
+    aim: Aim,
     play: MapPlay,
 }
 
@@ -130,7 +138,7 @@ struct Open<'c> {
     outcome: Outcome,
     way: Option<usize>,
     mode: usize,
-    target: Option<Id>,
+    aim: Aim,
     play: MapPlay,
 }
 
@@ -239,6 +247,9 @@ pub(crate) struct Lines<'m, 'c> {
     pub(crate) not_judged: Vec<String>,
     /// How many times a case not judged yet was met.
     hits: usize,
+    /// The prints the ways being made are judged by (`Map::nearer`), innermost last: a search
+    /// for one of their needs picks one of them first.
+    wanted: Vec<Print>,
     nodes: Vec<Node<'c>>,
     ranking: BinaryHeap<Ranked>,
 }
@@ -253,6 +264,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             ceiling,
             not_judged: Vec::new(),
             hits: 0,
+            wanted: Vec::new(),
             nodes: Vec::new(),
             ranking: BinaryHeap::new(),
         }
@@ -352,7 +364,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                 outcome,
                 way: step.way,
                 mode: step.mode,
-                target: step.target,
+                aim: step.aim.clone(),
                 play: step.play.clone(),
             };
             children.push(self.add(Vec::new(), p, Kind::Open(Box::new(open))));
@@ -378,7 +390,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                 outcomes,
                 way: None,
                 mode: 0,
-                target: None,
+                aim: Aim::default(),
                 play: MapPlay {
                     way: "the draw".into(),
                     moves: Vec::new(),
@@ -549,7 +561,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             outcome,
             way,
             mode,
-            target,
+            aim,
             mut play,
         } = *open;
         self.count(1);
@@ -567,7 +579,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             Ok(()) => {
                 play.moves.push(Move::Chance { outcome });
                 let driven = match way {
-                    Some(way) => self.drive(way, s, play, mode, target),
+                    Some(way) => self.drive(way, s, play, mode, aim),
                     None => Ok(Driven::Commands(Box::new(s), play)),
                 };
                 match driven {
@@ -744,10 +756,57 @@ impl<'m, 'c> Lines<'m, 'c> {
         out
     }
 
+    /// The way played from `start` (`through_needs`). A way to a piece judged by the engine
+    /// whose moved need doesn't hold yet is judged first by the card's print from any zone
+    /// (`Map::nearer`, ADR 0009, "The same card by every route"): dropped when no card brings
+    /// the piece nearer, else the print found is wanted while its needs are made, so a search
+    /// for them picks it first.
+    fn through(
+        &mut self,
+        way: usize,
+        start: &Branch<'c>,
+        above: &mut Vec<usize>,
+    ) -> (Option<(Branch<'c>, bool)>, Vec<Alt>) {
+        let w = &self.map.ways[way];
+        let serves = w.serves;
+        let unmet = w
+            .moved
+            .is_some_and(|m| !self.map.pieces[m].holds(&start.s, self.player));
+        if w.unjudged.is_some() || !unmet || !self.map.pieces[serves].judged_by_engine() {
+            return self.through_needs(way, start, above);
+        }
+        match self.map.nearer(way, &start.s, self.player, true) {
+            Ok(Some((candidate, _))) => {
+                let print = candidate.print(&start.s).map(Print::from);
+                let pushed = print.is_some();
+                self.wanted.extend(print);
+                let out = self.through_needs(way, start, above);
+                if pushed {
+                    self.wanted.pop();
+                }
+                out
+            }
+            Ok(None) => {
+                self.tried.push(Tried {
+                    way: Some(way),
+                    plays: Vec::new(),
+                    end: End::Dropped(format!(
+                        "on a copy with a card of any zone put into play, p{serves} is no nearer"
+                    )),
+                });
+                (None, Vec::new())
+            }
+            Err(case) => {
+                self.not_judged(&start.s, way, Vec::new(), serves, &case);
+                (None, Vec::new())
+            }
+        }
+    }
+
     /// The way played from `start`, its needs made first (each by its line with no chance
     /// step): the end, with whether the piece it serves holds there; and the lines that end in
     /// a chance step on the way (a need's, or the play's own).
-    fn through(
+    fn through_needs(
         &mut self,
         way: usize,
         start: &Branch<'c>,
@@ -812,7 +871,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             return (None, alts);
         }
         let chosen = if self.map.pieces[serves].judged_by_engine() {
-            match self.map.nearer(way, &b.s, self.player) {
+            match self.map.nearer(way, &b.s, self.player, false) {
                 Ok(Some(chosen)) => Some(chosen),
                 Ok(None) => {
                     let why = format!("on a copy with the card put into play, p{serves} is no nearer");
@@ -883,12 +942,12 @@ impl<'m, 'c> Lines<'m, 'c> {
     }
 
     /// Proposes the way's play to the engine from `s` and answers its choices (`drive`); with
-    /// `chosen` (a way to a piece judged by the engine), the card and the place the engine
-    /// found. A refused command drops the line.
+    /// `chosen` (a way to a piece judged by the engine), the card or print and the place the
+    /// engine found. A refused command drops the line.
     fn play(
         &self,
         way: usize,
-        chosen: Option<(Id, Put)>,
+        chosen: Option<(Candidate, Put)>,
         s: &Session<'c>,
     ) -> Result<Driven<'c>, (Option<MapPlay>, String)> {
         let w = &self.map.ways[way];
@@ -905,8 +964,14 @@ impl<'m, 'c> Lines<'m, 'c> {
                 .is_some_and(|g| state.print_of(id).is_some_and(|print| g.passes(cards, print)))
         };
         let top_passes = |p: Option<&Piece>, pk: &&Pokemon| pk.stack.last().is_some_and(|&id| passes(p, id));
-        let in_hand = |p: Option<&Piece>| match chosen {
-            Some((card, _)) => Ok(card),
+        let in_hand = |p: Option<&Piece>| match &chosen {
+            Some((Candidate::Card(card), _)) => Ok(*card),
+            Some((Candidate::Print(print), _)) => me
+                .hand
+                .iter()
+                .copied()
+                .find(|&id| state.print_of(id) == Some(print.as_str()))
+                .ok_or_else(|| (None, "no such card in the hand".to_string())),
             None => me
                 .hand
                 .iter()
@@ -914,11 +979,16 @@ impl<'m, 'c> Lines<'m, 'c> {
                 .find(|&id| passes(p, id))
                 .ok_or_else(|| (None, "no such card in the hand".to_string())),
         };
-        let target = match chosen {
-            Some((_, Put::Onto(b) | Put::Evolved(b))) => Some(b),
-            Some((b, Put::Active)) => Some(b),
+        let target = match &chosen {
+            Some((_, Put::Onto(b) | Put::Evolved(b))) => Some(*b),
+            Some((Candidate::Card(b), Put::Active)) => Some(*b),
             _ => None,
         };
+        let mut prints = self.wanted.clone();
+        if let Some((Candidate::Print(print), _)) = &chosen {
+            prints.push(print.clone());
+        }
+        let aim = Aim { target, prints };
         let refused = |why: String| (None, why);
         let command = match &entry.source {
             Source::Action(Action::Retreat) => {
@@ -1049,7 +1119,7 @@ impl<'m, 'c> Lines<'m, 'c> {
         if let Err(reason) = at.submit(command) {
             return Err((None, format!("refused by the engine: {reason:?}")));
         }
-        self.drive(way, at, play, 0, target)
+        self.drive(way, at, play, 0, aim)
     }
 
     /// Answers the play's choices until the player's next command: a mode by the entry's
@@ -1059,15 +1129,16 @@ impl<'m, 'c> Lines<'m, 'c> {
     /// any other by its first allowed answer. A chance step of the player's (a draw, the first
     /// search's `Prizes` chance) or a coin flip stops it: its groups (`chance::outcomes`) are
     /// valued in the ranking's order, the play going on from each. A refused answer drops the
-    /// line.
+    /// line. A search picks a card of `aim`'s prints first.
     fn drive(
         &self,
         way: usize,
         mut s: Session<'c>,
         mut play: MapPlay,
         mut mode: usize,
-        target: Option<Id>,
+        aim: Aim,
     ) -> Result<Driven<'c>, (Option<MapPlay>, String)> {
+        let target = aim.target;
         let w = &self.map.ways[way];
         let entry = &self.map.catalogue.entries[w.entry];
         let piece = |i: Option<usize>| i.map(|i| &self.map.pieces[i]);
@@ -1092,7 +1163,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                         vec![wanted.unwrap_or(&choice.options[0]).clone()]
                     }
                     ChoiceKind::Search if matches!(moved, Some(Piece::InDeck(_) | Piece::InDiscard(_))) => {
-                        self.picked(&s, &choice, moved, choice.min.max(1).min(choice.max))
+                        self.picked(&s, &choice, moved, choice.min.max(1).min(choice.max), &aim.prints)
                     }
                     ChoiceKind::Discard | ChoiceKind::RetreatCost if choice.only.is_empty() => {
                         let wanted = if matches!(served, Piece::InDiscard(_)) {
@@ -1100,7 +1171,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                         } else {
                             None
                         };
-                        self.picked(&s, &choice, wanted, choice.min)
+                        self.picked(&s, &choice, wanted, choice.min, &[])
                     }
                     ChoiceKind::RetreatCost if matches!(served, Piece::InDiscard(_)) => {
                         let group = moved.and_then(Piece::group);
@@ -1129,7 +1200,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                         outcomes,
                         way: Some(way),
                         mode,
-                        target,
+                        aim,
                         play,
                     }));
                 }
@@ -1143,9 +1214,17 @@ impl<'m, 'c> Lines<'m, 'c> {
     }
 
     /// `count` of the choice's options (at least its minimum, at most its maximum): first
-    /// those passing `wanted`'s cards, then those the lookup knows least (the fewest ways it
-    /// is, then the fewest pieces met).
-    fn picked(&self, s: &Session, choice: &Choice, wanted: Option<&Piece>, count: u32) -> Vec<Pick> {
+    /// those passing `wanted`'s cards, of those first a card of one of `prints` (the prints the
+    /// ways above are judged by), then those the lookup knows least (the fewest ways it is,
+    /// then the fewest pieces met).
+    fn picked(
+        &self,
+        s: &Session,
+        choice: &Choice,
+        wanted: Option<&Piece>,
+        count: u32,
+        prints: &[Print],
+    ) -> Vec<Pick> {
         let state = s.state();
         let cards = s.card_data();
         let print = |pick: &Pick| match pick {
@@ -1161,10 +1240,11 @@ impl<'m, 'c> Lines<'m, 'c> {
                 _ => false,
             };
             // The ways it is first, then the pieces it meets: a card that is a way is kept.
+            let aimed = p.as_ref().is_some_and(|p| prints.contains(p));
             let known = p
                 .and_then(|p| self.map.lookup.get(&p))
                 .map_or((0, 0), |l| (l.is.len(), l.meets.len()));
-            (!passes, known)
+            (!passes, !aimed, known)
         };
         let mut options: Vec<(usize, &Pick)> = choice.options.iter().enumerate().collect();
         options.sort_by_key(|(i, pick)| (rank(pick), *i));

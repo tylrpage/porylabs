@@ -44,7 +44,10 @@ the solver plans on **one map**, built for each analysis question (a goal at a p
   catalogue for its kind.
 - **The engine is asked** whether a play is valid and what a cost comes to (ADR 0009, pillar
   3), and for a card not in play yet, on a copy of the position with that card put into play
-  (Nighttime Mine with a Tera Pokémon still in the deck). Whether a piece holds is read from
+  (Nighttime Mine with a Tera Pokémon still in the deck). The copy is asked about the card's
+  print, whatever zone the card is in (the deck as the player knows it, the hand, the discard
+  pile, attached), so the same card gets the same judgment by every route; which card arrives
+  stays the search's or the draw's chance step (M6c 17). Whether a piece holds is read from
   the position. The graph's shape is fixed for the question; caching is added only where the
   profiler asks for it.
 - **A play is free, costly or never**, by the map after it: free when every way alive before

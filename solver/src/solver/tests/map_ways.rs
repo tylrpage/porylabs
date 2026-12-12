@@ -293,45 +293,103 @@ fn a_pokemon_put_on_the_bench_this_turn_cant_evolve_to_be_moved_up() {
     assert!(answer.dump.contains("refused by the engine"), "{}", answer.dump);
 }
 
-/// No silent dead ends (ticket M6c 16, ADR 0009): Makuhita Active with no Energy (Retreat Cost
-/// 2) and no Energy in the hand, Riolu Benched, Precious Trolley (SSP-185: "Search your deck
-/// for any number of Basic Pokémon and put them onto your Bench.") in the hand and Latias ex
-/// only in the deck. Latias ex benched would pay the retreat (Skyliner), but the engine's copy
-/// check takes no card from the deck yet: the way is not judged yet, never dead ("no nearer").
-/// It isn't played, so the floor is 0%; it counts toward the ceiling, and no piece is named as
-/// having no way.
-#[test]
-fn a_search_benching_latias_ex_from_the_deck_is_not_judged_yet() {
-    const PRECIOUS_TROLLEY: &str = "SSP-185";
-    let list = [(MAKUHITA, 1), (RIOLU, 1), (PRECIOUS_TROLLEY, 1), (LATIAS_EX, 1)];
-    let mut hand = vec![MAKUHITA, RIOLU, PRECIOUS_TROLLEY];
-    while hand.len() < 7 {
-        hand.push(HARIYAMA);
+/// The same card by every route (ticket M6c 17, ADR 0009): going second at your first turn,
+/// as you saw it (no prize known). Makuhita Active with no Energy (Retreat Cost 2), Riolu
+/// Benched, `hand` in the hand with Hariyama (and the turn's draw, `draw`). Latias ex is only
+/// in the deck, with 4 Pawniard (Basic, which do nothing for the retreat); the rest of the 60
+/// Hariyama. 52 cards unseen, 6 of them prized.
+fn latias_ex_in_the_deck(
+    list: &[(&'static str, u32)],
+    hand: &[&'static str],
+    draw: &'static str,
+) -> Session<'static> {
+    let mut all = vec![(MAKUHITA, 1), (RIOLU, 1), (PAWNIARD, 4), (LATIAS_EX, 1)];
+    all.extend_from_slice(list);
+    let mut opening = vec![MAKUHITA, RIOLU];
+    opening.extend_from_slice(hand);
+    while opening.len() < 7 {
+        opening.push(HARIYAMA);
     }
-    let s = your_turn_1_going_second(decklist(&list), &hand, 1, &[HARIYAMA; 6], HARIYAMA);
-    let case = "a card in the deck, for the Retreat Cost paid";
-    let answer = checked_with(&s, &riolu_active(), &[case]);
-    assert_eq!(answer.floor, 0.0, "{}", answer.dump);
-    assert!(answer.ceiling > 0.0, "{}", answer.dump);
-    assert_eq!(answer.stop, crate::solver::map::Stop::NotJudged);
-    assert_eq!(answer.no_way, None);
-    // The way to the Retreat Cost paid (p2), today "dead (… no nearer)" before M6c 16.
-    let trolley = answer
-        .dump
-        .lines()
-        .find(|l| l.contains("Precious Trolley → p2 [puts a card onto the Bench]"))
-        .unwrap_or_else(|| panic!("{}", answer.dump));
+    let s = your_turn_1_going_second(decklist(&all), &opening, 1, &[HARIYAMA; 6], draw);
+    crate::cards::testing::as_you_saw_it(&s, 0)
+}
+
+const PRECIOUS_TROLLEY: &str = "SSP-185";
+
+fn assert_odds(answer: &crate::solver::map::MapAnswer, closed_form: f64) {
     assert!(
-        trolley.ends_with(&format!("not judged yet ({case})")),
-        "{trolley}\n{}",
+        (answer.floor - closed_form).abs() < 1e-12,
+        "{} vs {closed_form}\n{}",
+        answer.floor,
         answer.dump
     );
+}
+
+/// Precious Trolley (SSP-185: "Search your deck for any number of Basic Pokémon and put them
+/// onto your Bench.") benches Latias ex straight from the deck. Its way to the Retreat Cost paid
+/// is judged by Latias ex's print on a copy with it on the Bench (Skyliner: "Your Basic Pokémon
+/// in play have no Retreat Cost."), as if it were in the hand. The search is the first look at
+/// the deck, so it finds Latias ex unless it is prized: 1 - 6/52. It picks Latias ex over the
+/// Pawniard.
+#[test]
+fn a_search_benching_latias_ex_from_the_deck_is_judged_by_its_card() {
+    let s = latias_ex_in_the_deck(&[(PRECIOUS_TROLLEY, 1)], &[PRECIOUS_TROLLEY], HARIYAMA);
+    let answer = checked(&s, &riolu_active());
+    assert_odds(&answer, 1.0 - 6.0 / 52.0);
+    assert_eq!(ways(&answer), ["Precious Trolley", "retreat"]);
+    assert!(active_is(&played(&s, &answer), RIOLU));
+    assert!(answer.not_judged.is_empty(), "{:?}", answer.not_judged);
+}
+
+/// Ultra Ball ("You can use this card only if you discard 2 other cards from your hand. Search
+/// your deck for a Pokémon, reveal it, and put it into your hand.") then the bench: the same
+/// judgment of Latias ex, so the search picks it, and the same odds.
+#[test]
+fn a_search_to_the_hand_then_the_bench_gives_latias_ex_the_same_judgment() {
+    let s = latias_ex_in_the_deck(&[(ULTRA_BALL, 1)], &[ULTRA_BALL], HARIYAMA);
+    let answer = checked(&s, &riolu_active());
+    assert_odds(&answer, 1.0 - 6.0 / 52.0);
+    assert_eq!(ways(&answer), ["Ultra Ball", "bench", "retreat"]);
+    assert!(active_is(&played(&s, &answer), RIOLU));
+}
+
+/// Gwynn (PBL-78) discards the one Hariyama in the hand and draws 3: Latias ex is drawn when it
+/// is one of the 3 of the 52 unseen cards, 3/52. The way benching it is alive under the draw.
+#[test]
+fn a_draw_brings_latias_ex_to_the_hand_and_its_way_is_alive_under_it() {
+    const GWYNN: &str = "PBL-78";
+    let s = latias_ex_in_the_deck(
+        &[(GWYNN, 1), (crate::cards::testing::BLANK_ITEM, 4)],
+        &[
+            GWYNN,
+            HARIYAMA,
+            crate::cards::testing::BLANK_ITEM,
+            crate::cards::testing::BLANK_ITEM,
+            crate::cards::testing::BLANK_ITEM,
+        ],
+        crate::cards::testing::BLANK_ITEM,
+    );
+    let answer = checked(&s, &riolu_active());
+    assert_odds(&answer, 3.0 / 52.0);
+    assert_eq!(ways(&answer), ["Gwynn", "bench", "retreat"]);
+    assert!(active_is(&played(&s, &answer), RIOLU));
+}
+
+/// With no search or draw, Latias ex in the deck can't reach the Bench: no line, and the bench's
+/// need (a Basic Pokémon in the hand) doesn't hold and has no way. Nothing is "not judged yet".
+#[test]
+fn latias_ex_in_the_deck_with_no_search_or_draw_left_is_no_line() {
+    let s = latias_ex_in_the_deck(&[], &[], HARIYAMA);
+    let answer = checked(&s, &riolu_active());
+    assert_eq!(answer.floor, 0.0);
+    assert_eq!(answer.ceiling, 0.0);
+    assert_eq!(answer.line, []);
+    assert!(answer.not_judged.is_empty(), "{:?}", answer.not_judged);
     assert!(
         answer
-            .not_judged
-            .iter()
-            .any(|c| c.starts_with("Precious Trolley → p") && c.ends_with(case)),
-        "{:?}",
-        answer.not_judged
+            .dump
+            .contains("passing [Pokemon, Stage(Basic)] in the hand: doesn't hold, no way"),
+        "{}",
+        answer.dump
     );
 }

@@ -57,8 +57,8 @@ pub struct MapAnswer {
     /// Spot").
     pub no_way: Option<String>,
     /// Each case the map doesn't judge yet (ADR 0009, "No silent dead ends"): a way met on a
-    /// line, with the piece and the case ("Nest Ball → p2: a card in the deck, for the Retreat
-    /// Cost paid"), or a card of the decklist with an effect the catalogue can't read. A way
+    /// line, with the piece and the case ("Run Away Draw → p2: a card taken out of play, for the
+    /// Retreat Cost paid"), or a card of the decklist with an effect the catalogue can't read. A way
     /// not judged is never played; its read counts it toward the ceiling.
     pub not_judged: Vec<String>,
     /// The map and every line tried, as text.

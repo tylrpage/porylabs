@@ -50,20 +50,20 @@ LOOKUP
 LINES
   by w1: attach an Energy: short, its piece's other ways follow
   by w2: no play: dropped: no line makes p5
-  by w3: no play: dropped: no line makes p8
+  by w3: no play: dropped: on a copy with a card of any zone put into play, p2 is no nearer
   by w4: no play: dropped: on a copy with the card put into play, p2 is no nearer
   by w7: no play: dropped: on a copy with the card put into play, p2 is no nearer
-  by w9: no play: dropped: no line makes p14
-  by w10: no play: dropped: no line makes p14
-  by w11: no play: dropped: no line makes p16
+  by w9: no play: dropped: on a copy with a card of any zone put into play, p2 is no nearer
+  by w10: no play: dropped: on a copy with a card of any zone put into play, p2 is no nearer
+  by w11: no play: dropped: on a copy with a card of any zone put into play, p2 is no nearer
   by w12: no play: dropped: on a copy with the card put into play, p2 is no nearer
   by w2: no play: dropped: on a copy with the card put into play, p2 is no nearer
-  by w3: no play: dropped: no line makes p8
+  by w3: no play: dropped: on a copy with a card of any zone put into play, p2 is no nearer
   by w4: no play: dropped: on a copy with the card put into play, p2 is no nearer
   by w7: no play: dropped: on a copy with the card put into play, p2 is no nearer
-  by w9: no play: dropped: no line makes p14
-  by w10: no play: dropped: no line makes p14
-  by w11: no play: dropped: no line makes p16
+  by w9: no play: dropped: on a copy with a card of any zone put into play, p2 is no nearer
+  by w10: no play: dropped: on a copy with a card of any zone put into play, p2 is no nearer
+  by w11: no play: dropped: on a copy with a card of any zone put into play, p2 is no nearer
   by w12: no play: dropped: on a copy with the card put into play, p2 is no nearer
   by w0: no play: dropped: no line makes p2
   by w18: Switch: makes it

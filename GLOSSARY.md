@@ -305,7 +305,10 @@ Two ways conflict when one moves away what the other needs. A way is alive (its 
 unmet (one doesn't, but has a way) or dead (one has no way left); **dead for the turn** when
 that piece can never hold again this turn. A way or piece the map can't judge yet is **not
 judged yet** (ADR 0009, "No silent dead ends"): neither alive nor dead, never played, named in
-the answer, and counted toward the ceiling, never the floor. A drawing effect is one way to every piece that
+the answer, and counted toward the ceiling, never the floor. A way to a piece the engine works
+out (the Retreat Cost paid) is judged by its card's print, whatever zone the card is in now (the
+deck as the player knows it, the hand, the discard pile, attached): the same card gets the same
+judgment by every route. A drawing effect is one way to every piece that
 wants a card in the hand. A way with no draw between it and the goal is **certain**.
 _Avoid_: route, path (a sequence of play is a line), option (that's the line tree's)
 

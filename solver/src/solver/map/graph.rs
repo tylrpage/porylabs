@@ -4,7 +4,8 @@
 //! is. Whether a piece holds is read from the position; whether a way is alive, unmet or dead
 //! is worked out from its needs, never stored. A piece the engine works out from the whole
 //! position (the Retreat Cost paid) is served by any card put into play, and such a way is
-//! judged by the engine on a copy of the position with the card put there.
+//! judged by the engine on a copy of the position with the card put there, by the card's
+//! print, whatever zone it is in now (ADR 0009, "The same card by every route").
 
 use std::collections::BTreeMap;
 
@@ -448,9 +449,6 @@ impl Piece {
 /// the ceiling, never the floor).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Unjudged {
-    /// A way to a piece judged by the engine whose card comes from a place the engine's copy
-    /// check takes no card from yet (`Map::copy_from`).
-    CopyFrom(Spot),
     /// A way to a piece judged by the engine by taking a card out of play: the copy check
     /// only puts cards into play.
     TakenOutOfPlay,
@@ -466,7 +464,6 @@ impl Unjudged {
     pub(crate) fn describe(&self, piece: &Piece, cards: &Cards) -> String {
         let what = piece.describe(cards);
         match self {
-            Unjudged::CopyFrom(spot) => format!("a card {}, for {what}", spot_text(*spot)),
             Unjudged::TakenOutOfPlay => format!("a card taken out of play, for {what}"),
             Unjudged::Triggered => format!("an Ability that fires on its own, for {what}"),
             Unjudged::NotGrown => format!(
@@ -477,17 +474,22 @@ impl Unjudged {
     }
 }
 
-/// A place, as the case of a way not judged names it.
-fn spot_text(spot: Spot) -> &'static str {
-    match spot {
-        Spot::Hand => "in the hand",
-        Spot::Discard => "in the discard pile",
-        Spot::Deck => "in the deck",
-        Spot::Active => "in the Active Spot",
-        Spot::Bench => "on the Bench",
-        Spot::OnActive => "attached to the Active",
-        Spot::OnBench => "attached to a Benched Pokémon",
-        Spot::Stadium => "in play as the Stadium",
+/// A card a way to a piece judged by the engine may move (`Map::candidates`): one of the
+/// player's cards, or a print among their unseen cards (the deck as they know it), which the
+/// copy check puts as a new card (`Session::with_print_put`).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Candidate {
+    Card(Id),
+    Print(Print),
+}
+
+impl Candidate {
+    /// The candidate's print, at the position.
+    pub(crate) fn print<'a>(&'a self, s: &'a Session) -> Option<&'a str> {
+        match self {
+            Candidate::Card(id) => s.state().print_of(*id),
+            Candidate::Print(p) => Some(p),
+        }
     }
 }
 
@@ -516,9 +518,9 @@ pub(crate) struct Way {
 
 /// Whether a way can be played now (ADR 0010): alive (every need holds), unmet (one doesn't,
 /// but has a way), dead (one has no way left), dead for the turn when that one can never hold
-/// again this turn; and for a way to a piece judged by the engine, with every need holding,
-/// no nearer when on a copy of the position with its card put into play the piece is no
-/// nearer holding (`Map::nearer`). Not judged when the way is a case the map doesn't judge
+/// again this turn; and for a way to a piece judged by the engine, no nearer when on a copy of
+/// the position with its card put into play the piece is no nearer holding, for every card
+/// of its print from any zone its need could come to hold from (`Map::nearer`). Not judged when the way is a case the map doesn't judge
 /// yet, or a need not holding is (and none is dead): `piece` is the piece the case is about.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Status {
@@ -670,7 +672,7 @@ impl Map {
                     continue;
                 }
                 let moved = by_move.first().copied();
-                let unjudged = self.unjudged(entry, piece, moved, taken);
+                let unjudged = self.unjudged(entry, piece, taken);
                 let way = Way {
                     entry,
                     serves: piece,
@@ -731,8 +733,11 @@ impl Map {
         if let Some(unjudged) = unjudged {
             return unjudged;
         }
-        if status == Status::Alive && self.pieces[w.serves].judged_by_engine() {
-            match self.nearer(way, s, player) {
+        // Judged by the card's print from any zone (ADR 0009, "The same card by every
+        // route"): with every need holding, a card where its need is; with one unmet, a card of
+        // any zone its need could come to hold from.
+        if self.pieces[w.serves].judged_by_engine() {
+            match self.nearer(way, s, player, status == Status::Unmet) {
                 Ok(Some(_)) => {}
                 Ok(None) => return Status::NoNearer,
                 Err(case) => {
@@ -747,58 +752,87 @@ impl Map {
     }
 
     /// The case a way is not judged by whatever the position (`Way::unjudged`): an Ability
-    /// that fires on its own; for a piece judged by the engine, a card taken out of play, or a
-    /// card from a place the copy check takes none from.
-    fn unjudged(&self, entry: usize, serves: usize, moved: Option<usize>, taken: bool) -> Option<Unjudged> {
+    /// that fires on its own; for a piece judged by the engine, a card taken out of play.
+    fn unjudged(&self, entry: usize, serves: usize, taken: bool) -> Option<Unjudged> {
         if let Source::Ability { triggered: true, .. } = self.catalogue.entries[entry].source {
             return Some(Unjudged::Triggered);
         }
-        if !self.pieces[serves].judged_by_engine() {
-            return None;
-        }
-        if taken {
-            return Some(Unjudged::TakenOutOfPlay);
-        }
-        Map::copy_from(&self.pieces[moved?]).err()
+        (self.pieces[serves].judged_by_engine() && taken).then_some(Unjudged::TakenOutOfPlay)
     }
 
-    /// The places the engine's copy check (`nearer`) takes a card from, by the piece a way takes
-    /// it from: the hand, the discard pile, a Benched Pokémon, a card attached to one in play.
-    /// Any other place is not judged yet.
-    pub(crate) fn copy_from(moved: &Piece) -> Result<(), Unjudged> {
-        match moved {
-            Piece::Pokemon { at: At::Bench, .. }
-            | Piece::InHand(_)
-            | Piece::InDiscard(_)
-            | Piece::Attached { .. } => Ok(()),
-            Piece::Pokemon { at: At::Active, .. } => Err(Unjudged::CopyFrom(Spot::Active)),
-            Piece::Pokemon { at: At::InPlay, .. } => Err(Unjudged::CopyFrom(Spot::Bench)),
-            Piece::InDeck(_) => Err(Unjudged::CopyFrom(Spot::Deck)),
-            Piece::InStadium(_) => Err(Unjudged::CopyFrom(Spot::Stadium)),
+    /// The cards a way to a piece judged by the engine may move, of the need it takes them from
+    /// (`moved`), wherever they are (ADR 0009, "The same card by every route"): first those
+    /// where that need is (the hand, the discard pile, attached at its place, a Pokémon at its
+    /// place, the Stadium in play, or by print the player's unseen cards for the deck), then
+    /// with `anywhere` those the need could still come to hold from by a way of the map (the
+    /// hand, the discard pile, the deck as the player knows it). A card is judged by its print
+    /// (a Pokémon in play by its top card), so a print is tried once. Where the card is decides
+    /// only whether the way's needs can be met, which the map grows as ways.
+    fn candidates(moved: &Piece, s: &Session, player: Player, anywhere: bool) -> Vec<Candidate> {
+        let state = s.state();
+        let me = &state.players[player as usize];
+        let ids = |at: At| -> Vec<Id> {
+            match at {
+                At::Active => me.active.iter().map(|pk| pk.stack[0]).collect(),
+                At::Bench => me.bench.iter().map(|pk| pk.stack[0]).collect(),
+                At::InPlay => me.active.iter().chain(&me.bench).map(|pk| pk.stack[0]).collect(),
+            }
+        };
+        let attached = |to: At| -> Vec<Id> {
+            me.active
+                .iter()
+                .filter(|_| to != At::Bench)
+                .chain(me.bench.iter().filter(|_| to != At::Active))
+                .flat_map(|pk| pk.attached.iter().copied())
+                .collect()
+        };
+        let deck = || -> Vec<Candidate> {
+            in_deck(s, player)
+                .into_iter()
+                .filter(|(_, n)| *n > 0)
+                .map(|(print, _)| Candidate::Print(print))
+                .collect()
+        };
+        let cards = |ids: Vec<Id>| ids.into_iter().map(Candidate::Card).collect::<Vec<_>>();
+        let mut out = match moved {
+            Piece::Pokemon { at, .. } => cards(ids(*at)),
+            Piece::InHand(_) => cards(me.hand.clone()),
+            Piece::InDiscard(_) => cards(me.discard.clone()),
+            Piece::Attached { to, .. } => cards(attached(*to)),
+            Piece::InStadium(_) => cards(state.stadium.clone()),
+            Piece::InDeck(_) => deck(),
+            // Counts no card: such a need is never the one a way's move takes its card from.
             Piece::RetreatNotUsed
             | Piece::AttachmentNotUsed
             | Piece::AbilityNotUsed(_)
             | Piece::BenchSpotFree
             | Piece::StadiumNotPlayed
             | Piece::StadiumNotUsed
-            | Piece::RetreatCostPaid => Err(Unjudged::NotGrown),
+            | Piece::RetreatCostPaid => Vec::new(),
+        };
+        if anywhere {
+            out.extend(cards(me.hand.clone()));
+            out.extend(cards(me.discard.clone()));
+            out.extend(deck());
         }
+        out
     }
 
-    /// For a way to a piece judged by the engine, with the card it moves where its move takes
-    /// it from: the first card (passing the need it is taken from) and place it can be put at
-    /// (each Pokémon at the move's place; for evolving, one whose top card the card's "Evolves
-    /// from" names) for which, on a copy of the position with the card put there
-    /// (`Session::with_card_put`), the engine finds the piece nearer holding. None when no
-    /// card and place does: the card does nothing for it on this board. Not judged yet (the
-    /// case) for a card from a place the check takes none from (`copy_from`), or a way with no
-    /// card moved.
+    /// For a way to a piece judged by the engine: the first card (passing the need its move
+    /// takes it from, from `Map::candidates`, so with `anywhere` from any zone) and place it can
+    /// be put at (each Pokémon at the move's place; for evolving, one whose top card the card's
+    /// "Evolves from" names) for which, on a copy of the position with the card put there
+    /// (`Session::with_card_put`, or for a print of the deck `Session::with_print_put`), the
+    /// engine finds the piece nearer holding. None when no card and place does: the card does
+    /// nothing for it on this board, whatever route brings it. Not judged yet (the case) for a
+    /// way with no card moved.
     pub(crate) fn nearer(
         &self,
         way: usize,
         s: &Session,
         player: Player,
-    ) -> Result<Option<(Id, Put)>, Unjudged> {
+        anywhere: bool,
+    ) -> Result<Option<(Candidate, Put)>, Unjudged> {
         let w = &self.ways[way];
         if let Some(case) = &w.unjudged {
             return Err(case.clone());
@@ -808,12 +842,10 @@ impl Map {
             return Err(Unjudged::NotGrown);
         };
         let moved = &self.pieces[w.moved.ok_or(Unjudged::NotGrown)?];
-        Map::copy_from(moved)?;
         let group = moved.group().ok_or(Unjudged::NotGrown)?;
         let state = s.state();
         let cards = s.card_data();
         let me = &state.players[player as usize];
-        let print = |id: Id| state.print_of(id).and_then(|p| cards.of_print(p));
         let bottoms = |at: At| -> Vec<Id> {
             match at {
                 At::Active => me.active.iter().map(|pk| pk.stack[0]).collect(),
@@ -821,26 +853,14 @@ impl Map {
                 At::InPlay => me.active.iter().chain(&me.bench).map(|pk| pk.stack[0]).collect(),
             }
         };
-        // A Benched Pokémon is judged by its top card and put by its bottom card.
+        // A Pokémon in play is judged by its top card and put by its bottom card.
         let top_of = |id: Id| {
-            me.bench
+            me.active
                 .iter()
+                .chain(&me.bench)
                 .find(|pk| pk.stack[0] == id)
                 .and_then(|pk| pk.stack.last().copied())
                 .unwrap_or(id)
-        };
-        let from: Vec<Id> = match moved {
-            Piece::Pokemon { at: At::Bench, .. } => me.bench.iter().map(|pk| pk.stack[0]).collect(),
-            Piece::InHand(_) => me.hand.clone(),
-            Piece::InDiscard(_) => me.discard.clone(),
-            Piece::Attached { to, .. } => me
-                .active
-                .iter()
-                .filter(|_| *to != At::Bench)
-                .chain(me.bench.iter().filter(|_| *to != At::Active))
-                .flat_map(|pk| pk.attached.iter().copied())
-                .collect(),
-            other => return Map::copy_from(other).map(|()| None),
         };
         let top_name = |bottom: Id| {
             me.active
@@ -848,16 +868,24 @@ impl Map {
                 .chain(&me.bench)
                 .find(|pk| pk.stack[0] == bottom)
                 .and_then(|pk| pk.stack.last())
-                .and_then(|&id| print(id))
+                .and_then(|&id| state.print_of(id))
+                .and_then(|p| cards.of_print(p))
                 .map(|c| c.name.clone())
         };
-        for card in from {
-            if !state
-                .print_of(top_of(card))
-                .is_some_and(|p| group.passes(cards, p))
-            {
+        let mut tried: Vec<Print> = Vec::new();
+        for candidate in Map::candidates(moved, s, player, anywhere) {
+            let print: Print = match &candidate {
+                Candidate::Card(id) => match state.print_of(top_of(*id)) {
+                    Some(p) => p.into(),
+                    // A card the player doesn't know is no card of the group.
+                    None => continue,
+                },
+                Candidate::Print(p) => p.clone(),
+            };
+            if !group.passes(cards, &print) || tried.contains(&print) {
                 continue;
             }
+            tried.push(print.clone());
             let puts: Vec<Put> = match (w.to, w.onto.is_some()) {
                 (Spot::OnActive, _) => bottoms(At::Active).into_iter().map(Put::Onto).collect(),
                 (Spot::OnBench, _) => bottoms(At::Bench).into_iter().map(Put::Onto).collect(),
@@ -867,7 +895,7 @@ impl Map {
                     } else {
                         At::Bench
                     };
-                    let evolves_from = print(card).and_then(|c| c.evolves_from.clone());
+                    let evolves_from = cards.of_print(&print).and_then(|c| c.evolves_from.clone());
                     bottoms(at)
                         .into_iter()
                         .filter(|&b| evolves_from.is_some() && top_name(b) == evolves_from)
@@ -882,9 +910,12 @@ impl Map {
                 (Spot::Hand | Spot::Discard | Spot::Deck, _) => return Err(Unjudged::TakenOutOfPlay),
             };
             for put in puts {
-                let copy = s.with_card_put(card, put);
+                let copy = match &candidate {
+                    Candidate::Card(id) => s.with_card_put(*id, put),
+                    Candidate::Print(p) => s.with_print_put(player, p, put),
+                };
                 if piece.short(&copy, player).is_some_and(|after| after < now) {
-                    return Ok(Some((card, put)));
+                    return Ok(Some((candidate, put)));
                 }
             }
         }
