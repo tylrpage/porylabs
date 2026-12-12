@@ -58,12 +58,21 @@ and give seams with more than one card or goal. Add the acceptance criterion "Th
 gives each new condition's "read from" line (engine on this board, card file by DSL word, or
 by kind) and the existing rules that answer the same question". If a slice can only be written
 as a per-card or per-goal case, put that to the owner in the quiz before writing it.
+Each solver ticket opens with a **General rule** line: the kind of fact and what is read, for
+every value it can hold, naming no card. Before writing, read the open ideas and tickets that
+touch the same DSL words or pieces: a slice of a planned general read says so.
 
 Name the **test seams** each ticket tests at (see the `tdd` skill), e.g. "engine: record +
 command → actions or a rejection with a reason". Prefer seams the project already has and as
 few as possible.
 
 ## 4. Quiz the owner
+
+**The pillar review** (owner, 2026-12-12): before the owner sees solver tickets or
+recommendations, spawn one fresh `general-purpose` agent (model unset: it judges) with the
+prompt "Read `tools/queue/pillar-review.md` and follow it. The draft:" followed by the draft.
+Fix what it finds, or show the owner the finding with why you disagree. Every rule already
+says to follow the pillars; this is the check that catches it when the author didn't.
 
 Present the breakdown as a numbered list. For each ticket:
 
@@ -108,6 +117,10 @@ Issue body template (the title is the issue's title, not a heading):
 
 ```markdown
 **Blocked by:** #<issue>, #<issue>, or none
+
+**General rule:** (solver tickets) the kind of fact and what is read, for every value it can
+hold. No card named; `queue.mjs create` refuses a solver ticket without it, or with a card
+named in the title, this line or "What to build" (`--special-case` only with the owner's OK).
 
 **What to build:** the end-to-end behaviour this ticket makes work, from the player's or
 owner's side, not a layer-by-layer list. Link the spec sections it implements rather than

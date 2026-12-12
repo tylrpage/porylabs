@@ -97,7 +97,16 @@ Follow "How the unblock session works with the owner" in `tools/queue/README.md`
    `to-tickets` skill's guidelines (`.claude/skills/to-tickets/SKILL.md`, sections 3 to 5):
    tracer-bullet slices that fit one fresh session, its body template with **Blocked by** first,
    no file paths or code, and its quiz (granularity, blocking edges, seams, card assumptions)
-   put to the owner before anything is created.
+   put to the owner before anything is created. `queue.mjs create` refuses a solver ticket
+   without a `**General rule:**` line, or with a card named outside the seams.
+
+   **The pillar review** (owner, 2026-12-12): before the owner sees solver tickets or
+   recommendations, spawn one fresh `general-purpose` agent (model unset: it judges) with the
+   prompt "Read `tools/queue/pillar-review.md` and follow it. The draft:" followed by the draft.
+   Fix what it finds, or show the owner the finding with why you disagree. Every rule already
+   says to follow the pillars; this is the check that catches it when the author didn't.
+   In an unblock session, run it once on all the recommendations for an issue before putting
+   them to the owner, and again on any ticket you draft.
 4. A new owner ruling also gets a row in `docs/rulings.md`; a design decision goes where
    the project keeps them (glossary, ADR, spec), committed.
 

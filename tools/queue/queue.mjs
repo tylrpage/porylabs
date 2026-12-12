@@ -26,6 +26,7 @@ import { fileURLToPath } from 'node:url'
 import { land, notLanded, REASONS, rebaseOntoMain } from './land.mjs'
 import { modelFor as pickModel } from './model.mjs'
 import { tickBoxes } from './tick.mjs'
+import { cardNames, checkTicket } from './ticket-check.mjs'
 import { ensureWorktree, isClean } from './worktree.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -554,12 +555,22 @@ function parseFlags(argv) {
     else if (a === '--milestone') flags.milestone = argv[++i]
     else if (a === '--label') flags.add.push(argv[++i])
     else if (a === '--not-planned') flags.notPlanned = true
+    else if (a === '--special-case') flags.specialCase = true
     else flags.rest.push(a)
   }
   return flags
 }
 
 const footer = "_Opened by Claude through the work queue, at the owner's request._"
+// A solver ticket must state its general rule before it is written (ticket-check.mjs).
+function refuseUnchecked(title, body) {
+  const names = cardNames(path.join(ROOT, 'web/public/data/cards.json'))
+  const errors = checkTicket(title, body, names, { specialCase: flags.specialCase })
+  if (!errors.length) return
+  for (const e of errors) console.error(`queue: refused. ${e}`)
+  die("a special case the owner has OK'd passes with --special-case (ADR 0009, pillar 7).")
+}
+
 const withFooter = (body) => [body.trim(), '', '---', footer, ''].join('\n')
 
 const [cmd, ...argv] = process.argv.slice(2)
@@ -631,6 +642,7 @@ ${r.detail}`)
       die('usage: create --title T --file body.md [--milestone M] [--label L]...')
     }
     const body = fs.readFileSync(flags.file === '-' ? 0 : flags.file, 'utf8')
+    if (!flags.add.includes(L.idea)) refuseUnchecked(flags.title, body)
     const args = ['issue', 'create', '--title', flags.title, '--body-file', '-']
     if (flags.milestone) {
       const all = ghApi(`repos/${CONFIG.repo}/milestones?state=all&per_page=100`)
@@ -647,6 +659,8 @@ ${r.detail}`)
     const [n] = flags.rest
     if (!n || !flags.file) die('usage: edit <issue> --file body.md [--title T]')
     const body = fs.readFileSync(flags.file === '-' ? 0 : flags.file, 'utf8')
+    const issue = viewIssue(n)
+    if (!hasLabel(issue, L.idea)) refuseUnchecked(flags.title ?? issue.title, body)
     const args = ['issue', 'edit', String(n), '--body-file', '-']
     if (flags.title) args.push('--title', flags.title)
     gh(args, withFooter(body))

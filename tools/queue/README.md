@@ -107,7 +107,11 @@ fast-forwarding, and stops at a conflict for the owner to fix in the worktree
 is the net. Nothing is pushed.
 
 Tests (throwaway repos): `node --test tools/queue/worktree.test.mjs tools/queue/land.test.mjs`;
-unit: `node --test tools/queue/tick.test.mjs tools/queue/model.test.mjs`.
+unit: `node --test tools/queue/tick.test.mjs tools/queue/model.test.mjs tools/queue/ticket-check.test.mjs`.
+
+Solver tickets: `create` and `edit` run `ticket-check.mjs` (a `**General rule:**` line, no card
+named outside the seams; `--special-case` with the owner's OK). Drafts get the fresh pillar
+review in `pillar-review.md` before the owner sees them.
 
 ## Rules files
 
