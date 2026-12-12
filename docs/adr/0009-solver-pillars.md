@@ -32,6 +32,17 @@ Decided (owner grill, 2026-12-11, #129): the pillars below are the solver's desi
    the engine and the draw groups, and nothing is merged or pruned except by a fact of the
    turn that no later play undoes.
 7. **A special case needs the owner's OK**, with the general rule it stands in for named.
+8. **Every DSL word is read once, from its own fields** (owner, 2026-12-12). A card file
+   says everything a card does in DSL words, and the map reads each word for what it says,
+   whatever that is: cards moved from one place to another (a search, an attachment, a
+   discard, a draw), something the play needs (a cost, a condition), a limit (once a turn),
+   a change to something the engine judges (a Retreat Cost), an amount taken from another
+   step. The reading comes from the word's own fields, the ones the engine runs, for every
+   value they can hold, never from a list of the combinations met so far ("an attachment
+   from the discard pile to the Bench"). Words that only mean something together (a draw
+   that counts the cards a discard took) get one rule per kind of combination, never per
+   card. A word the map can't read yet is a **hole**: named, and listed with every other
+   hole in one place.
 
 **How a session checks itself.**
 - **The "read from" line.** For every condition a solver change adds, the ticket and the built
@@ -45,6 +56,13 @@ Decided (owner grill, 2026-12-11, #129): the pillars below are the solver's desi
   only a loud gap can. (Found in M6c 05–06: the engine's copy check took candidates only from
   the hand, the discard pile and play, and a card in the deck fell to a catch-all and was
   dead, so Nest Ball benching Latias ex was never a way.)
+- **The holes list** (owner, 2026-12-12). Every DSL word is sorted, with no catch-all: read,
+  not read yet, or nothing the map needs (it changes nothing a piece or a way is about). A
+  word not read yet gives "not judged yet" in the answer wherever a decklist holds it. A
+  session that adds a DSL word sorts it and reads it in the same change, or says in its
+  summary that it left a hole. A word read only for some of its values ("a discard, from
+  the hand") is a hole for the others, and filling it one combination at a time breaks
+  pillar 8.
 - **The same card by every route.** A new kind of way is tested from every zone its card can
   come from and by every kind of move that can take it there (a search, a draw, a search
   straight to the Bench, a recovery): the same card reaching the same place gets the same
