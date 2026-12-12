@@ -32,6 +32,8 @@ use catalogue::{Action, Source};
 #[cfg(test)]
 pub(crate) use graph::take_copied;
 use graph::{Group, Map, Piece, Status};
+#[cfg(test)]
+pub(crate) use lines::settled;
 pub use lines::{LeftOut, MapPlay, Stop};
 use lines::{Lines, Range};
 

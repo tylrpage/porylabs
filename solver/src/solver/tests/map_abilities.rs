@@ -20,7 +20,7 @@
 
 use super::in_play_piece::in_play;
 use super::inert::{LUNATONE, SOLROCK, SWITCH};
-use super::map_active::{checked, played, ways};
+use super::map_active::{checked, checked_with, played, ways};
 use super::map_draws::makuhita_stuck;
 use super::*;
 use crate::cards::testing::{
@@ -86,7 +86,12 @@ fn a_second_draw_2_pokemon_drawn_after_the_first_used_its_ability_is_benched_and
         &[DRAW_2_POKEMON, BLANK_ITEM, BLANK_ITEM, BLANK_ITEM, BLANK_ITEM],
         BLANK_ITEM,
     );
-    let answer = checked(&s, &riolu_active());
+    // Switch played to put Makuhita on the Bench doesn't say who comes up (M6c 22).
+    let answer = checked_with(
+        &s,
+        &riolu_active(),
+        &["a choice the way doesn't settle (which Benched Pokémon)"],
+    );
     let closed_form = at_least_one(52, 2, 2) + 49.0 / choose(52, 2) * at_least_one(50, 2, 2);
     assert!(
         (answer.floor - closed_form).abs() < 1e-12,
@@ -94,6 +99,8 @@ fn a_second_draw_2_pokemon_drawn_after_the_first_used_its_ability_is_benched_and
         answer.floor,
         answer.dump
     );
+    // The Switch case (M6c 22) is met only at reads where Switch to Riolu makes the goal, so
+    // it adds nothing to the ceiling.
     assert_eq!(answer.floor, answer.ceiling);
     assert!(!answer.dump.contains("Ability not used"), "{}", answer.dump);
     assert!(
@@ -123,7 +130,11 @@ fn a_second_draw_2_pokemon_drawn_after_the_first_used_its_ability_is_benched_and
         })
         .unwrap();
     s.call(drawn).unwrap();
-    let answer = checked(&s, &riolu_active());
+    let answer = checked_with(
+        &s,
+        &riolu_active(),
+        &["a choice the way doesn't settle (which Benched Pokémon)"],
+    );
     assert!(
         (answer.floor - at_least_one(50, 2, 2)).abs() < 1e-12,
         "{}",

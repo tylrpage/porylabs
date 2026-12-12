@@ -37,6 +37,7 @@ mod line_rules;
 mod line_tree;
 mod map_abilities;
 mod map_active;
+mod map_choices;
 mod map_costs;
 mod map_draws;
 mod map_range;

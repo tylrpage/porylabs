@@ -10,7 +10,9 @@
 use std::collections::BTreeMap;
 
 use crate::card_data::Cards;
-use crate::engine::{ContinuousEffect, ContinuousKind, Filter, Put, Restriction, Session, ValueKind};
+use crate::engine::{
+    ChoiceKind, ContinuousEffect, ContinuousKind, Filter, Put, Restriction, Session, ValueKind,
+};
 use crate::game::queries::{
     abilities_used_this_turn, bench_limit, energy_attached_this_turn, retreated_this_turn,
     stadium_played_this_turn, stadium_used_this_turn, unseen,
@@ -481,6 +483,10 @@ pub(crate) enum Unjudged {
     Triggered,
     /// A piece of a kind the map grows no way to yet (`Piece::not_grown`), not holding.
     NotGrown,
+    /// A choice on the way's play with more than one allowed answer that the way's own pieces
+    /// don't settle (`Lines::settled`): the map plays its fixed answer, so the line is played,
+    /// but another answer may do more.
+    Unsettled(ChoiceKind),
 }
 
 impl Unjudged {
@@ -494,7 +500,35 @@ impl Unjudged {
                 "{what}: no way to it is grown yet ({} would make it hold)",
                 piece.not_grown().unwrap_or("a play")
             ),
+            Unjudged::Unsettled(kind) => {
+                format!(
+                    "a choice the way doesn't settle ({}), for {what}",
+                    choice_name(*kind)
+                )
+            }
         }
+    }
+}
+
+/// A choice's kind, for the dump.
+fn choice_name(kind: ChoiceKind) -> &'static str {
+    match kind {
+        ChoiceKind::CallCoin => "heads or tails",
+        ChoiceKind::GoFirst => "who goes first",
+        ChoiceKind::MulliganDraws => "the mulligan draws",
+        ChoiceKind::RetreatCost => "which Energy pays the Retreat Cost",
+        ChoiceKind::Discard => "which cards and how many to discard",
+        ChoiceKind::Search => "which cards and how many the search takes",
+        ChoiceKind::Benched => "which Benched Pokémon",
+        ChoiceKind::InPlay => "which Pokémon in play",
+        ChoiceKind::Attached => "which attached card",
+        ChoiceKind::Evolution => "which Evolution card",
+        ChoiceKind::OpponentsBenched => "which of the opponent's Benched Pokémon",
+        ChoiceKind::Promote => "which Pokémon is promoted",
+        ChoiceKind::May => "whether to use the Ability",
+        ChoiceKind::TriggerOrder => "which Ability resolves first",
+        ChoiceKind::Devolve => "how far to devolve",
+        ChoiceKind::Mode => "which mode",
     }
 }
 

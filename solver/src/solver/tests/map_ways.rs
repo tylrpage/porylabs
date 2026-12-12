@@ -335,11 +335,17 @@ fn assert_odds(answer: &crate::solver::map::MapAnswer, closed_form: f64) {
 #[test]
 fn a_search_benching_latias_ex_from_the_deck_is_judged_by_its_card() {
     let s = latias_ex_in_the_deck(&[(PRECIOUS_TROLLEY, 1)], &[PRECIOUS_TROLLEY], HARIYAMA);
-    let answer = checked(&s, &riolu_active());
+    // Precious Trolley may bench any number of Basic Pokémon: it takes Latias ex, and more
+    // (a Pawniard) is another answer the way doesn't settle (M6c 22).
+    let answer = checked_with(
+        &s,
+        &riolu_active(),
+        &["a choice the way doesn't settle (which cards and how many the search takes)"],
+    );
     assert_odds(&answer, 1.0 - 6.0 / 52.0);
     assert_eq!(ways(&answer), ["Precious Trolley", "retreat"]);
     assert!(active_is(&played(&s, &answer), RIOLU));
-    assert!(answer.not_judged.is_empty(), "{:?}", answer.not_judged);
+    assert_eq!(answer.not_judged.len(), 1, "{:?}", answer.not_judged);
 }
 
 /// Ultra Ball ("You can use this card only if you discard 2 other cards from your hand. Search
@@ -348,7 +354,12 @@ fn a_search_benching_latias_ex_from_the_deck_is_judged_by_its_card() {
 #[test]
 fn a_search_to_the_hand_then_the_bench_gives_latias_ex_the_same_judgment() {
     let s = latias_ex_in_the_deck(&[(ULTRA_BALL, 1)], &[ULTRA_BALL], HARIYAMA);
-    let answer = checked(&s, &riolu_active());
+    // With Latias ex prized, the search takes nothing where it could take a Pawniard (M6c 22).
+    let answer = checked_with(
+        &s,
+        &riolu_active(),
+        &["a choice the way doesn't settle (which cards and how many the search takes)"],
+    );
     assert_odds(&answer, 1.0 - 6.0 / 52.0);
     assert_eq!(ways(&answer), ["Ultra Ball", "bench", "retreat"]);
     assert!(active_is(&played(&s, &answer), RIOLU));
@@ -424,9 +435,12 @@ fn by_word(deck: &[(&'static str, u32)], hand: &[&'static str]) -> Session<'stat
 }
 
 /// The prints tried on a copy while the map answers the goal on the board.
-fn tried_on_a_copy(s: &Session<'static>) -> (crate::solver::map::MapAnswer, Vec<String>) {
+fn tried_on_a_copy(
+    s: &Session<'static>,
+    not_judged: &[&str],
+) -> (crate::solver::map::MapAnswer, Vec<String>) {
     crate::solver::map::take_copied();
-    let answer = checked(s, &riolu_active());
+    let answer = checked_with(s, &riolu_active(), not_judged);
     let mut tried = crate::solver::map::take_copied();
     tried.sort();
     tried.dedup();
@@ -439,7 +453,7 @@ fn with_makuhita_and_riolu_in_the_hand_beside_latias_ex_only_latias_ex_is_tried_
         &[(LATIAS_EX, 1), (MAKUHITA, 1), (RIOLU, 1)],
         &[MAKUHITA, RIOLU, LATIAS_EX],
     );
-    let (answer, tried) = tried_on_a_copy(&s);
+    let (answer, tried) = tried_on_a_copy(&s, &[]);
     assert_eq!(answer.floor, 1.0);
     assert_eq!(ways(&answer), ["bench", "retreat"]);
     assert!(active_is(&played(&s, &answer), RIOLU));
@@ -460,7 +474,12 @@ fn a_candidate_in_the_deck_is_taken_by_its_word_and_makuhita_there_is_not_tried(
         ],
         &[PRECIOUS_TROLLEY],
     );
-    let (answer, tried) = tried_on_a_copy(&s);
+    // Precious Trolley may bench any number of Basic Pokémon: more than Latias ex is another
+    // answer the way doesn't settle (M6c 22).
+    let (answer, tried) = tried_on_a_copy(
+        &s,
+        &["a choice the way doesn't settle (which cards and how many the search takes)"],
+    );
     assert_odds(&answer, 1.0 - 6.0 / 52.0);
     assert_eq!(ways(&answer), ["Precious Trolley", "retreat"]);
     assert_eq!(tried, [LATIAS_EX]);

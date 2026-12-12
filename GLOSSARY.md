@@ -115,7 +115,10 @@ _Avoid_: move, option
 
 **Choice**:
 What the engine asks a player for partway through a command: which cards, which Pokémon, how
-many, in what order, or whether to use a "may".
+many, in what order, or whether to use a "may". On the map, a choice is **settled** when at
+most one allowed answer holds every pick the way's own pieces ask for (the card it moves, the
+Pokémon that fits it); a choice with more answers that the way doesn't settle is not judged
+yet (see **Way**).
 _Avoid_: prompt, decision
 
 **Chance**:

@@ -148,7 +148,13 @@ fn an_ability_that_draws_2() {
         &[DRAW_2_POKEMON, BLANK_ITEM, BLANK_ITEM, BLANK_ITEM, BLANK_ITEM],
         BLANK_ITEM,
     );
-    let answer = checked(&s, &riolu_active());
+    // Switch played to put Makuhita on the Bench (for Hariyama to evolve it there) doesn't
+    // say which Benched Pokémon comes up (M6c 22).
+    let answer = checked_with(
+        &s,
+        &riolu_active(),
+        &["a choice the way doesn't settle (which Benched Pokémon)"],
+    );
     assert_odds(&answer, at_least_one(52, 2, 2));
     assert_eq!(ways(&answer), ["bench", "Draw 2 Pokémon's Draw 2", "Switch"]);
     assert!(active_is(&played(&s, &answer), &[RIOLU]));
@@ -291,10 +297,15 @@ fn two_ways_that_conflict_over_the_switch_are_each_valued_and_the_better_kept() 
     // With Blank Items to discard, Ultra Ball keeps the Switch: it finds one of the two
     // unless both are prized (C(6,2) / C(52,2)), and wins.
     let s = conflict(1, &[ULTRA_BALL, SWITCH, BLANK_ITEM, BLANK_ITEM, BLANK_ITEM]);
+    // Ultra Ball's 2 cards discarded are the map's fixed answer (M6c 22): the way doesn't
+    // settle them.
     let answer = checked_with(
         &s,
         &riolu_or_pawniard_active(),
-        &["the hand shuffled into the deck"],
+        &[
+            "the hand shuffled into the deck",
+            "a choice the way doesn't settle (which cards and how many to discard)",
+        ],
     );
     assert_odds(&answer, 1.0 - choose(6, 2) / choose(52, 2));
     assert_eq!(ways(&answer), ["Ultra Ball", "bench", "Switch"]);
@@ -305,10 +316,16 @@ fn two_ways_that_conflict_over_the_switch_are_each_valued_and_the_better_kept() 
     // With only Ultra Ball and the Switch besides it, Ultra Ball must discard the Switch and
     // Draw 4 Supporter: what it finds can't be moved up, so the draw wins.
     let s = conflict(4, &[ULTRA_BALL, SWITCH]);
+    // With both prized, Ultra Ball's search takes nothing where it could take another
+    // Pokémon; and after the draw its discard has more than one answer (M6c 22).
     let answer = checked_with(
         &s,
         &riolu_or_pawniard_active(),
-        &["the hand shuffled into the deck"],
+        &[
+            "the hand shuffled into the deck",
+            "a choice the way doesn't settle (which cards and how many the search takes)",
+            "a choice the way doesn't settle (which cards and how many to discard)",
+        ],
     );
     assert!(answer.floor > 0.0, "{}", answer.dump);
     assert_eq!(ways(&answer)[0], "Draw 4 Supporter", "{}", answer.dump);

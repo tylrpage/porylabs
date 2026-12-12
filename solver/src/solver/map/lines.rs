@@ -247,6 +247,9 @@ pub(crate) struct Lines<'m, 'c> {
     pub(crate) not_judged: Vec<String>,
     /// How many times a case not judged yet was met.
     hits: usize,
+    /// The choices met by `drive` that the way doesn't settle (`settled`), by way, until the
+    /// caller records them (`record_unsettled`).
+    unsettled: std::cell::RefCell<Vec<(usize, ChoiceKind)>>,
     /// The prints the ways being made are judged by (`Map::nearer`), innermost last: a search
     /// for one of their needs picks one of them first.
     wanted: Vec<Print>,
@@ -264,6 +267,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             ceiling,
             not_judged: Vec::new(),
             hits: 0,
+            unsettled: std::cell::RefCell::new(Vec::new()),
             wanted: Vec::new(),
             nodes: Vec::new(),
             ranking: BinaryHeap::new(),
@@ -567,6 +571,7 @@ impl<'m, 'c> Lines<'m, 'c> {
         self.count(1);
         let from = self.nodes.len();
         let mut s = (*at).clone();
+        let mut unsettled = false;
         let children = match s.call(outcome.clone()) {
             Err(reason) => {
                 self.tried.push(Tried {
@@ -582,6 +587,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                     Some(way) => self.drive(way, s, play, mode, aim),
                     None => Ok(Driven::Commands(Box::new(s), play)),
                 };
+                unsettled = self.record_unsettled(&at);
                 match driven {
                     Ok(Driven::Commands(at, play)) => {
                         let r = self.read(&at);
@@ -608,10 +614,20 @@ impl<'m, 'c> Lines<'m, 'c> {
                 }
             }
         };
+        // A choice the way doesn't settle on the rest of the play: the play goes on with the
+        // map's answer, and the case sits beside it, as at a read.
+        let children = if unsettled {
+            let played = self.over(Kind::Sum(children), 1.0);
+            let case = self.add(Vec::new(), 1.0, Kind::NotJudged);
+            self.nodes[n].kind = Kind::Best(vec![played, case]);
+            vec![played, case]
+        } else {
+            self.nodes[n].kind = Kind::Sum(children.clone());
+            children
+        };
         for &c in &children {
             self.nodes[c].parent = Some(n);
         }
-        self.nodes[n].kind = Kind::Sum(children);
         self.settle(from, Some(n));
     }
 
@@ -886,7 +902,9 @@ impl<'m, 'c> Lines<'m, 'c> {
         } else {
             None
         };
-        match self.play(way, chosen, &b.s) {
+        let played = self.play(way, chosen, &b.s);
+        self.record_unsettled(&b.s);
+        match played {
             Ok(Driven::Commands(at, play)) => {
                 let at = *at;
                 let mut plays = b.plays.clone();
@@ -939,6 +957,27 @@ impl<'m, 'c> Lines<'m, 'c> {
             plays,
             end: End::NotJudged(text),
         });
+    }
+
+    /// Records the choices `drive` met that the way doesn't settle: each a case not judged yet,
+    /// counted toward the ceiling of the read it is met in, the line still played with the
+    /// map's answer. Whether there was one.
+    fn record_unsettled(&mut self, s: &Session) -> bool {
+        let met = std::mem::take(&mut *self.unsettled.borrow_mut());
+        for &(way, kind) in &met {
+            let cards = s.card_data();
+            let serves = self.map.ways[way].serves;
+            let text = format!(
+                "{} → p{serves}: {}",
+                self.map.way_name(way, cards),
+                Unjudged::Unsettled(kind).describe(&self.map.pieces[serves], cards)
+            );
+            self.hits += 1;
+            if !self.not_judged.contains(&text) {
+                self.not_judged.push(text);
+            }
+        }
+        !met.is_empty()
     }
 
     /// Proposes the way's play to the engine from `s` and answers its choices (`drive`); with
@@ -1127,10 +1166,13 @@ impl<'m, 'c> Lines<'m, 'c> {
     /// (`mode` of them used so far); a Pokémon or an attached card by the pieces the way takes
     /// from and serves (`fits`); a search's card by the piece it takes from; a discard by the
     /// piece it serves when that is the discard pile, else the cards the lookup knows least;
-    /// any other by its first allowed answer. A chance step of the player's (a draw, the first
-    /// search's `Prizes` chance) or a coin flip stops it: its groups (`chance::outcomes`) are
-    /// valued in the ranking's order, the play going on from each. A refused answer drops the
-    /// line. A search picks a card of `aim`'s prints first.
+    /// any other by its first allowed answer. That answer is only right where the way settles
+    /// the choice (`settled`, M6c 22): a choice with more than one allowed answer that the
+    /// way's pieces don't settle is still answered so, but noted (`unsettled`) as a case not
+    /// judged yet, never a fact. A chance step of the player's (a draw, the first search's
+    /// `Prizes` chance) or a coin flip stops it: its groups (`chance::outcomes`) are valued in
+    /// the ranking's order, the play going on from each. A refused answer drops the line. A
+    /// search picks a card of `aim`'s prints first.
     fn drive(
         &self,
         way: usize,
@@ -1146,52 +1188,9 @@ impl<'m, 'c> Lines<'m, 'c> {
         let moved = piece(w.moved);
         let served = &self.map.pieces[w.serves];
         loop {
-            let picks = match s.pause().clone() {
+            let choice = match s.pause().clone() {
                 Pause::Commands(p) if p == self.player => return Ok(Driven::Commands(Box::new(s), play)),
-                Pause::Choice(choice) if choice.player == self.player => match choice.kind {
-                    ChoiceKind::Mode => match entry.modes.get(mode) {
-                        Some(&m) if choice.options.contains(&Pick::Count(m)) => {
-                            mode += 1;
-                            vec![Pick::Count(m)]
-                        }
-                        _ => return Err((Some(play), "its mode isn't offered".into())),
-                    },
-                    ChoiceKind::Benched | ChoiceKind::Promote | ChoiceKind::InPlay | ChoiceKind::Attached => {
-                        let wanted = choice
-                            .options
-                            .iter()
-                            .find(|pick| self.fits(&s, choice.kind, pick, moved, served, w.to, target));
-                        vec![wanted.unwrap_or(&choice.options[0]).clone()]
-                    }
-                    ChoiceKind::Search if matches!(moved, Some(Piece::InDeck(_) | Piece::InDiscard(_))) => {
-                        self.picked(&s, &choice, moved, choice.min.max(1).min(choice.max), &aim.prints)
-                    }
-                    ChoiceKind::Discard | ChoiceKind::RetreatCost if choice.only.is_empty() => {
-                        let wanted = if matches!(served, Piece::InDiscard(_)) {
-                            moved
-                        } else {
-                            None
-                        };
-                        self.picked(&s, &choice, wanted, choice.min, &[])
-                    }
-                    ChoiceKind::RetreatCost if matches!(served, Piece::InDiscard(_)) => {
-                        let group = moved.and_then(Piece::group);
-                        let state = s.state();
-                        let cards = s.card_data();
-                        let passes = |pick: &Pick| match (pick, &group) {
-                            (Pick::Card(id), Some(g)) => {
-                                state.print_of(*id).is_some_and(|p| g.passes(cards, p))
-                            }
-                            _ => false,
-                        };
-                        let set = choice.only.iter().find(|set| set.iter().any(passes));
-                        set.unwrap_or(&choice.only[0]).clone()
-                    }
-                    _ => match choice.only.first() {
-                        Some(set) => set.clone(),
-                        None => choice.options.iter().take(choice.min as usize).cloned().collect(),
-                    },
-                },
+                Pause::Choice(choice) if choice.player == self.player => choice,
                 Pause::Chance(chance) => {
                     let Some(outcomes) = chance::outcomes(self.map, &s, &chance, self.player) else {
                         return Err((Some(play), "a chance step the map doesn't value".into()));
@@ -1207,6 +1206,64 @@ impl<'m, 'c> Lines<'m, 'c> {
                 }
                 other => return Err((Some(play), format!("the engine stopped at {other:?}"))),
             };
+            let passes = |p: Option<&Piece>, pick: &Pick| self.passes(&s, p, pick);
+            // The answer, and of its picks those the way's own pieces ask for (none: the
+            // answer is the map's fixed one).
+            let (picks, asked): (Vec<Pick>, Vec<Pick>) = match choice.kind {
+                ChoiceKind::Mode => match entry.modes.get(mode) {
+                    Some(&m) if choice.options.contains(&Pick::Count(m)) => {
+                        mode += 1;
+                        (vec![Pick::Count(m)], vec![Pick::Count(m)])
+                    }
+                    _ => return Err((Some(play), "its mode isn't offered".into())),
+                },
+                ChoiceKind::Benched | ChoiceKind::Promote | ChoiceKind::InPlay | ChoiceKind::Attached => {
+                    let wanted = choice
+                        .options
+                        .iter()
+                        .find(|pick| self.fits(&s, choice.kind, pick, moved, served, w.to, target));
+                    match wanted {
+                        Some(pick) => (vec![pick.clone()], vec![pick.clone()]),
+                        None => (vec![choice.options[0].clone()], Vec::new()),
+                    }
+                }
+                ChoiceKind::Search if matches!(moved, Some(Piece::InDeck(_) | Piece::InDiscard(_))) => {
+                    let picks =
+                        self.picked(&s, &choice, moved, choice.min.max(1).min(choice.max), &aim.prints);
+                    let asked = picks.iter().filter(|p| passes(moved, p)).cloned().collect();
+                    (picks, asked)
+                }
+                ChoiceKind::Discard | ChoiceKind::RetreatCost if choice.only.is_empty() => {
+                    let wanted = if matches!(served, Piece::InDiscard(_)) {
+                        moved
+                    } else {
+                        None
+                    };
+                    let picks = self.picked(&s, &choice, wanted, choice.min, &[]);
+                    let asked = picks.iter().filter(|p| passes(wanted, p)).cloned().collect();
+                    (picks, asked)
+                }
+                ChoiceKind::RetreatCost if matches!(served, Piece::InDiscard(_)) => {
+                    let set = choice
+                        .only
+                        .iter()
+                        .find(|set| set.iter().any(|p| passes(moved, p)))
+                        .unwrap_or(&choice.only[0])
+                        .clone();
+                    let asked = set.iter().filter(|p| passes(moved, p)).cloned().collect();
+                    (set, asked)
+                }
+                _ => match choice.only.first() {
+                    Some(set) => (set.clone(), Vec::new()),
+                    None => (
+                        choice.options.iter().take(choice.min as usize).cloned().collect(),
+                        Vec::new(),
+                    ),
+                },
+            };
+            if !settled(&s, &choice, &asked) {
+                self.unsettled.borrow_mut().push((way, choice.kind));
+            }
             if let Err(reason) = s.answer(&picks) {
                 return Err((Some(play), format!("answer refused by the engine: {reason:?}")));
             }
@@ -1259,6 +1316,20 @@ impl<'m, 'c> Lines<'m, 'c> {
                 .collect();
         }
         options.into_iter().take(count).map(|(_, p)| p.clone()).collect()
+    }
+
+    /// Whether a pick is a card of `piece`'s group.
+    fn passes(&self, s: &Session, piece: Option<&Piece>, pick: &Pick) -> bool {
+        let state = s.state();
+        let print = match pick {
+            Pick::Card(id) => state.print_of(*id),
+            Pick::Print(p) => Some(p.as_str()),
+            _ => None,
+        };
+        match (piece.and_then(Piece::group), print) {
+            (Some(g), Some(p)) => g.passes(s.card_data(), p),
+            _ => false,
+        }
     }
 
     /// Whether a pick of a Pokémon or an attached card is the one the way means: a Benched
@@ -1321,5 +1392,62 @@ impl<'m, 'c> Lines<'m, 'c> {
             }
             _ => false,
         }
+    }
+}
+
+/// Whether a choice is settled: at most one allowed answer holds every pick in `asked` (the
+/// picks the way's own pieces ask for; none, and it is whether the choice has one allowed
+/// answer). A count above the minimum is another answer. Cards of one print in the hand, the
+/// deck, the discard pile or the Energy paying the Retreat Cost are one answer whichever copy
+/// is picked (the copies are the same card there); a Pokémon in play or a card attached to
+/// one is told apart by the card.
+pub(crate) fn settled(s: &Session, choice: &Choice, asked: &[Pick]) -> bool {
+    use std::collections::BTreeMap;
+    let state = s.state();
+    let by_print = matches!(
+        choice.kind,
+        ChoiceKind::Discard | ChoiceKind::Search | ChoiceKind::RetreatCost | ChoiceKind::Evolution
+    );
+    let class = |pick: &Pick| match pick {
+        Pick::Card(id) if by_print => state
+            .print_of(*id)
+            .map_or_else(|| format!("{pick:?}"), |p| format!("print {p}")),
+        Pick::Print(p) => format!("print {p}"),
+        _ => format!("{pick:?}"),
+    };
+    let tally = |picks: &[Pick]| {
+        let mut t: BTreeMap<String, usize> = BTreeMap::new();
+        for p in picks {
+            *t.entry(class(p)).or_default() += 1;
+        }
+        t
+    };
+    let held = tally(asked);
+    if !choice.only.is_empty() {
+        let mut answers: Vec<BTreeMap<String, usize>> = choice
+            .only
+            .iter()
+            .map(|set| tally(set))
+            .filter(|t| held.iter().all(|(k, n)| t.get(k).is_some_and(|m| m >= n)))
+            .collect();
+        answers.sort();
+        answers.dedup();
+        return answers.len() <= 1;
+    }
+    // The options left once the asked picks are taken, by class, and how many more an answer
+    // takes of them.
+    let rest: Vec<usize> = tally(&choice.options)
+        .into_iter()
+        .map(|(k, n)| n.saturating_sub(held.get(&k).copied().unwrap_or(0)))
+        .filter(|&n| n > 0)
+        .collect();
+    let left: usize = rest.iter().sum();
+    let lo = (choice.min as usize).saturating_sub(asked.len());
+    let hi = (choice.max as usize).saturating_sub(asked.len()).min(left);
+    match lo.cmp(&hi) {
+        Ordering::Greater => true,
+        Ordering::Less => false,
+        // One count: one answer unless it takes some but not all of two classes or more.
+        Ordering::Equal => !(lo > 0 && lo < left && rest.len() >= 2),
     }
 }

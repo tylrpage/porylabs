@@ -3032,8 +3032,9 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      discard (a cost, or the Energy for the Retreat Cost) by the piece served when that is the
      discard pile, else the cards the lookup knows least (the fewest ways it is, then the
      fewest pieces met, so a card that is a way is kept; M6c 15), any other choice by
-     its first allowed answer (which Energy pays the Retreat Cost: valued when a goal reads
-     it). **A chance step** on a play (the player's draw, the `Prizes` chance of their first
+     its first allowed answer (which Energy pays the Retreat Cost). That fixed answer is
+     right only where the way **settles** the choice; any other choice is not judged yet
+     ("No silent dead ends" below, M6c 22). **A chance step** on a play (the player's draw, the `Prizes` chance of their first
      deck search, a coin flip) branches over its **draw groups, keyed by the lookup**
      (`chance.rs`; "Draws on the map" below): an outcome per count of each set of prints
      counted together, its chance the closed form, hypergeometric (summed from the engine's
@@ -3081,7 +3082,8 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      on its bottom, a Stage 2 skipping the Stage 1, a devolve, Tools discarded from play, a
      discard from anywhere but the hand, an attachment other than the discard pile to the
      Bench, a search from or to a place the map has no piece for, a Retreat Cost changed for
-     the turn, an effect not classified). The facts: a limit of the turn spent (the retreat,
+     the turn, an effect not classified); and a **choice the way doesn't settle** (M6c 22,
+     below). The facts: a limit of the turn spent (the retreat,
      the attachment, the Stadium play); a way that needs a piece above it on its path; a
      move that doesn't reach the piece; a card whose data says it evolves from nothing; an
      effect that moves only the opponent's cards or no card; a card the engine doesn't run
@@ -3252,8 +3254,39 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      engine refuses its Lunar Cycle (its by-name limit, a piece of its own in #170), so no
      line uses it (0%).
      **Missed lines found** (M6c 08, the reference above the map run to the end; ADR 0009's
-     "No silent dead ends"; the owner ticketed each apart, 2026-12-12): Gwynn discards the fewest Pokémon it allows, so it never draws 6 (#177: a choice the
-     way doesn't settle is not judged yet; #176: a choice a later step reads is a branch).
+     "No silent dead ends"; the owner ticketed each apart, 2026-12-12): Gwynn discards the fewest Pokémon it allows, so it never draws 6 (M6c 22: a choice the
+     way doesn't settle is not judged yet, built; #176: a choice a later step reads is a branch).
+   - *A choice the way doesn't settle* (M6c 22; ADR 0009, "No silent dead ends"). Before, a
+     choice answered by its first allowed option or its minimum (the play goes on) was sorted
+     as a fact (M6c 16); it is now a case not judged yet unless the way settles it. A choice
+     is **settled** when at most one allowed answer holds every pick the way's own pieces ask
+     for (`lines::settled`, written once for every kind of choice): the picks passing the
+     piece the way moves (the search's card; the discard's card when the piece it serves is
+     the discard pile), the Pokémon or attached card that fits the way (`Lines::fits`), the
+     entry's mode. The same reads pick the answer, so no card is named and no effect kind is
+     singled out. With no pick asked, it is whether the choice has one allowed answer. A
+     count above the minimum is another answer (Gwynn discarding 1 or 2; a search that may
+     take more than the card the way wants). Cards of one print in the hand, the deck, the
+     discard pile or the Energy paying the Retreat Cost are one answer whichever copy is
+     picked; a Pokémon in play or a card attached to one is told apart by the card. A choice
+     not settled is still answered by the map's fixed answer and the line played, so floors
+     and lines don't change; the case ("Gwynn → p…: a choice the way doesn't settle (which
+     cards and how many to discard), for …") is in the dump and `MapAnswer::not_judged`, and
+     counts toward the ceiling of the read it is met in (a group's play going on past its
+     chance step: beside that group's read). Seams (`map_choices.rs`): the #152 Gwynn board
+     (two Hariyama in the hand, 2 Switch among 52 unseen): floor 1 − C(50,3)/C(52,3) ≈ 11.3%
+     as before, the case named, the reference's 1 − C(50,6)/C(52,6) ≈ 21.9% inside the
+     range; which Energy pays a Retreat Cost of 2 from two Fighting and a Psychic: named
+     (two answers, one count); not named: Switch to Riolu with two Benched Pokémon (the way
+     asks for Riolu), Item Recovery Item taking Switch over a Blank Item, Gwynn with one
+     Hariyama (no choice). Earlier boards that now name the case, floors and lines
+     unchanged: Switch putting Makuhita on the Bench (for Hariyama to evolve it there)
+     doesn't say which Benched Pokémon comes up (the Draw 2 Pokémon boards, the Enriching
+     Energy range board, the second Draw 2 Pokémon); Ultra Ball's discard of 2 from a hand of
+     different cards (both conflict boards); a search whose wanted card is prized takes
+     nothing where it could take another Pokémon (Ultra Ball for Pecharunt ex, for Latias ex,
+     the second conflict board); Precious Trolley may bench more than Latias ex (both Trolley
+     boards).
      An open group's own ceiling, in place of 1, is #178.
 
    **Draws on the map** (M6c 07). A drawing effect is one way to every hand piece, read from

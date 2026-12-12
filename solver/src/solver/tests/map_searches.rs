@@ -110,7 +110,13 @@ fn before_the_first_deck_search_the_one_pecharunt_ex_may_be_prized() {
     // opening hand and the turn's draw) are prized. It finds Pecharunt ex unless it is one of
     // them: 1 - C(51,5) / C(52,6) = 1 - 6/52.
     let s = as_you_saw_it(&pecharunt_in_the_deck(ULTRA_BALL), 0);
-    let answer = checked(&s, &pawniard_active());
+    // With Pecharunt ex prized, the search takes nothing, where it could take another Pokémon;
+    // and Ultra Ball's discard is the map's fixed answer (M6c 22).
+    let answer = checked_with(
+        &s,
+        &pawniard_active(),
+        &["a choice the way doesn't settle (which cards and how many the search takes)"],
+    );
     let closed_form = 1.0 - 6.0 / 52.0;
     assert!(
         (answer.floor - closed_form).abs() < 1e-12,
