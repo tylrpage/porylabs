@@ -76,16 +76,57 @@ fn site_odds(s: &Session, goal: &Goal, thinning: Thinning) -> f64 {
     }
 }
 
-/// The map's answer, after the three checks: at each thinning level, run to the end, the floor
-/// and the ceiling meet, never above the reference search and never below the site's solver;
-/// and the dump naming each way of the line.
+/// What a board's dump never holds: a chance step the map doesn't value, an engine stop, an
+/// outcome refused, or a case the map doesn't judge yet (ADR 0009, "No silent dead ends").
+pub(super) const REFUSALS: [&str; 4] = [
+    "a chance step the map doesn't value",
+    "the engine stopped at",
+    "outcome refused",
+    "not judged yet",
+];
+
+/// The map's answer, after the checks: no refusal in its dump (`REFUSALS`); at each thinning
+/// level, run to the end, the floor and the ceiling meet, never above the reference search
+/// and never below the site's solver; and the dump naming each way of the line.
 pub(super) fn checked(s: &Session, goal: &Goal) -> MapAnswer {
+    checked_with(s, goal, &[])
+}
+
+/// As `checked`, on a board where the map meets cases it doesn't judge yet: each line of the
+/// dump that says "not judged yet" contains one of `not_judged`, and each of those is there. The
+/// floor is checked as in `checked`; the ceiling counts the cases, so it is at the
+/// reference's odds or above, and the range stops with them (`Stop::NotJudged`).
+pub(super) fn checked_with(s: &Session, goal: &Goal, not_judged: &[&str]) -> MapAnswer {
     let record = s.record();
     let node = record.main_line_end();
     let answer = map_at(s, goal, Thinning::All);
     // `MAP_DUMP=1` prints each board's dump.
     if std::env::var_os("MAP_DUMP").is_some() {
         eprintln!("{}", answer.dump);
+    }
+    for refusal in REFUSALS {
+        if not_judged.is_empty() || refusal != "not judged yet" {
+            assert!(!answer.dump.contains(refusal), "{refusal}:\n{}", answer.dump);
+        }
+    }
+    let cases: Vec<&str> = answer
+        .dump
+        .lines()
+        .filter(|l| l.contains("not judged yet"))
+        .collect();
+    for case in &cases {
+        assert!(
+            not_judged.iter().any(|n| case.contains(n)),
+            "{case}\n{}",
+            answer.dump
+        );
+    }
+    for n in not_judged {
+        assert!(
+            cases.iter().any(|case| case.contains(n)),
+            "{n} not met:\n{}",
+            answer.dump
+        );
     }
     let reference = if answer.already_true {
         1.0
@@ -102,16 +143,22 @@ pub(super) fn checked(s: &Session, goal: &Goal) -> MapAnswer {
                 at.floor
             );
         }
-        // Run to the end, the floor and the ceiling meet, at the reference's odds or below.
-        assert_eq!(at.stop, Stop::Explored, "{}", at.dump);
-        assert!(
-            (at.ceiling - at.floor).abs() < 1e-12,
-            "floor {} vs ceiling {}\n{}",
-            at.floor,
-            at.ceiling,
-            at.dump
-        );
+        // Run to the end, the floor and the ceiling meet (or for cases not judged, the
+        // ceiling at the reference's odds or above), the floor at the reference's or below.
         assert!(at.left_out.is_empty());
+        if not_judged.is_empty() {
+            assert_eq!(at.stop, Stop::Explored, "{}", at.dump);
+            assert!(
+                (at.ceiling - at.floor).abs() < 1e-12,
+                "floor {} vs ceiling {}\n{}",
+                at.floor,
+                at.ceiling,
+                at.dump
+            );
+        } else {
+            assert!(matches!(at.stop, Stop::Explored | Stop::NotJudged), "{}", at.dump);
+            assert!(at.ceiling + 1e-9 >= reference, "{}", at.dump);
+        }
         assert!(
             at.floor <= reference + 1e-9,
             "{} by the map vs {reference} by the reference",

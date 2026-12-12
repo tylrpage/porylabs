@@ -52,6 +52,8 @@ pub(crate) fn live_ways(map: &Map, s: &Session, player: Player) -> Vec<bool> {
 /// A print's lookup key, with `live` the ways not dead for the turn (`live_ways`); `None`: the
 /// map doesn't know it, or only by ways dead for the turn.
 pub(crate) fn key(map: &Map, live: &[bool], print: &str) -> Option<Key> {
+    // A print not in the decklist's lookup meets no piece and is no way: one of the other
+    // cards, which no line tells apart.
     let looked = map.lookup.get(print)?;
     let live_piece = |p: usize| {
         p == map.root
@@ -95,6 +97,8 @@ pub(crate) fn outcomes(
         ChanceKind::Cards { player: p, count } | ChanceKind::Prizes { player: p, count } if p == player => {
             count
         }
+        // Not valued: the line says "a chance step the map doesn't value", which the tests
+        // refuse.
         _ => return None,
     };
     // The classes: one per key, in pool order, then the other cards together (last).

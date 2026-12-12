@@ -28,7 +28,7 @@
 use super::can_attack::decklist;
 use super::in_play_piece::in_play;
 use super::inert::{SWITCH, contents};
-use super::map_active::{checked, played, ways};
+use super::map_active::{checked, checked_with, played, ways};
 use super::*;
 use crate::cards::testing::{
     BLANK_ITEM, DRAW_2_POKEMON, DRAW_4_SUPPORTER, as_you_saw_it, in_hand as hand_cards,
@@ -130,7 +130,7 @@ fn a_supporter_that_shuffles_the_hand_back_and_draws_4() {
         &[DRAW_4_SUPPORTER, BISHARP, BISHARP, BISHARP, BISHARP],
         BISHARP,
     );
-    let answer = checked(&s, &riolu_active());
+    let answer = checked_with(&s, &riolu_active(), &["the hand shuffled into the deck"]);
     // j of the 2 Switch in the deck (the rest prized), then at least one in the 4 drawn.
     let closed_form: f64 = (0..=2)
         .map(|j| choose(2, j) * choose(50, 46 - j) / choose(52, 46) * at_least_one(51, j, 4))
@@ -148,7 +148,7 @@ fn an_ability_that_draws_2() {
         &[DRAW_2_POKEMON, BLANK_ITEM, BLANK_ITEM, BLANK_ITEM, BLANK_ITEM],
         BLANK_ITEM,
     );
-    let answer = checked(&s, &riolu_active());
+    let answer = checked_with(&s, &riolu_active(), &["Ability not used this turn"]);
     assert_odds(&answer, at_least_one(52, 2, 2));
     assert_eq!(ways(&answer), ["bench", "Draw 2 Pokémon's Draw 2", "Switch"]);
     assert!(active_is(&played(&s, &answer), &[RIOLU]));
@@ -242,7 +242,11 @@ fn dudunsparce_drawn_evolved_and_its_run_away_draw_used() {
         &[GWYNN, HARIYAMA, BLANK_ITEM, BLANK_ITEM],
     );
     let unseen: u32 = crate::solver::map::unseen_count(&s, 0);
-    let answer = checked(&s, &riolu_active());
+    let answer = checked_with(
+        &s,
+        &riolu_active(),
+        &["a card taken out of play, for the Retreat Cost paid"],
+    );
     assert_odds(&answer, at_least_one(unseen, 1, 3));
     assert_eq!(ways(&answer), ["Gwynn", "evolve", "Dudunsparce's Run Away Draw"]);
     assert!(active_is(&played(&s, &answer), &[RIOLU]));
@@ -287,7 +291,11 @@ fn two_ways_that_conflict_over_the_switch_are_each_valued_and_the_better_kept() 
     // With Blank Items to discard, Ultra Ball keeps the Switch: it finds one of the two
     // unless both are prized (C(6,2) / C(52,2)), and wins.
     let s = conflict(1, &[ULTRA_BALL, SWITCH, BLANK_ITEM, BLANK_ITEM, BLANK_ITEM]);
-    let answer = checked(&s, &riolu_or_pawniard_active());
+    let answer = checked_with(
+        &s,
+        &riolu_or_pawniard_active(),
+        &["the hand shuffled into the deck"],
+    );
     assert_odds(&answer, 1.0 - choose(6, 2) / choose(52, 2));
     assert_eq!(ways(&answer), ["Ultra Ball", "bench", "Switch"]);
     assert!(active_is(&played(&s, &answer), &[RIOLU, PAWNIARD]));
@@ -297,7 +305,11 @@ fn two_ways_that_conflict_over_the_switch_are_each_valued_and_the_better_kept() 
     // With only Ultra Ball and the Switch besides it, Ultra Ball must discard the Switch and
     // Draw 4 Supporter: what it finds can't be moved up, so the draw wins.
     let s = conflict(4, &[ULTRA_BALL, SWITCH]);
-    let answer = checked(&s, &riolu_or_pawniard_active());
+    let answer = checked_with(
+        &s,
+        &riolu_or_pawniard_active(),
+        &["the hand shuffled into the deck"],
+    );
     assert!(answer.floor > 0.0, "{}", answer.dump);
     assert_eq!(ways(&answer)[0], "Draw 4 Supporter", "{}", answer.dump);
     assert!(

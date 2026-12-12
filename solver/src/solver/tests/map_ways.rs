@@ -20,7 +20,7 @@
 use super::can_attack::{active, attach, benched, decklist};
 use super::in_play_piece::in_play;
 use super::inert::SWITCH;
-use super::map_active::{checked, played, ways};
+use super::map_active::{checked, checked_with, played, ways};
 use super::*;
 use crate::engine::{Command, Session};
 use crate::solver::Place;
@@ -159,10 +159,12 @@ fn with_the_bench_full_latias_ex_cant_be_benched() {
         &[MAKUHITA, RIOLU, MAKUHITA, MAKUHITA, MAKUHITA, MAKUHITA, LATIAS_EX],
         5,
     );
-    let answer = checked(&s, &riolu_active());
+    let answer = checked_with(&s, &riolu_active(), &["a Bench spot free"]);
     assert_eq!(answer.floor, 0.0);
     assert!(
-        answer.dump.contains("a Bench spot free: doesn't hold, no way"),
+        answer
+            .dump
+            .contains("a Bench spot free: doesn't hold, not judged yet"),
         "{}",
         answer.dump
     );
@@ -289,4 +291,47 @@ fn a_pokemon_put_on_the_bench_this_turn_cant_evolve_to_be_moved_up() {
     let answer = checked(&s, &hariyama_active());
     assert_eq!(answer.floor, 0.0);
     assert!(answer.dump.contains("refused by the engine"), "{}", answer.dump);
+}
+
+/// No silent dead ends (ticket M6c 16, ADR 0009): Makuhita Active with no Energy (Retreat Cost
+/// 2) and no Energy in the hand, Riolu Benched, Precious Trolley (SSP-185: "Search your deck
+/// for any number of Basic Pokémon and put them onto your Bench.") in the hand and Latias ex
+/// only in the deck. Latias ex benched would pay the retreat (Skyliner), but the engine's copy
+/// check takes no card from the deck yet: the way is not judged yet, never dead ("no nearer").
+/// It isn't played, so the floor is 0%; it counts toward the ceiling, and no piece is named as
+/// having no way.
+#[test]
+fn a_search_benching_latias_ex_from_the_deck_is_not_judged_yet() {
+    const PRECIOUS_TROLLEY: &str = "SSP-185";
+    let list = [(MAKUHITA, 1), (RIOLU, 1), (PRECIOUS_TROLLEY, 1), (LATIAS_EX, 1)];
+    let mut hand = vec![MAKUHITA, RIOLU, PRECIOUS_TROLLEY];
+    while hand.len() < 7 {
+        hand.push(HARIYAMA);
+    }
+    let s = your_turn_1_going_second(decklist(&list), &hand, 1, &[HARIYAMA; 6], HARIYAMA);
+    let case = "a card in the deck, for the Retreat Cost paid";
+    let answer = checked_with(&s, &riolu_active(), &[case]);
+    assert_eq!(answer.floor, 0.0, "{}", answer.dump);
+    assert!(answer.ceiling > 0.0, "{}", answer.dump);
+    assert_eq!(answer.stop, crate::solver::map::Stop::NotJudged);
+    assert_eq!(answer.no_way, None);
+    // The way to the Retreat Cost paid (p2), today "dead (… no nearer)" before M6c 16.
+    let trolley = answer
+        .dump
+        .lines()
+        .find(|l| l.contains("Precious Trolley → p2 [puts a card onto the Bench]"))
+        .unwrap_or_else(|| panic!("{}", answer.dump));
+    assert!(
+        trolley.ends_with(&format!("not judged yet ({case})")),
+        "{trolley}\n{}",
+        answer.dump
+    );
+    assert!(
+        answer
+            .not_judged
+            .iter()
+            .any(|c| c.starts_with("Precious Trolley → p") && c.ends_with(case)),
+        "{:?}",
+        answer.not_judged
+    );
 }

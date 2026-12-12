@@ -2974,7 +2974,7 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      for an evolved Active are dead, and a Tool that raises the cost only makes the need
      bigger. A way whose card isn't there yet is judged once it is (a card in the discard
      pile is put from there on the copy; a card still in the deck isn't judged yet, so a
-     search straight onto the Bench for this piece is dead "no nearer"). A need that
+     search straight onto the Bench for this piece is "not judged yet", M6c 16, below). A need that
      doesn't hold is grown in turn, with the same kinds of piece wherever they sit: lines of
      several plays. **A draw** (a move of whichever cards come off the deck) is one way to
      every piece that wants a card in the hand, whatever gives it (a Supporter, an Ability,
@@ -3024,9 +3024,58 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      moves). Every way to a piece is tried and the best kept, so **two ways that conflict**
      (one moves away what the other needs: Ultra Ball's discard taking the Switch, a draw
      that shuffles the hand back) are each valued when neither is certain, and the better
-     kept. None is 0%, naming the goal piece when no way to it is left. An attach trigger is
-     played by the turn's attachment of its card, onto the Active; triggered Abilities (on
-     benching, on evolving) are in the catalogue but not proposed yet.
+     kept. None is 0%, naming the goal piece when no way to it is left (never when a way to
+     it is only not judged yet). An attach trigger is played by the turn's attachment of its
+     card, onto the Active; triggered Abilities (on benching, on evolving) are in the
+     catalogue but not proposed yet: such a way is not judged yet.
+   - *No silent dead ends* (M6c 16; ADR 0009, "How a session checks itself"). Every case in
+     the map's code that would make a way dead, skip a piece or give nothing is either a
+     fact (commented where the code decides it) or **not judged yet**: neither alive nor
+     dead, never played, shown in the dump with the piece, the way and the case ("Precious
+     Trolley → p2: a card in the deck, for the Retreat Cost paid"), and listed in
+     `MapAnswer::not_judged`. The cases not judged yet: for a piece judged by the engine, a
+     way whose card comes from a place the copy check takes none from (the deck, the Active
+     Spot, the Stadium: `Map::copy_from`), and a way that takes a card out of play (a Pokémon,
+     a card attached to one, or the Stadium, to the hand, the discard pile or the deck), which
+     the copy check can't do, unless the same entry also puts a card into play or switches
+     (one play, judged by that move: Run Away Draw from the Active and its promotion); a way
+     by an Ability that fires on its own; a piece of a kind no way is grown to yet, not
+     holding (`Piece::not_grown`: a once-a-turn Ability used, made to hold again by another
+     Pokémon of the print put into play; the Stadium in play used, by another Stadium
+     played; a Bench spot free, by a Benched Pokémon leaving play or a bigger Bench); and in
+     the catalogue, an effect that moves the player's cards in a way `Effect::moves` doesn't
+     list yet (`Effect::unread`, sorted kind by kind: the hand shuffled into the deck or put
+     on its bottom, a Stage 2 skipping the Stage 1, a devolve, Tools discarded from play, a
+     discard from anywhere but the hand, an attachment other than the discard pile to the
+     Bench, a search from or to a place the map has no piece for, a Retreat Cost changed for
+     the turn, an effect not classified). The facts: a limit of the turn spent (the retreat,
+     the attachment, the Stadium play); a way that needs a piece above it on its path; a
+     move that doesn't reach the piece; a card whose data says it evolves from nothing; an
+     effect that moves only the opponent's cards or no card; a card the engine doesn't run
+     (its support status says so to the player, ADR 0006; not the map's to flag); a play the
+     engine refuses (ADR 0007). A way not judged at a read counts toward that read's
+     ceiling, as an open group does, but valuing never changes it: the width compares the
+     floor with the ceiling the open groups alone give, and with nothing open that could
+     move the floor the range stops (`Stop::NotJudged`, when the ceiling is still above the
+     floor). An effect the catalogue can't read names no piece, so it is listed in the
+     answer but doesn't move the range. The board tests (`map_active::checked`) and the
+     real-node sample refuse "not judged yet" in a dump as they refuse a chance step the
+     map doesn't value; a board that meets a case on purpose names it
+     (`map_active::checked_with`), its floor checked as before and its ceiling at the
+     reference's odds or above. The M6c 03–08 boards that meet one (their floors and lines
+     unchanged): a Draw 2 Pokémon's Ability used (the Ability board, the second Draw 2
+     Pokémon, the Enriching Energy range board), Draw 4 Supporter's shuffle of the hand (three
+     boards), Run Away Draw from the Bench for the Retreat Cost paid (the Dudunsparce board),
+     the full Bench. Seam (`map_ways.rs`): Makuhita Active with no Energy, Riolu Benched,
+     Precious Trolley in the hand and Latias ex only in the deck: the Trolley way to the
+     Retreat Cost paid is not judged yet (it was dead "no nearer"), 0% to 100%, the
+     reference's 88.46% inside. First run of the sample with the refusal (M6c 16): on the
+     Mega Lucario ex game every node answered meets a case, so the sample fails there:
+     Meowth ex's Last-Ditch Catch (an Ability that fires on its own) as a way to a card in the
+     hand; Lillie's Determination and Judge (the hand shuffled into the deck); a Bench spot
+     free with the Bench full; Lunatone's Lunar Cycle once used. Node 125 is now 0% to 100%
+     (it was 0% to 0.70%: the ceiling counts the cases), the reference 0%. The Alakazam
+     game run still hits the build cap on every map not already true (550 to 573 pieces).
    - *The range* (`lines.rs`, M6c 08; ADR 0011). A line's plays stop at its first chance
      step: what follows is the map read again at each draw group, so a line is either one
      with no chance step (one end, worth 1 where the goal holds) or one ending in a chance
@@ -3046,7 +3095,8 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      outcome called, the rest of the play driven, and the map read again there, every way
      from that position followed at once (they share its chance and its gap, so they tie in
      the ranking). A group under a line whose ceiling is no more than its read's floor can't
-     move the answer and is never valued. **It stops** when the ceiling less the floor is
+     move the answer and is never valued. **It stops** when the ceiling less the floor (the
+     ceiling the open groups give, apart from the ways not judged yet, M6c 16) is
      under the width (`Limits::width`; `WIDTH`, 1 percentage point, to start), when the
      positions (each play proposed, each group valued) reach the budget
      (`Limits::max_positions`; a read once begun is finished), or with nothing open that
@@ -3058,7 +3108,7 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      The thinning levels are untouched; nothing is sampled.
    - *The dump*: pieces, ways (needs, moves, what it makes, status), the lookup, every line
      tried and the answer (the range when the floor and ceiling differ, where it stopped, and
-     what it left out); snapshot `solver/src/solver/tests/map_active_switch.txt`.
+     what it left out), then each case not judged yet; snapshot `solver/src/solver/tests/map_active_switch.txt`.
    - *Checked* (`solver/src/solver/tests/map_active.rs`, `map_ways.rs`): the retreat paid,
      Switch, Kieran's switch mode, the retreat used (0%) and X already Active; the retreat
      paid by the turn's attachment (twin: the attachment made, 0%), by Energy Switch (twin:
@@ -3123,7 +3173,7 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      258 to 301 ways by then (the same piece grown once per set of pieces above it), so the
      sample checks nothing there until the build is made faster.
      `map_range.rs` (M6c 08): every board above, run to the end, has its floor and ceiling
-     meet (`map_active::checked`). Gwynn drawing 3 with one Switch among the 52 unseen cards:
+     meet (`map_active::checked`), but those that meet a case not judged yet (M6c 16). Gwynn drawing 3 with one Switch among the 52 unseen cards:
      two groups, Switch drawn (3/52) and the other cards (49/52, last in the chance's order);
      stopped after one group, the likelier is the one valued (floor 0, ceiling 3/52). Enriching
      Energy drawing 4 with 2 Switch and a Draw 2 Pokémon among them (two chance steps): at a

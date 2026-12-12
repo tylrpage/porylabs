@@ -56,6 +56,11 @@ pub struct MapAnswer {
     /// For a 0% because a piece has no way left, that piece, named ("Riolu in the Active
     /// Spot").
     pub no_way: Option<String>,
+    /// Each case the map doesn't judge yet (ADR 0009, "No silent dead ends"): a way met on a
+    /// line, with the piece and the case ("Nest Ball → p2: a card in the deck, for the Retreat
+    /// Cost paid"), or a card of the decklist with an effect the catalogue can't read. A way
+    /// not judged is never played; its read counts it toward the ceiling.
+    pub not_judged: Vec<String>,
     /// The map and every line tried, as text.
     pub dump: String,
 }
@@ -157,6 +162,7 @@ fn answer(
                 already_true: true,
                 line: Vec::new(),
                 no_way: None,
+                not_judged: Vec::new(),
                 dump: format!("GOAL  {}: holds at the node, no play\n", goal.describe(q.cards)),
             });
         }
@@ -198,9 +204,18 @@ fn answer(
     }
     let tried = std::mem::take(&mut lines.tried);
     let positions = lines.positions.get();
-    let no_way = (range.floor == 0.0 && !map.has_way(map.root, &s, player, &mut Vec::new()))
+    let no_way = (range.floor == 0.0
+        && map.way_left(map.root, &s, player, &mut Vec::new()) == graph::Left::No)
         .then(|| map.pieces[map.root].describe(q.cards));
-    let dump = dump(&map, &s, player, &tried, &range, no_way.as_deref());
+    let mut not_judged = std::mem::take(&mut lines.not_judged);
+    for u in &map.catalogue.unread {
+        let name = q
+            .cards
+            .of_print(&u.print)
+            .map_or(u.print.clone(), |c| c.name.clone());
+        not_judged.push(format!("{name} ({}): {}", u.print, u.what));
+    }
+    let dump = dump(&map, &s, player, &tried, &range, no_way.as_deref(), &not_judged);
     Ok(MapAnswer {
         floor: range.floor,
         ceiling: range.ceiling,
@@ -210,6 +225,7 @@ fn answer(
         already_true: false,
         line: range.line,
         no_way,
+        not_judged,
         dump,
     })
 }
@@ -316,6 +332,7 @@ fn dump(
     tried: &[lines::Tried],
     range: &Range,
     no_way: Option<&str>,
+    not_judged: &[String],
 ) -> String {
     let cards = s.card_data();
     let mut out = String::new();
@@ -324,13 +341,19 @@ fn dump(
     writeln!(w, "PIECES").unwrap();
     for (i, piece) in map.pieces.iter().enumerate() {
         let holds = if piece.holds(s, player) {
-            "holds"
-        } else if map.has_way(i, s, player, &mut Vec::new()) {
-            "doesn't hold, has a way"
-        } else if piece.never_again_this_turn() {
-            "doesn't hold, never again this turn"
+            "holds".to_string()
         } else {
-            "doesn't hold, no way"
+            match map.way_left(i, s, player, &mut Vec::new()) {
+                graph::Left::Yes => "doesn't hold, has a way".to_string(),
+                graph::Left::NotJudged { piece, case } => format!(
+                    "doesn't hold, not judged yet ({})",
+                    case.describe(&map.pieces[piece], cards)
+                ),
+                graph::Left::No if piece.never_again_this_turn() => {
+                    "doesn't hold, never again this turn".to_string()
+                }
+                graph::Left::No => "doesn't hold, no way".to_string(),
+            }
         };
         writeln!(w, "  p{i}  {}: {holds}", piece.describe(cards)).unwrap();
     }
@@ -363,6 +386,9 @@ fn dump(
                 "dead (on a copy with the card put into play, p{} is no nearer)",
                 way.serves
             ),
+            Status::NotJudged { piece, case } => {
+                format!("not judged yet ({})", case.describe(&map.pieces[piece], cards))
+            }
         };
         writeln!(
             w,
@@ -411,6 +437,7 @@ fn dump(
                 format!("past a chance step, the map read again at each of its {n} groups")
             }
             lines::End::Dropped(why) => format!("dropped: {why}"),
+            lines::End::NotJudged(case) => format!("not judged yet: {case}"),
         };
         let plays = if plays.is_empty() {
             "no play".to_string()
@@ -445,6 +472,13 @@ fn dump(
         Stop::Explored => {}
         Stop::Width => writeln!(w, "STOPPED  at the width").unwrap(),
         Stop::Budget => writeln!(w, "STOPPED  at the position budget").unwrap(),
+        Stop::NotJudged => writeln!(w, "STOPPED  with cases the map doesn't judge yet").unwrap(),
+    }
+    if !not_judged.is_empty() {
+        writeln!(w, "NOT JUDGED YET").unwrap();
+    }
+    for case in not_judged {
+        writeln!(w, "  not judged yet: {case}").unwrap();
     }
     for l in &range.left_out {
         writeln!(

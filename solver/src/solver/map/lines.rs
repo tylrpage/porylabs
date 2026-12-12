@@ -33,7 +33,7 @@ use crate::solver::Move;
 
 use super::catalogue::{Action, Source};
 use super::chance;
-use super::graph::{At, Map, Piece};
+use super::graph::{At, Map, Piece, Unjudged};
 use crate::solver::facts::Spot;
 
 /// How many reads of the map lie above a group at most: each read follows a chance step that
@@ -70,6 +70,9 @@ pub(crate) enum End {
     Chance(usize),
     /// Why the line was dropped.
     Dropped(String),
+    /// The way is a case the map doesn't judge yet (ADR 0009, "No silent dead ends"): not
+    /// played, and its read counts it toward the ceiling.
+    NotJudged(String),
 }
 
 /// A point of a line with no chance step before it: the session there and the plays to it.
@@ -138,6 +141,9 @@ enum Kind<'c> {
     Open(Box<Open<'c>>),
     /// The chance-weighted sum of its children (a chance step's groups, a group valued).
     Sum(Vec<usize>),
+    /// The ways not judged yet at a read: worth nothing to the floor, the most they could
+    /// give to the ceiling, and never valued.
+    NotJudged,
     /// The best of its children: a read of the map, each child a line.
     Best(Vec<usize>),
 }
@@ -153,6 +159,9 @@ struct Node<'c> {
     cap: f64,
     lo: f64,
     hi: f64,
+    /// The ceiling with the cases not judged yet counted for nothing: what valuing its open
+    /// groups could still bring the floor to.
+    hv: f64,
     /// The plays from the parent's position to this node's.
     plays: Vec<MapPlay>,
     /// How many reads of the map lie above it.
@@ -165,6 +174,9 @@ struct Node<'c> {
 pub enum Stop {
     /// Every group that could move the answer was valued: the floor and the ceiling meet.
     Explored,
+    /// Every group that could move the answer was valued, and ways the map doesn't judge yet
+    /// keep the ceiling above the floor.
+    NotJudged,
     /// The range is narrower than the width asked.
     Width,
     /// The position budget is spent.
@@ -223,6 +235,10 @@ pub(crate) struct Lines<'m, 'c> {
     pub(crate) positions: std::cell::Cell<u64>,
     /// The goal's ceiling at a position (`ceiling.rs`).
     pub(crate) ceiling: &'m dyn Fn(&Session<'c>) -> f64,
+    /// Each case met that the map doesn't judge yet, once, in the order met.
+    pub(crate) not_judged: Vec<String>,
+    /// How many times a case not judged yet was met.
+    hits: usize,
     nodes: Vec<Node<'c>>,
     ranking: BinaryHeap<Ranked>,
 }
@@ -235,6 +251,8 @@ impl<'m, 'c> Lines<'m, 'c> {
             tried: Vec::new(),
             positions: std::cell::Cell::new(0),
             ceiling,
+            not_judged: Vec::new(),
+            hits: 0,
             nodes: Vec::new(),
             ranking: BinaryHeap::new(),
         }
@@ -255,14 +273,19 @@ impl<'m, 'c> Lines<'m, 'c> {
             if r.hi <= r.lo {
                 break Stop::Explored;
             }
-            if r.hi - r.lo < width {
+            // Valuing narrows only the part of the range open groups give: a case not judged
+            // yet keeps the rest open whatever is valued.
+            if r.hv <= r.lo {
+                break Stop::NotJudged;
+            }
+            if r.hv - r.lo < width {
                 break Stop::Width;
             }
             if self.positions.get() >= max_positions {
                 break Stop::Budget;
             }
             let Some(next) = self.next_open() else {
-                break Stop::Explored;
+                break Stop::NotJudged;
             };
             self.value_group(next);
         };
@@ -282,7 +305,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             ceiling,
             stop,
             line,
-            left_out: if stop == Stop::Explored {
+            left_out: if matches!(stop, Stop::Explored | Stop::NotJudged) {
                 Vec::new()
             } else {
                 self.left_out()
@@ -298,6 +321,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             cap: 1.0,
             lo: 0.0,
             hi: 1.0,
+            hv: 1.0,
             plays,
             depth: 0,
             kind,
@@ -341,7 +365,14 @@ impl<'m, 'c> Lines<'m, 'c> {
     /// analysis starts before it), a `Sum` of its groups.
     fn read(&mut self, s: &Session<'c>) -> usize {
         if let Pause::Chance(chance) = s.pause().clone() {
-            let outcomes = chance::outcomes(self.map, s, &chance, self.player).unwrap_or_default();
+            let Some(outcomes) = chance::outcomes(self.map, s, &chance, self.player) else {
+                self.tried.push(Tried {
+                    way: None,
+                    plays: Vec::new(),
+                    end: End::Dropped("a chance step the map doesn't value".into()),
+                });
+                return self.over(Kind::Best(Vec::new()), 0.0);
+            };
             return self.chance_node(Step {
                 at: Rc::new(s.clone()),
                 outcomes,
@@ -354,10 +385,14 @@ impl<'m, 'c> Lines<'m, 'c> {
                 },
             });
         }
+        let hits = self.hits;
         let made = self.make(self.map.root, s, &mut Vec::new());
         let mut children = Vec::new();
         if let Some(end) = made.det {
             children.push(self.add(end.plays, 1.0, Kind::Holds));
+        }
+        if self.hits > hits {
+            children.push(self.add(Vec::new(), 1.0, Kind::NotJudged));
         }
         // The same chance step reached through several pieces is one line: kept once.
         // Compared by their moves: two ways may name one play ("attach an Energy" of Enriching
@@ -401,9 +436,10 @@ impl<'m, 'c> Lines<'m, 'c> {
     /// are).
     fn settle(&mut self, from: usize, changed: Option<usize>) {
         for n in from..self.nodes.len() {
-            let (lo, hi) = self.worth(n);
+            let (lo, hi, hv) = self.worth(n);
             self.nodes[n].lo = lo;
             self.nodes[n].hi = hi;
+            self.nodes[n].hv = hv;
         }
         for n in (from..self.nodes.len()).rev() {
             let Some(p) = self.nodes[n].parent else {
@@ -425,33 +461,36 @@ impl<'m, 'c> Lines<'m, 'c> {
         }
         let mut at = changed;
         while let Some(n) = at {
-            let (lo, hi) = self.worth(n);
+            let (lo, hi, hv) = self.worth(n);
             let node = &mut self.nodes[n];
-            if lo == node.lo && hi == node.hi {
+            if lo == node.lo && hi == node.hi && hv == node.hv {
                 break;
             }
             node.lo = lo;
             node.hi = hi;
+            node.hv = hv;
             at = node.parent;
         }
     }
 
-    /// A node's floor and ceiling from its children's.
-    fn worth(&self, n: usize) -> (f64, f64) {
+    /// A node's floor, ceiling, and ceiling with the cases not judged counted for nothing,
+    /// from its children's.
+    fn worth(&self, n: usize) -> (f64, f64, f64) {
         let node = &self.nodes[n];
-        let (lo, hi) = match &node.kind {
-            Kind::Holds => (1.0, 1.0),
-            Kind::Open(_) => (0.0, 1.0),
-            Kind::Sum(c) => c.iter().fold((0.0, 0.0), |(lo, hi), &c| {
+        let (lo, hi, hv) = match &node.kind {
+            Kind::Holds => (1.0, 1.0, 1.0),
+            Kind::Open(_) => (0.0, 1.0, 1.0),
+            Kind::NotJudged => (0.0, 1.0, 0.0),
+            Kind::Sum(c) => c.iter().fold((0.0, 0.0, 0.0), |(lo, hi, hv), &c| {
                 let c = &self.nodes[c];
-                (lo + c.weight * c.lo, hi + c.weight * c.hi)
+                (lo + c.weight * c.lo, hi + c.weight * c.hi, hv + c.weight * c.hv)
             }),
-            Kind::Best(c) => c.iter().fold((0.0, 0.0), |(lo, hi), &c| {
+            Kind::Best(c) => c.iter().fold((0.0, 0.0, 0.0), |(lo, hi, hv), &c| {
                 let c = &self.nodes[c];
-                (f64::max(lo, c.lo), f64::max(hi, c.hi))
+                (f64::max(lo, c.lo), f64::max(hi, c.hi), f64::max(hv, c.hv))
             }),
         };
-        (lo, hi.min(node.cap).max(lo))
+        (lo, hi.min(node.cap).max(lo), hv.min(node.cap).max(lo))
     }
 
     /// The floor and ceiling of `n` worked out again from its leaves, in order, so the answer
@@ -460,7 +499,7 @@ impl<'m, 'c> Lines<'m, 'c> {
         let node = &self.nodes[n];
         let (lo, hi) = match &node.kind {
             Kind::Holds => (1.0, 1.0),
-            Kind::Open(_) => (0.0, 1.0),
+            Kind::Open(_) | Kind::NotJudged => (0.0, 1.0),
             Kind::Sum(c) => c.iter().fold((0.0, 0.0), |(lo, hi), &c| {
                 let (l, h) = self.exact(c);
                 let w = self.nodes[c].weight;
@@ -474,12 +513,13 @@ impl<'m, 'c> Lines<'m, 'c> {
         (lo, hi.min(node.cap).max(lo))
     }
 
-    /// Whether valuing open group `n` could still move the answer: not when a line above it
-    /// can't be worth more than the best line of its read already is.
+    /// Whether valuing open group `n` could still move the answer: not when the groups of a
+    /// line above it can't bring it past the best line of its read (a case not judged yet
+    /// above it counts for nothing here: valuing doesn't change it).
     fn matters(&self, n: usize) -> bool {
         let mut at = n;
         while let Some(p) = self.nodes[at].parent {
-            if matches!(self.nodes[p].kind, Kind::Best(_)) && self.nodes[at].hi <= self.nodes[p].lo + 1e-15 {
+            if matches!(self.nodes[p].kind, Kind::Best(_)) && self.nodes[at].hv <= self.nodes[p].lo + 1e-15 {
                 return false;
             }
             at = p;
@@ -578,7 +618,7 @@ impl<'m, 'c> Lines<'m, 'c> {
         };
         match &self.nodes[n].kind {
             Kind::Holds => vec![(1.0, Vec::new())],
-            Kind::Open(_) => Vec::new(),
+            Kind::Open(_) | Kind::NotJudged => Vec::new(),
             Kind::Sum(c) => c
                 .iter()
                 .flat_map(|&c| under(c, self.ends(c), self.nodes[c].weight))
@@ -718,8 +758,17 @@ impl<'m, 'c> Lines<'m, 'c> {
         let serves = w.serves;
         let base = start.plays.len();
         let mut alts = Vec::new();
+        if let Some(case) = w.unjudged.clone() {
+            self.not_judged(&start.s, way, Vec::new(), serves, &case);
+            return (None, alts);
+        }
         let mut b = start.clone();
         for &need in &needs {
+            if self.map.pieces[need].not_grown().is_some() && !self.map.pieces[need].holds(&b.s, self.player)
+            {
+                self.not_judged(&b.s, way, b.plays[base..].to_vec(), need, &Unjudged::NotGrown);
+                return (None, alts);
+            }
             let made = self.make(need, &b.s, above);
             let none = made.alts.is_empty();
             for alt in made.alts {
@@ -764,10 +813,14 @@ impl<'m, 'c> Lines<'m, 'c> {
         }
         let chosen = if self.map.pieces[serves].judged_by_engine() {
             match self.map.nearer(way, &b.s, self.player) {
-                Some(chosen) => Some(chosen),
-                None => {
+                Ok(Some(chosen)) => Some(chosen),
+                Ok(None) => {
                     let why = format!("on a copy with the card put into play, p{serves} is no nearer");
                     drop(self, &b.plays, why);
+                    return (None, alts);
+                }
+                Err(case) => {
+                    self.not_judged(&b.s, way, b.plays[base..].to_vec(), serves, &case);
                     return (None, alts);
                 }
             }
@@ -806,6 +859,27 @@ impl<'m, 'c> Lines<'m, 'c> {
                 (None, alts)
             }
         }
+    }
+
+    /// Notes a case the map doesn't judge yet, met on the way `way` (about piece `piece`): the
+    /// line is not played, and the read it is met in counts it toward the ceiling.
+    fn not_judged(&mut self, s: &Session, way: usize, plays: Vec<MapPlay>, piece: usize, case: &Unjudged) {
+        let cards = s.card_data();
+        let text = format!(
+            "{} → p{}: {}",
+            self.map.way_name(way, cards),
+            self.map.ways[way].serves,
+            case.describe(&self.map.pieces[piece], cards)
+        );
+        self.hits += 1;
+        if !self.not_judged.contains(&text) {
+            self.not_judged.push(text.clone());
+        }
+        self.tried.push(Tried {
+            way: Some(way),
+            plays,
+            end: End::NotJudged(text),
+        });
     }
 
     /// Proposes the way's play to the engine from `s` and answers its choices (`drive`); with
@@ -957,9 +1031,10 @@ impl<'m, 'c> Lines<'m, 'c> {
                     .ok_or_else(|| refused("no Pokémon to attach to".into()))?;
                 Command::AttachEnergy { card, onto }
             }
+            // Never reached: such a way is not judged yet (`Unjudged::Triggered`).
             Source::Ability { triggered: true, .. } => {
                 return Err(refused(
-                    "played by benching or evolving: not proposed by the map yet".into(),
+                    "not judged yet: an Ability that fires on its own isn't proposed".into(),
                 ));
             }
         };

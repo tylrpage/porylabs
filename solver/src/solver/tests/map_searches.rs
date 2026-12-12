@@ -20,7 +20,7 @@
 use super::can_attack::decklist;
 use super::in_play_piece::in_play;
 use super::inert::SWITCH;
-use super::map_active::{checked, played, ways};
+use super::map_active::{checked, checked_with, played, ways};
 use super::*;
 use crate::cards::testing::prints;
 use crate::cards::testing::{DRAW_4_SUPPORTER, ITEM_RECOVERY_ITEM, as_you_saw_it, with_in_discard};
@@ -205,7 +205,11 @@ fn a_card_still_in_the_deck_can_arrive_by_a_draw() {
     ];
     let s = your_turn_1_going_second(decklist(&list), &hand, 1, &[HARIYAMA; 6], HARIYAMA);
     let s = as_you_saw_it(&s, 0);
-    let answer = checked(&s, &in_play(RIOLU, Place::Active));
+    let answer = checked_with(
+        &s,
+        &in_play(RIOLU, Place::Active),
+        &["the hand shuffled into the deck"],
+    );
     let closed_form = 46.0 / 52.0 * 4.0 / 51.0;
     assert!(
         (answer.floor - closed_form).abs() < 1e-12,

@@ -22,6 +22,7 @@
 use std::sync::LazyLock;
 
 use crate::cards::{self, Script};
+use crate::engine::continuous::{ContinuousKind, ModifierKind};
 use crate::engine::{Condition, Count, Effect, Filter, Trigger, Whose};
 use crate::game::action::Zone;
 
@@ -463,6 +464,72 @@ impl Effect {
                 })
                 .collect(),
             _ => Vec::new(),
+        }
+    }
+
+    /// What this effect does to the player's own cards that `moves` doesn't list yet, for the
+    /// map's "not judged yet" (ADR 0009, "No silent dead ends"); none when `moves` lists all it
+    /// moves of them. Every kind is sorted here, none by a catch-all: an effect moves the
+    /// player's cards (read, or not yet), moves only the opponent's, or moves no card. A cost
+    /// changed for the turn is listed too: the engine works the Retreat Cost out from the whole
+    /// position, and the map can't put such an effect on a copy of it yet.
+    pub(crate) fn unread(&self) -> Option<&'static str> {
+        match self {
+            Effect::SwitchActive {
+                whose: Whose::Yours, ..
+            }
+            | Effect::MoveAttached { .. }
+            | Effect::Draw { .. }
+            | Effect::DrawUntil { .. }
+            | Effect::DrawFor { .. }
+            | Effect::ShuffleThisPokemonIntoDeck
+            | Effect::Attach {
+                from: Zone::Discard,
+                to: Zone::Bench,
+                ..
+            }
+            | Effect::Discard { from: Zone::Hand, .. } => None,
+            Effect::Search { from, to, .. } => (zone_spot(*from).is_none() || zone_spot(*to).is_none())
+                .then_some("a search from or to a place the map has no piece for"),
+            Effect::Attach { .. } => {
+                Some("an attachment from somewhere other than the discard pile, or to the Active")
+            }
+            Effect::Discard { .. } => Some("a discard from somewhere other than the hand"),
+            Effect::ShuffleHandIntoDeck { .. } => Some("the hand shuffled into the deck"),
+            Effect::HandToDeckBottom { whose: Whose::Yours } => {
+                Some("the hand put on the bottom of the deck")
+            }
+            Effect::EvolveSkippingStage1 => {
+                Some("a Stage 2 from the hand evolving a Basic, skipping the Stage 1")
+            }
+            Effect::Devolve { .. } => Some("Evolution cards from a Pokémon in play into the hand"),
+            Effect::DiscardTools { .. } => Some("Pokémon Tools discarded from Pokémon in play"),
+            Effect::Unclassified => Some("an effect of a kind not classified"),
+            Effect::ThisTurn(effect) => match &effect.kind {
+                ContinuousKind::Modifier(ModifierKind::RetreatCost(_)) => {
+                    Some("a Retreat Cost changed for the rest of the turn")
+                }
+                _ => None,
+            },
+            // Only the opponent's cards.
+            Effect::SwitchActive {
+                whose: Whose::Opponents,
+                ..
+            }
+            | Effect::HandToDeckBottom {
+                whose: Whose::Opponents,
+            }
+            | Effect::OpponentDraws { .. } => None,
+            // No card moved: the deck's order, damage, conditions, lasting "can't"s.
+            Effect::ShuffleDeck
+            | Effect::SpecialCondition { .. }
+            | Effect::MoreDamageThisTurn { .. }
+            | Effect::Lockout(_)
+            | Effect::SelfDamage { .. }
+            | Effect::AttackDamage { .. }
+            | Effect::Counters { .. } => None,
+            // The effects inside are read one by one (`inner`).
+            Effect::When { .. } | Effect::FlipCoin { .. } | Effect::Modes(_) => None,
         }
     }
 

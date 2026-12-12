@@ -212,23 +212,23 @@ impl Piece {
         }
     }
 
-    /// The same cards at another place, when the map has a kind of piece for that place.
-    fn at(cards: Group, spot: Spot) -> Option<Piece> {
+    /// The same cards at another place: the map has a kind of piece for every place.
+    fn at(cards: Group, spot: Spot) -> Piece {
         match spot {
-            Spot::Active => Some(Piece::Pokemon {
+            Spot::Active => Piece::Pokemon {
                 cards,
                 at: At::Active,
-            }),
-            Spot::Bench => Some(Piece::Pokemon { cards, at: At::Bench }),
-            Spot::Hand => Some(Piece::InHand(cards)),
-            Spot::Deck => Some(Piece::InDeck(cards)),
-            Spot::Discard => Some(Piece::InDiscard(cards)),
-            Spot::OnActive => Some(Piece::Attached {
+            },
+            Spot::Bench => Piece::Pokemon { cards, at: At::Bench },
+            Spot::Hand => Piece::InHand(cards),
+            Spot::Deck => Piece::InDeck(cards),
+            Spot::Discard => Piece::InDiscard(cards),
+            Spot::OnActive => Piece::Attached {
                 cards,
                 to: At::Active,
-            }),
-            Spot::OnBench => Some(Piece::Attached { cards, to: At::Bench }),
-            Spot::Stadium => Some(Piece::InStadium(cards)),
+            },
+            Spot::OnBench => Piece::Attached { cards, to: At::Bench },
+            Spot::Stadium => Piece::InStadium(cards),
         }
     }
 
@@ -256,7 +256,9 @@ impl Piece {
     /// Pokémon, onto the Bench, evolving, the Stadium) or onto another Pokémon, of any card the
     /// move passes, and by any move of a Benched Pokémon to the Active Spot (a switch, or the
     /// promotion when the Active leaves play), since the piece reads whatever Pokémon is
-    /// Active.
+    /// Active; and by any move that takes a card out of play (`Moved::takes_out_of_play`),
+    /// which the engine's copy check can't do yet (not judged yet).
+    /// A piece of a kind the map grows no way to (`not_grown`) is served by no move.
     fn served_by(&self, moved: &Moved, cards: &Cards, prints: &[Print]) -> Option<Vec<Piece>> {
         let in_play = |spot| matches!(spot, Spot::Active | Spot::Bench);
         let serves = match self {
@@ -265,7 +267,7 @@ impl Piece {
                 let put =
                     !matches!(moved.to, Spot::Hand | Spot::Discard | Spot::Deck) && !in_play(moved.from);
                 let switched = moved.from == Spot::Bench && moved.to == Spot::Active;
-                put || switched
+                put || switched || moved.takes_out_of_play()
             }
             _ => self.spot() == Some(moved.to),
         };
@@ -282,13 +284,17 @@ impl Piece {
         if self.judged_by_engine() && in_play(moved.from) {
             group = group.and(&crate::cards::dsl::pokemon());
         }
-        let mut needs = vec![Piece::at(group.clone(), moved.from)?];
+        let mut needs = vec![Piece::at(group.clone(), moved.from)];
         if moved.onto {
+            // An Evolution card goes onto a Pokémon in play (rulebook): the catalogue's moves
+            // `onto` end only there.
             let at = match moved.to {
                 Spot::Active => At::Active,
                 Spot::Bench => At::Bench,
                 _ => return None,
             };
+            // A fact of the card data: no card of the group evolves from anything, so none
+            // evolves onto a Pokémon.
             needs.push(Piece::Pokemon {
                 cards: group.evolves_from(cards, prints)?,
                 at,
@@ -369,6 +375,28 @@ impl Piece {
         }
     }
 
+    /// For a piece of a kind the map grows no way to yet, what would make it hold again
+    /// (ADR 0009, "No silent dead ends"): false at a position, it is not judged yet, never
+    /// dead. A limit of the turn spent is a fact of the turn (`never_again_this_turn`); every
+    /// other kind is grown from the moves that reach it.
+    pub(crate) fn not_grown(&self) -> Option<&'static str> {
+        match self {
+            Piece::AbilityNotUsed(_) => Some("another Pokémon of the print put into play"),
+            Piece::StadiumNotUsed => Some("another Stadium played"),
+            Piece::BenchSpotFree => Some("a Benched Pokémon leaving play, or a bigger Bench"),
+            Piece::Pokemon { .. }
+            | Piece::InHand(_)
+            | Piece::InDeck(_)
+            | Piece::InDiscard(_)
+            | Piece::Attached { .. }
+            | Piece::InStadium(_)
+            | Piece::RetreatCostPaid
+            | Piece::RetreatNotUsed
+            | Piece::AttachmentNotUsed
+            | Piece::StadiumNotPlayed => None,
+        }
+    }
+
     /// Whether, once false, the piece can't hold again this turn (a limit of the turn spent).
     pub(crate) fn never_again_this_turn(&self) -> bool {
         matches!(
@@ -415,6 +443,54 @@ impl Piece {
     }
 }
 
+/// A case the map doesn't judge yet (ADR 0009, "No silent dead ends"): a way or a piece that is
+/// neither alive nor dead. It isn't played, and the answer says so (its read counts it toward
+/// the ceiling, never the floor).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Unjudged {
+    /// A way to a piece judged by the engine whose card comes from a place the engine's copy
+    /// check takes no card from yet (`Map::copy_from`).
+    CopyFrom(Spot),
+    /// A way to a piece judged by the engine by taking a card out of play: the copy check
+    /// only puts cards into play.
+    TakenOutOfPlay,
+    /// A way by an Ability that fires on its own (on being benched, on evolving): the map
+    /// doesn't propose the play that fires it yet.
+    Triggered,
+    /// A piece of a kind the map grows no way to yet (`Piece::not_grown`), not holding.
+    NotGrown,
+}
+
+impl Unjudged {
+    /// The case, with the piece it is about ("a card in the deck, for the Retreat Cost paid").
+    pub(crate) fn describe(&self, piece: &Piece, cards: &Cards) -> String {
+        let what = piece.describe(cards);
+        match self {
+            Unjudged::CopyFrom(spot) => format!("a card {}, for {what}", spot_text(*spot)),
+            Unjudged::TakenOutOfPlay => format!("a card taken out of play, for {what}"),
+            Unjudged::Triggered => format!("an Ability that fires on its own, for {what}"),
+            Unjudged::NotGrown => format!(
+                "{what}: no way to it is grown yet ({} would make it hold)",
+                piece.not_grown().unwrap_or("a play")
+            ),
+        }
+    }
+}
+
+/// A place, as the case of a way not judged names it.
+fn spot_text(spot: Spot) -> &'static str {
+    match spot {
+        Spot::Hand => "in the hand",
+        Spot::Discard => "in the discard pile",
+        Spot::Deck => "in the deck",
+        Spot::Active => "in the Active Spot",
+        Spot::Bench => "on the Bench",
+        Spot::OnActive => "attached to the Active",
+        Spot::OnBench => "attached to a Benched Pokémon",
+        Spot::Stadium => "in play as the Stadium",
+    }
+}
+
 /// A way: an entry of the catalogue and the piece it serves.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Way {
@@ -433,19 +509,33 @@ pub(crate) struct Way {
     /// map. Its need of a card of the piece's group in the deck (as the player knows it) is a
     /// condition read from the position, never grown.
     pub(crate) drawn: bool,
+    /// The case the map doesn't judge yet, for a way it can't play or check whatever the
+    /// position.
+    pub(crate) unjudged: Option<Unjudged>,
 }
 
 /// Whether a way can be played now (ADR 0010): alive (every need holds), unmet (one doesn't,
 /// but has a way), dead (one has no way left), dead for the turn when that one can never hold
 /// again this turn; and for a way to a piece judged by the engine, with every need holding,
 /// no nearer when on a copy of the position with its card put into play the piece is no
-/// nearer holding (`Map::nearer`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// nearer holding (`Map::nearer`). Not judged when the way is a case the map doesn't judge
+/// yet, or a need not holding is (and none is dead): `piece` is the piece the case is about.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Status {
     Alive,
     Unmet,
     Dead { piece: usize, for_the_turn: bool },
     NoNearer,
+    NotJudged { piece: usize, case: Unjudged },
+}
+
+/// Whether a piece not holding has a way left: one alive or unmet, else one not judged yet (or
+/// the piece is a kind with no way grown), else none.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Left {
+    Yes,
+    NotJudged { piece: usize, case: Unjudged },
+    No,
 }
 
 /// What a card or Ability of the decklist is on the map.
@@ -552,12 +642,22 @@ impl Map {
         g.above.push(piece);
         for entry in 0..self.catalogue.entries.len() {
             let e = &self.catalogue.entries[entry];
-            let served: Vec<(Vec<Piece>, Spot, bool)> = e
+            // A move that doesn't reach the piece serves it by nothing: no way from it.
+            let mut served: Vec<(Vec<Piece>, Spot, bool, bool)> = e
                 .moves
                 .iter()
-                .filter_map(|m| Some((self.pieces[piece].served_by(m, cards, prints)?, m.to, m.drawn)))
+                .filter_map(|m| {
+                    let by_move = self.pieces[piece].served_by(m, cards, prints)?;
+                    Some((by_move, m.to, m.drawn, m.takes_out_of_play()))
+                })
                 .collect();
-            for (by_move, to, drawn) in served {
+            // A card taken out of play by an entry that also puts one into play or switches
+            // (the promotion when the Active leaves): one play, judged by the move the copy
+            // check can do.
+            if served.iter().any(|(_, _, _, taken)| !taken) {
+                served.retain(|(_, _, _, taken)| !taken);
+            }
+            for (by_move, to, drawn, taken) in served {
                 let own = self.catalogue.entries[entry].needs.clone();
                 let mut needs: Vec<usize> = own.into_iter().map(|p| self.node(p)).collect();
                 let by_move: Vec<usize> = by_move.into_iter().map(|p| self.node(p)).collect();
@@ -569,14 +669,17 @@ impl Map {
                 if needs.iter().any(|&n| self.above(n, &g.above)) {
                     continue;
                 }
+                let moved = by_move.first().copied();
+                let unjudged = self.unjudged(entry, piece, moved, taken);
                 let way = Way {
                     entry,
                     serves: piece,
                     needs: needs.clone(),
-                    moved: by_move.first().copied(),
+                    moved,
                     onto: by_move.get(1).copied(),
                     to,
                     drawn,
+                    unjudged,
                 };
                 let deck = way.moved.filter(|_| drawn);
                 if !self.ways.contains(&way) {
@@ -600,27 +703,86 @@ impl Map {
 
     fn status_below(&self, way: usize, s: &Session, player: Player, above: &mut Vec<usize>) -> Status {
         let mut status = Status::Alive;
+        let mut unjudged = None;
         for &need in &self.ways[way].needs {
             if self.pieces[need].holds(s, player) {
                 continue;
             }
-            if self.has_way(need, s, player, above) {
-                status = Status::Unmet;
-            } else {
-                return Status::Dead {
-                    piece: need,
-                    for_the_turn: self.pieces[need].never_again_this_turn(),
-                };
+            match self.way_left(need, s, player, above) {
+                Left::Yes => status = Status::Unmet,
+                Left::NotJudged { piece, case } => {
+                    unjudged.get_or_insert(Status::NotJudged { piece, case });
+                }
+                Left::No => {
+                    return Status::Dead {
+                        piece: need,
+                        for_the_turn: self.pieces[need].never_again_this_turn(),
+                    };
+                }
             }
         }
         let w = &self.ways[way];
-        if status == Status::Alive
-            && self.pieces[w.serves].judged_by_engine()
-            && self.nearer(way, s, player).is_none()
-        {
-            return Status::NoNearer;
+        if let Some(case) = &w.unjudged {
+            return Status::NotJudged {
+                piece: w.serves,
+                case: case.clone(),
+            };
+        }
+        if let Some(unjudged) = unjudged {
+            return unjudged;
+        }
+        if status == Status::Alive && self.pieces[w.serves].judged_by_engine() {
+            match self.nearer(way, s, player) {
+                Ok(Some(_)) => {}
+                Ok(None) => return Status::NoNearer,
+                Err(case) => {
+                    return Status::NotJudged {
+                        piece: w.serves,
+                        case,
+                    };
+                }
+            }
         }
         status
+    }
+
+    /// The case a way is not judged by whatever the position (`Way::unjudged`): an Ability
+    /// that fires on its own; for a piece judged by the engine, a card taken out of play, or a
+    /// card from a place the copy check takes none from.
+    fn unjudged(&self, entry: usize, serves: usize, moved: Option<usize>, taken: bool) -> Option<Unjudged> {
+        if let Source::Ability { triggered: true, .. } = self.catalogue.entries[entry].source {
+            return Some(Unjudged::Triggered);
+        }
+        if !self.pieces[serves].judged_by_engine() {
+            return None;
+        }
+        if taken {
+            return Some(Unjudged::TakenOutOfPlay);
+        }
+        Map::copy_from(&self.pieces[moved?]).err()
+    }
+
+    /// The places the engine's copy check (`nearer`) takes a card from, by the piece a way takes
+    /// it from: the hand, the discard pile, a Benched Pokémon, a card attached to one in play.
+    /// Any other place is not judged yet.
+    pub(crate) fn copy_from(moved: &Piece) -> Result<(), Unjudged> {
+        match moved {
+            Piece::Pokemon { at: At::Bench, .. }
+            | Piece::InHand(_)
+            | Piece::InDiscard(_)
+            | Piece::Attached { .. } => Ok(()),
+            Piece::Pokemon { at: At::Active, .. } => Err(Unjudged::CopyFrom(Spot::Active)),
+            Piece::Pokemon { at: At::InPlay, .. } => Err(Unjudged::CopyFrom(Spot::Bench)),
+            Piece::InDeck(_) => Err(Unjudged::CopyFrom(Spot::Deck)),
+            Piece::InStadium(_) => Err(Unjudged::CopyFrom(Spot::Stadium)),
+            Piece::RetreatNotUsed
+            | Piece::AttachmentNotUsed
+            | Piece::AbilityNotUsed(_)
+            | Piece::BenchSpotFree
+            | Piece::StadiumNotPlayed
+            | Piece::StadiumNotUsed
+            | Piece::RetreatCostPaid => Err(Unjudged::NotGrown),
+        }
     }
 
     /// For a way to a piece judged by the engine, with the card it moves where its move takes
@@ -628,13 +790,26 @@ impl Map {
     /// (each Pokémon at the move's place; for evolving, one whose top card the card's "Evolves
     /// from" names) for which, on a copy of the position with the card put there
     /// (`Session::with_card_put`), the engine finds the piece nearer holding. None when no
-    /// card and place does: the card does nothing for it on this board.
-    pub(crate) fn nearer(&self, way: usize, s: &Session, player: Player) -> Option<(Id, Put)> {
+    /// card and place does: the card does nothing for it on this board. Not judged yet (the
+    /// case) for a card from a place the check takes none from (`copy_from`), or a way with no
+    /// card moved.
+    pub(crate) fn nearer(
+        &self,
+        way: usize,
+        s: &Session,
+        player: Player,
+    ) -> Result<Option<(Id, Put)>, Unjudged> {
         let w = &self.ways[way];
+        if let Some(case) = &w.unjudged {
+            return Err(case.clone());
+        }
         let piece = &self.pieces[w.serves];
-        let now = piece.short(s, player)?;
-        let moved = &self.pieces[w.moved?];
-        let group = moved.group()?;
+        let Some(now) = piece.short(s, player) else {
+            return Err(Unjudged::NotGrown);
+        };
+        let moved = &self.pieces[w.moved.ok_or(Unjudged::NotGrown)?];
+        Map::copy_from(moved)?;
+        let group = moved.group().ok_or(Unjudged::NotGrown)?;
         let state = s.state();
         let cards = s.card_data();
         let me = &state.players[player as usize];
@@ -665,7 +840,7 @@ impl Map {
                 .chain(me.bench.iter().filter(|_| *to != At::Active))
                 .flat_map(|pk| pk.attached.iter().copied())
                 .collect(),
-            _ => return None,
+            other => return Map::copy_from(other).map(|()| None),
         };
         let top_name = |bottom: Id| {
             me.active
@@ -702,16 +877,18 @@ impl Map {
                 (Spot::Bench, false) => vec![Put::Benched],
                 (Spot::Active, false) => vec![Put::Active],
                 (Spot::Stadium, _) => vec![Put::Stadium],
-                _ => Vec::new(),
+                // Out of play: such a way is not judged yet (`Unjudged::TakenOutOfPlay`), so
+                // never checked here.
+                (Spot::Hand | Spot::Discard | Spot::Deck, _) => return Err(Unjudged::TakenOutOfPlay),
             };
             for put in puts {
                 let copy = s.with_card_put(card, put);
                 if piece.short(&copy, player).is_some_and(|after| after < now) {
-                    return Some((card, put));
+                    return Ok(Some((card, put)));
                 }
             }
         }
-        None
+        Ok(None)
     }
 
     /// Whether the piece is one above it on the path, or holds only when one above does (the
@@ -733,20 +910,36 @@ impl Map {
             .any(|&n| self.pieces[n].never_again_this_turn() && !self.pieces[n].holds(s, player))
     }
 
-    /// Whether the piece has a way that isn't dead.
-    pub(crate) fn has_way(&self, piece: usize, s: &Session, player: Player, above: &mut Vec<usize>) -> bool {
+    /// Whether the piece has a way left (`Left`). A piece above it on the path has none there:
+    /// a way that needs a piece above it is never followed (ADR 0010).
+    pub(crate) fn way_left(&self, piece: usize, s: &Session, player: Player, above: &mut Vec<usize>) -> Left {
         if self.above(piece, above) {
-            return false;
+            return Left::No;
+        }
+        if self.pieces[piece].not_grown().is_some() {
+            return Left::NotJudged {
+                piece,
+                case: Unjudged::NotGrown,
+            };
         }
         above.push(piece);
-        let any = self.ways_to[piece].iter().any(|&w| {
-            !matches!(
-                self.status_below(w, s, player, above),
-                Status::Dead { .. } | Status::NoNearer
-            )
-        });
+        let mut left = Left::No;
+        for &w in &self.ways_to[piece] {
+            match self.status_below(w, s, player, above) {
+                Status::Alive | Status::Unmet => {
+                    left = Left::Yes;
+                    break;
+                }
+                Status::NotJudged { piece, case } => {
+                    if left == Left::No {
+                        left = Left::NotJudged { piece, case };
+                    }
+                }
+                Status::Dead { .. } | Status::NoNearer => {}
+            }
+        }
         above.pop();
-        any
+        left
     }
 }
 

@@ -4,7 +4,8 @@
 //!
 //! - The sample, pass/fail: the last 2 kept nodes of each game. The map values every chance
 //!   step it meets (no exactness refusal: no draw group it can't take, no chance step it
-//!   doesn't value, no engine stop), its range (ADR 0011) stops at the width (`WIDTH`) or the
+//!   doesn't value, no engine stop, no case the map doesn't judge yet, ADR 0009 "No silent
+//!   dead ends"), its range (ADR 0011) stops at the width (`WIDTH`) or the
 //!   position budget (`CAP`), and the reference search's odds lie inside it. The reference
 //!   runs within its own position cap (`REFERENCE_CAP`); a node too big for it is reported
 //!   as not compared.
@@ -174,12 +175,27 @@ fn on_a_sample_of_real_nodes_the_range_holds_the_reference_for_x_is_active() {
                     answered += 1;
                     for refusal in [
                         "a chance step the map doesn't value",
+                        "not judged yet",
                         "the engine stopped at",
                         "outcome refused",
                     ] {
                         if a.dump.contains(refusal) {
                             problems.push(format!("{what}: {refusal}"));
                         }
+                    }
+                    // Each case the map doesn't judge yet, by name: those met on a line, and
+                    // those of the ways and pieces at the node.
+                    let mut cases: Vec<String> = a.not_judged.clone();
+                    for line in a.dump.lines() {
+                        if let Some((_, case)) = line.split_once("not judged yet (") {
+                            let case = case.trim_end_matches(')').to_string();
+                            if !cases.contains(&case) {
+                                cases.push(case);
+                            }
+                        }
+                    }
+                    for case in &cases {
+                        problems.push(format!("{what}: not judged yet: {case}"));
                     }
                     if !(0.0 <= a.floor && a.floor <= a.ceiling + 1e-12 && a.ceiling <= 1.0 + 1e-9) {
                         problems.push(format!("{what}: range {}..{}", a.floor, a.ceiling));
@@ -188,6 +204,7 @@ fn on_a_sample_of_real_nodes_the_range_holds_the_reference_for_x_is_active() {
                         Stop::Explored => "explored",
                         Stop::Width => "width",
                         Stop::Budget => "budget",
+                        Stop::NotJudged => "not judged",
                     }
                     .to_string();
                     positions = a.positions;
