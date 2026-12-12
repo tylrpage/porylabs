@@ -9,6 +9,8 @@
 //!   position budget (`CAP`), and the reference search's odds lie inside it. The reference
 //!   runs within its own position cap (`REFERENCE_CAP`); a node too big for it is reported
 //!   as not compared.
+//! - Both check the DSL-word filter against the engine (#183, `check_the_word_filter`): a
+//!   put it skips that the engine finds nearer fails the run, naming its card, place and piece.
 //! - The probe, reported, never failed: the earliest kept node of each game (its biggest
 //!   deck, so its biggest map), for the time the map takes to build.
 //!
@@ -103,6 +105,9 @@ enum Kind {
 #[test]
 #[ignore]
 fn on_a_sample_of_real_nodes_the_range_holds_the_reference_for_x_is_active() {
+    // Every put the DSL-word filter skips is tried on the copy too (#183): one the engine
+    // finds nearer panics with its card, place and piece.
+    porytools_solver::solver::map::check_the_word_filter(true);
     let cards = cards();
     let kept = kept();
     let mut failures = Vec::new();

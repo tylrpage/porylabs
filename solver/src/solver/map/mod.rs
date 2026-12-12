@@ -29,9 +29,13 @@ use crate::game::{Player, Print};
 use super::facts::Spot;
 use super::{Goal, Horizon, Opened, Place, Question, SolveError, open};
 use catalogue::{Action, Source};
+pub(crate) use graph::Piece;
+pub use graph::check_the_word_filter;
 #[cfg(test)]
 pub(crate) use graph::take_copied;
-use graph::{Group, Map, Piece, Status};
+#[cfg(test)]
+pub(crate) use graph::{Candidate, Case, Word, WordFilter, take_out};
+use graph::{Group, Map, Status};
 #[cfg(test)]
 pub(crate) use lines::settled;
 pub use lines::{LeftOut, MapPlay, Stop};

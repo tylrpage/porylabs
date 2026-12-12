@@ -253,8 +253,7 @@ fn an_effect_that_stops_the_retreat_with_no_switch_is_0_percent() {
 /// Pokémon in play's Retreat Cost is {C}{C}{C}) was played at turn 1, so Makuhita's is 3 with
 /// one Energy attached and one in the hand. Plain Test Stadium (TEST-41, no Retreat Cost word)
 /// replaces it: the cost is Makuhita's own 2 again, and the attachment pays it.
-#[test]
-fn a_stadium_with_no_word_replacing_one_that_raises_the_cost_is_tried_and_pays_the_retreat() {
+pub(super) fn heavy_stadium_replaced() -> Session<'static> {
     use crate::cards::testing::{HEAVY_STADIUM, PLAIN_STADIUM};
     let mut list: Vec<(&str, u32)> = vec![(MAKUHITA, 1), (RIOLU, 1), (FIGHTING, 2)];
     list.extend([(HEAVY_STADIUM, 1), (PLAIN_STADIUM, 1)]);
@@ -273,6 +272,12 @@ fn a_stadium_with_no_word_replacing_one_that_raises_the_cost_is_tried_and_pays_t
     let card = crate::cards::testing::in_hand(&s, HEAVY_STADIUM)[0];
     s.submit(Command::PlayCard { card }).unwrap();
     next_turn(&mut s, HARIYAMA);
+    s
+}
+
+#[test]
+fn a_stadium_with_no_word_replacing_one_that_raises_the_cost_is_tried_and_pays_the_retreat() {
+    let s = heavy_stadium_replaced();
     let answer = checked(&s, &riolu_active());
     assert_eq!(answer.floor, 1.0);
     let line = ways(&answer);

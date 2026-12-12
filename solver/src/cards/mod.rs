@@ -439,6 +439,12 @@ impl CardEffect {
     }
 }
 
+/// Every card file's effect, the test-only ones too.
+#[cfg(test)]
+pub(crate) fn defs() -> Vec<CardDef> {
+    ALL.iter().chain(test_only::ALL).map(|def| def()).collect()
+}
+
 /// The effect of the card with this display print, if it has a card file.
 pub fn of(print: &str) -> Option<&'static CardDef> {
     static DEFS: OnceLock<HashMap<&'static str, CardDef>> = OnceLock::new();

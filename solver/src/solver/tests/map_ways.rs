@@ -414,7 +414,7 @@ fn latias_ex_in_the_deck_with_no_search_or_draw_left_is_no_line() {
 /// `hand` in the hand with Blank Items (the turn's draw one too); the rest of the 60 and the
 /// prizes Blank Items, so no Hariyama could evolve the Active (that put reaches the Active, so
 /// it is tried). `deck` adds cards to the decklist.
-fn by_word(deck: &[(&'static str, u32)], hand: &[&'static str]) -> Session<'static> {
+pub(super) fn by_word(deck: &[(&'static str, u32)], hand: &[&'static str]) -> Session<'static> {
     const BLANK: &str = crate::cards::testing::BLANK_ITEM;
     let mut all = vec![(MAKUHITA, 1), (RIOLU, 1), (BLANK, 6)];
     for &(p, n) in deck {
@@ -435,7 +435,7 @@ fn by_word(deck: &[(&'static str, u32)], hand: &[&'static str]) -> Session<'stat
 }
 
 /// The prints tried on a copy while the map answers the goal on the board.
-fn tried_on_a_copy(
+pub(super) fn tried_on_a_copy(
     s: &Session<'static>,
     not_judged: &[&str],
 ) -> (crate::solver::map::MapAnswer, Vec<String>) {

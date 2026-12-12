@@ -3006,7 +3006,27 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      Latias ex in the hand, or Makuhita in the deck under Precious Trolley. The map reads only
      that a word touches the piece, never its direction or its filter; the engine still
      decides each candidate on the copy (Skyliner reaching only Basics, a set cost beating
-     additions, a raise no nearer). **A way is judged by its card from any zone** (M6c 17; ADR 0009, "The same card
+     additions, a raise no nearer). **The filter is checked against the engine** (M6c 27,
+     #183): it is a speed-up, right only if it never skips a put the engine would find
+     nearer, so in every test run each put it skips is tried on the copy too, and one the
+     engine finds nearer fails with its card, place and piece (`WordFilter`; on in the
+     crate's tests, turned on by `map_real_nodes` for the real-node sample; the site never
+     runs it, and the copies it counts are unchanged). Beyond the boards, a generated
+     position for every card file with a continuous effect puts its card where each effect
+     applies (a Tool or Special Energy onto the Active and a Benched Pokémon, a Pokémon
+     benched or evolving either, a Stadium) beside Actives that can't pay their Retreat Cost
+     (the effect's target filter, each stage with and without a Rule Box, with and without a
+     Basic Energy), so a new card file or word that touches retreating and isn't in the table
+     fails there before any board meets it. The cases kept, each a reading of the engine's:
+     the card's own word (the effect it brings); a put reaching the Pokémon the piece reads
+     (its printed cost, its Energy, a target filter on it); "covers", a put reaching a Pokémon
+     holding a word (the engine reads a word's holder: its top card's Ability, its condition
+     on the holder), which #181's rule doesn't try since it puts a card into play rather than
+     taking one out (no card file meets it yet: no pre-evolution with a word evolves into a
+     card without one); "replaces", a Stadium over one with a word, which #181's rule doesn't
+     try either (the check fails on Plain Test Stadium over Heavy Test Stadium without it); a
+     word with a condition on the board. The table is still hand-written; deriving it from the
+     words' own readings is #179's. **A way is judged by its card from any zone** (M6c 17; ADR 0009, "The same card
      by every route"): the copy check asks what the card's print does where the way's move
      puts it, whatever zone the card is in now (`Map::candidates`): a card in the hand, the
      discard pile, attached or in play is put from there, and a print among the player's

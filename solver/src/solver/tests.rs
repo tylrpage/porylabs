@@ -70,6 +70,7 @@ mod too_big;
 mod trace;
 mod turning_off;
 mod unknown_prizes;
+mod word_filter;
 
 const RIOLU: &str = "MEG-76"; // Basic
 const MAKUHITA: &str = "MEG-72"; // Basic

@@ -258,7 +258,7 @@ impl Piece {
             // `retreat_cost(…)`; the Active Pokémon's own Retreat Cost and the Energy attached
             // to it.
             Piece::RetreatCostPaid => Some(ChangedBy {
-                words: &[ValueKind::RetreatCost],
+                words: &[Word::Modifier(ValueKind::RetreatCost), Word::AbilityRemoval],
                 reads: At::Active,
             }),
             _ => None,
@@ -904,10 +904,9 @@ impl Map {
     /// promoted (rulebook). Only a card in play can be taken out of play: a print elsewhere is
     /// never nearer by leaving it.
     /// A card and place are tried only when the put can change the piece by the table
-    /// `Piece::changed_by` (M6c 14): the card's file has one of the piece's words, or the put
-    /// reaches the Pokémon the piece reads (onto it, evolving it, a switch), or it covers or
-    /// replaces a card whose file has one (the top card evolved, the Stadium in play). Any
-    /// other put leaves every card the piece reads as it was, so it is no nearer.
+    /// `Piece::changed_by` (M6c 14, `WordFilter`); any other put leaves every card the piece
+    /// reads as it was, so it is no nearer. While the filter is checked (#183, tests only),
+    /// a put it skips is tried too, and panics when the engine finds it nearer.
     pub(crate) fn nearer(
         &self,
         way: usize,
@@ -954,66 +953,8 @@ impl Map {
                 .and_then(|p| cards.of_print(p))
                 .map(|c| c.name.clone())
         };
-        let changed = piece.changed_by().ok_or(Unjudged::NotGrown)?;
-        let print_of = |id: Id| -> Option<Print> { state.print_of(id).map(Into::into) };
-        let has_word = |print: Option<Print>| print.is_some_and(|p| changed.in_file(cards, &p));
-        let reads = |bottom: Id| bottoms(changed.reads).contains(&bottom);
-        // A Pokémon of the player's holding a card (in its stack or attached) whose file has
-        // one of the piece's words: a put onto it or evolving it can change what the word
-        // applies to or whether its condition on its holder holds.
-        let holds_word = |bottom: Id| {
-            me.active
-                .iter()
-                .chain(&me.bench)
-                .find(|pk| pk.stack[0] == bottom)
-                .is_some_and(|pk| {
-                    pk.stack
-                        .iter()
-                        .chain(&pk.attached)
-                        .any(|&id| has_word(print_of(id)))
-                })
-        };
-        // A word in play (either player's Pokémon, attached cards, the Stadium) with a
-        // condition on the board ("if X is in play"): any put may make it hold.
-        let on_the_board = state
-            .players
-            .iter()
-            .flat_map(|p| p.active.iter().chain(&p.bench))
-            .flat_map(|pk| pk.stack.iter().chain(&pk.attached))
-            .chain(&state.stadium)
-            .filter_map(|&id| print_of(id))
-            .any(|p| changed.words_in_file(cards, &p).iter().any(|e| e.when.is_some()));
-        // A put can change the piece only when it reaches the Pokémon the piece reads, reaches
-        // a Pokémon holding a card with one of its words, replaces such a card (the Stadium in
-        // play), or may make such a word's condition on the board hold; else only the card's
-        // own words can (`Piece::changed_by`).
-        let put_changes = |put: Put| {
-            on_the_board
-                || match put {
-                    Put::Onto(bottom) | Put::Evolved(bottom) => reads(bottom) || holds_word(bottom),
-                    // A switch changes the Active Spot and the Bench both.
-                    Put::Active => true,
-                    Put::Benched => changed.reads != At::Active,
-                    Put::Stadium => state.stadium.iter().any(|&id| has_word(print_of(id))),
-                    // Judged by the card taken out (`out_changes`).
-                    Put::Out(_) => false,
-                }
-        };
-        // A card of the player's in play: a Pokémon (by its bottom card), one attached to a
-        // Pokémon, or the Stadium.
-        let holder = |id: Id| {
-            me.active
-                .iter()
-                .chain(&me.bench)
-                .find(|pk| pk.stack.contains(&id) || pk.attached.contains(&id))
-                .map(|pk| pk.stack[0])
-        };
-        let in_play = |id: Id| holder(id).is_some() || state.stadium.contains(&id);
-        // A card taken out of play can change the piece when it leaves the Pokémon the piece
-        // reads or one holding a card with one of its words (it, or the Pokémon it is
-        // attached to), or a word in play has a condition on the board; else only its own
-        // words can (the Stadium).
-        let out_changes = |id: Id| on_the_board || holder(id).is_some_and(|b| reads(b) || holds_word(b));
+        let filter = WordFilter::new(piece, s, player).ok_or(Unjudged::NotGrown)?;
+        let in_play = |id: Id| filter.holder(id).is_some() || state.stadium.contains(&id);
         let out_zone = |to: Spot| match to {
             Spot::Hand => Zone::Hand,
             Spot::Discard => Zone::Discard,
@@ -1040,7 +981,6 @@ impl Map {
                 continue;
             }
             tried.push(print.clone());
-            let word = changed.in_file(cards, &print);
             let puts: Vec<Put> = match (w.to, w.onto.is_some()) {
                 (Spot::OnActive, _) => bottoms(At::Active).into_iter().map(Put::Onto).collect(),
                 (Spot::OnBench, _) => bottoms(At::Bench).into_iter().map(Put::Onto).collect(),
@@ -1067,15 +1007,16 @@ impl Map {
                 },
             };
             for put in puts {
-                let changes = match (put, &candidate) {
-                    (Put::Out(_), Candidate::Card(id)) => out_changes(*id),
-                    _ => put_changes(put),
-                };
-                if !word && !changes {
+                // A put the table skips is tried too while the filter is checked (#183, tests
+                // only): the engine finding it nearer is a word or case missing from the table.
+                let tries = filter.tries(&print, &candidate, put);
+                if !tries && !checking() {
                     continue;
                 }
                 #[cfg(test)]
-                COPIED.with(|c| c.borrow_mut().push(print.to_string()));
+                if tries {
+                    COPIED.with(|c| c.borrow_mut().push(print.to_string()));
+                }
                 let copy = match (&candidate, put, active_out) {
                     // The Active leaves play for the Benched Pokémon moved up.
                     (Candidate::Card(id), Put::Active, Some(zone)) => match me.active.as_ref() {
@@ -1087,10 +1028,14 @@ impl Map {
                     (Candidate::Card(id), put, _) => s.with_card_put(*id, put),
                     (Candidate::Print(p), put, _) => s.with_print_put(player, p, put),
                 };
-                if promoted(copy, player)
+                let nearer = promoted(copy, player)
                     .iter()
-                    .any(|c| piece.short(c, player).is_some_and(|after| after < now))
-                {
+                    .any(|c| piece.short(c, player).is_some_and(|after| after < now));
+                if !tries {
+                    assert!(!nearer, "{}", filter.missed(&print, put, piece));
+                    continue;
+                }
+                if nearer {
                     return Ok(Some((candidate, put)));
                 }
             }
@@ -1177,28 +1122,40 @@ pub(crate) fn take_copied() -> Vec<String> {
     COPIED.with(|c| std::mem::take(&mut *c.borrow_mut()))
 }
 
+/// A DSL word of the table (`Piece::changed_by`): a continuous modifier of a kind, or a
+/// removal of Abilities (`no_abilities`), which can turn such a modifier off.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Word {
+    Modifier(ValueKind),
+    AbilityRemoval,
+}
+
 /// A row of the table of what can change a piece the engine judges (`Piece::changed_by`).
 struct ChangedBy {
-    /// The kinds of continuous modifier (the DSL words: `retreat_cost(…)`) that change it.
-    words: &'static [ValueKind],
+    /// The DSL words (`retreat_cost(…)`, `no_abilities`) that change it.
+    words: &'static [Word],
     /// The Pokémon the piece reads.
     reads: At,
 }
 
 impl ChangedBy {
     /// The continuous effects of the print's card file (of its Ability, as a Tool, as a
-    /// Stadium, …) that are words of the piece: a modifier of one of its kinds, or a removal of
-    /// Abilities, which can turn such a modifier off.
+    /// Stadium, …) that are words of the piece.
     fn words_in_file(&self, cards: &Cards, print: &str) -> Vec<&'static ContinuousEffect> {
+        let word = |e: &ContinuousEffect| match &e.kind {
+            ContinuousKind::Modifier(m) => Some(Word::Modifier(m.value())),
+            ContinuousKind::Restriction(Restriction::NoAbilities { .. }) => Some(Word::AbilityRemoval),
+            // Not a word of any row.
+            ContinuousKind::Restriction(_) => None,
+        };
         cards
             .of_print(print)
             .and_then(|card| crate::cards::of(&card.id))
             .map(|def| {
                 def.continuous
                     .iter()
-                    .filter(|e| match &e.kind {
-                        ContinuousKind::Modifier(m) => self.words.contains(&m.value()),
-                        ContinuousKind::Restriction(r) => matches!(r, Restriction::NoAbilities { .. }),
+                    .filter(|e| {
+                        word(e).is_some_and(|w: Word| self.words.contains(&w) && !taken_out(Case::Word(w)))
                     })
                     .collect()
             })
@@ -1209,6 +1166,209 @@ impl ChangedBy {
     fn in_file(&self, cards: &Cards, print: &str) -> bool {
         !self.words_in_file(cards, print).is_empty()
     }
+}
+
+/// The filter of the table at a position (M6c 14): whether a card and place can change a piece
+/// the engine judges, so that `Map::nearer` tries them on a copy. It tries a put when the
+/// card's file has one of the piece's words, or the put reaches the Pokémon the piece reads
+/// (onto it, evolving it, a switch), or it reaches a Pokémon holding a card with such a word
+/// (onto it, evolving it: it covers that card or changes what the word's condition on its
+/// holder reads), or it replaces such a card (the Stadium in play), or a word in play has a
+/// condition on the board (`when`), which any put may make hold; a card taken out of play when
+/// it leaves the Pokémon the piece reads or one holding a card with such a word. Any other put
+/// leaves every card the piece reads as it was. A speed-up only: in tests every put it skips
+/// is tried too and fails when the engine finds it nearer (#183, `checking`).
+pub(crate) struct WordFilter<'a, 'c> {
+    changed: ChangedBy,
+    s: &'a Session<'c>,
+    player: Player,
+    on_the_board: bool,
+}
+
+impl<'a, 'c> WordFilter<'a, 'c> {
+    /// The filter for the piece at the position; none for a piece not judged by the engine.
+    pub(crate) fn new(piece: &Piece, s: &'a Session<'c>, player: Player) -> Option<Self> {
+        let changed = piece.changed_by()?;
+        let state = s.state();
+        // A word in play (either player's Pokémon, attached cards, the Stadium) with a
+        // condition on the board ("if X is in play").
+        let on_the_board = !taken_out(Case::OnTheBoard)
+            && state
+                .players
+                .iter()
+                .flat_map(|p| p.active.iter().chain(&p.bench))
+                .flat_map(|pk| pk.stack.iter().chain(&pk.attached))
+                .chain(&state.stadium)
+                .filter_map(|&id| state.print_of(id))
+                .any(|p| {
+                    changed
+                        .words_in_file(s.card_data(), p)
+                        .iter()
+                        .any(|e| e.when.is_some())
+                });
+        Some(WordFilter {
+            changed,
+            s,
+            player,
+            on_the_board,
+        })
+    }
+
+    fn pokemon(&self) -> impl Iterator<Item = &'a crate::game::state::Pokemon> {
+        let me = &self.s.state().players[self.player as usize];
+        me.active.iter().chain(&me.bench)
+    }
+
+    fn has_word(&self, id: Id) -> bool {
+        self.s
+            .state()
+            .print_of(id)
+            .is_some_and(|p| self.changed.in_file(self.s.card_data(), p))
+    }
+
+    /// Whether the Pokémon (by its bottom card) is one the piece reads.
+    fn reads(&self, bottom: Id) -> bool {
+        let me = &self.s.state().players[self.player as usize];
+        match self.changed.reads {
+            At::Active => me.active.iter().any(|pk| pk.stack[0] == bottom),
+            At::Bench => me.bench.iter().any(|pk| pk.stack[0] == bottom),
+            At::InPlay => self.pokemon().any(|pk| pk.stack[0] == bottom),
+        }
+    }
+
+    /// Whether the Pokémon (by its bottom card) holds a card (in its stack or attached) whose
+    /// file has one of the piece's words.
+    fn holds_word(&self, bottom: Id) -> bool {
+        !taken_out(Case::Covers)
+            && self
+                .pokemon()
+                .find(|pk| pk.stack[0] == bottom)
+                .is_some_and(|pk| pk.stack.iter().chain(&pk.attached).any(|&id| self.has_word(id)))
+    }
+
+    /// The Pokémon of the player's (by its bottom card) the card is in the stack of or
+    /// attached to.
+    pub(crate) fn holder(&self, id: Id) -> Option<Id> {
+        self.pokemon()
+            .find(|pk| pk.stack.contains(&id) || pk.attached.contains(&id))
+            .map(|pk| pk.stack[0])
+    }
+
+    /// Whether the card of this print (the candidate) put at the place is tried on a copy.
+    pub(crate) fn tries(&self, print: &str, candidate: &Candidate, put: Put) -> bool {
+        if self.changed.in_file(self.s.card_data(), print) || self.on_the_board {
+            return true;
+        }
+        match put {
+            Put::Onto(bottom) | Put::Evolved(bottom) => self.reads(bottom) || self.holds_word(bottom),
+            // A switch changes the Active Spot and the Bench both.
+            Put::Active => true,
+            Put::Benched => self.changed.reads != At::Active,
+            Put::Stadium => {
+                !taken_out(Case::Replaces) && self.s.state().stadium.iter().any(|&id| self.has_word(id))
+            }
+            Put::Out(_) => match candidate {
+                Candidate::Card(id) => self
+                    .holder(*id)
+                    .is_some_and(|b| self.reads(b) || self.holds_word(b)),
+                Candidate::Print(_) => false,
+            },
+        }
+    }
+
+    /// The failure of the check: a put the filter skips that the engine finds nearer, with
+    /// its card, place and piece.
+    fn missed(&self, print: &str, put: Put, piece: &Piece) -> String {
+        let cards = self.s.card_data();
+        let name = |id: Id| {
+            self.s
+                .state()
+                .print_of(id)
+                .and_then(|p| cards.of_print(p))
+                .map_or("a card".to_string(), |c| c.name.clone())
+        };
+        let pokemon = |bottom: Id| {
+            let me = &self.s.state().players[self.player as usize];
+            let at = if me.active.iter().any(|pk| pk.stack[0] == bottom) {
+                "Active"
+            } else {
+                "Benched"
+            };
+            let top = self
+                .pokemon()
+                .find(|pk| pk.stack[0] == bottom)
+                .and_then(|pk| pk.stack.last().copied())
+                .unwrap_or(bottom);
+            format!("the {at} {}", name(top))
+        };
+        let place = match put {
+            Put::Onto(b) => format!("attached to {}", pokemon(b)),
+            Put::Evolved(b) => format!("evolving {}", pokemon(b)),
+            Put::Benched => "onto the Bench".to_string(),
+            Put::Active => "moved up to the Active Spot".to_string(),
+            Put::Stadium => "as the Stadium".to_string(),
+            Put::Out(zone) => format!("taken out of play to {zone:?}"),
+        };
+        let card = cards
+            .of_print(print)
+            .map_or(print.to_string(), |c| format!("{} ({print})", c.name));
+        format!(
+            "the DSL-word filter skips {card} {place}, but the engine finds \"{}\" nearer on the copy: \
+             a word or case missing from the table (Piece::changed_by, #183)",
+            piece.describe(cards)
+        )
+    }
+}
+
+thread_local! {
+    /// Whether the filter is checked on this thread (#183): on in the crate's tests, turned on
+    /// by the integration tests that run the map (`check_the_word_filter`), off on the site.
+    static CHECK: std::cell::Cell<bool> = const { std::cell::Cell::new(cfg!(test)) };
+}
+
+/// Turns the check of the DSL-word filter on or off for this thread: every put the filter
+/// skips is also tried on the copy, and one the engine finds nearer panics with its card,
+/// place and piece (#183). For tests; the site never turns it on.
+#[doc(hidden)]
+pub fn check_the_word_filter(on: bool) {
+    CHECK.with(|c| c.set(on));
+}
+
+fn checking() -> bool {
+    CHECK.with(|c| c.get())
+}
+
+/// A word or case of the table, for a test to take out (#183: the check fails without it).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Case {
+    Word(Word),
+    /// A put reaching a Pokémon holding a card with a word.
+    Covers,
+    /// A Stadium replacing one with a word.
+    Replaces,
+    /// A word in play with a condition on the board.
+    OnTheBoard,
+}
+
+#[cfg(test)]
+thread_local! {
+    static TAKEN_OUT: std::cell::RefCell<Vec<Case>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Takes a word or case out of the table on this thread, for the rest of the test.
+#[cfg(test)]
+pub(crate) fn take_out(case: Case) {
+    TAKEN_OUT.with(|t| t.borrow_mut().push(case));
+}
+
+#[cfg(test)]
+fn taken_out(case: Case) -> bool {
+    TAKEN_OUT.with(|t| t.borrow().contains(&case))
+}
+
+#[cfg(not(test))]
+fn taken_out(_: Case) -> bool {
+    false
 }
 
 /// The player's deck as they know it, by print: their unseen cards (`unseen`: their decklist
