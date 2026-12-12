@@ -3138,6 +3138,18 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
    - *The dump*: pieces, ways (needs, moves, what it makes, status), the lookup, every line
      tried and the answer (the range when the floor and ceiling differ, where it stopped, and
      what it left out), then each case not judged yet; snapshot `solver/src/solver/tests/map_active_switch.txt`.
+   - *The dev page* (M6c 09, owner 2026-12-11): `/dev/map` under `npm run dev` only, linked
+     from nowhere (`web/src/dev/MapPage.tsx`). Open a record (a pasted Study code or record,
+     or one of the wide run's kept games, imported with every question at its current pick as
+     the Rust tests do), pick a node and a Pokémon X, and run "X is Active" this turn: the
+     map's range, why it stopped, what it left out, its line, the cases not judged yet and
+     the dump, beside the site's solver's odds for the same goal (both in Web Workers, with
+     Cancel). Width and position budget are inputs (1 point and 20,000, the real-node
+     sample's). The map reaches the page through the WASM export `map_answer`, built only
+     with the crate's `map-page` feature: `npm run wasm` (and the `--if-stale` builds before
+     `npm run dev` and `npm test`) turn it on, `npm run build` doesn't, so the site's WASM
+     never carries the map; in a production build the route isn't there and its chunk is
+     dropped.
    - *Checked* (`solver/src/solver/tests/map_active.rs`, `map_ways.rs`): the retreat paid,
      Switch, Kieran's switch mode, the retreat used (0%) and X already Active; the retreat
      paid by the turn's attachment (twin: the attachment made, 0%), by Energy Switch (twin:

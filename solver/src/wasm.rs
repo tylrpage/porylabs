@@ -174,6 +174,78 @@ pub fn line_tree(
     Ok(serde_json::to_string(&attempt)?)
 }
 
+/// The map of ways' answer (`docs/solver.md`, "The map of ways"), for the dev-only map page:
+/// arguments as for `odds`, with the settings the site's solver takes (`thinning` as for
+/// `line_tree`), stopping at `width` (0 to 1; `undefined`: `map::WIDTH`) or `max_positions`
+/// (`undefined`: no budget). Returns JSON, hand-built since the page is the only reader:
+/// `{ kind: "answer", floor, ceiling, stop, leftOut: [{ line, groups, chance }], positions,
+/// alreadyTrue, line: [way], noWay, notJudged: [text], dump }`, `{ kind: "notAnsweredYet" }`
+/// or `{ kind: "tooBig" }`; any other error is thrown. Only with the `map-page` feature: the
+/// site's WASM leaves it out.
+#[cfg(feature = "map-page")]
+#[wasm_bindgen]
+#[allow(clippy::too_many_arguments)]
+pub fn map_answer(
+    record: &str,
+    node: Option<u32>,
+    goal: &str,
+    horizon: &str,
+    cards: &str,
+    going: Option<String>,
+    thinning: Option<String>,
+    width: Option<f64>,
+    max_positions: Option<f64>,
+) -> Result<String, JsError> {
+    use crate::solver::{SolveError, map};
+    let going = parse_going(going)?;
+    let thinning: crate::solver::Thinning = match thinning {
+        Some(t) => serde_json::from_value(serde_json::Value::String(t))?,
+        None => crate::solver::Thinning::All,
+    };
+    let record = parse(record)?;
+    let goal: crate::solver::Goal = serde_json::from_str(goal)?;
+    let horizon: crate::solver::Horizon = serde_json::from_value(serde_json::Value::String(horizon.into()))?;
+    let cards = crate::card_data::Cards::from_json(cards).map_err(|e| JsError::new(&e))?;
+    let question = crate::solver::Question {
+        cards: &cards,
+        record: &record,
+        node: node.map(|n| n as usize),
+        goal: &goal,
+        horizon,
+        going,
+        speed_ups: crate::solver::SpeedUps::ALL,
+        expand: crate::solver::Expand::SHOWN,
+        thinning,
+    };
+    let limits = map::Limits {
+        width: width.unwrap_or(map::WIDTH),
+        max_positions: max_positions.map_or(u64::MAX, |n| n.max(1.0) as u64),
+    };
+    let json = match map::map_answer_with(&question, limits) {
+        Ok(a) => serde_json::json!({
+            "kind": "answer",
+            "floor": a.floor,
+            "ceiling": a.ceiling,
+            "stop": format!("{:?}", a.stop),
+            "leftOut": a.left_out.iter().map(|l| serde_json::json!({
+                "line": l.line,
+                "groups": l.groups,
+                "chance": l.chance,
+            })).collect::<Vec<_>>(),
+            "positions": a.positions,
+            "alreadyTrue": a.already_true,
+            "line": a.line.iter().map(|p| p.way.clone()).collect::<Vec<_>>(),
+            "noWay": a.no_way,
+            "notJudged": a.not_judged,
+            "dump": a.dump,
+        }),
+        Err(SolveError::NotAnsweredYet) => serde_json::json!({ "kind": "notAnsweredYet" }),
+        Err(SolveError::TooBig) => serde_json::json!({ "kind": "tooBig" }),
+        Err(e) => return Err(JsError::new(&e.to_string())),
+    };
+    Ok(json.to_string())
+}
+
 /// Whether an allocation failed in this module: the WASM ran out of memory, and the call that
 /// was running stopped (`crate::memory`). The page reads that run as Too big.
 #[wasm_bindgen]

@@ -1,11 +1,13 @@
 // Builds the Rust solver crate (../solver) to WASM for the site: `npm run wasm`.
-// Output: src/game/wasm/ (generated, not committed). `npm run build` runs this first.
+// Output: src/game/wasm/ (generated, not committed). `npm run build` runs this first, with
+// `--site`: the site's WASM, without the dev-only map page's export (the `map-page` feature,
+// which every other build turns on).
 //
 // Locally this needs Rust (rustup) and wasm-pack installed. On CI and Cloudflare Pages
 // (whose build image has no Rust) it installs both first: rustup's minimal profile and the
 // prebuilt wasm-pack binary, about a minute.
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -17,6 +19,9 @@ const cargoBin = path.join(os.homedir(), '.cargo', 'bin')
 process.env.PATH = `${cargoBin}${path.delimiter}${process.env.PATH}`
 const automated = Boolean(process.env.CI || process.env.CF_PAGES)
 const release = !process.argv.includes('--dev')
+const site = process.argv.includes('--site')
+// Which build is in src/game/wasm/: `site` or `dev` (with the map page's export).
+const builtFor = path.join(web, 'src', 'game', 'wasm', 'built-for.txt')
 
 function has(cmd: string): boolean {
   try {
@@ -48,8 +53,13 @@ if (process.argv.includes('--if-stale')) {
     if (!stat.isDirectory()) return stat.mtimeMs
     return Math.max(stat.mtimeMs, ...readdirSync(p).map((e) => newest(path.join(p, e))))
   }
-  if (Math.max(...sources.map(newest)) <= builtAt) process.exit(0)
-  console.log('The solver changed since the last WASM build: rebuilding (about a minute)…')
+  const lastFor = existsSync(builtFor) ? readFileSync(builtFor, 'utf8').trim() : ''
+  if (Math.max(...sources.map(newest)) <= builtAt && lastFor === 'dev') process.exit(0)
+  console.log(
+    lastFor === 'site'
+      ? 'The WASM was built for the site, without the map page: rebuilding (about a minute)…'
+      : 'The solver changed since the last WASM build: rebuilding (about a minute)…',
+  )
 }
 
 if (!has('cargo')) {
@@ -93,6 +103,8 @@ run(
     '--no-pack',
     '--out-dir',
     path.relative(solver, path.join(web, 'src', 'game', 'wasm')),
+    ...(site ? [] : ['--features', 'map-page']),
   ],
   solver,
 )
+writeFileSync(builtFor, site ? 'site\n' : 'dev\n')
