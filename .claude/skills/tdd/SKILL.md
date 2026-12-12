@@ -53,6 +53,10 @@ Never from the code under test. Use an independent source:
 - Exact hypergeometric results (to check Monte Carlo and the solver)
 - A worked example done by hand
 
+A test needs a card with some effect: search `web/public/data/cards.json` by its wording for a
+real Standard card first. Make a test-only card only when none exists, and say which
+searches found nothing.
+
 When unsure what the right outcome of a card or rule is, ask the owner; don't let the test
 encode a guess. Errata and owner rulings each become a test.
 

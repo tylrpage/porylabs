@@ -28,6 +28,11 @@ applies as always; this file says what changes when nobody is watching.
   rules question. Search the compendium for the card and its wording before listing it,
   and cite the ruling (URL and date) beside the default, or say which searches found
   nothing. Never write "rulings may…" unchecked; the unblock session doesn't do this for you.
+- **Cards for tests come from the card data** (owner, 2026-12-12): before saying a seam needs
+  an effect the engine doesn't have, or adding a test-only card, search
+  `web/public/data/cards.json` by the effect's wording for a real Standard card that does it.
+  If one exists, it's the card to write (a card file, in scope or as a follow-up you propose).
+  A test-only card is for an effect no real card has: say which searches found nothing.
 - **Checks:** the stop hooks run `tsc`, `oxlint` and `clippy`. After changing Rust types run
   `cargo test` from `solver/` and `npm run wasm`. After `npm run cards`, run `cargo test`.
 - **After a card file changes:** run
