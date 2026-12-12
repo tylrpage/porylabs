@@ -570,6 +570,13 @@ impl Weighed {
 }
 
 impl Chance {
+    /// For a deck whose contents the player doesn't know, weighed: how many of the pool are
+    /// prizes, and per pool entry the weight of k of its copies prized (k up to the prizes).
+    /// `None` when every set of the pool is equally likely.
+    pub fn prize_weights(&self) -> Option<(u32, Vec<Vec<f64>>)> {
+        Weighed::of(self).map(|w| (w.prizes, w.weights))
+    }
+
     /// For drawing the prizes of a deck the player doesn't know by rejection: per pool entry,
     /// how many of its copies may be prizes (the most its weights allow, all with even
     /// weights). Prizes picked evenly from those copies are a proposal that

@@ -178,8 +178,8 @@ pub fn line_tree(
 /// arguments as for `odds`, with the settings the site's solver takes (`thinning` as for
 /// `line_tree`), stopping at `width` (0 to 1; `undefined`: `map::WIDTH`) or `max_positions`
 /// (`undefined`: no budget). Returns JSON, hand-built since the page is the only reader:
-/// `{ kind: "answer", floor, ceiling, stop, leftOut: [{ line, groups, ways, chance }], positions,
-/// ceilingPositions, alreadyTrue, line: [way], noWay, notJudged: [text], dump }`, `{ kind: "notAnsweredYet" }`
+/// `{ kind: "answer", floor, ceiling, stop, leftOut: [{ line, groups, ways, unlisted, chance }], positions,
+/// ceilingPositions, listingPositions, alreadyTrue, line: [way], noWay, notJudged: [text], dump }`, `{ kind: "notAnsweredYet" }`
 /// or `{ kind: "tooBig" }`; any other error is thrown. Only with the `map-page` feature, which
 /// every WASM build turns on.
 #[cfg(feature = "map-page")]
@@ -232,10 +232,12 @@ pub fn map_answer(
                 "line": l.line,
                 "groups": l.groups,
                 "ways": l.ways,
+                "unlisted": l.unlisted,
                 "chance": l.chance,
             })).collect::<Vec<_>>(),
             "positions": a.positions,
             "ceilingPositions": a.ceiling_positions,
+            "listingPositions": a.listing_positions,
             "alreadyTrue": a.already_true,
             "line": a.line.iter().map(|p| p.way.clone()).collect::<Vec<_>>(),
             "noWay": a.no_way,

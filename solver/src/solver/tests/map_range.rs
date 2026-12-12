@@ -90,7 +90,8 @@ fn the_likelier_group_is_valued_first() {
     let full = checked(&s, &riolu_active());
     assert!((full.floor - drawn).abs() < 1e-12, "{}", full.dump);
     // The read's open ways are followed first (each worth up to the read's ceiling, #186):
-    // once they are, Gwynn's two groups are all that is left out, 0% to 100%.
+    // once they are, Gwynn's groups, not listed yet (#187), are all that is left out, 0% to
+    // 100%.
     let none = (0..)
         .map(|budget| range(&s, 0.0, budget))
         .find(|a| a.left_out.iter().all(|l| l.ways == 0))
@@ -99,8 +100,16 @@ fn the_likelier_group_is_valued_first() {
     assert_eq!((none.floor, none.ceiling), (0.0, 1.0), "{}", none.dump);
     assert_eq!(none.left_out.len(), 1);
     assert_eq!(none.left_out[0].line, "Gwynn");
-    assert_eq!(none.left_out[0].groups, 2);
-    // Then the likelier group, worth nothing (its read's open ways followed, none makes the
+    assert_eq!(none.left_out[0].groups, 0);
+    assert!((none.left_out[0].unlisted - 1.0).abs() < 1e-12, "{}", none.dump);
+    assert!(
+        none.dump
+            .contains("LEFT OUT  Gwynn: 0 groups, groups not listed yet (chance 100%)"),
+        "{}",
+        none.dump
+    );
+    // Then both groups are listed (one batch), the likelier first, and it is valued first,
+    // worth nothing (its read's open ways followed, none makes the
     // goal), so the ceiling falls to the other's chance, and only the open ways of the other
     // group's read are left out.
     let one = (none.positions..)
@@ -304,15 +313,16 @@ fn a_group_whose_own_ceiling_is_0_is_closed_and_never_valued() {
     let reference = odds_at(s.record(), s.record().main_line_end(), &goal);
     assert!((reference - closed_form).abs() < 1e-12);
     // Switch, the first open way, followed: its lines reach Ultra Ball and Gwynn, each a
-    // chance step with its own ceiling (#186), and four groups, each with its own ceiling; the
-    // prized one is closed, so it isn't left out. Before #178, both of Ultra Ball's groups
-    // were.
+    // chance step with its own ceiling (#186), their groups not listed yet (#187). Ultra
+    // Ball's are listed first (the first made, on a tie), its two groups each with its own
+    // ceiling; the prized one is closed, so it isn't left out, and Gwynn's are all unlisted.
+    // Before #178, both of Ultra Ball's groups were left out.
     let followed = |a: &MapAnswer| a.left_out.iter().any(|l| l.groups > 0);
     let first = (0..)
         .map(|budget| range_of(&s, &goal, 0.0, budget, true))
         .find(followed)
         .unwrap();
-    assert_eq!(first.ceiling_positions, 6, "{}", first.dump);
+    assert_eq!(first.ceiling_positions, 4, "{}", first.dump);
     assert!(
         first.dump.contains("; 1 groups closed by a ceiling of 0"),
         "{}",
@@ -320,7 +330,9 @@ fn a_group_whose_own_ceiling_is_0_is_closed_and_never_valued() {
     );
     let groups = |a: &MapAnswer, line: &str| a.left_out.iter().find(|l| l.line == line).map(|l| l.groups);
     assert_eq!(groups(&first, "Ultra Ball"), Some(1), "{}", first.dump);
-    assert_eq!(groups(&first, "Gwynn"), Some(2), "{}", first.dump);
+    assert_eq!(groups(&first, "Gwynn"), Some(0), "{}", first.dump);
+    let gwynn = first.left_out.iter().find(|l| l.line == "Gwynn").unwrap();
+    assert!((gwynn.unlisted - 1.0).abs() < 1e-12, "{}", first.dump);
     let old_first = (0..)
         .map(|budget| range_of(&s, &goal, 0.0, budget, false))
         .find(followed)
@@ -374,7 +386,8 @@ fn the_reference_is_inside_at_every_budget_and_the_ranges_only_narrow_sooner() {
     // With a group closed by its ceiling of 0: the same ranges. Since #186 a read's open ways
     // carry the read's own ceiling, which already counts the prized Pecharunt ex, so on this
     // board the groups' and chance steps' own ceilings cost 6 positions and save none: closed
-    // at 18 positions, 13 without them (before #186, 15 and 18).
+    // at 22 positions, 17 without them (before #186, 15 and 18; before #187, 18 and 13: the
+    // four groups listed are a position each).
     let s = pecharunt_two_ways();
     let goal = pecharunt_active();
     assert_eq!(ranges(&s, &goal, true), ranges(&s, &goal, false));
@@ -383,7 +396,7 @@ fn the_reference_is_inside_at_every_budget_and_the_ranges_only_narrow_sooner() {
             .find(|&b| range_of(&s, &goal, 0.0, b, group_ceilings).stop == Stop::Explored)
             .unwrap()
     };
-    assert_eq!((closed_at(true), closed_at(false)), (18, 13));
+    assert_eq!((closed_at(true), closed_at(false)), (22, 17));
 }
 
 /// The #152 budget and width boards, before and after #178: the positions (the groups' own

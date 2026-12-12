@@ -34,7 +34,7 @@ fn decklist(text: &str) -> Vec<(String, u32)> {
         .collect()
 }
 
-fn import_log(cards: &Cards, name: &str) -> Record {
+pub(crate) fn import_log(cards: &Cards, name: &str) -> Record {
     let log = read(&format!("tests/fixtures/live/{name}.txt"));
     let mut input = ImportInput {
         decklist: decklist(&read(&format!("tests/fixtures/live/{name}.deck.txt"))),

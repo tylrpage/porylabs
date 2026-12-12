@@ -86,16 +86,56 @@ pub(crate) fn key(map: &Map, live: &[bool], print: &str) -> Option<Key> {
     })
 }
 
-/// The chance's outcomes the map tells apart, each with its chance; none for a chance the map
-/// doesn't value (another player's cards, prizes taken).
-pub(crate) fn outcomes(
-    map: &Map,
-    s: &Session,
-    chance: &Chance,
-    player: Player,
-) -> Option<Vec<(Outcome, f64)>> {
+/// How many groups a listing gives at a time (ADR 0011, "A draw's groups are listed when the
+/// ranking reaches its chance step": a few at a time).
+pub(crate) const BATCH: usize = 4;
+
+/// A chance step's groups, listed likeliest first, a few at a time (#187): the groups not
+/// listed yet are its **unlisted draw groups**, their chance together `unlisted`. Each group's
+/// chance is worked out from the pool and the deck as the player knows it, per count of each
+/// class, without listing every hand.
+pub(crate) struct Groups {
+    /// Listed, not yet handed out: likeliest first.
+    ready: std::collections::VecDeque<(Outcome, f64)>,
+    /// The chance of the groups handed out so far.
+    listed: f64,
+    draw: Option<Box<Draw>>,
+}
+
+/// The counts of a draw's classes, and the passes that list them by chance.
+struct Draw {
+    chance: Chance,
+    classes: Vec<Vec<(Print, u32)>>,
+    count: u32,
+    /// Whether the player doesn't know the deck's contents (`Chance::unknown`): a group's
+    /// outcome is then the engine's first set with its counts (as before #187).
+    unknown: bool,
+    /// The prizes the weights spread over (0: every set equally likely).
+    top: usize,
+    /// Per class, per count of it drawn: the weights of its prints' splits summed, a
+    /// polynomial in the prizes (cut at `top`).
+    terms: Vec<Vec<Vec<f64>>>,
+    /// The most the classes from `j` on can give to `r` cards drawn (`bound[j][r]`), each
+    /// class's polynomial summed: never below what any split of theirs gives.
+    bound: Vec<Vec<f64>>,
+    scale: f64,
+    /// The pass listed groups of chance at least `low` and below `high` last; `None`: all.
+    low: f64,
+    high: f64,
+    done: bool,
+}
+
+/// The chance step's groups as a lister; `None` for a chance the map doesn't value (another
+/// player's cards, prizes taken).
+pub(crate) fn groups(map: &Map, s: &Session, chance: &Chance, player: Player) -> Option<Groups> {
     let count = match chance.kind {
-        ChanceKind::CoinFlip => return Some(chance.outcomes()),
+        ChanceKind::CoinFlip => {
+            return Some(Groups {
+                ready: chance.outcomes().into_iter().filter(|(_, p)| *p > 0.0).collect(),
+                listed: 0.0,
+                draw: None,
+            });
+        }
         ChanceKind::Cards { player: p, count } | ChanceKind::Prizes { player: p, count } if p == player => {
             count
         }
@@ -103,7 +143,21 @@ pub(crate) fn outcomes(
         // refuse.
         _ => return None,
     };
-    // The classes: one per key, in pool order, then the other cards together (last).
+    Some(groups_of(chance, classes(map, s, chance, player), count))
+}
+
+/// A draw's groups by these classes of its pool (each print in one).
+pub(crate) fn groups_of(chance: &Chance, classes: Vec<Vec<(Print, u32)>>, count: u32) -> Groups {
+    Groups {
+        ready: std::collections::VecDeque::new(),
+        listed: 0.0,
+        draw: Some(Box::new(Draw::new(chance, classes, count))),
+    }
+}
+
+/// The pool's classes: one per lookup key, in pool order, then the other cards together
+/// (last).
+fn classes(map: &Map, s: &Session, chance: &Chance, player: Player) -> Vec<Vec<(Print, u32)>> {
     let mut keys: Vec<Key> = Vec::new();
     let mut classes: Vec<Vec<(Print, u32)>> = Vec::new();
     let mut other: Vec<(Print, u32)> = Vec::new();
@@ -121,6 +175,303 @@ pub(crate) fn outcomes(
         }
     }
     classes.push(other);
+    classes
+}
+
+impl Groups {
+    /// The next `n` groups, likeliest first (fewer when all are listed).
+    pub(crate) fn next(&mut self, n: usize) -> Vec<(Outcome, f64)> {
+        while self.ready.len() < n
+            && let Some(draw) = self.draw.as_mut().filter(|d| !d.done)
+        {
+            let mut more = draw.pass();
+            more.sort_by(|a, b| b.1.total_cmp(&a.1));
+            for (counts, p) in more {
+                if let Some(outcome) = draw.outcome(&counts) {
+                    self.ready.push_back((outcome, p));
+                }
+            }
+        }
+        let out: Vec<(Outcome, f64)> = (0..n).map_while(|_| self.ready.pop_front()).collect();
+        self.listed += out.iter().map(|(_, p)| p).sum::<f64>();
+        out
+    }
+
+    /// The most the next group listed can have: its chance once listed, else the least the
+    /// last pass listed (every group not listed yet is below it), else every unlisted one's.
+    pub(crate) fn likeliest_unlisted(&self) -> f64 {
+        if let Some((_, p)) = self.ready.front() {
+            return *p;
+        }
+        match &self.draw {
+            Some(d) if !d.done => d.low.min(self.unlisted()),
+            _ => 0.0,
+        }
+    }
+
+    /// Whether every group is listed.
+    pub(crate) fn exhausted(&self) -> bool {
+        self.ready.is_empty() && self.draw.as_ref().is_none_or(|d| d.done)
+    }
+
+    /// The chance of the groups not listed yet, together.
+    pub(crate) fn unlisted(&self) -> f64 {
+        if self.exhausted() {
+            0.0
+        } else {
+            (1.0 - self.listed).max(0.0)
+        }
+    }
+}
+
+impl Draw {
+    fn new(chance: &Chance, classes: Vec<Vec<(Print, u32)>>, count: u32) -> Draw {
+        let prizes_kind = matches!(chance.kind, ChanceKind::Prizes { .. });
+        let weights = chance.prize_weights();
+        let weighed = weights.is_some();
+        let (prizes, weights) = weights.unwrap_or_default();
+        let top = if weighed { prizes as usize } else { 0 };
+        let weight = |print: &str, k: usize| -> f64 {
+            if !weighed {
+                return if k == 0 { 1.0 } else { 0.0 };
+            }
+            let i = chance
+                .pool
+                .iter()
+                .position(|(p, _)| p == print)
+                .expect("a class print is in the pool");
+            weights[i].get(k).copied().unwrap_or(0.0)
+        };
+        // Per print, per count drawn, the polynomial in its copies prized: the weight of k
+        // prized times the ways to draw that many from the copies left (a weighed `Prizes`
+        // chance: the count prized is the count "drawn").
+        let print_terms = |print: &str, n: u32| -> Vec<Vec<f64>> {
+            (0..=n.min(count))
+                .map(|c| {
+                    (0..=top)
+                        .map(|k| {
+                            if weighed && prizes_kind {
+                                if k as u32 == c { weight(print, k) } else { 0.0 }
+                            } else {
+                                weight(print, k) * choose(n.saturating_sub(k as u32), c)
+                            }
+                        })
+                        .collect()
+                })
+                .collect()
+        };
+        let terms: Vec<Vec<Vec<f64>>> = classes
+            .iter()
+            .map(|class| {
+                let mut sum: Vec<Vec<f64>> = vec![unit(top)];
+                for (print, n) in class {
+                    let f = print_terms(print, *n);
+                    let mut next =
+                        vec![vec![0.0; top + 1]; (sum.len() + f.len() - 1).min(count as usize + 1)];
+                    for (m, g) in sum.iter().enumerate() {
+                        for (c, h) in f.iter().enumerate() {
+                            if m + c < next.len() {
+                                add_product(&mut next[m + c], g, h);
+                            }
+                        }
+                    }
+                    sum = next;
+                }
+                sum
+            })
+            .collect();
+        let size = count as usize;
+        let mut bound = vec![vec![0.0; size + 1]; terms.len() + 1];
+        bound[terms.len()][0] = 1.0;
+        for j in (0..terms.len()).rev() {
+            for r in 0..=size {
+                bound[j][r] = (0..=r.min(terms[j].len() - 1))
+                    .map(|m| terms[j][m].iter().sum::<f64>() * bound[j + 1][r - m])
+                    .fold(0.0, f64::max);
+            }
+        }
+        let scale = if weighed {
+            // Every split's weight summed: the polynomial of the pool's weights, at `top`.
+            let mut all = unit(top);
+            for (print, n) in &chance.pool {
+                let w: Vec<f64> = (0..=top)
+                    .map(|k| if k as u32 <= *n { weight(print, k) } else { 0.0 })
+                    .collect();
+                let mut next = vec![0.0; top + 1];
+                add_product(&mut next, &all, &w);
+                all = next;
+            }
+            let all = all[top];
+            if prizes_kind {
+                1.0 / all
+            } else {
+                let deck = chance
+                    .pool
+                    .iter()
+                    .map(|(_, n)| n)
+                    .sum::<u32>()
+                    .saturating_sub(prizes);
+                1.0 / choose(deck, count) / all
+            }
+        } else {
+            1.0 / choose(chance.pool.iter().map(|(_, n)| n).sum(), count)
+        };
+        Draw {
+            chance: chance.clone(),
+            classes,
+            count,
+            unknown: chance.unknown.is_some(),
+            top,
+            terms,
+            bound,
+            scale,
+            low: f64::INFINITY,
+            high: f64::INFINITY,
+            done: false,
+        }
+    }
+
+    /// The next pass: the splits with chance below the last pass's least and at least a
+    /// sixteenth of it (all that are left once that falls under 1e-16).
+    fn pass(&mut self) -> Vec<(Vec<u32>, f64)> {
+        self.high = self.low;
+        self.low = if self.high.is_infinite() {
+            1.0 / 16.0
+        } else {
+            self.high / 16.0
+        };
+        if self.low < 1e-16 {
+            self.low = 0.0;
+            self.done = true;
+        }
+        let mut out = Vec::new();
+        let mut counts = Vec::with_capacity(self.terms.len());
+        self.walk(0, self.count as usize, &unit(self.top), &mut counts, &mut out);
+        out
+    }
+
+    fn walk(&self, j: usize, left: usize, q: &[f64], counts: &mut Vec<u32>, out: &mut Vec<(Vec<u32>, f64)>) {
+        if j == self.terms.len() {
+            let p = self.scale * q[self.top];
+            if left == 0 && p > 0.0 && p >= self.low && p < self.high {
+                out.push((counts.clone(), p));
+            }
+            return;
+        }
+        for m in 0..=left.min(self.terms[j].len() - 1) {
+            let mut next = vec![0.0; self.top + 1];
+            add_product(&mut next, q, &self.terms[j][m]);
+            let most = self.scale * next.iter().sum::<f64>() * self.bound[j + 1][left - m];
+            if most <= 0.0 || most * (1.0 + 1e-9) < self.low {
+                continue;
+            }
+            counts.push(m as u32);
+            self.walk(j + 1, left - m, &next, counts, out);
+            counts.pop();
+        }
+    }
+
+    /// One outcome with these counts of each class. A deck the player knows: a class's prints
+    /// in pool order, class by class; else the first set, in the engine's order (pool order,
+    /// the most copies of each print first), the weights allow.
+    fn outcome(&self, counts: &[u32]) -> Option<Outcome> {
+        if !self.unknown {
+            return Some(Outcome::Cards(representative(&self.classes, counts)));
+        }
+        let class_of: Vec<usize> = self
+            .chance
+            .pool
+            .iter()
+            .map(|(print, _)| {
+                self.classes
+                    .iter()
+                    .position(|c| c.iter().any(|(p, _)| p == print))
+                    .expect("a pool print has a class")
+            })
+            .collect();
+        let mut left = counts.to_vec();
+        let mut set = Vec::new();
+        self.first_allowed(0, &class_of, &mut left, &mut set)
+    }
+
+    fn first_allowed(
+        &self,
+        i: usize,
+        class_of: &[usize],
+        left: &mut Vec<u32>,
+        set: &mut Vec<Print>,
+    ) -> Option<Outcome> {
+        if i == self.chance.pool.len() {
+            let outcome = Outcome::Cards(set.clone());
+            return (left.iter().all(|&l| l == 0) && self.chance.probability(&outcome) > 0.0)
+                .then_some(outcome);
+        }
+        let (print, n) = &self.chance.pool[i];
+        let c = class_of[i];
+        for k in (0..=left[c].min(*n)).rev() {
+            // The classes' counts must still fit in the prints after this one.
+            left[c] -= k;
+            let fits = left[c]
+                <= self.chance.pool[i + 1..]
+                    .iter()
+                    .zip(&class_of[i + 1..])
+                    .filter(|(_, cc)| **cc == c)
+                    .map(|((_, n), _)| n)
+                    .sum::<u32>();
+            if fits {
+                set.extend(std::iter::repeat_n(print.clone(), k as usize));
+                if let Some(o) = self.first_allowed(i + 1, class_of, left, set) {
+                    return Some(o);
+                }
+                set.truncate(set.len() - k as usize);
+            }
+            left[c] += k;
+        }
+        None
+    }
+}
+
+fn unit(top: usize) -> Vec<f64> {
+    let mut u = vec![0.0; top + 1];
+    u[0] = 1.0;
+    u
+}
+
+/// Adds `a` times `b` to `into`, polynomials cut at `into`'s degree.
+fn add_product(into: &mut [f64], a: &[f64], b: &[f64]) {
+    for (i, x) in a.iter().enumerate().filter(|(_, x)| **x != 0.0) {
+        for (j, y) in b.iter().enumerate().take(into.len().saturating_sub(i)) {
+            into[i + j] += x * y;
+        }
+    }
+}
+
+/// The groups as listed before #187: every class count from the engine's every hand when the
+/// deck is weighed. The tests check the lazy listing against it.
+#[cfg(test)]
+pub(crate) fn listed_whole(
+    map: &Map,
+    s: &Session,
+    chance: &Chance,
+    player: Player,
+) -> Option<Vec<(Outcome, f64)>> {
+    let count = match chance.kind {
+        ChanceKind::CoinFlip => return Some(chance.outcomes()),
+        ChanceKind::Cards { player: p, count } | ChanceKind::Prizes { player: p, count } if p == player => {
+            count
+        }
+        _ => return None,
+    };
+    Some(listed_whole_of(chance, &classes(map, s, chance, player), count))
+}
+
+/// As `listed_whole`, by these classes of the pool.
+#[cfg(test)]
+pub(crate) fn listed_whole_of(
+    chance: &Chance,
+    classes: &[Vec<(Print, u32)>],
+    count: u32,
+) -> Vec<(Outcome, f64)> {
     let class_of = |print: &str| {
         classes
             .iter()
@@ -129,40 +480,40 @@ pub(crate) fn outcomes(
     };
     let mut out: Vec<(Vec<u32>, Outcome, f64)> = Vec::new();
     if chance.unknown.is_none() {
-        // Every set of the pool equally likely: each count of each class, hypergeometric.
         let sizes: Vec<u32> = classes.iter().map(|c| c.iter().map(|(_, n)| n).sum()).collect();
         let all = choose(sizes.iter().sum(), count);
         for counts in splits(&sizes, count) {
             let ways: f64 = sizes.iter().zip(&counts).map(|(&n, &k)| choose(n, k)).product();
-            let prints = representative(&classes, &counts);
+            let prints = representative(classes, &counts);
             out.push((counts, Outcome::Cards(prints), ways / all));
         }
     } else {
-        // Splits weighed by what the player knows of the deck: the engine's outcomes, summed
-        // per count of each class.
+        let mut at: std::collections::HashMap<Vec<u32>, usize> = std::collections::HashMap::new();
         for (outcome, p) in chance.outcomes() {
             let Outcome::Cards(prints) = &outcome else {
-                return None;
+                unreachable!("a draw's outcomes are cards");
             };
             let mut counts = vec![0; classes.len()];
             for print in prints {
                 counts[class_of(print)] += 1;
             }
-            match out.iter_mut().find(|(c, _, _)| *c == counts) {
-                Some(entry) => entry.2 += p,
-                None => out.push((counts, outcome, p)),
+            match at.get(&counts) {
+                Some(&i) => out[i].2 += p,
+                None => {
+                    at.insert(counts.clone(), out.len());
+                    out.push((counts, outcome, p));
+                }
             }
         }
     }
-    Some(
-        out.into_iter()
-            .filter(|(_, _, p)| *p > 0.0)
-            .map(|(_, o, p)| (o, p))
-            .collect(),
-    )
+    out.into_iter()
+        .filter(|(_, _, p)| *p > 0.0)
+        .map(|(_, o, p)| (o, p))
+        .collect()
 }
 
 /// Every way to split `count` cards over classes of these sizes.
+#[cfg(test)]
 fn splits(sizes: &[u32], count: u32) -> Vec<Vec<u32>> {
     let Some((&last, rest)) = sizes.split_last() else {
         return if count == 0 { vec![Vec::new()] } else { Vec::new() };

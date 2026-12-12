@@ -18,6 +18,8 @@ mod catalogue;
 mod chance;
 mod graph;
 mod lines;
+#[cfg(test)]
+mod listing_tests;
 
 use std::fmt::Write;
 use std::time::{Duration, Instant};
@@ -59,6 +61,8 @@ pub struct MapAnswer {
     pub positions: u64,
     /// Of `positions`, those made for the groups' own ceilings (each group's outcome called).
     pub ceiling_positions: u64,
+    /// Of `positions`, the groups listed (#187): one each.
+    pub listing_positions: u64,
     /// The goal holds at the node: no play.
     pub already_true: bool,
     /// The line kept (the best floor, then the fewest plays to its likeliest end), to its
@@ -175,6 +179,7 @@ fn answer(
                 left_out: Vec::new(),
                 positions: 0,
                 ceiling_positions: 0,
+                listing_positions: 0,
                 already_true: true,
                 line: Vec::new(),
                 no_way: None,
@@ -240,6 +245,7 @@ fn answer(
     let tried = std::mem::take(&mut lines.tried);
     let positions = lines.positions.get();
     let ceiling_positions = lines.ceiling_positions.get();
+    let listing_positions = lines.listing_positions;
     // A hole of the decklist may be a way the map can't see: no piece is named then.
     let no_way = (range.floor == 0.0
         && map.catalogue.unread.is_empty()
@@ -256,7 +262,7 @@ fn answer(
     let mut dump = dump(&map, &s, player, &tried, &range, no_way.as_deref(), &not_judged);
     writeln!(
         dump,
-        "POSITIONS  {positions}, {ceiling_positions} of them for the groups' own ceilings; {} groups closed by a ceiling of 0",
+        "POSITIONS  {positions}, {ceiling_positions} of them for the groups' own ceilings, {listing_positions} for the groups listed; {} groups closed by a ceiling of 0",
         lines.closed
     )
     .unwrap();
@@ -267,6 +273,7 @@ fn answer(
         left_out: range.left_out,
         positions,
         ceiling_positions,
+        listing_positions,
         already_true: false,
         line: range.line,
         no_way,
@@ -277,7 +284,7 @@ fn answer(
 
 /// The player's decklist, each print once: the record's when it holds it, else the prints of
 /// the player's cards it has seen.
-fn decklist(s: &Session, player: Player) -> Vec<Print> {
+pub(crate) fn decklist(s: &Session, player: Player) -> Vec<Print> {
     let mut prints: Vec<Print> = Vec::new();
     let mut add = |p: &str| {
         if !prints.iter().any(|q| q == p) {
@@ -478,8 +485,9 @@ fn dump(
         let end = match &t.end {
             lines::End::Makes => "makes it".to_string(),
             lines::End::Short => "short, its piece's other ways follow".to_string(),
-            lines::End::Chance(n) => {
-                format!("past a chance step, the map read again at each of its {n} groups")
+            lines::End::Chance => {
+                "past a chance step, the map read again at each of its groups as the ranking lists them"
+                    .to_string()
             }
             lines::End::Dropped(why) => format!("dropped: {why}"),
             lines::End::NotJudged(case) => format!("not judged yet: {case}"),
@@ -526,11 +534,17 @@ fn dump(
         writeln!(w, "  not judged yet: {case}").unwrap();
     }
     for l in &range.left_out {
-        let ways = if l.ways > 0 {
+        let mut ways = if l.ways > 0 {
             format!(", {} open ways", l.ways)
         } else {
             String::new()
         };
+        if l.unlisted > 0.0 {
+            ways.push_str(&format!(
+                ", groups not listed yet (chance {})",
+                percent(l.unlisted)
+            ));
+        }
         writeln!(
             w,
             "LEFT OUT  {}: {} groups{ways}, chance {}",

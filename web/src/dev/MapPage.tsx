@@ -358,7 +358,8 @@ function MapView({ run }: { run: Run<MapResult> }) {
         </p>
         <p>
           Stopped: <output aria-label="Stop">{STOPS[a.stop]}</output>, after {a.positions} positions
-          ({a.ceilingPositions} for the groups&rsquo; own ceilings)
+          ({a.ceilingPositions} for the groups&rsquo; own ceilings, {a.listingPositions} for the
+          groups listed)
         </p>
         {a.noWay && <p>No way to: {a.noWay}</p>}
         <h3>Line</h3>
@@ -377,8 +378,9 @@ function MapView({ run }: { run: Run<MapResult> }) {
             {a.leftOut.map((l, i) => (
               <li key={i}>
                 {l.line}: {l.groups} group{l.groups === 1 ? '' : 's'}
-                {l.ways ? `, ${l.ways} open way${l.ways === 1 ? '' : 's'}` : ''}, reached{' '}
-                {percent(l.chance)}
+                {l.ways ? `, ${l.ways} open way${l.ways === 1 ? '' : 's'}` : ''}
+                {l.unlisted ? `, groups not listed yet (reached ${percent(l.unlisted)})` : ''},
+                reached {percent(l.chance)}
               </li>
             ))}
           </ul>

@@ -12,11 +12,14 @@ export type MapResult =
       floor: number
       ceiling: number
       stop: 'Explored' | 'NotJudged' | 'Width' | 'Budget'
-      /** `ways`: open ways not followed yet, the line ending in the way. */
-      leftOut: { line: string; groups: number; ways: number; chance: number }[]
+      /** `ways`: open ways not followed yet, the line ending in the way; `unlisted`: the
+       *  chance of reaching its groups not listed yet (part of `chance`). */
+      leftOut: { line: string; groups: number; ways: number; unlisted: number; chance: number }[]
       positions: number
       /** Of `positions`, those for the groups' own ceilings. */
       ceilingPositions: number
+      /** Of `positions`, the draw groups listed (one each). */
+      listingPositions: number
       alreadyTrue: boolean
       line: string[]
       noWay: string | null

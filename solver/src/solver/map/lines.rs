@@ -70,9 +70,9 @@ pub(crate) enum End {
     Makes,
     /// Played, the piece still short: the piece's other ways follow.
     Short,
-    /// A chance step was on it, with this many draw groups: at each the map is read again
-    /// from the goal, in the ranking's order.
-    Chance(usize),
+    /// A chance step was on it: its groups are listed as the ranking reaches them, and at
+    /// each the map is read again from the goal.
+    Chance,
     /// Why the line was dropped.
     Dropped(String),
     /// The way is a case the map doesn't judge yet (ADR 0009, "No silent dead ends"): not
@@ -126,10 +126,11 @@ struct Aim {
     prints: Vec<Print>,
 }
 
-/// A chance step on a play: the session paused at it, its groups, and how the play goes on.
+/// A chance step on a play: the session paused at it, its groups (listed as the ranking
+/// reaches them), and how the play goes on.
 struct Step<'c> {
     at: Rc<Session<'c>>,
-    outcomes: Vec<(Outcome, f64)>,
+    groups: chance::Groups,
     /// The way being played (`None`: the draw for the turn).
     way: Option<usize>,
     mode: usize,
@@ -147,6 +148,20 @@ struct Open<'c> {
     play: MapPlay,
 }
 
+/// A chance step's groups not listed yet (its **unlisted draw groups**, #187): their chance
+/// together is the node's weight; nothing to the floor, the goal's ceiling at the chance
+/// step's position to the ceiling.
+struct Unlisted<'c> {
+    groups: chance::Groups,
+    at: Rc<Session<'c>>,
+    way: Option<usize>,
+    mode: usize,
+    aim: Aim,
+    play: MapPlay,
+    /// Whether its ceiling is worked out yet (the step's own, or one position of its own).
+    capped: bool,
+}
+
 /// A way to the goal not followed yet at a read (an **open way**, #186): the read's position
 /// and its place in the goal's ways (`Map::ways_to`).
 struct OpenWay<'c> {
@@ -161,6 +176,8 @@ enum Kind<'c> {
     Open(Box<Open<'c>>),
     /// A way not followed yet: nothing to the floor, the read's ceiling to the ceiling.
     OpenWay(OpenWay<'c>),
+    /// A chance step's groups not listed yet.
+    Unlisted(Box<Unlisted<'c>>),
     /// The chance-weighted sum of its children (a chance step's groups, a group valued).
     Sum(Vec<usize>),
     /// The ways not judged yet at a read: worth nothing to the floor, the most they could
@@ -215,6 +232,8 @@ pub struct LeftOut {
     /// How many open ways end it (#186): the line is the plays to the read it is at, then the
     /// way not followed yet.
     pub ways: usize,
+    /// The chance of reaching its groups not listed yet (#187), part of `chance`.
+    pub unlisted: f64,
     /// The chance of reaching them, summed.
     pub chance: f64,
 }
@@ -349,6 +368,8 @@ pub(crate) struct Lines<'m, 'c> {
     pub(crate) group_ceilings: bool,
     /// Of `positions`, those made for the groups' own ceilings (each group's outcome called).
     pub(crate) ceiling_positions: std::cell::Cell<u64>,
+    /// Of `positions`, the groups listed (#187).
+    pub(crate) listing_positions: u64,
     /// How many groups were closed by an own ceiling of 0.
     pub(crate) closed: usize,
     /// Each case met that the map doesn't judge yet, once, in the order met.
@@ -386,6 +407,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             ceiling,
             group_ceilings,
             ceiling_positions: std::cell::Cell::new(0),
+            listing_positions: 0,
             closed: 0,
             not_judged: Vec::new(),
             hits: 0,
@@ -494,10 +516,10 @@ impl<'m, 'c> Lines<'m, 'c> {
             let Some(next) = self.next_open() else {
                 break Stop::NotJudged;
             };
-            if matches!(self.nodes[next].kind, Kind::OpenWay(_)) {
-                self.follow(next);
-            } else {
-                self.value_group(next);
+            match self.nodes[next].kind {
+                Kind::OpenWay(_) => self.follow(next),
+                Kind::Unlisted(_) => self.list(next),
+                _ => self.value_group(next),
             }
         };
         let (floor, ceiling) = self.exact(root);
@@ -555,22 +577,70 @@ impl<'m, 'c> Lines<'m, 'c> {
         n
     }
 
-    /// The groups of a chance step, each open, under one `Sum` (their own ceilings are worked
-    /// out by `settle`, once the read has kept the line).
+    /// A chance step, under one `Sum`: its groups all unlisted until the ranking reaches them
+    /// (#187; the ceiling of the unlisted is worked out by `settle`, once the read has kept
+    /// the line, or is the step's own).
     fn chance_node(&mut self, step: Step<'c>) -> usize {
+        let unlisted = Unlisted {
+            groups: step.groups,
+            at: step.at,
+            way: step.way,
+            mode: step.mode,
+            aim: step.aim,
+            play: step.play,
+            capped: false,
+        };
+        let child = self.add(Vec::new(), 1.0, Kind::Unlisted(Box::new(unlisted)));
+        self.over(Kind::Sum(vec![child]), 1.0)
+    }
+
+    /// Lists the next groups of unlisted node `n`, likeliest first (`chance::BATCH`), each
+    /// one position: each an open group beside the rest, still unlisted, under the chance
+    /// step's `Sum`.
+    fn list(&mut self, n: usize) {
+        let Kind::Unlisted(mut u) = std::mem::replace(&mut self.nodes[n].kind, Kind::Sum(Vec::new())) else {
+            return;
+        };
+        let step = self.nodes[n]
+            .parent
+            .expect("unlisted groups are under their chance step");
+        let cap = self.nodes[n].cap;
+        if let Kind::Sum(c) = &mut self.nodes[step].kind {
+            c.retain(|&c| c != n);
+        }
+        self.nodes[n].parent = None;
+        let from = self.nodes.len();
+        let batch = timed(
+            |b: &Vec<_>| format!("listing {} groups of a chance step", b.len()),
+            || u.groups.next(chance::BATCH),
+        );
+        self.count(batch.len());
+        self.listing_positions += batch.len() as u64;
         let mut children = Vec::new();
-        for (outcome, p) in step.outcomes {
+        for (outcome, p) in batch {
             let open = Open {
-                at: Rc::clone(&step.at),
+                at: Rc::clone(&u.at),
                 outcome,
-                way: step.way,
-                mode: step.mode,
-                aim: step.aim.clone(),
-                play: step.play.clone(),
+                way: u.way,
+                mode: u.mode,
+                aim: u.aim.clone(),
+                play: u.play.clone(),
             };
             children.push(self.add(Vec::new(), p, Kind::Open(Box::new(open))));
         }
-        self.over(Kind::Sum(children), 1.0)
+        if !u.groups.exhausted() {
+            let weight = u.groups.unlisted();
+            let rest = self.add(Vec::new(), weight, Kind::Unlisted(u));
+            self.nodes[rest].cap = cap;
+            children.push(rest);
+        }
+        for &c in &children {
+            self.nodes[c].parent = Some(step);
+        }
+        if let Kind::Sum(c) = &mut self.nodes[step].kind {
+            c.extend(children);
+        }
+        self.settle(from, Some(step));
     }
 
     /// A group's own ceiling: the goal's ceiling at the position after its outcome (one
@@ -618,15 +688,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             return self.over(Kind::Best(vec![read, case]), cap);
         }
         if let Pause::Chance(chance) = s.pause().clone() {
-            let Some(outcomes) = timed(
-                |o: &Option<Vec<_>>| {
-                    format!(
-                        "a chance step's outcomes ({:?} groups)",
-                        o.as_ref().map(|o| o.len())
-                    )
-                },
-                || chance::outcomes(self.map, s, &chance, self.player),
-            ) else {
+            let Some(groups) = chance::groups(self.map, s, &chance, self.player) else {
                 self.tried.push(Tried {
                     way: None,
                     plays: Vec::new(),
@@ -636,7 +698,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             };
             return self.chance_node(Step {
                 at: Rc::new(s.clone()),
-                outcomes,
+                groups,
                 way: None,
                 mode: 0,
                 aim: Aim::default(),
@@ -733,6 +795,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             let step = match &self.nodes[alt.node].kind {
                 Kind::Sum(c) => c.first().and_then(|&c| match &self.nodes[c].kind {
                     Kind::Open(open) => Some((open.play.moves.clone(), Rc::clone(&open.at))),
+                    Kind::Unlisted(u) => Some((u.play.moves.clone(), Rc::clone(&u.at))),
                     _ => None,
                 }),
                 _ => None,
@@ -766,6 +829,19 @@ impl<'m, 'c> Lines<'m, 'c> {
         self.settle(from, Some(read));
     }
 
+    /// The ceiling of a chance step's unlisted groups (#187): the goal's ceiling at the chance
+    /// step's position (one position), by the rule of a group's own ceiling; 1 when the rule
+    /// is off.
+    fn unlisted_ceiling(&self, at: &Session<'c>) -> f64 {
+        if !self.group_ceilings {
+            return 1.0;
+        }
+        self.count(1);
+        self.ceiling_positions.set(self.ceiling_positions.get() + 1);
+        let mine = matches!(at.pause(), Pause::Commands(p) if *p == self.player);
+        timed(|c| format!("a ceiling ({c})"), || (self.ceiling)(at, !mine))
+    }
+
     /// A chance step's own ceiling (#186): the goal's ceiling at the position before the draw
     /// (one position), by the rule of a group's own ceiling. At 0 its groups are closed.
     fn step_ceiling(&mut self, step: usize, at: &Session<'c>) {
@@ -777,14 +853,18 @@ impl<'m, 'c> Lines<'m, 'c> {
         let mine = matches!(at.pause(), Pause::Commands(p) if *p == self.player);
         let cap = timed(|c| format!("a ceiling ({c})"), || (self.ceiling)(at, !mine));
         self.nodes[step].cap = cap.max(0.0);
-        if cap <= 0.0
-            && let Kind::Sum(c) = &self.nodes[step].kind
-        {
-            for c in c.clone() {
-                if matches!(self.nodes[c].kind, Kind::Open(_)) {
-                    self.closed += 1;
-                    self.nodes[c].kind = Kind::Sum(Vec::new());
-                }
+        let Kind::Sum(c) = &self.nodes[step].kind else {
+            return;
+        };
+        for c in c.clone() {
+            // Its unlisted groups count the step's ceiling: the same position.
+            if let Kind::Unlisted(u) = &mut self.nodes[c].kind {
+                u.capped = true;
+                self.nodes[c].cap = cap.max(0.0);
+            }
+            if cap <= 0.0 && matches!(self.nodes[c].kind, Kind::Open(_) | Kind::Unlisted(_)) {
+                self.closed += 1;
+                self.nodes[c].kind = Kind::Sum(Vec::new());
             }
         }
     }
@@ -797,10 +877,14 @@ impl<'m, 'c> Lines<'m, 'c> {
         // Each new open group's own ceiling; a group whose ceiling is 0 is closed (worth 0, never
         // valued). Groups of a line the read didn't keep are no longer open here.
         for n in from..self.nodes.len() {
-            let Kind::Open(open) = &self.nodes[n].kind else {
-                continue;
+            let cap = match &self.nodes[n].kind {
+                Kind::Open(open) => self.group_ceiling(&open.at, &open.outcome),
+                Kind::Unlisted(u) if !u.capped => self.unlisted_ceiling(&u.at),
+                _ => continue,
             };
-            let cap = self.group_ceiling(&open.at, &open.outcome);
+            if let Kind::Unlisted(u) = &mut self.nodes[n].kind {
+                u.capped = true;
+            }
             if cap <= 0.0 {
                 self.closed += 1;
                 self.nodes[n].kind = Kind::Sum(Vec::new());
@@ -831,7 +915,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                 continue;
             }
             let tie = match &node.kind {
-                Kind::Open(_) => Tie {
+                Kind::Open(_) | Kind::Unlisted(_) => Tie {
                     group: true,
                     drawn: false,
                     unmet: 0,
@@ -852,8 +936,17 @@ impl<'m, 'c> Lines<'m, 'c> {
                 }
                 _ => continue,
             };
-            self.ranking
-                .push(Ranked(node.reach * (node.hi - node.lo), tie, n));
+            // Unlisted groups rank by the most one listing can bring: their likeliest group's
+            // chance times their ceiling (all of them together would always come before any
+            // group listed from them).
+            let reach = match &node.kind {
+                Kind::Unlisted(u) => {
+                    let step = node.parent.map_or(1.0, |p| self.nodes[p].reach);
+                    step * u.groups.likeliest_unlisted()
+                }
+                _ => node.reach,
+            };
+            self.ranking.push(Ranked(reach * (node.hi - node.lo), tie, n));
         }
         let mut at = changed;
         while let Some(n) = at {
@@ -875,7 +968,7 @@ impl<'m, 'c> Lines<'m, 'c> {
         let node = &self.nodes[n];
         let (lo, hi, hv) = match &node.kind {
             Kind::Holds => (1.0, 1.0, 1.0),
-            Kind::Open(_) | Kind::OpenWay(_) => (0.0, 1.0, 1.0),
+            Kind::Open(_) | Kind::OpenWay(_) | Kind::Unlisted(_) => (0.0, 1.0, 1.0),
             Kind::NotJudged => (0.0, 1.0, 0.0),
             Kind::Sum(c) => c.iter().fold((0.0, 0.0, 0.0), |(lo, hi, hv), &c| {
                 let c = &self.nodes[c];
@@ -895,7 +988,7 @@ impl<'m, 'c> Lines<'m, 'c> {
         let node = &self.nodes[n];
         let (lo, hi) = match &node.kind {
             Kind::Holds => (1.0, 1.0),
-            Kind::Open(_) | Kind::OpenWay(_) | Kind::NotJudged => (0.0, 1.0),
+            Kind::Open(_) | Kind::OpenWay(_) | Kind::Unlisted(_) | Kind::NotJudged => (0.0, 1.0),
             Kind::Sum(c) => c.iter().fold((0.0, 0.0), |(lo, hi), &c| {
                 let (l, h) = self.exact(c);
                 let w = self.nodes[c].weight;
@@ -926,7 +1019,11 @@ impl<'m, 'c> Lines<'m, 'c> {
     /// The top of the ranking that could still move the answer.
     fn next_open(&mut self) -> Option<usize> {
         while let Some(Ranked(_, _, n)) = self.ranking.pop() {
-            if matches!(self.nodes[n].kind, Kind::Open(_) | Kind::OpenWay(_)) && self.matters(n) {
+            if matches!(
+                self.nodes[n].kind,
+                Kind::Open(_) | Kind::OpenWay(_) | Kind::Unlisted(_)
+            ) && self.matters(n)
+            {
                 return Some(n);
             }
         }
@@ -1026,7 +1123,7 @@ impl<'m, 'c> Lines<'m, 'c> {
         };
         match &self.nodes[n].kind {
             Kind::Holds => vec![(1.0, Vec::new())],
-            Kind::Open(_) | Kind::OpenWay(_) | Kind::NotJudged => Vec::new(),
+            Kind::Open(_) | Kind::OpenWay(_) | Kind::Unlisted(_) | Kind::NotJudged => Vec::new(),
             Kind::Sum(c) => c
                 .iter()
                 .flat_map(|&c| under(c, self.ends(c), self.nodes[c].weight))
@@ -1084,6 +1181,7 @@ impl<'m, 'c> Lines<'m, 'c> {
         for (n, node) in self.nodes.iter().enumerate() {
             let (last, way) = match &node.kind {
                 Kind::Open(open) => (open.play.way.clone(), false),
+                Kind::Unlisted(u) => (u.play.way.clone(), false),
                 Kind::OpenWay(open) => {
                     let way = self.map.ways_to[self.map.root][open.index];
                     (self.map.way_name(way, open.at.card_data()), true)
@@ -1096,17 +1194,25 @@ impl<'m, 'c> Lines<'m, 'c> {
             let mut names = self.names_to(n);
             names.push(last);
             let line = names.join(", ");
-            let (groups, ways) = if way { (0, 1) } else { (1, 0) };
+            let unlisted = matches!(node.kind, Kind::Unlisted(_));
+            let (groups, ways) = match (way, unlisted) {
+                (true, _) => (0, 1),
+                (false, true) => (0, 0),
+                (false, false) => (1, 0),
+            };
+            let unlisted = if unlisted { node.reach } else { 0.0 };
             match out.iter_mut().find(|l| l.line == line) {
                 Some(l) => {
                     l.groups += groups;
                     l.ways += ways;
+                    l.unlisted += unlisted;
                     l.chance += node.reach;
                 }
                 None => out.push(LeftOut {
                     line,
                     groups,
                     ways,
+                    unlisted,
                     chance: node.reach,
                 }),
             }
@@ -1344,7 +1450,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                 self.tried.push(Tried {
                     way: Some(way),
                     plays,
-                    end: End::Chance(step.outcomes.len()),
+                    end: End::Chance,
                 });
                 let node = self.chance_node(step);
                 alts.push(Alt { node, plays: b.plays });
@@ -1618,20 +1724,12 @@ impl<'m, 'c> Lines<'m, 'c> {
                 Pause::Commands(p) if p == self.player => return Ok(Driven::Commands(Box::new(s), play)),
                 Pause::Choice(choice) if choice.player == self.player => choice,
                 Pause::Chance(chance) => {
-                    let Some(outcomes) = timed(
-                        |o: &Option<Vec<_>>| {
-                            format!(
-                                "a chance step's outcomes ({:?} groups)",
-                                o.as_ref().map(|o| o.len())
-                            )
-                        },
-                        || chance::outcomes(self.map, &s, &chance, self.player),
-                    ) else {
+                    let Some(groups) = chance::groups(self.map, &s, &chance, self.player) else {
                         return Err((Some(play), "a chance step the map doesn't value".into()));
                     };
                     return Ok(Driven::Chance(Step {
                         at: Rc::new(s),
-                        outcomes,
+                        groups,
                         way: Some(way),
                         mode,
                         aim,

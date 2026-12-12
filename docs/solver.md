@@ -3073,8 +3073,9 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      ("No silent dead ends" below, M6c 22). **A chance step** on a play (the player's draw, the `Prizes` chance of their first
      deck search, a coin flip) branches over its **draw groups, keyed by the lookup**
      (`chance.rs`; "Draws on the map" below): an outcome per count of each set of prints
-     counted together, its chance the closed form, hypergeometric (summed from the engine's
-     outcomes when the deck's split is weighed). The engine runs the rest of the play (Run
+     counted together, its chance the closed form, hypergeometric (when the deck's split is
+     weighed, the prizes' weights per count of each set, #187). Its groups are listed when
+     the ranking reaches the step, likeliest first, a few at a time (#187). The engine runs the rest of the play (Run
      Away Draw shuffles Dudunsparce away and a Benched Pokémon is promoted, whatever was
      drawn). **After the play the map is read again** at each outcome, from the goal, with
      the player knowing what the step gave (`Lines::value`): no play before a chance step
@@ -3410,7 +3411,7 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
    (built by M6c 08). Still "X is Active": Pecharunt ex searched for,
    Dudunsparce drawn. After this step the speed and how fast the range closes are measured on
    real numbers.
-   **The trial's first finding (#154, owner grill 2026-12-12; decided, being built, top
+   **The trial's first finding (#154, owner grill 2026-12-12; decided, built (#186, #187), top
    priority for the solver, before the trial goes on).** The Mega Lucario ex game, node 25,
    "Lunatone is Active": Solrock Active with the Energy for its Retreat Cost, Lunatone
    Benched, so the retreat makes it (100%). The map was built in about 1 s (114 pieces, 133
@@ -3461,6 +3462,37 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
       (nothing in the floor, their chance times that ceiling in the ceiling). Each group
       listed is one position. Read from: the chance step's pool and the deck the player
       knows, as `chance::outcomes` reads them now, without the engine's list of every hand.
+      **Built (#187).** A chance step on a line is one node of **unlisted draw groups**
+      (`chance::Groups`) until the ranking reaches it: weight their chance together (1 at
+      first), nothing to the floor, its ceiling the goal's ceiling at the chance step's
+      position (the step's own ceiling where the step has one, else one position of its own,
+      by the rule of a group's own ceiling). Reached, it lists the next 4 groups (`BATCH`),
+      likeliest first, each one position (`listing_positions`), each an open group beside
+      the rest, still unlisted. It ranks by its likeliest group not listed yet times its
+      ceiling (the most one listing can bring); counted by all of their chance, the rest
+      would always come before any group listed from them. The groups are the lookup's
+      classes as before; a group's chance is the product over classes of a polynomial in the
+      prizes (each print's weight of k prized times the ways to draw its count from the copies
+      left), its coefficient at the prizes times one scale, so every group's chance is exact
+      and no hand is listed. Likeliest first: passes over the classes' counts, each listing
+      the groups at least a sixteenth of the last pass's least (all that are left under
+      1e-16), a branch skipped when the most it can give (its classes' polynomials summed)
+      is below that. A group's outcome is as before: class by class from a deck the player
+      knows the contents of, else the engine's first set with those counts the weights allow.
+      A coin flip is listed the same way (heads and tails). Read from: the chance step's pool
+      and the prizes' weights (`Chance::prize_weights`, the engine's own); the classes from
+      the lookup as before. Seams: `map/listing_tests.rs` (Lillie's Determination drawing 8,
+      Judge and Enriching Energy drawing 4, from the Mega Lucario ex and Alakazam games and
+      a board, weighed and not; at every batch listed plus unlisted is 1, and all listed
+      are the old listing, by the lookup's classes and by print; Riolu's Quick Attack flip),
+      `tests/map_lazy_groups.rs` (a draw of 8 from 16 prints stops at the budget with the
+      listing counted; a small draw of 8 holds the reference at every budget). On node 25 the
+      first batch of Lillie's Determination's groups takes about 0.1 s, the old listing
+      seconds. *Found:* under a draw of 8 the positions go to the reads below the groups (the
+      16-print board: 20,179 positions, 796 of them listing, still 0% to 99.91%), since most
+      groups need a search whose `Prizes` chance has many groups of its own; and Lillie's
+      Determination and Judge are holes ("the hand shuffled into the deck"), so a decklist
+      with them never closes its range.
    Each is checked on node 25 (100%, explored, in well under a second) and on the boards
    above (the floor and ceiling around the reference). The map's build, which hits its 60 s
    cap on the Alakazam games, is measured again after both and decided on its own.
