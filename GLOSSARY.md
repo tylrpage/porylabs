@@ -345,7 +345,9 @@ enough or at the budget ([ADR 0011](docs/adr/0011-the-odds-are-a-range.md)). Nev
 A draw group not valued yet is **open**: the floor counts it for nothing, the ceiling for its
 **own ceiling**, the goal's ceiling at the group's position (after its outcome). An open group
 whose own ceiling is 0 is **closed** without being valued. The **width** is how narrow the range must be to stop (1 percentage point
-to start). The ceiling is above every line the map holds; a missed line can be above it.
+to start). The ceiling is above every line the map holds; a missed line can be above it. A
+**hole** (a card of the player's decklist with a word the map can't read yet, ADR 0009) may be
+such a line, so with one the ceiling is the goal's ceiling at the node.
 _Avoid_: estimate, About, confidence interval, margin of error
 
 **Not answered yet**:

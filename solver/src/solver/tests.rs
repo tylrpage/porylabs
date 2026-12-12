@@ -40,6 +40,7 @@ mod map_active;
 mod map_choices;
 mod map_costs;
 mod map_draws;
+mod map_holes;
 mod map_range;
 mod map_searches;
 mod map_switch_cost;

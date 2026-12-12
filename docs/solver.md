@@ -3092,12 +3092,20 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      ceiling, as an open group does, but valuing never changes it: the width compares the
      floor with the ceiling the open groups alone give, and with nothing open that could
      move the floor the range stops (`Stop::NotJudged`, when the ceiling is still above the
-     floor). An effect the catalogue can't read names no piece, so it is listed in the
-     answer but doesn't move the range. The board tests (`map_active::checked`) and the
+     floor). **A hole** (an effect of a card of the player's decklist the catalogue can't
+     read, `Catalogue::unread`; ADR 0009, "The holes list") names no piece, so any line may
+     pass through it: the first read, the root, counts it as a case not judged yet beside its
+     lines, and the answer's ceiling is the goal's ceiling at the node (`ceiling.rs`; #180,
+     owner 2026-12-12, before it a hole was listed but didn't move the range). One rule for
+     every hole, read from the list; reads below the root are inside the root's ceiling, so
+     only the root counts it. The floor, the lines found and the ranking are untouched, and
+     valuing can't narrow it, so it spends no positions. With a hole no piece is named as
+     having no way (`MapAnswer::no_way`): the hole may be one. The board tests (`map_active::checked`) and the
      real-node sample refuse "not judged yet" in a dump as they refuse a chance step the
      map doesn't value; a board that meets a case on purpose names it
      (`map_active::checked_with`), its floor checked as before and its ceiling at the
-     reference's odds or above. The M6c 03–08 boards that meet one (their floors and lines
+     reference's odds or above; where a hole is the site's solver's line, the site's odds are
+     checked against the ceiling instead (`map_active::checked_with_hole_line`). The M6c 03–08 boards that meet one (their floors and lines
      unchanged): a Draw 2 Pokémon's Ability used (the Ability board, the second Draw 2
      Pokémon, the Enriching Energy range board), Draw 4 Supporter's shuffle of the hand (three
      boards), Run Away Draw from the Bench for the Retreat Cost paid (the Dudunsparce board),
@@ -3295,6 +3303,20 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      nothing where it could take another Pokémon (Ultra Ball for Pecharunt ex, for Latias ex,
      the second conflict board); Precious Trolley may bench more than Latias ex (both Trolley
      boards).
+     **A hole counts toward the ceiling** (#180). Seams (`map_holes.rs`): going second at
+     turn 2, Abra Active since turn 1, Rare Candy and Alakazam in the hand, no Kadabra in the
+     decklist, "Alakazam is Active": Rare Candy's skip of the Stage 1 is named, the floor 0
+     (no line without it), the ceiling 100% (Alakazam in the hand), the reference and the
+     site's solver 100%, no piece named as having no way; Lillie's Determination drawing 8
+     after the hand's shuffle, 2 Switch among 52 unseen: the shuffle named, the floor the
+     closed form (Σ over j Switch not prized of at least one in the 8 drawn of 51), the
+     ceiling 100%, stopped "not judged" run to the end and at the width in 40 positions; Switch
+     in the hand and no hole: floor and ceiling 100%, nothing named. Earlier boards whose
+     decklists hold a hole (Draw 4 Supporter's shuffle of the hand), floors and lines
+     unchanged: the Draw 4 Supporter board (`map_draws.rs`), both Ultra Ball and Draw 4
+     Supporter conflict boards (the second was 1.41% to 1.41%, now 1.41% to 98.87%, the goal's
+     ceiling with both Riolu and Pawniard not prized), and Switch drawn by Draw 4 Supporter
+     (`map_searches.rs`).
      **An open group's own ceiling** (#178). Its positions are made once the read has kept
      its line (a chance step reached through several pieces is one line, and the copies
      dropped get no ceiling), and reported apart (`MapAnswer::ceiling_positions`, the dump's

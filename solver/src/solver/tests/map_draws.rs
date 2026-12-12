@@ -329,8 +329,14 @@ fn two_ways_that_conflict_over_the_switch_are_each_valued_and_the_better_kept() 
         ],
     );
     assert!(!answer.dump.contains("; 0 groups closed"), "{}", answer.dump);
-    // Before #178 that case counted toward the ceiling: 1.41% to 1.70%; now it meets the floor.
-    assert!((answer.ceiling - answer.floor).abs() < 1e-12, "{}", answer.dump);
+    // Before #178 that case counted toward the ceiling: 1.41% to 1.70%. Since #180 Draw 4
+    // Supporter's shuffle of the hand (a hole) counts: the ceiling is the goal's at the node,
+    // both Riolu and Pawniard not prized.
+    assert!(
+        (answer.ceiling - (1.0 - choose(6, 2) / choose(52, 2))).abs() < 1e-12,
+        "{}",
+        answer.dump
+    );
     assert!(answer.floor > 0.0, "{}", answer.dump);
     assert_eq!(ways(&answer)[0], "Draw 4 Supporter", "{}", answer.dump);
     assert!(

@@ -256,6 +256,9 @@ pub(crate) struct Lines<'m, 'c> {
     pub(crate) not_judged: Vec<String>,
     /// How many times a case not judged yet was met.
     hits: usize,
+    /// The decklist has a card with an effect the catalogue can't read (a hole, ADR 0009
+    /// pillar 8), not yet counted: the first read (the root) counts it toward its ceiling.
+    hole: bool,
     /// The choices met by `drive` that the way doesn't settle (`settled`), by way, until the
     /// caller records them (`record_unsettled`).
     unsettled: std::cell::RefCell<Vec<(usize, ChoiceKind)>>,
@@ -284,6 +287,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             closed: 0,
             not_judged: Vec::new(),
             hits: 0,
+            hole: !map.catalogue.unread.is_empty(),
             unsettled: std::cell::RefCell::new(Vec::new()),
             wanted: Vec::new(),
             nodes: Vec::new(),
@@ -415,7 +419,29 @@ impl<'m, 'c> Lines<'m, 'c> {
     /// Reads the map at `s` from the goal: a `Best` of its lines (made now, their chance steps'
     /// groups open), or at a chance step of the player's own (the draw for the turn when the
     /// analysis starts before it), a `Sum` of its groups.
+    ///
+    /// The first read, the root, counts a hole of the decklist as a case not judged yet: any
+    /// line may pass through the card the map can't read, so its ceiling is the goal's ceiling
+    /// there (#180). Every read below the root is within it, so the root alone counts it.
     fn read(&mut self, s: &Session<'c>) -> usize {
+        if std::mem::take(&mut self.hole) {
+            let read = self.read(s);
+            if matches!(self.nodes[read].kind, Kind::Best(_)) {
+                // Beside the read's lines, under the read's own ceiling.
+                let case = self.add(Vec::new(), 1.0, Kind::NotJudged);
+                self.nodes[case].parent = Some(read);
+                if let Kind::Best(c) = &mut self.nodes[read].kind {
+                    c.push(case);
+                }
+                self.nodes[read].cap = (self.ceiling)(s, false);
+                return read;
+            }
+            // A chance step at the root (the draw for the turn): the case beside its groups.
+            let case = self.add(Vec::new(), 1.0, Kind::NotJudged);
+            let mine = matches!(s.pause(), Pause::Commands(p) if *p == self.player);
+            let cap = (self.ceiling)(s, !mine);
+            return self.over(Kind::Best(vec![read, case]), cap);
+        }
         if let Pause::Chance(chance) = s.pause().clone() {
             let Some(outcomes) = chance::outcomes(self.map, s, &chance, self.player) else {
                 self.tried.push(Tried {

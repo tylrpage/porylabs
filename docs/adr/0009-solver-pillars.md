@@ -58,7 +58,8 @@ Decided (owner grill, 2026-12-11, #129): the pillars below are the solver's desi
   dead, so Nest Ball benching Latias ex was never a way.)
 - **The holes list** (owner, 2026-12-12). Every DSL word is sorted, with no catch-all: read,
   not read yet, or nothing the map needs (it changes nothing a piece or a way is about). A
-  word not read yet gives "not judged yet" in the answer wherever a decklist holds it. A
+  word not read yet gives "not judged yet" in the answer wherever a decklist holds it, and
+  the answer's ceiling is then the goal's ceiling at the node (ADR 0011, #180). A
   session that adds a DSL word sorts it and reads it in the same change, or says in its
   summary that it left a hole. A word read only for some of its values ("a discard, from
   the hand") is a hole for the others, and filling it one combination at a time breaks

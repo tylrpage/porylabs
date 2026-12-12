@@ -17,6 +17,11 @@ Decided (owner grill, 2026-12-11, #129): the answer is a **range**, from a **flo
   from `ceiling.rs` as it is. A read's ceiling is still never more than the goal's ceiling at
   the read. A group whose own ceiling is 0 is closed without being valued. Each group's
   ceiling costs one position, counted toward the budget and reported apart.
+- **A hole counts toward the ceiling** (owner, 2026-12-12, #180; it overturned listing a hole
+  without moving the range): a card of the player's decklist with a word the map can't read
+  yet (ADR 0009, "The holes list") may be the line, so the answer's ceiling is the goal's
+  ceiling at the node. The floor and every line found are untouched; valuing can't narrow
+  it, so it spends no positions.
 - **Easing is only by leaving work out**: a way not followed, a draw group not valued. A way
   not followed is never played, so the cards only it reads count as harmless and the odds stay
   exact for the lines tried. **No sampling**, as before.

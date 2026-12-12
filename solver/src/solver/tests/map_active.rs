@@ -97,6 +97,17 @@ pub(super) fn checked(s: &Session, goal: &Goal) -> MapAnswer {
 /// floor is checked as in `checked`; the ceiling counts the cases, so it is at the
 /// reference's odds or above, and the range stops with them (`Stop::NotJudged`).
 pub(super) fn checked_with(s: &Session, goal: &Goal, not_judged: &[&str]) -> MapAnswer {
+    checked_against(s, goal, not_judged, false)
+}
+
+/// As `checked_with`, on a board where a hole of the decklist (#180) is the site's solver's
+/// line: the site's odds are a lower bound of the truth, so they are checked against the
+/// ceiling, and the floor (what the map finds without the hole) may be below them.
+pub(super) fn checked_with_hole_line(s: &Session, goal: &Goal, not_judged: &[&str]) -> MapAnswer {
+    checked_against(s, goal, not_judged, true)
+}
+
+fn checked_against(s: &Session, goal: &Goal, not_judged: &[&str], hole_line: bool) -> MapAnswer {
     let record = s.record();
     let node = record.main_line_end();
     let answer = map_at(s, goal, Thinning::All);
@@ -164,10 +175,11 @@ pub(super) fn checked_with(s: &Session, goal: &Goal, not_judged: &[&str]) -> Map
             "{} by the map vs {reference} by the reference",
             at.floor
         );
+        let checked = if hole_line { at.ceiling } else { at.floor };
         assert!(
-            at.floor + 1e-9 >= site,
-            "{} by the map vs {site} by the site's solver at {thinning:?}",
-            at.floor
+            checked + 1e-9 >= site,
+            "{checked} by the map vs {site} by the site's solver at {thinning:?}\n{}",
+            at.dump
         );
     }
     // The rule before #178 (an open group counts 1), run to the end: the same floor, and the

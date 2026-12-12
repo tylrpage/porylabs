@@ -66,7 +66,8 @@ pub struct MapAnswer {
     /// Each case the map doesn't judge yet (ADR 0009, "No silent dead ends"): a way met on a
     /// line, with the piece and the case ("Run Away Draw → p2: a card taken out of play, for the
     /// Retreat Cost paid"), or a card of the decklist with an effect the catalogue can't read. A way
-    /// not judged is never played; its read counts it toward the ceiling.
+    /// not judged is never played; its read counts it toward the ceiling. A card the catalogue
+    /// can't read (a hole) may be any line: the ceiling is the goal's at the node (#180).
     pub not_judged: Vec<String>,
     /// The map and every line tried, as text.
     pub dump: String,
@@ -216,7 +217,9 @@ fn answer(
     let tried = std::mem::take(&mut lines.tried);
     let positions = lines.positions.get();
     let ceiling_positions = lines.ceiling_positions.get();
+    // A hole of the decklist may be a way the map can't see: no piece is named then.
     let no_way = (range.floor == 0.0
+        && map.catalogue.unread.is_empty()
         && map.way_left(map.root, &s, player, &mut Vec::new()) == graph::Left::No)
         .then(|| map.pieces[map.root].describe(q.cards));
     let mut not_judged = std::mem::take(&mut lines.not_judged);
