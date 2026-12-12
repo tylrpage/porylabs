@@ -236,6 +236,73 @@ pub(crate) struct Range {
     pub(crate) left_out: Vec<LeftOut>,
 }
 
+thread_local! {
+    static PROGRESS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Prints the map's progress to stderr: every 1,000 positions, each ceiling or chance step's
+/// outcomes taking over 200 ms, and the read's time and range
+/// when it ends. For a by-hand run; the site never turns it on (`Instant` isn't there in the
+/// browser).
+#[doc(hidden)]
+pub fn report_progress(on: bool) {
+    PROGRESS.with(|c| c.set(on));
+    static WATCHING: std::sync::Once = std::sync::Once::new();
+    if on {
+        WATCHING.call_once(|| {
+            std::thread::spawn(|| {
+                loop {
+                    std::thread::sleep(std::time::Duration::from_secs(5));
+                    let at = WHERE.lock().map(|w| w.clone()).unwrap_or_default();
+                    eprintln!(
+                        "map watchdog: {} steps; last at: {at}",
+                        STEPS.load(std::sync::atomic::Ordering::Relaxed)
+                    );
+                }
+            });
+        });
+    }
+}
+
+/// The last place the read passed (with progress on), for the watchdog.
+static WHERE: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+static STEPS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Marks the place the read is at, for the watchdog (with progress on).
+pub(crate) fn mark(what: impl FnOnce() -> String) {
+    if progressing() {
+        STEPS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if let Ok(mut w) = WHERE.lock() {
+            *w = what();
+        }
+    }
+}
+
+pub(crate) fn progressing() -> bool {
+    PROGRESS.with(|c| c.get())
+}
+
+thread_local! {
+    /// The heartbeat's counts: ways played through, copies judged (`Map::nearer`), and when it
+    /// last printed.
+    static BEAT: std::cell::RefCell<(u64, u64, Option<std::time::Instant>)> =
+        const { std::cell::RefCell::new((0, 0, None)) };
+}
+
+/// Runs `f`, and when progress is on and it took over 200 ms, prints `what` with the time.
+fn timed<T>(what: impl FnOnce(&T) -> String, f: impl FnOnce() -> T) -> T {
+    if !progressing() {
+        return f();
+    }
+    let at = std::time::Instant::now();
+    let out = f();
+    let took = at.elapsed();
+    if took.as_millis() > 200 {
+        eprintln!("map progress: {} took {} ms", what(&out), took.as_millis());
+    }
+    out
+}
+
 pub(crate) struct Lines<'m, 'c> {
     pub(crate) map: &'m Map,
     pub(crate) player: Player,
@@ -295,16 +362,83 @@ impl<'m, 'c> Lines<'m, 'c> {
         }
     }
 
+    /// Counts a way played through (or a copy judged), and every 2 s prints the counts, the
+    /// positions, the pieces being made (outermost first) and the way being played with the
+    /// plays before it.
+    fn beat(&self, way: usize, start: &Branch<'c>, above: &[usize], copy: bool) {
+        BEAT.with(|b| {
+            let mut b = b.borrow_mut();
+            if copy {
+                b.1 += 1;
+            } else {
+                b.0 += 1;
+            }
+            let cards = start.s.card_data();
+            mark(|| {
+                let pieces: Vec<String> = above.iter().map(|p| format!("p{p}")).collect();
+                let plays: Vec<&str> = start.plays.iter().map(|p| p.way.as_str()).collect();
+                format!(
+                    "{} w{way} {} after [{}], making [{}]",
+                    if copy { "judging on a copy" } else { "playing through" },
+                    self.map.way_name(way, cards),
+                    plays.join(", "),
+                    pieces.join(" > ")
+                )
+            });
+            let now = std::time::Instant::now();
+            let last = *b.2.get_or_insert(now);
+            if now.duration_since(last).as_secs() < 2 {
+                return;
+            }
+            b.2 = Some(now);
+            let pieces: Vec<String> = above.iter().map(|p| format!("p{p}")).collect();
+            let plays: Vec<&str> = start.plays.iter().map(|p| p.way.as_str()).collect();
+            eprintln!(
+                "map beat: {} ways played through, {} copies judged, {} positions, {} lines tried; making [{}], playing w{way} {} after [{}]",
+                b.0,
+                b.1,
+                self.positions.get(),
+                self.tried.len(),
+                pieces.join(" > "),
+                self.map.way_name(way, cards),
+                plays.join(", ")
+            );
+        });
+    }
+
     fn count(&self, n: usize) {
-        self.positions.set(self.positions.get().saturating_add(n as u64));
+        let before = self.positions.get();
+        let after = before.saturating_add(n as u64);
+        self.positions.set(after);
+        if progressing() && before / 1_000 != after / 1_000 {
+            eprintln!(
+                "map progress: {after} positions, {} lines tried, {} nodes, {} open groups ranked",
+                self.tried.len(),
+                self.nodes.len(),
+                self.ranking.len()
+            );
+        }
     }
 
     /// The range from `s`: the map read there, then the open groups valued in the ranking's
     /// order until the range is narrower than `width`, the positions pass `max_positions`, or
     /// nothing that could move the answer is left open.
     pub(crate) fn range(&mut self, s: &Session<'c>, width: f64, max_positions: u64) -> Range {
+        let started = progressing().then(std::time::Instant::now);
         let root = self.read(s);
         self.settle(0, None);
+        if let Some(at) = started {
+            let r = &self.nodes[root];
+            eprintln!(
+                "map progress: read done in {} ms, {} positions, {} lines tried, range {:.4}% to {:.4}% (open groups up to {:.4}%)",
+                at.elapsed().as_millis(),
+                self.positions.get(),
+                self.tried.len(),
+                r.lo * 100.0,
+                r.hi * 100.0,
+                r.hv * 100.0
+            );
+        }
         let stop = loop {
             let r = &self.nodes[root];
             if r.hi <= r.lo {
@@ -413,7 +547,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             return 1.0;
         }
         let mine = matches!(s.pause(), Pause::Commands(p) if *p == self.player);
-        (self.ceiling)(&s, !mine)
+        timed(|c| format!("a ceiling ({c})"), || (self.ceiling)(&s, !mine))
     }
 
     /// Reads the map at `s` from the goal: a `Best` of its lines (made now, their chance steps'
@@ -433,17 +567,25 @@ impl<'m, 'c> Lines<'m, 'c> {
                 if let Kind::Best(c) = &mut self.nodes[read].kind {
                     c.push(case);
                 }
-                self.nodes[read].cap = (self.ceiling)(s, false);
+                self.nodes[read].cap = timed(|c| format!("a ceiling ({c})"), || (self.ceiling)(s, false));
                 return read;
             }
             // A chance step at the root (the draw for the turn): the case beside its groups.
             let case = self.add(Vec::new(), 1.0, Kind::NotJudged);
             let mine = matches!(s.pause(), Pause::Commands(p) if *p == self.player);
-            let cap = (self.ceiling)(s, !mine);
+            let cap = timed(|c| format!("a ceiling ({c})"), || (self.ceiling)(s, !mine));
             return self.over(Kind::Best(vec![read, case]), cap);
         }
         if let Pause::Chance(chance) = s.pause().clone() {
-            let Some(outcomes) = chance::outcomes(self.map, s, &chance, self.player) else {
+            let Some(outcomes) = timed(
+                |o: &Option<Vec<_>>| {
+                    format!(
+                        "a chance step's outcomes ({:?} groups)",
+                        o.as_ref().map(|o| o.len())
+                    )
+                },
+                || chance::outcomes(self.map, s, &chance, self.player),
+            ) else {
                 self.tried.push(Tried {
                     way: None,
                     plays: Vec::new(),
@@ -464,7 +606,10 @@ impl<'m, 'c> Lines<'m, 'c> {
             });
         }
         let hits = self.hits;
-        let made = self.make(self.map.root, s, &mut Vec::new());
+        let made = timed(
+            |m: &Made| format!("a read of the map ({} alternatives)", m.alts.len()),
+            || self.make(self.map.root, s, &mut Vec::new()),
+        );
         let mut children = Vec::new();
         if let Some(end) = made.det {
             children.push(self.add(end.plays, 1.0, Kind::Holds));
@@ -503,7 +648,7 @@ impl<'m, 'c> Lines<'m, 'c> {
         let cap = if children.is_empty() {
             0.0
         } else {
-            (self.ceiling)(s, false)
+            timed(|c| format!("a ceiling ({c})"), || (self.ceiling)(s, false))
         };
         self.over(Kind::Best(children), cap)
     }
@@ -858,6 +1003,9 @@ impl<'m, 'c> Lines<'m, 'c> {
         start: &Branch<'c>,
         above: &mut Vec<usize>,
     ) -> (Option<(Branch<'c>, bool)>, Vec<Alt>) {
+        if progressing() {
+            self.beat(way, start, above, false);
+        }
         let w = &self.map.ways[way];
         let serves = w.serves;
         let unmet = w
@@ -865,6 +1013,9 @@ impl<'m, 'c> Lines<'m, 'c> {
             .is_some_and(|m| !self.map.pieces[m].holds(&start.s, self.player));
         if w.unjudged.is_some() || !unmet || !self.map.pieces[serves].judged_by_engine() {
             return self.through_needs(way, start, above);
+        }
+        if progressing() {
+            self.beat(way, start, above, true);
         }
         match self.map.nearer(way, &start.s, self.player, true) {
             Ok(Some((candidate, _))) => {
@@ -1263,11 +1414,24 @@ impl<'m, 'c> Lines<'m, 'c> {
         let moved = piece(w.moved);
         let served = &self.map.pieces[w.serves];
         loop {
+            mark(|| {
+                let mut p = format!("{:?}", s.pause());
+                p.truncate(400);
+                format!("driving w{way} ({} plays so far): {p}", play.moves.len())
+            });
             let choice = match s.pause().clone() {
                 Pause::Commands(p) if p == self.player => return Ok(Driven::Commands(Box::new(s), play)),
                 Pause::Choice(choice) if choice.player == self.player => choice,
                 Pause::Chance(chance) => {
-                    let Some(outcomes) = chance::outcomes(self.map, &s, &chance, self.player) else {
+                    let Some(outcomes) = timed(
+                        |o: &Option<Vec<_>>| {
+                            format!(
+                                "a chance step's outcomes ({:?} groups)",
+                                o.as_ref().map(|o| o.len())
+                            )
+                        },
+                        || chance::outcomes(self.map, &s, &chance, self.player),
+                    ) else {
                         return Err((Some(play), "a chance step the map doesn't value".into()));
                     };
                     return Ok(Driven::Chance(Step {

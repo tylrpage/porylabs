@@ -914,6 +914,7 @@ impl Map {
         player: Player,
         anywhere: bool,
     ) -> Result<Option<(Candidate, Put)>, Unjudged> {
+        super::lines::mark(|| format!("Map::nearer for w{way}"));
         let w = &self.ways[way];
         if let Some(case) = &w.unjudged {
             return Err(case.clone());

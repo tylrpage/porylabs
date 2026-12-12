@@ -29,6 +29,22 @@ Decided (owner grill, 2026-12-11, #129): the answer is a **range**, from a **flo
   still move the answer: the chance of reaching them times the gap between floor and ceiling
   there (for an open group, its own ceiling). A 90% group comes before a 10% one; the most likely path to the goal comes first, a
   path with no draw on it having chance 1. The solver always works on the top one.
+- **The read joins the ranking** (owner, 2026-12-12, #154; the trial's first node, "Lunatone
+  is Active" with the retreat alive, ran for minutes in a read that made every line before
+  valuing any, and never answered). A way the read hasn't followed yet is an **open way**:
+  nothing in the floor, the ceiling at its read in the ceiling, ranked with the open groups.
+  Ties go to what is quickest to check: a way with no draw on it before one with a draw, then
+  a way whose needs all hold before an unmet one, then the fewest unmet needs, then the map's
+  order. A way followed to a chance step has its own ceiling, the goal's ceiling at the
+  position before the draw (one position). So a read stops proposing once a line it made
+  reaches the ceiling there.
+- **A draw's groups are listed when the ranking reaches its chance step**, likeliest first, a
+  few at a time (owner, 2026-12-12, #154: listing the groups of Lillie's Determination drawing
+  8 took minutes before anything was valued). Until then the chance step counts the goal's
+  ceiling at its position. The groups not listed yet are the **unlisted draw groups**,
+  counted together: nothing in the floor, their chance times that ceiling in the ceiling.
+  Each group listed is one position, toward the budget like all other work, so a big draw
+  can't stall the range unseen. Nothing is sampled: a group listed is exact.
 - **It stops** when the range is narrower than a set width, 1 percentage point to start with,
   or at the position budget. Later the page may show the number at that width and keep
   refining in the background.

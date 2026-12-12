@@ -38,7 +38,7 @@ pub(crate) use graph::{Candidate, Case, Word, WordFilter, take_out};
 use graph::{Group, Map, Status};
 #[cfg(test)]
 pub(crate) use lines::settled;
-pub use lines::{LeftOut, MapPlay, Stop};
+pub use lines::{LeftOut, MapPlay, Stop, report_progress};
 use lines::{Lines, Range};
 
 /// The map's answer to a question: a range (ADR 0011).
@@ -207,6 +207,24 @@ fn answer(
     };
     cost.pieces = map.pieces.len();
     cost.ways = map.ways.len();
+    if lines::progressing()
+        && let Some((at, _)) = started
+    {
+        eprintln!(
+            "map progress: built in {} ms, {} pieces, {} ways",
+            at.elapsed().as_millis(),
+            cost.pieces,
+            cost.ways
+        );
+        let empty = Range {
+            floor: 0.0,
+            ceiling: 1.0,
+            stop: Stop::Explored,
+            line: Vec::new(),
+            left_out: Vec::new(),
+        };
+        eprintln!("{}", dump(&map, &s, player, &[], &empty, None, &[]));
+    }
     let valuing = started.map(|(at, _)| {
         let now = Instant::now();
         cost.build = now - at;

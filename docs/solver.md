@@ -3411,6 +3411,40 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
    (built by M6c 08). Still "X is Active": Pecharunt ex searched for,
    Dudunsparce drawn. After this step the speed and how fast the range closes are measured on
    real numbers.
+   **The trial's first finding (#154, owner grill 2026-12-12; decided, being built, top
+   priority for the solver, before the trial goes on).** The Mega Lucario ex game, node 25,
+   "Lunatone is Active": Solrock Active with the Energy for its Retreat Cost, Lunatone
+   Benched, so the retreat makes it (100%). The map was built in about 1 s (114 pieces, 133
+   ways) and held the retreat, alive; the read then made every line to the goal before
+   valuing any, and in a way under it Lillie's Determination drew 8 from a deck the player
+   partly knows, whose groups `chance::outcomes` lists by asking the engine for every 8-card
+   hand. That took minutes and counted no position; it never answered. Decided (ADR 0011,
+   "The read joins the ranking" and "A draw's groups are listed when the ranking reaches
+   its chance step"), as two tickets in this order:
+   1. *The read joins the ranking.* A way the read hasn't followed is an **open way**
+      (nothing in the floor, the ceiling at its read in the ceiling), ranked with the open
+      groups; ties by what is quickest to check (no draw on it, then its needs all holding,
+      then the fewest unmet needs, then the map's order); a way followed to a chance step
+      has its own ceiling, the goal's ceiling at the position before the draw (one
+      position). A read stops once a line it made reaches the ceiling there. Read from: a
+      way's draw from the map (`Way::drawn`), alive or unmet and its unmet needs from
+      `Map::status` and the pieces' `holds`, the ceilings from `ceiling.rs` as now.
+   2. *Draw groups listed lazily and counted.* A chance step's groups are listed when the
+      ranking reaches it, likeliest first, a few at a time; until then it counts the goal's
+      ceiling at its position, and the groups not listed are its **unlisted draw groups**
+      (nothing in the floor, their chance times that ceiling in the ceiling). Each group
+      listed is one position. Read from: the chance step's pool and the deck the player
+      knows, as `chance::outcomes` reads them now, without the engine's list of every hand.
+   Each is checked on node 25 (100%, explored, in well under a second) and on the boards
+   above (the floor and ceiling around the reference). The map's build, which hits its 60 s
+   cap on the Alakazam games, is measured again after both and decided on its own.
+   *By hand, beside the dev page:* `solver/tests/map_vs_site.rs` (`GAME`, `NODE`, `NAME`,
+   `SITE=0` to skip the site's solver, `DUMP=1`) answers "X is Active" for each Pokémon on
+   the Bench or in the hand, the site's solver (No thinning, 2,000,000 positions) beside the
+   map, a row marked `LOST` where the map's floor is below it. It turns on the map's progress
+   (`map::report_progress`, never on the site): to stderr, the build's time with the map's
+   dump, the read's time and range, every 1,000 positions, each ceiling or listing over
+   200 ms, and every 5 s a watchdog line with the last place the read passed.
 3. **The other goals as roots.** In hand, In play, Energy attached, Can attack.
 4. **Free plays and the settings.** Free / costly / never for the plays that serve no way
    (thins), and the thinning levels as a filter on which plays are proposed.

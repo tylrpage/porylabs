@@ -34,6 +34,11 @@ the solver plans on **one map**, built for each analysis question (a goal at a p
   the hand, with nothing under it; a card drawn is looked up, and one the lookup doesn't know
   is harmless. The draw groups keep apart exactly what the lookup knows, for ways not dead
   for the turn.
+- **The read is lazy** (owner, 2026-12-12, #154, in [ADR 0011](0011-the-odds-are-a-range.md)):
+  the map is read from the position one way at a time, in the one ranking with the draw
+  groups, and a chance step's groups are listed only when the ranking reaches it. A read
+  stops once a line it made reaches the ceiling there. The map's build (from the decklist)
+  is a separate question, decided after it is measured again.
 - **Every place, and the deck.** The map covers the decklist's cards wherever they are,
   counting a way whose card is still in the deck while a draw or search left could bring it
   (Solrock benched for a Lunatone still to come). An attack ends the turn, so it is never a
