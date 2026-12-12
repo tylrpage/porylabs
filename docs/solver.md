@@ -2887,7 +2887,7 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
    **Built so far (M6c 03, the tracer; M6c 04, a way's unmet piece has ways of its own; M6c
    05, costs and refusals come from the engine; M6c 06, searches and recoveries as ways; M6c
    07, draws on the map; M6c 08, the answer is a range; M6c 15, a switch is a way to the
-   Retreat Cost paid):**
+   Retreat Cost paid; M6c 14, ways to an engine-judged piece are proposed by DSL word):**
    `solver/src/solver/map/`, entry point `map::map_answer(&Question)` (the site's solver's
    inputs: record, node, goal, settings; run to the end) and `map_answer_with(&Question,
    Limits)` (stopping at a width or a position budget), for "X is Active" this turn, beside
@@ -2928,8 +2928,10 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      attachment not used (only that attachment fires it, `docs/engine.md`, "Attach
      trigger"); a Stadium's "Once during each player's turn" script (`useStadium`) needs the
      card to be the Stadium in play and the Stadium in play not used. What a card does to a cost (a continuous effect's
-     `retreat_cost(…)`, of an Ability, a Tool or a Stadium) is **never read**: the engine
-     gives the cost (below). The actions of the game are entries of the same shape
+     `retreat_cost(…)`, of an Ability, a Tool or a Stadium: whether it raises or lowers it,
+     and what it applies to) is **never read**: the engine gives the cost (below); only that
+     the word touches the piece is read, to propose the cards the engine is asked about
+     (M6c 14, below). The actions of the game are entries of the same shape
      (rulebook): the retreat (needs the retreat not used and the Retreat Cost paid; moves the
      two Pokémon and attached Energy → the discard pile), the turn's attachment (needs the
      attachment not used; an Energy card from the hand → attached to the Active or to a
@@ -2972,7 +2974,22 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      onto the Active, a Stadium that lowers the cost and Latias ex benched for a Basic Active
      are ways with nothing written for them, Air Balloon onto a Benched Pokémon or Latias ex
      for an evolved Active are dead, and a Tool that raises the cost only makes the need
-     bigger. **A way is judged by its card from any zone** (M6c 17; ADR 0009, "The same card
+     bigger. **The cards tried are proposed by DSL word** (M6c 14; ADR 0010, "The engine is
+     asked"): one table (`Piece::changed_by`) gives each piece the engine judges the words
+     that can change it and the Pokémon it reads; for the Retreat Cost paid, a continuous
+     `retreat_cost(…)` modifier or an Ability removal (`no_abilities`, which can turn such a
+     modifier off), and the Active Pokémon (its own Retreat Cost, the Energy attached to it).
+     A card and place are tried on the copy only when the card's file has such a word (in any
+     continuous effect it declares: its Ability, as a Tool, as a Stadium), or the put reaches
+     the Pokémon the piece reads (attached to it, evolving it, a switch), reaches a Pokémon
+     holding a card with such a word (attached to it, evolving it), replaces one (a Stadium
+     over a Stadium in play with such a word), or a word in play (either player's) has a
+     condition on the board (`when`), which any put may make hold. Any other put leaves every
+     card the piece reads as it was, so it is never tried: Makuhita or Riolu benched beside
+     Latias ex in the hand, or Makuhita in the deck under Precious Trolley. The map reads only
+     that a word touches the piece, never its direction or its filter; the engine still
+     decides each candidate on the copy (Skyliner reaching only Basics, a set cost beating
+     additions, a raise no nearer). **A way is judged by its card from any zone** (M6c 17; ADR 0009, "The same card
      by every route"): the copy check asks what the card's print does where the way's move
      puts it, whatever zone the card is in now (`Map::candidates`): a card in the hand, the
      discard pile, attached or in play is put from there, and a print among the player's
@@ -3189,7 +3206,12 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      prize known: Precious Trolley benching it from the deck (1 − 6/52, the search's Prizes
      chance; it picks Latias ex over the Pawniard), Ultra Ball then the bench (the same),
      Gwynn's 3 cards then the bench (3/52); with no search or draw, no line and the bench's
-     need (a Basic Pokémon in the hand) has no way, nothing not judged yet.
+     need (a Basic Pokémon in the hand) has no way, nothing not judged yet. M6c 14 (by DSL
+     word, the prints tried on a copy counted by `map::take_copied`): Makuhita and Riolu in
+     the hand before Latias ex, only Latias ex tried (benching it, then the retreat, 100%);
+     Precious Trolley with Latias ex, Makuhita and 4 Pawniard in the deck, only Latias ex tried
+     (1 − 6/52). `map_costs.rs`: a Stadium with no word (Plain Test Stadium) replacing Heavy
+     Test Stadium is tried, and pays the retreat with the attachment.
      `map_range.rs` (M6c 08): every board above, run to the end, has its floor and ceiling
      meet (`map_active::checked`), but those that meet a case not judged yet (M6c 16). Gwynn drawing 3 with one Switch among the 52 unseen cards:
      two groups, Switch drawn (3/52) and the other cards (49/52, last in the chance's order);

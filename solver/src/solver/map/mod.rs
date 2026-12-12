@@ -29,6 +29,8 @@ use crate::game::{Player, Print};
 use super::facts::Spot;
 use super::{Goal, Horizon, Opened, Place, Question, SolveError, open};
 use catalogue::{Action, Source};
+#[cfg(test)]
+pub(crate) use graph::take_copied;
 use graph::{Group, Map, Piece, Status};
 pub use lines::{LeftOut, MapPlay, Stop};
 use lines::{Lines, Range};

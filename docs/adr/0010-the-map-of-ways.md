@@ -47,7 +47,15 @@ the solver plans on **one map**, built for each analysis question (a goal at a p
   (Nighttime Mine with a Tera Pokémon still in the deck). The copy is asked about the card's
   print, whatever zone the card is in (the deck as the player knows it, the hand, the discard
   pile, attached), so the same card gets the same judgment by every route; which card arrives
-  stays the search's or the draw's chance step (M6c 17). Whether a piece holds is read from
+  stays the search's or the draw's chance step (M6c 17). Which cards are asked about is
+  proposed by DSL word (M6c 14, amending M6c 05's "nothing read of what a card raises or
+  lowers"): one table gives each piece the engine judges the words that can change it (the
+  Retreat Cost paid ← a continuous `retreat_cost(…)`, or an Ability removal that can turn one
+  off) and the Pokémon it reads (the Active). A put is asked about only when the card's file
+  has such a word, or the put reaches the Pokémon the piece reads, reaches a Pokémon holding a
+  card with such a word, replaces one (the Stadium in play), or such a word in play has a
+  condition on the board. The map reads only that a word touches the piece, never which way
+  it changes it nor what it applies to: the engine still decides that on the copy. Whether a piece holds is read from
   the position. The graph's shape is fixed for the question; caching is added only where the
   profiler asks for it.
 - **A play is free, costly or never**, by the map after it: free when every way alive before

@@ -199,3 +199,35 @@ fn an_effect_that_stops_the_retreat_with_no_switch_is_0_percent() {
         answer.dump
     );
 }
+
+/// Ticket M6c 14: a put is tried on a copy when it replaces a card whose file has a word that
+/// can change the piece, though its own file has none. Heavy Test Stadium (TEST-23: each
+/// Pokémon in play's Retreat Cost is {C}{C}{C}) was played at turn 1, so Makuhita's is 3 with
+/// one Energy attached and one in the hand. Plain Test Stadium (TEST-41, no Retreat Cost word)
+/// replaces it: the cost is Makuhita's own 2 again, and the attachment pays it.
+#[test]
+fn a_stadium_with_no_word_replacing_one_that_raises_the_cost_is_tried_and_pays_the_retreat() {
+    use crate::cards::testing::{HEAVY_STADIUM, PLAIN_STADIUM};
+    let mut list: Vec<(&str, u32)> = vec![(MAKUHITA, 1), (RIOLU, 1), (FIGHTING, 2)];
+    list.extend([(HEAVY_STADIUM, 1), (PLAIN_STADIUM, 1)]);
+    let opening = [
+        MAKUHITA,
+        RIOLU,
+        FIGHTING,
+        FIGHTING,
+        HEAVY_STADIUM,
+        PLAIN_STADIUM,
+        HARIYAMA,
+    ];
+    let mut s = your_turn_1_going_second(decklist(&list), &opening, 1, &[HARIYAMA; 6], HARIYAMA);
+    let makuhita = active(&s);
+    attach(&mut s, FIGHTING, makuhita);
+    let card = crate::cards::testing::in_hand(&s, HEAVY_STADIUM)[0];
+    s.submit(Command::PlayCard { card }).unwrap();
+    next_turn(&mut s, HARIYAMA);
+    let answer = checked(&s, &riolu_active());
+    assert_eq!(answer.floor, 1.0);
+    let line = ways(&answer);
+    assert!(line.contains(&"Plain Test Stadium"), "{line:?}\n{}", answer.dump);
+    assert!(riolu_is_active(&played(&s, &answer)));
+}

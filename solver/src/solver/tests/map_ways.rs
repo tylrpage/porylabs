@@ -147,8 +147,9 @@ fn benching_latias_ex_makes_a_basic_actives_retreat_free() {
     let answer = checked(&s, &riolu_active());
     assert_eq!(answer.floor, 1.0);
     // Benching Latias ex is a way to the Retreat Cost paid because the engine, on a copy of
-    // the position with it on the Bench, finds Makuhita's cost paid: nothing is read from its
-    // card file.
+    // the position with it on the Bench, finds Makuhita's cost paid. Its card file is read
+    // only for the word `retreat_cost(…)`, which makes it a card to try (M6c 14), never for
+    // what it does.
     assert_eq!(ways(&answer), ["bench", "retreat"]);
     assert!(active_is(&played(&s, &answer), RIOLU));
 }
@@ -392,4 +393,75 @@ fn latias_ex_in_the_deck_with_no_search_or_draw_left_is_no_line() {
         "{}",
         answer.dump
     );
+}
+
+/// Ways to a piece the engine judges are proposed by DSL word (ticket M6c 14): a card is tried
+/// on a copy of the position only when its card file has a word that can change the piece
+/// (for the Retreat Cost paid, a continuous `retreat_cost(…)`), or the put reaches what the
+/// piece reads (the Active Pokémon) or covers or replaces a card with such a word. Going
+/// second at your first turn, Makuhita Active with no Energy (Retreat Cost 2), Riolu Benched;
+/// `hand` in the hand with Blank Items (the turn's draw one too); the rest of the 60 and the
+/// prizes Blank Items, so no Hariyama could evolve the Active (that put reaches the Active, so
+/// it is tried). `deck` adds cards to the decklist.
+fn by_word(deck: &[(&'static str, u32)], hand: &[&'static str]) -> Session<'static> {
+    const BLANK: &str = crate::cards::testing::BLANK_ITEM;
+    let mut all = vec![(MAKUHITA, 1), (RIOLU, 1), (BLANK, 6)];
+    for &(p, n) in deck {
+        match all.iter_mut().find(|(q, _)| *q == p) {
+            Some((_, m)) => *m += n,
+            None => all.push((p, n)),
+        }
+    }
+    let mut opening = vec![MAKUHITA, RIOLU];
+    opening.extend_from_slice(hand);
+    while opening.len() < 7 {
+        opening.push(BLANK);
+    }
+    let used: u32 = all.iter().map(|(_, n)| n).sum();
+    all[2].1 += 60 - used;
+    let s = your_turn_1_going_second(decklist(&all), &opening, 1, &[BLANK; 6], BLANK);
+    crate::cards::testing::as_you_saw_it(&s, 0)
+}
+
+/// The prints tried on a copy while the map answers the goal on the board.
+fn tried_on_a_copy(s: &Session<'static>) -> (crate::solver::map::MapAnswer, Vec<String>) {
+    crate::solver::map::take_copied();
+    let answer = checked(s, &riolu_active());
+    let mut tried = crate::solver::map::take_copied();
+    tried.sort();
+    tried.dedup();
+    (answer, tried)
+}
+
+#[test]
+fn with_makuhita_and_riolu_in_the_hand_beside_latias_ex_only_latias_ex_is_tried_on_a_copy() {
+    let s = by_word(
+        &[(LATIAS_EX, 1), (MAKUHITA, 1), (RIOLU, 1)],
+        &[MAKUHITA, RIOLU, LATIAS_EX],
+    );
+    let (answer, tried) = tried_on_a_copy(&s);
+    assert_eq!(answer.floor, 1.0);
+    assert_eq!(ways(&answer), ["bench", "retreat"]);
+    assert!(active_is(&played(&s, &answer), RIOLU));
+    assert_eq!(tried, [LATIAS_EX]);
+}
+
+/// Precious Trolley benches from the deck: Latias ex there is a candidate by its word and
+/// judged (1 - 6/52, as in `a_search_benching_latias_ex_from_the_deck_is_judged_by_its_card`);
+/// Makuhita and Pawniard in the deck are never tried.
+#[test]
+fn a_candidate_in_the_deck_is_taken_by_its_word_and_makuhita_there_is_not_tried() {
+    let s = by_word(
+        &[
+            (LATIAS_EX, 1),
+            (MAKUHITA, 1),
+            (PAWNIARD, 4),
+            (PRECIOUS_TROLLEY, 1),
+        ],
+        &[PRECIOUS_TROLLEY],
+    );
+    let (answer, tried) = tried_on_a_copy(&s);
+    assert_odds(&answer, 1.0 - 6.0 / 52.0);
+    assert_eq!(ways(&answer), ["Precious Trolley", "retreat"]);
+    assert_eq!(tried, [LATIAS_EX]);
 }
