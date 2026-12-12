@@ -3224,11 +3224,14 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      (the play takes a Pokémon of the print that hasn't). First run (M6c 08), the Mega Lucario
      ex game's sample: node 149 explored at 100% in 31 positions; node 125 stopped at the
      width, 0% to 0.70% in 7,279 to 11,468 positions (3.4 to 6.2 s), the reference 0%.
-     **Missed lines found** (M6c 08, the reference above the map run to the end; a question
-     for the owner on #152, ADR 0009's "No silent dead ends"): a Draw 2 Pokémon drawn after
-     another of its print used its Ability isn't benched to use its own (the piece "its
-     Ability not used" has no way: benching another of the print isn't one); Gwynn discards
-     the fewest Pokémon it allows, so it never draws 6.
+     **Missed lines found** (M6c 08, the reference above the map run to the end; ADR 0009's
+     "No silent dead ends"; the owner ticketed each apart, 2026-12-12): a Draw 2 Pokémon
+     drawn after another of its print used its Ability isn't benched to use its own (the
+     piece "its Ability not used" has no way: benching another of the print isn't one;
+     #175 merges it into "a Pokémon of the print in play that hasn't used its Ability");
+     Gwynn discards the fewest Pokémon it allows, so it never draws 6 (#177: a choice the
+     way doesn't settle is not judged yet; #176: a choice a later step reads is a branch).
+     An open group's own ceiling, in place of 1, is #178.
 
    **Draws on the map** (M6c 07). A drawing effect is one way to every hand piece, read from
    what the effect does (a draw move), so a Supporter, an Ability and an attach trigger are
