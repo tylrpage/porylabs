@@ -660,7 +660,9 @@ ${r.detail}`)
     if (!n || !flags.file) die('usage: edit <issue> --file body.md [--title T]')
     const body = fs.readFileSync(flags.file === '-' ? 0 : flags.file, 'utf8')
     const issue = viewIssue(n)
-    if (!hasLabel(issue, L.idea)) refuseUnchecked(flags.title ?? issue.title, body)
+    // Tickets written before the check (no General rule line yet) are edited as they are.
+    const checked = /^\*\*General rule:\*\*/m.test(issue.body ?? '')
+    if (!hasLabel(issue, L.idea) && checked) refuseUnchecked(flags.title ?? issue.title, body)
     const args = ['issue', 'edit', String(n), '--body-file', '-']
     if (flags.title) args.push('--title', flags.title)
     gh(args, withFooter(body))
