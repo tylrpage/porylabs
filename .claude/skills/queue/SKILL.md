@@ -72,6 +72,10 @@ Follow "How the unblock session works with the owner" in `tools/queue/README.md`
    numbers to change). Check each default against the pillars before recommending
    "confirm" (ADR 0009: a rule narrowed by zone, route, name or kind, a case left dead, a
    "known limit"): such a default gets "change", with the pillar named.
+   For a default about a solver rule, first write the most general rule that would make it
+   unnecessary and read the code it changed, then recommend that rule; "confirm" only when
+   the default is already that rule or isn't a solver rule (`tools/queue/README.md`, "How the
+   unblock session works with the owner").
 
    A **needs-owner** issue uses the same head (link, title, context), then the
    `grilling` round format: the question in one or two lines, the options, your

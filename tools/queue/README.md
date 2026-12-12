@@ -141,6 +141,19 @@ How the unblock session works with the owner:
 - Before recommending "confirm", check the default against the pillars (ADR 0009): does it
   narrow a rule by a card's zone, route, name or kind, leave a case dead, or call a gap a
   "known limit"? Then recommend changing it, name the pillar, and propose the general rule.
+- That check is not a filter run on the default as the session framed it (owner,
+  2026-12-12: "confirm" was recommended too often and withdrawn at the owner's first
+  question). For every default about a solver rule, before writing a recommendation:
+  1. Write the most general rule that would make the default unnecessary: no list of zones,
+     kinds or cases, no fixed pick, no "for now". Don't take the comment's "alternative" as
+     the only other option; it is usually a second narrow one.
+  2. Read the code the default changed, far enough to say what the default does today and
+     what the general rule would cost.
+  3. Recommend the general rule, as a change with its follow-up ticket. Recommend "confirm"
+     only when the default is that general rule already, or isn't a solver rule (a test
+     seam, a name, a layout). When the general rule is too big for a follow-up, say so and
+     recommend an idea to grill, and say plainly that the default is a stopgap.
+  A longer list is not the general rule: "also check cards in play" still names zones.
 - An example states the goal with its parts, then the board and hand, then what the line
   does ("Goal: Riolu in play and Mega Lucario ex in play. One Riolu in play, ..."). Without
   the goal the owner can't judge whether a play helps.
