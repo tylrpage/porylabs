@@ -267,15 +267,19 @@ fn x_evolved_on_the_bench_then_moved_up_when_the_goal_names_the_evolved_pokemon(
     let mut line = ways(&answer);
     line.sort();
     assert_eq!(line, ["Switch", "evolve"]);
-    // Both orders are lines: evolve on the Bench then Switch, and Switch Makuhita up then
-    // evolve it in the Active Spot (Makuhita Active is reached by two paths down the map).
+    // Both orders are lines: Switch Makuhita up then evolve it in the Active Spot, and evolve
+    // on the Bench then Switch. Each way to the goal has one need not holding; the evolve
+    // comes first in the map's order, so it is followed first (#186), reaching Makuhita Active
+    // by Switch, and makes the goal: Switch to the goal is left open.
     assert!(
-        answer.dump.contains("evolve, Switch: makes it"),
+        answer.dump.contains("Switch, evolve: makes it"),
         "{}",
         answer.dump
     );
     assert!(
-        answer.dump.contains("Switch, evolve: makes it"),
+        answer
+            .dump
+            .contains("OPEN WAY  w22 Switch at the node: not followed"),
         "{}",
         answer.dump
     );

@@ -228,8 +228,13 @@ fn an_effect_that_stops_the_retreat_drops_it_and_switch_is_the_line() {
     let answer = checked(&s, &riolu_active());
     assert_eq!(answer.floor, 1.0);
     assert_eq!(ways(&answer), ["Switch"]);
+    // Switch's needs all hold, the retreat's cost doesn't (one Energy of 2): Switch is
+    // followed first and makes the goal, so the retreat is left open (#186). With no Switch,
+    // the engine refuses the retreat (below).
     assert!(
-        answer.dump.contains("refused by the engine: RetreatLockedOut"),
+        answer
+            .dump
+            .contains("OPEN WAY  w0 retreat at the node: not followed"),
         "{}",
         answer.dump
     );

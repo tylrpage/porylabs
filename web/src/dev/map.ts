@@ -12,7 +12,8 @@ export type MapResult =
       floor: number
       ceiling: number
       stop: 'Explored' | 'NotJudged' | 'Width' | 'Budget'
-      leftOut: { line: string; groups: number; chance: number }[]
+      /** `ways`: open ways not followed yet, the line ending in the way. */
+      leftOut: { line: string; groups: number; ways: number; chance: number }[]
       positions: number
       /** Of `positions`, those for the groups' own ceilings. */
       ceilingPositions: number

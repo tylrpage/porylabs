@@ -165,3 +165,45 @@ fn the_map_beside_the_site_on_one_node() {
         }
     }
 }
+
+/// The trial's first node (#154, #186): the Mega Lucario ex game, node 25, Solrock Active with
+/// the Energy for its Retreat Cost, Lunatone Benched. The retreat makes it: 100%, explored, in
+/// one position, the draws under the other ways left open.
+#[test]
+fn node_25_lunatone_is_active_is_answered_by_the_retreat_alone() {
+    let cards = cards();
+    let record = import_log(&cards, "mlucario-ceruledge");
+    let goal = active("Lunatone");
+    let question = Question {
+        cards: &cards,
+        record: &record,
+        node: Some(25),
+        goal: &goal,
+        horizon: Horizon::ThisTurn,
+        going: None,
+        speed_ups: SpeedUps::ALL,
+        expand: Expand::SHOWN,
+        thinning: Thinning::None,
+    };
+    let (map, _) = map_answer_timed(
+        &question,
+        Limits {
+            width: WIDTH,
+            max_positions: u64::MAX,
+            group_ceilings: true,
+        },
+        BUILD_CAP,
+    );
+    let a = map.unwrap();
+    assert_eq!(
+        (a.floor, a.ceiling, a.stop),
+        (1.0, 1.0, Stop::Explored),
+        "{}",
+        a.dump
+    );
+    assert_eq!(a.positions, 1, "{}", a.dump);
+    let line: Vec<&str> = a.line.iter().map(|p| p.way.as_str()).collect();
+    assert_eq!(line, ["retreat"]);
+    assert!(a.dump.contains("OPEN WAY  "), "{}", a.dump);
+    assert!(!a.dump.contains("chance step"), "{}", a.dump);
+}

@@ -376,7 +376,9 @@ function MapView({ run }: { run: Run<MapResult> }) {
           <ul aria-label="Left out">
             {a.leftOut.map((l, i) => (
               <li key={i}>
-                {l.line}: {l.groups} group{l.groups === 1 ? '' : 's'}, reached {percent(l.chance)}
+                {l.line}: {l.groups} group{l.groups === 1 ? '' : 's'}
+                {l.ways ? `, ${l.ways} open way${l.ways === 1 ? '' : 's'}` : ''}, reached{' '}
+                {percent(l.chance)}
               </li>
             ))}
           </ul>

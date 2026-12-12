@@ -222,6 +222,7 @@ fn answer(
             stop: Stop::Explored,
             line: Vec::new(),
             left_out: Vec::new(),
+            open_ways: Vec::new(),
         };
         eprintln!("{}", dump(&map, &s, player, &[], &empty, None, &[]));
     }
@@ -525,14 +526,22 @@ fn dump(
         writeln!(w, "  not judged yet: {case}").unwrap();
     }
     for l in &range.left_out {
+        let ways = if l.ways > 0 {
+            format!(", {} open ways", l.ways)
+        } else {
+            String::new()
+        };
         writeln!(
             w,
-            "LEFT OUT  {}: {} groups, chance {}",
+            "LEFT OUT  {}: {} groups{ways}, chance {}",
             l.line,
             l.groups,
             percent(l.chance)
         )
         .unwrap();
+    }
+    for way in &range.open_ways {
+        writeln!(w, "OPEN WAY  {way}: not followed").unwrap();
     }
     out
 }

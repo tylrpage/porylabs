@@ -149,12 +149,9 @@ fn an_ability_that_draws_2() {
         BLANK_ITEM,
     );
     // Switch played to put Makuhita on the Bench (for Hariyama to evolve it there) doesn't
-    // say which Benched Pokémon comes up (M6c 22).
-    let answer = checked_with(
-        &s,
-        &riolu_active(),
-        &["a choice the way doesn't settle (which Benched Pokémon)"],
-    );
+    // say which Benched Pokémon comes up (M6c 22), but it is under the retreat, left open: at
+    // each read the line reaches the read's ceiling first (#186).
+    let answer = checked(&s, &riolu_active());
     assert_odds(&answer, at_least_one(52, 2, 2));
     assert_eq!(ways(&answer), ["bench", "Draw 2 Pokémon's Draw 2", "Switch"]);
     assert!(active_is(&played(&s, &answer), &[RIOLU]));

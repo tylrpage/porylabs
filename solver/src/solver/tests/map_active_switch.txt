@@ -49,24 +49,7 @@ LOOKUP
   Hariyama (MEG-73): meets [p4, p5, p10, p18, p20], is []
   Riolu (MEG-76): meets [p0, p3, p4, p5, p9, p18, p19, p21], is []
 LINES
-  by w1: attach an Energy: short, its piece's other ways follow
-  by w2: no play: dropped: no line makes p6
-  by w3: no play: dropped: on a copy with any print of the player's moved by the way, p2 is no nearer
-  by w4: no play: dropped: on a copy with the way's moves made, p2 is no nearer
-  by w7: no play: dropped: on a copy with the way's moves made, p2 is no nearer
-  by w9: no play: dropped: on a copy with any print of the player's moved by the way, p2 is no nearer
-  by w10: no play: dropped: on a copy with any print of the player's moved by the way, p2 is no nearer
-  by w11: no play: dropped: on a copy with any print of the player's moved by the way, p2 is no nearer
-  by w12: no play: dropped: on a copy with the way's moves made, p2 is no nearer
-  by w2: no play: dropped: on a copy with the way's moves made, p2 is no nearer
-  by w3: no play: dropped: on a copy with any print of the player's moved by the way, p2 is no nearer
-  by w4: no play: dropped: on a copy with the way's moves made, p2 is no nearer
-  by w7: no play: dropped: on a copy with the way's moves made, p2 is no nearer
-  by w9: no play: dropped: on a copy with any print of the player's moved by the way, p2 is no nearer
-  by w10: no play: dropped: on a copy with any print of the player's moved by the way, p2 is no nearer
-  by w11: no play: dropped: on a copy with any print of the player's moved by the way, p2 is no nearer
-  by w12: no play: dropped: on a copy with the way's moves made, p2 is no nearer
-  by w0: no play: dropped: no line makes p2
   by w18: Switch: makes it
 ANSWER  100%: Switch
-POSITIONS  2, 0 of them for the groups' own ceilings; 0 groups closed by a ceiling of 0
+OPEN WAY  w0 retreat at the node: not followed
+POSITIONS  1, 0 of them for the groups' own ceilings; 0 groups closed by a ceiling of 0

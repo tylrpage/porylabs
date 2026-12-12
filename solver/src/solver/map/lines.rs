@@ -17,11 +17,14 @@
 //! group's position (`ceiling.rs`, the position after its outcome), and a read never more than
 //! the goal's ceiling there. A group whose own ceiling is 0 is closed, never valued. **One
 //! ranking**: the open groups by the chance of reaching them times the gap there (the group's
-//! own ceiling, as nothing else is known of an open group), the top one valued next
-//! (a read of the map there, which follows every way from that position at once: they share
-//! its chance and its gap). A group under a line that can no longer be the best is never
-//! valued. It stops when the range is narrower than the width, at the position budget, or
-//! with nothing open.
+//! own ceiling, as nothing else is known of an open group), the top one valued next (a read
+//! of the map there). **A read joins the ranking** (#186): each way to the goal is an **open
+//! way** until the ranking reaches it, worth nothing to the floor and the read's ceiling to
+//! the ceiling, ranked with the groups; on a tie the quickest to check first (`Tie`). A way
+//! followed plays its needs and itself as before; a chance step on it has its own ceiling,
+//! at the position before the draw. A group or way under a line that can no longer be the
+//! best, or under a read whose line is at the read's ceiling, is never taken. It stops when
+//! the range is narrower than the width, at the position budget, or with nothing open.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -144,11 +147,20 @@ struct Open<'c> {
     play: MapPlay,
 }
 
+/// A way to the goal not followed yet at a read (an **open way**, #186): the read's position
+/// and its place in the goal's ways (`Map::ways_to`).
+struct OpenWay<'c> {
+    at: Rc<Session<'c>>,
+    index: usize,
+}
+
 enum Kind<'c> {
     /// The goal holds: worth 1.
     Holds,
     /// A group not valued yet.
     Open(Box<Open<'c>>),
+    /// A way not followed yet: nothing to the floor, the read's ceiling to the ceiling.
+    OpenWay(OpenWay<'c>),
     /// The chance-weighted sum of its children (a chance step's groups, a group valued).
     Sum(Vec<usize>),
     /// The ways not judged yet at a read: worth nothing to the floor, the most they could
@@ -200,14 +212,28 @@ pub struct LeftOut {
     pub line: String,
     /// How many of its groups weren't valued.
     pub groups: usize,
+    /// How many open ways end it (#186): the line is the plays to the read it is at, then the
+    /// way not followed yet.
+    pub ways: usize,
     /// The chance of reaching them, summed.
     pub chance: f64,
 }
 
-/// An open group's place in the ranking: the chance of reaching it times its gap, then the
-/// first made.
+/// An open group's or open way's place in the ranking: the chance of reaching it times its
+/// gap, then on a tie what is quickest to check (`Tie`), then the first made.
 #[derive(PartialEq)]
-struct Ranked(f64, usize);
+struct Ranked(f64, Tie, usize);
+
+/// What is quickest to check, first (#186): an open way before a group; of ways, one that is
+/// not a draw (`Way::drawn`), then the fewest needs not holding at the read (none: all hold),
+/// then the map's order.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct Tie {
+    group: bool,
+    drawn: bool,
+    unmet: usize,
+    order: usize,
+}
 
 impl Eq for Ranked {}
 
@@ -219,7 +245,10 @@ impl PartialOrd for Ranked {
 
 impl Ord for Ranked {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.0.total_cmp(&other.0).then(other.1.cmp(&self.1))
+        self.0
+            .total_cmp(&other.0)
+            .then(other.1.cmp(&self.1))
+            .then(other.2.cmp(&self.2))
     }
 }
 
@@ -234,6 +263,9 @@ pub(crate) struct Range {
     /// The line kept, to its likeliest end where the goal holds.
     pub(crate) line: Vec<MapPlay>,
     pub(crate) left_out: Vec<LeftOut>,
+    /// Every way not followed when it stopped, as text for the dump: the plays to its read,
+    /// then the way.
+    pub(crate) open_ways: Vec<String>,
 }
 
 thread_local! {
@@ -334,6 +366,9 @@ pub(crate) struct Lines<'m, 'c> {
     wanted: Vec<Print>,
     nodes: Vec<Node<'c>>,
     ranking: BinaryHeap<Ranked>,
+    /// At each read, the chance steps of the lines kept so far, by their moves: the same step
+    /// reached through another way is one line, kept once.
+    seen: std::collections::HashMap<usize, Vec<Vec<Vec<Move>>>>,
 }
 
 impl<'m, 'c> Lines<'m, 'c> {
@@ -359,6 +394,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             wanted: Vec::new(),
             nodes: Vec::new(),
             ranking: BinaryHeap::new(),
+            seen: std::collections::HashMap::new(),
         }
     }
 
@@ -458,7 +494,11 @@ impl<'m, 'c> Lines<'m, 'c> {
             let Some(next) = self.next_open() else {
                 break Stop::NotJudged;
             };
-            self.value_group(next);
+            if matches!(self.nodes[next].kind, Kind::OpenWay(_)) {
+                self.follow(next);
+            } else {
+                self.value_group(next);
+            }
         };
         let (floor, ceiling) = self.exact(root);
         let line = {
@@ -481,6 +521,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             } else {
                 self.left_out()
             },
+            open_ways: self.open_ways(s),
         }
     }
 
@@ -605,32 +646,100 @@ impl<'m, 'c> Lines<'m, 'c> {
                 },
             });
         }
+        if self.map.pieces[self.map.root].holds(s, self.player) {
+            let holds = self.add(Vec::new(), 1.0, Kind::Holds);
+            return self.over(Kind::Best(vec![holds]), 1.0);
+        }
+        // Each way to the goal is open until the ranking reaches it (#186).
+        let ways = self.map.ways_to[self.map.root].len();
+        if ways == 0 {
+            return self.over(Kind::Best(Vec::new()), 0.0);
+        }
+        let cap = timed(|c| format!("a ceiling ({c})"), || (self.ceiling)(s, false));
+        let at = Rc::new(s.clone());
+        let children = (0..ways)
+            .map(|index| {
+                let open = OpenWay {
+                    at: Rc::clone(&at),
+                    index,
+                };
+                let n = self.add(Vec::new(), 1.0, Kind::OpenWay(open));
+                self.nodes[n].cap = cap;
+                n
+            })
+            .collect();
+        self.over(Kind::Best(children), cap)
+    }
+
+    /// Follows open way `n` from its read's position: the way played, its needs made first,
+    /// and where it leaves the goal short, the goal's ways after it in the map's order (as
+    /// `ways_after`). Its lines join the read's: a line that makes the goal, the lines ending in
+    /// a chance step (one already kept at the read through another way is dropped), each with
+    /// its own ceiling at the position before the draw (one position), and a case not judged
+    /// yet met on the way.
+    fn follow(&mut self, n: usize) {
+        let Kind::OpenWay(open) = std::mem::replace(&mut self.nodes[n].kind, Kind::Sum(Vec::new())) else {
+            return;
+        };
+        let read = self.nodes[n].parent.expect("an open way is under its read");
+        if let Kind::Best(c) = &mut self.nodes[read].kind {
+            c.retain(|&c| c != n);
+        }
+        self.nodes[n].parent = None;
+        let root = self.map.root;
+        let way = self.map.ways_to[root][open.index];
+        let from = self.nodes.len();
         let hits = self.hits;
+        let start = Branch {
+            s: (*open.at).clone(),
+            plays: Vec::new(),
+        };
+        let mut above = vec![root];
         let made = timed(
-            |m: &Made| format!("a read of the map ({} alternatives)", m.alts.len()),
-            || self.make(self.map.root, s, &mut Vec::new()),
+            |m: &Made| format!("following w{way} ({} alternatives)", m.alts.len()),
+            || {
+                let mut made = Made::default();
+                let (end, alts) = self.through(way, &start, &mut above);
+                made.alts.extend(alts);
+                match end {
+                    Some((b, true)) => made.offer(b),
+                    Some((b, false)) => {
+                        let more = self.ways_after(root, &b, open.index + 1, &mut above);
+                        made.alts.extend(more.alts);
+                        if let Some(d) = more.det {
+                            made.offer(d);
+                        }
+                    }
+                    None => {}
+                }
+                made
+            },
         );
         let mut children = Vec::new();
         if let Some(end) = made.det {
             children.push(self.add(end.plays, 1.0, Kind::Holds));
         }
-        if self.hits > hits {
+        let has_case = match &self.nodes[read].kind {
+            Kind::Best(c) => c.iter().any(|&c| matches!(self.nodes[c].kind, Kind::NotJudged)),
+            _ => false,
+        };
+        if self.hits > hits && !has_case {
             children.push(self.add(Vec::new(), 1.0, Kind::NotJudged));
         }
         // The same chance step reached through several pieces is one line: kept once.
         // Compared by their moves: two ways may name one play ("attach an Energy" of Enriching
         // Energy and its attach trigger).
-        let mut seen: Vec<Vec<Vec<Move>>> = Vec::new();
         for alt in made.alts {
             let step = match &self.nodes[alt.node].kind {
                 Kind::Sum(c) => c.first().and_then(|&c| match &self.nodes[c].kind {
-                    Kind::Open(open) => Some(open.play.moves.clone()),
+                    Kind::Open(open) => Some((open.play.moves.clone(), Rc::clone(&open.at))),
                     _ => None,
                 }),
                 _ => None,
             };
             let mut key: Vec<Vec<Move>> = alt.plays.iter().map(|p| p.moves.clone()).collect();
-            key.extend(step);
+            key.extend(step.as_ref().map(|(m, _)| m.clone()));
+            let seen = self.seen.entry(read).or_default();
             if seen.contains(&key) {
                 // Never valued: its groups leave the tree.
                 if let Kind::Sum(c) = std::mem::replace(&mut self.nodes[alt.node].kind, Kind::Sum(Vec::new()))
@@ -641,16 +750,43 @@ impl<'m, 'c> Lines<'m, 'c> {
                 }
                 continue;
             }
-            self.nodes[alt.node].plays = alt.plays;
             seen.push(key);
+            self.nodes[alt.node].plays = alt.plays;
+            if let Some((_, at)) = step {
+                self.step_ceiling(alt.node, &at);
+            }
             children.push(alt.node);
         }
-        let cap = if children.is_empty() {
-            0.0
-        } else {
-            timed(|c| format!("a ceiling ({c})"), || (self.ceiling)(s, false))
-        };
-        self.over(Kind::Best(children), cap)
+        for &c in &children {
+            self.nodes[c].parent = Some(read);
+        }
+        if let Kind::Best(c) = &mut self.nodes[read].kind {
+            c.extend(children);
+        }
+        self.settle(from, Some(read));
+    }
+
+    /// A chance step's own ceiling (#186): the goal's ceiling at the position before the draw
+    /// (one position), by the rule of a group's own ceiling. At 0 its groups are closed.
+    fn step_ceiling(&mut self, step: usize, at: &Session<'c>) {
+        if !self.group_ceilings {
+            return;
+        }
+        self.count(1);
+        self.ceiling_positions.set(self.ceiling_positions.get() + 1);
+        let mine = matches!(at.pause(), Pause::Commands(p) if *p == self.player);
+        let cap = timed(|c| format!("a ceiling ({c})"), || (self.ceiling)(at, !mine));
+        self.nodes[step].cap = cap.max(0.0);
+        if cap <= 0.0
+            && let Kind::Sum(c) = &self.nodes[step].kind
+        {
+            for c in c.clone() {
+                if matches!(self.nodes[c].kind, Kind::Open(_)) {
+                    self.closed += 1;
+                    self.nodes[c].kind = Kind::Sum(Vec::new());
+                }
+            }
+        }
     }
 
     /// Works out the floor and ceiling of the nodes made from index `from` on (children before
@@ -691,9 +827,33 @@ impl<'m, 'c> Lines<'m, 'c> {
         }
         for n in from..self.nodes.len() {
             let node = &self.nodes[n];
-            if matches!(node.kind, Kind::Open(_)) && node.depth < MAX_READS {
-                self.ranking.push(Ranked(node.reach * (node.hi - node.lo), n));
+            if node.depth >= MAX_READS {
+                continue;
             }
+            let tie = match &node.kind {
+                Kind::Open(_) => Tie {
+                    group: true,
+                    drawn: false,
+                    unmet: 0,
+                    order: 0,
+                },
+                Kind::OpenWay(open) => {
+                    let way = &self.map.ways[self.map.ways_to[self.map.root][open.index]];
+                    Tie {
+                        group: false,
+                        drawn: way.drawn,
+                        unmet: way
+                            .needs
+                            .iter()
+                            .filter(|&&need| !self.map.pieces[need].holds(&open.at, self.player))
+                            .count(),
+                        order: open.index,
+                    }
+                }
+                _ => continue,
+            };
+            self.ranking
+                .push(Ranked(node.reach * (node.hi - node.lo), tie, n));
         }
         let mut at = changed;
         while let Some(n) = at {
@@ -715,7 +875,7 @@ impl<'m, 'c> Lines<'m, 'c> {
         let node = &self.nodes[n];
         let (lo, hi, hv) = match &node.kind {
             Kind::Holds => (1.0, 1.0, 1.0),
-            Kind::Open(_) => (0.0, 1.0, 1.0),
+            Kind::Open(_) | Kind::OpenWay(_) => (0.0, 1.0, 1.0),
             Kind::NotJudged => (0.0, 1.0, 0.0),
             Kind::Sum(c) => c.iter().fold((0.0, 0.0, 0.0), |(lo, hi, hv), &c| {
                 let c = &self.nodes[c];
@@ -735,7 +895,7 @@ impl<'m, 'c> Lines<'m, 'c> {
         let node = &self.nodes[n];
         let (lo, hi) = match &node.kind {
             Kind::Holds => (1.0, 1.0),
-            Kind::Open(_) | Kind::NotJudged => (0.0, 1.0),
+            Kind::Open(_) | Kind::OpenWay(_) | Kind::NotJudged => (0.0, 1.0),
             Kind::Sum(c) => c.iter().fold((0.0, 0.0), |(lo, hi), &c| {
                 let (l, h) = self.exact(c);
                 let w = self.nodes[c].weight;
@@ -765,8 +925,8 @@ impl<'m, 'c> Lines<'m, 'c> {
 
     /// The top of the ranking that could still move the answer.
     fn next_open(&mut self) -> Option<usize> {
-        while let Some(Ranked(_, n)) = self.ranking.pop() {
-            if matches!(self.nodes[n].kind, Kind::Open(_)) && self.matters(n) {
+        while let Some(Ranked(_, _, n)) = self.ranking.pop() {
+            if matches!(self.nodes[n].kind, Kind::Open(_) | Kind::OpenWay(_)) && self.matters(n) {
                 return Some(n);
             }
         }
@@ -866,7 +1026,7 @@ impl<'m, 'c> Lines<'m, 'c> {
         };
         match &self.nodes[n].kind {
             Kind::Holds => vec![(1.0, Vec::new())],
-            Kind::Open(_) | Kind::NotJudged => Vec::new(),
+            Kind::Open(_) | Kind::OpenWay(_) | Kind::NotJudged => Vec::new(),
             Kind::Sum(c) => c
                 .iter()
                 .flat_map(|&c| under(c, self.ends(c), self.nodes[c].weight))
@@ -900,43 +1060,78 @@ impl<'m, 'c> Lines<'m, 'c> {
         }
     }
 
-    /// The open groups that could still move the answer, by the line they are on, the likeliest
-    /// first.
+    /// The plays from the start to node `n`'s position, by name.
+    fn names_to(&self, n: usize) -> Vec<String> {
+        let mut names = Vec::new();
+        let mut at = n;
+        loop {
+            for p in self.nodes[at].plays.iter().rev() {
+                names.push(p.way.clone());
+            }
+            match self.nodes[at].parent {
+                Some(p) => at = p,
+                None => break,
+            }
+        }
+        names.reverse();
+        names
+    }
+
+    /// The open groups and open ways that could still move the answer, by the line they are
+    /// on, the likeliest first.
     fn left_out(&self) -> Vec<LeftOut> {
         let mut out: Vec<LeftOut> = Vec::new();
         for (n, node) in self.nodes.iter().enumerate() {
-            let Kind::Open(open) = &node.kind else {
-                continue;
+            let (last, way) = match &node.kind {
+                Kind::Open(open) => (open.play.way.clone(), false),
+                Kind::OpenWay(open) => {
+                    let way = self.map.ways_to[self.map.root][open.index];
+                    (self.map.way_name(way, open.at.card_data()), true)
+                }
+                _ => continue,
             };
             if !self.matters(n) {
                 continue;
             }
-            let mut names = vec![open.play.way.clone()];
-            let mut at = n;
-            loop {
-                for p in self.nodes[at].plays.iter().rev() {
-                    names.push(p.way.clone());
-                }
-                match self.nodes[at].parent {
-                    Some(p) => at = p,
-                    None => break,
-                }
-            }
-            names.reverse();
+            let mut names = self.names_to(n);
+            names.push(last);
             let line = names.join(", ");
+            let (groups, ways) = if way { (0, 1) } else { (1, 0) };
             match out.iter_mut().find(|l| l.line == line) {
                 Some(l) => {
-                    l.groups += 1;
+                    l.groups += groups;
+                    l.ways += ways;
                     l.chance += node.reach;
                 }
                 None => out.push(LeftOut {
                     line,
-                    groups: 1,
+                    groups,
+                    ways,
                     chance: node.reach,
                 }),
             }
         }
         out.sort_by(|a, b| b.chance.total_cmp(&a.chance));
+        out
+    }
+
+    /// Every way not followed yet, as text: the plays to its read, then the way.
+    fn open_ways(&self, s: &Session<'c>) -> Vec<String> {
+        let cards = s.card_data();
+        let mut out = Vec::new();
+        for (n, node) in self.nodes.iter().enumerate() {
+            let Kind::OpenWay(open) = &node.kind else {
+                continue;
+            };
+            let way = self.map.ways_to[self.map.root][open.index];
+            let plays = self.names_to(n);
+            let after = if plays.is_empty() {
+                "at the node".to_string()
+            } else {
+                format!("after {}", plays.join(", "))
+            };
+            out.push(format!("w{way} {} {after}", self.map.way_name(way, cards)));
+        }
         out
     }
 

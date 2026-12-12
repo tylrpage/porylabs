@@ -15,7 +15,7 @@ use super::can_attack::decklist;
 use super::in_play_piece::in_play;
 use super::inert::SWITCH;
 use super::line_rules::question;
-use super::map_active::{checked, checked_with, played};
+use super::map_active::{checked, played};
 use super::map_draws::{ENRICHING_ENERGY, GWYNN, makuhita_stuck};
 use super::*;
 use crate::cards::testing::{BLANK_ITEM, DRAW_2_POKEMON, as_you_saw_it, in_hand as hand_cards};
@@ -89,28 +89,50 @@ fn the_likelier_group_is_valued_first() {
     let drawn = 3.0 / 52.0;
     let full = checked(&s, &riolu_active());
     assert!((full.floor - drawn).abs() < 1e-12, "{}", full.dump);
-    // The map read once, no group valued: 0% to 100%, both groups left out.
-    let none = range(&s, 0.0, 0);
+    // The read's open ways are followed first (each worth up to the read's ceiling, #186):
+    // once they are, Gwynn's two groups are all that is left out, 0% to 100%.
+    let none = (0..)
+        .map(|budget| range(&s, 0.0, budget))
+        .find(|a| a.left_out.iter().all(|l| l.ways == 0))
+        .unwrap();
     assert_eq!(none.stop, Stop::Budget);
     assert_eq!((none.floor, none.ceiling), (0.0, 1.0), "{}", none.dump);
     assert_eq!(none.left_out.len(), 1);
     assert_eq!(none.left_out[0].line, "Gwynn");
     assert_eq!(none.left_out[0].groups, 2);
-    // One group more: the likelier one, worth nothing, so the ceiling falls to the other's
-    // chance and only it is left out.
-    let one = range(&s, 0.0, none.positions + 1);
+    // Then the likelier group, worth nothing (its read's open ways followed, none makes the
+    // goal), so the ceiling falls to the other's chance, and only the open ways of the other
+    // group's read are left out.
+    let one = (none.positions..)
+        .map(|budget| range(&s, 0.0, budget))
+        .find(|a| a.ceiling < 1.0)
+        .unwrap();
     assert_eq!(one.stop, Stop::Budget);
     assert_eq!(one.floor, 0.0, "{}", one.dump);
     assert!((one.ceiling - drawn).abs() < 1e-12, "{}", one.dump);
-    assert_eq!(one.left_out.len(), 1);
-    assert_eq!(one.left_out[0].groups, 1);
-    assert!((one.left_out[0].chance - drawn).abs() < 1e-12);
+    assert!(!one.left_out.is_empty());
+    for l in &one.left_out {
+        assert_eq!((l.groups, l.ways), (0, 1), "{}", one.dump);
+        assert!(l.line.starts_with("Gwynn, "), "{}", one.dump);
+        assert!((l.chance - drawn).abs() < 1e-12);
+    }
     assert!(
         one.dump.contains("STOPPED  at the position budget"),
         "{}",
         one.dump
     );
-    assert!(one.dump.contains("LEFT OUT  Gwynn: 1 groups"), "{}", one.dump);
+    assert!(
+        one.dump
+            .contains("LEFT OUT  Gwynn, Switch: 0 groups, 1 open ways"),
+        "{}",
+        one.dump
+    );
+    assert!(
+        one.dump
+            .contains("OPEN WAY  w28 Switch after Gwynn: not followed"),
+        "{}",
+        one.dump
+    );
     inside(&one, reference(&s));
 }
 
@@ -118,12 +140,9 @@ fn the_likelier_group_is_valued_first() {
 fn a_board_stopped_early_holds_the_reference_inside_its_range() {
     let s = enriching_energy_board();
     let reference = reference(&s);
-    // Switch played to put Makuhita on the Bench doesn't say who comes up (M6c 22).
-    let full = checked_with(
-        &s,
-        &riolu_active(),
-        &["a choice the way doesn't settle (which Benched Pokémon)"],
-    );
+    // Switch played to put Makuhita on the Bench doesn't say who comes up (M6c 22), but it is
+    // under the retreat, left open once each read's line reaches its ceiling (#186).
+    let full = checked(&s, &riolu_active());
     assert!((full.floor - reference).abs() < 1e-9, "{}", full.dump);
     // A small budget: stopped there, the reference inside.
     let small = range(&s, 0.0, 20);
@@ -219,12 +238,9 @@ fn a_second_pokemon_of_a_print_uses_its_ability_when_the_first_has() {
         .unwrap();
     s.call(blank).unwrap();
     let unseen = crate::solver::map::unseen_count(&s, 0);
-    // Switch played to put Makuhita on the Bench doesn't say who comes up (M6c 22).
-    let answer = checked_with(
-        &s,
-        &riolu_active(),
-        &["a choice the way doesn't settle (which Benched Pokémon)"],
-    );
+    // Switch played to put Makuhita on the Bench doesn't say who comes up (M6c 22), but it is
+    // under the retreat, left open once each read's line reaches its ceiling (#186).
+    let answer = checked(&s, &riolu_active());
     let closed_form = 1.0 - (unseen - 2) as f64 * (unseen - 3) as f64 / (unseen as f64 * (unseen - 1) as f64);
     assert!((answer.floor - closed_form).abs() < 1e-12, "{}", answer.dump);
 }
@@ -287,10 +303,16 @@ fn a_group_whose_own_ceiling_is_0_is_closed_and_never_valued() {
     let closed_form = 1.0 - 6.0 / 52.0;
     let reference = odds_at(s.record(), s.record().main_line_end(), &goal);
     assert!((reference - closed_form).abs() < 1e-12);
-    // The map read once: four groups, each with its own ceiling; the prized one is closed, so
-    // it isn't left out. Before, both of Ultra Ball's groups were.
-    let first = range_of(&s, &goal, 0.0, 0, true);
-    assert_eq!(first.ceiling_positions, 4, "{}", first.dump);
+    // Switch, the first open way, followed: its lines reach Ultra Ball and Gwynn, each a
+    // chance step with its own ceiling (#186), and four groups, each with its own ceiling; the
+    // prized one is closed, so it isn't left out. Before #178, both of Ultra Ball's groups
+    // were.
+    let followed = |a: &MapAnswer| a.left_out.iter().any(|l| l.groups > 0);
+    let first = (0..)
+        .map(|budget| range_of(&s, &goal, 0.0, budget, true))
+        .find(followed)
+        .unwrap();
+    assert_eq!(first.ceiling_positions, 6, "{}", first.dump);
     assert!(
         first.dump.contains("; 1 groups closed by a ceiling of 0"),
         "{}",
@@ -299,32 +321,19 @@ fn a_group_whose_own_ceiling_is_0_is_closed_and_never_valued() {
     let groups = |a: &MapAnswer, line: &str| a.left_out.iter().find(|l| l.line == line).map(|l| l.groups);
     assert_eq!(groups(&first, "Ultra Ball"), Some(1), "{}", first.dump);
     assert_eq!(groups(&first, "Gwynn"), Some(2), "{}", first.dump);
-    let old_first = range_of(&s, &goal, 0.0, 0, false);
+    let old_first = (0..)
+        .map(|budget| range_of(&s, &goal, 0.0, budget, false))
+        .find(followed)
+        .unwrap();
     assert_eq!(groups(&old_first, "Ultra Ball"), Some(2), "{}", old_first.dump);
     assert_eq!(old_first.ceiling_positions, 0);
-    // Ranked by their own gaps, Ultra Ball's group in the deck (46/52 of 1) comes before
-    // Gwynn's other cards (49/52 of 43/49 = 43/52): one group valued and the range is closed.
-    let budget = first.positions + 1;
-    let new = range_of(&s, &goal, 0.0, budget, true);
-    assert_eq!(new.stop, Stop::Explored, "{}", new.dump);
-    assert!((new.floor - closed_form).abs() < 1e-12, "{}", new.dump);
-    assert!((new.ceiling - new.floor).abs() < 1e-12, "{}", new.dump);
-    // The rule before, at the same budget, valued Gwynn's other cards first (49/52 of 1):
-    // still 0% to 88.46%.
-    let old = range_of(&s, &goal, 0.0, budget, false);
-    assert_eq!(old.stop, Stop::Budget, "{}", old.dump);
-    assert_eq!(old.floor, 0.0, "{}", old.dump);
-    assert!((old.ceiling - closed_form).abs() < 1e-12, "{}", old.dump);
-    assert!(new.ceiling - new.floor < old.ceiling - old.floor);
-    // Run to the end, the rule before makes more positions, ceilings included.
-    let old_full = range_of(&s, &goal, 0.0, u64::MAX, false);
-    assert!((old_full.floor - closed_form).abs() < 1e-12);
-    assert!(
-        new.positions < old_full.positions,
-        "{} vs {}",
-        new.positions,
-        old_full.positions
-    );
+    // Run to the end, both rules close at the closed form.
+    for on in [true, false] {
+        let full = range_of(&s, &goal, 0.0, u64::MAX, on);
+        assert_eq!(full.stop, Stop::Explored, "{}", full.dump);
+        assert!((full.floor - closed_form).abs() < 1e-12, "{}", full.dump);
+        assert!((full.ceiling - full.floor).abs() < 1e-12, "{}", full.dump);
+    }
 }
 
 /// The ranges a board stops at, budget by budget from the first read to the end, each once in
@@ -362,9 +371,10 @@ fn the_reference_is_inside_at_every_budget_and_the_ranges_only_narrow_sooner() {
             ranges(&s, &riolu_active(), false)
         );
     }
-    // With a group closed by its ceiling of 0, the ranking goes straight to the group that
-    // settles the answer: the same ranges, the last at a smaller budget (15 positions, 18
-    // before).
+    // With a group closed by its ceiling of 0: the same ranges. Since #186 a read's open ways
+    // carry the read's own ceiling, which already counts the prized Pecharunt ex, so on this
+    // board the groups' and chance steps' own ceilings cost 6 positions and save none: closed
+    // at 18 positions, 13 without them (before #186, 15 and 18).
     let s = pecharunt_two_ways();
     let goal = pecharunt_active();
     assert_eq!(ranges(&s, &goal, true), ranges(&s, &goal, false));
@@ -373,12 +383,7 @@ fn the_reference_is_inside_at_every_budget_and_the_ranges_only_narrow_sooner() {
             .find(|&b| range_of(&s, &goal, 0.0, b, group_ceilings).stop == Stop::Explored)
             .unwrap()
     };
-    assert!(
-        closed_at(true) < closed_at(false),
-        "{} vs {}",
-        closed_at(true),
-        closed_at(false)
-    );
+    assert_eq!((closed_at(true), closed_at(false)), (18, 13));
 }
 
 /// The #152 budget and width boards, before and after #178: the positions (the groups' own

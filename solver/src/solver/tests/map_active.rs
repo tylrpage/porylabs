@@ -263,17 +263,18 @@ fn with_switch_in_the_hand_switch_makes_riolu_active() {
     assert_eq!(answer.floor, 1.0);
     assert_eq!(ways(&answer), ["Switch"]);
     assert!(riolu_is_active(&played(&s, &answer)));
-    // The retreat is proposed: the turn's attachment is a way to its cost, but one Energy of
-    // a Retreat Cost of 2 leaves it short, so its line is dropped.
+    // Switch's needs all hold and the retreat's cost doesn't, so Switch is followed first
+    // (#186); it makes the goal, the read's ceiling, so the retreat is left open.
     assert!(answer.dump.contains("retreat → p0"), "{}", answer.dump);
     assert!(
         answer
             .dump
-            .contains("attach an Energy: short, its piece's other ways follow"),
+            .contains("OPEN WAY  w0 retreat at the node: not followed"),
         "{}",
         answer.dump
     );
-    assert!(answer.dump.contains("by w0: no play: dropped"), "{}", answer.dump);
+    assert!(!answer.dump.contains("by w0:"), "{}", answer.dump);
+    assert_eq!(answer.positions, 1, "{}", answer.dump);
 }
 
 #[test]

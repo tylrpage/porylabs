@@ -3426,8 +3426,35 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
       then the fewest unmet needs, then the map's order); a way followed to a chance step
       has its own ceiling, the goal's ceiling at the position before the draw (one
       position). A read stops once a line it made reaches the ceiling there. Read from: a
-      way's draw from the map (`Way::drawn`), alive or unmet and its unmet needs from
-      `Map::status` and the pieces' `holds`, the ceilings from `ceiling.rs` as now.
+      way's draw from the map (`Way::drawn`), its needs not holding from the pieces' `holds`
+      at the read's position, the ceilings from `ceiling.rs` as now.
+      **Built (#186).** A read makes one open way per way to the goal (`Map::ways_to`), each
+      capped by the read's ceiling; the ranking takes open ways and open groups alike by
+      the chance of reaching them times their gap, ties to an open way before a group, then
+      a way that is not a draw, then the fewest needs not holding at the read (none: all
+      hold), then the map's order. Following an open way plays it as a read did before
+      (its needs made first, and where it leaves the goal short the goal's ways after it in
+      the map's order), so below the goal's own ways a way is still followed whole. Its
+      lines join the read's: a line that makes the goal, the lines ending in a chance step
+      (a step already kept at the read through another way dropped, as before), and a case
+      not judged yet met on it; a chance step kept gets its own ceiling at the position
+      before the draw (one position, counted with the groups' ceilings; at 0 its groups are
+      closed). The one stop rule is `matters`: an open way or group under a read whose best
+      line is at the read's ceiling is never taken. Open ways left at a width or budget stop
+      are in what was left out (`LeftOut::ways`, the line the plays to the read then the
+      way), and the dump lists every way not followed (`OPEN WAY`). Seams
+      (`map_open_ways.rs`): Makuhita Active with its Retreat Cost paid, Riolu Benched,
+      Switch, Lillie's Determination and Judge in the hand: the retreat (first in the map's
+      order, every need holding) makes it, 100% in one position, Switch left open, no draw
+      played; with no Energy, Switch (every need holding) before the retreat (its cost
+      short), 100% in one position; Riolu only in the deck: a draw's line, the reference
+      inside the range. Every board of `map_active::checked` keeps its floor, ceiling and
+      line; boards whose Switch-to-the-Bench case (M6c 22) sat under the retreat no longer
+      meet it (the read stops first). The range boards at every budget still only narrow.
+      Node 25 of the Mega Lucario ex game, "Lunatone is Active": 100%, explored, in one
+      position. *Found:* on the Ultra Ball or Gwynn board (#178) the groups' and steps' own
+      ceilings now cost 6 positions and save none (closed at 18 positions, 13 without), since
+      a read's open ways already carry the read's ceiling, which counts the prized card.
    2. *Draw groups listed lazily and counted.* A chance step's groups are listed when the
       ranking reaches it, likeliest first, a few at a time; until then it counts the goal's
       ceiling at its position, and the groups not listed are its **unlisted draw groups**

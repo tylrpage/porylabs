@@ -178,7 +178,7 @@ pub fn line_tree(
 /// arguments as for `odds`, with the settings the site's solver takes (`thinning` as for
 /// `line_tree`), stopping at `width` (0 to 1; `undefined`: `map::WIDTH`) or `max_positions`
 /// (`undefined`: no budget). Returns JSON, hand-built since the page is the only reader:
-/// `{ kind: "answer", floor, ceiling, stop, leftOut: [{ line, groups, chance }], positions,
+/// `{ kind: "answer", floor, ceiling, stop, leftOut: [{ line, groups, ways, chance }], positions,
 /// ceilingPositions, alreadyTrue, line: [way], noWay, notJudged: [text], dump }`, `{ kind: "notAnsweredYet" }`
 /// or `{ kind: "tooBig" }`; any other error is thrown. Only with the `map-page` feature, which
 /// every WASM build turns on.
@@ -231,6 +231,7 @@ pub fn map_answer(
             "leftOut": a.left_out.iter().map(|l| serde_json::json!({
                 "line": l.line,
                 "groups": l.groups,
+                "ways": l.ways,
                 "chance": l.chance,
             })).collect::<Vec<_>>(),
             "positions": a.positions,
