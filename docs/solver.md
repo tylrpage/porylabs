@@ -2847,8 +2847,10 @@ PIECE  Basic Fighting Energy in the hand
 │   └─ WAY  retreat              needs: Basic Fighting Energy attached to the Active,
 │                                       the retreat not used this turn
 ├─ WAY  Lillie's Determination   (a draw)  needs: the Supporter not played this turn
-├─ WAY  Lunar Cycle              (a draw)  needs: Solrock in play, a Basic Fighting Energy in
-│                                                 the hand, Lunar Cycle not used this turn
+├─ WAY  Lunar Cycle              (a draw)  needs: Lunatone in play that hasn't used its
+│                                                 Ability, Solrock in play, a Basic Fighting
+│                                                 Energy in the hand, Lunar Cycle not used
+│                                                 this turn
 └─ WAY  Run Away Draw            (a draw)  needs: Dudunsparce in play
     └─ WAY  evolve Dunsparce     needs: Dunsparce in play since before this turn,
         │                               Dudunsparce in the hand
@@ -2893,7 +2895,11 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
    Limits)` (stopping at a width or a position budget), for "X is Active" this turn, beside
    the site's solver, which it doesn't change.
    - *The pieces* (`graph.rs`): a Pokémon of a group in the Active Spot, on the Bench or in
-     play; a card of a group in the hand; a card of a group in the deck as the player knows
+     play; a Pokémon of a group there that hasn't used its Ability this turn (M6c 21: read
+     from the position with the engine's `abilities_used_this_turn`, the query the play uses
+     to pick which Pokémon uses the Ability; a once-a-turn Ability is limited per Pokémon, so
+     it is grown like the Pokémon piece by the ways that put one there, never a limit of the
+     turn); a card of a group in the hand; a card of a group in the deck as the player knows
      it (among their unseen cards, `in_deck`: the decklist less every card of theirs known to
      be elsewhere, so their unknown prizes too until their first look at their deck); a card
      of a group in the discard pile (public); a card of a group attached to the Active or to
@@ -2903,9 +2909,7 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      play not used (`stadium_played_this_turn`; the three never again this turn once false),
      a card of a group the Stadium in play (either player's), the Stadium in play not used
      this turn by the player (`stadium_used_this_turn`; or none in play; a Stadium played
-     after it is another card, so it can hold again),
-     a once-a-turn Ability of a print not used (one of that print in play hasn't used it, or
-     none is in play), a Bench spot free (`bench_limit`). Whether each holds is read from the
+     after it is another card, so it can hold again), a Bench spot free (`bench_limit`). Whether each holds is read from the
      position.
    - *The catalogue* (`catalogue.rs`): every Trainer's script, Ability and attach trigger of
      the decklist is read (costs, steps, and each mode of a "Choose 1" with the mode noted);
@@ -2923,8 +2927,10 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      cards, from where it is in play → the deck, for the Pokémon whose Ability it is). A
      move of "this Pokémon" needs it at that place, and one out of play from the Active Spot
      also moves a Benched Pokémon → the Active Spot: the rulebook's promotion when the Active
-     leaves play (Run Away Draw used by an Active Dudunsparce). A once-a-turn Ability also
-     needs "its Ability not used"; an attach trigger needs its card in the hand and the turn's
+     leaves play (Run Away Draw used by an Active Dudunsparce). An Ability needs a Pokémon of
+     its print in play; a once-a-turn one (the DSL word `once_per_turn`) needs instead one
+     piece, a Pokémon of its print in play that hasn't used its Ability this turn (M6c 21),
+     narrowed to the place for a move of "this Pokémon"; an attach trigger needs its card in the hand and the turn's
      attachment not used (only that attachment fires it, `docs/engine.md`, "Attach
      trigger"); a Stadium's "Once during each player's turn" script (`useStadium`) needs the
      card to be the Stadium in play and the Stadium in play not used. What a card does to a cost (a continuous effect's
@@ -3068,8 +3074,7 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      the copy check can't do, unless the same entry also puts a card into play or switches
      (one play, judged by that move: Run Away Draw from the Active and its promotion); a way
      by an Ability that fires on its own; a piece of a kind no way is grown to yet, not
-     holding (`Piece::not_grown`: a once-a-turn Ability used, made to hold again by another
-     Pokémon of the print put into play; the Stadium in play used, by another Stadium
+     holding (`Piece::not_grown`: the Stadium in play used, by another Stadium
      played; a Bench spot free, by a Benched Pokémon leaving play or a bigger Bench); and in
      the catalogue, an effect that moves the player's cards in a way `Effect::moves` doesn't
      list yet (`Effect::unread`, sorted kind by kind: the hand shuffled into the deck or put
@@ -3225,7 +3230,8 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      (1 − 6/52). `map_costs.rs`: a Stadium with no word (Plain Test Stadium) replacing Heavy
      Test Stadium is tried, and pays the retreat with the attachment.
      `map_range.rs` (M6c 08): every board above, run to the end, has its floor and ceiling
-     meet (`map_active::checked`), but those that meet a case not judged yet (M6c 16). Gwynn drawing 3 with one Switch among the 52 unseen cards:
+     meet (`map_active::checked`), but those that meet a case not judged yet (M6c 16; since
+     M6c 21 none of them does: the Draw 2 Pokémon's used Ability was the only case). Gwynn drawing 3 with one Switch among the 52 unseen cards:
      two groups, Switch drawn (3/52) and the other cards (49/52, last in the chance's order);
      stopped after one group, the likelier is the one valued (floor 0, ceiling 3/52). Enriching
      Energy drawing 4 with 2 Switch and a Draw 2 Pokémon among them (two chance steps): at a
@@ -3236,12 +3242,17 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      (the play takes a Pokémon of the print that hasn't). First run (M6c 08), the Mega Lucario
      ex game's sample: node 149 explored at 100% in 31 positions; node 125 stopped at the
      width, 0% to 0.70% in 7,279 to 11,468 positions (3.4 to 6.2 s), the reference 0%.
+     `map_abilities.rs` (M6c 21, a Pokémon of a print that hasn't used its Ability): a Draw 2
+     Pokémon in the hand and the other among the 52 unseen cards with 2 Switch: the first
+     benched draws 2, and if the second comes with no Switch it is benched and draws 2 more
+     (1 − C(50,2)/C(52,2) + 49/C(52,2) × (1 − C(48,2)/C(50,2)) = 7.91%, the reference's,
+     floor and ceiling equal; before M6c 21 the map found 7.62%, the first only); the same with a once-a-turn Ability that isn't a draw (Item Recovery
+     Pokémon, test-only: the second one benched takes Switch back from the discard pile,
+     100%); two Lunatone, one Lunar Cycle used: the second one benched is proposed, the
+     engine refuses its Lunar Cycle (its by-name limit, a piece of its own in #170), so no
+     line uses it (0%).
      **Missed lines found** (M6c 08, the reference above the map run to the end; ADR 0009's
-     "No silent dead ends"; the owner ticketed each apart, 2026-12-12): a Draw 2 Pokémon
-     drawn after another of its print used its Ability isn't benched to use its own (the
-     piece "its Ability not used" has no way: benching another of the print isn't one;
-     #175 merges it into "a Pokémon of the print in play that hasn't used its Ability");
-     Gwynn discards the fewest Pokémon it allows, so it never draws 6 (#177: a choice the
+     "No silent dead ends"; the owner ticketed each apart, 2026-12-12): Gwynn discards the fewest Pokémon it allows, so it never draws 6 (#177: a choice the
      way doesn't settle is not judged yet; #176: a choice a later step reads is a branch).
      An open group's own ceiling, in place of 1, is #178.
 

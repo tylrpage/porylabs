@@ -145,10 +145,6 @@ impl Catalogue {
                 let needs = vec![Piece::InHand(Group::print(print))];
                 read(script, &Source::Trainer(print.clone()), &needs, &mut out);
             }
-            let in_play = Piece::Pokemon {
-                cards: Group::print(print),
-                at: At::InPlay,
-            };
             if let CardEffect::Pokemon(pokemon) = &def.effect
                 && let Some(ability) = &pokemon.ability
             {
@@ -156,10 +152,19 @@ impl Catalogue {
                     print: print.clone(),
                     triggered: ability.trigger.is_some(),
                 };
-                let mut needs = vec![in_play];
-                if ability.once_per_turn {
-                    needs.push(Piece::AbilityNotUsed(print.clone()));
-                }
+                // A once-a-turn Ability is limited per Pokémon (`once_per_turn`): one of the
+                // print that hasn't used it.
+                let needs = vec![if ability.once_per_turn {
+                    Piece::AbilityUnused {
+                        cards: Group::print(print),
+                        at: At::InPlay,
+                    }
+                } else {
+                    Piece::Pokemon {
+                        cards: Group::print(print),
+                        at: At::InPlay,
+                    }
+                }];
                 read(&ability.script, &source, &needs, &mut out);
             }
             if let Some(script) = &def.stadium_use {
@@ -354,6 +359,13 @@ fn walk(effect: &Effect, source: &Source, needs: &[Piece], modes: &mut Vec<u32>,
                     cards,
                     at: At::InPlay,
                 } if *cards == Group::print(print) => this.clone(),
+                Piece::AbilityUnused {
+                    cards,
+                    at: At::InPlay,
+                } if *cards == Group::print(print) => Piece::AbilityUnused {
+                    cards: cards.clone(),
+                    at,
+                },
                 other => other.clone(),
             })
             .collect();

@@ -1020,9 +1020,10 @@ impl<'m, 'c> Lines<'m, 'c> {
             Source::Action(Action::Evolve) => {
                 let card = in_hand(moved)?;
                 let onto_piece = piece(w.onto);
-                let at = match served {
-                    Piece::Pokemon { at: At::Active, .. } => At::Active,
-                    _ => At::Bench,
+                let at = if w.to == Spot::Active {
+                    At::Active
+                } else {
+                    At::Bench
                 };
                 let onto = target
                     .or_else(|| {
@@ -1312,6 +1313,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             ChoiceKind::InPlay => {
                 let place = match (served, to) {
                     (Piece::Attached { to, .. } | Piece::Pokemon { at: to, .. }, _) => *to,
+                    (Piece::AbilityUnused { at: to, .. }, _) => *to,
                     (_, Spot::OnBench) => At::Bench,
                     _ => At::Active,
                 };

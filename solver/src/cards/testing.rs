@@ -195,6 +195,11 @@ pub const UNSUPPORTED_TOOL: &str = "TEST-50";
 /// pile; this one lets the map of ways' tests take Switch back (ticket M6c 06).
 pub const ITEM_RECOVERY_ITEM: &str = "TEST-51";
 
+/// A test-only Basic Pokémon whose Ability is "Once during your turn, you may put an Item card
+/// from your discard pile into your hand." (`test_only/item_recovery_pokemon.rs`): a
+/// once-a-turn Ability that isn't a draw, for the map of ways (ticket M6c 21).
+pub const ITEM_RECOVERY_POKEMON: &str = "TEST-52";
+
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
 /// card, once one gets a card file.
@@ -332,7 +337,10 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "trainer", "name": "Unsupported Test Tool", "trainer": "Pokémon Tool", "id": "TEST-50",
      "rules": ["If the Pokémon this card is attached to is Knocked Out by damage from an attack from your opponent's Pokémon, draw 3 cards."]},
     {"kind": "trainer", "name": "Item Recovery Item", "trainer": "Item", "id": "TEST-51",
-     "rules": ["Put an Item card from your discard pile into your hand."]}
+     "rules": ["Put an Item card from your discard pile into your hand."]},
+    {"kind": "pokemon", "name": "Item Recovery Pokémon", "stage": "Basic", "hp": 70, "types": ["Colorless"], "tags": [],
+     "abilities": [{"name": "Recover", "text": "Once during your turn, you may put an Item card from your discard pile into your hand."}],
+     "attacks": [], "retreat": 1, "rules": [], "id": "TEST-52"}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

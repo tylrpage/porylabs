@@ -151,9 +151,11 @@ pub(crate) enum Piece {
     /// The turn's Energy attachment from the hand not used yet: once false, false for the
     /// rest of the turn.
     AttachmentNotUsed,
-    /// A once-a-turn Ability of a Pokémon of this print not used yet: one in play hasn't used
-    /// it this turn, or none is in play.
-    AbilityNotUsed(Print),
+    /// One of the player's Pokémon at a place whose top card is in the group and that hasn't
+    /// used its Ability this turn, read with the engine's `abilities_used_this_turn`. A
+    /// once-a-turn Ability is limited per Pokémon, so another one put there makes it hold
+    /// again: it is grown like `Pokemon`, never a limit of the turn.
+    AbilityUnused { cards: Group, at: At },
     /// A spot free on the player's Bench.
     BenchSpotFree,
     /// The turn's Stadium play not used yet: once false, false for the rest of the turn.
@@ -175,8 +177,12 @@ impl Piece {
     /// The place the piece is about, as an effect's moves name places.
     fn spot(&self) -> Option<Spot> {
         match self {
-            Piece::Pokemon { at: At::Active, .. } => Some(Spot::Active),
-            Piece::Pokemon { at: At::Bench, .. } => Some(Spot::Bench),
+            Piece::Pokemon { at: At::Active, .. } | Piece::AbilityUnused { at: At::Active, .. } => {
+                Some(Spot::Active)
+            }
+            Piece::Pokemon { at: At::Bench, .. } | Piece::AbilityUnused { at: At::Bench, .. } => {
+                Some(Spot::Bench)
+            }
             Piece::InHand(_) => Some(Spot::Hand),
             Piece::InDeck(_) => Some(Spot::Deck),
             Piece::InDiscard(_) => Some(Spot::Discard),
@@ -184,12 +190,12 @@ impl Piece {
             Piece::Attached { .. } => Some(Spot::OnBench),
             Piece::InStadium(_) => Some(Spot::Stadium),
             Piece::Pokemon { at: At::InPlay, .. }
+            | Piece::AbilityUnused { at: At::InPlay, .. }
             | Piece::StadiumNotUsed
             | Piece::RetreatCostPaid
             | Piece::StadiumNotPlayed
             | Piece::RetreatNotUsed
             | Piece::AttachmentNotUsed
-            | Piece::AbilityNotUsed(_)
             | Piece::BenchSpotFree => None,
         }
     }
@@ -202,13 +208,13 @@ impl Piece {
             | Piece::InDeck(cards)
             | Piece::InDiscard(cards)
             | Piece::InStadium(cards)
+            | Piece::AbilityUnused { cards, .. }
             | Piece::Attached { cards, .. } => Some(cards.clone()),
             Piece::StadiumNotUsed
             | Piece::RetreatCostPaid
             | Piece::StadiumNotPlayed
             | Piece::RetreatNotUsed
             | Piece::AttachmentNotUsed
-            | Piece::AbilityNotUsed(_)
             | Piece::BenchSpotFree => None,
         }
     }
@@ -280,7 +286,9 @@ impl Piece {
     fn served_by(&self, moved: &Moved, cards: &Cards, prints: &[Print]) -> Option<Vec<Piece>> {
         let in_play = |spot| matches!(spot, Spot::Active | Spot::Bench);
         let serves = match self {
-            Piece::Pokemon { at: At::InPlay, .. } => in_play(moved.to) && !in_play(moved.from),
+            Piece::Pokemon { at: At::InPlay, .. } | Piece::AbilityUnused { at: At::InPlay, .. } => {
+                in_play(moved.to) && !in_play(moved.from)
+            }
             _ if self.judged_by_engine() => {
                 let put =
                     !matches!(moved.to, Spot::Hand | Spot::Discard | Spot::Deck) && !in_play(moved.from);
@@ -328,7 +336,7 @@ impl Piece {
         let cards = s.card_data();
         let passes = |group: &Group, id| state.print_of(id).is_some_and(|p| group.passes(cards, p));
         match self {
-            Piece::Pokemon { cards: group, at } => {
+            Piece::Pokemon { cards: group, at } | Piece::AbilityUnused { cards: group, at } => {
                 let active = me.active.iter();
                 let bench = me.bench.iter();
                 let pokemon: Vec<_> = match at {
@@ -336,9 +344,13 @@ impl Piece {
                     At::Bench => bench.collect(),
                     At::InPlay => active.chain(bench).collect(),
                 };
-                pokemon
-                    .iter()
-                    .any(|pk| pk.stack.last().is_some_and(|&id| passes(group, id)))
+                let used = match self {
+                    Piece::AbilityUnused { .. } => abilities_used_this_turn(state),
+                    _ => Vec::new(),
+                };
+                pokemon.iter().any(|pk| {
+                    pk.stack.last().is_some_and(|&id| passes(group, id)) && !used.contains(&pk.stack[0])
+                })
             }
             Piece::InHand(group) => me.hand.iter().any(|&id| passes(group, id)),
             Piece::InDiscard(group) => me.discard.iter().any(|&id| passes(group, id)),
@@ -357,16 +369,6 @@ impl Piece {
             }
             Piece::RetreatNotUsed => !retreated_this_turn(state, player),
             Piece::AttachmentNotUsed => !energy_attached_this_turn(state, player),
-            Piece::AbilityNotUsed(print) => {
-                let used = abilities_used_this_turn(state);
-                let of_print: Vec<_> = me
-                    .active
-                    .iter()
-                    .chain(&me.bench)
-                    .filter(|pk| pk.stack.last().and_then(|&id| state.print_of(id)) == Some(print.as_str()))
-                    .collect();
-                of_print.is_empty() || of_print.iter().any(|pk| !used.contains(&pk.stack[0]))
-            }
             Piece::BenchSpotFree => me.bench.len() < bench_limit(state, player),
             Piece::StadiumNotPlayed => !stadium_played_this_turn(state, cards, player),
             Piece::InStadium(group) => state.stadium.iter().any(|&id| passes(group, id)),
@@ -399,7 +401,6 @@ impl Piece {
     /// other kind is grown from the moves that reach it.
     pub(crate) fn not_grown(&self) -> Option<&'static str> {
         match self {
-            Piece::AbilityNotUsed(_) => Some("another Pokémon of the print put into play"),
             Piece::StadiumNotUsed => Some("another Stadium played"),
             Piece::BenchSpotFree => Some("a Benched Pokémon leaving play, or a bigger Bench"),
             Piece::Pokemon { .. }
@@ -408,6 +409,7 @@ impl Piece {
             | Piece::InDiscard(_)
             | Piece::Attached { .. }
             | Piece::InStadium(_)
+            | Piece::AbilityUnused { .. }
             | Piece::RetreatCostPaid
             | Piece::RetreatNotUsed
             | Piece::AttachmentNotUsed
@@ -448,9 +450,14 @@ impl Piece {
             ),
             Piece::RetreatNotUsed => "the retreat not used this turn".into(),
             Piece::AttachmentNotUsed => "the Energy attachment not used this turn".into(),
-            Piece::AbilityNotUsed(print) => format!(
-                "{}'s Ability not used this turn",
-                cards.of_print(print).map_or(print.clone(), |c| c.name.clone())
+            Piece::AbilityUnused { cards: g, at } => format!(
+                "{} {} that hasn't used its Ability this turn",
+                g.describe(cards, "a Pokémon"),
+                match at {
+                    At::Active => "in the Active Spot",
+                    At::Bench => "on the Bench",
+                    At::InPlay => "in play",
+                }
             ),
             Piece::BenchSpotFree => "a Bench spot free".into(),
             Piece::StadiumNotPlayed => "the Stadium play not used this turn".into(),
@@ -812,7 +819,7 @@ impl Map {
         };
         let cards = |ids: Vec<Id>| ids.into_iter().map(Candidate::Card).collect::<Vec<_>>();
         let mut out = match moved {
-            Piece::Pokemon { at, .. } => cards(ids(*at)),
+            Piece::Pokemon { at, .. } | Piece::AbilityUnused { at, .. } => cards(ids(*at)),
             Piece::InHand(_) => cards(me.hand.clone()),
             Piece::InDiscard(_) => cards(me.discard.clone()),
             Piece::Attached { to, .. } => cards(attached(*to)),
@@ -821,7 +828,6 @@ impl Map {
             // Counts no card: such a need is never the one a way's move takes its card from.
             Piece::RetreatNotUsed
             | Piece::AttachmentNotUsed
-            | Piece::AbilityNotUsed(_)
             | Piece::BenchSpotFree
             | Piece::StadiumNotPlayed
             | Piece::StadiumNotUsed

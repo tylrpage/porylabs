@@ -14,7 +14,7 @@
 use super::in_play_piece::in_play;
 use super::inert::SWITCH;
 use super::line_rules::question;
-use super::map_active::{checked, checked_with, played};
+use super::map_active::{checked, played};
 use super::map_draws::{ENRICHING_ENERGY, GWYNN, makuhita_stuck};
 use super::*;
 use crate::cards::testing::{BLANK_ITEM, DRAW_2_POKEMON, in_hand as hand_cards};
@@ -113,7 +113,7 @@ fn the_likelier_group_is_valued_first() {
 fn a_board_stopped_early_holds_the_reference_inside_its_range() {
     let s = enriching_energy_board();
     let reference = reference(&s);
-    let full = checked_with(&s, &riolu_active(), &["Ability not used this turn"]);
+    let full = checked(&s, &riolu_active());
     assert!((full.floor - reference).abs() < 1e-9, "{}", full.dump);
     // A small budget: stopped there, the reference inside.
     let small = range(&s, 0.0, 20);
@@ -124,9 +124,10 @@ fn a_board_stopped_early_holds_the_reference_inside_its_range() {
     // The width of 1 point: stopped narrower than it, before the end, the reference inside.
     let narrow = range(&s, 0.01, u64::MAX);
     assert_eq!(narrow.stop, Stop::Width, "{}", narrow.dump);
-    // Narrower than it but for the gap of the cases the map doesn't judge yet (a Draw 2
-    // Pokémon's Ability used, M6c 16), which the full run keeps too.
-    assert!(narrow.ceiling - narrow.floor < full.ceiling - full.floor + 0.01);
+    // Narrower than it: the full run's floor and ceiling meet (since M6c 21 no case of the
+    // board is not judged yet).
+    assert_eq!(full.floor, full.ceiling, "{}", full.dump);
+    assert!(narrow.ceiling - narrow.floor < 0.01);
     assert!(narrow.positions < full.positions);
     inside(&narrow, reference);
     // A wider width stops in fewer positions.
@@ -208,7 +209,7 @@ fn a_second_pokemon_of_a_print_uses_its_ability_when_the_first_has() {
         .unwrap();
     s.call(blank).unwrap();
     let unseen = crate::solver::map::unseen_count(&s, 0);
-    let answer = checked_with(&s, &riolu_active(), &["Ability not used this turn"]);
+    let answer = checked(&s, &riolu_active());
     let closed_form = 1.0 - (unseen - 2) as f64 * (unseen - 3) as f64 / (unseen as f64 * (unseen - 1) as f64);
     assert!((answer.floor - closed_form).abs() < 1e-12, "{}", answer.dump);
 }

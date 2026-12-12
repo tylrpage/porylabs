@@ -70,12 +70,14 @@ pub(crate) fn key(map: &Map, live: &[bool], print: &str) -> Option<Key> {
     }
     let into_play = |to: Spot| !matches!(to, Spot::Hand | Spot::Discard | Spot::Deck);
     let put_into_play = meets.iter().any(|&p| {
-        matches!(map.pieces[p], Piece::Pokemon { .. } | Piece::Attached { .. })
-            || map
-                .ways
-                .iter()
-                .enumerate()
-                .any(|(w, way)| live[w] && way.moved == Some(p) && into_play(way.to))
+        matches!(
+            map.pieces[p],
+            Piece::Pokemon { .. } | Piece::AbilityUnused { .. } | Piece::Attached { .. }
+        ) || map
+            .ways
+            .iter()
+            .enumerate()
+            .any(|(w, way)| live[w] && way.moved == Some(p) && into_play(way.to))
     });
     Some(Key {
         meets,

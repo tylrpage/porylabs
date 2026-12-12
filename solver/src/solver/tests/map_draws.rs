@@ -148,7 +148,7 @@ fn an_ability_that_draws_2() {
         &[DRAW_2_POKEMON, BLANK_ITEM, BLANK_ITEM, BLANK_ITEM, BLANK_ITEM],
         BLANK_ITEM,
     );
-    let answer = checked_with(&s, &riolu_active(), &["Ability not used this turn"]);
+    let answer = checked(&s, &riolu_active());
     assert_odds(&answer, at_least_one(52, 2, 2));
     assert_eq!(ways(&answer), ["bench", "Draw 2 Pokémon's Draw 2", "Switch"]);
     assert!(active_is(&played(&s, &answer), &[RIOLU]));
