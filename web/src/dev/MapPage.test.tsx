@@ -1,4 +1,4 @@
-// The dev-only map page end to end through the real WASM solver (no Worker under jsdom, so
+// The map page (/dev/map) end to end through the real WASM solver (no Worker under jsdom, so
 // both runs go on the main thread), on the map's Switch board: Makuhita Active with no
 // Energy, Riolu and another Makuhita Benched, Switch in the hand. The fixture,
 // `map-switch-board.json`, is written by the solver's tests (`map_active.rs`, the dump
@@ -37,7 +37,7 @@ function renderAt(path: string) {
   )
 }
 
-describe('the dev-only map page', () => {
+describe('the map page', () => {
   it('shows the map’s range, stop, line and dump beside the site’s odds', async () => {
     renderAt('/dev/map')
     fireEvent.change(await screen.findByLabelText('A Study code or a game record'), {
@@ -59,9 +59,9 @@ describe('the dev-only map page', () => {
     expect(screen.getByText(/Source code/)).toBeInTheDocument()
   })
 
-  it('is Page not found outside a development build', () => {
+  it('is there in a production build too', async () => {
     vi.stubEnv('DEV', false)
     renderAt('/dev/map')
-    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /The map of ways/ })).toBeInTheDocument()
   })
 })

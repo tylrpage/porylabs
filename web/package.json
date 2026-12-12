@@ -7,7 +7,7 @@
   "scripts": {
     "predev": "node scripts/wasm/build-wasm.ts --if-stale",
     "dev": "vite",
-    "build": "node scripts/wasm/build-wasm.ts --site && tsc -b && vite build",
+    "build": "node scripts/wasm/build-wasm.ts && tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "lint": "oxlint",

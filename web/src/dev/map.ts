@@ -1,8 +1,7 @@
-// The dev-only map page's runs (docs/solver.md, "The map of ways"): the map's answer through
-// the WASM `map_answer`, which only the dev WASM build has (the `map-page` feature; `npm run
-// build` leaves it out). A run goes to a Web Worker (mapWorker.ts), so a map that builds for a
-// long time can be cancelled; where there are no Workers (tests under jsdom), on the main
-// thread.
+// The map page's runs (docs/solver.md, "The map of ways"): the map's answer through the WASM
+// `map_answer` (the `map-page` feature, on in every WASM build). A run goes to a Web Worker
+// (mapWorker.ts), so a map that builds for a long time can be cancelled; where there are no
+// Workers (tests under jsdom), on the main thread.
 import type { OddsJob } from '../game/analysis.ts'
 import * as wasm from '../game/wasm/porytools_solver.js'
 
@@ -51,8 +50,7 @@ type MapAnswerFn = (
 /** The map's answer as JSON, with the WASM loaded. Throws when the WASM is the site's build. */
 export function answerMapMessage(m: MapJob): string {
   const mapAnswer = (wasm as unknown as { map_answer?: MapAnswerFn }).map_answer
-  if (!mapAnswer)
-    throw new Error('This WASM is the site’s build, without the map: run `npm run wasm`.')
+  if (!mapAnswer) throw new Error('This WASM was built without the map: run `npm run wasm`.')
   return mapAnswer(
     m.record,
     m.node,

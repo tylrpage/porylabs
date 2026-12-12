@@ -10,9 +10,9 @@ import Odds from './pages/Odds.tsx'
 // Split off, so only the replay page downloads the WASM solver.
 const Replay = lazy(() => import('./pages/Replay.tsx'))
 
-// Dev-only pages, linked from nowhere: in a production build `import.meta.env.DEV` is false, so
-// Vite drops the import and its chunk, and the path is Page not found.
-const MapPage = import.meta.env.DEV ? lazy(() => import('./dev/MapPage.tsx')) : null
+// Debugging pages, linked from nowhere, in production too. Split off, so no other page
+// downloads them.
+const MapPage = lazy(() => import('./dev/MapPage.tsx'))
 
 export default function App() {
   return (
@@ -30,16 +30,14 @@ export default function App() {
           }
         />
         <Route path="about" element={<About />} />
-        {import.meta.env.DEV && MapPage && (
-          <Route
-            path="dev/map"
-            element={
-              <Suspense fallback={<p className="muted">Loading…</p>}>
-                <MapPage />
-              </Suspense>
-            }
-          />
-        )}
+        <Route
+          path="dev/map"
+          element={
+            <Suspense fallback={<p className="muted">Loading…</p>}>
+              <MapPage />
+            </Suspense>
+          }
+        />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

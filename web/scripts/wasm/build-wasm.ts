@@ -1,7 +1,6 @@
 // Builds the Rust solver crate (../solver) to WASM for the site: `npm run wasm`.
-// Output: src/game/wasm/ (generated, not committed). `npm run build` runs this first, with
-// `--site`: the site's WASM, without the dev-only map page's export (the `map-page` feature,
-// which every other build turns on).
+// Output: src/game/wasm/ (generated, not committed). `npm run build` runs this first. Every
+// build turns on the `map-page` feature (the map page's export, `map_answer`).
 //
 // Locally this needs Rust (rustup) and wasm-pack installed. On CI and Cloudflare Pages
 // (whose build image has no Rust) it installs both first: rustup's minimal profile and the
@@ -19,8 +18,8 @@ const cargoBin = path.join(os.homedir(), '.cargo', 'bin')
 process.env.PATH = `${cargoBin}${path.delimiter}${process.env.PATH}`
 const automated = Boolean(process.env.CI || process.env.CF_PAGES)
 const release = !process.argv.includes('--dev')
-const site = process.argv.includes('--site')
-// Which build is in src/game/wasm/: `site` or `dev` (with the map page's export).
+// Which build is in src/game/wasm/: `dev` (with the map page's export), or `site` from an
+// older build without it.
 const builtFor = path.join(web, 'src', 'game', 'wasm', 'built-for.txt')
 
 function has(cmd: string): boolean {
@@ -103,8 +102,9 @@ run(
     '--no-pack',
     '--out-dir',
     path.relative(solver, path.join(web, 'src', 'game', 'wasm')),
-    ...(site ? [] : ['--features', 'map-page']),
+    '--features',
+    'map-page',
   ],
   solver,
 )
-writeFileSync(builtFor, site ? 'site\n' : 'dev\n')
+writeFileSync(builtFor, 'dev\n')

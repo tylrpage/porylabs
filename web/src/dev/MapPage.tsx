@@ -1,9 +1,9 @@
-// The dev-only map page (docs/solver.md, "The map of ways"): open a record (a pasted Study
+// The map page, /dev/map (docs/solver.md, "The map of ways"): open a record (a pasted Study
 // code or record, or one of the wide run's kept games), pick a node and a Pokémon X, and see
 // the map's answer for "X is Active" this turn (its range, why it stopped, what it left out,
 // its line, the cases it doesn't judge yet and its text dump) beside the site's solver's odds
-// for the same goal. Only in a development build (App.tsx), linked from nowhere; plain, for
-// debugging.
+// for the same goal. Linked from nowhere, in production too (App.tsx); plain, for
+// debugging. The site's analysis doesn't use the map.
 import { useEffect, useMemo, useState } from 'react'
 import { loadCardDb, type CardDb } from '../cards/db.ts'
 import { parseDecklist } from '../deck/parse.ts'
@@ -98,10 +98,10 @@ export default function MapPage() {
 
   return (
     <section>
-      <h1>The map of ways (dev only)</h1>
+      <h1>The map of ways (debugging)</h1>
       <p className="muted">
-        “X is Active” this turn: the map’s answer beside the site’s solver. Only in a development
-        build.
+        “X is Active” this turn: the map’s answer beside the site’s solver. The site’s analysis
+        doesn’t use the map yet.
       </p>
       {loadError ? (
         <p role="alert">{loadError}</p>

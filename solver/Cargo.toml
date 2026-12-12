@@ -18,8 +18,8 @@ wasm-bindgen = "0.2.130"
 trace = []
 # The cost by part of the work (`src/profile.rs`): off by default, compiled out without it.
 profile = []
-# The map of ways' WASM export (`wasm::map_answer`) for the dev-only map page: on in the WASM
-# `npm run wasm` builds, off in the site's (`npm run build`), so the site never ships it.
+# The map of ways' WASM export (`wasm::map_answer`) for the map page (`/dev/map`): on in every
+# WASM build (`npm run wasm`, `npm run build`), off in native builds.
 map-page = []
 
 [lib]
