@@ -59,7 +59,10 @@ Decided (owner grill, 2026-12-11, #129): the pillars below are the solver's desi
 - **The holes list** (owner, 2026-12-12). Every DSL word is sorted, with no catch-all: read,
   not read yet, or nothing the map needs (it changes nothing a piece or a way is about). A
   word not read yet gives "not judged yet" in the answer wherever a decklist holds it, and
-  the answer's ceiling is then the goal's ceiling at the node (ADR 0011, #180). A
+  the answer's ceiling is then the goal's ceiling at the node (ADR 0011, #180). That is
+  for the solver and its tests: the player sees the floor and the decklist's unsupported
+  cards, not a range a hole raised (owner, unblock of #187). A piece's trace line may still
+  say "no way" when a hole could reach it; the answer never names it as having no way. A
   session that adds a DSL word sorts it and reads it in the same change, or says in its
   summary that it left a hole. A word read only for some of its values ("a discard, from
   the hand") is a hole for the others, and filling it one combination at a time breaks
