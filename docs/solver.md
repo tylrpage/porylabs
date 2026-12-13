@@ -3676,7 +3676,69 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
    map, a row marked `LOST` where the map's floor is below it. It turns on the map's progress
    (`map::report_progress`, never on the site): to stderr, the build's time with the map's
    dump, the read's time and range, every 1,000 positions, each ceiling or listing over
-   200 ms, and every 5 s a watchdog line with the last place the read passed.
+   200 ms, and every 5 s a watchdog line with the last place the read passed. With progress
+   on, the map also prints (`map floor:`) and keeps (`MapCost::floors`) the floor, ceiling and
+   valuing time each time its positions pass a multiple of 5,000, and when it stops; and it
+   counts its reads (`map::count_reads`, also on with progress; `MapCost::reads`): how many
+   times the map was read (one per read of a position, the root's hole case once), at how
+   many distinct positions by the solver's position key (`Keys::position` with no classes:
+   cards equal by print), and the reads of the five most read. A read repeats when two
+   groups' outcomes leave the same position, as a coarse group and the sub-group of its
+   split that draws the same cards (`tests/map_range.rs`, Gwynn's board, counted by hand:
+   4 reads at 3 positions). Off, nothing is timed, keyed or kept; every board of the map's
+   checks is answered again with the reads counted and must be equal, positions and dump
+   included. Each row of the trial has the floor at 5,000, 20,000 and 100,000 positions
+   (with the time then, or where it stopped before) and the reads.
+
+   *The speed table* (#197, the before of every speed ticket, #188). The trial over the
+   real-node sample's kept nodes (the last 2 kept nodes of each game, as `map_real_nodes`),
+   each Pokémon on the Bench or in the hand: without `GAME` and `NODE` it runs them all, one
+   after the other (`CAP=100000 cargo test --release --test map_vs_site -- --ignored
+   --nocapture the_map_beside_the_site`); a node at a time with `GAME` and `NODE`, in
+   parallel, is faster. Measured 2026-12-13 (the Alakazam nodes 10 processes at once on 20
+   cores). **No node of the sample passes 5,000 positions today**: the Mega Lucario ex game's
+   stop under 2,100, and every Alakazam answer stops at the 60 s build cap before its first
+   read, so the floor columns are where each stopped. Times: build + valuing.
+
+   | game, node | X is Active | site's solver (positions, time) | map range, stop | positions | floor at 5k / 20k / 100k | time | reads at distinct positions (most read) |
+   |---|---|---|---|---|---|---|---|
+   | mlucario-ceruledge 125 | Lunatone | 0% (0, 1 ms) | 0% to 100%, width | 1,689 | 0%, stopped at 1,689 | 1.1 s + 1.2 s | 32 at 31 (2, 1, 1, 1, 1) |
+   | | Meowth ex | 0% (0, 0 ms) | 0% to 100%, width | 1,689 | 0%, stopped at 1,689 | 1.1 s + 1.2 s | 32 at 31 (2, 1, 1, 1, 1) |
+   | | Mega Lucario ex | 0% (0, 0 ms) | 0% to 100%, width | 2,027 | 0%, stopped at 2,027 | 8.9 s + 2.5 s | 33 at 31 (2, 2, 1, 1, 1) |
+   | | Solrock | 0% (0, 1 ms) | 0% to 100%, width | 1,689 | 0%, stopped at 1,689 | 2.1 s + 1.8 s | 32 at 31 (2, 1, 1, 1, 1) |
+   | | Makuhita | 0% (0, 0 ms) | 0% to 100%, width | 1,689 | 0%, stopped at 1,689 | 1.2 s + 1.4 s | 32 at 31 (2, 1, 1, 1, 1) |
+   | | Hariyama | already true | already true | 0 | - | - | - |
+   | mlucario-ceruledge 149 | Lunatone | 100% (5, 1 ms) | 100%, explored | 1 | 100%, stopped at 1 | 0.9 s + 1 ms | 1 at 1 |
+   | | Meowth ex | 100% (5, 1 ms) | 100%, explored | 1 | 100%, stopped at 1 | 0.8 s + 1 ms | 1 at 1 |
+   | | Solrock | 100% (5, 1 ms) | 100%, explored | 1 | 100%, stopped at 1 | 0.9 s + 1 ms | 1 at 1 |
+   | | Makuhita | 100% (7, 1 ms) | 100%, explored | 2 | 100%, stopped at 2 | 0.9 s + 1 ms | 1 at 1 |
+   | | Hariyama | 0% (0, 0 ms) | 0% to 100%, not judged | 95 | 0%, stopped at 95 | 8.1 s + 20 ms | 1 at 1 |
+   | | Mega Lucario ex | already true | already true | 0 | - | - | - |
+   | alakazam-mlucario 123, 124 | Dunsparce, Lillie's Clefairy ex | 100% (8, 1 ms) each | build cap | 0 | - | 60 s + 0 | - |
+   | alakazam-dragapult 141 | Dunsparce, Abra | 100% (8, 1 ms) each | build cap | 0 | - | 60 s + 0 | - |
+   | | Genesect, Lillie's Clefairy ex | 0% (10, 3 ms) each | build cap | 0 | - | 60 s + 0 | - |
+   | | Alakazam | already true | already true | 0 | - | - | - |
+   | alakazam-dragapult 178 | Kadabra | 100% (840, 24 ms) | build cap | 0 | - | 60 s + 0 | - |
+   | | Lillie's Clefairy ex, Genesect | 100% (736, 40 ms) each | build cap | 0 | - | 60 s + 0 | - |
+   | | Dunsparce | 100% (1,184, 61 ms) | build cap | 0 | - | 60 s + 0 | - |
+   | | Dudunsparce | 0% (0, 1 ms) | build cap | 0 | - | 60 s + 0 | - |
+   | | Alakazam | already true | already true | 0 | - | - | - |
+   | alakazam-gengar 146, 147 | Genesect, Alakazam, Dunsparce | 0% (4, 1 ms) each | build cap | 0 | - | 60 s + 0 | - |
+   | | Dudunsparce | 0% (0, 1 ms) | build cap | 0 | - | 60 s + 0 | - |
+   | alakazam-mirror 109 | Flutter Mane, Dunsparce, Abra | 100% (8, 1 ms) each | build cap | 0 | - | 60 s + 0 | - |
+   | | Genesect | 0% (15, 3 ms) | build cap | 0 | - | 60 s + 0 | - |
+   | | Alakazam | 17.39% (330,731, 37.7 s) | build cap | 0 | - | 60 s + 0 | - |
+   | | Kadabra | 100% (430, 51 ms) | build cap | 0 | - | 60 s + 0 | - |
+   | alakazam-mirror 110 | Flutter Mane | 100% (1,416, 112 ms) | build cap | 0 | - | 60 s + 0 | - |
+   | | Dunsparce | 100% (1,416, 159 ms) | build cap | 0 | - | 60 s + 0 | - |
+   | | Kadabra | 100% (1,704, 189 ms) | build cap | 0 | - | 60 s + 0 | - |
+   | | Genesect | 0% (2,103, 417 ms) | build cap | 0 | - | 60 s + 0 | - |
+   | | Alakazam | 0% (0, 1 ms) | build cap | 0 | - | 60 s + 0 | - |
+   | alakazam-hydrapple 141, 142 | Dudunsparce, Genesect, Abra | 100% (8, 2 ms) each | build cap | 0 | - | 60 s + 0 | - |
+   | | Lillie's Clefairy ex | 100% (678, 136 ms) | build cap | 0 | - | 60 s + 0 | - |
+
+   The Alakazam maps had 532 to 589 pieces and 264 to 311 ways when the cap stopped them. The
+   numbers measured before on one node are on #188.
 3. **The other goals as roots.** In hand, In play, Energy attached, Can attack.
 4. **Free plays and the settings.** Free / costly / never for the plays that serve no way
    (thins), and the thinning levels as a filter on which plays are proposed.
