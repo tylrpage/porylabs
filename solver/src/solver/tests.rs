@@ -44,6 +44,7 @@ mod map_holes;
 mod map_lazy_groups;
 mod map_open_ways;
 mod map_range;
+mod map_refused;
 mod map_searches;
 mod map_split_groups;
 mod map_switch_cost;

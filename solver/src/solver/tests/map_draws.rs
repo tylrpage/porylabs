@@ -28,12 +28,13 @@
 use super::can_attack::decklist;
 use super::in_play_piece::in_play;
 use super::inert::{LUNATONE, SOLROCK, SWITCH, contents};
-use super::map_active::{checked, checked_with, played, ways};
+use super::map_active::{checked, checked_with, checked_with_hole_line, played, ways};
 use super::*;
 use crate::cards::testing::{
     BLANK_ITEM, DRAW_2_POKEMON, DRAW_4_SUPPORTER, as_you_saw_it, in_hand as hand_cards, with_in_discard,
 };
 use crate::engine::{Command, Session};
+use crate::solver::map::Stop;
 use crate::solver::{CardGroup, Place};
 
 pub(super) const GWYNN: &str = "PBL-78";
@@ -371,10 +372,58 @@ const NIGHT_STRETCHER: &str = "ASC-196";
 #[test]
 #[ignore = "missed line: a way's cost isn't one of its needs yet"]
 fn night_stretcher_takes_back_the_energy_lunar_cycle_discards() {
-    // Makuhita Active with no Energy (it can't retreat); Riolu, Lunatone and Solrock Benched;
-    // Night Stretcher in the hand, the one Basic Fighting Energy in the discard pile, 2 Switch
-    // among the 52 unseen cards. The only line: Night Stretcher takes the Energy back, Lunar
-    // Cycle discards it and draws 3, and a Switch drawn makes Riolu Active.
+    let s = night_stretcher_board();
+    let answer = checked(&s, &riolu_active());
+    assert_odds(&answer, at_least_one(52, 2, 3));
+    assert_eq!(
+        ways(&answer),
+        ["Night Stretcher", "Lunatone's Lunar Cycle", "Switch"]
+    );
+    assert!(active_is(&played(&s, &answer), &[RIOLU]));
+}
+
+/// The board above, as the map judges it until a way's cost is one of its needs (#179): Lunar
+/// Cycle is proposed with every need of its way holding and refused for its own cost (no Basic
+/// Fighting Energy in the hand), a need of the play the map doesn't read. Nothing in the floor;
+/// the ceiling is the goal's at the root, at or above the reference search's odds (#198).
+#[test]
+fn lunar_cycle_refused_for_its_own_cost_is_not_judged_yet() {
+    assert_refused_for_its_own_need(&night_stretcher_board());
+}
+
+/// The board above, as the map judges it until a way's condition is one of its needs (#179):
+/// Lunar Cycle refused for "if you have Solrock in play" (#198).
+#[test]
+fn lunar_cycle_refused_for_its_own_condition_is_not_judged_yet() {
+    assert_refused_for_its_own_need(&solrock_board());
+}
+
+/// Lunar Cycle refused for a need of its own: nothing in the floor, the ceiling at or above the
+/// reference's odds, the range stopped with cases not judged yet, and the dump naming the play
+/// and the reason.
+fn assert_refused_for_its_own_need(s: &Session) {
+    // The site's solver finds the line the map misses: its odds are checked against the
+    // ceiling, as for a hole that is its line.
+    let answer = checked_with_hole_line(s, &riolu_active(), &["Lunatone's Lunar Cycle"]);
+    assert_eq!(answer.floor, 0.0, "{}", answer.dump);
+    assert!(answer.ceiling + 1e-9 >= at_least_one(52, 2, 3), "{}", answer.dump);
+    assert_eq!(answer.stop, Stop::NotJudged, "{}", answer.dump);
+    assert!(
+        answer
+            .dump
+            .lines()
+            .any(|l| l.contains("not judged yet: Lunatone's Lunar Cycle")
+                && l.contains("its play can't be made (refused by the engine: ConditionNotMet)")),
+        "{}",
+        answer.dump
+    );
+}
+
+/// Makuhita Active with no Energy (it can't retreat); Riolu, Lunatone and Solrock Benched;
+/// Night Stretcher in the hand, the one Basic Fighting Energy in the discard pile, 2 Switch
+/// among the 52 unseen cards. The only line: Night Stretcher takes the Energy back, Lunar
+/// Cycle discards it and draws 3, and a Switch drawn makes Riolu Active.
+fn night_stretcher_board() -> Session<'static> {
     let s = your_turn_1_going_second(
         decklist(&[
             (MAKUHITA, 1),
@@ -400,14 +449,7 @@ fn night_stretcher_takes_back_the_energy_lunar_cycle_discards() {
         BLANK_ITEM,
     );
     let energy = hand_cards(&s, FIGHTING)[0];
-    let s = as_you_saw_it(&with_in_discard(&s, &[energy]), 0);
-    let answer = checked(&s, &riolu_active());
-    assert_odds(&answer, at_least_one(52, 2, 3));
-    assert_eq!(
-        ways(&answer),
-        ["Night Stretcher", "Lunatone's Lunar Cycle", "Switch"]
-    );
-    assert!(active_is(&played(&s, &answer), &[RIOLU]));
+    as_you_saw_it(&with_in_discard(&s, &[energy]), 0)
 }
 
 // A missed line of the map (owner, 2026-12-13), the condition beside the cost above: "if you
@@ -416,9 +458,17 @@ fn night_stretcher_takes_back_the_energy_lunar_cycle_discards() {
 #[test]
 #[ignore = "missed line: a way's condition isn't one of its needs yet"]
 fn solrock_is_benched_for_lunar_cycles_condition() {
-    // Makuhita Active with no Energy; Riolu and Lunatone Benched; Solrock and a Basic Fighting
-    // Energy in the hand, 2 Switch among the 52 unseen cards. The only line: bench Solrock,
-    // Lunar Cycle discards the Energy and draws 3, and a Switch drawn makes Riolu Active.
+    let s = solrock_board();
+    let answer = checked(&s, &riolu_active());
+    assert_odds(&answer, at_least_one(52, 2, 3));
+    assert_eq!(ways(&answer), ["bench", "Lunatone's Lunar Cycle", "Switch"]);
+    assert!(active_is(&played(&s, &answer), &[RIOLU]));
+}
+
+/// Makuhita Active with no Energy; Riolu and Lunatone Benched; Solrock and a Basic Fighting
+/// Energy in the hand, 2 Switch among the 52 unseen cards. The only line: bench Solrock, Lunar
+/// Cycle discards the Energy and draws 3, and a Switch drawn makes Riolu Active.
+fn solrock_board() -> Session<'static> {
     let s = your_turn_1_going_second(
         decklist(&[
             (MAKUHITA, 1),
@@ -436,9 +486,5 @@ fn solrock_is_benched_for_lunar_cycles_condition() {
         &[HARIYAMA; 6],
         BLANK_ITEM,
     );
-    let s = as_you_saw_it(&s, 0);
-    let answer = checked(&s, &riolu_active());
-    assert_odds(&answer, at_least_one(52, 2, 3));
-    assert_eq!(ways(&answer), ["bench", "Lunatone's Lunar Cycle", "Switch"]);
-    assert!(active_is(&played(&s, &answer), &[RIOLU]));
+    as_you_saw_it(&s, 0)
 }

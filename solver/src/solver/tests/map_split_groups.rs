@@ -22,7 +22,7 @@
 use super::can_attack::decklist;
 use super::in_play_piece::in_play;
 use super::inert::{LUNATONE, SOLROCK, SWITCH, contents};
-use super::map_active::{checked, map_at};
+use super::map_active::{checked, checked_with, map_at};
 use super::map_draws::ENRICHING_ENERGY;
 use super::*;
 use crate::cards::testing::as_you_saw_it;
@@ -111,8 +111,16 @@ fn a_search_followed_by_a_draw_splits_its_group_by_the_draws_classes() {
     // lines close below its own ceiling and it splits by the lookup's classes. Switch's is one
     // the `Prizes` group above counts with the others: how many Switch are left in the deck
     // changes the draw's chances, so that group splits by Switch's class first, bottom up.
+    // Where Fighting Gong finds no Energy, Lunar Cycle is refused for its own cost (no Basic
+    // Fighting Energy in the hand to discard), a need of the play the map doesn't read yet
+    // (#179): a case not judged yet (#198).
     let s = a_draw_after_the_search();
-    let answer = checked(&s, &riolu_active());
+    let answer = checked_with(&s, &riolu_active(), &["Lunatone's Lunar Cycle"]);
+    assert!(
+        answer.dump.contains("refused by the engine: ConditionNotMet"),
+        "{}",
+        answer.dump
+    );
     assert!(answer.floor > 0.0, "{}", answer.dump);
     assert!(
         answer.dump.contains(&format!("needs {FIGHTING} kept apart")),

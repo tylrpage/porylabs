@@ -16,6 +16,7 @@
 
 mod catalogue;
 mod chance;
+mod failures;
 mod graph;
 mod lines;
 #[cfg(test)]
@@ -288,9 +289,11 @@ fn answer(
     let positions = lines.positions.get();
     let ceiling_positions = lines.ceiling_positions.get();
     let listing_positions = lines.listing_positions;
-    // A hole of the decklist may be a way the map can't see: no piece is named then.
+    // A hole of the decklist, or a case not judged yet met on a line (a play refused for a
+    // need the map doesn't read, #198), may be a way the map can't see: no piece is named then.
     let no_way = (range.floor == 0.0
         && map.catalogue.unread.is_empty()
+        && lines.not_judged.is_empty()
         && map.way_left(map.root, &s, player, &mut Vec::new()) == graph::Left::No)
         .then(|| map.pieces[map.root].describe(q.cards));
     let mut not_judged = std::mem::take(&mut lines.not_judged);

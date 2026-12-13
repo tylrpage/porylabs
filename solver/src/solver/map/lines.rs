@@ -42,6 +42,7 @@ use crate::solver::Move;
 use super::super::key::{Key, Keys};
 use super::catalogue::{Action, Source};
 use super::chance;
+use super::failures::{Failure, Sort};
 use super::graph::{At, Candidate, Map, Piece, Unjudged};
 use crate::solver::facts::Spot;
 
@@ -1438,11 +1439,16 @@ impl<'m, 'c> Lines<'m, 'c> {
         };
         let children = match called {
             Err(reason) => {
-                self.tried.push(Tried {
-                    way,
-                    plays: vec![play],
-                    end: End::Dropped(format!("outcome refused: {reason:?}")),
-                });
+                let failure = Failure::Outcome(reason);
+                if self.refused(&s, way, vec![play.clone()], &failure) {
+                    unsettled = true;
+                } else {
+                    self.tried.push(Tried {
+                        way,
+                        plays: vec![play],
+                        end: End::Dropped(failure.describe()),
+                    });
+                }
                 Vec::new()
             }
             Ok(()) => {
@@ -1472,12 +1478,17 @@ impl<'m, 'c> Lines<'m, 'c> {
                         self.nodes[split].cap = self.nodes[n].cap;
                         vec![split]
                     }
-                    Err((play, why)) => {
-                        self.tried.push(Tried {
-                            way,
-                            plays: play.into_iter().collect(),
-                            end: End::Dropped(why),
-                        });
+                    Err((play, failure)) => {
+                        let plays: Vec<MapPlay> = play.into_iter().collect();
+                        if self.refused(&at, way, plays.clone(), &failure) {
+                            unsettled = true;
+                        } else {
+                            self.tried.push(Tried {
+                                way,
+                                plays,
+                                end: End::Dropped(failure.describe()),
+                            });
+                        }
                         Vec::new()
                     }
                 }
@@ -1857,10 +1868,12 @@ impl<'m, 'c> Lines<'m, 'c> {
                 alts.push(Alt { node, plays: b.plays });
                 (None, alts)
             }
-            Err((play, why)) => {
+            Err((play, failure)) => {
                 let mut plays = b.plays.clone();
                 plays.extend(play);
-                drop(self, &plays, why);
+                if !self.refused(&b.s, Some(way), plays[base..].to_vec(), &failure) {
+                    drop(self, &plays, failure.describe());
+                }
                 (None, alts)
             }
         }
@@ -2028,6 +2041,37 @@ impl<'m, 'c> Lines<'m, 'c> {
         });
     }
 
+    /// A play of way `way` (`None`: the draw for the turn) that can't be made, with every need
+    /// of the way holding, sorted by its reason (`Failure::sort`): for a need of the play the
+    /// map doesn't read, a case not judged yet, noted as `not_judged` does (#198); whether it
+    /// is one. Another card's effect, or a reason no play the map proposes can meet, drops the
+    /// line (the caller's).
+    fn refused(&mut self, s: &Session, way: Option<usize>, plays: Vec<MapPlay>, failure: &Failure) -> bool {
+        if failure.sort() != Sort::NeedOfPlay {
+            return false;
+        }
+        let case = Unjudged::Refused(failure.clone());
+        match way {
+            Some(way) => self.not_judged(s, way, plays, self.map.ways[way].serves, &case),
+            None => {
+                let text = format!(
+                    "the draw → p{root}: {}",
+                    case.describe(&self.map.pieces[self.map.root], s.card_data()),
+                    root = self.map.root
+                );
+                self.hits += 1;
+                self.met(Met::Case(text.clone()));
+                self.met(Met::Tried(self.tried.len()));
+                self.tried.push(Tried {
+                    way: None,
+                    plays,
+                    end: End::NotJudged(text),
+                });
+            }
+        }
+        true
+    }
+
     /// Notes what was met under the current coarse group, if any.
     fn met(&mut self, what: Met) {
         let under = self.ctx.as_ref().map(|c| (c.node, c.id));
@@ -2084,7 +2128,7 @@ impl<'m, 'c> Lines<'m, 'c> {
         way: usize,
         chosen: Option<(Candidate, Put)>,
         s: &Session<'c>,
-    ) -> Result<Driven<'c>, (Option<MapPlay>, String)> {
+    ) -> Result<Driven<'c>, (Option<MapPlay>, Failure)> {
         let w = &self.map.ways[way];
         let entry = &self.map.catalogue.entries[w.entry];
         let cards = s.card_data();
@@ -2106,13 +2150,13 @@ impl<'m, 'c> Lines<'m, 'c> {
                 .iter()
                 .copied()
                 .find(|&id| state.print_of(id) == Some(print.as_str()))
-                .ok_or_else(|| (None, "no such card in the hand".to_string())),
+                .ok_or((None, Failure::NotInHand)),
             None => me
                 .hand
                 .iter()
                 .copied()
                 .find(|&id| passes(p, id))
-                .ok_or_else(|| (None, "no such card in the hand".to_string())),
+                .ok_or((None, Failure::NotInHand)),
         };
         let target = match &chosen {
             Some((_, Put::Onto(b) | Put::Evolved(b))) => Some(*b),
@@ -2124,7 +2168,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             prints.push(print.clone());
         }
         let aim = Aim { target, prints };
-        let refused = |why: String| (None, why);
+        let refused = |why: Failure| (None, why);
         let command = match &entry.source {
             Source::Action(Action::Retreat) => {
                 // Into the Benched Pokémon the way takes from, or any when it serves another
@@ -2134,9 +2178,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                     .iter()
                     .find(|pk| !matches!(moved, Some(Piece::Pokemon { .. })) || top_passes(moved, pk))
                     .map(|pk| pk.stack[0])
-                    .ok_or_else(|| {
-                        refused(format!("no Benched Pokémon for p{}", w.moved.unwrap_or(w.serves)))
-                    })?;
+                    .ok_or_else(|| refused(Failure::NoBenchedPokemon))?;
                 Command::Retreat { to }
             }
             Source::Action(Action::Attach) => {
@@ -2146,7 +2188,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                     (None, Piece::Attached { to: At::Bench, .. }) => me.bench.first().map(|pk| pk.stack[0]),
                     (None, _) => me.active.as_ref().map(|pk| pk.stack[0]),
                 }
-                .ok_or_else(|| refused("no Pokémon to attach to".into()))?;
+                .ok_or_else(|| refused(Failure::NoPokemonToAttachTo))?;
                 Command::AttachEnergy { card, onto }
             }
             Source::Action(Action::Bench) => Command::PlayBasic {
@@ -2169,7 +2211,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                             .find(|pk| top_passes(onto_piece, pk))
                             .map(|pk| pk.stack[0])
                     })
-                    .ok_or_else(|| refused("no Pokémon to evolve".into()))?;
+                    .ok_or_else(|| refused(Failure::NoPokemonToEvolve))?;
                 Command::Evolve { card, onto }
             }
             Source::Action(Action::Tool | Action::Stadium) => {
@@ -2185,7 +2227,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                     .iter()
                     .copied()
                     .find(|&id| state.print_of(id) == Some(print.as_str()))
-                    .ok_or_else(|| refused("not in the hand".into()))?;
+                    .ok_or_else(|| refused(Failure::NotInHand))?;
                 Command::PlayCard { card }
             }
             Source::Ability {
@@ -2210,7 +2252,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                     .find(|id| !used.contains(id))
                     .or(of_print.first())
                     .copied()
-                    .ok_or_else(|| refused("not in play".into()))?;
+                    .ok_or_else(|| refused(Failure::NotInPlay))?;
                 Command::UseAbility { pokemon }
             }
             // Fired by the turn's attachment of the card from the hand, onto the Active.
@@ -2221,7 +2263,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                     .iter()
                     .any(|&id| state.print_of(id) == Some(print.as_str()))
                 {
-                    return Err(refused("not the Stadium in play".into()));
+                    return Err(refused(Failure::NotTheStadium));
                 }
                 Command::UseStadium
             }
@@ -2231,17 +2273,20 @@ impl<'m, 'c> Lines<'m, 'c> {
                     .iter()
                     .copied()
                     .find(|&id| state.print_of(id) == Some(print.as_str()))
-                    .ok_or_else(|| refused("not in the hand".into()))?;
+                    .ok_or_else(|| refused(Failure::NotInHand))?;
                 let onto = target
                     .or_else(|| me.active.as_ref().map(|pk| pk.stack[0]))
-                    .ok_or_else(|| refused("no Pokémon to attach to".into()))?;
+                    .ok_or_else(|| refused(Failure::NoPokemonToAttachTo))?;
+                // The engine makes the attachment whether or not the trigger fires: a trigger
+                // it would skip there is the play not made.
+                if !s.attach_trigger_fires(self.player, card, onto) {
+                    return Err(refused(Failure::TriggerSkipped));
+                }
                 Command::AttachEnergy { card, onto }
             }
             // Never reached: such a way is not judged yet (`Unjudged::Triggered`).
             Source::Ability { triggered: true, .. } => {
-                return Err(refused(
-                    "not judged yet: an Ability that fires on its own isn't proposed".into(),
-                ));
+                return Err(refused(Failure::FiresOnItsOwn));
             }
         };
         let play = MapPlay {
@@ -2253,7 +2298,7 @@ impl<'m, 'c> Lines<'m, 'c> {
         self.count(1);
         let mut at = s.clone();
         if let Err(reason) = at.submit(command) {
-            return Err((None, format!("refused by the engine: {reason:?}")));
+            return Err((None, Failure::Command(reason)));
         }
         self.drive(way, at, play, 0, aim)
     }
@@ -2276,7 +2321,7 @@ impl<'m, 'c> Lines<'m, 'c> {
         mut play: MapPlay,
         mut mode: usize,
         aim: Aim,
-    ) -> Result<Driven<'c>, (Option<MapPlay>, String)> {
+    ) -> Result<Driven<'c>, (Option<MapPlay>, Failure)> {
         let target = aim.target;
         let w = &self.map.ways[way];
         let entry = &self.map.catalogue.entries[w.entry];
@@ -2299,7 +2344,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                 Pause::Choice(choice) if choice.player == self.player => choice,
                 Pause::Chance(chance) => {
                     let Some(groups) = self.groups(&s, &chance) else {
-                        return Err((Some(play), "a chance step the map doesn't value".into()));
+                        return Err((Some(play), Failure::ChanceNotValued));
                     };
                     if let Some((group, class)) = self.later_needs(&groups) {
                         return Ok(Driven::Needs(group, class, play));
@@ -2313,12 +2358,12 @@ impl<'m, 'c> Lines<'m, 'c> {
                         play,
                     }));
                 }
-                other => return Err((Some(play), format!("the engine stopped at {other:?}"))),
+                other => return Err((Some(play), Failure::Stopped(format!("{other:?}")))),
             };
             // One allowed answer: nothing for the way to decide.
             if let Some(picks) = choice.only_answer() {
                 if let Err(reason) = s.answer(&picks) {
-                    return Err((Some(play), format!("answer refused by the engine: {reason:?}")));
+                    return Err((Some(play), Failure::Answer(reason)));
                 }
                 play.moves.push(Move::Choice { picks });
                 continue;
@@ -2332,7 +2377,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                         mode += 1;
                         (vec![Pick::Count(m)], vec![Pick::Count(m)])
                     }
-                    _ => return Err((Some(play), "its mode isn't offered".into())),
+                    _ => return Err((Some(play), Failure::ModeNotOffered)),
                 },
                 ChoiceKind::Benched | ChoiceKind::Promote | ChoiceKind::InPlay | ChoiceKind::Attached => {
                     let wanted = choice
@@ -2391,7 +2436,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                 self.unsettled.borrow_mut().push((way, choice.kind));
             }
             if let Err(reason) = s.answer(&picks) {
-                return Err((Some(play), format!("answer refused by the engine: {reason:?}")));
+                return Err((Some(play), Failure::Answer(reason)));
             }
             play.moves.push(Move::Choice { picks });
         }

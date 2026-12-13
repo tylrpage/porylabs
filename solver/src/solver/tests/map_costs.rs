@@ -246,6 +246,9 @@ fn an_effect_that_stops_the_retreat_with_no_switch_is_0_percent() {
     let s = clung(&[]);
     let answer = checked(&s, &riolu_active());
     assert_eq!(answer.floor, 0.0);
+    // Refused for another card's effect (a lockout from last turn's attack): the line is
+    // dropped, nothing is not judged yet (#198, `Failure::sort`).
+    assert!(answer.not_judged.is_empty(), "{}", answer.dump);
     assert!(
         answer.dump.contains("refused by the engine: RetreatLockedOut"),
         "{}",

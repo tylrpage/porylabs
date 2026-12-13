@@ -1510,6 +1510,14 @@ impl<'c> Session<'c> {
         lockout::lockouts(self, player)
     }
 
+    /// Whether the player attaching `card` from their hand onto the Pokémon with `onto` in its
+    /// stack fires the card's attach trigger: false for a card with none, onto a Pokémon its
+    /// text doesn't take, or when what both players can see shows it would do nothing (the
+    /// attachment is still made then, the trigger skipped: `docs/engine.md`, "Attach trigger").
+    pub fn attach_trigger_fires(&self, player: Player, card: Id, onto: Id) -> bool {
+        !effect::attach_steps(self, player, card, onto).is_empty()
+    }
+
     /// Runs a command, or rejects it with the reason (writing nothing).
     pub fn submit(&mut self, command: Command) -> Result<(), Reason> {
         profile!("engine: submit");

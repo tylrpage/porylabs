@@ -25,6 +25,7 @@ use crate::solver::CardGroup;
 use crate::solver::facts::Spot;
 
 use super::catalogue::{Catalogue, Moved, Source};
+use super::failures::Failure;
 
 /// Cards a piece counts: those in the goal's group (any card when the group is empty), each
 /// passing every filter a way narrowed it by.
@@ -510,6 +511,10 @@ pub(crate) enum Unjudged {
     /// don't settle (`Lines::settled`): the map plays its fixed answer, so the line is played,
     /// but another answer may do more.
     Unsettled(ChoiceKind),
+    /// With every need of the way holding, its play can't be made for a need of the play
+    /// itself that the map doesn't read yet (`Failure::sort`, #198): the line may pass through
+    /// a play the map doesn't propose.
+    Refused(Failure),
 }
 
 impl Unjudged {
@@ -528,6 +533,10 @@ impl Unjudged {
                     choice_name(*kind)
                 )
             }
+            Unjudged::Refused(failure) => format!(
+                "its play can't be made ({}), a need of the play the map doesn't read, for {what}",
+                failure.describe()
+            ),
         }
     }
 }

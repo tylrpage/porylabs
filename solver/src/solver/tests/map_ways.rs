@@ -225,8 +225,18 @@ fn pecharunt_ex_in_the_hand_is_benched_to_use_subjugating_chains() {
 #[test]
 fn subjugating_chains_is_no_way_for_a_pokemon_not_passing_its_filter() {
     let s = opening(&[MAKUHITA, PECHARUNT_EX, RIOLU], 2);
-    let answer = checked(&s, &riolu_active());
+    // Subjugating Chains as the way to Makuhita on the Bench (from the Active Spot) is refused
+    // for its own text, with no Benched Darkness Pokémon to switch in: a need of the play the
+    // map doesn't read yet (#179), so a case not judged yet (#198), and the answer names no
+    // piece as having no way.
+    let answer = checked_with(&s, &riolu_active(), &["Pecharunt ex's Subjugating Chains"]);
     assert_eq!(answer.floor, 0.0);
+    assert!(
+        answer.dump.contains("refused by the engine: WouldHaveNoEffect"),
+        "{}",
+        answer.dump
+    );
+    assert_eq!(answer.no_way, None);
     // Riolu passing its filter on the Bench has no way. (The goal still has an unmet way on
     // the map: Makuhita evolved on the Bench, once moved there, is judged by the engine only
     // then, so no piece is named.)
@@ -293,9 +303,17 @@ fn a_pokemon_put_on_the_bench_this_turn_cant_evolve_to_be_moved_up() {
     next_turn(&mut s, HARIYAMA);
     let card = crate::cards::testing::in_hand(&s, MAKUHITA)[0];
     s.submit(Command::PlayBasic { card }).unwrap();
-    let answer = checked(&s, &hariyama_active());
+    // Evolving it has every need of its way holding (Hariyama in the hand, Makuhita on the
+    // Bench), but by the rulebook the Pokémon evolved has been in play since the turn began: a
+    // need of the play the map doesn't read yet (#179), so a case not judged yet (#198).
+    let answer = checked_with(&s, &hariyama_active(), &["evolve → "]);
     assert_eq!(answer.floor, 0.0);
-    assert!(answer.dump.contains("refused by the engine"), "{}", answer.dump);
+    assert!(
+        answer.dump.contains("refused by the engine: PutIntoPlayThisTurn"),
+        "{}",
+        answer.dump
+    );
+    assert_eq!(answer.no_way, None);
 }
 
 /// The same card by every route (ticket M6c 17, ADR 0009): going second at your first turn,

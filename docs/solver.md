@@ -3115,8 +3115,10 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      (one moves away what the other needs: Ultra Ball's discard taking the Switch, a draw
      that shuffles the hand back) are each valued when neither is certain, and the better
      kept. None is 0%, naming the goal piece when no way to it is left (never when a way to
-     it is only not judged yet). An attach trigger is played by the turn's attachment of its
-     card, onto the Active; triggered Abilities (on benching, on evolving) are in the
+     it is only not judged yet, or a case not judged yet was met on a line). An attach
+     trigger is played by the turn's attachment of its card, onto the Active, once the engine
+     says the trigger fires there (`Session::attach_trigger_fires`: the engine makes the
+     attachment either way); triggered Abilities (on benching, on evolving) are in the
      catalogue but not proposed yet: such a way is not judged yet.
    - *No silent dead ends* (M6c 16; ADR 0009, "How a session checks itself"). Every case in
      the map's code that would make a way dead, skip a piece or give nothing is either a
@@ -3132,13 +3134,15 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      on its bottom, a Stage 2 skipping the Stage 1, a devolve, a
      discard from anywhere but the hand, an attachment other than the discard pile to the
      Bench, a search from or to a place the map has no piece for, a Retreat Cost changed for
-     the turn, an effect not classified); and a **choice the way doesn't settle** (M6c 22,
-     below). The facts: a limit of the turn spent (the retreat,
+     the turn, an effect not classified); a **choice the way doesn't settle** (M6c 22,
+     below); and a **play that can't be made for a need of its own** (M6c 37, below). The
+     facts: a limit of the turn spent (the retreat,
      the attachment, the Stadium play, the Supporter, an Ability's name); a way that needs a piece above it on its path; a
      move that doesn't reach the piece; a card whose data says it evolves from nothing; an
      effect that moves only the opponent's cards or no card; a card the engine doesn't run
      (its support status says so to the player, ADR 0006; not the map's to flag); a play the
-     engine refuses (ADR 0007). A way not judged at a read counts toward that read's
+     engine refuses for another card's effect or for a fact of the turn no play undoes (ADR
+     0007). A way not judged at a read counts toward that read's
      ceiling, as an open group does, but valuing never changes it: the width compares the
      floor with the ceiling the open groups alone give, and with nothing open that could
      move the floor the range stops (`Stop::NotJudged`, when the ceiling is still above the
@@ -3150,7 +3154,29 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      every hole, read from the list; reads below the root are inside the root's ceiling, so
      only the root counts it. The floor, the lines found and the ranking are untouched, and
      valuing can't narrow it, so it spends no positions. With a hole no piece is named as
-     having no way (`MapAnswer::no_way`): the hole may be one. The board tests (`map_active::checked`) and the
+     having no way (`MapAnswer::no_way`): the hole may be one.
+     **A play that can't be made** (M6c 37, #198). A way's play is proposed once every need
+     of the way holds, so a play that then fails (refused by the engine, or given up by the
+     map before the engine is asked: no Pokémon to attach to, an attach trigger that wouldn't
+     fire) meets a need the way doesn't hold. Every reason is sorted once, with no catch-all
+     (`map/failures.rs`, `Failure::sort`; a new `Reason` doesn't compile until sorted, and a
+     test lists each with its sort): a **need of the play**, by its own text or the rulebook,
+     that the map doesn't read yet (its condition or cost, what it would do, room on the
+     Bench, a Benched Pokémon to switch in, a Pokémon in play since the turn began; and every
+     give-up of the map's own) makes the way a case not judged yet, named with the play and
+     the reason ("Lunatone's Lunar Cycle → p35: its play can't be made (refused by the
+     engine: ConditionNotMet)…"): nothing in the floor, the goal's ceiling at its read in the
+     ceiling, and no piece named as having no way. **Another card's effect or a lockout** (a
+     Special Condition, an effect that removes Abilities, a lockout from last turn's attack)
+     drops the line (ADR 0007); so does **one no play can meet** (a limit of the turn spent,
+     the first turn, an attack made). It reads no new need: reading them is #179. Boards
+     (`map_refused.rs`, `map_draws.rs`): Lunar Cycle refused for its own cost and for its own
+     condition (0% to 100%, the reference's 11.31% inside), Buddy-Buddy Poffin with a full
+     Bench (it would do nothing), Telepathic Psychic Energy onto a Pokémon its trigger
+     doesn't take. Earlier boards that now meet it, floors unchanged: evolving a Pokémon put
+     into play this turn and Subjugating Chains with no Benched Darkness Pokémon
+     (`map_ways.rs`), Lunar Cycle with no Energy where Fighting Gong found none
+     (`map_split_groups.rs`). The board tests (`map_active::checked`) and the
      real-node sample refuse "not judged yet" in a dump as they refuse a chance step the
      map doesn't value; a board that meets a case on purpose names it
      (`map_active::checked_with`), its floor checked as before and its ceiling at the
