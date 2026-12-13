@@ -3498,7 +3498,14 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
       whatever made the groups: a chance step now, a search's choice grouped the same way
       later (#182). The lister runs its passes until a next group is found or none is left,
       so after the last group no rest is made (not one of what rounding leaves of 1 minus the
-      chances listed, which left the ceiling a rounding step above the floor). It ranks by its likeliest group not listed yet times its
+      chances listed, which left the ceiling a rounding step above the floor). *Found (#189):* on
+      every board of the map's tests run to the end, floor, ceiling, stop and line are
+      unchanged; 23 answers spend fewer positions and none more (the two Switch ways over
+      Lillie's Determination: 30 to 22 and 361 to 348; the Enriching Energy board: 41 to 39
+      and 37 to 31; Riolu only in the deck: 49 to 47; Pecharunt ex two ways: closed at 18
+      positions, 15 without the groups' own ceilings, from 22 and 17). There the prized
+      group, whose own ceiling is 0, is no longer listed at all: the group in the deck
+      reaches the read's ceiling first. It ranks by its likeliest group not listed yet times its
       ceiling (the most one listing can bring); counted by all of their chance, the rest
       would always come before any group listed from them. The groups are the lookup's
       classes as before; a group's chance is the product over classes of a polynomial in the
