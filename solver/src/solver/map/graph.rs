@@ -15,8 +15,9 @@ use crate::engine::{
 };
 use crate::game::action::Zone;
 use crate::game::queries::{
-    abilities_used_this_turn, bench_limit, energy_attached_this_turn, retreated_this_turn,
-    stadium_played_this_turn, stadium_used_this_turn, unseen,
+    abilities_used_this_turn, ability_named_used_this_turn, bench_limit, energy_attached_this_turn,
+    retreated_this_turn, stadium_played_this_turn, stadium_used_this_turn, supporter_played_this_turn,
+    unseen,
 };
 use crate::game::record::Contents;
 use crate::game::{Id, Player, Print};
@@ -163,6 +164,13 @@ pub(crate) enum Piece {
     BenchSpotFree,
     /// The turn's Stadium play not used yet: once false, false for the rest of the turn.
     StadiumNotPlayed,
+    /// The turn's Supporter not played yet (the query the engine's one-Supporter check uses):
+    /// once false, false for the rest of the turn.
+    SupporterNotPlayed,
+    /// No Ability with this in its name used by the player this turn (`only_one_per_turn_named`,
+    /// read with the engine's `ability_named_used_this_turn`): once false, false for the rest
+    /// of the turn, whatever Pokémon is put into play after (owner, 2026-12-02).
+    NamedAbilityNotUsed(&'static str),
     /// A card of the group is the Stadium in play (either player's).
     InStadium(Group),
     /// The player hasn't used the Stadium in play this turn ("Once during each player's
@@ -197,6 +205,8 @@ impl Piece {
             | Piece::StadiumNotUsed
             | Piece::RetreatCostPaid
             | Piece::StadiumNotPlayed
+            | Piece::SupporterNotPlayed
+            | Piece::NamedAbilityNotUsed(_)
             | Piece::RetreatNotUsed
             | Piece::AttachmentNotUsed
             | Piece::BenchSpotFree => None,
@@ -216,6 +226,8 @@ impl Piece {
             Piece::StadiumNotUsed
             | Piece::RetreatCostPaid
             | Piece::StadiumNotPlayed
+            | Piece::SupporterNotPlayed
+            | Piece::NamedAbilityNotUsed(_)
             | Piece::RetreatNotUsed
             | Piece::AttachmentNotUsed
             | Piece::BenchSpotFree => None,
@@ -375,6 +387,8 @@ impl Piece {
             Piece::AttachmentNotUsed => !energy_attached_this_turn(state, player),
             Piece::BenchSpotFree => me.bench.len() < bench_limit(state, player),
             Piece::StadiumNotPlayed => !stadium_played_this_turn(state, cards, player),
+            Piece::SupporterNotPlayed => !supporter_played_this_turn(state, cards, player),
+            Piece::NamedAbilityNotUsed(part) => !ability_named_used_this_turn(state, cards, player, part),
             Piece::InStadium(group) => state.stadium.iter().any(|&id| passes(group, id)),
             Piece::StadiumNotUsed => state
                 .stadium
@@ -417,7 +431,9 @@ impl Piece {
             | Piece::RetreatCostPaid
             | Piece::RetreatNotUsed
             | Piece::AttachmentNotUsed
-            | Piece::StadiumNotPlayed => None,
+            | Piece::StadiumNotPlayed
+            | Piece::SupporterNotPlayed
+            | Piece::NamedAbilityNotUsed(_) => None,
         }
     }
 
@@ -425,7 +441,11 @@ impl Piece {
     pub(crate) fn never_again_this_turn(&self) -> bool {
         matches!(
             self,
-            Piece::RetreatNotUsed | Piece::AttachmentNotUsed | Piece::StadiumNotPlayed
+            Piece::RetreatNotUsed
+                | Piece::AttachmentNotUsed
+                | Piece::StadiumNotPlayed
+                | Piece::SupporterNotPlayed
+                | Piece::NamedAbilityNotUsed(_)
         )
     }
 
@@ -465,6 +485,10 @@ impl Piece {
             ),
             Piece::BenchSpotFree => "a Bench spot free".into(),
             Piece::StadiumNotPlayed => "the Stadium play not used this turn".into(),
+            Piece::SupporterNotPlayed => "the Supporter not played this turn".into(),
+            Piece::NamedAbilityNotUsed(part) => {
+                format!("no Ability with \"{part}\" in its name used this turn")
+            }
             Piece::InStadium(g) => format!("{} the Stadium in play", g.describe(cards, "a Stadium")),
             Piece::StadiumNotUsed => "the Stadium in play not used this turn".into(),
             Piece::RetreatCostPaid => "the Retreat Cost paid".into(),
@@ -859,6 +883,8 @@ impl Map {
             | Piece::AttachmentNotUsed
             | Piece::BenchSpotFree
             | Piece::StadiumNotPlayed
+            | Piece::SupporterNotPlayed
+            | Piece::NamedAbilityNotUsed(_)
             | Piece::StadiumNotUsed
             | Piece::RetreatCostPaid => Vec::new(),
         };
@@ -1054,7 +1080,7 @@ impl Map {
     }
 
     /// Whether the way is dead for the turn at the position (ADR 0010): a need that is a limit
-    /// of the turn, spent (the retreat or the turn's attachment used), so no play this turn
+    /// of the turn, spent (`Piece::never_again_this_turn`, not holding), so no play this turn
     /// makes it again.
     pub(crate) fn dead_for_the_turn(&self, way: usize, s: &Session, player: Player) -> bool {
         self.ways[way]

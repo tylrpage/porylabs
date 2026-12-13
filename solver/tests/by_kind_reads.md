@@ -19,7 +19,7 @@ items, `` - `read` (count): reason ``. The test checks every summary's counts ag
 reads under it, so they can't drift.
 
 <details>
-<summary><b>A limit of the game</b> (122 places, 161 reads)</summary>
+<summary><b>A limit of the game</b> (123 places, 162 reads)</summary>
 
 Reads that are a limit or a fact of the game (the turn's Supporter, attachment and Stadium play, Bench spots, Tool slots, a card's printed stage), the goal's own words, the card file's shape, or proposals the engine decides.
 
@@ -114,6 +114,18 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 <summary><code>supporters_dead</code> (1 read)</summary>
 
 - `is_supporter` (1): One Supporter a turn: the turn's Supporter is played or being played.
+
+</details>
+
+</details>
+
+<details>
+<summary><code>map/catalogue.rs</code> (1 place, 1 read)</summary>
+
+<details>
+<summary><code>of</code> (1 read)</summary>
+
+- `is_supporter` (1): One Supporter a turn: a Supporter's script needs the turn's Supporter not played, the limit the engine checks by the same kind (owner, #170).
 
 </details>
 

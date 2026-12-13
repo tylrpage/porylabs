@@ -712,14 +712,22 @@ impl<'m, 'c> Lines<'m, 'c> {
             let holds = self.add(Vec::new(), 1.0, Kind::Holds);
             return self.over(Kind::Best(vec![holds]), 1.0);
         }
-        // Each way to the goal is open until the ranking reaches it (#186).
-        let ways = self.map.ways_to[self.map.root].len();
-        if ways == 0 {
+        // Each way to the goal is open until the ranking reaches it (#186), but one dead for
+        // the turn here (a need that is a limit of the turn, spent: no play this turn makes it
+        // again) is never opened: following it could only drop it.
+        let ways: Vec<usize> = (0..self.map.ways_to[self.map.root].len())
+            .filter(|&index| {
+                let way = self.map.ways_to[self.map.root][index];
+                !self.map.dead_for_the_turn(way, s, self.player)
+            })
+            .collect();
+        if ways.is_empty() {
             return self.over(Kind::Best(Vec::new()), 0.0);
         }
         let cap = timed(|c| format!("a ceiling ({c})"), || (self.ceiling)(s, false));
         let at = Rc::new(s.clone());
-        let children = (0..ways)
+        let children = ways
+            .into_iter()
             .map(|index| {
                 let open = OpenWay {
                     at: Rc::clone(&at),

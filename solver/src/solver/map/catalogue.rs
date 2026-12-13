@@ -144,7 +144,12 @@ impl Catalogue {
                 print,
             };
             if let Some(script) = def.effect.script() {
-                let needs = vec![Piece::InHand(Group::print(print))];
+                let mut needs = vec![Piece::InHand(Group::print(print))];
+                // One Supporter a turn (rulebook): a limit of the game, read by the card's kind
+                // as the engine's own check does.
+                if card.is_supporter() {
+                    needs.push(Piece::SupporterNotPlayed);
+                }
                 read(script, &Source::Trainer(print.clone()), &needs, &mut out);
             }
             if let CardEffect::Pokemon(pokemon) = &def.effect
@@ -156,7 +161,7 @@ impl Catalogue {
                 };
                 // A once-a-turn Ability is limited per Pokémon (`once_per_turn`): one of the
                 // print that hasn't used it.
-                let needs = vec![if ability.once_per_turn {
+                let mut needs = vec![if ability.once_per_turn {
                     Piece::AbilityUnused {
                         cards: Group::print(print),
                         at: At::InPlay,
@@ -167,6 +172,11 @@ impl Catalogue {
                         at: At::InPlay,
                     }
                 }];
+                // "You can't use more than 1 … Ability each turn": a limit on the player, by
+                // the Ability's name (the DSL word `only_one_per_turn_named`).
+                if let Some(part) = ability.one_per_turn_named {
+                    needs.push(Piece::NamedAbilityNotUsed(part));
+                }
                 read(&ability.script, &source, &needs, &mut out);
             }
             if let Some(script) = &def.stadium_use {

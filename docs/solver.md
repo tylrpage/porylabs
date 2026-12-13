@@ -2892,7 +2892,8 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
    **Built so far (M6c 03, the tracer; M6c 04, a way's unmet piece has ways of its own; M6c
    05, costs and refusals come from the engine; M6c 06, searches and recoveries as ways; M6c
    07, draws on the map; M6c 08, the answer is a range; M6c 15, a switch is a way to the
-   Retreat Cost paid; M6c 14, ways to an engine-judged piece are proposed by DSL word):**
+   Retreat Cost paid; M6c 14, ways to an engine-judged piece are proposed by DSL word; M6c
+   13, the turn's Supporter and by-name Ability limits are pieces):**
    `solver/src/solver/map/`, entry point `map::map_answer(&Question)` (the site's solver's
    inputs: record, node, goal, settings; run to the end) and `map_answer_with(&Question,
    Limits)` (stopping at a width or a position budget), for "X is Active" this turn, beside
@@ -2909,7 +2910,12 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      a Benched Pokémon; the Retreat Cost paid (the engine works the cost out from the whole
      position, `Session::retreat_cost_paid`: a piece **judged by the engine**); and the
      limits of the turn: the retreat not used, the Energy attachment not used, the Stadium
-     play not used (`stadium_played_this_turn`; the three never again this turn once false),
+     play not used (`stadium_played_this_turn`), the Supporter not played
+     (`supporter_played_this_turn`, the query of the engine's one-Supporter check; M6c 13),
+     no Ability with a name part used this turn (`ability_named_used_this_turn`, the query of
+     the engine's check of `only_one_per_turn_named`, over `ability_uses_this_turn`; M6c 13)
+     (the five never again this turn once false: benching another Lunatone doesn't bring
+     Lunar Cycle back, owner 2026-12-02),
      a card of a group the Stadium in play (either player's), the Stadium in play not used
      this turn by the player (`stadium_used_this_turn`; or none in play; a Stadium played
      after it is another card, so it can hold again), a Bench spot free (`bench_limit`). Whether each holds is read from the
@@ -2949,7 +2955,10 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      the Pokémon it evolves from; its filter "an Evolution Pokémon"), a Pokémon Tool from the hand → attached to the Active or
      to a Benched Pokémon (how many Tools a Pokémon takes is the engine's), a Stadium from the
      hand → the Stadium in play (needs the Stadium play not used). A Trainer's entry needs
-     the card in the hand, an Ability's the Pokémon in play. The effects a `When` or a coin
+     the card in the hand, and a Supporter's also the Supporter not played (the card's kind,
+     `is_supporter`, read as the engine's check reads it: a limit of the game, owner #170,
+     `by_kind_reads.md` group 1); an Ability's needs the Pokémon in play, and one with
+     `only_one_per_turn_named("…")` also no Ability with that name part used this turn. The effects a `When` or a coin
      flip runs are entries too: the condition and the chance are the engine's, when the play
      is proposed.
    - *The map* (`graph.rs`): a way serves a piece when one of its moves ends at the piece's
@@ -3062,7 +3071,10 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      way skipped on one path is still followed on another, and each way is one node. The
      lookup gives each print the pieces it meets and the ways it is. Alive, unmet and dead
      are worked out from the position; "dead for the turn" when the failed piece is a limit of
-     the turn spent (the retreat, the attachment or the Stadium play used).
+     the turn spent (the retreat, the attachment, the Stadium play, the Supporter or an
+     Ability's name used). A read never opens a way to the goal that is dead for the turn
+     there (its own need a limit spent): following it could only drop it (M6c 13; so after
+     Dawn, Kieran's switch is no way, and the two Supporters are never one line).
    - *The lines* (`lines.rs`): each need made first (by its best line, at each end of the
      line before it), then the way's command proposed to the engine; a mode is answered by
      the entry's, a Benched Pokémon by the need's cards, an attached card by the need's cards
@@ -3120,7 +3132,7 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      Bench, a search from or to a place the map has no piece for, a Retreat Cost changed for
      the turn, an effect not classified); and a **choice the way doesn't settle** (M6c 22,
      below). The facts: a limit of the turn spent (the retreat,
-     the attachment, the Stadium play); a way that needs a piece above it on its path; a
+     the attachment, the Stadium play, the Supporter, an Ability's name); a way that needs a piece above it on its path; a
      move that doesn't reach the piece; a card whose data says it evolves from nothing; an
      effect that moves only the opponent's cards or no card; a card the engine doesn't run
      (its support status says so to the player, ADR 0006; not the map's to flag); a play the
@@ -3233,6 +3245,13 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      the Surfing Beach way dead "no nearer" (0%); Switch in the hand: Switch to Riolu is the
      line, Switch as a way to the Retreat Cost paid is in the dump. The site's solver gives
      0% on the Surfing Beach boards, the map and the reference 100%.
+     `map_turn_limits.rs` (M6c 13): with a Supporter already played (Kieran's damage mode),
+     the other Kieran's switch is dead for the turn, named in the dump, and Switch is the line
+     (twin: no Switch, 0%); Dawn (to Riolu in the hand, then benched) and Kieran (to Riolu
+     Active) conflict over the turn's Supporter: with Switch, Dawn, bench, Switch (46/52,
+     Riolu possibly prized), never Kieran after Dawn; without, 0%, no line the engine
+     refuses; two Lunatone with one Lunar Cycle used, and two Pecharunt ex with one
+     Subjugating Chains used: the other's way dead for the turn by the name part, 0%.
      `map_searches.rs`: Pecharunt ex searched for by Ultra Ball, benched and Subjugating
      Chains used, after a first look at the deck (100%); the same before the first look, the
      one copy possibly prized (1 − 6/52, closed form); Poké Pad, whose filter passes no
@@ -3403,7 +3422,7 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      its own text (its Retreat Cost, its Abilities); a card counted together stays in the
      hand, the deck or the discard pile, where its text does nothing;
    - a way dead for the turn needs a limit of the turn already spent (the retreat, the
-     attachment, the Stadium play), which no later play makes hold again, so it is never
+     attachment, the Stadium play, the Supporter, an Ability's name), which no later play makes hold again, so it is never
      played after the chance step, and the pieces only it needs are never wanted: leaving
      them out of the key changes no line.
    So each outcome's line, played with the counted set's first print, has the same odds as

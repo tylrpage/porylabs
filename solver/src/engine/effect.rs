@@ -12,7 +12,7 @@ use crate::cards::{self, Ability, CardEffect, PokemonEffect, Script};
 use crate::game::action::{ActionKind, ChangeKind, Coin, ConditionKind, DeckPos, NewCard, Seen, Zone};
 use crate::game::fold::with_known_cards;
 use crate::game::queries::{
-    abilities_used_this_turn, ability_uses_this_turn, bench_limit, has_seen_deck, prizes_remaining,
+    abilities_used_this_turn, ability_named_used_this_turn, bench_limit, has_seen_deck, prizes_remaining,
     stadium_played_this_turn, stadium_used_this_turn, supporter_played_this_turn, tool_limit, unseen,
 };
 use crate::game::record::Contents;
@@ -693,21 +693,11 @@ pub(super) fn check_use(s: &Session, player: Player, pokemon: Id, ability: &Abil
         return Err(Reason::AbilityAlreadyUsed);
     }
     if let Some(part) = ability.one_per_turn_named
-        && used_ability_named(s, player, part)
+        && ability_named_used_this_turn(&s.state, s.cards, player, part)
     {
         return Err(Reason::NamedAbilityUsed);
     }
     check_script(s, player, bottom, &ability.script)
-}
-
-/// Whether the player used an Ability with `part` in its name this turn (the card that used
-/// it, even if it evolved or left play since).
-fn used_ability_named(s: &Session, player: Player, part: &str) -> bool {
-    ability_uses_this_turn(&s.state)
-        .into_iter()
-        .filter(|&(who, _)| who == player)
-        .filter_map(|(_, user)| s.card(user))
-        .any(|c| c.abilities.iter().any(|a| a.name.contains(part)))
 }
 
 /// A script's costs and conditions, and whether it would do anything. `source` is the

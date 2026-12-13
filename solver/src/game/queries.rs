@@ -123,6 +123,17 @@ pub fn stadium_used_this_turn(state: &State, player: Player, card: Id) -> bool {
         .any(|step| matches!(step.action.kind, ActionKind::UseStadium { player: p, card: c } if p == player && c == card))
 }
 
+/// Whether the player used an Ability with `part` in its name this turn (by the card that used
+/// it, even if it evolved or left play since): the limit "You can't use more than 1 Lunar Cycle
+/// Ability each turn" (`only_one_per_turn_named`), read from `ability_uses_this_turn`.
+pub fn ability_named_used_this_turn(state: &State, cards: &Cards, player: Player, part: &str) -> bool {
+    ability_uses_this_turn(state)
+        .into_iter()
+        .filter(|&(who, _)| who == player)
+        .filter_map(|(_, user)| state.print_of(user).and_then(|print| cards.of_print(print)))
+        .any(|c| c.abilities.iter().any(|a| a.name.contains(part)))
+}
+
 /// Whether the player has attached an Energy from their hand this turn (the once-per-turn
 /// attachment, an `attachEnergy` action). Energy attached by effects doesn't count.
 pub fn energy_attached_this_turn(state: &State, player: Player) -> bool {
