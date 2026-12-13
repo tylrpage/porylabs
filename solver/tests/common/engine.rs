@@ -13,7 +13,7 @@ pub fn drive_until(s: &mut Session, stop: impl Fn(&Session) -> bool) {
     while !stop(s) {
         match s.pause().clone() {
             Pause::Choice(c) => {
-                let picks = match c.kind {
+                let picks = c.only_answer().unwrap_or_else(|| match c.kind {
                     ChoiceKind::CallCoin => vec![Pick::Coin(Coin::Heads)],
                     ChoiceKind::GoFirst => vec![Pick::Player(c.player)],
                     ChoiceKind::MulliganDraws => vec![c.options.last().unwrap().clone()],
@@ -29,7 +29,7 @@ pub fn drive_until(s: &mut Session, stop: impl Fn(&Session) -> bool) {
                     | ChoiceKind::Attached
                     | ChoiceKind::Mode => c.options[..c.min as usize].to_vec(),
                     ChoiceKind::Search | ChoiceKind::May => c.options[..c.max as usize].to_vec(),
-                };
+                });
                 s.answer(&picks).unwrap();
             }
             Pause::Chance(_) => s.roll().unwrap(),

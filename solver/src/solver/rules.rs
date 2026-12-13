@@ -813,6 +813,12 @@ impl Rules<'_, '_> {
                     Step::Command(command)
                 }
                 Pause::Choice(choice) if choice.player == player => {
+                    if let Some(picks) = choice.only_answer() {
+                        let step = Step::Choice(picks);
+                        let nodes = play_step(&mut s, &step, &playing).map_err(|e| self.raised(e))?;
+                        steps.push((step, nodes));
+                        continue;
+                    }
                     // What an accelerator attaches, and onto which wanted Pokémon: each an option.
                     if let Some(options) = self.accelerator_options(&s, &choice, &playing) {
                         self.note(LineRule::BoardPlay);

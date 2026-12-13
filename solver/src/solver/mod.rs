@@ -1547,7 +1547,9 @@ impl<'a> Search<'a> {
     ) -> Result<(f64, Option<Picked<'s>>), SolveError> {
         let mut best = 0.0;
         let mut chosen = None;
-        let picks = if self.speed_ups.copies_collapse {
+        let picks = if let Some(one) = choice.only_answer() {
+            vec![one]
+        } else if self.speed_ups.copies_collapse {
             let state = s.state();
             let table = self.keys.table(s);
             let classes: Vec<Key> = choice
@@ -1797,6 +1799,9 @@ fn independent(s: &Session, a: &Command, b: &Command) -> bool {
 /// The answers to the opponent's choice, each with its chance: the player doesn't choose for
 /// them (no clairvoyance either way), so every answer is equally likely (owner, 2026-12-01).
 fn their_answers(choice: &Choice) -> Result<Vec<(Vec<Pick>, f64)>, SolveError> {
+    if let Some(one) = choice.only_answer() {
+        return Ok(vec![(one, 1.0)]);
+    }
     let answers = answer_sets(choice);
     if answers.is_empty() {
         return Err(SolveError::OpponentsChoice);

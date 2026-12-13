@@ -322,8 +322,12 @@ impl Choice {
             .collect()
     }
 
-    /// The one answer the choice allows, if it allows only one (one option left is no option).
-    pub(super) fn only_answer(&self) -> Option<Vec<Pick>> {
+    /// The one answer the choice allows, if it allows only one (`docs/engine.md`, "Choices
+    /// with one allowed answer"): every driver answers such a choice with it. Read from the
+    /// choice as offered, its duplicates already merged: its one `only` set; all its options
+    /// when `min` is their number; or `min` of them when every option is the same pick (a
+    /// merged option listed once per copy). It tells cards apart only as the choice lists them.
+    pub fn only_answer(&self) -> Option<Vec<Pick>> {
         if !self.only.is_empty() {
             return (self.only.len() == 1).then(|| self.only[0].clone());
         }

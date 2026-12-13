@@ -1347,12 +1347,13 @@ impl Rules<'_, '_> {
         loop {
             match at.pause().clone() {
                 Pause::Choice(choice) if choice.player == self.search.player => {
-                    let picks = self.board_answer(&at, &choice, &playing).unwrap_or_else(|| {
-                        match choice.only.first() {
+                    let picks = choice
+                        .only_answer()
+                        .or_else(|| self.board_answer(&at, &choice, &playing))
+                        .unwrap_or_else(|| match choice.only.first() {
                             Some(only) => only.clone(),
                             None => choice.options.iter().take(choice.min as usize).cloned().collect(),
-                        }
-                    });
+                        });
                     at.answer(&picks).ok()?;
                 }
                 Pause::Commands(p) if p == self.search.player => return Some(at),
@@ -1924,9 +1925,13 @@ impl Rules<'_, '_> {
         loop {
             match at.pause().clone() {
                 Pause::Choice(choice) if choice.player == self.search.player => {
-                    let picks = playing
-                        .as_ref()
-                        .and_then(|card| self.off_choice(&at, &choice, card))
+                    let picks = choice
+                        .only_answer()
+                        .or_else(|| {
+                            playing
+                                .as_ref()
+                                .and_then(|card| self.off_choice(&at, &choice, card))
+                        })
                         .unwrap_or_else(|| match choice.only.first() {
                             Some(only) => only.clone(),
                             None => choice.options.iter().take(choice.min as usize).cloned().collect(),

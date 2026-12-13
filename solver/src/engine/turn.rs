@@ -197,6 +197,19 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
         }
         Step::Retreat { player, to } => match retreat_ways(s, player) {
             RetreatWays::Choice(choice) => s.wait(step, Pause::Choice(choice)),
+            RetreatWays::One(energy) if !s.takes_one_answer() && !energy.is_empty() => {
+                let n = energy.len() as u32;
+                let choice = Choice {
+                    player,
+                    kind: ChoiceKind::RetreatCost,
+                    options: energy.into_iter().map(Pick::Card).collect(),
+                    min: n,
+                    max: n,
+                    only: Vec::new(),
+                    alike: Vec::new(),
+                };
+                s.wait(step, Pause::Choice(choice))
+            }
             RetreatWays::One(energy) => {
                 s.queue.push_front(Step::PayRetreat { player, to, energy });
                 Ok(None)
@@ -332,7 +345,9 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     .map(|pk| pk.stack[0])
                     .collect()
             });
-            if let [only] = bench[..] {
+            if s.takes_one_answer()
+                && let [only] = bench[..]
+            {
                 promote(s, player, only)?;
                 return Ok(None);
             }

@@ -2167,6 +2167,14 @@ impl<'m, 'c> Lines<'m, 'c> {
                 }
                 other => return Err((Some(play), format!("the engine stopped at {other:?}"))),
             };
+            // One allowed answer: nothing for the way to decide.
+            if let Some(picks) = choice.only_answer() {
+                if let Err(reason) = s.answer(&picks) {
+                    return Err((Some(play), format!("answer refused by the engine: {reason:?}")));
+                }
+                play.moves.push(Move::Choice { picks });
+                continue;
+            }
             let passes = |p: Option<&Piece>, pick: &Pick| self.passes(&s, p, pick);
             // The answer, and of its picks those the way's own pieces ask for (none: the
             // answer is the map's fixed one).

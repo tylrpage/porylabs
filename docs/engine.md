@@ -69,13 +69,37 @@ option per copy, by print).
 The merged choice offers the first of each set of duplicates in today's order, **listed once
 per copy up to the choice's `max`**, so a choice that picks several can still take identical
 copies; `Choice::alike` holds each merged option's card with the cards it stands for. `min`,
-`max` and `only` (its sets mapped to the options, the same set once) work on what is left, and
-one answer left is no answer: when merging leaves a single allowed answer, the engine takes it
-without pausing. An answer may name the merged option as often as it is listed, or name any of
+`max` and `only` (its sets mapped to the options, the same set once) work on what is left; when
+merging leaves a single allowed answer, the engine takes it without pausing for now ("Choices
+with one allowed answer" below). An answer may name the merged option as often as it is listed, or name any of
 its cards (`Choice::option_for`); the step gets the cards named, and each further pick of a
 merged option takes the next of its cards not yet taken. Example: two Basic Fighting Energy
 attached to Riolu in the same action are one option for Energy Switch; one on Riolu and one on
 Makuhita stay two; one attached a turn later stays apart too.
+
+### Choices with one allowed answer
+
+Whether a choice has **one allowed answer** is read from the choice as the engine offers it,
+its duplicate options already merged, by one helper, `Choice::only_answer` (M6c 36). As the
+code decides it, the choice's one answer is: its one `only` set when `only` has a single set;
+else all its options when `min` is their number (and `max` allows it); else `min` of its
+options when every option is the same pick (a merged option listed once per copy, or a
+Benched Pokémon listed once per damage counter) and `min` is `max`. Any other choice has no
+answer from the helper. The helper tells options apart only as the choice lists them (picks
+equal or not); which cards are alike is the merge's to say. Every driver that answers the
+engine's choices answers such a choice through it: the expectimax (its own choices and the
+opponent's, then one answer at probability 1), the line rules and their board simulations,
+the map's ways, and the test drivers (`tests/common/engine.rs`). The importer answers no
+engine choice (its choices are questions about a log).
+
+The engine still takes such a choice itself in most places, without pausing: one option left
+after merging, and, before any merging, one target, card or mode left, or exactly as many
+cards as the count (Ultra Ball with exactly 2 other cards; Lunatone's cost with one Basic
+Fighting Energy in the hand; a Retreat Cost with one way to pay it, Energy discarded). Others
+it offers as they are (Tool Scrapper with one Tool in play). `Session::offer_one_answer_choices`
+makes the engine offer every choice it would take itself, for the driver to answer with the
+helper; the answer leads to the same game (`engine/one_answer.rs`). Taking them out of the
+engine is M6c 37.
 
 ### What a command read
 

@@ -26,6 +26,8 @@ mod known_cards_search;
 mod known_deck_order;
 pub mod lockout;
 #[cfg(test)]
+mod one_answer;
+#[cfg(test)]
 mod reads;
 mod rng;
 #[cfg(test)]
@@ -1102,6 +1104,9 @@ pub struct Session<'c> {
     declined_triggers: Vec<(usize, Id)>,
     /// The player's own Prize cards they take go to their hand unseen (`take_prizes_unseen`).
     prizes_unseen: bool,
+    /// The engine offers a choice with one allowed answer instead of taking it
+    /// (`offer_one_answer_choices`).
+    offers_one_answer: bool,
     next_id: Id,
     steps: u32,
     rng: Rng,
@@ -1146,6 +1151,7 @@ impl Clone for Session<'_> {
             declined,
             declined_triggers,
             prizes_unseen,
+            offers_one_answer,
             next_id,
             steps,
             rng,
@@ -1170,6 +1176,7 @@ impl Clone for Session<'_> {
             declined: *declined,
             declined_triggers: declined_triggers.clone(),
             prizes_unseen: *prizes_unseen,
+            offers_one_answer: *offers_one_answer,
             next_id: *next_id,
             steps: *steps,
             rng: rng.clone(),
@@ -1258,6 +1265,7 @@ impl<'c> Session<'c> {
             declined: [false; 2],
             declined_triggers: Vec::new(),
             prizes_unseen: false,
+            offers_one_answer: false,
             next_id,
             steps: 0,
             rng: Rng::new(seed),
@@ -1284,6 +1292,20 @@ impl<'c> Session<'c> {
             }
             self.run();
         }
+    }
+
+    /// From now on, the engine offers every choice with one allowed answer that it would
+    /// take itself (one option left, as many as the count, one option left after merging
+    /// duplicates; `docs/engine.md`, "Choices with one allowed answer"), and its driver
+    /// answers it with `Choice::only_answer`. A choice already waiting stays as it is.
+    pub fn offer_one_answer_choices(&mut self) {
+        self.offers_one_answer = true;
+    }
+
+    /// The engine takes a choice with one allowed answer itself, without pausing
+    /// (`offer_one_answer_choices`).
+    fn takes_one_answer(&self) -> bool {
+        !self.offers_one_answer
     }
 
     pub fn record(&self) -> &Record {
@@ -1740,7 +1762,8 @@ impl<'c> Session<'c> {
                     let choice = self.listing(|| self.merge(choice));
                     self.drop_listing();
                     // One option left after merging is no option.
-                    let one = (!choice.alike.is_empty()).then(|| choice.only_answer()).flatten();
+                    let takes = self.takes_one_answer() && !choice.alike.is_empty();
+                    let one = takes.then(|| choice.only_answer()).flatten();
                     match one {
                         Some(answer) => {
                             let cards = choice.as_cards(&answer);

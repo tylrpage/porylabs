@@ -1207,7 +1207,9 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
         }
         Step::PlayTool { player, card } => {
             let targets = s.listed(|| tool_targets(s, player));
-            if let [onto] = targets[..] {
+            if s.takes_one_answer()
+                && let [onto] = targets[..]
+            {
                 attach_tool(s, player, card, onto)?;
                 return Ok(None);
             }
@@ -1258,7 +1260,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 if max == 0 {
                     return Ok(None);
                 }
-                if hand.len() as u32 == min {
+                if s.takes_one_answer() && hand.len() as u32 == min {
                     discard(s, hand)?;
                     return Ok(None);
                 }
@@ -1333,7 +1335,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 if max == 0 {
                     return Ok(None);
                 }
-                if found.len() as u32 == min {
+                if s.takes_one_answer() && found.len() as u32 == min {
                     put_found(s, found, to)?;
                     return Ok(None);
                 }
@@ -1369,7 +1371,9 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 if bench.is_empty() || !active_passes {
                     return Ok(None);
                 }
-                if let [only] = bench[..] {
+                if s.takes_one_answer()
+                    && let [only] = bench[..]
+                {
                     s.change(ChangeKind::Switch {
                         player: side,
                         bench: only,
@@ -1498,7 +1502,9 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 if found.is_empty() || attach_targets(s, player, to, onto).is_empty() {
                     return Ok(None);
                 }
-                if let [card] = found[..] {
+                if s.takes_one_answer()
+                    && let [card] = found[..]
+                {
                     s.queue.push_front(Step::AttachOnto {
                         player,
                         card,
@@ -1522,7 +1528,9 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 if found.is_empty() {
                     return Ok(None);
                 }
-                if let [card] = found[..] {
+                if s.takes_one_answer()
+                    && let [card] = found[..]
+                {
                     s.queue.push_front(Step::AttachOnto {
                         player,
                         card,
@@ -1546,7 +1554,9 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 if targets.is_empty() {
                     return Ok(None);
                 }
-                if let [pokemon] = targets[..] {
+                if s.takes_one_answer()
+                    && let [pokemon] = targets[..]
+                {
                     s.queue.push_front(Step::DevolveTo { player, pokemon });
                     return Ok(None);
                 }
@@ -1618,7 +1628,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                         let bench: Vec<Id> = s.listed(|| theirs.bench.iter().map(|pk| pk.stack[0]).collect());
                         match bench[..] {
                             [] => Ok(None),
-                            [pokemon] => {
+                            [pokemon] if s.takes_one_answer() => {
                                 place_counters(s, player, owner, pokemon, n)?;
                                 Ok(None)
                             }
@@ -1657,7 +1667,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             Effect::MoreDamageThisTurn { .. } | Effect::Lockout(_) | Effect::Unclassified => Ok(None),
             Effect::Modes(ref modes) => match s.listing(|| offered_modes(s, player, modes))[..] {
                 [] => Ok(None),
-                [only] => {
+                [only] if s.takes_one_answer() => {
                     queue_mode(s, player, &modes[only]);
                     Ok(None)
                 }
@@ -1681,7 +1691,9 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                         .map(|(onto, _)| onto)
                         .collect()
                 });
-                if let [onto] = basics[..] {
+                if s.takes_one_answer()
+                    && let [onto] = basics[..]
+                {
                     s.queue.push_front(Step::Stage2Onto { player, onto });
                     return Ok(None);
                 }
@@ -1813,7 +1825,9 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     .map(|(_, cards)| cards)
                     .expect("checked")
             });
-            if let [only] = stage_2s[..] {
+            if s.takes_one_answer()
+                && let [only] = stage_2s[..]
+            {
                 return evolve(s, only, onto).map(|()| None);
             }
             let choice = Choice {
@@ -1833,7 +1847,9 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             effect: Effect::Attach { to, ref onto, .. },
         } => {
             let targets = s.listed(|| attach_targets(s, player, to, onto));
-            if let [only] = targets[..] {
+            if s.takes_one_answer()
+                && let [only] = targets[..]
+            {
                 return attach(s, card, only).map(|()| None);
             }
             let choice = Choice {
@@ -1856,7 +1872,9 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             effect: Effect::MoveAttached { .. },
         } => {
             let targets = s.listed(|| other_pokemon(s, player, card));
-            if let [only] = targets[..] {
+            if s.takes_one_answer()
+                && let [only] = targets[..]
+            {
                 return attach(s, card, only).map(|()| None);
             }
             let choice = Choice {
@@ -1873,7 +1891,9 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
         Step::DevolveTo { player, pokemon } => {
             // The cards it can devolve to: every card of its stack but the top one.
             let below = s.listed(|| devolve_options(s, player, pokemon));
-            if let [only] = below[..] {
+            if s.takes_one_answer()
+                && let [only] = below[..]
+            {
                 return devolve(s, player, pokemon, only).map(|()| None);
             }
             let choice = Choice {

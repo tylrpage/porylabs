@@ -673,13 +673,14 @@ mod tests {
         let candy = in_hand(&s, RARE_CANDY)[0];
         s.submit(Command::PlayCard { card: candy }).unwrap();
         while let crate::engine::Pause::Choice(c) = s.pause().clone() {
-            let pick = c
-                .options
-                .iter()
-                .find(|p| **p == crate::engine::Pick::Card(benched))
-                .unwrap_or(&c.options[0])
-                .clone();
-            s.answer(&[pick]).unwrap();
+            let picks = c.only_answer().unwrap_or_else(|| {
+                let pick = c
+                    .options
+                    .iter()
+                    .find(|p| **p == crate::engine::Pick::Card(benched));
+                vec![pick.unwrap_or(&c.options[0]).clone()]
+            });
+            s.answer(&picks).unwrap();
         }
         assert_eq!(s.state().players[0].bench[0].stack, [benched, alakazam]);
         let to = |zone| crate::game::action::Loc { zone, player: None };
