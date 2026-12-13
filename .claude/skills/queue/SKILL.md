@@ -98,7 +98,9 @@ Follow "How the unblock session works with the owner" in `tools/queue/README.md`
      follow-up issue the owner queues; fix it in this session only when the owner says so
    - ticket wrong: edit the issue body with the owner, then requeue
    Any ticket written here (a follow-up, a split, an idea made ready) follows the
-   `to-tickets` skill's guidelines (`.claude/skills/to-tickets/SKILL.md`, sections 3 to 5):
+   `to-tickets` skill (`.claude/skills/to-tickets/SKILL.md`), read in full and followed
+   before the draft reaches the owner, all of it: the glossary's terms and _Avoid_ words, the
+   code explored for size and prefactoring (a wide change goes expand–contract),
    tracer-bullet slices that fit one fresh session, its body template with **Blocked by** first,
    no file paths or code, and its quiz (granularity, blocking edges, seams, card assumptions)
    put to the owner before anything is created. `queue.mjs create` refuses a solver ticket
