@@ -1120,7 +1120,7 @@ pub(super) fn retreat_short(s: &Session, player: Player) -> Option<u32> {
 enum RetreatWays {
     /// The attached Energy can't cover it.
     None,
-    /// One way (or a cost of 0, nothing): no choice.
+    /// One way (or a cost of 0, nothing): its cards are the one allowed answer, still asked.
     One(Vec<Id>),
     /// A `RetreatCost` choice.
     Choice(Choice),

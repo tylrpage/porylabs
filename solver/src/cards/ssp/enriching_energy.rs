@@ -111,7 +111,7 @@ mod tests {
         let item = in_hand(&s, ANY_ENERGY_ATTACH_ITEM)[0];
         let hand_before = s.state().players[0].hand.len();
         s.submit(Command::PlayCard { card: item }).unwrap();
-        // The only Energy in the pile and the only Benched Pokémon: no choice.
+        // The only Energy in the pile and the only Benched Pokémon: each asked, one answer.
         while let Pause::Choice(choice) = s.pause().clone() {
             s.answer(&[choice.options[0].clone()]).unwrap();
         }

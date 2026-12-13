@@ -1,7 +1,7 @@
 // Night Stretcher (ASC-196): "Put a Pokémon or a Basic Energy card from your discard pile into
 // your hand."
-// Owner, 2026-11-29: it must take a card when one is eligible, takes it with no choice when
-// there's only one, can't be played without a Pokémon or Basic Energy in the discard pile,
+// Owner, 2026-11-29: it must take a card when one is eligible, takes it when there's only
+// one (its one allowed answer, still asked), can't be played without a Pokémon or Basic Energy in the discard pile,
 // and any Pokémon counts (Pokémon ex too).
 
 card! {

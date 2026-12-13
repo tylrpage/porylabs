@@ -2,7 +2,7 @@
 // 3 cards for each card you discarded in this way. (Pokémon ex, Pokémon V_atk, etc. have Rule
 // Boxes.)" It discards at least 1 when there is one (TPCi Rules Team 2026-02-19,
 // https://compendium.pokegym.net/ruling/2301/: in a Trainer or an Ability, "up to" is 1 to the
-// maximum); with exactly one such Pokémon it is discarded with no choice.
+// maximum); with exactly one such Pokémon, discarding it is the one allowed answer.
 
 card! {
     name: "Gwynn",

@@ -367,8 +367,8 @@ impl Effect {
 ///
 /// Of the discard pile (public): a `Search` choice among the cards themselves, in pile order,
 /// min to max from the count (`up_to`: at least 1 in a Trainer or an Ability, so Sacred Ash
-/// with one Pokémon there takes it with no choice; 0 in an attack). None when exactly the
-/// minimum pass (`exactly(n)` takes them all). No card chosen (an attack's) writes nothing. Writes one `move` into the hand or one
+/// with one Pokémon there takes it, its one allowed answer; 0 in an attack). When exactly the
+/// minimum pass, taking them all is the one allowed answer (`exactly(n)`), still asked. No card chosen (an attack's) writes nothing. Writes one `move` into the hand or one
 /// `toDeck` into the deck's pool, and no `lookAtDeck`. It would do nothing when no card in the
 /// pile passes the filter, or `to` has no room. Night Stretcher (owner 2026-11-29): any
 /// Pokémon counts, it takes a card when one passes, so it can't be played without one.
@@ -663,7 +663,7 @@ pub fn self_damage(n: u32) -> Effect {
 ///
 /// The opponent's Active: no choice. Their Bench in any way you like: one `InPlay` choice,
 /// each Benched Pokémon listed once per counter, min = max = `n` (an answer is how many go on
-/// each; their order doesn't matter); no choice with one Benched Pokémon, nothing with none.
+/// each; their order doesn't matter); with one Benched Pokémon, all on it is the one allowed answer, still asked; nothing with none.
 /// Writes one `counters` change per Pokémon that gets any. Would do nothing with no Pokémon
 /// there. Added by Flutter Mane PRE-43 (Hex Hurl).
 pub fn damage_counters(n: u32, on: CountersOn) -> Effect {
