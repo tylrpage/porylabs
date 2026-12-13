@@ -601,9 +601,9 @@ impl<'m, 'c> Lines<'m, 'c> {
         self.over(Kind::Sum(vec![child]), 1.0)
     }
 
-    /// Lists the next groups of unlisted node `n`, likeliest first (`chance::BATCH`), each
-    /// one position: each an open group beside the rest, still unlisted, under the chance
-    /// step's `Sum`.
+    /// Lists the likeliest group of unlisted node `n` not listed yet (one position): an open
+    /// group beside the rest, still unlisted, under the chance step's `Sum`. Both go back into
+    /// the ranking, so how many groups get listed is however many the ranking reaches (#189).
     fn list(&mut self, n: usize) {
         let Kind::Unlisted(mut u) = std::mem::replace(&mut self.nodes[n].kind, Kind::Sum(Vec::new())) else {
             return;
@@ -617,14 +617,14 @@ impl<'m, 'c> Lines<'m, 'c> {
         }
         self.nodes[n].parent = None;
         let from = self.nodes.len();
-        let batch = timed(
-            |b: &Vec<_>| format!("listing {} groups of a chance step", b.len()),
-            || u.groups.next(chance::BATCH),
+        let group = timed(
+            |_: &Option<_>| "listing a group of a chance step".to_string(),
+            || u.groups.next(),
         );
-        self.count(batch.len());
-        self.listing_positions += batch.len() as u64;
         let mut children = Vec::new();
-        for (outcome, p) in batch {
+        if let Some((outcome, p)) = group {
+            self.count(1);
+            self.listing_positions += 1;
             let open = Open {
                 at: Rc::clone(&u.at),
                 outcome,

@@ -3090,7 +3090,7 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      (`chance.rs`; "Draws on the map" below): an outcome per count of each set of prints
      counted together, its chance the closed form, hypergeometric (when the deck's split is
      weighed, the prizes' weights per count of each set, #187). Its groups are listed when
-     the ranking reaches the step, likeliest first, a few at a time (#187). The engine runs the rest of the play (Run
+     the ranking reaches the step, likeliest first, one at a time (#187, #189). The engine runs the rest of the play (Run
      Away Draw shuffles Dudunsparce away and a Benched Pokémon is promoted, whatever was
      drawn). **After the play the map is read again** at each outcome, from the goal, with
      the player knowing what the step gave (`Lines::value`): no play before a chance step
@@ -3482,7 +3482,7 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
       ceilings now cost 6 positions and save none (closed at 18 positions, 13 without), since
       a read's open ways already carry the read's ceiling, which counts the prized card.
    2. *Draw groups listed lazily and counted.* A chance step's groups are listed when the
-      ranking reaches it, likeliest first, a few at a time; until then it counts the goal's
+      ranking reaches it, likeliest first, one at a time (#189); until then it counts the goal's
       ceiling at its position, and the groups not listed are its **unlisted draw groups**
       (nothing in the floor, their chance times that ceiling in the ceiling). Each group
       listed is one position. Read from: the chance step's pool and the deck the player
@@ -3491,9 +3491,14 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
       (`chance::Groups`) until the ranking reaches it: weight their chance together (1 at
       first), nothing to the floor, its ceiling the goal's ceiling at the chance step's
       position (the step's own ceiling where the step has one, else one position of its own,
-      by the rule of a group's own ceiling). Reached, it lists the next 4 groups (`BATCH`),
-      likeliest first, each one position (`listing_positions`), each an open group beside
-      the rest, still unlisted. It ranks by its likeliest group not listed yet times its
+      by the rule of a group's own ceiling). Reached, it lists its likeliest group not listed yet,
+      one position (`listing_positions`): an open group beside the rest, still unlisted, and
+      both go back into the ranking, so how many groups are listed is however many the
+      ranking reaches (#189; #187 listed a batch of 4). The rule is the unlisted node's,
+      whatever made the groups: a chance step now, a search's choice grouped the same way
+      later (#182). The lister runs its passes until a next group is found or none is left,
+      so after the last group no rest is made (not one of what rounding leaves of 1 minus the
+      chances listed, which left the ceiling a rounding step above the floor). It ranks by its likeliest group not listed yet times its
       ceiling (the most one listing can bring); counted by all of their chance, the rest
       would always come before any group listed from them. The groups are the lookup's
       classes as before; a group's chance is the product over classes of a polynomial in the
@@ -3508,11 +3513,11 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
       and the prizes' weights (`Chance::prize_weights`, the engine's own); the classes from
       the lookup as before. Seams: `map/listing_tests.rs` (Lillie's Determination drawing 8,
       Judge and Enriching Energy drawing 4, from the Mega Lucario ex and Alakazam games and
-      a board, weighed and not; at every batch listed plus unlisted is 1, and all listed
+      a board, weighed and not; at every listing listed plus unlisted is 1, and all listed
       are the old listing, by the lookup's classes and by print; Riolu's Quick Attack flip),
       `tests/map_lazy_groups.rs` (a draw of 8 from 16 prints stops at the budget with the
       listing counted; a small draw of 8 holds the reference at every budget). On node 25 the
-      first batch of Lillie's Determination's groups takes about 0.1 s, the old listing
+      first groups of Lillie's Determination take about 0.1 s, the old listing
       seconds. *Found:* under a draw of 8 the positions go to the reads below the groups (the
       16-print board: 20,179 positions, 796 of them listing, still 0% to 99.91%), since most
       groups need a search whose `Prizes` chance has many groups of its own; and Lillie's

@@ -1,6 +1,6 @@
 //! Draw groups listed lazily and counted (#187, ADR 0011, "A draw's groups are listed when the
 //! ranking reaches its chance step"): a big draw never stalls the answer. A chance step's
-//! groups are listed when the ranking reaches it, likeliest first, a few at a time, each one
+//! groups are listed when the ranking reaches it, likeliest first, one at a time (#189), each one
 //! position; until then they count the goal's ceiling at the chance step's position.
 //!
 //! The cards, from their text: Lillie's Determination: "Shuffle your hand into your deck.

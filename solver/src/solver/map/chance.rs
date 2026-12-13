@@ -86,11 +86,7 @@ pub(crate) fn key(map: &Map, live: &[bool], print: &str) -> Option<Key> {
     })
 }
 
-/// How many groups a listing gives at a time (ADR 0011, "A draw's groups are listed when the
-/// ranking reaches its chance step": a few at a time).
-pub(crate) const BATCH: usize = 4;
-
-/// A chance step's groups, listed likeliest first, a few at a time (#187): the groups not
+/// A chance step's groups, listed likeliest first, one at a time (#187, #189): the groups not
 /// listed yet are its **unlisted draw groups**, their chance together `unlisted`. Each group's
 /// chance is worked out from the pool and the deck as the player knows it, per count of each
 /// class, without listing every hand.
@@ -179,9 +175,21 @@ fn classes(map: &Map, s: &Session, chance: &Chance, player: Player) -> Vec<Vec<(
 }
 
 impl Groups {
-    /// The next `n` groups, likeliest first (fewer when all are listed).
-    pub(crate) fn next(&mut self, n: usize) -> Vec<(Outcome, f64)> {
-        while self.ready.len() < n
+    /// The likeliest group not listed yet (`None` when all are listed). Once the groups found
+    /// so far are all handed out, the next passes run until another is found or none is left,
+    /// so `exhausted` is known after the last group: the rest's chance is then 0, not what
+    /// rounding leaves of 1 minus the chances listed.
+    pub(crate) fn next(&mut self) -> Option<(Outcome, f64)> {
+        self.fill();
+        let out = self.ready.pop_front()?;
+        self.listed += out.1;
+        self.fill();
+        Some(out)
+    }
+
+    /// Runs passes until a group is ready or every group is listed.
+    fn fill(&mut self) {
+        while self.ready.is_empty()
             && let Some(draw) = self.draw.as_mut().filter(|d| !d.done)
         {
             let mut more = draw.pass();
@@ -192,9 +200,6 @@ impl Groups {
                 }
             }
         }
-        let out: Vec<(Outcome, f64)> = (0..n).map_while(|_| self.ready.pop_front()).collect();
-        self.listed += out.iter().map(|(_, p)| p).sum::<f64>();
-        out
     }
 
     /// The most the next group listed can have: its chance once listed, else the least the

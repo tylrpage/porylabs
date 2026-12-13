@@ -1,6 +1,6 @@
 //! Draw groups listed lazily (#187, ADR 0011, "A draw's groups are listed when the ranking
-//! reaches its chance step"): a chance step's groups come likeliest first, a few at a time
-//! (`chance::BATCH`), the ones not listed yet counted together. At every batch the listed
+//! reaches its chance step"): a chance step's groups come likeliest first, one at a time
+//! (#189), the ones not listed yet counted together. At every listing the listed
 //! groups' chances plus the unlisted chance make 1, and once all are listed they are the
 //! groups the map listed before #187 (`chance::listed_whole`: from the engine's every hand when
 //! the deck is weighed), each with its chance.
@@ -24,7 +24,7 @@ use crate::game::{Player, Print};
 use crate::solver::tests::keys::import_log;
 use crate::solver::{CardGroup, Goal, Horizon, Opened, Place, SpeedUps, open};
 
-use super::chance::{self, BATCH, Groups};
+use super::chance::{self, Groups};
 use super::graph::{At, Group, Map, Piece};
 
 const LILLIES_DETERMINATION: &str = "MEG-119";
@@ -44,13 +44,13 @@ const FIGHTING_GONG: &str = "MEG-116";
 const BOSSS_ORDERS: &str = "MEG-114";
 const PREMIUM_POWER_PRO: &str = "MEG-124";
 
-/// Lists `groups` batch by batch: each batch likeliest first and none likelier than the last
-/// batch's, the listed chance plus the unlisted chance 1 after each. All the groups listed.
-fn in_batches(mut groups: Groups) -> Vec<(Outcome, f64)> {
+/// Lists `groups` one at a time: none likelier than the one before, the listed chance plus
+/// the unlisted chance 1 after each. All the groups listed.
+fn one_at_a_time(mut groups: Groups) -> Vec<(Outcome, f64)> {
     let mut all: Vec<(Outcome, f64)> = Vec::new();
     let mut listed = 0.0;
     loop {
-        for (outcome, p) in groups.next(BATCH) {
+        if let Some((outcome, p)) = groups.next() {
             if let Some((_, last)) = all.last() {
                 assert!(p <= last * (1.0 + 1e-12), "{p} listed after {last}");
             }
@@ -104,10 +104,10 @@ fn count(chance: &Chance) -> u32 {
 
 /// The checks on one chance step: by the map's classes (the lookup's keys) and by print.
 fn check(map: &Map, s: &Session, chance: &Chance, player: Player) -> usize {
-    let lazy = in_batches(chance::groups(map, s, chance, player).unwrap());
+    let lazy = one_at_a_time(chance::groups(map, s, chance, player).unwrap());
     same_groups(&lazy, &chance::listed_whole(map, s, chance, player).unwrap());
     let classes = by_print(chance);
-    let lazy_by_print = in_batches(chance::groups_of(chance, classes.clone(), count(chance)));
+    let lazy_by_print = one_at_a_time(chance::groups_of(chance, classes.clone(), count(chance)));
     same_groups(
         &lazy_by_print,
         &chance::listed_whole_of(chance, &classes, count(chance)),
@@ -182,18 +182,18 @@ fn lillies_determination_drawing_8_from_a_partly_known_deck_in_a_real_game() {
     assert_eq!(count(&chance), 8);
     assert!(chance.prize_weights().is_some());
     let map = map_for(&s, player, "Lunatone");
-    // Timed by hand (`--nocapture`): the first batch, all of them lazily, and the listing
+    // Timed by hand (`--nocapture`): the first group, all of them lazily, and the listing
     // before #187.
     let started = std::time::Instant::now();
     let mut groups = chance::groups(&map, &s, &chance, player).unwrap();
-    groups.next(BATCH);
+    groups.next();
     let first = started.elapsed();
-    groups.next(usize::MAX);
+    while groups.next().is_some() {}
     let lazy = started.elapsed();
     let started = std::time::Instant::now();
     chance::listed_whole(&map, &s, &chance, player).unwrap();
     println!(
-        "Lillie's Determination at node 25: first batch {first:?}, all lazily {lazy:?}, whole before #187 {:?}",
+        "Lillie's Determination at node 25: first group {first:?}, all lazily {lazy:?}, whole before #187 {:?}",
         started.elapsed()
     );
     let groups = check(&map, &s, &chance, player);
@@ -222,7 +222,7 @@ fn enriching_energy_drawing_4_in_a_real_game() {
     assert_eq!(count(&chance), 4);
     assert!(chance.prize_weights().is_none());
     let classes = by_print(&chance);
-    let lazy = in_batches(chance::groups_of(&chance, classes.clone(), 4));
+    let lazy = one_at_a_time(chance::groups_of(&chance, classes.clone(), 4));
     same_groups(&lazy, &chance::listed_whole_of(&chance, &classes, 4));
 }
 
@@ -336,7 +336,7 @@ fn a_coin_flip_is_listed_too() {
     let mut groups = chance::groups(&map, &s, &chance, 0).unwrap();
     assert!(!groups.exhausted());
     assert_eq!(groups.unlisted(), 1.0);
-    let lazy = in_batches(chance::groups(&map, &s, &chance, 0).unwrap());
+    let lazy = one_at_a_time(chance::groups(&map, &s, &chance, 0).unwrap());
     assert_eq!(
         lazy,
         [
@@ -346,7 +346,6 @@ fn a_coin_flip_is_listed_too() {
     );
     assert_eq!(lazy, chance::listed_whole(&map, &s, &chance, 0).unwrap());
     // One at a time: the other unlisted, worth its 1/2.
-    let first = groups.next(1);
-    assert_eq!(first.len(), 1);
+    assert!(groups.next().is_some());
     assert_eq!(groups.unlisted(), 0.5);
 }

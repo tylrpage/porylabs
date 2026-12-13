@@ -108,13 +108,25 @@ fn the_likelier_group_is_valued_first() {
         "{}",
         none.dump
     );
-    // Then both groups are listed (one batch), the likelier first, and it is valued first,
-    // worth nothing (its read's open ways followed, none makes the
-    // goal), so the ceiling falls to the other's chance, and only the open ways of the other
-    // group's read are left out.
-    let one = (none.positions..)
+    // Then the groups are listed one at a time (#189), the likelier first, and it is valued
+    // first, worth nothing (its read's open ways followed, none makes the goal), so the
+    // ceiling falls to the other's chance: that group, listed, is all that is left out.
+    let listed = (none.positions..)
         .map(|budget| range(&s, 0.0, budget))
         .find(|a| a.ceiling < 1.0)
+        .unwrap();
+    assert_eq!(listed.stop, Stop::Budget);
+    assert_eq!(listed.floor, 0.0, "{}", listed.dump);
+    assert!((listed.ceiling - drawn).abs() < 1e-12, "{}", listed.dump);
+    assert_eq!(listed.left_out.len(), 1, "{}", listed.dump);
+    assert_eq!(listed.left_out[0].line, "Gwynn");
+    assert_eq!((listed.left_out[0].groups, listed.left_out[0].ways), (1, 0));
+    assert_eq!(listed.left_out[0].unlisted, 0.0, "{}", listed.dump);
+    assert!((listed.left_out[0].chance - drawn).abs() < 1e-12);
+    // Once it is valued, only the open ways of its read are left out.
+    let one = (listed.positions..)
+        .map(|budget| range(&s, 0.0, budget))
+        .find(|a| a.left_out.iter().all(|l| l.groups == 0))
         .unwrap();
     assert_eq!(one.stop, Stop::Budget);
     assert_eq!(one.floor, 0.0, "{}", one.dump);
@@ -314,30 +326,38 @@ fn a_group_whose_own_ceiling_is_0_is_closed_and_never_valued() {
     assert!((reference - closed_form).abs() < 1e-12);
     // Switch, the first open way, followed: its lines reach Ultra Ball and Gwynn, each a
     // chance step with its own ceiling (#186), their groups not listed yet (#187). Ultra
-    // Ball's are listed first (the first made, on a tie), its two groups each with its own
-    // ceiling; the prized one is closed, so it isn't left out, and Gwynn's are all unlisted.
-    // Before #178, both of Ultra Ball's groups were left out.
+    // Ball's are listed first (the first made, on a tie), one group at a time (#189): the
+    // likelier, Pecharunt ex in the deck, with its own ceiling; the prized one is still
+    // unlisted (6/52), and Gwynn's are all unlisted.
     let followed = |a: &MapAnswer| a.left_out.iter().any(|l| l.groups > 0);
     let first = (0..)
         .map(|budget| range_of(&s, &goal, 0.0, budget, true))
         .find(followed)
         .unwrap();
-    assert_eq!(first.ceiling_positions, 4, "{}", first.dump);
-    assert!(
-        first.dump.contains("; 1 groups closed by a ceiling of 0"),
-        "{}",
-        first.dump
-    );
+    assert_eq!(first.ceiling_positions, 3, "{}", first.dump);
     let groups = |a: &MapAnswer, line: &str| a.left_out.iter().find(|l| l.line == line).map(|l| l.groups);
     assert_eq!(groups(&first, "Ultra Ball"), Some(1), "{}", first.dump);
+    let ultra_ball = first.left_out.iter().find(|l| l.line == "Ultra Ball").unwrap();
+    assert!((ultra_ball.unlisted - 6.0 / 52.0).abs() < 1e-12, "{}", first.dump);
     assert_eq!(groups(&first, "Gwynn"), Some(0), "{}", first.dump);
     let gwynn = first.left_out.iter().find(|l| l.line == "Gwynn").unwrap();
     assert!((gwynn.unlisted - 1.0).abs() < 1e-12, "{}", first.dump);
+    // The group in the deck is worth the read's ceiling (benched, then Switch), which already
+    // counts the prized Pecharunt ex: the prized group, whose own ceiling is 0, is never
+    // listed, let alone valued (with the batch of 4 before #189 it was listed and closed).
+    let full = range_of(&s, &goal, 0.0, u64::MAX, true);
+    assert!(
+        full.dump.contains("; 0 groups closed by a ceiling of 0"),
+        "{}",
+        full.dump
+    );
+    // The rule before #178 (an open group counts 1) lists the same group first, with no
+    // ceilings of its own.
     let old_first = (0..)
         .map(|budget| range_of(&s, &goal, 0.0, budget, false))
         .find(followed)
         .unwrap();
-    assert_eq!(groups(&old_first, "Ultra Ball"), Some(2), "{}", old_first.dump);
+    assert_eq!(groups(&old_first, "Ultra Ball"), Some(1), "{}", old_first.dump);
     assert_eq!(old_first.ceiling_positions, 0);
     // Run to the end, both rules close at the closed form.
     for on in [true, false] {
@@ -383,11 +403,11 @@ fn the_reference_is_inside_at_every_budget_and_the_ranges_only_narrow_sooner() {
             ranges(&s, &riolu_active(), false)
         );
     }
-    // With a group closed by its ceiling of 0: the same ranges. Since #186 a read's open ways
+    // With a group whose own ceiling is 0: the same ranges. Since #186 a read's open ways
     // carry the read's own ceiling, which already counts the prized Pecharunt ex, so on this
-    // board the groups' and chance steps' own ceilings cost 6 positions and save none: closed
-    // at 22 positions, 17 without them (before #186, 15 and 18; before #187, 18 and 13: the
-    // four groups listed are a position each).
+    // board the groups' and chance steps' own ceilings save nothing: closed at 18 positions,
+    // 15 without them (before #186, 15 and 18; before #187, 18 and 13; with #187's batch of
+    // 4 groups, 22 and 17: since #189 a group is listed only when the ranking reaches it).
     let s = pecharunt_two_ways();
     let goal = pecharunt_active();
     assert_eq!(ranges(&s, &goal, true), ranges(&s, &goal, false));
@@ -396,7 +416,7 @@ fn the_reference_is_inside_at_every_budget_and_the_ranges_only_narrow_sooner() {
             .find(|&b| range_of(&s, &goal, 0.0, b, group_ceilings).stop == Stop::Explored)
             .unwrap()
     };
-    assert_eq!((closed_at(true), closed_at(false)), (22, 17));
+    assert_eq!((closed_at(true), closed_at(false)), (18, 15));
 }
 
 /// The #152 budget and width boards, before and after #178: the positions (the groups' own
