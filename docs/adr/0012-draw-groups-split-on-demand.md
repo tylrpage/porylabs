@@ -26,19 +26,24 @@ demand**, keyed only by what the lines past them need.
   deck" (99.9%) outranks everything, and Fighting Gong's line in it is its exact value.
 - **A line's odds count for its whole group** only when nothing on it, from the chance step
   to the goal check, depends on a class the key counts together:
-  - every card it takes from the deck or the prizes (a search's pick, a card put from the
-    deck) is of a class the key keeps apart;
-  - every card it uses that the draw brought (played, discarded for a cost, thinned) is of a
-    class the key keeps apart;
+  - every card of the zones the chance step decided (the deck and prizes, or the hand a draw
+    filled) that a command on it reads is of a class the key keeps apart;
   - every later chance step on it has its key's classes kept apart here too: a later draw's
     chances depend only on the deck's counts of the classes its key keeps apart (the deck's
     size is the same in every member), so a group's key holds every class a take or a chance
     step below it keeps apart, read bottom up, and grows when theirs does.
-- **Read from the engine's own changes** (pillar: the map proposes, the engine decides): the
-  cards a `FromDeck` or `Draw` names, and the commands that name a card the chance step's
-  `Draw` brought, played on the group's own position; never from card files or the map's
-  reading of what an effect may take. Every command names its cards whether the map reads its
-  DSL word or not, so this never waits on #179.
+- **Read from the engine** (pillar: the map proposes, the engine decides; owner, 2026-12-12,
+  after the pillar review): what a line needs is every card whose print a command played on
+  it read, by its check or its effect: a card it names (a search's pick, a card played,
+  attached or discarded), and a card it counts or tests over a zone ("for each Energy card in
+  your hand", "if you have no Pokémon in your hand"). A choice's list of options is not a read;
+  only its pick is (a search's choice shows the whole deck). The engine reports these reads
+  for each command; never card files, the map's reading of what an effect may take, or a list
+  of checks. Every command reports its reads whether the map reads its DSL word or not, so
+  this never waits on #179.
+- **A need is an open item in the one ranking** (ADR 0011): a line needing a class its group
+  counts together puts nothing in the floor and the ceiling at that point in the ceiling; the
+  group splits when the ranking reaches it, so a line that never turns out best costs nothing.
 - **Otherwise the group splits** by just the class needed, each count of it drawn or prized a
   sub-group. Classes are the lookup's as today, so a step never splits finer than ADR 0010's
   groups: in the worst case it ends with exactly them. The line is proposed again in the
@@ -56,7 +61,8 @@ picking which line to value first and then valuing it over the fine groups (Figh
 line still needs every one of its 38,649 groups, and using the coarse number as the answer
 would be an estimate, which ADR 0011 rules out); reading the takes from the catalogue (a
 search counts as taking every class its filter passes: never finer than the filter, and a
-#179 hole couldn't be judged).
+#179 hole couldn't be judged); only the cards a command names (a count or test over the hand
+would then be given to hands where it comes out differently, silently over-claiming).
 
 **Consequences:** amends ADR 0010's "the draw groups keep apart exactly what the lookup knows,
 for ways not dead for the turn": that is now where splitting stops, not where it starts. The

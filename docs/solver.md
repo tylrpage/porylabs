@@ -3507,18 +3507,18 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
         goal's ceiling reads (`ceiling.rs`), the rest counted together; a group's own ceiling
         is then one for all its members.
       - Coarse groups are real groups: ranked as any group, and a line valued in one gives
-        its odds to the whole group when, from the step to the goal check, every card it
-        takes from the deck or prizes and every card it uses that the step's draw brought is
-        of a class the key keeps apart, and every later chance step on it has its key's
-        classes kept apart too (a group's key holds every class a take or a step below it
+        its odds to the whole group when, from the step to the goal check, every card of the
+        zones the step decided that a command on it reads (names, counts or tests; a choice's
+        options aren't read, its pick is) is of a class the key keeps apart, and every later
+        chance step on it has its key's classes kept apart too (a group's key holds every class a take or a step below it
         keeps apart, bottom up).
-      - Otherwise the group splits by just the class needed (the lookup's classes, so never
-        finer than today's groups), each count a sub-group, listed lazily one position each,
+      - Otherwise the need is an open item in the one ranking (nothing in the floor, the
+        ceiling there in the ceiling); reached, the group splits by just the class needed (the
+        lookup's classes, so never finer than today's groups), each count a sub-group, listed lazily one position each,
         keeping the parent's own ceiling at no cost; the coarse valuing's positions count,
         its value is dropped.
-      - Read from: the cards the engine's `FromDeck` and `Draw` changes name on the line,
-        and the line's commands that name a card the step's `Draw` brought, played on the
-        group's own position; the ceiling's classes from `ceiling.rs`; the classes from the
+      - Read from: the engine's report of the cards each command played on the line read, on
+        the group's own position (new: the engine says what a command read); the ceiling's classes from `ceiling.rs`; the classes from the
         lookup as now. Never from the catalogue's filters, so it doesn't wait on #179.
       Seams: node 23, "Riolu is Active": 99.91%, explored, in a few positions; node 25 still
       100% in one position; every `map_active` and range board keeps its floor and ceiling

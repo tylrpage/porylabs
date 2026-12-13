@@ -391,8 +391,8 @@ Hariyama drawn"), and by its thinning cards when its line thins ("Basic Fighting
 1 thinning card"). The line tree shows groups with the same name and odds as one entry.
 On the map (M6c), a chance step's groups start **coarse**, keeping apart only the cards the
 goal's ceiling reads (the goal's own cards) and counting the rest together, and **split on
-demand**: when a line in a group takes, uses or draws through a card the group counts
-together, the group splits by that card's class, never finer than the **lookup** keeps
+demand**: when a play on a line in a group reads a card the group counts together (names,
+counts or tests it), or a later draw on it keeps one apart, the group splits by that card's class, never finer than the **lookup** keeps
 cards apart (two hands whose cards hit the same nodes). A coarse group is a real group: a line
 whose plays don't depend on what it counts together has the same odds in every hand of it
 ([ADR 0012](docs/adr/0012-draw-groups-split-on-demand.md)).
