@@ -405,3 +405,36 @@ fn night_stretcher_takes_back_the_energy_lunar_cycle_discards() {
     );
     assert!(active_is(&played(&s, &answer), &[RIOLU]));
 }
+
+// A missed line of the map (owner, 2026-12-13), the condition beside the cost above: "if you
+// have Solrock in play" is not a need of Lunar Cycle's draw, so no way is followed to
+// "Solrock in play" for it.
+#[test]
+#[ignore = "missed line: a way's condition isn't one of its needs yet"]
+fn solrock_is_benched_for_lunar_cycles_condition() {
+    // Makuhita Active with no Energy; Riolu and Lunatone Benched; Solrock and a Basic Fighting
+    // Energy in the hand, 2 Switch among the 52 unseen cards. The only line: bench Solrock,
+    // Lunar Cycle discards the Energy and draws 3, and a Switch drawn makes Riolu Active.
+    let s = your_turn_1_going_second(
+        decklist(&[
+            (MAKUHITA, 1),
+            (RIOLU, 1),
+            (LUNATONE, 1),
+            (SOLROCK, 1),
+            (FIGHTING, 1),
+            (SWITCH, 2),
+            (BLANK_ITEM, 3),
+        ]),
+        &[
+            MAKUHITA, RIOLU, LUNATONE, SOLROCK, FIGHTING, BLANK_ITEM, BLANK_ITEM,
+        ],
+        2,
+        &[HARIYAMA; 6],
+        BLANK_ITEM,
+    );
+    let s = as_you_saw_it(&s, 0);
+    let answer = checked(&s, &riolu_active());
+    assert_odds(&answer, at_least_one(52, 2, 3));
+    assert_eq!(ways(&answer), ["bench", "Lunatone's Lunar Cycle", "Switch"]);
+    assert!(active_is(&played(&s, &answer), &[RIOLU]));
+}
