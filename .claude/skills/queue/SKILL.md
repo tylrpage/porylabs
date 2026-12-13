@@ -45,7 +45,7 @@ lists them. Read the last marked comment of every waiting issue before putting t
 owner, so you can say when a later ticket already settled or changed an earlier default.
 Follow "How the unblock session works with the owner" in `tools/queue/README.md`. For each:
 
-1. Read it: `gh issue view <n> --repo <repo> --comments` (the last marked comment holds the
+1. Read it: `node tools/queue/queue.mjs view <n>` (the last marked comment holds the
    question or the defaults). Read the code or specs it points at only as far as you need to
    give a recommendation.
 2. Put it to the owner. A **confirm-default** issue always takes this shape:

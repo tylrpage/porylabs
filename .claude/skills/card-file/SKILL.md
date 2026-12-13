@@ -18,7 +18,7 @@ isn't built yet** (`ROADMAP.md`, "Card coverage"). Until it is, rank locally and
 commit the result (no counts, shares or ranking files in the repo):
 
 ```bash
-python3 - <<'EOF'
+python - <<'EOF'
 import json, re, collections
 lists = json.load(open('data/test-decklists.json'))['lists']
 cards = json.load(open('web/public/data/cards.json'))
