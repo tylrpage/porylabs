@@ -81,6 +81,7 @@ mod tests {
         // retreat is done.
         let makuhita = s.state().players[0].bench[0].stack[0];
         s.submit(Command::Retreat { to: makuhita }).unwrap();
+        answer_only(&mut s); // The one way to pay it.
         assert!(knocked_out(&s));
         assert!(s.state().players[0].discard.contains(&tangela));
         assert_eq!(s.state().players[1].prizes.len(), 5);

@@ -68,6 +68,8 @@ mod tests {
             })
         ));
         s.call(Outcome::Cards(prints(&[MAKUHITA, MAKUHITA]))).unwrap();
+        // The opponent's promote, when one is Knocked Out: their one Benched Pokémon.
+        answer_only_choices(s);
     }
 
     fn attacks(s: &Session) -> usize {

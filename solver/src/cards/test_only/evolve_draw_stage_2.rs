@@ -44,6 +44,7 @@ mod tests {
         let candy = in_hand(&s, RARE_CANDY)[0];
         let hand = s.state().players[0].hand.len();
         s.submit(Command::PlayCard { card: candy }).unwrap();
+        answer_only_choices(&mut s); // The one Basic and the one Stage 2.
 
         // After Rare Candy's action, whose card went from the hand onto Makuhita.
         assert!(matches!(

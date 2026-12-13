@@ -70,6 +70,7 @@ mod tests {
         let mut s = with_conditions(&s, abra, &[ConditionKind::Poisoned, ConditionKind::Confused]);
         let card = in_hand(&s, TIMEPIECE)[0];
         s.submit(Command::PlayCard { card }).unwrap();
+        answer_only(&mut s); // The one Pokémon it can devolve.
         // How far it devolves, top first.
         assert_eq!(
             s.pause(),
@@ -109,6 +110,7 @@ mod tests {
         let (mut s, [abra, kadabra, stage_2]) = stage_2_active();
         let card = in_hand(&s, TIMEPIECE)[0];
         s.submit(Command::PlayCard { card }).unwrap();
+        answer_only(&mut s); // The one Pokémon it can devolve.
         s.answer(&[Pick::Card(kadabra)]).unwrap();
         let active = s.state().players[0].active.as_ref().unwrap();
         assert_eq!(active.stack, vec![abra, kadabra]);
@@ -121,6 +123,7 @@ mod tests {
         let (mut s, [abra, _, _]) = stage_2_active();
         let card = in_hand(&s, TIMEPIECE)[0];
         s.submit(Command::PlayCard { card }).unwrap();
+        answer_only(&mut s); // The one Pokémon it can devolve.
         s.answer(&[Pick::Card(abra)]).unwrap();
         let kadabra = in_hand(&s, KADABRA)[0];
         let evolve = Command::Evolve {
@@ -134,7 +137,7 @@ mod tests {
     }
 
     #[test]
-    fn a_stage_1_devolves_to_its_basic_with_no_choice() {
+    fn a_stage_1_devolves_to_its_basic_each_choice_asked() {
         let hand = [ABRA, KADABRA, TIMEPIECE, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
         let mut s = your_turn_1(deck(), &hand, 0, &[PSYCHIC; 6], PSYCHIC);
         next_turn(&mut s, PSYCHIC);
@@ -142,6 +145,7 @@ mod tests {
         evolve(&mut s, KADABRA);
         let card = in_hand(&s, TIMEPIECE)[0];
         s.submit(Command::PlayCard { card }).unwrap();
+        answer_only_choices(&mut s);
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert!(s.state().players[0].hand.contains(&kadabra));
         assert_eq!(s.state().players[0].active.as_ref().unwrap().stack.len(), 1);

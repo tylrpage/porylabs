@@ -196,6 +196,7 @@ mod tests {
         };
         use_and_draw(&mut s, active);
 
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(benched)]);
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert_eq!(in_play(&s), vec![benched]);
         let node = s.record().nodes.last().unwrap();
@@ -274,6 +275,7 @@ mod tests {
             Err(Reason::NotInPlay)
         );
         use_and_draw(&mut s, first);
+        answer_only(&mut s);
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert_eq!(in_play(&s), vec![third]);
         assert_checks(&s);

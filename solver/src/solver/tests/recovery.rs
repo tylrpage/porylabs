@@ -50,7 +50,7 @@ fn in_hand_night_stretcher_takes_solrock_back() {
     let (odds, answer) = checked(&s, &in_hand_of(SOLROCK, 1));
     assert_eq!(odds, 1.0);
     assert_eq!(no_way_of(&answer), None);
-    assert_eq!(best_line(&s, &answer), ["Night Stretcher"]);
+    assert_eq!(best_line(&s, &answer), ["Night Stretcher", "(Solrock)"]);
 }
 
 #[test]
@@ -58,7 +58,10 @@ fn in_play_night_stretcher_takes_a_basic_back_to_bench_it() {
     let s = with_discarded(&[NIGHT_STRETCHER], &[MAKUHITA], &[]);
     let (odds, answer) = checked(&s, &in_play(MAKUHITA, Place::Bench));
     assert_eq!(odds, 1.0);
-    assert_eq!(best_line(&s, &answer), ["Night Stretcher", "bench Makuhita"]);
+    assert_eq!(
+        best_line(&s, &answer),
+        ["Night Stretcher", "(Makuhita)", "bench Makuhita"]
+    );
     // The recovery is the out, not the card it takes back.
     assert_eq!(
         outs_of(&answer),
@@ -74,7 +77,11 @@ fn in_play_night_stretcher_takes_the_stage_1_back_to_evolve() {
     assert_eq!(odds, 1.0);
     assert_eq!(
         best_line(&s, &answer),
-        ["Night Stretcher", "evolve into Mega Lucario ex"]
+        [
+            "Night Stretcher",
+            "(Mega Lucario ex)",
+            "evolve into Mega Lucario ex"
+        ]
     );
 }
 
@@ -91,7 +98,11 @@ fn energy_night_stretcher_takes_a_basic_energy_back_to_attach() {
     assert_eq!(odds, 1.0);
     assert_eq!(
         best_line(&s, &answer),
-        ["Night Stretcher", "attach Basic Fighting Energy"]
+        [
+            "Night Stretcher",
+            "(Basic Fighting Energy)",
+            "attach Basic Fighting Energy"
+        ]
     );
 }
 

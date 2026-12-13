@@ -106,7 +106,7 @@ mod tests {
     }
 
     #[test]
-    fn with_one_pokemon_in_hand_it_discards_it_with_no_choice() {
+    fn with_one_pokemon_in_hand_it_asks_for_it_and_discards_it() {
         let hand = [
             MAKUHITA,
             DISCARD_DRAW_SUPPORTER,
@@ -120,6 +120,7 @@ mod tests {
         let card = in_hand(&s, DISCARD_DRAW_SUPPORTER)[0];
         let riolu = in_hand(&s, RIOLU)[0];
         s.submit(Command::PlayCard { card }).unwrap();
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(riolu)]);
         assert!(draws(&s, 2), "{:?}", s.pause());
         assert!(s.state().players[0].discard.contains(&riolu));
         assert_checks(&s);

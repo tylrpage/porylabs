@@ -96,6 +96,7 @@ mod tests {
         );
         let at = s.record().nodes.len();
         s.submit(Command::Attack { attack: WILD_PRESS }).unwrap();
+        answer_only_choices(&mut s);
         let kinds: Vec<ActionKind> = s.record().nodes[at..]
             .iter()
             .map(|n| n.action.kind.clone())
@@ -171,6 +172,7 @@ mod tests {
             })
         );
         s.answer(&[Pick::Card(makuhita)]).unwrap();
+        answer_only(&mut s);
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert_eq!(
             s.record().nodes.last().unwrap().action.kind,

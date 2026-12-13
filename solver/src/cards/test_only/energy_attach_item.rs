@@ -64,7 +64,8 @@ mod tests {
         let card = in_hand(&s, ENERGY_ATTACH_ITEM)[0];
         s.submit(Command::PlayCard { card }).unwrap();
         // The two Basic Fighting Energy in the discard pile are one option (`docs/engine.md`,
-        // "Duplicate options"): no choice, the first is taken.
+        // "Duplicate options"): one option, asked, and the first is taken.
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(discarded[0])]);
         // The Benched Makuhita: not Abra (Psychic), not the Active.
         assert_eq!(
             s.pause(),
@@ -108,8 +109,10 @@ mod tests {
         let (mut s, discarded) = board(&hand, 1, &[FIGHTING]);
         let benched = s.state().players[0].bench[0].stack[0];
         let card = in_hand(&s, ENERGY_ATTACH_ITEM)[0];
-        // One Energy and one Pokémon: no choice.
+        // One Energy and one Pokémon: each asked.
         s.submit(Command::PlayCard { card }).unwrap();
+        answer_only(&mut s);
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(benched)]);
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert_eq!(s.state().players[0].bench[0].attached, vec![discarded[0]]);
         let energy = in_hand(&s, FIGHTING)[0];

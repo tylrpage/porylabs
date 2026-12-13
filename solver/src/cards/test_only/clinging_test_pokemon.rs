@@ -82,6 +82,7 @@ mod tests {
         // It can still attack, and Switch is legal: switching by an effect isn't retreating.
         assert_eq!(verdict(&s, Command::Attack { attack: 0 }), Ok(()));
         play(&mut s, SWITCH).unwrap();
+        answer_only(&mut s);
         // On the Bench, the lockout is over: back in the Active Spot it isn't the Defending
         // Pokémon any more.
         assert!(s.lockouts(0).pokemon.is_empty());

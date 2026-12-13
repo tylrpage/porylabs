@@ -213,8 +213,12 @@ fn an_unsupported_tool_is_attached_to_a_pokemon_without_one() {
         }]
     );
     assert_eq!(s.state().players[0].bench[0].attached, [tools[0]]);
-    // One Tool per Pokémon: only the Active can take the next, so no choice.
+    // One Tool per Pokémon: only the Active can take the next, one option, asked.
     s.submit(Command::PlayCard { card: tools[1] }).unwrap();
+    assert_eq!(
+        crate::cards::testing::answer_only(&mut s).options,
+        [Pick::Card(active)]
+    );
     assert_eq!(
         last_changes(&s),
         [ChangeKind::Move {

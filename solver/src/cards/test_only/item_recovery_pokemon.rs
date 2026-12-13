@@ -13,7 +13,7 @@ card! {
 #[cfg(test)]
 mod tests {
     use crate::cards::testing::*;
-    use crate::engine::{Command, Pause, Reason};
+    use crate::engine::{Command, Pause, Pick, Reason};
     use crate::game::record::Contents;
 
     const SWITCH: &str = "MEG-130";
@@ -40,8 +40,9 @@ mod tests {
         let energy = in_hand(&s, FIGHTING)[0];
         let mut s = with_in_discard(&s, &[energy, switches[0], switches[1]]);
         let first = s.state().players[0].active.as_ref().unwrap().stack[0];
-        // The two Switch in the discard pile are duplicates: no choice.
+        // The two Switch in the discard pile are duplicates: one option, asked.
         s.submit(Command::UseAbility { pokemon: first }).unwrap();
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(switches[0])]);
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert_eq!(in_hand(&s, SWITCH), vec![switches[0]]);
         assert_eq!(
@@ -52,6 +53,7 @@ mod tests {
         let card = in_hand(&s, ITEM_RECOVERY_POKEMON)[0];
         s.submit(Command::PlayBasic { card }).unwrap();
         s.submit(Command::UseAbility { pokemon: card }).unwrap();
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(switches[1])]);
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert_eq!(in_hand(&s, SWITCH).len(), 2);
         assert_checks(&s);

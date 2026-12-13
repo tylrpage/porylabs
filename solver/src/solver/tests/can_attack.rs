@@ -240,7 +240,10 @@ fn with_switch_in_hand_the_line_switches_then_attaches() {
     let s = lucario(1, &[SWITCH], &[]);
     let (odds, answer) = checked(&s, &mega_brave());
     assert_eq!(odds, 1.0);
-    assert_eq!(best_line(&s, &answer), ["Switch", "attach Basic Fighting Energy"]);
+    assert_eq!(
+        best_line(&s, &answer),
+        ["Switch", "(Mega Lucario ex)", "attach Basic Fighting Energy"]
+    );
 }
 
 #[test]
@@ -567,6 +570,7 @@ fn a_choose_1_supporter_is_played_for_its_switching_mode_wherever_it_sits() {
         [
             "Draw or Switch Supporter",
             "(mode 1)",
+            "(Mega Lucario ex)",
             "attach Basic Fighting Energy"
         ]
     );
@@ -595,7 +599,10 @@ fn can_attack_mega_lucario_ex_and_rare_candy_in_hand_keeps_the_rare_candy() {
     };
     let (odds, answer) = checked(&s, &goal);
     assert_eq!(odds, 1.0);
-    assert_eq!(best_line(&s, &answer), ["Switch", "attach Basic Fighting Energy"]);
+    assert_eq!(
+        best_line(&s, &answer),
+        ["Switch", "(Mega Lucario ex)", "attach Basic Fighting Energy"]
+    );
 }
 
 #[test]
@@ -839,7 +846,10 @@ fn the_switch_way_takes_the_benched_copy_short_of_one_though_another_is_active()
     let second = benched(&s, 0);
     let (odds, answer) = checked(&s, &mega_brave());
     assert_eq!(odds, 1.0);
-    assert_eq!(best_line(&s, &answer), ["Switch", "attach Basic Fighting Energy"]);
+    assert_eq!(
+        best_line(&s, &answer),
+        ["Switch", "(Mega Lucario ex)", "attach Basic Fighting Energy"]
+    );
     assert_eq!(attached_onto(&answer), [second]);
 }
 
@@ -853,7 +863,11 @@ fn the_retreat_way_takes_the_benched_copy_too() {
     assert_eq!(odds, 1.0);
     assert_eq!(
         best_line(&s, &answer),
-        ["retreat", "attach Basic Fighting Energy"]
+        [
+            "retreat",
+            "(Basic Psychic Energy, Basic Psychic Energy)",
+            "attach Basic Fighting Energy"
+        ]
     );
     assert_eq!(attached_onto(&answer), [second]);
 }

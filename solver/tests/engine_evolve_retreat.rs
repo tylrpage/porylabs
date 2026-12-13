@@ -441,7 +441,7 @@ fn retreating_discards_the_chosen_energy_and_the_benched_pokemon_becomes_active(
 }
 
 #[test]
-fn retreating_without_enough_energy_is_rejected_and_with_just_enough_there_is_no_choice() {
+fn retreating_without_enough_energy_is_rejected_and_with_just_enough_it_is_the_one_answer() {
     let cards = common::cards();
     // Abra (Retreat Cost 1) Active, Makuhita on the Bench.
     let hand = [
@@ -457,7 +457,8 @@ fn retreating_without_enough_energy_is_rejected_and_with_just_enough_there_is_no
     let psychic = attach(&mut s, PSYCHIC);
     let before = s.record().nodes.len();
     s.submit(Command::Retreat { to: makuhita }).unwrap();
-    // The one Energy is the only way to pay: no choice.
+    // The one Energy is the only way to pay: asked, its one allowed answer.
+    assert_eq!(common::engine::answer_only(&mut s), [Pick::Card(psychic)]);
     assert_eq!(
         changes(&s, before),
         vec![
@@ -505,6 +506,7 @@ fn a_second_retreat_in_a_turn_is_rejected() {
     attach(&mut s, PSYCHIC);
     assert!(!retreated_this_turn(s.state(), 0));
     s.submit(Command::Retreat { to: makuhita }).unwrap();
+    common::engine::answer_only(&mut s);
     assert!(retreated_this_turn(s.state(), 0));
     // Makuhita has the Energy for its Retreat Cost of 2, but you've retreated this turn.
     assert_eq!(
@@ -515,6 +517,7 @@ fn a_second_retreat_in_a_turn_is_rejected() {
     next_turn(&mut s, ULTRA_BALL);
     assert!(!retreated_this_turn(s.state(), 0));
     s.submit(Command::Retreat { to: abra }).unwrap();
+    common::engine::answer_only(&mut s);
     assert_eq!(active(&s), abra);
     assert_checks(s.record());
 }
@@ -602,6 +605,7 @@ fn evolving_and_retreating_clear_special_conditions() {
     // "... or moves to the Bench": Makuhita retreats.
     let mut retreated = with_conditions(&cards, &s, makuhita);
     retreated.submit(Command::Retreat { to: abra }).unwrap();
+    common::engine::answer_only(&mut retreated);
     let me = &retreated.state().players[0];
     assert_eq!(me.bench[0].stack, vec![makuhita]);
     assert_eq!(me.bench[0].conditions, Default::default());

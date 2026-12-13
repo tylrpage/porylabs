@@ -99,12 +99,13 @@ mod tests {
     }
 
     #[test]
-    fn with_1_benched_pokemon_it_switches_that_one_without_a_choice() {
+    fn with_1_benched_pokemon_it_asks_that_one_and_switches_it_in() {
         let hand = [MAKUHITA, RIOLU, SWITCH, FIGHTING, FIGHTING, FIGHTING, FIGHTING];
         let mut s = your_turn_1(deck(), &hand, 1, &PRIZES, FIGHTING);
         let riolu = s.state().players[0].bench[0].stack[0];
         let switch = in_hand(&s, SWITCH)[0];
         s.submit(Command::PlayCard { card: switch }).unwrap();
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(riolu)]);
 
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert_eq!(
@@ -124,6 +125,7 @@ mod tests {
         let makuhita = s.state().players[0].active.as_ref().unwrap().stack[0];
         let switch = in_hand(&s, SWITCH)[0];
         s.submit(Command::PlayCard { card: switch }).unwrap();
+        answer_only(&mut s);
         // Budew, now Active, has no Retreat Cost and can still retreat this turn.
         assert_eq!(s.submit(Command::Retreat { to: makuhita }), Ok(()));
         assert_eq!(

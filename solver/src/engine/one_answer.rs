@@ -1,10 +1,10 @@
-//! Choices with one allowed answer (ticket M6c 36, `docs/engine.md`, "Choices with one
-//! allowed answer"): with `Session::offer_one_answer_choices` the engine offers a choice it
-//! would take itself, and `Choice::only_answer` answers it, read from the choice as offered
-//! (its duplicates merged). The answer leads to the game the engine's own taking leads to.
+//! Choices with one allowed answer (tickets M6c 36 and 37, `docs/engine.md`, "Choices with
+//! one allowed answer"): the engine asks every choice it reaches, whatever its allowed
+//! answers, and `Choice::only_answer` answers one with one allowed answer, read from the
+//! choice as offered (its duplicates merged).
 
 use crate::cards::testing::*;
-use crate::engine::{Choice, ChoiceKind, Command, Pause, Pick, Session};
+use crate::engine::{Choice, ChoiceKind, Command, Outcome, Pause, Pick, Session};
 use crate::game::Id;
 use crate::game::action::{ChangeKind, ConditionKind, Loc, Zone};
 
@@ -34,23 +34,21 @@ fn deck() -> Vec<(String, u32)> {
 
 const PRIZES: [&str; 6] = [PSYCHIC; 6];
 
-/// Plays `play` on `s` twice: once as the engine does today (it takes the choice itself) and
-/// once with the choice offered. Returns the choice offered and the helper's answer, after
-/// checking that answering it gives the same game as the engine's own taking.
-fn offered(s: &Session, play: impl Fn(&mut Session)) -> (Choice, Vec<Pick>) {
-    let mut taken = s.clone();
-    play(&mut taken);
+/// Plays `play` on `s`: the engine pauses at the choice, whose one allowed answer the helper
+/// gives. Returns the choice, the answer, and the session after the answer.
+fn offered(s: &Session<'static>, play: impl Fn(&mut Session)) -> (Choice, Vec<Pick>, Session<'static>) {
     let mut asked = s.clone();
-    asked.offer_one_answer_choices();
     play(&mut asked);
     let Pause::Choice(choice) = asked.pause().clone() else {
         panic!("no choice offered: {:?}", asked.pause());
     };
     let answer = choice.only_answer().expect("one allowed answer");
     asked.answer(&answer).unwrap();
-    assert_eq!(asked.state(), taken.state());
-    assert_eq!(asked.pause(), taken.pause());
-    (choice, answer)
+    (choice, answer, asked)
+}
+
+fn discarded(s: &Session) -> Vec<Id> {
+    s.state().players[0].discard.clone()
 }
 
 #[test]
@@ -61,9 +59,12 @@ fn ultra_ball_with_exactly_two_other_cards_discards_both() {
     let ball = in_hand(&s, ULTRA_BALL)[0];
     let hariyama = in_hand(&s, HARIYAMA)[0];
     let energy = in_hand(&s, FIGHTING)[0];
-    let (choice, answer) = offered(&s, |s| s.submit(Command::PlayCard { card: ball }).unwrap());
+    let (choice, answer, s) = offered(&s, |s| s.submit(Command::PlayCard { card: ball }).unwrap());
     assert_eq!(choice.kind, ChoiceKind::Discard);
     assert_eq!(answer, [Pick::Card(hariyama), Pick::Card(energy)]);
+    // Then the search of the deck: "search your deck for a Pokémon".
+    assert!(matches!(s.pause(), Pause::Choice(c) if c.kind == ChoiceKind::Search));
+    assert!(discarded(&s).contains(&hariyama) && discarded(&s).contains(&energy));
 }
 
 #[test]
@@ -74,11 +75,17 @@ fn lunatones_cost_with_one_basic_fighting_energy_discards_it() {
     let s = your_turn_1(deck(), &opening, 1, &PRIZES, PSYCHIC);
     let lunatone = s.state().players[0].active.as_ref().unwrap().stack[0];
     let energy = in_hand(&s, FIGHTING)[0];
-    let (choice, answer) = offered(&s, |s| {
+    let hand_before = s.state().players[0].hand.len();
+    let (choice, answer, s) = offered(&s, |s| {
         s.submit(Command::UseAbility { pokemon: lunatone }).unwrap()
     });
     assert_eq!(choice.kind, ChoiceKind::Discard);
     assert_eq!(answer, [Pick::Card(energy)]);
+    // "Draw 3 cards": the Energy discarded, 3 drawn.
+    let mut s = s;
+    s.call(Outcome::Cards(vec![PSYCHIC.into(); 3])).unwrap();
+    assert_eq!(discarded(&s), [energy]);
+    assert_eq!(s.state().players[0].hand.len(), hand_before - 1 + 3);
 }
 
 #[test]
@@ -93,10 +100,16 @@ fn energy_switch_with_two_basic_fighting_energy_on_one_riolu_moves_the_first() {
     let s = with_on_active(&board, 0, &[FIGHTING, FIGHTING]);
     let energy = s.state().players[0].active.as_ref().unwrap().attached.clone();
     let card = in_hand(&s, ENERGY_SWITCH)[0];
-    let (choice, answer) = offered(&s, |s| s.submit(Command::PlayCard { card }).unwrap());
+    let (choice, answer, s) = offered(&s, |s| s.submit(Command::PlayCard { card }).unwrap());
     assert_eq!(choice.kind, ChoiceKind::Attached);
     assert_eq!(answer, [Pick::Card(energy[0])]);
     assert_eq!(choice.alike, [(energy[0], vec![energy[1]])]);
+    // Then which of the 2 Benched Pokémon it moves to: two answers, asked.
+    let Pause::Choice(onto) = s.pause() else {
+        panic!("{:?}", s.pause())
+    };
+    assert_eq!(onto.options.len(), 2);
+    assert_eq!(onto.only_answer(), None);
 }
 
 #[test]
@@ -109,10 +122,11 @@ fn two_identical_benched_pokemon_to_promote_promote_the_first() {
     let s = with_damage(&s, riolu, 70);
     let s = with_conditions(&s, riolu, &[ConditionKind::Poisoned]);
     let bench: Vec<Id> = s.state().players[0].bench.iter().map(|pk| pk.stack[0]).collect();
-    let (choice, answer) = offered(&s, |s| s.submit(Command::EndTurn).unwrap());
+    let (choice, answer, s) = offered(&s, |s| s.submit(Command::EndTurn).unwrap());
     assert_eq!(choice.kind, ChoiceKind::Promote);
     assert_eq!(answer, [Pick::Card(bench[0])]);
     assert_eq!(choice.alike, [(bench[0], vec![bench[1]])]);
+    assert_eq!(s.state().players[0].active.as_ref().unwrap().stack[0], bench[0]);
 }
 
 #[test]
@@ -137,7 +151,6 @@ fn a_choice_with_two_allowed_answers_has_no_answer_from_the_helper() {
         },
     };
     let mut s = with_changes(&s, vec![onto(a, riolu), onto(b, makuhita)]);
-    s.offer_one_answer_choices();
     let card = in_hand(&s, ENERGY_SWITCH)[0];
     s.submit(Command::PlayCard { card }).unwrap();
     let Pause::Choice(choice) = s.pause().clone() else {

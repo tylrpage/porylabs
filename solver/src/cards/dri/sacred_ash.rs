@@ -184,6 +184,7 @@ mod tests {
         let (mut s, discarded) = with_discarded(&HAND, &[RIOLU, FIGHTING]);
         let card = in_hand(&s, ASH)[0];
         s.submit(Command::PlayCard { card }).unwrap();
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(discarded[0])]);
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert_eq!(
             last_changes(&s)[1..],

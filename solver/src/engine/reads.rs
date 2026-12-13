@@ -103,8 +103,8 @@ fn ultra_ball_reads_its_two_discards_and_its_pick_not_the_cards_it_could_discard
     assert_eq!(s.reads(), [ball, energy[0], energy[1], lucario]);
 }
 
-/// With exactly 2 other cards there is no choice: the engine discards both, and both are
-/// read as discarded.
+/// With exactly 2 other cards the discard is still asked, its one allowed answer both: both
+/// are read as picked.
 #[test]
 fn ultra_ball_with_exactly_two_other_cards_reads_both() {
     let opening = [MAKUHITA, MAKUHITA, MAKUHITA, RIOLU, RIOLU, ULTRA_BALL, HARIYAMA];
@@ -114,6 +114,7 @@ fn ultra_ball_with_exactly_two_other_cards_reads_both() {
     let energy = in_hand(&s, FIGHTING)[0];
     assert_eq!(hand(&s).len(), 3);
     s.submit(Command::PlayCard { card: ball }).unwrap();
+    answer_only(&mut s);
     s.answer(&[Pick::Print(RIOLU.into())]).unwrap();
     let riolu = *in_hand(&s, RIOLU).last().unwrap();
     assert_eq!(sorted(s.reads()), sorted(vec![ball, hariyama, energy, riolu]));
@@ -132,6 +133,7 @@ fn a_test_over_the_hand_reads_every_card_it_tests() {
     let solrock = s.state().players[0].bench[0].stack[0];
     let before = hand(&s);
     s.submit(Command::UseAbility { pokemon: lunatone }).unwrap();
+    answer_only(&mut s); // The two Basic Fighting Energy are one option.
     s.call(Outcome::Cards(prints(&[RIOLU, PSYCHIC, FIGHTING])))
         .unwrap();
     assert_eq!(s.pause(), &Pause::Commands(0));
@@ -164,6 +166,7 @@ fn a_condition_over_the_hand_reads_the_cards_it_tested() {
     let candy = in_hand(&s, RARE_CANDY)[0];
     let before = hand(&s);
     s.submit(Command::PlayCard { card: candy }).unwrap();
+    answer_only_choices(&mut s); // The one Basic, the one Stage 2.
     assert_eq!(s.pause(), &Pause::Commands(0));
     let mut expected = vec![abra];
     expected.extend(&before);

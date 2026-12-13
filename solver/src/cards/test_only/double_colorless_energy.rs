@@ -75,7 +75,7 @@ mod tests {
     }
 
     #[test]
-    fn retreat_cost_2_takes_only_the_2_unit_card_with_no_choice() {
+    fn retreat_cost_2_takes_only_the_2_unit_card_its_one_allowed_answer() {
         // The Basic alone doesn't cover it, and both together aren't minimal.
         for energy in [
             [DOUBLE_COLORLESS_ENERGY, FIGHTING],
@@ -88,6 +88,7 @@ mod tests {
                 .unwrap();
             let to = benched(&s);
             s.submit(Command::Retreat { to }).unwrap();
+            assert_eq!(answer_only(&mut s).options, [Pick::Card(dce)]);
             assert_eq!(s.pause(), &Pause::Commands(0));
             assert_eq!(
                 last_changes(&s),

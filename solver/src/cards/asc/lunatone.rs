@@ -19,7 +19,7 @@ card! {
 #[cfg(test)]
 mod tests {
     use crate::cards::testing::*;
-    use crate::engine::{Chance, ChanceKind, Command, Outcome, Pause, Reason, Session};
+    use crate::engine::{Chance, ChanceKind, Command, Outcome, Pause, Pick, Reason, Session};
     use crate::game::Id;
     use crate::game::action::{ActionKind, ChangeKind, Loc, Zone};
     use crate::game::record::Contents;
@@ -75,7 +75,8 @@ mod tests {
         s.submit(Command::UseAbility { pokemon: lunatone }).unwrap();
 
         // Only the Basic Fighting Energy, not Makuhita or the Psychic Energy, and the two in hand
-        // are duplicates (`docs/engine.md`, "Duplicate options"): one option, so no choice.
+        // are duplicates (`docs/engine.md`, "Duplicate options"): one option, still asked.
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(energy[0])]);
         assert!(is_draw_3(s.pause()), "{:?}", s.pause());
         s.call(Outcome::Cards(prints(&[LUNATONE, PSYCHIC, FIGHTING])))
             .unwrap();
@@ -107,12 +108,13 @@ mod tests {
     }
 
     #[test]
-    fn with_one_basic_fighting_energy_in_hand_it_is_discarded_without_a_choice() {
+    fn with_one_basic_fighting_energy_in_hand_it_asks_for_it_and_discards_it() {
         let hand = [LUNATONE, SOLROCK, FIGHTING, MAKUHITA, PSYCHIC, PSYCHIC, PSYCHIC];
         let mut s = your_turn_1(deck(), &hand, 1, &PRIZES, PSYCHIC);
         let lunatone = in_play(&s)[0];
         let energy = in_hand(&s, FIGHTING)[0];
         s.submit(Command::UseAbility { pokemon: lunatone }).unwrap();
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(energy)]);
 
         assert!(is_draw_3(s.pause()), "{:?}", s.pause());
         s.call(Outcome::Cards(prints(&[PSYCHIC; 3]))).unwrap();
@@ -183,8 +185,9 @@ mod tests {
             panic!()
         };
         assert_eq!(verdict(&s, second), Some(Ok(())));
-        // The two Basic Fighting Energy are one option: no choice.
+        // The two Basic Fighting Energy are one option.
         s.submit(Command::UseAbility { pokemon: first }).unwrap();
+        answer_only(&mut s);
         s.call(Outcome::Cards(prints(&[PSYCHIC; 3]))).unwrap();
         assert_eq!(s.pause(), &Pause::Commands(0));
 

@@ -47,6 +47,7 @@ fn a_poisoned_pokemon_reaching_its_hp_at_checkup_is_knocked_out_and_the_opponent
     let makuhita = s.state().players[0].bench[0].stack[0];
     let at = s.record().nodes.len();
     s.submit(Command::EndTurn).unwrap();
+    answer_only_choices(&mut s); // Promote the one Benched Pokémon.
 
     let after = kinds(&s, at);
     assert_eq!(
@@ -106,12 +107,13 @@ fn with_several_benched_pokemon_you_choose_which_to_promote() {
 }
 
 #[test]
-fn two_benched_pokemon_alike_in_everything_are_one_option_so_no_promote_choice() {
+fn two_benched_pokemon_alike_in_everything_are_one_option_still_asked() {
     // The two Makuhita came into play together and nothing tells them apart (`docs/engine.md`,
-    // "Duplicate options"): the first is promoted.
+    // "Duplicate options"): one option, asked, and the first is promoted.
     let mut s = poisoned_riolu(70, 2);
     let first = s.state().players[0].bench[0].stack[0];
     s.submit(Command::EndTurn).unwrap();
+    assert_eq!(answer_only(&mut s).options, [Pick::Card(first)]);
     assert!(!matches!(s.pause(), Pause::Choice(_)), "{:?}", s.pause());
     assert_eq!(s.state().players[0].active.as_ref().unwrap().stack[0], first);
 }

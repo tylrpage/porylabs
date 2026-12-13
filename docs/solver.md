@@ -586,8 +586,9 @@ tree from about 3.5 MB to 90 KB. Groups worth 0 stay summed
 into the step's no-way part ("No way to the goal" on the page, which ends the line), so a
 group named "No outs" can still reach (node 44: Lunar Cycle, 28.14%). The owner's table is read
 off the tree: the options at every level before the first draw, a nested one named after its
-parent ("Judge: play Ultra Ball"), a discard the engine answers itself (one Basic Fighting
-Energy in hand) printed as "the only choice", and each group's name. Node 44's tree: 552
+parent ("Judge: play Ultra Ball"), every choice the line answers (one with one allowed
+answer too, such as Lunar Cycle's discard with one Basic Fighting Energy in hand), and each
+group's name. Node 44's tree: 552
 chance steps. Tests: `line_rules.rs` (Ultra Ball played and kept with
 their closed forms, Lillie's Determination and Judge with Judge's odds from the reference
 search, a draw's groups named with their closed-form chances), `drawing_abilities.rs` (two
@@ -3353,7 +3354,7 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      range; which Energy pays a Retreat Cost of 2 from two Fighting and a Psychic: named
      (two answers, one count); not named: Switch to Riolu with two Benched Pokémon (the way
      asks for Riolu), Item Recovery Item taking Switch over a Blank Item, Gwynn with one
-     Hariyama (no choice). Earlier boards that now name the case, floors and lines
+     Hariyama (one allowed answer). Earlier boards that now name the case, floors and lines
      unchanged: Switch putting Makuhita on the Bench (for Hariyama to evolve it there)
      doesn't say which Benched Pokémon comes up (the Draw 2 Pokémon boards, the Enriching
      Energy range board, the second Draw 2 Pokémon); Ultra Ball's discard of 2 from a hand of

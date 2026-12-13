@@ -14,7 +14,7 @@ card! {
 #[cfg(test)]
 mod tests {
     use crate::cards::testing::*;
-    use crate::engine::{Command, Pause, Session};
+    use crate::engine::{Command, Pause, Pick, Session};
     use crate::game::Id;
     use crate::game::action::{ActionKind, ChangeKind};
 
@@ -40,6 +40,8 @@ mod tests {
         let makuhita = s.state().players[1].bench[0].stack[0];
         let at = s.record().nodes.len();
         s.submit(Command::UseAbility { pokemon: hexing }).unwrap();
+        // Their promote: their one Benched Pokémon, asked.
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(makuhita)]);
         assert_eq!(
             s.record().nodes[at].action.changes[0].kind,
             ChangeKind::Counters {

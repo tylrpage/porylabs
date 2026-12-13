@@ -16,7 +16,7 @@ card! {
 #[cfg(test)]
 mod tests {
     use crate::cards::testing::*;
-    use crate::engine::{Command, Pause, Reason};
+    use crate::engine::{Command, Pause, Pick, Reason};
 
     const MIST: &str = "TEF-161";
     const RIOLU: &str = "SCR-81"; // Punch {F}{C}, Retreat Cost 1
@@ -76,6 +76,7 @@ mod tests {
         let mist = s.state().players[0].active.as_ref().unwrap().attached[0];
         let to = s.state().players[0].bench[0].stack[0];
         s.submit(Command::Retreat { to }).unwrap();
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(mist)]);
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert_eq!(s.state().players[0].discard, vec![mist]);
         assert_checks(&s);

@@ -23,6 +23,7 @@ mod tests {
         let (active, benched) = (me.active.as_ref().unwrap().stack[0], me.bench[0].stack[0]);
         let card = in_hand(&s, ACE_SPEC_SWITCH_ITEM)[0];
         s.submit(Command::PlayCard { card }).unwrap();
+        answer_only(&mut s);
         let me = &s.state().players[0];
         assert_eq!(me.active.as_ref().unwrap().stack[0], benched);
         assert_eq!(me.bench[0].stack[0], active);

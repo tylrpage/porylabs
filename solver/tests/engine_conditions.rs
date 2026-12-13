@@ -183,6 +183,7 @@ fn a_confused_active_can_retreat_and_retreating_clears_its_conditions() {
     assert_eq!(conditions(&s, 1).rotation, Some(ConditionKind::Confused));
     let abra = abra(&s);
     s.submit(Command::Retreat { to: abra }).unwrap();
+    common::engine::answer_only(&mut s);
     let them = &s.state().players[1];
     assert_eq!(them.bench[0].stack, vec![makuhita]);
     assert_eq!(them.bench[0].conditions, Conditions::default());

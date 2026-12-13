@@ -1,6 +1,6 @@
 //! The line rules' answer as a table for the owner's review (tickets M6a 05 and 07), read off
-//! the line tree: the line (the best option at each decision, every step, a forced discard
-//! included), every option before its first draw with its odds (a nested option names its
+//! the line tree: the line (the best option at each decision, every step, each choice
+//! answered included), every option before its first draw with its odds (a nested option names its
 //! parent's), and each group of that draw with its chance, its value, its name by its outs, an
 //! example hand and the group's line. Printed from a test run on request, never by the site.
 
@@ -85,12 +85,9 @@ fn steps<'a, 's>(s: &Session<'s>, mut step: &'a LineStep) -> (Vec<String>, Sessi
         match step {
             LineStep::Command { command, next, .. } => {
                 words.push(command_words(&s, command));
-                let card = command_card(command);
-                let before = discard(&s);
                 if s.submit(command.clone()).is_err() {
                     break;
                 }
-                words.extend(forced_discard(&s, &before, card));
                 step = next;
             }
             LineStep::Choice { picks, next, .. } => {
@@ -213,35 +210,6 @@ fn group_words(cards: &Cards, group: &[GroupCards]) -> String {
         })
         .collect::<Vec<_>>()
         .join(", ")
-}
-
-/// Every discard pile's cards.
-fn discard(s: &Session) -> Vec<crate::game::Id> {
-    s.state().players.iter().flat_map(|p| p.discard.clone()).collect()
-}
-
-/// The cards a command discarded with no choice asked (Lunar Cycle's cost with one Basic
-/// Fighting Energy in hand), other than the card played.
-fn forced_discard(s: &Session, before: &[crate::game::Id], card: Option<crate::game::Id>) -> Option<String> {
-    if matches!(s.pause(), Pause::Choice(c) if c.kind == ChoiceKind::Discard) {
-        return None;
-    }
-    let names: Vec<String> = s
-        .state()
-        .players
-        .iter()
-        .flat_map(|p| p.discard.iter())
-        .filter(|id| !before.contains(id) && Some(**id) != card)
-        .map(|id| name(s, *id))
-        .collect();
-    (!names.is_empty()).then(|| format!("discard {} (the only choice)", names.join(", ")))
-}
-
-fn command_card(command: &Command) -> Option<crate::game::Id> {
-    match command {
-        Command::PlayCard { card } | Command::PlayBasic { card } => Some(*card),
-        _ => None,
-    }
 }
 
 fn card_name(cards: &Cards, print: &str) -> String {

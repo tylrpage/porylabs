@@ -2,7 +2,7 @@
 //! called outcomes up to your first turn's commands.
 
 use crate::card_data::Cards;
-use crate::engine::{Command, Opponent, Outcome, Pause, Pick, Session};
+use crate::engine::{Choice, Command, Opponent, Outcome, Pause, Pick, Session};
 use crate::game::action::{Action, ActionKind, Change, ChangeKind, Coin, ConditionKind, Loc, Note, Zone};
 use crate::game::record::{Contents, Node};
 use crate::game::state::Conditions;
@@ -702,8 +702,35 @@ fn at_the_end(s: &Session, seen: crate::game::record::Record) -> Session<'static
 /// Ends your turn; the passive opponent takes theirs; you draw `draw` for your next turn.
 pub fn next_turn(s: &mut Session, draw: &str) {
     s.submit(Command::EndTurn).unwrap();
+    answer_only_choices(s);
     s.call(Outcome::Cards(prints(&[draw]))).unwrap();
+    answer_only_choices(s);
     assert_eq!(s.pause(), &Pause::Commands(0));
+}
+
+/// Answers the choice the engine waits at with its one allowed answer, as every driver does
+/// (`Choice::only_answer`; the engine asks every choice). Fails unless such a choice waits;
+/// returns it.
+pub fn answer_only(s: &mut Session) -> Choice {
+    let Pause::Choice(choice) = s.pause().clone() else {
+        panic!("no choice waiting: {:?}", s.pause());
+    };
+    let answer = choice
+        .only_answer()
+        .unwrap_or_else(|| panic!("more than one answer: {choice:?}"));
+    s.answer(&answer).unwrap();
+    choice
+}
+
+/// Answers each choice with one allowed answer the engine waits at, in turn, until it waits
+/// for something else.
+pub fn answer_only_choices(s: &mut Session) {
+    while let Pause::Choice(choice) = s.pause().clone() {
+        let Some(answer) = choice.only_answer() else {
+            return;
+        };
+        s.answer(&answer).unwrap();
+    }
 }
 
 /// Your hand's cards of a print, in hand order.
@@ -876,6 +903,7 @@ pub fn attacker_ready(attacker: &str, energy: &str, count: u32) -> Session<'stat
 pub fn attack(s: &mut Session, position: u8) -> Vec<ChangeKind> {
     let at = s.record().nodes.len();
     s.submit(Command::Attack { attack: position }).unwrap();
+    answer_only_choices(s);
     let node = &s.record().nodes[at];
     assert!(matches!(node.action.kind, ActionKind::Attack { .. }), "{node:?}");
     node.action.changes.iter().map(|c| c.kind.clone()).collect()

@@ -197,7 +197,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
         }
         Step::Retreat { player, to } => match retreat_ways(s, player) {
             RetreatWays::Choice(choice) => s.wait(step, Pause::Choice(choice)),
-            RetreatWays::One(energy) if !s.takes_one_answer() && !energy.is_empty() => {
+            RetreatWays::One(energy) if !energy.is_empty() => {
                 let n = energy.len() as u32;
                 let choice = Choice {
                     player,
@@ -345,12 +345,6 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     .map(|pk| pk.stack[0])
                     .collect()
             });
-            if s.takes_one_answer()
-                && let [only] = bench[..]
-            {
-                promote(s, player, only)?;
-                return Ok(None);
-            }
             let choice = Choice {
                 player,
                 kind: ChoiceKind::Promote,

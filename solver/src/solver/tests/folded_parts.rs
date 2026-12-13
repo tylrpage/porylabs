@@ -91,7 +91,10 @@ fn can_attack_with_one_more_energy_than_the_cost() {
     let s = lucario(2, &[SWITCH], &[]);
     let (odds, answer) = checked(&s, &goal);
     assert_eq!(odds, 1.0);
-    assert_eq!(best_line(&s, &answer), ["Switch", "attach Basic Fighting Energy"]);
+    assert_eq!(
+        best_line(&s, &answer),
+        ["Switch", "(Mega Lucario ex)", "attach Basic Fighting Energy"]
+    );
     // No Switch: the retreat needs the attachment onto Riolu, and then the third Energy has
     // none. Mega Brave alone holds by the retreat.
     let s = lucario(2, &[], &[]);
@@ -110,7 +113,10 @@ fn two_attacks_on_one_x_ask_the_dearer_cost_not_the_sum() {
     let s = lucario(1, &[SWITCH], &[]);
     let (odds, answer) = checked(&s, &goal);
     assert_eq!(odds, 1.0);
-    assert_eq!(best_line(&s, &answer), ["Switch", "attach Basic Fighting Energy"]);
+    assert_eq!(
+        best_line(&s, &answer),
+        ["Switch", "(Mega Lucario ex)", "attach Basic Fighting Energy"]
+    );
 }
 
 #[test]

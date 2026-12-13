@@ -127,11 +127,13 @@ mod tests {
     }
 
     #[test]
-    fn with_1_opponents_benched_pokemon_it_switches_that_one_in_without_a_choice() {
+    fn with_1_opponents_benched_pokemon_it_asks_that_one_and_switches_it_in() {
         let mut s = against(1, you(), them(1));
         let riolu = s.state().players[1].bench[0].stack[0];
         let boss = in_hand(&s, BOSS_S_ORDERS)[0];
         s.submit(Command::PlayCard { card: boss }).unwrap();
+        // The engine asks every choice (`docs/engine.md`, "Choices with one allowed answer").
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(riolu)]);
 
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert_eq!(

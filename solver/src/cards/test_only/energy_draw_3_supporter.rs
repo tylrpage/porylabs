@@ -13,7 +13,7 @@ card! {
 #[cfg(test)]
 mod tests {
     use crate::cards::testing::*;
-    use crate::engine::{Chance, ChanceKind, Command, Pause, Reason};
+    use crate::engine::{Chance, ChanceKind, Command, Pause, Pick, Reason};
     use crate::game::record::Contents;
 
     const FIGHTING: &str = "MEE-14";
@@ -44,6 +44,7 @@ mod tests {
         let card = in_hand(&s, ENERGY_DRAW_3_SUPPORTER)[0];
         let energy = in_hand(&s, FIGHTING)[0];
         s.submit(Command::PlayCard { card }).unwrap();
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(energy)]);
         assert!(
             matches!(
                 s.pause(),

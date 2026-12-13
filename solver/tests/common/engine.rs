@@ -100,3 +100,16 @@ fn next_command(s: &Session, player: u8) -> Command {
         .or_else(|| legal.iter().find(|c| matches!(c, Command::Attack { .. })));
     pick.cloned().unwrap_or(Command::EndTurn)
 }
+
+/// Answers the choice the engine waits at with its one allowed answer, as every driver does
+/// (`Choice::only_answer`; the engine asks every choice). Fails unless such a choice waits.
+pub fn answer_only(s: &mut Session) -> Vec<Pick> {
+    let Pause::Choice(choice) = s.pause().clone() else {
+        panic!("no choice waiting: {:?}", s.pause());
+    };
+    let answer = choice
+        .only_answer()
+        .unwrap_or_else(|| panic!("more than one answer: {choice:?}"));
+    s.answer(&answer).unwrap();
+    answer
+}

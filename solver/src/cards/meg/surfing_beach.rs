@@ -93,9 +93,10 @@ mod tests {
     }
 
     #[test]
-    fn with_one_benched_water_pokemon_it_switches_with_no_choice() {
+    fn with_one_benched_water_pokemon_it_asks_that_one_and_switches() {
         let mut s = board(SNOVER, &[MAKUHITA, MARILL]);
         s.submit(Command::UseStadium).unwrap();
+        assert_eq!(answer_only(&mut s).options.len(), 1);
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert_eq!(active_top(&s), Some(MARILL.into()));
         assert_checks(&s);
@@ -121,6 +122,7 @@ mod tests {
     fn it_is_used_once_during_each_players_turn() {
         let mut s = board(SNOVER, &[MARILL]);
         s.submit(Command::UseStadium).unwrap();
+        answer_only(&mut s);
         // Marill is Water too: only the limit stops it.
         assert_eq!(verdict(&s), Some(Err(Reason::StadiumAlreadyUsed)));
         assert_eq!(
@@ -130,6 +132,7 @@ mod tests {
         next_turn(&mut s, MAKUHITA);
         assert_eq!(verdict(&s), Some(Ok(())));
         s.submit(Command::UseStadium).unwrap();
+        answer_only(&mut s);
         assert_eq!(active_top(&s), Some(SNOVER.into()));
         assert_checks(&s);
     }

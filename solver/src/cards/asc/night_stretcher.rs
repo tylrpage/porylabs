@@ -129,10 +129,11 @@ mod tests {
     }
 
     #[test]
-    fn with_one_card_it_can_take_that_card_goes_into_the_hand_with_no_choice() {
+    fn with_one_card_it_can_take_that_card_is_asked_and_goes_into_the_hand() {
         let (mut s, discarded) = with_discarded(&[FIGHTING, MIST, ULTRA_BALL]);
         let stretcher = in_hand(&s, NIGHT_STRETCHER)[0];
         s.submit(Command::PlayCard { card: stretcher }).unwrap();
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(discarded[0])]);
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert_eq!(
             last_changes(&s)[1],

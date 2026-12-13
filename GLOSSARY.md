@@ -115,9 +115,9 @@ _Avoid_: move, option
 
 **Choice**:
 What the engine asks a player for partway through a command: which cards, which Pokémon, how
-many, in what order, or whether to use a "may". A choice with **one allowed answer** (read
-from the choice as offered, duplicates merged: `docs/engine.md`) is answered with it by
-whoever drives the engine. On the map, a choice is **settled** when at
+many, in what order, or whether to use a "may". The engine asks every choice it reaches; a choice
+with **one allowed answer** (read from the choice as offered, duplicates merged:
+`docs/engine.md`) is answered with it by whoever drives the engine. On the map, a choice is **settled** when at
 most one allowed answer holds every pick the way's own pieces ask for (the card it moves, the
 Pokémon that fits it); a choice with more answers that the way doesn't settle is not judged
 yet (see **Way**).

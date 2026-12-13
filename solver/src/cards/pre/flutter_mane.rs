@@ -167,11 +167,14 @@ mod tests {
         }
 
         #[test]
-        fn with_one_benched_pokemon_both_go_on_it_without_a_choice() {
+        fn with_one_benched_pokemon_both_go_on_it_its_one_allowed_answer() {
             let mut s = ready(&[MAKUHITA], &[]);
             let target = opponents_active(&s);
             let [a] = benched(&s)[..] else { panic!() };
-            assert_eq!(hex_hurl(&mut s, None), [damage(target, 90), counters(a, 2)]);
+            assert_eq!(
+                hex_hurl(&mut s, Some(&[a, a])),
+                [damage(target, 90), counters(a, 2)]
+            );
             assert_eq!(s.state().players[1].bench[0].counters, 2);
             assert_checks(&s);
         }
@@ -238,7 +241,7 @@ mod tests {
             let [budew] = benched(&s)[..] else { panic!() };
             let mut s = with_damage(&s, budew, 10);
             let at = s.record().nodes.len();
-            hex_hurl(&mut s, None);
+            hex_hurl(&mut s, Some(&[budew, budew]));
             assert_eq!(
                 s.record().nodes[at + 1].action.kind,
                 ActionKind::KnockOut { pokemon: budew }

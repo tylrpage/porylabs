@@ -52,7 +52,8 @@ mod tests {
         let (pecharunt, pawniard) = (benched(&s, 0), benched(&s, 1));
         assert_eq!(verdict(&s, pecharunt), Some(Ok(())));
         s.submit(Command::UseAbility { pokemon: pecharunt }).unwrap();
-        // Pawniard is the only option (not Makuhita, not a Pecharunt ex): no choice.
+        // Pawniard is the only option (not Makuhita, not a Pecharunt ex), still asked.
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(pawniard)]);
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert_eq!(
             last_changes(&s),
@@ -126,8 +127,9 @@ mod tests {
             0,
         );
         let (first, second) = (benched(&s, 0), benched(&s, 2));
-        // The two Pawniard are duplicates: no choice.
+        // The two Pawniard are duplicates: one option.
         s.submit(Command::UseAbility { pokemon: first }).unwrap();
+        answer_only(&mut s);
         assert_eq!(verdict(&s, second), Some(Err(Reason::NamedAbilityUsed)));
     }
 

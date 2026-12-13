@@ -632,6 +632,7 @@ mod tests {
         let alakazam = in_hand(&s, ALAKAZAM)[0];
         let candy = in_hand(&s, RARE_CANDY)[0];
         s.submit(Command::PlayCard { card: candy }).unwrap();
+        answer_only_choices(&mut s);
 
         let state = after_using_ability(&s, abra);
         assert_eq!(ability_uses_this_turn(&state), vec![(0, alakazam)]);
@@ -654,6 +655,7 @@ mod tests {
         );
         assert_eq!(abilities_used_this_turn(s.state()), vec![abra]);
         s.submit(Command::PlayCard { card: candy }).unwrap();
+        answer_only_choices(&mut s);
 
         assert_eq!(abilities_used_this_turn(s.state()), Vec::<Id>::new());
         // The use this turn was Abra's.

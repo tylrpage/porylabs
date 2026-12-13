@@ -40,6 +40,7 @@ fn after_a_knock_out_the_opponent_promotes_then_the_second_attack_is_offered() {
     s.submit(Command::Attack { attack: 0 }).unwrap();
     s.call(Outcome::Cards(prints(&[MAKUHITA, MAKUHITA]))).unwrap();
     // Your prizes are all Makuhita, so taking one is no chance.
+    answer_only_choices(&mut s); // Their promote: their one Benched Pokémon.
 
     // Knock Out, prizes, their promote, and the turn goes on.
     let after = kinds(&s, at);

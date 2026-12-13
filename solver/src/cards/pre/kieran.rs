@@ -80,6 +80,7 @@ mod tests {
         let riolu = s.state().players[0].bench[0].stack[0];
         let kieran = play_kieran(&mut s);
         s.answer(&[Pick::Count(0)]).unwrap();
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(riolu)]);
 
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert_eq!(
@@ -134,7 +135,7 @@ mod tests {
     }
 
     #[test]
-    fn with_no_benched_pokemon_only_the_damage_mode_is_offered_so_it_just_runs() {
+    fn with_no_benched_pokemon_only_the_damage_mode_is_offered_and_asked() {
         // A switch with an empty Bench would do nothing, so that mode isn't offered; the
         // damage mode never does nothing, so Kieran can still be played.
         let mut s = board(0);
@@ -143,6 +144,7 @@ mod tests {
         let verdict = s.legal_commands().into_iter().find(|(c, _)| *c == command);
         assert_eq!(verdict, Some((command.clone(), Ok(()))));
         s.submit(command).unwrap();
+        assert_eq!(answer_only(&mut s).options, [Pick::Count(1)]);
 
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert!(
@@ -248,6 +250,7 @@ mod tests {
         let mut s = facing_with_kieran(PIKACHU_EX);
         play_kieran(&mut s);
         s.answer(&[Pick::Count(0)]).unwrap();
+        answer_only(&mut s);
         let card = in_hand(&s, FIGHTING)[0];
         let onto = s.state().players[0].active.as_ref().unwrap().stack[0];
         s.submit(Command::AttachEnergy { card, onto }).unwrap();

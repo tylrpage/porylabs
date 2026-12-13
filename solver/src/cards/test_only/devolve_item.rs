@@ -71,6 +71,7 @@ mod tests {
         let mut s = with_conditions(&s, makuhita, &[ConditionKind::Poisoned, ConditionKind::Confused]);
         let card = in_hand(&s, DEVOLVE_ITEM)[0];
         s.submit(Command::PlayCard { card }).unwrap();
+        answer_only(&mut s); // The one Pokémon it can devolve.
         // The only evolved Fighting Pokémon: how far it devolves, top first.
         assert_eq!(
             s.pause(),
@@ -108,6 +109,7 @@ mod tests {
         let (mut s, [makuhita, _, _]) = stage_2_active();
         let card = in_hand(&s, DEVOLVE_ITEM)[0];
         s.submit(Command::PlayCard { card }).unwrap();
+        answer_only(&mut s); // The one Pokémon it can devolve.
         s.answer(&[Pick::Card(makuhita)]).unwrap();
         let stage_1 = in_hand(&s, EVOLVE_DRAW_POKEMON)[0];
         let evolve = Command::Evolve {
@@ -121,7 +123,7 @@ mod tests {
     }
 
     #[test]
-    fn a_stage_1_devolves_to_its_basic_with_no_choice() {
+    fn a_stage_1_devolves_to_its_basic_each_choice_asked() {
         let hand = [
             MAKUHITA,
             EVOLVE_DRAW_POKEMON,
@@ -136,6 +138,7 @@ mod tests {
         let stage_1 = evolve(&mut s, EVOLVE_DRAW_POKEMON);
         let card = in_hand(&s, DEVOLVE_ITEM)[0];
         s.submit(Command::PlayCard { card }).unwrap();
+        answer_only_choices(&mut s);
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert!(s.state().players[0].hand.contains(&stage_1));
         assert_eq!(s.state().players[0].active.as_ref().unwrap().stack.len(), 1);

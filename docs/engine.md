@@ -69,9 +69,9 @@ option per copy, by print).
 The merged choice offers the first of each set of duplicates in today's order, **listed once
 per copy up to the choice's `max`**, so a choice that picks several can still take identical
 copies; `Choice::alike` holds each merged option's card with the cards it stands for. `min`,
-`max` and `only` (its sets mapped to the options, the same set once) work on what is left; when
-merging leaves a single allowed answer, the engine takes it without pausing for now ("Choices
-with one allowed answer" below). An answer may name the merged option as often as it is listed, or name any of
+`max` and `only` (its sets mapped to the options, the same set once) work on what is left; a
+choice merging leaves with a single allowed answer is still asked ("Choices with one allowed
+answer" below). An answer may name the merged option as often as it is listed, or name any of
 its cards (`Choice::option_for`); the step gets the cards named, and each further pick of a
 merged option takes the next of its cards not yet taken. Example: two Basic Fighting Energy
 attached to Riolu in the same action are one option for Energy Switch; one on Riolu and one on
@@ -92,14 +92,15 @@ opponent's, then one answer at probability 1), the line rules and their board si
 the map's ways, and the test drivers (`tests/common/engine.rs`). The importer answers no
 engine choice (its choices are questions about a log).
 
-The engine still takes such a choice itself in most places, without pausing: one option left
-after merging, and, before any merging, one target, card or mode left, or exactly as many
-cards as the count (Ultra Ball with exactly 2 other cards; Lunatone's cost with one Basic
-Fighting Energy in the hand; a Retreat Cost with one way to pay it, Energy discarded). Others
-it offers as they are (Tool Scrapper with one Tool in play). `Session::offer_one_answer_choices`
-makes the engine offer every choice it would take itself, for the driver to answer with the
-helper; the answer leads to the same game (`engine/one_answer.rs`). Taking them out of the
-engine is M6c 37.
+**The engine always asks** (M6c 37): every choice it reaches is offered, whatever its
+allowed answers, and nothing in the engine answers a choice in the player's place. One
+target, card or mode left, exactly as many cards as the count (Ultra Ball with exactly 2
+other cards; Lunatone's cost with one Basic Fighting Energy in the hand), a Retreat Cost with
+one way to pay it (Energy discarded), one option left after merging (Energy Switch with two
+merged Basic Fighting Energy on one Riolu; two identical Benched Pokémon to promote): each
+pauses at its choice like any other, and the answer is kept in the record like any other
+(`engine/one_answer.rs`). A step with nothing to pick (no option at all, a free Retreat, a
+`max` of 0) asks nothing and does nothing for it: that is no choice, not an answer.
 
 ### What a command read
 
@@ -116,9 +117,9 @@ until its own steps are done. As the code decides it, a command read:
 - **every pick** of a choice it asks: a card picked, or for a print picked from the deck the
   card it becomes. A choice's **options are not reads**: what the engine looks at to list
   them is dropped when it asks the choice (a search shows the whole deck; Ultra Ball's discard
-  lists every other card). When it takes them without asking (one option left, or exactly as
-  many as the count: Ultra Ball with exactly 2 other cards), the cards it takes are picks, and
-  what it looked at to find them is read;
+  lists every other card), and the engine asks every choice, so with exactly 2 other cards
+  Ultra Ball's discard reads the two picked. When a step finds nothing to pick and goes on
+  without a choice, what it looked at to find that is read;
 - **every card a test or a count looks at**, passing or not: a condition or a count over a
   zone looks at the print of each card of it, so it reads every card it tested (Rare Candy's
   "a Stage 2 card in your hand that evolves from that Pokémon" reads every card in the hand;
@@ -255,7 +256,8 @@ worked out from the history like the setup:
     cost, a **minimal** set. With more than one minimal set, a `RetreatCost` choice: when
     every card provides one unit, any `cost` of them (min = max = the cost); otherwise its
     options are the cards in some minimal set and the choice's `only` lists the sets. With
-    one minimal set or a cost of 0, no choice. Then the Benched
+    one minimal set, a `RetreatCost` choice of its cards (min = max = their number: its one
+    allowed answer, still asked); a cost of 0, no choice. Then the Benched
     Pokémon `to` becomes the Active: one `move` of the Energy to the discard pile, then a
     `switch`, as the importer writes it; the fold clears the retreated Pokémon's Special
     Conditions. Offered once per Benched Pokémon, so not at all with an empty Bench

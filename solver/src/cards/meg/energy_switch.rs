@@ -52,7 +52,9 @@ mod tests {
         let energy = attached(&s)[0];
         let to = benched(&s, 0);
         play(&mut s).unwrap();
-        // One Basic Energy, one other Pokémon: no choice.
+        // One Basic Energy, one other Pokémon: each still asked.
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(energy)]);
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(to)]);
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert!(attached(&s).is_empty());
         assert_eq!(s.state().players[0].bench[0].attached, [energy]);
@@ -143,7 +145,9 @@ mod tests {
             panic!("two Energy attached")
         };
         play(&mut s).unwrap();
-        // The Basic Fighting Energy is the only option: no choice, and Mist Energy stays.
+        // The Basic Fighting Energy is the only option, and Mist Energy stays.
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(fighting)]);
+        answer_only(&mut s);
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert_eq!(attached(&s), [mist]);
         assert_eq!(s.state().players[0].bench[0].attached, [fighting]);
@@ -169,7 +173,8 @@ mod tests {
         let energy = attached(&s);
         assert_eq!(energy.len(), 2);
         play(&mut s).unwrap();
-        // No choice of the Energy: the first is moved, and the choice is where to.
+        // The Energy is one option, asked: the first is moved; then where to.
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(energy[0])]);
         let Pause::Choice(choice) = s.pause().clone() else {
             panic!("{:?}", s.pause())
         };

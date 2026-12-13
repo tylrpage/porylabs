@@ -124,6 +124,7 @@ fn mega_brave_knocks_out_ceruledge_ex_you_take_2_prizes_they_promote_then_the_tu
     // 1 of the 15 pairs of the 6 prizes.
     assert!((chance.probability(&log) - 1.0 / 15.0).abs() < 1e-12);
     s.call(log).unwrap();
+    answer_only_choices(&mut s); // Their promote: their one Benched Pokémon.
 
     let after = kinds(&s, at);
     assert!(
@@ -278,6 +279,7 @@ fn a_played_card_that_brings_a_pokemon_to_its_hp_knocks_it_out_once_it_has_resol
     if let Pause::Choice(choice) = s.pause().clone() {
         s.answer(&[choice.options[0].clone()]).unwrap();
     }
+    answer_only_choices(&mut s);
     let after = kinds(&s, at);
     assert!(matches!(after[0], ActionKind::PlayCard { .. }), "{after:?}");
     assert_eq!(after[1], ActionKind::KnockOut { pokemon: makuhita });

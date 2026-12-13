@@ -92,7 +92,9 @@ mod tests {
         let stage_2 = in_hand(&s, STAGE_2)[0];
         s.submit(Command::PlayCard { card: candy }).unwrap();
 
-        // One Basic and one Stage 2 for it: no choice.
+        // One Basic and one Stage 2 for it: each still asked.
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(abra)]);
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(stage_2)]);
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert_eq!(
             last_changes(&s),
@@ -154,7 +156,8 @@ mod tests {
         );
         s.answer(&[Pick::Card(dreepy)]).unwrap();
 
-        // Dreepy's only Stage 2 in hand is Dragapult ex: no second choice.
+        // Dreepy's only Stage 2 in hand is Dragapult ex: one option, asked.
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(dragapult)]);
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert_eq!(s.state().players[0].bench[0].stack, vec![dreepy, dragapult]);
         assert_eq!(s.state().players[0].active.as_ref().unwrap().stack, vec![abra]);
@@ -179,7 +182,8 @@ mod tests {
         let alakazam_twm = in_hand(&s, ALAKAZAM_TWM)[0];
         s.submit(Command::PlayCard { card: candy }).unwrap();
 
-        // One Basic: no choice of which. Two copies of one print are one option.
+        // One Basic, asked. Two copies of one print are one option.
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(abra)]);
         assert_eq!(
             s.pause(),
             &Pause::Choice(Choice {
@@ -245,7 +249,9 @@ mod tests {
         let stage_2 = in_hand(&s, STAGE_2)[0];
         s.submit(Command::PlayCard { card: candy }).unwrap();
 
-        // Only the Abra from last turn can take it: no choice of which.
+        // Only the Abra from last turn can take it: one option, asked.
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(old)]);
+        answer_only(&mut s);
         assert_eq!(s.pause(), &Pause::Commands(0));
         let me = &s.state().players[0];
         assert_eq!(me.active.as_ref().unwrap().stack, vec![old, stage_2]);
@@ -286,6 +292,7 @@ mod tests {
             panic!("2 in hand");
         };
         s.submit(Command::PlayCard { card: first }).unwrap();
+        answer_only_choices(&mut s);
 
         assert_eq!(last_evolved_turn(s.state(), abra), Some(s.state().turn));
         // It's no longer a Basic, so the second Rare Candy has nothing to evolve.

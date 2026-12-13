@@ -240,14 +240,18 @@ fn mega_lucario_ex_active_and_riolu_on_the_bench_by_one_switch_or_the_retreat() 
     let s = lucario(1, &[SWITCH], &[]);
     let (odds, answer) = checked(&s, &goal, "Mega Lucario ex Active and Riolu Benched, Switch");
     assert_eq!(odds, 1.0);
-    assert_eq!(best_line(&s, &answer), ["Switch"]);
+    assert_eq!(best_line(&s, &answer), ["Switch", "(Mega Lucario ex)"]);
     // No Switch: the Fighting Energy pays Riolu's retreat with the Psychic on it.
     let s = lucario(1, &[], &[]);
     let (odds, answer) = checked(&s, &goal, "Mega Lucario ex Active and Riolu Benched, retreat");
     assert_eq!(odds, 1.0);
     assert_eq!(
         best_line(&s, &answer),
-        ["attach Basic Fighting Energy", "retreat"]
+        [
+            "attach Basic Fighting Energy",
+            "retreat",
+            "(Basic Psychic Energy, Basic Fighting Energy)"
+        ]
     );
 }
 

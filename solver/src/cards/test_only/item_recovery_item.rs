@@ -12,7 +12,7 @@ card! {
 #[cfg(test)]
 mod tests {
     use crate::cards::testing::*;
-    use crate::engine::{Command, Pause, Reason};
+    use crate::engine::{Command, Pause, Pick, Reason};
     use crate::game::record::Contents;
 
     const RIOLU: &str = "MEG-76";
@@ -47,6 +47,7 @@ mod tests {
         let mut s = with_in_discard(&s, &[energy, switch]);
         let card = in_hand(&s, ITEM_RECOVERY_ITEM)[0];
         s.submit(Command::PlayCard { card }).unwrap();
+        assert_eq!(answer_only(&mut s).options, [Pick::Card(switch)]);
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert_eq!(in_hand(&s, SWITCH), vec![switch]);
         assert_eq!(s.state().players[0].discard, vec![energy, card]);

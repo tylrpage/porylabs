@@ -145,7 +145,7 @@ pub enum Effect {
     },
     /// "Choose 1:": the player picks one of the modes, each a list of steps, and its steps run.
     /// A mode whose steps would all do nothing, from what both players can see, isn't offered
-    /// (the card rule on effects that would do nothing); with one mode left there's no choice.
+    /// (the card rule on effects that would do nothing); one mode left is still asked.
     Modes(Vec<Vec<Effect>>),
     /// "During this turn, …": a continuous effect in force for the player for the rest of the
     /// turn (`Source::ThisTurn`, `continuous::this_turn`: a step a played Trainer always runs).
@@ -1205,14 +1205,8 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             s.finish()?;
             Ok(None)
         }
-        Step::PlayTool { player, card } => {
+        Step::PlayTool { player, .. } => {
             let targets = s.listed(|| tool_targets(s, player));
-            if s.takes_one_answer()
-                && let [onto] = targets[..]
-            {
-                attach_tool(s, player, card, onto)?;
-                return Ok(None);
-            }
             let choice = Choice {
                 player,
                 kind: ChoiceKind::InPlay,
@@ -1258,10 +1252,6 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 let max = count.max.min(hand.len() as u32);
                 let min = count.least(in_attack(s)).min(max);
                 if max == 0 {
-                    return Ok(None);
-                }
-                if s.takes_one_answer() && hand.len() as u32 == min {
-                    discard(s, hand)?;
                     return Ok(None);
                 }
                 let choice = Choice {
@@ -1335,10 +1325,6 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 if max == 0 {
                     return Ok(None);
                 }
-                if s.takes_one_answer() && found.len() as u32 == min {
-                    put_found(s, found, to)?;
-                    return Ok(None);
-                }
                 let choice = Choice {
                     player,
                     kind: ChoiceKind::Search,
@@ -1369,15 +1355,6 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 // A card's switch is checked before (`does_nothing`); an attack's switch with
                 // an empty Bench, or an Active that doesn't pass, does nothing.
                 if bench.is_empty() || !active_passes {
-                    return Ok(None);
-                }
-                if s.takes_one_answer()
-                    && let [only] = bench[..]
-                {
-                    s.change(ChangeKind::Switch {
-                        player: side,
-                        bench: only,
-                    })?;
                     return Ok(None);
                 }
                 let choice = Choice {
@@ -1502,16 +1479,6 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 if found.is_empty() || attach_targets(s, player, to, onto).is_empty() {
                     return Ok(None);
                 }
-                if s.takes_one_answer()
-                    && let [card] = found[..]
-                {
-                    s.queue.push_front(Step::AttachOnto {
-                        player,
-                        card,
-                        effect: effect.clone(),
-                    });
-                    return Ok(None);
-                }
                 let choice = Choice {
                     player,
                     kind: ChoiceKind::Search,
@@ -1528,16 +1495,6 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 if found.is_empty() {
                     return Ok(None);
                 }
-                if s.takes_one_answer()
-                    && let [card] = found[..]
-                {
-                    s.queue.push_front(Step::AttachOnto {
-                        player,
-                        card,
-                        effect: effect.clone(),
-                    });
-                    return Ok(None);
-                }
                 let choice = Choice {
                     player,
                     kind: ChoiceKind::Attached,
@@ -1552,12 +1509,6 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             Effect::Devolve { ref filter } => {
                 let targets = s.listed(|| devolve_targets(s, player, filter));
                 if targets.is_empty() {
-                    return Ok(None);
-                }
-                if s.takes_one_answer()
-                    && let [pokemon] = targets[..]
-                {
-                    s.queue.push_front(Step::DevolveTo { player, pokemon });
                     return Ok(None);
                 }
                 let choice = Choice {
@@ -1628,10 +1579,6 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                         let bench: Vec<Id> = s.listed(|| theirs.bench.iter().map(|pk| pk.stack[0]).collect());
                         match bench[..] {
                             [] => Ok(None),
-                            [pokemon] if s.takes_one_answer() => {
-                                place_counters(s, player, owner, pokemon, n)?;
-                                Ok(None)
-                            }
                             _ if n == 0 => Ok(None),
                             _ => {
                                 // Each Benched Pokémon listed once per counter: an answer is
@@ -1667,10 +1614,6 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             Effect::MoreDamageThisTurn { .. } | Effect::Lockout(_) | Effect::Unclassified => Ok(None),
             Effect::Modes(ref modes) => match s.listing(|| offered_modes(s, player, modes))[..] {
                 [] => Ok(None),
-                [only] if s.takes_one_answer() => {
-                    queue_mode(s, player, &modes[only]);
-                    Ok(None)
-                }
                 ref offered => {
                     let choice = Choice {
                         player,
@@ -1691,12 +1634,6 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                         .map(|(onto, _)| onto)
                         .collect()
                 });
-                if s.takes_one_answer()
-                    && let [onto] = basics[..]
-                {
-                    s.queue.push_front(Step::Stage2Onto { player, onto });
-                    return Ok(None);
-                }
                 let choice = Choice {
                     player,
                     kind: ChoiceKind::InPlay,
@@ -1825,11 +1762,6 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     .map(|(_, cards)| cards)
                     .expect("checked")
             });
-            if s.takes_one_answer()
-                && let [only] = stage_2s[..]
-            {
-                return evolve(s, only, onto).map(|()| None);
-            }
             let choice = Choice {
                 player,
                 kind: ChoiceKind::Evolution,
@@ -1843,15 +1775,10 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
         }
         Step::AttachOnto {
             player,
-            card,
             effect: Effect::Attach { to, ref onto, .. },
+            ..
         } => {
             let targets = s.listed(|| attach_targets(s, player, to, onto));
-            if s.takes_one_answer()
-                && let [only] = targets[..]
-            {
-                return attach(s, card, only).map(|()| None);
-            }
             let choice = Choice {
                 player,
                 kind: match to {
@@ -1872,11 +1799,6 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             effect: Effect::MoveAttached { .. },
         } => {
             let targets = s.listed(|| other_pokemon(s, player, card));
-            if s.takes_one_answer()
-                && let [only] = targets[..]
-            {
-                return attach(s, card, only).map(|()| None);
-            }
             let choice = Choice {
                 player,
                 kind: ChoiceKind::InPlay,
@@ -1891,11 +1813,6 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
         Step::DevolveTo { player, pokemon } => {
             // The cards it can devolve to: every card of its stack but the top one.
             let below = s.listed(|| devolve_options(s, player, pokemon));
-            if s.takes_one_answer()
-                && let [only] = below[..]
-            {
-                return devolve(s, player, pokemon, only).map(|()| None);
-            }
             let choice = Choice {
                 player,
                 kind: ChoiceKind::Devolve,
