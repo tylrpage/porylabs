@@ -27,11 +27,11 @@
 
 use super::can_attack::decklist;
 use super::in_play_piece::in_play;
-use super::inert::{SWITCH, contents};
+use super::inert::{LUNATONE, SOLROCK, SWITCH, contents};
 use super::map_active::{checked, checked_with, played, ways};
 use super::*;
 use crate::cards::testing::{
-    BLANK_ITEM, DRAW_2_POKEMON, DRAW_4_SUPPORTER, as_you_saw_it, in_hand as hand_cards,
+    BLANK_ITEM, DRAW_2_POKEMON, DRAW_4_SUPPORTER, as_you_saw_it, in_hand as hand_cards, with_in_discard,
 };
 use crate::engine::{Command, Session};
 use crate::solver::{CardGroup, Place};
@@ -351,4 +351,57 @@ fn two_ways_that_conflict_over_the_switch_are_each_valued_and_the_better_kept() 
         "{}",
         answer.dump
     );
+}
+
+/// Night Stretcher: "Put a Pokémon or a Basic Energy card from your discard pile into your
+/// hand." Lunatone (MEG-74), Lunar Cycle: "Once during your turn, if you have Solrock in play,
+/// you may discard a Basic Fighting Energy card from your hand in order to use this Ability.
+/// Draw 3 cards."
+const NIGHT_STRETCHER: &str = "ASC-196";
+
+// A missed line of the map (owner, 2026-12-13): Lunar Cycle's cost is read as a move (the
+// Energy from the hand to the discard pile) but not as a need of its draw, so no way is
+// followed to "a Basic Fighting Energy in the hand" for it. The engine refuses Lunar Cycle
+// with no Energy in the hand, and the map answers 0% to 0%, below the reference search and
+// the site's solver (both 11.31%). Run with `--ignored` until the cost is a need.
+#[test]
+#[ignore = "missed line: a way's cost isn't one of its needs yet"]
+fn night_stretcher_takes_back_the_energy_lunar_cycle_discards() {
+    // Makuhita Active with no Energy (it can't retreat); Riolu, Lunatone and Solrock Benched;
+    // Night Stretcher in the hand, the one Basic Fighting Energy in the discard pile, 2 Switch
+    // among the 52 unseen cards. The only line: Night Stretcher takes the Energy back, Lunar
+    // Cycle discards it and draws 3, and a Switch drawn makes Riolu Active.
+    let s = your_turn_1_going_second(
+        decklist(&[
+            (MAKUHITA, 1),
+            (RIOLU, 1),
+            (LUNATONE, 1),
+            (SOLROCK, 1),
+            (NIGHT_STRETCHER, 1),
+            (FIGHTING, 1),
+            (SWITCH, 2),
+            (BLANK_ITEM, 2),
+        ]),
+        &[
+            MAKUHITA,
+            RIOLU,
+            LUNATONE,
+            SOLROCK,
+            NIGHT_STRETCHER,
+            FIGHTING,
+            BLANK_ITEM,
+        ],
+        3,
+        &[HARIYAMA; 6],
+        BLANK_ITEM,
+    );
+    let energy = hand_cards(&s, FIGHTING)[0];
+    let s = as_you_saw_it(&with_in_discard(&s, &[energy]), 0);
+    let answer = checked(&s, &riolu_active());
+    assert_odds(&answer, at_least_one(52, 2, 3));
+    assert_eq!(
+        ways(&answer),
+        ["Night Stretcher", "Lunatone's Lunar Cycle", "Switch"]
+    );
+    assert!(active_is(&played(&s, &answer), &[RIOLU]));
 }
