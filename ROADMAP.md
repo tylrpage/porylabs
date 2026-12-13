@@ -107,7 +107,8 @@ kept apart before the first deck search follows those.
 ## M6c — The map of ways ☐
 Spec: `docs/solver.md`, "The map of ways"; [ADR 0009](docs/adr/0009-solver-pillars.md) (the
 solver's pillars), [ADR 0010](docs/adr/0010-the-map-of-ways.md),
-[ADR 0011](docs/adr/0011-the-odds-are-a-range.md) (owner grill, 2026-12-11). Goes before the
+[ADR 0011](docs/adr/0011-the-odds-are-a-range.md) (owner grill, 2026-12-11),
+[ADR 0012](docs/adr/0012-draw-groups-split-on-demand.md) (draw groups split on demand). Goes before the
 rest of M6b and before M7: M6b's open tickets are mostly missed lines of the kind the map
 removes. M8's engine work can go on beside it. Built beside the old solver, nothing pushed
 until it has taken over.

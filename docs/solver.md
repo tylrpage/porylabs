@@ -3493,6 +3493,37 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
       groups need a search whose `Prizes` chance has many groups of its own; and Lillie's
       Determination and Judge are holes ("the hand shuffled into the deck"), so a decklist
       with them never closes its range.
+   3. *Draw groups split on demand* (owner grill 2026-12-12, [ADR 0012](adr/0012-draw-groups-split-on-demand.md);
+      decided, next before the trial goes on). Found on the dev page: node 23 of the Mega
+      Lucario ex game, "Riolu is Active" (Solrock Active alone; Fighting Gong, a Basic
+      Fighting Energy, Lunatone, Meowth ex, Lillie's Determination, Air Balloon and Gravity
+      Mountain in the hand) stopped at the budget at 6.71% to 99.91% (20,039 positions,
+      31 s). Fighting Gong → Riolu, bench it, attach the Energy, retreat is worth 99.91% and
+      was in the map, left out: Fighting Gong opens the `Prizes` chance, which the lookup's
+      classes cut into 38,649 groups (117,719 by print, 217 by Fighting Gong's filter, 3 by
+      Riolu), the likeliest 0.13%, so none of them outranked the Lunar Cycle line's groups.
+      Decided:
+      - Every chance step but a coin flip lists its groups first keyed by the classes the
+        goal's ceiling reads (`ceiling.rs`), the rest counted together; a group's own ceiling
+        is then one for all its members.
+      - Coarse groups are real groups: ranked as any group, and a line valued in one gives
+        its odds to the whole group when, from the step to the goal check, every card it
+        takes from the deck or prizes and every card it uses that the step's draw brought is
+        of a class the key keeps apart, and every later chance step on it has its key's
+        classes kept apart too (a group's key holds every class a take or a step below it
+        keeps apart, bottom up).
+      - Otherwise the group splits by just the class needed (the lookup's classes, so never
+        finer than today's groups), each count a sub-group, listed lazily one position each,
+        keeping the parent's own ceiling at no cost; the coarse valuing's positions count,
+        its value is dropped.
+      - Read from: the cards the engine's `FromDeck` and `Draw` changes name on the line,
+        and the line's commands that name a card the step's `Draw` brought, played on the
+        group's own position; the ceiling's classes from `ceiling.rs`; the classes from the
+        lookup as now. Never from the catalogue's filters, so it doesn't wait on #179.
+      Seams: node 23, "Riolu is Active": 99.91%, explored, in a few positions; node 25 still
+      100% in one position; every `map_active` and range board keeps its floor and ceiling
+      around the reference; a draw (Lillie's Determination, Lunar Cycle) split all the way
+      gives the lookup's groups, each with its chance (`map/listing_tests.rs`).
    Each is checked on node 25 (100%, explored, in well under a second) and on the boards
    above (the floor and ceiling around the reference). The map's build, which hits its 60 s
    cap on the Alakazam games, is measured again after both and decided on its own.

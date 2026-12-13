@@ -32,8 +32,9 @@ the solver plans on **one map**, built for each analysis question (a goal at a p
   conflict over the one copy). A **lookup** gives, for each card and Ability, the pieces it
   meets and the ways it is. A drawing effect is one way to every piece that wants a card in
   the hand, with nothing under it; a card drawn is looked up, and one the lookup doesn't know
-  is harmless. The draw groups keep apart exactly what the lookup knows, for ways not dead
-  for the turn.
+  is harmless. The draw groups keep apart at most what the lookup knows, for ways not dead
+  for the turn: they start keyed by the goal's ceiling and split toward that only as far as a
+  line needs ([ADR 0012](0012-draw-groups-split-on-demand.md), owner, 2026-12-12).
 - **The read is lazy** (owner, 2026-12-12, #154, in [ADR 0011](0011-the-odds-are-a-range.md)):
   the map is read from the position one way at a time, in the one ranking with the draw
   groups, and a chance step's groups are listed only when the ranking reaches it. A read

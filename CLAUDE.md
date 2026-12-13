@@ -137,7 +137,8 @@ merge commit, never pushing): `docs/parallel-sessions.md`.
   **The map of ways** (M6c, decided, being built; [ADR 0010](docs/adr/0010-the-map-of-ways.md),
   `docs/solver.md`, "The map of ways"): one graph of pieces and ways per analysis question
   replaces the line rules' separate readers, and the answer becomes a range from a floor to a
-  ceiling ([ADR 0011](docs/adr/0011-the-odds-are-a-range.md)), never sampled.
+  ceiling ([ADR 0011](docs/adr/0011-the-odds-are-a-range.md)), never sampled; a chance step's
+  groups start coarse and split only as far as a line needs ([ADR 0012](docs/adr/0012-draw-groups-split-on-demand.md)).
 - Turns are one global number internally; the UI always shows the player's own count.
 
 ## Cards
