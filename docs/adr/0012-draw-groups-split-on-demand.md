@@ -40,7 +40,11 @@ demand**, keyed only by what the lines past them need.
   only its pick is (a search's choice shows the whole deck). The engine reports these reads
   for each command; never card files, the map's reading of what an effect may take, or a list
   of checks. Every command reports its reads whether the map reads its DSL word or not, so
-  this never waits on #179.
+  this never waits on #179. Owner, on #190 (M6c 38): the reads run from the command's submit until the
+  next command's, with no cut-off where its own steps end; what listing a choice looked at is
+  read exactly when the choice had one allowed answer (then that answer was decided by the
+  looks); a card that changes zone without a look at its print reads nothing, whatever the
+  zone (`docs/engine.md`, "What a command read").
 - **A need is an open item in the one ranking** (ADR 0011): a line needing a class its group
   counts together puts nothing in the floor and the ceiling at that point in the ceiling; the
   group splits when the ranking reaches it, so a line that never turns out best costs nothing.

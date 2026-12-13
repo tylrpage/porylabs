@@ -22,11 +22,11 @@
 use super::can_attack::decklist;
 use super::in_play_piece::in_play;
 use super::inert::{LUNATONE, SOLROCK, SWITCH, contents};
-use super::map_active::checked;
+use super::map_active::{checked, map_at};
 use super::map_draws::ENRICHING_ENERGY;
 use super::*;
 use crate::cards::testing::as_you_saw_it;
-use crate::solver::Place;
+use crate::solver::{Place, Thinning};
 
 const FIGHTING_GONG: &str = "MEG-116";
 const FIGHTING: &str = "MEE-14";
@@ -215,6 +215,103 @@ fn a_test_over_the_hand_after_a_draw_splits_its_group_by_what_it_tested() {
             .dump
             .contains(&format!("Lunatone's Lunar Cycle: needs {HARIYAMA} kept apart")),
         "{}",
+        answer.dump
+    );
+}
+
+const ULTRA_BALL: &str = "MEG-131";
+const PECHARUNT_EX: &str = "SFA-39";
+const PAWNIARD: &str = "PR-SV-111";
+const DUNSPARCE: &str = "PRE-79";
+const DUDUNSPARCE: &str = "PRE-80";
+const AIR_BALLOON: &str = "ASC-181";
+
+fn pawniard_active() -> Goal {
+    in_play(PAWNIARD, Place::Active)
+}
+
+/// Going first, your turn 2, as you saw it: Makuhita Active with no Energy (Retreat Cost 2),
+/// Pawniard (Darkness, SVP 111) and Dunsparce Benched since your first turn, Ultra Ball and 2
+/// Hariyama in the hand (the other cards drawn put in the discard pile). Pecharunt ex,
+/// Dudunsparce and 4 Air Balloon among the 51 unseen cards, the rest Hariyama.
+fn a_search_whose_pick_depends_on_the_prizes() -> Session<'static> {
+    let list = [
+        (MAKUHITA, 1),
+        (PAWNIARD, 1),
+        (DUNSPARCE, 1),
+        (ULTRA_BALL, 1),
+        (PECHARUNT_EX, 1),
+        (DUDUNSPARCE, 1),
+        (AIR_BALLOON, 4),
+    ];
+    let hand = [
+        MAKUHITA, PAWNIARD, DUNSPARCE, ULTRA_BALL, HARIYAMA, HARIYAMA, HARIYAMA,
+    ];
+    let mut s = your_turn_1(decklist(&list), &hand, 2, &[HARIYAMA; 6], HARIYAMA);
+    next_turn(&mut s, HARIYAMA);
+    let extra: Vec<_> = s.state().players[0]
+        .hand
+        .iter()
+        .copied()
+        .filter(|&id| s.state().print_of(id) == Some(HARIYAMA))
+        .skip(2)
+        .collect();
+    assert_eq!(extra.len(), 3);
+    let s = with_in_discard(&s, &extra);
+    assert_eq!(s.state().players[0].hand.len(), 3);
+    as_you_saw_it(&s, 0)
+}
+
+/// Subjugating Chains: "switch 1 of your Benched Darkness Pokémon, except any Pecharunt ex,
+/// with your Active Pokémon". Run Away Draw: "draw 3 cards. If you drew any cards in this way,
+/// shuffle this Pokémon and all attached cards into your deck." Air Balloon: "The Retreat Cost
+/// of the Pokémon this card is attached to is {C}{C} less."
+///
+/// Pecharunt ex not prized: Ultra Ball takes it, it's Benched, and Subjugating Chains brings
+/// Pawniard up. Prized: Ultra Ball takes Dudunsparce, Dunsparce evolves, Run Away Draw draws
+/// 3, and an Air Balloon drawn lets Makuhita retreat. The goal's ceiling reads only Pawniard,
+/// in play, so the `Prizes` chance Ultra Ball opens starts as one group; the card Ultra Ball
+/// takes is read (its pick), and which one it takes depends on the prizes: the group splits by
+/// Pecharunt ex's class.
+#[test]
+fn a_search_whose_pick_depends_on_the_prizes_splits_the_prizes_group_by_its_class() {
+    let s = a_search_whose_pick_depends_on_the_prizes();
+    // In the sub-group with Pecharunt ex prized, Ultra Ball's way for Pecharunt ex doesn't
+    // settle what the search takes instead (ADR 0014, proposed): the reference check is the
+    // ignored test below.
+    let answer = map_at(&s, &pawniard_active(), Thinning::All);
+    assert!(
+        answer.dump.contains(&format!("needs {PECHARUNT_EX} kept apart")),
+        "{}",
+        answer.dump
+    );
+    assert!(
+        answer.dump.contains(&format!(
+            "SPLIT  a group of Ultra Ball's chance step, by {PECHARUNT_EX}"
+        )),
+        "{}",
+        answer.dump
+    );
+}
+
+/// The same board run to the end: the answer is the reference's. Ignored: a missed line (the
+/// search taking Dudunsparce when Pecharunt ex is prized, then Run Away Draw and an Air
+/// Balloon), waiting on how the map answers a choice its way doesn't settle (ADR 0014,
+/// proposed).
+#[test]
+#[ignore]
+fn a_search_whose_pick_depends_on_the_prizes_is_valued_as_the_reference() {
+    let s = a_search_whose_pick_depends_on_the_prizes();
+    let reference = odds_at(s.record(), s.record().main_line_end(), &pawniard_active());
+    let answer = checked(&s, &pawniard_active());
+    assert!(
+        (answer.floor - reference).abs() < 1e-12,
+        "{reference}\n{}",
+        answer.dump
+    );
+    assert!(
+        (answer.ceiling - reference).abs() < 1e-12,
+        "{reference}\n{}",
         answer.dump
     );
 }

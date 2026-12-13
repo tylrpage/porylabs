@@ -1115,17 +1115,17 @@ pub struct Session<'c> {
 #[derive(Clone, Debug, Default)]
 struct Reads {
     /// A command is being played: from `submit` until the engine waits for the next command,
-    /// with the answers and outcomes between.
+    /// with the answers and outcomes between, and what the rules run after its own steps.
     on: bool,
-    /// The command's own steps are done: what the rules run next (the check ladder, the next
-    /// turn) isn't the command's.
-    done: bool,
     /// How deep the engine is in listing a choice's options (`Session::listed`).
     listing: u32,
     read: Vec<Id>,
-    /// What the listing of options looked at, and the cards it listed: reads only if the
-    /// step then goes on without a choice (nothing to pick); dropped when it asks the choice.
+    /// What the listing of options looked at: read when the step goes on without a choice,
+    /// or asks one with one allowed answer; dropped when the choice it asks has more.
     pending: Vec<Id>,
+    /// The choice waiting has one allowed answer: its picks were decided by the listing,
+    /// which is read, so they aren't read as picks.
+    one_answer: bool,
 }
 
 // By hand, so the profile (`crate::profile`) can time the record apart from the rest.
@@ -1557,9 +1557,10 @@ impl<'c> Session<'c> {
     }
 
     /// The cards the command being played, or the last one played, read: the cards it names,
-    /// the cards picked in its choices, and every card whose print its check or its effect
-    /// looked at, in the order first read (`docs/engine.md`, "What a command read"). A
-    /// choice's options are not reads; only its picks are.
+    /// the cards picked in its choices, and every card whose print the engine looked at from
+    /// its `submit` until the next command's, in the order first read (`docs/engine.md`,
+    /// "What a command read"). What listing a choice's options looked at is read only when
+    /// the choice had one allowed answer; when it had more, only the picks are.
     pub fn reads(&self) -> Vec<Id> {
         self.settle_reads();
         self.reads.borrow().read.clone()
@@ -1567,7 +1568,7 @@ impl<'c> Session<'c> {
 
     fn note_read(&self, id: Id) {
         let mut reads = self.reads.borrow_mut();
-        if !reads.on || reads.done {
+        if !reads.on {
             return;
         }
         let list = if reads.listing > 0 {
@@ -1580,19 +1581,14 @@ impl<'c> Session<'c> {
         }
     }
 
-    /// Lists a choice's options: what `list` looks at, and the cards it lists, are reads only
-    /// if the step then goes on without asking (`Reads::pending`).
+    /// Lists a choice's options: what `list` looks at is read only if the step then goes on
+    /// without asking, or asks a choice with one allowed answer (`Reads::pending`). The cards
+    /// listed are not read for being listed: a card moved without a look reads nothing.
     fn listed(&self, list: impl FnOnce() -> Vec<Id>) -> Vec<Id> {
-        let cards = self.listing(list);
-        let mut reads = self.reads.borrow_mut();
-        if reads.on && !reads.done {
-            reads.pending.extend(&cards);
-        }
-        cards
+        self.listing(list)
     }
 
-    /// Lists a choice's options that aren't cards (a "Choose 1"'s modes): what `list` looks
-    /// at is read only if the step then goes on without asking.
+    /// Lists a choice's options that aren't cards (a "Choose 1"'s modes), as `listed`.
     fn listing<T>(&self, list: impl FnOnce() -> T) -> T {
         self.reads.borrow_mut().listing += 1;
         let out = list();
@@ -1610,16 +1606,38 @@ impl<'c> Session<'c> {
         }
     }
 
-    /// The engine asks a choice: its listing is its options, not reads.
-    fn drop_listing(&self) {
-        self.reads.borrow_mut().pending.clear();
+    /// The engine asks `choice`, listed with `listing` looked at, and `merging` looked at to
+    /// merge its duplicates. With one allowed answer the looks that decided it are read: the
+    /// listing's, and the merge's when only the merge made the answer one. With more, none.
+    fn asked(&self, raw_one: bool, listing: Vec<Id>, merging: Vec<Id>, choice: &Choice) {
+        let one = choice.only_answer().is_some();
+        let mut reads = self.reads.borrow_mut();
+        reads.one_answer = one;
+        reads.pending.clear();
+        if !one {
+            return;
+        }
+        let decided = if raw_one {
+            listing
+        } else {
+            [listing, merging].concat()
+        };
+        for id in decided {
+            if !reads.read.contains(&id) {
+                reads.read.push(id);
+            }
+        }
     }
 
     /// Runs a driver's answer or outcome as part of the command being played.
     fn resume_reading(&mut self, step: Step, input: Input) {
         let was = std::mem::replace(&mut self.reads.borrow_mut().on, true);
         self.settle_reads();
-        if let Input::Picks(picks) = &input {
+        let one_answer = std::mem::take(&mut self.reads.borrow_mut().one_answer);
+        // A one-answer choice's cards were decided by its listing, read when it was asked.
+        if let Input::Picks(picks) = &input
+            && !one_answer
+        {
             for pick in picks {
                 if let Pick::Card(id) = pick {
                     self.note_read(*id);
@@ -1738,8 +1756,11 @@ impl<'c> Session<'c> {
             match self.exec(step) {
                 Ok(None) => {}
                 Ok(Some(Pause::Choice(choice))) => {
+                    let raw_one = choice.only_answer().is_some();
+                    let listing = std::mem::take(&mut self.reads.borrow_mut().pending);
                     let choice = self.listing(|| self.merge(choice));
-                    self.drop_listing();
+                    let merging = std::mem::take(&mut self.reads.borrow_mut().pending);
+                    self.asked(raw_one, listing, merging, &choice);
                     self.pause = Pause::Choice(choice);
                     return;
                 }
@@ -1755,9 +1776,8 @@ impl<'c> Session<'c> {
         }
     }
 
-    /// The next step the rules run once the queue is empty: the command's own steps are done.
+    /// The next step the rules run once the queue is empty.
     fn rules_next(&mut self) -> Option<Step> {
-        self.reads.borrow_mut().done = true;
         setup::next(self).or_else(|| turn::next(self))
     }
 
@@ -1851,9 +1871,6 @@ impl<'c> Session<'c> {
 
     /// Pauses `step` until the driver answers.
     fn wait(&mut self, step: Step, pause: Pause) -> Result<Option<Pause>, EngineError> {
-        if matches!(pause, Pause::Choice(_)) {
-            self.drop_listing();
-        }
         self.waiting = Some(step);
         Ok(Some(pause))
     }
