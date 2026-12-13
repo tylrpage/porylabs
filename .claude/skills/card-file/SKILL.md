@@ -164,6 +164,7 @@ card that added it. Read the doc comment before using a word.
 | `.then(…)` (on a step or script) | "…. Then, …": the next steps | Ultra Ball |
 | `only_if(step)` | "You can use this card only if you discard 2 other cards" (a cost) | Ultra Ball |
 | `provided(condition)` | "if you have Solrock in play" (a condition of playing it) | Lunatone |
+| `.usable_on_your_first_turn_going_first()` | "If you go first, you may use this card during your first turn" (a Supporter's exception, on the script) | Carmine |
 | `in_play_named("Solrock")` | a Pokémon of yours in play with that name | Lunatone |
 | `.on_bench()` (on `in_play_named`) | "if you have Lunatone on your Bench" (the Active doesn't count) | Solrock ASC-106 |
 | `when(condition, step)` | "If …, step" | Dudunsparce |
@@ -189,6 +190,7 @@ card that added it. Read the doc comment before using a word.
 |---|---|---|
 | `discard(Hand, n)` | discard n other cards from your hand (a choice; none when the hand holds exactly n that qualify) | Ultra Ball |
 | `discard(Hand, up_to(n))` | discard up to n cards (a choice of 1 to n in a Trainer or an Ability, 0 to n in an attack; see `up_to`) | Gwynn |
+| `discard_your_hand()` | discard your hand (a choice with one allowed answer, the whole hand; none with an empty hand) | Carmine |
 | `.of(filter)` (on a discard) | "a Basic Fighting Energy card" (only cards that pass) | Lunatone |
 | `search(Deck, filter, count, Hand \| Bench)` | search your deck for …, put into hand / onto your Bench (Bench: at most the free spaces) | Ultra Ball (Bench: Buddy-Buddy Poffin) |
 | `.reveal()` (on a search) | "reveal it" | Ultra Ball |

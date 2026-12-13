@@ -128,6 +128,10 @@ pub struct Script {
     /// `not_affected_by_weakness_or_resistance`, `not_affected_by_effects_on_opponents_active`):
     /// none for any other script.
     pub rules: AttackRules,
+    /// "If you go first, you may use this card during your first turn"
+    /// (`usable_on_your_first_turn_going_first`): a Supporter's exception to the rule that
+    /// the player going first plays none on their first turn.
+    pub first_turn_going_first: bool,
 }
 
 /// An attack's own damage rules (`docs/engine.md`, "Knock Outs, prizes and attacks"): what its
@@ -199,7 +203,7 @@ impl From<Effect> for Script {
             conditions: Vec::new(),
             costs: Vec::new(),
             steps: vec![step],
-            rules: AttackRules::default(),
+            ..Script::default()
         }
     }
 }
@@ -253,6 +257,14 @@ pub fn provided(condition: Condition) -> Script {
 }
 
 impl Script {
+    /// "If you go first, you may use this card during your first turn" (Carmine): the
+    /// Supporter can be played on the first player's first turn, where no other Supporter
+    /// can (`FirstTurnGoingFirst`). No choice, no change.
+    pub fn usable_on_your_first_turn_going_first(mut self) -> Script {
+        self.first_turn_going_first = true;
+        self
+    }
+
     /// A cost after the conditions: `provided(…).only_if(cost)`. It goes before the steps.
     pub fn only_if(mut self, cost: Effect) -> Script {
         assert!(self.steps.is_empty(), "costs come before the steps");
@@ -305,6 +317,14 @@ pub fn discard(from: Zone, count: impl Into<Count>) -> Effect {
         count: count.into(),
         filter: Filter::any(),
     }
+}
+
+/// "Discard your hand" (Carmine): every card in the player's hand but the played card (which
+/// is pending). Its choice is asked with one allowed answer, the whole hand (a `Discard`
+/// choice of n to n of the n cards); none with an empty hand. Writes one `move` to the
+/// discard pile. It would do nothing with no other card in hand.
+pub fn discard_your_hand() -> Effect {
+    discard(Zone::Hand, Count::all())
 }
 
 /// A bare number is `exactly(n)`.

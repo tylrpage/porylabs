@@ -498,6 +498,16 @@ impl Count {
     pub fn least(self, in_attack: bool) -> u32 {
         if self.up_to && in_attack { 0 } else { self.min }
     }
+
+    /// Every card that passes (`discard_your_hand`): at least and at most all of them.
+    pub fn all() -> Count {
+        Count::new(u32::MAX, u32::MAX, false)
+    }
+
+    /// Takes every card that passes, however many.
+    pub fn is_all(self) -> bool {
+        self.min == u32::MAX
+    }
 }
 
 impl Filter {
@@ -568,6 +578,7 @@ fn script(s: &Session, card: Id) -> &'static Script {
             no_weakness_or_resistance: false,
             no_effects_on_defending: false,
         },
+        first_turn_going_first: false,
     };
     effect(s, card).and_then(CardEffect::script).unwrap_or(&BLANK)
 }
@@ -600,7 +611,7 @@ pub(super) fn check_play(s: &Session, player: Player, card: Id) -> Result<(), Re
     }
     if data.is_supporter() {
         // Global turn 1 is the first player's first turn.
-        if s.state.turn == 1 {
+        if s.state.turn == 1 && !script(s, card).first_turn_going_first {
             return Err(Reason::FirstTurnGoingFirst);
         }
         if supporter_played_this_turn(&s.state, s.cards, player) {
@@ -785,7 +796,7 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
     match effect {
         Effect::Discard { count, filter, .. } => {
             let passing = discardable(s, player, card, filter);
-            passing == 0 || passing < count.least(in_attack(s))
+            passing == 0 || (!count.is_all() && passing < count.least(in_attack(s)))
         }
         Effect::Search {
             from: Zone::Discard,

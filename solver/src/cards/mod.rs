@@ -228,6 +228,7 @@ const ALL: &[fn() -> CardDef] = &[
     pre::flutter_mane::def,
     pre::kieran::def,
     pre::briar::def,
+    pre::carmine::def,
     pre::riolu::def,
     pre::seaking::def,
     sfa::genesect::def,
