@@ -180,6 +180,7 @@ fn equal_keys_give_equal_legal_commands() {
     }
     // Enough positions met again by other lines for the test to mean something (2,579 to
     // 2,707 over seeds 0 to 4, 7 and 10, M6 26; 1,762 to 1,887 once the walks could also play
-    // Strange Timepiece and Dawn, 2026-12-05).
-    assert!(seen.again > 1500, "only {} positions met again", seen.again);
+    // Strange Timepiece and Dawn, 2026-12-05; 1,344 at seed 10 once the engine merged
+    // duplicate options, so lines that differed only by a copy no longer meet, M6c 12).
+    assert!(seen.again > 1000, "only {} positions met again", seen.again);
 }

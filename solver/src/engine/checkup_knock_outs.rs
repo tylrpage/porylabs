@@ -88,7 +88,10 @@ fn a_pokemon_below_its_hp_after_checkup_stays_in_play() {
 
 #[test]
 fn with_several_benched_pokemon_you_choose_which_to_promote() {
-    let mut s = poisoned_riolu(70, 2);
+    // Damage on one, so the two Makuhita aren't duplicates.
+    let s = poisoned_riolu(70, 2);
+    let first = s.state().players[0].bench[0].stack[0];
+    let mut s = with_damage(&s, first, 10);
     s.submit(Command::EndTurn).unwrap();
     let Pause::Choice(choice) = s.pause().clone() else {
         panic!("{:?}", s.pause());
@@ -100,6 +103,17 @@ fn with_several_benched_pokemon_you_choose_which_to_promote() {
     };
     s.answer(&[Pick::Card(pick)]).unwrap();
     assert_eq!(s.state().players[0].active.as_ref().unwrap().stack[0], pick);
+}
+
+#[test]
+fn two_benched_pokemon_alike_in_everything_are_one_option_so_no_promote_choice() {
+    // The two Makuhita came into play together and nothing tells them apart (`docs/engine.md`,
+    // "Duplicate options"): the first is promoted.
+    let mut s = poisoned_riolu(70, 2);
+    let first = s.state().players[0].bench[0].stack[0];
+    s.submit(Command::EndTurn).unwrap();
+    assert!(!matches!(s.pause(), Pause::Choice(_)), "{:?}", s.pause());
+    assert_eq!(s.state().players[0].active.as_ref().unwrap().stack[0], first);
 }
 
 #[test]

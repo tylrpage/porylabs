@@ -1743,7 +1743,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             // answer is the map's fixed one).
             let (picks, asked): (Vec<Pick>, Vec<Pick>) = match choice.kind {
                 ChoiceKind::Mode => match entry.modes.get(mode) {
-                    Some(&m) if choice.options.contains(&Pick::Count(m)) => {
+                    Some(&m) if choice.offers(&Pick::Count(m)) => {
                         mode += 1;
                         (vec![Pick::Count(m)], vec![Pick::Count(m)])
                     }
@@ -1775,7 +1775,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                     let mut picks = self.picked(&s, &choice, wanted, choice.min, &[]);
                     // The card the engine found on the copy, first.
                     if let Some(t) = target
-                        && choice.options.contains(&Pick::Card(t))
+                        && choice.offers(&Pick::Card(t))
                         && !picks.contains(&Pick::Card(t))
                         && !picks.is_empty()
                     {

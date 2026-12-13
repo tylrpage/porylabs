@@ -36,6 +36,47 @@ terms are in `GLOSSARY.md`. The record format it writes is
   outcomes, so it can be resolved **randomly** or **called** (the driver names the outcome:
   a line tree's branch, a card test; never a word in the UI) with one mechanism. New cards add outcomes, not new mechanisms.
 
+### Duplicate options
+
+Every choice merges its **duplicate options** when the session pauses at it, by one rule for
+every kind of choice (M6c 12, `engine/duplicates.rs`): two options are duplicates when choosing
+either leads to the same game. As the code checks it, two options naming cards `a` and `b` are
+duplicates when all of these hold:
+
+- the same card in the card data (reprints with the same text are one card), known to the
+  viewer;
+- the same place: the same player's hand, discard pile, Lost Zone or pending area; attached to
+  the same Pokémon; or both on the same player's Bench (a Pokémon is picked by its bottom
+  card). Anywhere else (the deck, the prizes, the Active, a card under the top of a stack, the
+  Stadium) an option is never a duplicate;
+- they came there alike: the turn of the last change that moved each there (none: from the
+  start), who saw it taken from the deck, the reveals that named it since, and the actions
+  that named it since (the one that moved it included) by turn and role (played, attached,
+  used an Ability, attacked, …);
+- no step queued to run after the choice names either, and the step that asked names both or
+  neither;
+- for two Benched Pokémon, also: the cards of their stacks pairwise and their attached cards
+  as sets alike (each card by the two conditions above), the same damage counters, Special
+  Conditions and face-down state, the same turns they came into play and last evolved, and
+  alike in whether they used an Ability or devolved this turn, when a Paralysis ends, and the
+  lockouts on them.
+
+A card the choice lists more than once already (each Benched Pokémon once per damage counter,
+where repeats are picks of the same card) is never merged. Coins, players, counts and the deck
+search's prints are not cards and are left as they are (the deck search already lists one
+option per copy, by print).
+
+The merged choice offers the first of each set of duplicates in today's order, **listed once
+per copy up to the choice's `max`**, so a choice that picks several can still take identical
+copies; `Choice::alike` holds each merged option's card with the cards it stands for. `min`,
+`max` and `only` (its sets mapped to the options, the same set once) work on what is left, and
+one answer left is no answer: when merging leaves a single allowed answer, the engine takes it
+without pausing. An answer may name the merged option as often as it is listed, or name any of
+its cards (`Choice::option_for`); the step gets the cards named, and each further pick of a
+merged option takes the next of its cards not yet taken. Example: two Basic Fighting Energy
+attached to Riolu in the same action are one option for Energy Switch; one on Riolu and one on
+Makuhita stay two; one attached a turn later stays apart too.
+
 Whoever drives the engine answers choices and chance: the solver's policy or search, a
 test, the test board, or (later) the importer. A called outcome is stored as an ordinary
 change on a node marked `called`; its probability is a query over what the player knew,
@@ -88,7 +129,8 @@ against the passive opponent (setup odds: node 0 of a new record);
 `Session::at(cards, record, node, passive, seed)` opens any node (new actions extend the
 main line from its end, or start a branch anywhere else). The session runs steps until it
 has to wait, and `pause()` says for what:
-- `Choice` (who, what kind, options, min–max): `answer(picks)`.
+- `Choice` (who, what kind, options, min–max, duplicates merged as in "Duplicate options"):
+  `answer(picks)`.
 - `Chance` (a coin flip, N cards from a deck with the pool they could be, which unseen
   cards are a search's unknown prizes, or which Prize cards a player takes, M8 01): `roll()`
   (seeded) or `call(outcome)`;

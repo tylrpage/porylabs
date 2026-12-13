@@ -341,6 +341,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 min: 1,
                 max: 1,
                 only: Vec::new(),
+                alike: Vec::new(),
             };
             s.wait(step, Pause::Choice(choice))
         }
@@ -1128,6 +1129,7 @@ fn retreat_ways(s: &Session, player: Player) -> RetreatWays {
             min,
             max,
             only,
+            alike: Vec::new(),
         })
     };
     // Every card one unit: the minimal sets are every choice of `cost` cards.

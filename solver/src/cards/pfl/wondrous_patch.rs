@@ -48,24 +48,16 @@ mod tests {
     }
 
     #[test]
-    fn attaches_the_chosen_basic_psychic_energy_to_the_chosen_benched_psychic_pokemon() {
+    fn attaches_a_basic_psychic_energy_to_the_chosen_benched_psychic_pokemon() {
         let hand = [MAKUHITA, ABRA, ABRA, MAKUHITA, PATCH, PSYCHIC, PSYCHIC];
-        let (mut s, discarded) = board(&hand, 3, &[PSYCHIC, PSYCHIC]);
+        let (s, discarded) = board(&hand, 3, &[PSYCHIC, PSYCHIC]);
         let bench: Vec<Id> = s.state().players[0].bench.iter().map(|pk| pk.stack[0]).collect();
+        // Damage on one Abra, so the two aren't duplicates.
+        let mut s = with_damage(&s, bench[0], 10);
         let card = in_hand(&s, PATCH)[0];
         s.submit(Command::PlayCard { card }).unwrap();
-        assert_eq!(
-            s.pause(),
-            &Pause::Choice(Choice {
-                player: 0,
-                kind: ChoiceKind::Search,
-                options: vec![Pick::Card(discarded[0]), Pick::Card(discarded[1])],
-                min: 1,
-                max: 1,
-                only: Vec::new(),
-            })
-        );
-        s.answer(&[Pick::Card(discarded[1])]).unwrap();
+        // The two Basic Psychic Energy in the discard pile are one option (`docs/engine.md`,
+        // "Duplicate options"): no choice, the first is taken.
         // The 2 Benched Abra: not the Benched Makuhita.
         assert_eq!(
             s.pause(),
@@ -76,6 +68,7 @@ mod tests {
                 min: 1,
                 max: 1,
                 only: Vec::new(),
+                alike: Vec::new(),
             })
         );
         s.answer(&[Pick::Card(bench[1])]).unwrap();
@@ -83,14 +76,14 @@ mod tests {
         assert_eq!(
             last_changes(&s)[1],
             ChangeKind::Move {
-                cards: vec![discarded[1]],
+                cards: vec![discarded[0]],
                 to: Loc {
                     zone: Zone::Attached { on: bench[1] },
                     player: None
                 }
             }
         );
-        assert_eq!(s.state().players[0].bench[1].attached, vec![discarded[1]]);
+        assert_eq!(s.state().players[0].bench[1].attached, vec![discarded[0]]);
         assert_checks(&s);
     }
 

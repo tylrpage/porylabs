@@ -58,6 +58,7 @@ mod tests {
                 min: 0,
                 max: 2,
                 only: Vec::new(),
+                alike: Vec::new(),
             })
         );
         s.answer(&[]).unwrap();
@@ -77,6 +78,7 @@ mod tests {
                 min: 0,
                 max: 1,
                 only: Vec::new(),
+                alike: Vec::new(),
             })
         );
         s.answer(&[Pick::Card(cards[0])]).unwrap();

@@ -83,15 +83,13 @@ mod tests {
         let mut s = your_turn_1(deck(), &hand, 0, &PRIZES, FIGHTING);
         let ball = in_hand(&s, ULTRA_BALL)[0];
         let energy = in_hand(&s, FIGHTING);
-        let others: Vec<Pick> = s.state().players[0]
-            .hand
-            .iter()
-            .filter(|&&id| id != ball)
-            .map(|&id| Pick::Card(id))
-            .collect();
+        let hariyama = in_hand(&s, HARIYAMA);
+        let riolu = in_hand(&s, RIOLU)[0];
         s.submit(Command::PlayCard { card: ball }).unwrap();
 
-        // Any 2 of the 6 other cards.
+        // Any 2 of the 6 other cards. Duplicates are one option listed twice (`docs/engine.md`,
+        // "Duplicate options"): the two Hariyama, and the two Basic Fighting Energy of the
+        // opening hand; the one drawn this turn came to the hand in another turn.
         let Pause::Choice(discard) = s.pause().clone() else {
             panic!("{:?}", s.pause());
         };
@@ -100,10 +98,13 @@ mod tests {
             Choice {
                 player: 0,
                 kind: ChoiceKind::Discard,
-                options: others,
+                options: [hariyama[0], hariyama[0], riolu, energy[0], energy[0], energy[2]]
+                    .map(Pick::Card)
+                    .to_vec(),
                 min: 2,
                 max: 2,
                 only: Vec::new(),
+                alike: vec![(hariyama[0], vec![hariyama[1]]), (energy[0], vec![energy[1]])],
             }
         );
         s.answer(&[Pick::Card(energy[0]), Pick::Card(energy[1])]).unwrap();

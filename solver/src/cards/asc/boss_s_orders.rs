@@ -92,6 +92,7 @@ mod tests {
                 min: 1,
                 max: 1,
                 only: Vec::new(),
+                alike: Vec::new(),
             })
         );
         let budew = bench[1];

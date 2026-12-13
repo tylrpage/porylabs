@@ -67,12 +67,15 @@ mod tests {
             &Pause::Choice(Choice {
                 player: 0,
                 kind: ChoiceKind::Discard,
-                options: vec![Pick::Card(makuhita), Pick::Card(riolus[0]), Pick::Card(riolus[1])],
+                // The two Riolu are one option listed twice (`docs/engine.md`, "Duplicate options").
+                options: vec![Pick::Card(makuhita), Pick::Card(riolus[0]), Pick::Card(riolus[0])],
                 min: 1,
                 max: 2,
                 only: Vec::new(),
+                alike: vec![(riolus[0], vec![riolus[1]])],
             })
         );
+        // A pick may still name the copy it means.
         s.answer(&[Pick::Card(makuhita), Pick::Card(riolus[1])]).unwrap();
         assert!(draws(&s, 4), "{:?}", s.pause());
         s.roll().unwrap();

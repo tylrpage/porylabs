@@ -193,6 +193,7 @@ fn an_unsupported_tool_is_attached_to_a_pokemon_without_one() {
             min: 1,
             max: 1,
             only: Vec::new(),
+            alike: Vec::new(),
         })
     );
     s.answer(&[Pick::Card(benched)]).unwrap();

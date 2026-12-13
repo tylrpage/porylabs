@@ -69,10 +69,12 @@ mod tests {
             &Pause::Choice(Choice {
                 player: 0,
                 kind: ChoiceKind::Search,
-                options: vec![Pick::Card(makuhita), Pick::Card(riolu), Pick::Card(other)],
+                // The two Riolu are one option listed twice (`docs/engine.md`, "Duplicate options").
+                options: vec![Pick::Card(makuhita), Pick::Card(riolu), Pick::Card(riolu)],
                 min: 1,
                 max: 2,
                 only: Vec::new(),
+                alike: vec![(riolu, vec![other])],
             })
         );
         s.answer(&[Pick::Card(makuhita), Pick::Card(riolu)]).unwrap();

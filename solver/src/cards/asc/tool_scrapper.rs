@@ -82,6 +82,7 @@ mod tests {
                 min: 1,
                 max: 2,
                 only: Vec::new(),
+                alike: Vec::new(),
             })
         );
         s.answer(&[Pick::Card(yours), Pick::Card(theirs)]).unwrap();

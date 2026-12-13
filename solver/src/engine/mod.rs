@@ -12,6 +12,7 @@
 mod checkup_knock_outs;
 pub mod continuous;
 pub mod damage;
+mod duplicates;
 mod effect;
 #[cfg(test)]
 mod exact_draws;
@@ -344,6 +345,9 @@ pub struct Choice {
     /// `RetreatCost` choice's minimal sets when the Energy provide different numbers of units.
     /// Empty: every set of `min` to `max` options.
     pub only: Vec<Vec<Pick>>,
+    /// Merged duplicates (`docs/engine.md`, "Duplicate options"): each merged option's card
+    /// and the cards it stands for besides itself. Empty when nothing merged.
+    pub alike: Vec<(Id, Vec<Id>)>,
 }
 
 impl Choice {
@@ -1532,6 +1536,9 @@ impl<'c> Session<'c> {
         let Pause::Choice(choice) = &self.pause else {
             return Err(Reason::NotNow);
         };
+        // A duplicate's card counts as the option it was merged into.
+        let named = picks;
+        let picks = &choice.as_options(named)[..];
         // Each pick once, or as many times as the options list it (copies of a print).
         for pick in picks {
             let times = |list: &[Pick]| list.iter().filter(|p| *p == pick).count();
@@ -1549,8 +1556,9 @@ impl<'c> Session<'c> {
         if !choice.allows(picks) {
             return Err(Reason::NotAnOption);
         }
+        let cards = choice.as_cards(named);
         let step = self.waiting.take().expect("a choice has its step");
-        self.resume(step, Input::Picks(picks.to_vec()));
+        self.resume(step, Input::Picks(cards));
         Ok(())
     }
 
@@ -1610,6 +1618,20 @@ impl<'c> Session<'c> {
             self.steps += 1;
             match self.exec(step) {
                 Ok(None) => {}
+                Ok(Some(Pause::Choice(choice))) => {
+                    let choice = self.merge(choice);
+                    // One option left after merging is no option.
+                    let one = (!choice.alike.is_empty()).then(|| choice.only_answer()).flatten();
+                    match one {
+                        Some(answer) => {
+                            let cards = choice.as_cards(&answer);
+                            let step = self.waiting.take().expect("a choice has its step");
+                            self.resume(step, Input::Picks(cards));
+                        }
+                        None => self.pause = Pause::Choice(choice),
+                    }
+                    return;
+                }
                 Ok(Some(pause)) => {
                     self.pause = pause;
                     return;

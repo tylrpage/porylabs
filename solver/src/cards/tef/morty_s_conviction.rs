@@ -12,6 +12,8 @@ card! {
 mod tests {
     use crate::cards::testing::*;
     use crate::engine::{Chance, ChanceKind, Choice, ChoiceKind, Command, Pause, Pick, Reason, Session};
+    use crate::game::Viewer;
+    use crate::game::action::ChangeKind;
     use crate::game::record::Contents;
 
     const MORTY: &str = "TEF-155";
@@ -50,22 +52,50 @@ mod tests {
     const HAND: [&str; 7] = [MAKUHITA, MORTY, FIGHTING, FIGHTING, FIGHTING, FIGHTING, FIGHTING];
 
     #[test]
+    fn a_copy_revealed_to_the_opponent_is_not_a_duplicate_of_one_that_was_not() {
+        let s = against_a_bench_of(&HAND, 2);
+        let card = in_hand(&s, MORTY)[0];
+        let energy = in_hand(&s, FIGHTING);
+        let revealed = ChangeKind::Reveal {
+            cards: [(energy[1], FIGHTING.to_string())].into_iter().collect(),
+            to: Viewer::Player(1),
+        };
+        let mut s = with_changes(&s, vec![revealed]);
+        s.submit(Command::PlayCard { card }).unwrap();
+        let Pause::Choice(choice) = s.pause().clone() else {
+            panic!("{:?}", s.pause())
+        };
+        assert_eq!(
+            choice.options,
+            [energy[0], energy[1], energy[5]].map(Pick::Card).to_vec()
+        );
+        assert_eq!(
+            choice.alike,
+            vec![(energy[0], vec![energy[2], energy[3], energy[4]])]
+        );
+    }
+
+    #[test]
     fn discards_another_card_then_draws_a_card_for_each_of_the_opponents_benched_pokemon() {
         let mut s = against_a_bench_of(&HAND, 2);
         let card = in_hand(&s, MORTY)[0];
         let energy = in_hand(&s, FIGHTING);
         let before = s.state().players[0].hand.len();
         s.submit(Command::PlayCard { card }).unwrap();
-        // Another card: the 5 Energy in hand, not Morty's Conviction itself.
+        // Another card: the Energy in hand, not Morty's Conviction itself. The 5 of the opening
+        // hand are one option (`docs/engine.md`, "Duplicate options"), the one drawn this turn
+        // another.
+        assert_eq!(energy.len(), 6);
         assert_eq!(
             s.pause(),
             &Pause::Choice(Choice {
                 player: 0,
                 kind: ChoiceKind::Discard,
-                options: energy.iter().map(|c| Pick::Card(*c)).collect(),
+                options: vec![Pick::Card(energy[0]), Pick::Card(energy[5])],
                 min: 1,
                 max: 1,
                 only: Vec::new(),
+                alike: vec![(energy[0], energy[1..5].to_vec())],
             })
         );
         s.answer(&[Pick::Card(energy[0])]).unwrap();

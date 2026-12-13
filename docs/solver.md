@@ -576,6 +576,9 @@ first). When their odds differed, the kept option's `target` names the Pokémon 
 onto or from and its place (`OptionTarget`: its top card, Active or Bench 1 to 5), read
 "Retreat into Mega Lucario ex (Bench 2)", "Attach Basic Fighting Energy to Riolu (Active)";
 equal, it reads plain. One option left is no option: the step is that line's next play.
+A choice's duplicate options never get this far: the engine merged them (`docs/engine.md`,
+"Duplicate options", M6c 12); this collapse stays for options that only read alike (two
+Riolu that differ in damage, commands rather than picks).
 Node 44's Lillie's draw: 158 groups reaching the goal shown as 6 entries (100%: two searches
 40.38%, Riolu or Solrock and a search 29.62%, Riolu and Solrock 3.78%; 70.41%: a search and
 the Energy 15.62%, Riolu or Solrock and the Energy 3.47%; 28.14%: the Energy 4.72%), and the
@@ -3651,7 +3654,12 @@ gives up with `TooBig`.
   in the hand or discard pile is its print and place; a Pokémon in play is its description
   (prints of its stack and attachments, damage, conditions, when it came into play and last
   evolved, whether it used its Ability this turn). Picks collapse only for cards in the hand,
-  the discard pile or attached, which no step waiting in the effect names.
+  the discard pile or attached, which no step waiting in the effect names. The engine merges
+  duplicate options in every choice itself (`docs/engine.md`, "Duplicate options"; M6c 12),
+  so the search reads the merged choice as it is; the classes over picks stay only where they
+  are coarser than the engine's merge (copies that came to the hand or discard pile in
+  different turns, Energy attached to two Pokémon alike), and the classes over commands stay
+  as they were.
 - **Order pruning** (sleep sets): benching Basics while the Bench has room for both,
   attaching Energy and evolving different Pokémon commute, when each is one action that
   leaves the player at their next command. After trying one, the others already tried sleep
@@ -4084,7 +4092,8 @@ worker. The history is in git history (M6 16, 20).
 
 - The search runs over the engine's **full** legal commands, so no line is missed.
 - **Copies collapse**: identical cards in the same state are one option (Nest Ball, not
-  Nest Ball #3 vs #7).
+  Nest Ball #3 vs #7). In a choice the engine merges them already (`docs/engine.md`,
+  "Duplicate options"); the search's classes do it for commands.
 - **Order pruning**: independent commands in a canonical order.
 - **No macro moves.** A hand-written layer of high-level moves ("get a Charmander onto the
   Bench") would shrink the search but only find lines its vocabulary can express, silently

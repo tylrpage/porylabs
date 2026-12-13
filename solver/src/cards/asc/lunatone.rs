@@ -19,9 +19,7 @@ card! {
 #[cfg(test)]
 mod tests {
     use crate::cards::testing::*;
-    use crate::engine::{
-        Chance, ChanceKind, Choice, ChoiceKind, Command, Outcome, Pause, Pick, Reason, Session,
-    };
+    use crate::engine::{Chance, ChanceKind, Command, Outcome, Pause, Reason, Session};
     use crate::game::Id;
     use crate::game::action::{ActionKind, ChangeKind, Loc, Zone};
     use crate::game::record::Contents;
@@ -68,7 +66,7 @@ mod tests {
     }
 
     #[test]
-    fn with_solrock_in_play_it_discards_the_chosen_basic_fighting_energy_and_draws_3() {
+    fn with_solrock_in_play_it_discards_a_basic_fighting_energy_and_draws_3() {
         let hand = [LUNATONE, SOLROCK, FIGHTING, FIGHTING, MAKUHITA, PSYCHIC, PSYCHIC];
         let mut s = your_turn_1(deck(), &hand, 1, &PRIZES, PSYCHIC);
         let lunatone = in_play(&s)[0];
@@ -76,23 +74,8 @@ mod tests {
         assert_eq!(verdict(&s, lunatone), Some(Ok(())));
         s.submit(Command::UseAbility { pokemon: lunatone }).unwrap();
 
-        // Only the Basic Fighting Energy: not Makuhita or the Psychic Energy.
-        assert_eq!(
-            s.pause(),
-            &Pause::Choice(Choice {
-                player: 0,
-                kind: ChoiceKind::Discard,
-                options: energy.iter().map(|&id| Pick::Card(id)).collect(),
-                min: 1,
-                max: 1,
-                only: Vec::new(),
-            })
-        );
-        assert_eq!(
-            s.answer(&[Pick::Card(in_hand(&s, MAKUHITA)[0])]),
-            Err(Reason::NotAnOption)
-        );
-        s.answer(&[Pick::Card(energy[1])]).unwrap();
+        // Only the Basic Fighting Energy, not Makuhita or the Psychic Energy, and the two in hand
+        // are duplicates (`docs/engine.md`, "Duplicate options"): one option, so no choice.
         assert!(is_draw_3(s.pause()), "{:?}", s.pause());
         s.call(Outcome::Cards(prints(&[LUNATONE, PSYCHIC, FIGHTING])))
             .unwrap();
@@ -110,7 +93,7 @@ mod tests {
         assert_eq!(
             changes[0],
             ChangeKind::Move {
-                cards: vec![energy[1]],
+                cards: vec![energy[0]],
                 to: Loc {
                     zone: Zone::Discard,
                     player: None
@@ -119,7 +102,7 @@ mod tests {
         );
         assert!(matches!(&changes[1], ChangeKind::Draw { player: 0, cards } if cards.len() == 3));
         assert_eq!(changes.len(), 2);
-        assert_eq!(s.state().players[0].discard, vec![energy[1]]);
+        assert_eq!(s.state().players[0].discard, vec![energy[0]]);
         assert_checks(&s);
     }
 
@@ -200,8 +183,8 @@ mod tests {
             panic!()
         };
         assert_eq!(verdict(&s, second), Some(Ok(())));
+        // The two Basic Fighting Energy are one option: no choice.
         s.submit(Command::UseAbility { pokemon: first }).unwrap();
-        s.answer(&[Pick::Card(in_hand(&s, FIGHTING)[0])]).unwrap();
         s.call(Outcome::Cards(prints(&[PSYCHIC; 3]))).unwrap();
         assert_eq!(s.pause(), &Pause::Commands(0));
 

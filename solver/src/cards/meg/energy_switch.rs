@@ -21,6 +21,7 @@ mod tests {
     const MAKUHITA: &str = "MEG-72";
     const MIST: &str = "TEF-161"; // a Special Energy
     const FIGHTING: &str = "MEE-14";
+    const RIOLU: &str = "MEG-76";
 
     fn play(s: &mut Session) -> Result<(), Reason> {
         let card = in_hand(s, ENERGY_SWITCH)[0];
@@ -67,9 +68,10 @@ mod tests {
 
     #[test]
     fn the_player_chooses_the_energy_then_another_of_their_pokemon() {
+        // Two different Benched Pokémon, so the second choice isn't one of duplicates.
         let mut s = with_attached_and_hand(
             MAKUHITA,
-            &[MAKUHITA, MAKUHITA],
+            &[MAKUHITA, RIOLU],
             &[FIGHTING, FIGHTING],
             &[ENERGY_SWITCH],
         );
@@ -85,6 +87,7 @@ mod tests {
                 min: 1,
                 max: 1,
                 only: Vec::new(),
+                alike: Vec::new(),
             })
         );
         s.answer(&[Pick::Card(energy[1])]).unwrap();
@@ -98,6 +101,7 @@ mod tests {
                 min: 1,
                 max: 1,
                 only: Vec::new(),
+                alike: Vec::new(),
             })
         );
         s.answer(&[Pick::Card(second)]).unwrap();
@@ -143,6 +147,63 @@ mod tests {
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert_eq!(attached(&s), [mist]);
         assert_eq!(s.state().players[0].bench[0].attached, [fighting]);
+        assert_checks(&s);
+    }
+
+    /// Riolu Active with Makuhita and Riolu on the Bench, Energy Switch and 2 Basic Fighting
+    /// Energy in hand.
+    fn riolu_board() -> Session<'static> {
+        with_attached_and_hand(
+            RIOLU,
+            &[MAKUHITA, RIOLU],
+            &[],
+            &[ENERGY_SWITCH, FIGHTING, FIGHTING],
+        )
+    }
+
+    #[test]
+    fn two_basic_fighting_energy_on_one_riolu_are_one_option() {
+        // Attached in the same action: alike in everything a rule reads (`docs/engine.md`,
+        // "Duplicate options").
+        let mut s = with_on_active(&riolu_board(), 0, &[FIGHTING, FIGHTING]);
+        let energy = attached(&s);
+        assert_eq!(energy.len(), 2);
+        play(&mut s).unwrap();
+        // No choice of the Energy: the first is moved, and the choice is where to.
+        let Pause::Choice(choice) = s.pause().clone() else {
+            panic!("{:?}", s.pause())
+        };
+        assert_eq!(choice.kind, ChoiceKind::InPlay);
+        s.answer(&[Pick::Card(benched(&s, 0))]).unwrap();
+        assert_eq!(s.pause(), &Pause::Commands(0));
+        assert_eq!(attached(&s), [energy[1]]);
+        assert_eq!(s.state().players[0].bench[0].attached, [energy[0]]);
+        assert_checks(&s);
+    }
+
+    #[test]
+    fn basic_fighting_energy_on_riolu_and_on_makuhita_are_two_options() {
+        let s = riolu_board();
+        let riolu = s.state().players[0].active.as_ref().unwrap().stack[0];
+        let makuhita = benched(&s, 0);
+        let [a, b] = in_hand(&s, FIGHTING)[..] else {
+            panic!()
+        };
+        let onto = |card, on| ChangeKind::Move {
+            cards: vec![card],
+            to: Loc {
+                zone: Zone::Attached { on },
+                player: None,
+            },
+        };
+        let mut s = with_changes(&s, vec![onto(a, riolu), onto(b, makuhita)]);
+        play(&mut s).unwrap();
+        let Pause::Choice(choice) = s.pause().clone() else {
+            panic!("{:?}", s.pause())
+        };
+        assert_eq!(choice.kind, ChoiceKind::Attached);
+        assert_eq!(choice.options, [Pick::Card(a), Pick::Card(b)]);
+        assert!(choice.alike.is_empty());
         assert_checks(&s);
     }
 }

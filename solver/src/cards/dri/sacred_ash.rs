@@ -62,16 +62,18 @@ mod tests {
         let deck = s.state().players[0].deck.size();
         let card = in_hand(&s, ASH)[0];
         s.submit(Command::PlayCard { card }).unwrap();
-        // The 3 Pokémon, not the Energy.
+        // The 3 Pokémon, not the Energy; the two Riolu are one option listed twice
+        // (`docs/engine.md`, "Duplicate options").
         assert_eq!(
             s.pause(),
             &Pause::Choice(Choice {
                 player: 0,
                 kind: ChoiceKind::Search,
-                options: vec![Pick::Card(makuhita), Pick::Card(riolu), Pick::Card(other)],
+                options: vec![Pick::Card(makuhita), Pick::Card(riolu), Pick::Card(riolu)],
                 min: 1,
                 max: 3,
                 only: Vec::new(),
+                alike: vec![(riolu, vec![other])],
             })
         );
         s.answer(&[Pick::Card(makuhita), Pick::Card(riolu)]).unwrap();
@@ -100,6 +102,32 @@ mod tests {
     }
 
     #[test]
+    fn the_merged_option_picked_twice_takes_both_copies() {
+        let (mut s, discarded) = with_discarded(&HAND, &[MAKUHITA, FIGHTING, RIOLU, RIOLU]);
+        let [makuhita, energy, riolu, other] = discarded[..] else {
+            unreachable!()
+        };
+        let card = in_hand(&s, ASH)[0];
+        s.submit(Command::PlayCard { card }).unwrap();
+        s.answer(&[Pick::Card(riolu), Pick::Card(riolu)]).unwrap();
+        assert_eq!(s.pause(), &Pause::Commands(0));
+        assert!(last_changes(&s).contains(&ChangeKind::ToDeck {
+            cards: vec![riolu, other],
+            pos: DeckPos::Pool
+        }));
+        assert_eq!(s.state().players[0].discard, vec![makuhita, energy, card]);
+        // Not more than the copies there are.
+        let (mut s, discarded) = with_discarded(&HAND, &[MAKUHITA, FIGHTING, RIOLU, RIOLU]);
+        s.submit(Command::PlayCard { card }).unwrap();
+        let riolu = Pick::Card(discarded[2]);
+        assert_eq!(
+            s.answer(&[riolu.clone(), riolu.clone(), riolu]),
+            Err(Reason::NotAnOption)
+        );
+        assert_checks(&s);
+    }
+
+    #[test]
     fn it_takes_up_to_5_pokemon() {
         let hand = [MAKUHITA, ASH, MAKUHITA, MAKUHITA, RIOLU, RIOLU, RIOLU];
         let (mut s, discarded) = with_discarded(&hand, &[MAKUHITA, MAKUHITA, RIOLU, RIOLU, RIOLU]);
@@ -110,12 +138,25 @@ mod tests {
             &Pause::Choice(Choice {
                 player: 0,
                 kind: ChoiceKind::Search,
-                options: discarded.iter().map(|c| Pick::Card(*c)).collect(),
+                options: [
+                    discarded[0],
+                    discarded[0],
+                    discarded[2],
+                    discarded[2],
+                    discarded[2]
+                ]
+                .map(Pick::Card)
+                .to_vec(),
                 min: 1,
                 max: 5,
                 only: Vec::new(),
+                alike: vec![
+                    (discarded[0], vec![discarded[1]]),
+                    (discarded[2], vec![discarded[3], discarded[4]]),
+                ],
             })
         );
+        // Every copy can still be taken.
         let all: Vec<Pick> = discarded.iter().map(|c| Pick::Card(*c)).collect();
         s.answer(&all).unwrap();
         assert_eq!(s.pause(), &Pause::Commands(0));

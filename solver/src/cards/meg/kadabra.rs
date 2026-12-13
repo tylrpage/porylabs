@@ -51,6 +51,7 @@ mod tests {
                 min: 0,
                 max: 1,
                 only: Vec::new(),
+                alike: Vec::new(),
             })
         );
         s.answer(&[Pick::Card(abra)]).unwrap();

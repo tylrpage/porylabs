@@ -76,12 +76,14 @@ mod tests {
 
     #[test]
     fn the_options_are_only_the_benched_darkness_pokemon_except_pecharunt_ex() {
-        let mut s = facing(
+        let s = facing(
             &[MAKUHITA, PECHARUNT, PAWNIARD, MAKUHITA, PAWNIARD, PECHARUNT_2],
             5,
             &[MAKUHITA],
             0,
         );
+        // Damage on one Pawniard, so the two aren't duplicates.
+        let mut s = with_damage(&s, benched(&s, 1), 10);
         let pecharunt = benched(&s, 0);
         s.submit(Command::UseAbility { pokemon: pecharunt }).unwrap();
         assert_eq!(
@@ -93,6 +95,7 @@ mod tests {
                 min: 1,
                 max: 1,
                 only: vec![],
+                alike: Vec::new(),
             })
         );
         let chosen = benched(&s, 3);
@@ -123,8 +126,8 @@ mod tests {
             0,
         );
         let (first, second) = (benched(&s, 0), benched(&s, 2));
+        // The two Pawniard are duplicates: no choice.
         s.submit(Command::UseAbility { pokemon: first }).unwrap();
-        s.answer(&[Pick::Card(benched(&s, 1))]).unwrap();
         assert_eq!(verdict(&s, second), Some(Err(Reason::NamedAbilityUsed)));
     }
 

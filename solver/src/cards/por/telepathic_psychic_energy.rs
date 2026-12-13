@@ -84,6 +84,7 @@ mod tests {
                 min: 0,
                 max: 2,
                 only: Vec::new(),
+                alike: Vec::new(),
             })
         );
         assert_eq!(s.record().nodes.len(), nodes);

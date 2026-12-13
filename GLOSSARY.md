@@ -121,6 +121,12 @@ Pokémon that fits it); a choice with more answers that the way doesn't settle i
 yet (see **Way**).
 _Avoid_: prompt, decision
 
+**Duplicate options**:
+Two options of one choice that lead to the same game (the same card in the same place, come
+there alike, nothing a rule reads telling them apart; `docs/engine.md`). The engine offers
+them as one option, listed once per copy up to the choice's maximum.
+_Avoid_: copies (for options; copies collapse is the solver's speed-up)
+
 **Chance**:
 A step whose outcome is random: a draw, a coin flip, a prize taken, a look at the top of the
 deck.

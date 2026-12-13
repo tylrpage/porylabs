@@ -68,8 +68,10 @@ mod tests {
 
     #[test]
     fn with_two_benched_pokemon_you_choose_which_one_comes_in() {
-        let mut s = dunsparce_ready(2);
+        // Damage on one, so the two Benched Pokémon aren't duplicates.
+        let s = dunsparce_ready(2);
         let bench = benched(&s, 0);
+        let mut s = with_damage(&s, bench[0], 10);
         s.submit(crate::engine::Command::Attack { attack: 0 }).unwrap();
 
         let Pause::Choice(choice) = s.pause().clone() else {

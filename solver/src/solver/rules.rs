@@ -2609,7 +2609,7 @@ impl Rules<'_, '_> {
         target: Option<&CardGroup>,
         requirements: bool,
     ) -> Vec<Pick> {
-        let offered = |id: Id| choice.options.contains(&Pick::Card(id));
+        let offered = |id: Id| choice.offers(&Pick::Card(id));
         let cost = Cost {
             target,
             requirements,

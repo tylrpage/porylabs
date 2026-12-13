@@ -2096,7 +2096,7 @@ impl Rules<'_, '_> {
             }
             let pick = match choice.kind {
                 ChoiceKind::Benched | ChoiceKind::InPlay | ChoiceKind::Promote => {
-                    Some(Pick::Card(x)).filter(|p| choice.options.contains(p))
+                    Some(Pick::Card(x)).filter(|p| choice.offers(p))
                 }
                 ChoiceKind::Search => choice
                     .options
@@ -2169,7 +2169,7 @@ impl Rules<'_, '_> {
             w.has_energy()
                 && self.target_x(s, w).is_some_and(|(x, cost)| {
                     self.short(s, x, &cost, &[]) > 0
-                        && (choice.kind == ChoiceKind::Search || choice.options.contains(&Pick::Card(x)))
+                        && (choice.kind == ChoiceKind::Search || choice.offers(&Pick::Card(x)))
                 })
         });
         let energy_way = if energy_way.has_energy() {
@@ -2189,7 +2189,7 @@ impl Rules<'_, '_> {
         if accelerating && let Some((x, cost)) = self.target_x(s, &energy_way) {
             let pick = match choice.kind {
                 ChoiceKind::Benched | ChoiceKind::InPlay | ChoiceKind::Promote => {
-                    Some(Pick::Card(x)).filter(|p| choice.options.contains(p))
+                    Some(Pick::Card(x)).filter(|p| choice.offers(p))
                 }
                 ChoiceKind::Search => {
                     let short = self.short(s, x, &cost, &[]);
@@ -2217,7 +2217,7 @@ impl Rules<'_, '_> {
         }
         let pick = match choice.kind {
             ChoiceKind::Benched | ChoiceKind::Promote => match self.switch_out_to.take() {
-                Some(to) => Some(Pick::Card(to)).filter(|p| choice.options.contains(p)),
+                Some(to) => Some(Pick::Card(to)).filter(|p| choice.offers(p)),
                 None => in_play
                     .iter()
                     .filter(|pk| !pk.active && self.is_x(&way, pk.top_print, pk.top))
@@ -2226,7 +2226,7 @@ impl Rules<'_, '_> {
                         _ => 1,
                     })
                     .map(|pk| Pick::Card(pk.bottom))
-                    .filter(|p| choice.options.contains(p)),
+                    .filter(|p| choice.offers(p)),
             },
             ChoiceKind::InPlay => {
                 let hand = &state.players[self.search.player as usize].hand;
@@ -2240,7 +2240,7 @@ impl Rules<'_, '_> {
                     .iter()
                     .filter(|pk| {
                         Self::place_allows(&way, pk.active)
-                            && choice.options.contains(&Pick::Card(pk.bottom))
+                            && choice.offers(&Pick::Card(pk.bottom))
                             && stage_2s
                                 .iter()
                                 .any(|c| crate::engine::skips_stage_1(self.search.cards, c, &pk.top.name))
@@ -2276,7 +2276,7 @@ impl Rules<'_, '_> {
                 let i = modes
                     .iter()
                     .position(|mode| mode.iter().any(|e| e.walk().any(|f| f.switches_your_active)))?;
-                Some(Pick::Count(i as u32)).filter(|p| choice.options.contains(p))
+                Some(Pick::Count(i as u32)).filter(|p| choice.offers(p))
             }
             _ => return None,
         };

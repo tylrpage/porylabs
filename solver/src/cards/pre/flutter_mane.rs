@@ -137,6 +137,7 @@ mod tests {
                     min: 2,
                     max: 2,
                     only: Vec::new(),
+                    alike: Vec::new(),
                 })
             );
         }
