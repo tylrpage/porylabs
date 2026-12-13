@@ -884,17 +884,21 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
     }
 }
 
+/// Whether the card passes `filter`. A filter every card passes ("2 other cards") looks at no
+/// print, so it reads nothing (`Session::reads`); the card must still be known.
+fn passes(s: &Session, id: Id, filter: &Filter) -> bool {
+    if filter.is_any() {
+        return s.state.print_of(id).is_some();
+    }
+    s.card(id).is_some_and(|c| filter.passes(c))
+}
+
 /// The side's Benched Pokémon (by bottom card) whose top card passes `filter`.
 fn switchable(s: &Session, side: Player, filter: &Filter) -> Vec<Id> {
     s.state.players[side as usize]
         .bench
         .iter()
-        .filter(|pk| {
-            pk.stack
-                .last()
-                .and_then(|&id| s.card(id))
-                .is_some_and(|c| filter.passes(c))
-        })
+        .filter(|pk| pk.stack.last().is_some_and(|&id| passes(s, id, filter)))
         .map(|pk| pk.stack[0])
         .collect()
 }
@@ -962,7 +966,7 @@ fn discardable(s: &Session, player: Player, card: Id, filter: &Filter) -> u32 {
     s.state.players[player as usize]
         .hand
         .iter()
-        .filter(|&&id| id != card && s.card(id).is_some_and(|c| filter.passes(c)))
+        .filter(|&&id| id != card && passes(s, id, filter))
         .count() as u32
 }
 
@@ -988,12 +992,7 @@ fn attach_targets(s: &Session, player: Player, to: Zone, onto: &Filter) -> Vec<I
     };
     pokemon
         .into_iter()
-        .filter(|pk| {
-            pk.stack
-                .last()
-                .and_then(|&id| s.card(id))
-                .is_some_and(|c| onto.passes(c))
-        })
+        .filter(|pk| pk.stack.last().is_some_and(|&id| passes(s, id, onto)))
         .map(|pk| pk.stack[0])
         .collect()
 }
@@ -1009,7 +1008,7 @@ fn movable_attached(s: &Session, player: Player, filter: &Filter) -> Vec<Id> {
         .iter()
         .chain(&me.bench)
         .flat_map(|pk| pk.attached.iter().copied())
-        .filter(|&id| s.card(id).is_some_and(|c| filter.passes(c)))
+        .filter(|&id| passes(s, id, filter))
         .collect()
 }
 
@@ -1045,12 +1044,7 @@ fn devolve_targets(s: &Session, player: Player, filter: &Filter) -> Vec<Id> {
         .iter()
         .chain(&me.bench)
         .filter(|pk| pk.stack.len() > 1)
-        .filter(|pk| {
-            pk.stack
-                .last()
-                .and_then(|&id| s.card(id))
-                .is_some_and(|c| filter.passes(c))
-        })
+        .filter(|pk| pk.stack.last().is_some_and(|&id| passes(s, id, filter)))
         .map(|pk| pk.stack[0])
         .collect()
 }
@@ -1212,7 +1206,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             Ok(None)
         }
         Step::PlayTool { player, card } => {
-            let targets = tool_targets(s, player);
+            let targets = s.listed(|| tool_targets(s, player));
             if let [onto] = targets[..] {
                 attach_tool(s, player, card, onto)?;
                 return Ok(None);
@@ -1250,12 +1244,14 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 count,
                 ref filter,
             } => {
-                let hand: Vec<Id> = s.state.players[player as usize]
-                    .hand
-                    .iter()
-                    .copied()
-                    .filter(|&id| s.card(id).is_some_and(|c| filter.passes(c)))
-                    .collect();
+                let hand: Vec<Id> = s.listed(|| {
+                    s.state.players[player as usize]
+                        .hand
+                        .iter()
+                        .copied()
+                        .filter(|&id| passes(s, id, filter))
+                        .collect()
+                });
                 // A cost is checked before (`can_pay`); an attack's discard takes what it can.
                 let max = count.max.min(hand.len() as u32);
                 let min = count.least(in_attack(s)).min(max);
@@ -1331,7 +1327,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 ..
             } => {
                 // The discard pile is public: its cards have ids, so the options are cards.
-                let found = discard_found(s, player, filter);
+                let found = s.listed(|| discard_found(s, player, filter));
                 let max = count.max.min(found.len() as u32).min(room(s, player, to));
                 let min = count.least(in_attack(s)).min(max);
                 if max == 0 {
@@ -1362,13 +1358,12 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 ref active,
             } => {
                 let side = whose.of(player);
-                let bench = switchable(s, side, filter);
+                let bench = s.listed(|| switchable(s, side, filter));
                 let active_passes = s.state.players[side as usize]
                     .active
                     .as_ref()
                     .and_then(|pk| pk.stack.last())
-                    .and_then(|&id| s.card(id))
-                    .is_some_and(|c| active.passes(c));
+                    .is_some_and(|&id| passes(s, id, active));
                 // A card's switch is checked before (`does_nothing`); an attack's switch with
                 // an empty Bench, or an Active that doesn't pass, does nothing.
                 if bench.is_empty() || !active_passes {
@@ -1456,7 +1451,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 Ok(None)
             }
             Effect::DiscardTools { count } => {
-                let tools = tools_in_play(s, player);
+                let tools = s.listed(|| tools_in_play(s, player));
                 if tools.is_empty() {
                     return Ok(None);
                 }
@@ -1497,7 +1492,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 to,
                 ref onto,
             } => {
-                let found = discard_found(s, player, filter);
+                let found = s.listed(|| discard_found(s, player, filter));
                 // A card's attach is checked before (`does_nothing`); an attack's does nothing
                 // without a card or a Pokémon for it.
                 if found.is_empty() || attach_targets(s, player, to, onto).is_empty() {
@@ -1523,7 +1518,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 s.wait(step, Pause::Choice(choice))
             }
             Effect::MoveAttached { ref filter } => {
-                let found = movable_attached(s, player, filter);
+                let found = s.listed(|| movable_attached(s, player, filter));
                 if found.is_empty() {
                     return Ok(None);
                 }
@@ -1547,7 +1542,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 s.wait(step, Pause::Choice(choice))
             }
             Effect::Devolve { ref filter } => {
-                let targets = devolve_targets(s, player, filter);
+                let targets = s.listed(|| devolve_targets(s, player, filter));
                 if targets.is_empty() {
                     return Ok(None);
                 }
@@ -1620,7 +1615,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                         Ok(None)
                     }
                     CountersOn::OpponentsBenched => {
-                        let bench: Vec<Id> = theirs.bench.iter().map(|pk| pk.stack[0]).collect();
+                        let bench: Vec<Id> = s.listed(|| theirs.bench.iter().map(|pk| pk.stack[0]).collect());
                         match bench[..] {
                             [] => Ok(None),
                             [pokemon] => {
@@ -1660,7 +1655,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 Ok(None)
             }
             Effect::MoreDamageThisTurn { .. } | Effect::Lockout(_) | Effect::Unclassified => Ok(None),
-            Effect::Modes(ref modes) => match offered_modes(s, player, modes)[..] {
+            Effect::Modes(ref modes) => match s.listing(|| offered_modes(s, player, modes))[..] {
                 [] => Ok(None),
                 [only] => {
                     queue_mode(s, player, &modes[only]);
@@ -1680,10 +1675,12 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 }
             },
             Effect::EvolveSkippingStage1 => {
-                let basics: Vec<Id> = stage_2_targets(s, player)
-                    .into_iter()
-                    .map(|(onto, _)| onto)
-                    .collect();
+                let basics: Vec<Id> = s.listed(|| {
+                    stage_2_targets(s, player)
+                        .into_iter()
+                        .map(|(onto, _)| onto)
+                        .collect()
+                });
                 if let [onto] = basics[..] {
                     s.queue.push_front(Step::Stage2Onto { player, onto });
                     return Ok(None);
@@ -1809,11 +1806,13 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             s.wait(step, Pause::Choice(choice))
         }
         Step::Stage2Onto { player, onto } => {
-            let stage_2s = stage_2_targets(s, player)
-                .into_iter()
-                .find(|(basic, _)| *basic == onto)
-                .map(|(_, cards)| cards)
-                .expect("checked");
+            let stage_2s = s.listed(|| {
+                stage_2_targets(s, player)
+                    .into_iter()
+                    .find(|(basic, _)| *basic == onto)
+                    .map(|(_, cards)| cards)
+                    .expect("checked")
+            });
             if let [only] = stage_2s[..] {
                 return evolve(s, only, onto).map(|()| None);
             }
@@ -1833,7 +1832,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             card,
             effect: Effect::Attach { to, ref onto, .. },
         } => {
-            let targets = attach_targets(s, player, to, onto);
+            let targets = s.listed(|| attach_targets(s, player, to, onto));
             if let [only] = targets[..] {
                 return attach(s, card, only).map(|()| None);
             }
@@ -1856,7 +1855,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             card,
             effect: Effect::MoveAttached { .. },
         } => {
-            let targets = other_pokemon(s, player, card);
+            let targets = s.listed(|| other_pokemon(s, player, card));
             if let [only] = targets[..] {
                 return attach(s, card, only).map(|()| None);
             }
@@ -1873,7 +1872,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
         }
         Step::DevolveTo { player, pokemon } => {
             // The cards it can devolve to: every card of its stack but the top one.
-            let below = devolve_options(s, player, pokemon);
+            let below = s.listed(|| devolve_options(s, player, pokemon));
             if let [only] = below[..] {
                 return devolve(s, player, pokemon, only).map(|()| None);
             }
@@ -1996,7 +1995,7 @@ fn discard_found(s: &Session, player: Player, filter: &Filter) -> Vec<Id> {
         .discard
         .iter()
         .copied()
-        .filter(|&id| s.card(id).is_some_and(|c| filter.passes(c)))
+        .filter(|&id| passes(s, id, filter))
         .collect()
 }
 

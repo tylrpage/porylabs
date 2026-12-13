@@ -325,11 +325,13 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             Ok(None)
         }
         Step::Promote { player } => {
-            let bench: Vec<Id> = s.state.players[player as usize]
-                .bench
-                .iter()
-                .map(|pk| pk.stack[0])
-                .collect();
+            let bench: Vec<Id> = s.listed(|| {
+                s.state.players[player as usize]
+                    .bench
+                    .iter()
+                    .map(|pk| pk.stack[0])
+                    .collect()
+            });
             if let [only] = bench[..] {
                 promote(s, player, only)?;
                 return Ok(None);

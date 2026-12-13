@@ -25,6 +25,8 @@ mod known_cards_search;
 #[cfg(test)]
 mod known_deck_order;
 pub mod lockout;
+#[cfg(test)]
+mod reads;
 mod rng;
 #[cfg(test)]
 mod second_attack;
@@ -34,6 +36,7 @@ mod turn;
 #[cfg(test)]
 mod unknown_deck;
 
+use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -1102,6 +1105,26 @@ pub struct Session<'c> {
     next_id: Id,
     steps: u32,
     rng: Rng,
+    /// The cards the command being played (or the last one) read (`reads`).
+    reads: RefCell<Reads>,
+}
+
+/// What a played command read so far (`docs/engine.md`, "What a command read").
+#[derive(Clone, Debug, Default)]
+struct Reads {
+    /// A command is being played: from `submit` until the engine waits for the next command,
+    /// with the answers and outcomes between.
+    on: bool,
+    /// The command's own steps are done: what the rules run next (the check ladder, the next
+    /// turn) isn't the command's.
+    done: bool,
+    /// How deep the engine is in listing a choice's options (`Session::listed`).
+    listing: u32,
+    read: Vec<Id>,
+    /// What the listing of options looked at, and the cards it listed: reads only if the
+    /// engine takes them without asking (one option, or as many as the count); dropped when
+    /// it asks the choice.
+    pending: Vec<Id>,
 }
 
 // By hand, so the profile (`crate::profile`) can time the record apart from the rest.
@@ -1126,6 +1149,7 @@ impl Clone for Session<'_> {
             next_id,
             steps,
             rng,
+            reads,
         } = self;
         let record = {
             profile!("engine: clone the record");
@@ -1149,6 +1173,7 @@ impl Clone for Session<'_> {
             next_id: *next_id,
             steps: *steps,
             rng: rng.clone(),
+            reads: reads.clone(),
         }
     }
 }
@@ -1236,6 +1261,7 @@ impl<'c> Session<'c> {
             next_id,
             steps: 0,
             rng: Rng::new(seed),
+            reads: RefCell::default(),
         };
         session.run();
         Ok(session)
@@ -1322,7 +1348,9 @@ impl<'c> Session<'c> {
     }
 
     /// The card data of an instance the viewer knows.
+    /// While a command is played, the engine's look is a read of the card (`reads`).
     pub fn card(&self, id: Id) -> Option<&Card> {
+        self.note_read(id);
         match self.state.print_of(id)? {
             PLACEHOLDER => Some(&self.placeholder),
             print => self.cards.of_print(print),
@@ -1484,11 +1512,22 @@ impl<'c> Session<'c> {
     /// Runs a command, or rejects it with the reason (writing nothing).
     pub fn submit(&mut self, command: Command) -> Result<(), Reason> {
         profile!("engine: submit");
-        self.check(&command)?;
+        let before = self.reads.replace(Reads {
+            on: true,
+            ..Reads::default()
+        });
+        if let Err(reason) = self.check(&command) {
+            self.reads.replace(before);
+            return Err(reason);
+        }
         let Pause::Commands(player) = self.pause else {
+            self.reads.replace(before);
             return Err(Reason::NotNow);
         };
         self.steps = 0;
+        for id in named(&command) {
+            self.note_read(id);
+        }
         match command {
             Command::PlaceStart { active, bench } => {
                 self.queue.push_back(Step::Place {
@@ -1512,7 +1551,85 @@ impl<'c> Session<'c> {
             command => self.queue.push_back(turn::step(player, command)),
         }
         self.run();
+        self.reads.borrow_mut().on = false;
         Ok(())
+    }
+
+    /// The cards the command being played, or the last one played, read: the cards it names,
+    /// the cards picked in its choices, and every card whose print its check or its effect
+    /// looked at, in the order first read (`docs/engine.md`, "What a command read"). A
+    /// choice's options are not reads; only its picks are.
+    pub fn reads(&self) -> Vec<Id> {
+        self.settle_reads();
+        self.reads.borrow().read.clone()
+    }
+
+    fn note_read(&self, id: Id) {
+        let mut reads = self.reads.borrow_mut();
+        if !reads.on || reads.done {
+            return;
+        }
+        let list = if reads.listing > 0 {
+            &mut reads.pending
+        } else {
+            &mut reads.read
+        };
+        if !list.contains(&id) {
+            list.push(id);
+        }
+    }
+
+    /// Lists a choice's options: what `list` looks at, and the cards it lists, are reads only
+    /// if the engine then takes them without asking (`Reads::pending`).
+    fn listed(&self, list: impl FnOnce() -> Vec<Id>) -> Vec<Id> {
+        let cards = self.listing(list);
+        let mut reads = self.reads.borrow_mut();
+        if reads.on && !reads.done {
+            reads.pending.extend(&cards);
+        }
+        cards
+    }
+
+    /// Lists a choice's options that aren't cards (a "Choose 1"'s modes): what `list` looks
+    /// at is read only if the engine takes the option without asking.
+    fn listing<T>(&self, list: impl FnOnce() -> T) -> T {
+        self.reads.borrow_mut().listing += 1;
+        let out = list();
+        self.reads.borrow_mut().listing -= 1;
+        out
+    }
+
+    /// The listing before this point was taken without asking: its looks are reads.
+    fn settle_reads(&self) {
+        let mut reads = self.reads.borrow_mut();
+        for id in std::mem::take(&mut reads.pending) {
+            if !reads.read.contains(&id) {
+                reads.read.push(id);
+            }
+        }
+    }
+
+    /// The engine asks a choice: its listing is its options, not reads.
+    fn drop_listing(&self) {
+        self.reads.borrow_mut().pending.clear();
+    }
+
+    /// Runs a driver's answer or outcome as part of the command being played.
+    fn resume_reading(&mut self, step: Step, input: Input) {
+        let was = std::mem::replace(&mut self.reads.borrow_mut().on, true);
+        self.settle_reads();
+        if let Input::Picks(picks) = &input {
+            for pick in picks {
+                if let Pick::Card(id) = pick {
+                    self.note_read(*id);
+                }
+            }
+        }
+        // A print picked from the deck is read as the card it becomes.
+        let prints = matches!(&input, Input::Picks(p) if p.iter().any(|p| matches!(p, Pick::Print(_))));
+        let mark = self.building.as_ref().map_or(0, |b| b.action.changes.len());
+        self.resume(step, input, prints.then_some(mark));
+        self.reads.borrow_mut().on = was;
     }
 
     fn check(&self, command: &Command) -> Result<(), Reason> {
@@ -1558,7 +1675,7 @@ impl<'c> Session<'c> {
         }
         let cards = choice.as_cards(named);
         let step = self.waiting.take().expect("a choice has its step");
-        self.resume(step, Input::Picks(cards));
+        self.resume_reading(step, Input::Picks(cards));
         Ok(())
     }
 
@@ -1583,7 +1700,7 @@ impl<'c> Session<'c> {
         }
         self.called = true;
         let step = self.waiting.take().expect("a chance has its step");
-        self.resume(step, Input::Outcome(outcome));
+        self.resume_reading(step, Input::Outcome(outcome));
         Ok(())
     }
 
@@ -1594,7 +1711,7 @@ impl<'c> Session<'c> {
         };
         let outcome = chance.draw(&mut self.rng);
         let step = self.waiting.take().expect("a chance has its step");
-        self.resume(step, Input::Outcome(outcome));
+        self.resume_reading(step, Input::Outcome(outcome));
         Ok(())
     }
 
@@ -1607,7 +1724,7 @@ impl<'c> Session<'c> {
             }
             let step = match self.queue.pop_front() {
                 Some(step) => step,
-                None => match setup::next(self).or_else(|| turn::next(self)) {
+                None => match self.rules_next() {
                     Some(step) => step,
                     None => {
                         self.pause = Pause::Ended;
@@ -1616,17 +1733,19 @@ impl<'c> Session<'c> {
                 },
             };
             self.steps += 1;
+            self.settle_reads();
             match self.exec(step) {
                 Ok(None) => {}
                 Ok(Some(Pause::Choice(choice))) => {
-                    let choice = self.merge(choice);
+                    let choice = self.listing(|| self.merge(choice));
+                    self.drop_listing();
                     // One option left after merging is no option.
                     let one = (!choice.alike.is_empty()).then(|| choice.only_answer()).flatten();
                     match one {
                         Some(answer) => {
                             let cards = choice.as_cards(&answer);
                             let step = self.waiting.take().expect("a choice has its step");
-                            self.resume(step, Input::Picks(cards));
+                            self.resume_reading(step, Input::Picks(cards));
                         }
                         None => self.pause = Pause::Choice(choice),
                     }
@@ -1644,6 +1763,12 @@ impl<'c> Session<'c> {
         }
     }
 
+    /// The next step the rules run once the queue is empty: the command's own steps are done.
+    fn rules_next(&mut self) -> Option<Step> {
+        self.reads.borrow_mut().done = true;
+        setup::next(self).or_else(|| turn::next(self))
+    }
+
     fn stop(&mut self, error: EngineError) {
         self.queue.clear();
         self.waiting = None;
@@ -1654,7 +1779,9 @@ impl<'c> Session<'c> {
         self.pause = Pause::Stopped(error);
     }
 
-    fn resume(&mut self, step: Step, input: Input) {
+    /// `prints_from`: the answer picked prints from the deck, and the action's changes from
+    /// this index on hold the cards they became.
+    fn resume(&mut self, step: Step, input: Input, prints_from: Option<usize>) {
         let resumed = match step {
             Step::Retreat { .. }
             | Step::Promote { .. }
@@ -1674,6 +1801,18 @@ impl<'c> Session<'c> {
         if let Err(e) = resumed {
             self.stop(e);
             return;
+        }
+        if let (Some(mark), Some(building)) = (prints_from, &self.building) {
+            let taken: Vec<Id> = building.action.changes[mark..]
+                .iter()
+                .flat_map(|c| match &c.kind {
+                    ChangeKind::FromDeck { cards, .. } => cards.iter().map(|c| c.id).collect(),
+                    _ => Vec::new(),
+                })
+                .collect();
+            for id in taken {
+                self.note_read(id);
+            }
         }
         self.run();
     }
@@ -1720,6 +1859,9 @@ impl<'c> Session<'c> {
 
     /// Pauses `step` until the driver answers.
     fn wait(&mut self, step: Step, pause: Pause) -> Result<Option<Pause>, EngineError> {
+        if matches!(pause, Pause::Choice(_)) {
+            self.drop_listing();
+        }
         self.waiting = Some(step);
         Ok(Some(pause))
     }
@@ -1913,6 +2055,19 @@ impl<'c> Session<'c> {
 enum Input {
     Picks(Vec<Pick>),
     Outcome(Outcome),
+}
+
+/// The cards a command names: the card it plays, attaches or evolves with, the Pokémon it
+/// puts that onto, uses or retreats to.
+fn named(command: &Command) -> Vec<Id> {
+    match command {
+        Command::PlaceStart { active, bench } => active.iter().chain(bench).copied().collect(),
+        Command::PlayBasic { card } | Command::PlayCard { card } => vec![*card],
+        Command::AttachEnergy { card, onto } | Command::Evolve { card, onto } => vec![*card, *onto],
+        Command::Retreat { to } => vec![*to],
+        Command::UseAbility { pokemon } => vec![*pokemon],
+        Command::UseStadium | Command::Attack { .. } | Command::EndTurn => Vec::new(),
+    }
 }
 
 fn record_error(e: game::RecordError) -> EngineError {

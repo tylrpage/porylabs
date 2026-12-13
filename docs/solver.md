@@ -3555,7 +3555,7 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
         keeping the parent's own ceiling at no cost; the coarse valuing's positions count,
         its value is dropped.
       - Read from: the engine's report of the cards each command played on the line read, on
-        the group's own position (new: the engine says what a command read); the ceiling's classes from `ceiling.rs`; the classes from the
+        the group's own position (`Session::reads`, `docs/engine.md`, "What a command read"); the ceiling's classes from `ceiling.rs`; the classes from the
         lookup as now. Never from the catalogue's filters, so it doesn't wait on #179.
       Seams: node 23, "Riolu is Active": 99.91%, explored, in a few positions; node 25 still
       100% in one position; every `map_active` and range board keeps its floor and ceiling

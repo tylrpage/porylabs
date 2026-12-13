@@ -77,6 +77,40 @@ merged option takes the next of its cards not yet taken. Example: two Basic Figh
 attached to Riolu in the same action are one option for Energy Switch; one on Riolu and one on
 Makuhita stay two; one attached a turn later stays apart too.
 
+### What a command read
+
+For every command played, the engine reports the cards it **read** (`Session::reads`, M6c 33):
+the cards whose print the command's check or its effect looked at, so the map can tell when a
+line's odds hold in every hand of a coarse draw group (ADR 0012, "Read from the engine"). One
+rule for every command and every DSL word, with no list of checks: the engine notes a card each
+time it looks up an instance's print while a command is played (`Session::card`), from
+`submit` (its check included) through the answers and outcomes of its choices and chances,
+until its own steps are done. As the code decides it, a command read:
+
+- **the cards it names**: the card played, attached or evolved with, the Pokémon it goes onto,
+  the Pokémon using an Ability, the Pokémon retreated to (`Command`'s fields);
+- **every pick** of a choice it asks: a card picked, or for a print picked from the deck the
+  card it becomes. A choice's **options are not reads**: what the engine looks at to list
+  them is dropped when it asks the choice (a search shows the whole deck; Ultra Ball's discard
+  lists every other card). When it takes them without asking (one option left, or exactly as
+  many as the count: Ultra Ball with exactly 2 other cards), the cards it takes are picks, and
+  what it looked at to find them is read;
+- **every card a test or a count looks at**, passing or not: a condition or a count over a
+  zone looks at the print of each card of it, so it reads every card it tested (Rare Candy's
+  "a Stage 2 card in your hand that evolves from that Pokémon" reads every card in the hand;
+  Lunatone's cost, a Basic Fighting Energy card to discard, reads every card in the hand, and
+  its "Solrock in play" the Pokémon in play; an Ability's check reads the Pokémon in play it
+  tests for a restriction). A test is never cut to the cards that passed: whether no card or
+  how many cards of a kind are there depends on each one.
+- A test or a count of **no kind** ("2 other cards", "for each card in your hand") looks at no
+  print and reads nothing.
+
+Not reads: the cards drawn (a chance, not a look), a whole zone moved without a look (Judge's
+hand into the deck), and what the rules run after the command's own steps (the check ladder,
+Checkup, the next turn). A rejected command reads nothing: `reads` still gives the last
+command's. Example: the turn's Energy attachment reads the Energy and the Pokémon, nothing else
+in the hand; Fighting Gong reads itself and the Riolu it takes, never the deck it shows.
+
 Whoever drives the engine answers choices and chance: the solver's policy or search, a
 test, the test board, or (later) the importer. A called outcome is stored as an ordinary
 change on a node marked `called`; its probability is a query over what the player knew,
