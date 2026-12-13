@@ -39,6 +39,7 @@ use crate::game::state::Pokemon;
 use crate::game::{Id, Player, Print};
 use crate::solver::Move;
 
+use super::super::key::{Key, Keys};
 use super::catalogue::{Action, Source};
 use super::chance;
 use super::graph::{At, Candidate, Map, Piece, Unjudged};
@@ -425,8 +426,86 @@ pub(crate) fn mark(what: impl FnOnce() -> String) {
     }
 }
 
+/// With progress on, the floor and the time are printed each time the positions pass a multiple
+/// of this.
+const FLOOR_EVERY: u64 = 5_000;
+
 pub(crate) fn progressing() -> bool {
     PROGRESS.with(|c| c.get())
+}
+
+thread_local! {
+    static COUNT_READS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Counts the map's reads by position (`ReadCounts`), for a by-hand run and the tests; progress
+/// on counts them too. Off, nothing is keyed or kept.
+#[doc(hidden)]
+pub fn count_reads(on: bool) {
+    COUNT_READS.with(|c| c.set(on));
+}
+
+fn counting_reads() -> bool {
+    COUNT_READS.with(|c| c.get()) || progressing()
+}
+
+/// How many times the map was read (`Lines::read`, the hole's case once), and at how many
+/// distinct positions by the solver's position key (`Keys::position`, cards equal by print).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ReadCounts {
+    pub reads: u64,
+    pub distinct: u64,
+    /// Reads at a position with no key, not in `distinct`.
+    pub unkeyed: u64,
+    /// The reads of the most read positions, the most first (up to 5).
+    pub most: Vec<u64>,
+}
+
+impl std::fmt::Display for ReadCounts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let most: Vec<String> = self.most.iter().map(u64::to_string).collect();
+        write!(
+            f,
+            "{} reads at {} distinct positions ({} not keyed); the most read: {} times",
+            self.reads,
+            self.distinct,
+            self.unkeyed,
+            most.join(", ")
+        )
+    }
+}
+
+/// The range when the positions passed a multiple of `FLOOR_EVERY` (with progress on), and
+/// when it stopped.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FloorAt {
+    pub positions: u64,
+    pub floor: f64,
+    pub ceiling: f64,
+    /// Since the valuing started (the map's first read).
+    pub time: std::time::Duration,
+}
+
+/// The reads counted so far, by position key.
+struct ReadTally<'c> {
+    keys: Keys<'c>,
+    by_key: std::collections::HashMap<Key, u64>,
+    reads: u64,
+    unkeyed: u64,
+}
+
+impl<'c> ReadTally<'c> {
+    fn counts(&self) -> ReadCounts {
+        let mut most: Vec<u64> = self.by_key.values().copied().collect();
+        most.sort_unstable_by(|a, b| b.cmp(a));
+        most.truncate(5);
+        ReadCounts {
+            reads: self.reads,
+            distinct: self.by_key.len() as u64,
+            unkeyed: self.unkeyed,
+            most,
+        }
+    }
 }
 
 thread_local! {
@@ -499,6 +578,10 @@ pub(crate) struct Lines<'m, 'c> {
     ctx: Option<Rc<GroupCtx<'c>>>,
     /// Each coarse group split (ADR 0012), as text for the dump.
     splits: Vec<String>,
+    /// The reads by position, when counted (`count_reads`).
+    reads: Option<ReadTally<'c>>,
+    /// The range over the positions, with progress on.
+    pub(crate) floors: Vec<FloorAt>,
 }
 
 impl<'m, 'c> Lines<'m, 'c> {
@@ -532,6 +615,31 @@ impl<'m, 'c> Lines<'m, 'c> {
             ceiling_classes,
             ctx: None,
             splits: Vec::new(),
+            reads: None,
+            floors: Vec::new(),
+        }
+    }
+
+    /// The reads counted (`count_reads`), if they were.
+    pub(crate) fn read_counts(&self) -> Option<ReadCounts> {
+        self.reads.as_ref().map(ReadTally::counts)
+    }
+
+    /// Counts a read at `s`, when reads are counted.
+    fn note_read(&mut self, s: &Session<'c>) {
+        if !counting_reads() {
+            return;
+        }
+        let tally = self.reads.get_or_insert_with(|| ReadTally {
+            keys: Keys::new(s.card_data()),
+            by_key: std::collections::HashMap::new(),
+            reads: 0,
+            unkeyed: 0,
+        });
+        tally.reads += 1;
+        match tally.keys.position(s, self.player) {
+            Some(key) => *tally.by_key.entry(key).or_insert(0) += 1,
+            None => tally.unkeyed += 1,
         }
     }
 
@@ -612,8 +720,28 @@ impl<'m, 'c> Lines<'m, 'c> {
                 r.hv * 100.0
             );
         }
+        let mut printed = self.positions.get() / FLOOR_EVERY;
         let stop = loop {
             let r = &self.nodes[root];
+            if let Some(at) = started
+                && self.positions.get() / FLOOR_EVERY != printed
+            {
+                printed = self.positions.get() / FLOOR_EVERY;
+                let f = FloorAt {
+                    positions: self.positions.get(),
+                    floor: r.lo,
+                    ceiling: r.hi,
+                    time: at.elapsed(),
+                };
+                eprintln!(
+                    "map floor: {} positions, floor {:.4}%, ceiling {:.4}%, {} ms",
+                    f.positions,
+                    f.floor * 100.0,
+                    f.ceiling * 100.0,
+                    f.time.as_millis()
+                );
+                self.floors.push(f);
+            }
             if r.hi <= r.lo {
                 break Stop::Explored;
             }
@@ -640,6 +768,25 @@ impl<'m, 'c> Lines<'m, 'c> {
         };
         self.forget_dropped();
         let (floor, ceiling) = self.exact(root);
+        if let Some(at) = started {
+            let f = FloorAt {
+                positions: self.positions.get(),
+                floor,
+                ceiling,
+                time: at.elapsed(),
+            };
+            eprintln!(
+                "map floor: {} positions, floor {:.4}%, ceiling {:.4}%, {} ms, stopped ({stop:?})",
+                f.positions,
+                f.floor * 100.0,
+                f.ceiling * 100.0,
+                f.time.as_millis()
+            );
+            self.floors.push(f);
+            if let Some(reads) = self.read_counts() {
+                eprintln!("map reads: {reads}");
+            }
+        }
         let line = {
             let ends = self.ends(root);
             let mut best: Option<&(f64, Vec<MapPlay>)> = None;
@@ -813,6 +960,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             let cap = timed(|c| format!("a ceiling ({c})"), || (self.ceiling)(s, !mine));
             return self.over(Kind::Best(vec![read, case]), cap);
         }
+        self.note_read(s);
         if let Pause::Chance(chance) = s.pause().clone() {
             let Some(groups) = self.groups(s, &chance) else {
                 self.tried.push(Tried {

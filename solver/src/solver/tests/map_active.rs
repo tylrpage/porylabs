@@ -17,7 +17,9 @@ use super::inert::SWITCH;
 use super::line_rules::question;
 use super::*;
 use crate::engine::{Command, Session};
-use crate::solver::map::{Limits, MapAnswer, Stop, map_answer, map_answer_with};
+use crate::solver::map::{
+    Limits, MapAnswer, ReadCounts, Stop, count_reads, map_answer, map_answer_timed, map_answer_with,
+};
 use crate::solver::{Attempt, GoalAnswer, Place, Question, Thinning, rules_attempt};
 
 const KIERAN: &str = "PRE-113";
@@ -54,6 +56,21 @@ pub(super) fn map_at(s: &Session, goal: &Goal, thinning: Thinning) -> MapAnswer 
         ..question(record, goal)
     })
     .unwrap()
+}
+
+/// The map's answer run to the end with its reads counted (`count_reads`), and the counts.
+pub(super) fn map_reads(s: &Session, goal: &Goal) -> (MapAnswer, ReadCounts) {
+    count_reads(true);
+    let (answer, cost) = map_answer_timed(
+        &Question {
+            thinning: Thinning::All,
+            ..question(s.record(), goal)
+        },
+        Limits::TO_THE_END,
+        std::time::Duration::from_secs(600),
+    );
+    count_reads(false);
+    (answer.unwrap(), cost.reads.unwrap_or_default())
 }
 
 /// The site's solver's odds, 1 for a goal already true.
@@ -114,6 +131,13 @@ fn checked_against(s: &Session, goal: &Goal, not_judged: &[&str], hole_line: boo
     // `MAP_DUMP=1` prints each board's dump.
     if std::env::var_os("MAP_DUMP").is_some() {
         eprintln!("{}", answer.dump);
+    }
+    // Counting the reads changes nothing the map answers, positions included.
+    let (counted, reads) = map_reads(s, goal);
+    assert_eq!(counted, answer, "with the reads counted");
+    // `MAP_READS=1` prints each board's reads.
+    if std::env::var_os("MAP_READS").is_some() {
+        eprintln!("READS {}: {reads}", std::thread::current().name().unwrap_or("?"));
     }
     for refusal in REFUSALS {
         if not_judged.is_empty() || refusal != "not judged yet" {

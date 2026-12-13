@@ -5,16 +5,23 @@
 //!
 //! `GAME=<game> NODE=<n> [NAME=<name>] [DUMP=1] [CAP=<positions>] [SITE=0] cargo test --release --test map_vs_site -- --ignored --nocapture`
 //!
+//! Without `GAME` and `NODE`, the real-node sample's kept nodes (`map_real_nodes`: the last 2
+//! kept nodes of each game) one after the other, as for the speed table in `docs/solver.md`.
+//!
 //! Without `NAME`, every Pokémon on the player's Bench or in the hand at the node. A row where
 //! the map's floor is below the site's odds is marked `LOST`. `SITE=0` skips the site's solver.
-//! The map's progress (build, read, every 100,000 positions) goes to stderr.
+//! Each row has the map's floor when its positions passed 5,000, 20,000 and 100,000 (with the
+//! valuing's time then; "stopped" when it stopped before), and its reads: how many, at how many
+//! distinct positions, and the reads of the most read ones (`ReadCounts`).
+//! The map's progress (build, read, the floor and time every 5,000 positions, the reads) goes to
+//! stderr.
 
 use std::time::{Duration, Instant};
 
 use porytools_solver::card_data::Cards;
 use porytools_solver::engine::Session;
 use porytools_solver::game::Record;
-use porytools_solver::solver::map::{Limits, Stop, WIDTH, map_answer_timed};
+use porytools_solver::solver::map::{FloorAt, Limits, Stop, WIDTH, map_answer_timed};
 use porytools_solver::solver::reported_attempt;
 use porytools_solver::solver::{
     Attempt, CardGroup, Expand, Goal, GoalAnswer, Horizon, Place, Question, SpeedUps, Thinning,
@@ -23,6 +30,7 @@ use porytools_solver::solver::{
 mod common;
 use common::cards;
 use common::solver::import_log;
+use common::wide_run::{GAMES, kept};
 
 /// The site's position cap (`web/src/game/analysis.ts`, `POSITION_CAP`).
 const SITE_CAP: u64 = 2_000_000;
@@ -63,107 +71,161 @@ fn active(name: &str) -> Goal {
     }
 }
 
+/// The real-node sample's kept nodes (`map_real_nodes`): the last 2 kept nodes of each game.
+fn sample() -> Vec<(&'static str, usize)> {
+    let kept = kept();
+    let mut out = Vec::new();
+    for game in GAMES {
+        let mut nodes: Vec<usize> = kept.iter().filter(|k| k.game == game).map(|k| k.node).collect();
+        nodes.sort_unstable();
+        nodes.dedup();
+        let mut last: Vec<usize> = nodes.iter().rev().take(2).copied().collect();
+        last.reverse();
+        out.extend(last.into_iter().map(|n| (game, n)));
+    }
+    out
+}
+
+/// The floor when the positions first passed `at`, with the valuing's time then, or the last
+/// floor when the map stopped before.
+fn floor_at(floors: &[FloorAt], at: u64) -> String {
+    match floors.iter().find(|f| f.positions >= at) {
+        Some(f) => format!("{:.2}% ({} ms)", f.floor * 100.0, f.time.as_millis()),
+        None => floors.last().map_or("-".into(), |f| {
+            format!("{:.2}%, stopped at {}", f.floor * 100.0, f.positions)
+        }),
+    }
+}
+
 #[test]
 #[ignore]
 fn the_map_beside_the_site_on_one_node() {
-    let (Ok(game), Ok(node)) = (std::env::var("GAME"), std::env::var("NODE")) else {
-        panic!("set GAME and NODE");
+    let runs: Vec<(String, usize)> = match (std::env::var("GAME"), std::env::var("NODE")) {
+        (Ok(game), Ok(node)) => vec![(game, node.parse().unwrap())],
+        (Err(_), Err(_)) => sample().into_iter().map(|(g, n)| (g.to_string(), n)).collect(),
+        _ => panic!("set GAME and NODE, or neither for the sample"),
     };
-    let node: usize = node.parse().unwrap();
     porytools_solver::solver::map::report_progress(true);
     let cap: u64 = std::env::var("CAP").ok().map_or(u64::MAX, |c| c.parse().unwrap());
     let cards = cards();
-    let record = import_log(&cards, &game);
-    let picked = match std::env::var("NAME") {
-        Ok(n) => vec![n],
-        Err(_) => names(&cards, &record, node),
-    };
     println!(
-        "| X is Active | site | site positions | site time | map range | stop | positions | pieces | ways | build | valuing | |"
+        "| game | node | X is Active | site | site positions | site time | map range | stop | positions | pieces | ways | build | valuing | floor at 5k | 20k | 100k | reads | distinct | most read | |"
     );
-    println!("|---|---|---|---|---|---|---|---|---|---|---|---|");
-    let mut dumps = Vec::new();
-    for name in picked {
-        let goal = active(&name);
-        let question = Question {
-            cards: &cards,
-            record: &record,
-            node: Some(node),
-            goal: &goal,
-            horizon: Horizon::ThisTurn,
-            going: None,
-            speed_ups: SpeedUps::ALL,
-            expand: Expand::SHOWN,
-            thinning: Thinning::None,
+    println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+    for (game, node) in runs {
+        let record = import_log(&cards, &game);
+        let picked = match std::env::var("NAME") {
+            Ok(n) => vec![n],
+            Err(_) => names(&cards, &record, node),
         };
-        let started = Instant::now();
-        let site = if std::env::var("SITE").is_ok_and(|v| v == "0") {
-            Attempt::NotAnsweredYet
-        } else {
-            reported_attempt(&question, SITE_CAP)
-        };
-        let site_time = started.elapsed();
-        let (site_text, site_odds, site_positions) = match &site {
-            Attempt::Answer {
-                answer: GoalAnswer::AlreadyTrue,
-                ..
-            } => ("already true".to_string(), Some(1.0), 0),
-            Attempt::Answer {
-                answer: GoalAnswer::Odds { odds, .. },
-                positions,
-            } => (format!("{:.4}%", odds * 100.0), Some(*odds), *positions),
-            Attempt::TooBig { .. } => ("too big".into(), None, 0),
-            Attempt::NotAnsweredYet => ("not answered yet".into(), None, 0),
-            Attempt::Failed { message, .. } => (format!("failed: {message}"), None, 0),
-        };
-        let (map, cost) = map_answer_timed(
-            &question,
-            Limits {
-                width: WIDTH,
-                max_positions: cap,
-                group_ceilings: true,
-            },
-            BUILD_CAP,
-        );
-        let (range, stop, positions, lost) = match &map {
-            Ok(a) => {
-                let stop = match a.stop {
-                    Stop::Explored => "explored",
-                    Stop::Width => "width",
-                    Stop::Budget => "budget",
-                    Stop::NotJudged => "not judged",
-                };
-                let floor = if a.already_true { 1.0 } else { a.floor };
-                let lost = site_odds.is_some_and(|o| floor < o - 1e-9);
-                dumps.push((name.clone(), a.dump.clone(), a.not_judged.clone()));
-                (
-                    format!("{:.4}% to {:.4}%", a.floor * 100.0, a.ceiling * 100.0),
-                    stop.to_string(),
-                    a.positions,
-                    lost,
-                )
+        let dumps = picked
+            .into_iter()
+            .filter_map(|name| one_row(&cards, &record, &game, node, name, cap))
+            .collect::<Vec<_>>();
+        for (name, dump, not_judged) in dumps {
+            for case in &not_judged {
+                println!("{game} node {node}, {name}: not judged yet: {case}");
             }
-            Err(e) if cost.build_capped => (format!("build cap: {e}"), "-".into(), 0, false),
-            Err(e) => (format!("error: {e}"), "-".into(), 0, false),
-        };
-        println!(
-            "| {name} | {site_text} | {site_positions} | {} ms | {range} | {stop} | {positions} | {} | {} | {} ms | {} ms | {} |",
-            site_time.as_millis(),
-            cost.pieces,
-            cost.ways,
-            cost.build.as_millis(),
-            cost.valuing.as_millis(),
-            if lost { "LOST" } else { "" },
-        );
-    }
-    for (name, dump, not_judged) in dumps {
-        for case in &not_judged {
-            println!("{name}: not judged yet: {case}");
-        }
-        if std::env::var("DUMP").is_ok() {
-            println!("\n=== {name} is Active: the map ===\n{dump}");
+            if std::env::var("DUMP").is_ok() {
+                println!("\n=== {name} is Active: the map ===\n{dump}");
+            }
         }
     }
+}
+
+/// One row of the trial: "`name` is Active" at the node by the site's solver and the map. The
+/// map's dump and cases not judged, when it answered.
+fn one_row(
+    cards: &Cards,
+    record: &Record,
+    game: &str,
+    node: usize,
+    name: String,
+    cap: u64,
+) -> Option<(String, String, Vec<String>)> {
+    let goal = active(&name);
+    let question = Question {
+        cards,
+        record,
+        node: Some(node),
+        goal: &goal,
+        horizon: Horizon::ThisTurn,
+        going: None,
+        speed_ups: SpeedUps::ALL,
+        expand: Expand::SHOWN,
+        thinning: Thinning::None,
+    };
+    let started = Instant::now();
+    let site = if std::env::var("SITE").is_ok_and(|v| v == "0") {
+        Attempt::NotAnsweredYet
+    } else {
+        reported_attempt(&question, SITE_CAP)
+    };
+    let site_time = started.elapsed();
+    let (site_text, site_odds, site_positions) = match &site {
+        Attempt::Answer {
+            answer: GoalAnswer::AlreadyTrue,
+            ..
+        } => ("already true".to_string(), Some(1.0), 0),
+        Attempt::Answer {
+            answer: GoalAnswer::Odds { odds, .. },
+            positions,
+        } => (format!("{:.4}%", odds * 100.0), Some(*odds), *positions),
+        Attempt::TooBig { .. } => ("too big".into(), None, 0),
+        Attempt::NotAnsweredYet => ("not answered yet".into(), None, 0),
+        Attempt::Failed { message, .. } => (format!("failed: {message}"), None, 0),
+    };
+    let (map, cost) = map_answer_timed(
+        &question,
+        Limits {
+            width: WIDTH,
+            max_positions: cap,
+            group_ceilings: true,
+        },
+        BUILD_CAP,
+    );
+    let mut dump = None;
+    let (range, stop, positions, lost) = match &map {
+        Ok(a) => {
+            let stop = match a.stop {
+                Stop::Explored => "explored",
+                Stop::Width => "width",
+                Stop::Budget => "budget",
+                Stop::NotJudged => "not judged",
+            };
+            let floor = if a.already_true { 1.0 } else { a.floor };
+            let lost = site_odds.is_some_and(|o| floor < o - 1e-9);
+            dump = Some((name.clone(), a.dump.clone(), a.not_judged.clone()));
+            (
+                format!("{:.4}% to {:.4}%", a.floor * 100.0, a.ceiling * 100.0),
+                stop.to_string(),
+                a.positions,
+                lost,
+            )
+        }
+        Err(e) if cost.build_capped => (format!("build cap: {e}"), "-".into(), 0, false),
+        Err(e) => (format!("error: {e}"), "-".into(), 0, false),
+    };
+    let (reads, distinct, most) = cost
+        .reads
+        .as_ref()
+        .map_or(("-".into(), "-".into(), "-".into()), |r| {
+            let most: Vec<String> = r.most.iter().map(u64::to_string).collect();
+            (r.reads.to_string(), r.distinct.to_string(), most.join(", "))
+        });
+    println!(
+        "| {game} | {node} | {name} | {site_text} | {site_positions} | {} ms | {range} | {stop} | {positions} | {} | {} | {} ms | {} ms | {} | {} | {} | {reads} | {distinct} | {most} | {} |",
+        site_time.as_millis(),
+        cost.pieces,
+        cost.ways,
+        cost.build.as_millis(),
+        cost.valuing.as_millis(),
+        floor_at(&cost.floors, 5_000),
+        floor_at(&cost.floors, 20_000),
+        floor_at(&cost.floors, 100_000),
+        if lost { "LOST" } else { "" },
+    );
+    dump
 }
 
 /// The trial's first node (#154, #186): the Mega Lucario ex game, node 25, Solrock Active with

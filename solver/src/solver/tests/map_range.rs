@@ -15,12 +15,12 @@ use super::can_attack::decklist;
 use super::in_play_piece::in_play;
 use super::inert::SWITCH;
 use super::line_rules::question;
-use super::map_active::{checked, played};
+use super::map_active::{checked, map_reads, played};
 use super::map_draws::{ENRICHING_ENERGY, GWYNN, makuhita_stuck};
 use super::*;
 use crate::cards::testing::{BLANK_ITEM, DRAW_2_POKEMON, as_you_saw_it, in_hand as hand_cards};
 use crate::engine::{Command, Outcome, Pause, Session};
-use crate::solver::map::{Limits, MapAnswer, Stop, map_answer_with};
+use crate::solver::map::{Limits, MapAnswer, ReadCounts, Stop, map_answer_with};
 use crate::solver::{Place, Question, Thinning};
 
 fn riolu_active() -> Goal {
@@ -75,17 +75,48 @@ fn enriching_energy_board() -> Session<'static> {
     )
 }
 
+/// Gwynn discards the one Hariyama and draws 3 of the 52 unseen cards, one of them Switch.
+fn gwynn_board() -> Session<'static> {
+    makuhita_stuck(
+        &[(GWYNN, 1), (SWITCH, 1), (BLANK_ITEM, 4)],
+        &[GWYNN, HARIYAMA, BLANK_ITEM, BLANK_ITEM, BLANK_ITEM],
+        BLANK_ITEM,
+    )
+}
+
+/// The map's reads counted by position (#197), on Gwynn's board, by hand: the node; Gwynn's
+/// coarse group, its outcome 3 cards that aren't Switch; that group split by every lookup
+/// class (its line closed below its own ceiling), its sub-group with no Switch drawn the same 3
+/// cards, so the same position read again; the sub-group with Switch drawn. 4 reads at 3
+/// positions, the one read twice.
+#[test]
+fn the_reads_and_the_distinct_positions_are_counted() {
+    let (answer, reads) = map_reads(&gwynn_board(), &riolu_active());
+    assert!(
+        answer.dump.contains("SPLIT  a group of Gwynn's chance step"),
+        "{}",
+        answer.dump
+    );
+    assert_eq!(
+        reads,
+        ReadCounts {
+            reads: 4,
+            distinct: 3,
+            unkeyed: 0,
+            most: vec![2, 1, 1],
+        },
+        "{}",
+        answer.dump
+    );
+}
+
 #[test]
 fn the_likelier_group_is_valued_first() {
     // Gwynn discards the one Hariyama and draws 3 of the 52 unseen cards, one of them Switch:
     // two groups, "Switch drawn" (3/52, worth 100%: Switch is played) and the other cards
     // (49/52, worth 0%: no way is left). The other cards come last in the chance's order, so
     // only the ranking puts them first.
-    let s = makuhita_stuck(
-        &[(GWYNN, 1), (SWITCH, 1), (BLANK_ITEM, 4)],
-        &[GWYNN, HARIYAMA, BLANK_ITEM, BLANK_ITEM, BLANK_ITEM],
-        BLANK_ITEM,
-    );
+    let s = gwynn_board();
     let drawn = 3.0 / 52.0;
     let full = checked(&s, &riolu_active());
     assert!((full.floor - drawn).abs() < 1e-12, "{}", full.dump);

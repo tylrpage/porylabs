@@ -43,7 +43,7 @@ pub(crate) use graph::{Candidate, Case, Word, WordFilter, take_out};
 use graph::{Group, Map, Status};
 #[cfg(test)]
 pub(crate) use lines::settled;
-pub use lines::{LeftOut, MapPlay, Stop, report_progress};
+pub use lines::{FloorAt, LeftOut, MapPlay, ReadCounts, Stop, count_reads, report_progress};
 use lines::{Lines, Range};
 
 /// The map's answer to a question: a range (ADR 0011).
@@ -147,8 +147,8 @@ pub fn map_answer_with(q: &Question, limits: Limits) -> Result<MapAnswer, SolveE
 }
 
 /// What one answer cost: the map's size, the time to build it apart from the time to value
-/// the lines, and whether the build hit its cap.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+/// the lines, whether the build hit its cap, and the reads when counted (`count_reads`).
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct MapCost {
     pub pieces: usize,
     pub ways: usize,
@@ -157,6 +157,11 @@ pub struct MapCost {
     /// The build passed its cap and stopped: the answer is `TooBig`, with the pieces and ways
     /// grown by then.
     pub build_capped: bool,
+    /// The map's reads by position, when counted (`count_reads`, or progress on).
+    pub reads: Option<ReadCounts>,
+    /// With progress on (`report_progress`), the range each time the positions passed a
+    /// multiple of 5,000, then when it stopped.
+    pub floors: Vec<FloorAt>,
 }
 
 /// As `map_answer_with`, timed: the build stops past `build_cap` (the answer is then `TooBig`
@@ -237,6 +242,8 @@ fn answer(
                 build: started.map_or(Duration::ZERO, |(at, _)| at.elapsed()),
                 valuing: Duration::ZERO,
                 build_capped: true,
+                reads: None,
+                floors: Vec::new(),
             };
             return Err(SolveError::TooBig);
         }
@@ -275,6 +282,8 @@ fn answer(
     if let Some(at) = valuing {
         cost.valuing = at.elapsed();
     }
+    cost.reads = lines.read_counts();
+    cost.floors = std::mem::take(&mut lines.floors);
     let tried = std::mem::take(&mut lines.tried);
     let positions = lines.positions.get();
     let ceiling_positions = lines.ceiling_positions.get();
