@@ -82,8 +82,8 @@ Decided (owner grill, 2026-12-11, #129): the pillars below are the solver's desi
   it is justified in the list or the card is judged by its effect. Claude sorts the list into
   those that are plainly a limit of the game and those that need the owner's judgment; the
   list shrinks as the map lands. The test is `solver/tests/by_kind_count.rs` and the list
-  `solver/tests/by_kind_reads.md` beside it: one row per file, function and read, with its
-  count and reason. It counts `solver/src/solver/` but its tests, and the card file's
+  `solver/tests/by_kind_reads.md` beside it: a folding tree, group → file → function, with
+  each read's count and reason under its function. It counts `solver/src/solver/` but its tests, and the card file's
   kind-only variants (`CardEffect::Tool`, `CardEffect::Stadium`, `CardEffect::Item(_)`) as
   reads too; the engine and the card DSL are not counted.
 

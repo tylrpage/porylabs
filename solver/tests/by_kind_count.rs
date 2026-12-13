@@ -7,7 +7,7 @@
 //! (the list only shrinks: take the entry out or lower its count). Tests and card files are not
 //! counted, nor the engine and the card DSL: a card's kind is theirs to read.
 //!
-//! `BY_KIND=print` prints every place found, in the list's row format.
+//! `BY_KIND=print` prints every place found: its file and function, then the list's read line.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -148,58 +148,150 @@ fn scan() -> Places {
     places
 }
 
-const GROUPS: [&str; 2] = ["## A limit of the game", "## Needs the owner's judgment"];
+const GROUPS: [&str; 2] = ["A limit of the game", "Needs the owner's judgment"];
 
-/// The list: its table rows, `| file | function | read | count | reason |`, under one of the
-/// two group headings.
+/// A `<summary>` line's label and counts: `<summary><b>group</b> (P places, R reads)</summary>`,
+/// `<summary><code>file.rs</code> (P places, R reads)</summary>`, or
+/// `<summary><code>function</code> (R reads)</summary>`. The label loses its tags; the counts
+/// are (places, reads), places `None` when the line gives none.
+fn summary(line: &str, n: usize) -> (String, Option<u32>, u32) {
+    let inner = line
+        .strip_prefix("<summary>")
+        .and_then(|l| l.strip_suffix("</summary>"))
+        .unwrap();
+    fn malformed<T>(n: usize) -> T {
+        panic!("by_kind_reads.md:{n}: a summary is `label (P places, R reads)` or `label (R reads)`")
+    }
+    let open = inner.rfind(" (").unwrap_or_else(|| malformed(n));
+    let label = inner[..open]
+        .replace("<b>", "")
+        .replace("</b>", "")
+        .replace("<code>", "")
+        .replace("</code>", "");
+    let counts = inner[open + 2..]
+        .strip_suffix(')')
+        .unwrap_or_else(|| malformed(n));
+    let number = |part: &str, word: &str| -> u32 {
+        let (count, unit) = part.trim().split_once(' ').unwrap_or_else(|| malformed(n));
+        if unit != word && unit != format!("{word}s") {
+            return malformed(n);
+        }
+        count.parse().unwrap_or_else(|_| malformed(n))
+    };
+    match counts.split_once(',') {
+        Some((places, reads)) => (label, Some(number(places, "place")), number(reads, "read")),
+        None => (label, None, number(counts, "read")),
+    }
+}
+
+/// An open `<details>` section: its line, label, and the counts its summary gives and its reads
+/// add to.
+struct Section {
+    line: usize,
+    label: String,
+    said: Option<(Option<u32>, u32)>,
+    places: u32,
+    reads: u32,
+}
+
+/// The list: a tree of `<details>` sections, group → file → function, each folded, with a
+/// `<summary>` giving its label and counts. A function's reads are its list items,
+/// `` - `read` (count): reason ``. Each summary's counts must be what its reads add to.
 fn listed() -> Places {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
         .join("by_kind_reads.md");
     let text = std::fs::read_to_string(&path).unwrap();
-    let mut group: Option<&str> = None;
+    let mut open: Vec<Section> = Vec::new();
     let mut places = Places::new();
-    for (n, line) in text.lines().enumerate() {
-        if line.starts_with("## ") {
-            group = Some(line);
+    for (i, line) in text.lines().enumerate() {
+        let n = i + 1;
+        let line = line.trim_end();
+        if line == "<details>" {
             assert!(
-                GROUPS.contains(&line),
-                "by_kind_reads.md:{}: unknown group {line:?}",
-                n + 1
+                open.len() < 3,
+                "by_kind_reads.md:{n}: the tree is group → file → function, no deeper"
             );
+            open.push(Section {
+                line: n,
+                label: String::new(),
+                said: None,
+                places: 0,
+                reads: 0,
+            });
             continue;
         }
-        if !line.starts_with('|') {
+        if line.starts_with("<summary>") {
+            let depth = open.len();
+            let section = open
+                .last_mut()
+                .unwrap_or_else(|| panic!("by_kind_reads.md:{n}: a summary outside a section"));
+            assert!(section.said.is_none(), "by_kind_reads.md:{n}: a second summary");
+            let (label, p, r) = summary(line, n);
+            match depth {
+                1 => assert!(
+                    GROUPS.contains(&label.as_str()),
+                    "by_kind_reads.md:{n}: unknown group {label:?}"
+                ),
+                3 => assert!(
+                    p.is_none(),
+                    "by_kind_reads.md:{n}: a function's summary gives its reads only"
+                ),
+                _ => assert!(
+                    p.is_some(),
+                    "by_kind_reads.md:{n}: a group's or file's summary gives places and reads"
+                ),
+            }
+            section.label = label;
+            section.said = Some((p, r));
             continue;
         }
-        let cells: Vec<&str> = line.trim_matches('|').split('|').map(str::trim).collect();
-        if cells[0] == "File" || cells[0].starts_with("---") {
+        if line == "</details>" {
+            let section = open
+                .pop()
+                .unwrap_or_else(|| panic!("by_kind_reads.md:{n}: a `</details>` with none open"));
+            let (p, r) = section
+                .said
+                .unwrap_or_else(|| panic!("by_kind_reads.md:{}: a section with no summary", section.line));
+            assert!(
+                r == section.reads && p.is_none_or(|p| p == section.places),
+                "by_kind_reads.md:{}: {}'s summary says {}{r} read(s); its reads add to {} place(s), {} read(s)",
+                section.line,
+                section.label,
+                p.map_or(String::new(), |p| format!("{p} place(s), ")),
+                section.places,
+                section.reads
+            );
+            if let Some(parent) = open.last_mut() {
+                parent.places += section.places;
+                parent.reads += section.reads;
+            }
             continue;
         }
+        let Some(item) = line.strip_prefix("- `") else {
+            continue;
+        };
         assert!(
-            group.is_some(),
-            "by_kind_reads.md:{}: a row before the first group",
-            n + 1
+            open.len() == 3 && open.iter().all(|s| s.said.is_some()),
+            "by_kind_reads.md:{n}: a read outside a function's section"
         );
-        assert_eq!(
-            cells.len(),
-            5,
-            "by_kind_reads.md:{}: a row is file | function | read | count | reason",
-            n + 1
-        );
-        let [file, function, read, count, reason] = [cells[0], cells[1], cells[2], cells[3], cells[4]];
-        assert!(!reason.is_empty(), "by_kind_reads.md:{}: no reason", n + 1);
-        let unquote = |s: &str| s.trim_matches('`').to_string();
-        let key = (unquote(file), unquote(function), unquote(read));
+        let bad = || panic!("by_kind_reads.md:{n}: a read is `` - `read` (count): reason ``");
+        let (read, rest) = item.split_once("` (").unwrap_or_else(bad);
+        let (count, reason) = rest.split_once("): ").unwrap_or_else(bad);
+        assert!(!reason.trim().is_empty(), "by_kind_reads.md:{n}: no reason");
         let count: u32 = count
             .parse()
-            .unwrap_or_else(|_| panic!("by_kind_reads.md:{}: count {count:?}", n + 1));
+            .unwrap_or_else(|_| panic!("by_kind_reads.md:{n}: count {count:?}"));
+        let key = (open[1].label.clone(), open[2].label.clone(), read.to_string());
         assert!(
             places.insert(key, count).is_none(),
-            "by_kind_reads.md:{}: listed twice",
-            n + 1
+            "by_kind_reads.md:{n}: listed twice"
         );
+        let function = open.last_mut().unwrap();
+        function.places += 1;
+        function.reads += count;
     }
+    assert!(open.is_empty(), "by_kind_reads.md: a `<details>` left open");
     places
 }
 
@@ -208,7 +300,7 @@ fn every_by_kind_read_is_listed() {
     let found = scan();
     if std::env::var("BY_KIND").as_deref() == Ok("print") {
         for ((file, function, read), n) in &found {
-            println!("| `{file}` | `{function}` | `{read}` | {n} | |");
+            println!("{file}, fn {function}: - `{read}` ({n}): ");
         }
     }
     let listed = listed();
