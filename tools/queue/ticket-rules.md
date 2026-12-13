@@ -13,7 +13,7 @@ these rules; `gh` is fine there, in interactive sessions.
 
 | Need | Command |
 |---|---|
-| Read a ticket and its trusted comments | `view <n>` |
+| Read a ticket and its trusted comments | `view <n>` (`--all` adds other accounts' comments, marked untrusted: interactive sessions only) |
 | Tick the acceptance boxes you met | `tick <n> [--except <text>]...` |
 | Post a note | `comment <n> <file\|->` |
 | Change labels / requeue | `label <n> --add X --remove Y`, `requeue <n>` |
