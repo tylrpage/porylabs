@@ -398,12 +398,14 @@ Hariyama drawn"), and by its thinning cards when its line thins ("Basic Fighting
 On the map (M6c), a chance step's groups start **coarse**, keeping apart only the cards the
 goal's ceiling reads (the goal's own cards) and counting the rest together, and **split on
 demand**: when a play on a line in a group reads a card the group counts together (names,
-counts or tests it), or a later draw on it keeps one apart, the group splits by that card's class, never finer than the **lookup** keeps
+counts or tests it), or a later chance step on it keeps one apart, the group splits by that card's class, never finer than the **lookup** keeps
 cards apart (two hands whose cards hit the same nodes). A coarse group is a real group: a line
 whose plays don't depend on what it counts together has the same odds in every hand of it
 ([ADR 0012](docs/adr/0012-draw-groups-split-on-demand.md)). Its ceiling is its own (the
 goal's, the same in every hand of it) until its lines reach it; lines that close below it
-split it into the lookup's groups.
+split it into the lookup's groups. A group above a chance step on its line keeps apart every
+class the step does, so when the step's groups split by a class, the group above splits by
+it first (bottom up).
 _Avoid_: bucket, class (that was the old search's word), outcome group
 
 **The rest**:

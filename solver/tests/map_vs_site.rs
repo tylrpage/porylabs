@@ -212,8 +212,11 @@ fn node_25_lunatone_is_active_is_answered_by_the_retreat_alone() {
 /// Gong and a Basic Fighting Energy in the hand. Fighting Gong is the first look at the deck,
 /// so it opens the `Prizes` chance, keyed first by the class "Riolu is Active"'s ceiling reads
 /// (Riolu): Fighting Gong takes a Riolu, it's benched, the Energy attached and Solrock
-/// retreated, which only all of Riolu prized stops. 99.91%, explored, in a few positions
-/// (before: 6.71% to 99.91% at the 20,000 budget, the chance in 38,649 groups).
+/// retreated, which only all of Riolu prized stops. 99.91%, explored (before #191: 6.71% to
+/// 99.91% at the 20,000 budget, the chance in 38,649 groups). In 124 positions with the draws
+/// keyed by the lookup (#191); 1,300 with them coarse too (#192): Lunar Cycle's group with
+/// no Riolu drawn (83%) and Lillie's Determination's (64%) now outrank Fighting Gong's group
+/// with 1 Riolu prized (28%), which the range waits on, so they are valued first.
 #[test]
 fn node_23_riolu_is_active_is_valued_over_the_coarse_prizes_groups() {
     let cards = cards();
@@ -250,7 +253,7 @@ fn node_23_riolu_is_active_is_valued_over_the_coarse_prizes_groups() {
     assert_eq!(a.stop, Stop::Explored, "{}", a.dump);
     assert!(a.ceiling - a.floor < 1e-12, "{}", a.dump);
     assert_eq!(format!("{:.2}", a.floor * 100.0), "99.91", "{}", a.dump);
-    assert!(a.positions < 200, "{} positions\n{}", a.positions, a.dump);
+    assert!(a.positions < 1_500, "{} positions\n{}", a.positions, a.dump);
     let line: Vec<&str> = a.line.iter().map(|p| p.way.as_str()).collect();
     assert!(line.contains(&"Fighting Gong"), "{line:?}\n{}", a.dump);
     assert_eq!(line.last(), Some(&"retreat"), "{}", a.dump);

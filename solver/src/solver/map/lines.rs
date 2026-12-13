@@ -33,7 +33,7 @@ use std::rc::Rc;
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::engine::{Choice, ChoiceKind, Command, Outcome, Pause, Pick, Put, Session};
+use crate::engine::{ChanceKind, Choice, ChoiceKind, Command, Outcome, Pause, Pick, Put, Session};
 use crate::game::queries::abilities_used_this_turn;
 use crate::game::state::Pokemon;
 use crate::game::{Id, Player, Print};
@@ -124,20 +124,27 @@ impl<'c> Made<'c> {
 enum Driven<'c> {
     Commands(Box<Session<'c>>, MapPlay),
     Chance(Step<'c>),
-    Needs(Vec<Print>, MapPlay),
+    /// The group (its node) and the class it needs kept apart.
+    Needs(usize, Vec<Print>, MapPlay),
 }
 
-/// A coarse group of a `Prizes` chance being valued (ADR 0012): what a line under it may
-/// read, and what splitting it takes.
+/// A coarse group of a draw or a `Prizes` chance being valued (ADR 0012): what a line under it
+/// may read, and what splitting it takes.
 struct GroupCtx<'c> {
-    /// The group's node.
+    /// The group's node, and its id among the coarse groups made (a split group's node gets
+    /// new sub-groups, not a new key in place).
     node: usize,
+    id: usize,
+    /// The coarse group above it on the line, if any: its key keeps apart every class this
+    /// one's does (ADR 0012, bottom up).
+    above: Option<Rc<GroupCtx<'c>>>,
     key: chance::Coarse,
     /// The group's count of each of the key's classes, and its chance.
     counts: Vec<u32>,
     p: f64,
-    /// The cards the chance step decided: every card made from the deck after it (an id at
-    /// least this), and the prizes.
+    /// The cards the chance step decided: every card made by its outcome or after it (an id
+    /// at least this: a card drawn, a card made from the deck), and for a `Prizes` chance the
+    /// prizes.
     first_new: Id,
     prizes: Vec<Id>,
     /// The chance step, and how the play goes on from each of its groups.
@@ -148,10 +155,26 @@ struct GroupCtx<'c> {
     play: MapPlay,
 }
 
-impl GroupCtx<'_> {
+impl<'c> GroupCtx<'c> {
     fn decided(&self, id: Id) -> bool {
         id >= self.first_new || self.prizes.contains(&id)
     }
+
+    /// This group and the coarse groups above it, nearest first.
+    fn chain(self: &Rc<Self>) -> Vec<Rc<GroupCtx<'c>>> {
+        let mut out = vec![Rc::clone(self)];
+        while let Some(up) = out.last().and_then(|c| c.above.clone()) {
+            out.push(up);
+        }
+        out
+    }
+}
+
+/// Something met while the lines were made: a case not judged yet, or the line of `tried` at
+/// this index that ended not judged.
+enum Met {
+    Case(String),
+    Tried(usize),
 }
 
 /// A line under a coarse group that needs a class the key counts together (ADR 0012): an open
@@ -356,6 +379,8 @@ pub(crate) struct Range {
     /// Every way not followed when it stopped, as text for the dump: the plays to its read,
     /// then the way.
     pub(crate) open_ways: Vec<String>,
+    /// Each coarse group split (ADR 0012), in order, as text for the dump.
+    pub(crate) splits: Vec<String>,
 }
 
 thread_local! {
@@ -443,8 +468,14 @@ pub(crate) struct Lines<'m, 'c> {
     pub(crate) listing_positions: u64,
     /// How many groups were closed by an own ceiling of 0.
     pub(crate) closed: usize,
-    /// Each case met that the map doesn't judge yet, once, in the order met.
+    /// Each case met that the map doesn't judge yet, once, in the order met (after `range`:
+    /// only those met in a valuing still in the answer).
     pub(crate) not_judged: Vec<String>,
+    /// For each of `not_judged` and each line of `tried` that ends not judged, the coarse group
+    /// it was met under (its node and its `GroupCtx::id`): a group's split drops the valuing.
+    met_under: Vec<(Met, Option<(usize, usize)>)>,
+    /// How many coarse groups were made, for their ids.
+    groups_made: usize,
     /// How many times a case not judged yet was met.
     hits: usize,
     /// The decklist has a card with an effect the catalogue can't read (a hole, ADR 0009
@@ -466,8 +497,8 @@ pub(crate) struct Lines<'m, 'c> {
     ceiling_classes: &'m CeilingClasses<'c>,
     /// The coarse group the lines being made are under, if any.
     ctx: Option<Rc<GroupCtx<'c>>>,
-    /// How many coarse groups were split (ADR 0012).
-    pub(crate) splits: usize,
+    /// Each coarse group split (ADR 0012), as text for the dump.
+    splits: Vec<String>,
 }
 
 impl<'m, 'c> Lines<'m, 'c> {
@@ -489,6 +520,8 @@ impl<'m, 'c> Lines<'m, 'c> {
             listing_positions: 0,
             closed: 0,
             not_judged: Vec::new(),
+            met_under: Vec::new(),
+            groups_made: 0,
             hits: 0,
             hole: !map.catalogue.unread.is_empty(),
             unsettled: std::cell::RefCell::new(Vec::new()),
@@ -498,7 +531,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             seen: std::collections::HashMap::new(),
             ceiling_classes,
             ctx: None,
-            splits: 0,
+            splits: Vec::new(),
         }
     }
 
@@ -605,6 +638,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                 _ => self.value_group(next),
             }
         };
+        self.forget_dropped();
         let (floor, ceiling) = self.exact(root);
         let line = {
             let ends = self.ends(root);
@@ -627,6 +661,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                 self.left_out()
             },
             open_ways: self.open_ways(s),
+            splits: std::mem::take(&mut self.splits),
         }
     }
 
@@ -1219,18 +1254,29 @@ impl<'m, 'c> Lines<'m, 'c> {
         let from = self.nodes.len();
         let mut s = (*at).clone();
         let mut unsettled = false;
+        let first_new = s.next_card_id();
         let called = s.call(outcome.clone());
-        // A group of a `Prizes` chance: the lines under it read against its key (ADR 0012).
+        // A coarse group of a draw or a `Prizes` chance: the lines under it read against its
+        // key (ADR 0012).
         self.ctx = match coarse {
             Some((key, counts)) if called.is_ok() => {
                 self.nodes[n].untrusted = !key.fine();
+                let prizes = match at.pause() {
+                    Pause::Chance(c) if matches!(c.kind, ChanceKind::Prizes { .. }) => {
+                        s.state().players[self.player as usize].prizes.clone()
+                    }
+                    _ => Vec::new(),
+                };
+                self.groups_made += 1;
                 let ctx = Rc::new(GroupCtx {
                     node: n,
+                    id: self.groups_made,
+                    above: self.coarse_above(n),
                     key,
                     counts,
                     p: abs,
-                    first_new: s.next_card_id(),
-                    prizes: s.state().players[self.player as usize].prizes.clone(),
+                    first_new,
+                    prizes,
                     at: Rc::clone(&at),
                     way,
                     mode,
@@ -1273,8 +1319,8 @@ impl<'m, 'c> Lines<'m, 'c> {
                         };
                         c
                     }
-                    Ok(Driven::Needs(class, play)) => {
-                        let split = self.split_need(class, &play, way);
+                    Ok(Driven::Needs(group, class, play)) => {
+                        let split = self.split_need(group, class, &play, way);
                         self.nodes[split].cap = self.nodes[n].cap;
                         vec![split]
                     }
@@ -1658,8 +1704,8 @@ impl<'m, 'c> Lines<'m, 'c> {
                 alts.push(Alt { node, plays: b.plays });
                 (None, alts)
             }
-            Ok(Driven::Needs(class, play)) => {
-                let node = self.split_need(class, &play, Some(way));
+            Ok(Driven::Needs(group, class, play)) => {
+                let node = self.split_need(group, class, &play, Some(way));
                 alts.push(Alt { node, plays: b.plays });
                 (None, alts)
             }
@@ -1672,10 +1718,9 @@ impl<'m, 'c> Lines<'m, 'c> {
         }
     }
 
-    /// A line under the current coarse group that needs `class` kept apart: an open item
+    /// A line under coarse group `group` that needs `class` kept apart: an open item
     /// (`Kind::Split`) whose plays end with `play`, the play that needs it.
-    fn split_need(&mut self, class: Vec<Print>, play: &MapPlay, way: Option<usize>) -> usize {
-        let group = self.ctx.as_ref().expect("a split needs its coarse group").node;
+    fn split_need(&mut self, group: usize, class: Vec<Print>, play: &MapPlay, way: Option<usize>) -> usize {
         self.tried.push(Tried {
             way,
             plays: vec![play.clone()],
@@ -1706,15 +1751,19 @@ impl<'m, 'c> Lines<'m, 'c> {
     }
 
     /// Splits the coarse group a `Split` item names (ADR 0012): by the class its line needs,
-    /// or by every lookup class. The group's valuing so far is dropped (its positions stay
-    /// counted); its sub-groups are listed one at a time as the ranking reaches them, each
-    /// keeping the group's own ceiling at no cost.
+    /// or by every lookup class. A coarse group above it on the line that counts one of the
+    /// new key's parts together with other cards splits first, by those parts (a group's key
+    /// holds every class a chance step below it keeps apart, bottom up): the step below is
+    /// made again under its sub-groups, and splits when its lines reach the need again. The
+    /// group's valuing so far is dropped (its positions stay counted); its sub-groups are
+    /// listed one at a time as the ranking reaches them, each keeping the group's own ceiling
+    /// at no cost.
     fn split(&mut self, item: usize) {
         let Kind::Split(need) = std::mem::replace(&mut self.nodes[item].kind, Kind::Sum(Vec::new())) else {
             return;
         };
         let g = need.group;
-        let Some(ctx) = self.nodes[g].coarse.take() else {
+        let Some(ctx) = self.nodes[g].coarse.clone() else {
             return;
         };
         let finer = match &need.class {
@@ -1723,10 +1772,48 @@ impl<'m, 'c> Lines<'m, 'c> {
         };
         if finer == ctx.key {
             // Nothing left to split by: never reached, a split always cuts a part.
-            self.nodes[g].coarse = Some(ctx);
             return;
         }
-        self.splits += 1;
+        // The farthest group above that needs a part of the new key kept apart splits first.
+        // One part's count is what the deck's size leaves (the rest, else the last part kept
+        // apart: the other cards when split by every lookup class), so it isn't a need.
+        let counted = if finer.rest().is_empty() {
+            finer.apart.len().saturating_sub(1)
+        } else {
+            finer.apart.len()
+        };
+        for up in ctx.chain().iter().skip(1).rev() {
+            let needs: Vec<Vec<Print>> = finer.apart[..counted]
+                .iter()
+                .filter_map(|part| up.key.later_needs(part))
+                .collect();
+            if !needs.is_empty() {
+                let key = needs.iter().fold(up.key.clone(), |key, class| key.split(class));
+                let names: Vec<String> = needs.iter().map(|c| c.join(", ")).collect();
+                let why = format!(
+                    "by {}, which the chance step of {} below it keeps apart",
+                    names.join("; "),
+                    ctx.play.way
+                );
+                self.split_group(up.node, key, why);
+                return;
+            }
+        }
+        let why = match &need.class {
+            Some(class) => format!("by {}", class.join(", ")),
+            None => "by every lookup class: its lines closed below its own ceiling".to_string(),
+        };
+        self.split_group(g, finer, why);
+    }
+
+    /// Splits coarse group `g` into its sub-groups by `finer`, a split of its key (`why`, for
+    /// the dump).
+    fn split_group(&mut self, g: usize, finer: chance::Coarse, why: String) {
+        let Some(ctx) = self.nodes[g].coarse.take() else {
+            return;
+        };
+        self.splits
+            .push(format!("a group of {}'s chance step, {why}", ctx.play.way));
         let old = std::mem::replace(&mut self.nodes[g].kind, Kind::Sum(Vec::new()));
         self.drop_kind(old);
         if let Some(rest) = self.nodes[g].rest.take() {
@@ -1784,14 +1871,42 @@ impl<'m, 'c> Lines<'m, 'c> {
             case.describe(&self.map.pieces[piece], cards)
         );
         self.hits += 1;
-        if !self.not_judged.contains(&text) {
-            self.not_judged.push(text.clone());
-        }
+        self.met(Met::Case(text.clone()));
+        self.met(Met::Tried(self.tried.len()));
         self.tried.push(Tried {
             way: Some(way),
             plays,
             end: End::NotJudged(text),
         });
+    }
+
+    /// Notes what was met under the current coarse group, if any.
+    fn met(&mut self, what: Met) {
+        let under = self.ctx.as_ref().map(|c| (c.node, c.id));
+        self.met_under.push((what, under));
+    }
+
+    /// After the search: the cases not judged met only in a valuing a split dropped are not
+    /// the answer's (its group was valued again by its sub-groups); their lines say so.
+    fn forget_dropped(&mut self) {
+        let live = |under: &Option<(usize, usize)>| {
+            under.is_none_or(|(node, id)| self.nodes[node].coarse.as_ref().is_some_and(|c| c.id == id))
+        };
+        let mut cases = Vec::new();
+        let mut dead = Vec::new();
+        for (what, under) in &self.met_under {
+            match what {
+                Met::Case(text) if live(under) && !cases.contains(text) => cases.push(text.clone()),
+                Met::Tried(i) if !live(under) => dead.push(*i),
+                _ => {}
+            }
+        }
+        for i in dead {
+            if let End::NotJudged(text) = &self.tried[i].end {
+                self.tried[i].end = End::Dropped(format!("its group split, a case met before: {text}"));
+            }
+        }
+        self.not_judged = cases;
     }
 
     /// Records the choices `drive` met that the way doesn't settle: each a case not judged yet,
@@ -1808,9 +1923,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                 Unjudged::Unsettled(kind).describe(&self.map.pieces[serves], cards)
             );
             self.hits += 1;
-            if !self.not_judged.contains(&text) {
-                self.not_judged.push(text);
-            }
+            self.met(Met::Case(text));
         }
         !met.is_empty()
     }
@@ -2030,8 +2143,8 @@ impl<'m, 'c> Lines<'m, 'c> {
             });
             let choice = match s.pause().clone() {
                 Pause::Commands(p) if p == self.player => {
-                    if let Some(class) = self.read_needs(&s) {
-                        return Ok(Driven::Needs(class, play));
+                    if let Some((group, class)) = self.read_needs(&s) {
+                        return Ok(Driven::Needs(group, class, play));
                     }
                     return Ok(Driven::Commands(Box::new(s), play));
                 }
@@ -2040,8 +2153,8 @@ impl<'m, 'c> Lines<'m, 'c> {
                     let Some(groups) = self.groups(&s, &chance) else {
                         return Err((Some(play), "a chance step the map doesn't value".into()));
                     };
-                    if let Some(class) = self.later_needs(&groups) {
-                        return Ok(Driven::Needs(class, play));
+                    if let Some((group, class)) = self.later_needs(&groups) {
+                        return Ok(Driven::Needs(group, class, play));
                     }
                     return Ok(Driven::Chance(Step {
                         at: Rc::new(s),
@@ -2135,28 +2248,34 @@ impl<'m, 'c> Lines<'m, 'c> {
         })
     }
 
-    /// Under a coarse group, the class a command just played needs kept apart (ADR 0012): a
-    /// card it read (`Session::reads`, the engine's report) that the chance step decided and
-    /// whose print the key counts with another lookup class.
-    fn read_needs(&self, s: &Session<'c>) -> Option<Vec<Print>> {
-        let ctx = self.ctx.as_ref()?;
+    /// Under coarse groups, the group (nearest first) and the class a command just played
+    /// needs kept apart (ADR 0012): a card it read (`Session::reads`, the engine's report)
+    /// that the group's chance step decided and whose print its key counts with another
+    /// lookup class.
+    fn read_needs(&self, s: &Session<'c>) -> Option<(usize, Vec<Print>)> {
         let state = s.state();
-        s.reads()
-            .into_iter()
-            .filter(|&id| ctx.decided(id))
-            .filter_map(|id| state.print_of(id))
-            .find_map(|print| ctx.key.read_needs(print))
+        let reads = s.reads();
+        self.ctx.as_ref()?.chain().iter().find_map(|ctx| {
+            reads
+                .iter()
+                .filter(|&&id| ctx.decided(id))
+                .filter_map(|&id| state.print_of(id))
+                .find_map(|print| ctx.key.read_needs(print))
+                .map(|class| (ctx.node, class))
+        })
     }
 
-    /// Under a coarse group, the class a later chance step needs kept apart (ADR 0012): one of
-    /// its classes, the other cards aside (their count is what the deck's size leaves).
-    fn later_needs(&self, groups: &chance::Groups) -> Option<Vec<Print>> {
-        let ctx = self.ctx.as_ref()?;
+    /// Under coarse groups, the group (nearest first) and the class a later chance step needs
+    /// kept apart (ADR 0012): one of the step's classes, the rest aside (its count is what
+    /// the deck's size leaves).
+    fn later_needs(&self, groups: &chance::Groups) -> Option<(usize, Vec<Print>)> {
         let classes = groups.classes();
         let counted = classes.len().saturating_sub(1);
-        classes[..counted].iter().find_map(|class| {
-            let prints: Vec<Print> = class.iter().map(|(p, _)| p.clone()).collect();
-            ctx.key.later_needs(&prints)
+        self.ctx.as_ref()?.chain().iter().find_map(|ctx| {
+            classes[..counted].iter().find_map(|class| {
+                let prints: Vec<Print> = class.iter().map(|(p, _)| p.clone()).collect();
+                ctx.key.later_needs(&prints).map(|c| (ctx.node, c))
+            })
         })
     }
 

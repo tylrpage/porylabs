@@ -8,9 +8,9 @@
 //! play by its own text. An outcome per count of each class, its chance the closed form
 //! (hypergeometric), or summed from the engine's outcomes when the deck's split is weighed.
 //!
-//! A `Prizes` chance starts **coarse** and splits on demand (ADR 0012, `Coarse`): kept apart at
-//! first are only the classes the goal's ceiling reads, the rest counted together; the lines
-//! (`lines.rs`) split a group by the lookup class a read or a later draw needs.
+//! A draw and a `Prizes` chance start **coarse** and split on demand (ADR 0012, `Coarse`): kept
+//! apart at first are only the classes the goal's ceiling reads, the rest counted together; the
+//! lines (`lines.rs`) split a group by the lookup class a read or a later chance step needs.
 
 use crate::engine::{Chance, ChanceKind, Outcome, Session};
 use crate::game::{Player, Print};
@@ -100,15 +100,16 @@ pub(crate) struct Groups {
     /// The chance of the groups handed out so far.
     listed: f64,
     draw: Option<Box<Draw>>,
-    /// The `Prizes` chance's key (ADR 0012): its classes are the key's, in `Coarse::classes`
-    /// order. `None`: the lookup's classes (a draw, until the next ticket) or a coin flip.
+    /// A draw's or a `Prizes` chance's key (ADR 0012): its classes are the key's, in
+    /// `Coarse::classes` order. `None`: the lookup's classes (`groups`) or a coin flip.
     pub(crate) coarse: Option<Coarse>,
 }
 
-/// A `Prizes` chance's key (ADR 0012, "Draw groups split on demand"): the parts of the pool
-/// kept apart, every other print counted together as the rest. It starts with the classes
-/// the goal's ceiling reads and splits by the lookup's classes (`lookup`, the pool's classes
-/// before ADR 0012), so it never ends finer than them, save where a ceiling class cuts one.
+/// A draw's or a `Prizes` chance's key (ADR 0012, "Draw groups split on demand"): the parts of
+/// the pool kept apart, every other print counted together as the rest. It starts with the
+/// classes the goal's ceiling reads and splits by the lookup's classes (`lookup`, the pool's
+/// classes before ADR 0012), so it never ends finer than them, save where a ceiling class cuts
+/// one.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Coarse {
     /// The lookup's classes of the pool, the other cards last: where splitting stops.
@@ -148,9 +149,12 @@ impl Coarse {
             pool.iter().filter(|(p, _)| part.contains(p)).cloned().collect()
         };
         let mut out: Vec<Vec<(Print, u32)>> = self.apart.iter().map(|a| with(a)).collect();
-        // The rest's cards the map knows nothing of (the lookup's other cards, last) first: a
-        // group's outcome takes them first, so its lines find the cards they need where any
-        // member could (`Draw::class_order`).
+        // A group's outcome takes the rest's cards the map knows nothing of (the lookup's other
+        // cards, last) first (`Draw::class_order`), one rule for every chance step: a `Prizes`
+        // chance leaves the cards the lines may need in the deck, so they find them where any
+        // member could and say what they read; a draw draws the member with the fewest cards
+        // the map knows, so lines that need none of the drawn cards close the group at once,
+        // and a line that needs one closes it below its own ceiling, which splits it.
         let other = self.lookup.last().cloned().unwrap_or_default();
         let rest = self.rest();
         let (unknown, known): (Vec<Print>, Vec<Print>) = rest.into_iter().partition(|p| other.contains(p));
@@ -319,8 +323,8 @@ pub(crate) fn groups(map: &Map, s: &Session, chance: &Chance, player: Player) ->
     Some(groups_of(chance, classes(map, s, chance, player), count))
 }
 
-/// A chance step's groups as the map values them (ADR 0012): a `Prizes` chance of the
-/// player's by its first key (`Coarse::first`, the classes the goal's ceiling reads, given
+/// A chance step's groups as the map values them (ADR 0012): a draw or a `Prizes` chance of
+/// the player's by its first key (`Coarse::first`, the classes the goal's ceiling reads, given
 /// by `ceiling` for the pool's prints), anything else as `groups`.
 pub(crate) fn coarse_groups(
     map: &Map,
@@ -329,8 +333,9 @@ pub(crate) fn coarse_groups(
     player: Player,
     ceiling: &dyn Fn(&[Print]) -> Vec<Vec<Print>>,
 ) -> Option<Groups> {
-    let ChanceKind::Prizes { player: p, count } = chance.kind else {
-        return groups(map, s, chance, player);
+    let (p, count) = match chance.kind {
+        ChanceKind::Cards { player: p, count } | ChanceKind::Prizes { player: p, count } => (p, count),
+        _ => return groups(map, s, chance, player),
     };
     if p != player {
         return None;
@@ -350,13 +355,13 @@ pub(crate) fn coarse_groups(
     Some(groups)
 }
 
-/// The sub-groups of one group of a `Prizes` chance (`counts` of `key`'s classes, its chance
-/// `p`), by `finer`, a split of `key`: each sub-group's chance given the group's, so they sum
-/// to 1.
+/// The sub-groups of one group of a draw or a `Prizes` chance (`counts` of `key`'s classes,
+/// its chance `p`), by `finer`, a split of `key`: each sub-group's chance given the group's, so
+/// they sum to 1.
 pub(crate) fn split_groups(chance: &Chance, key: &Coarse, counts: &[u32], p: f64, finer: Coarse) -> Groups {
     let count = match chance.kind {
         ChanceKind::Cards { count, .. } | ChanceKind::Prizes { count, .. } => count,
-        _ => unreachable!("only a `Prizes` chance's groups are coarse"),
+        _ => unreachable!("only a draw's or a `Prizes` chance's groups are coarse"),
     };
     let mut draw = Draw::new(chance, finer.classes(&chance.pool), count);
     draw.scale /= p;

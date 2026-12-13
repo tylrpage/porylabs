@@ -382,15 +382,55 @@ fn a_prizes_chance_split_all_the_way_gives_the_lookups_groups_in_a_real_game() {
     let (s, chance, player) = real_chance("mlucario-ceruledge", 23, FIGHTING_GONG);
     assert!(matches!(chance.kind, ChanceKind::Prizes { .. }));
     let map = map_for(&s, player, "Riolu");
-    let riolu: Vec<Vec<Print>> = vec![
+    let groups = split_all_the_way(&map, &s, &chance, player, RIOLU);
+    let riolu_prized = chance
+        .pool
+        .iter()
+        .find(|(p, _)| p == RIOLU)
+        .map_or(0, |(_, n)| *n)
+        + 1;
+    assert_eq!(groups as u32, riolu_prized.min(count(&chance) + 1));
+}
+
+#[test]
+fn a_draw_split_all_the_way_gives_the_lookups_groups_in_a_real_game() {
+    // ADR 0012 for draws (#192): Lillie's Determination drawing 8 at node 25 (the deck weighed:
+    // the hand shuffled in can't be prized) and at node 46 (the deck's contents known), and
+    // Judge drawing 4 at node 66, each keyed first by the class the goal's ceiling reads
+    // ("Lunatone is Active": Lunatone; at node 66, where no Lunatone is left unseen, "Solrock
+    // is Active": Solrock), every other card counted together: a group per count of it drawn.
+    // Each group split by every lookup class lists the lookup's groups within it, each with
+    // its chance given the group's; together they are the lookup's groups, each with its
+    // chance.
+    for (node, print, name, kept) in [
+        (25, LILLIES_DETERMINATION, "Lunatone", LUNATONE),
+        (46, LILLIES_DETERMINATION, "Lunatone", LUNATONE),
+        (66, JUDGE, "Solrock", SOLROCK),
+    ] {
+        let (s, chance, player) = real_chance("mlucario-ceruledge", node, print);
+        assert!(matches!(chance.kind, ChanceKind::Cards { .. }));
+        let map = map_for(&s, player, name);
+        let groups = split_all_the_way(&map, &s, &chance, player, kept);
+        let copies = chance.pool.iter().find(|(p, _)| p == kept).map_or(0, |(_, n)| *n);
+        assert!(copies > 0, "node {node}: {name} in the pool");
+        assert_eq!(groups as u32, (copies + 1).min(count(&chance) + 1), "node {node}");
+    }
+}
+
+/// The chance step's coarse groups keyed first by `kept` (as the class the goal's ceiling
+/// reads), each split by every lookup class: the sub-groups of each sum to 1 given it, and
+/// together, each with its chance times its group's, they are the lookup's groups. How many
+/// coarse groups there were.
+fn split_all_the_way(map: &Map, s: &Session, chance: &Chance, player: Player, kept: &str) -> usize {
+    let kept: Vec<Vec<Print>> = vec![
         chance
             .pool
             .iter()
-            .filter(|(p, _)| p == RIOLU)
+            .filter(|(p, _)| p == kept)
             .map(|(p, _)| p.clone())
             .collect(),
     ];
-    let mut coarse = chance::coarse_groups(&map, &s, &chance, player, &|_| riolu.clone()).unwrap();
+    let mut coarse = chance::coarse_groups(map, s, chance, player, &|_| kept.clone()).unwrap();
     let key = coarse.coarse.clone().unwrap();
     let mut coarse_listed = Vec::new();
     let mut split = Vec::new();
@@ -399,7 +439,7 @@ fn a_prizes_chance_split_all_the_way_gives_the_lookups_groups_in_a_real_game() {
         let finer = key.split_all();
         assert!(finer.fine());
         let mut within = 0.0;
-        for (sub, q) in one_at_a_time(chance::split_groups(&chance, &key, &counts, p, finer)) {
+        for (sub, q) in one_at_a_time(chance::split_groups(chance, &key, &counts, p, finer)) {
             within += q;
             split.push((sub, p * q));
         }
@@ -408,14 +448,7 @@ fn a_prizes_chance_split_all_the_way_gives_the_lookups_groups_in_a_real_game() {
             "a group's sub-groups sum to {within}"
         );
     }
-    let riolu_prized = chance
-        .pool
-        .iter()
-        .find(|(p, _)| p == RIOLU)
-        .map_or(0, |(_, n)| *n)
-        + 1;
-    assert_eq!(coarse_listed.len() as u32, riolu_prized.min(count(&chance) + 1));
-    let lookup = chance::listed_whole(&map, &s, &chance, player).unwrap();
+    let lookup = chance::listed_whole(map, s, chance, player).unwrap();
     let classes: Vec<Vec<(Print, u32)>> = key
         .lookup
         .iter()
@@ -437,4 +470,5 @@ fn a_prizes_chance_split_all_the_way_gives_the_lookups_groups_in_a_real_game() {
             "{a:?}: {p} split, {q} by the lookup"
         );
     }
+    coarse_listed.len()
 }

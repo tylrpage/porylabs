@@ -3087,8 +3087,8 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      right only where the way **settles** the choice; any other choice is not judged yet
      ("No silent dead ends" below, M6c 22). **A chance step** on a play (the player's draw, the `Prizes` chance of their first
      deck search, a coin flip) branches over its **draw groups, keyed by the lookup**
-     (`chance.rs`; "Draws on the map" below; a `Prizes` chance's first keyed coarse and
-     split on demand, step 2 item 3): an outcome per count of each set of prints
+     (`chance.rs`; "Draws on the map" below; a draw and a `Prizes` chance keyed first
+     coarse and split on demand, step 2 item 3): an outcome per count of each set of prints
      counted together, its chance the closed form, hypergeometric (when the deck's split is
      weighed, the prizes' weights per count of each set, #187). Its groups are listed when
      the ranking reaches the step, likeliest first, one at a time (#187, #189). The engine runs the rest of the play (Run
@@ -3532,7 +3532,7 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
       Determination and Judge are holes ("the hand shuffled into the deck"), so a decklist
       with them never closes its range.
    3. *Draw groups split on demand* (owner grill 2026-12-12, [ADR 0012](adr/0012-draw-groups-split-on-demand.md);
-      decided, built for the `Prizes` chance (#191), a draw next). Found on the dev page: node 23 of the Mega
+      decided, built for the `Prizes` chance (#191) and for draws (#192)). Found on the dev page: node 23 of the Mega
       Lucario ex game, "Riolu is Active" (Solrock Active alone; Fighting Gong, a Basic
       Fighting Energy, Lunatone, Meowth ex, Lillie's Determination, Air Balloon and Gravity
       Mountain in the hand) stopped at the budget at 6.71% to 99.91% (20,039 positions,
@@ -3562,8 +3562,8 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
       100% in one position; every `map_active` and range board keeps its floor and ceiling
       around the reference; a draw (Lillie's Determination, Lunar Cycle) split all the way
       gives the lookup's groups, each with its chance (`map/listing_tests.rs`).
-      **Built (#191), first on the `Prizes` chance** (a draw keeps the lookup's keys until the
-      next ticket). `chance::coarse_groups` keys a `Prizes` chance of the player's by
+      **Built (#191), first on the `Prizes` chance** (a draw kept the lookup's keys until #192,
+      below). `chance::coarse_groups` keys a `Prizes` chance of the player's by
       `chance::Coarse`: the pool's lookup classes (`chance::classes` as before, where splitting
       stops) and the parts kept apart, at first the classes the goal's ceiling reads at the
       step's position (`Reacher::ceiling_classes`: the pool's prints by the atoms of the
@@ -3614,6 +3614,58 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
       Bench 31 to 19 and 42 to 21, the two Switch ways over Lillie's Determination 261 to 211,
       348 to 259, 18 to 20 and 22 to 25, the 16-print draw of 8 20,009 to 20,029 (the
       budget).
+      **Built (#192) for draws.** `chance::coarse_groups` keys a draw of the player's as it
+      keys a `Prizes` chance, one rule for both: first by the classes the goal's ceiling reads
+      at the draw's position, every other card the rest. What a draw adds:
+      - *The cards it decided*: every card made by its outcome or after it (an id at least
+        `Session::next_card_id` before the outcome is called: the cards drawn, and a card later
+        made from the deck), not the prizes. A command that reads one (`Session::reads`: a
+        drawn Fighting Gong played, Lunar Cycle's cost testing every card in the hand) needs its
+        lookup class kept apart, as under a `Prizes` group.
+      - *Groups above it, bottom up*: a coarse group knows the coarse group above it on the
+        line (`GroupCtx::above`). A command's reads and a later chance step's classes are checked
+        against every group of the line, nearest first, each by the cards its own step
+        decided. When a group splits (by a class, or by every lookup class), a group above it
+        that counts one of the new key's parts together with other cards splits first, by those
+        parts (`Lines::split`); the step below is made again under its sub-groups and splits
+        when its lines reach the need again. One part's count is what the deck's size leaves
+        (the rest, else the last part kept apart), so it is never a need.
+      - *A group's outcome* takes the rest's cards the map knows nothing of first, as a
+        `Prizes` group's does (`Coarse::classes`): a draw draws the member with the fewest cards
+        the map knows, so lines that need none of the drawn cards close the group at once, and
+        a line that needs one closes it below its own ceiling, which splits it by every lookup
+        class. Where the cards the map knows nothing of are fewer than the draw, the outcome
+        draws known cards after them, in pool order, and a line reading one splits by its class.
+      - *A case not judged met in a valuing a split dropped* is no longer the answer's
+        (`Lines::forget_dropped`): the group is valued again by its sub-groups. Its line in the
+        dump says "its group split, a case met before". The dump lists each split (`SPLIT`).
+      Read from: the reads from the engine on the group's own position, as for the `Prizes`
+      chance; the cards a step decided from the engine's card ids; the classes a split needs
+      above from the keys (`Coarse::later_needs`, the rule a later chance step already used,
+      #191). Seams: `tests/map_split_groups.rs`: Lunar Cycle drawing a Fighting Gong that takes
+      Riolu splits the draw's group by Fighting Gong's class; Enriching Energy's draw of 4 then
+      Lunar Cycle's cost testing the hand splits it by the drawn Hariyama's class; Fighting
+      Gong then Lunar Cycle splits the `Prizes` group by Switch's class, bottom up, when the
+      draw splits; the reference inside the range on each. `map/listing_tests.rs`: Lillie's
+      Determination drawing 8 (nodes 25 and 46) and Judge drawing 4 (node 66), split all the
+      way, are the lookup's groups, each with its chance. *Found:* every map board keeps its
+      floor, ceiling and stop. Node 23, "Riolu is Active": still 99.91%, explored, but in
+      1,300 positions (124 before): Lunar Cycle's group with no Riolu drawn (83%) and Lillie's
+      Determination's (64%) are now single groups that outrank Fighting Gong's group with 1
+      Riolu prized (28%), which the range waits on, so they and their open ways are valued
+      first (ADR 0011's ranking: chance times gap). Node 25 still 100% in one position.
+      Positions moved on the small boards (each answer's, the first thinning level, then the
+      last): the second Draw 2 Pokémon 42 to 40 and 15 to 17; Gwynn with one Pokémon to discard
+      11 to 13, with two 26 to 21; Draw 3 Supporter 11 to 13; the Supporter that shuffles the
+      hand back and draws 4 47 to 38 and 34 to 36; Draw 2 Pokémon's Ability 12 to 14;
+      Enriching Energy 11 to 13; Dudunsparce drawn 14 to 15 and 9 to 11; the two Switch ways
+      over Lillie's Determination 25 to 27, 20 to 22, 259 to 221 and 211 to 217; the shuffle
+      draw hole 70 to 55, 51 to 53 and 36 to 30; the 16-print draw of 8 20,029 to 20,002 (the
+      budget); Riolu only in the deck 47 to 36 and 34 to 30; the board stopped early 51 to 48,
+      40 to 44 and 31 to 33; the second Pokémon's Ability 11 to 13; a card still in the deck
+      arriving by a draw 11 to 14 and 8 to 12; Fighting Gong then Lunar Cycle 149 to 152 and
+      128 to 138; Latias ex drawn 29 to 25 and 21 to 23. The budget boards hold the reference
+      at every budget.
    Each is checked on node 25 (100%, explored, in well under a second) and on the boards
    above (the floor and ceiling around the reference). The map's build, which hits its 60 s
    cap on the Alakazam games, is measured again after both and decided on its own.

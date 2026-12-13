@@ -259,6 +259,7 @@ fn answer(
             line: Vec::new(),
             left_out: Vec::new(),
             open_ways: Vec::new(),
+            splits: Vec::new(),
         };
         eprintln!("{}", dump(&map, &s, player, &[], &empty, None, &[]));
     }
@@ -589,6 +590,9 @@ fn dump(
     }
     for way in &range.open_ways {
         writeln!(w, "OPEN WAY  {way}: not followed").unwrap();
+    }
+    for split in &range.splits {
+        writeln!(w, "SPLIT  {split}").unwrap();
     }
     out
 }
