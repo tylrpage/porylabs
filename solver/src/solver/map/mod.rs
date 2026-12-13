@@ -24,6 +24,9 @@ mod listing_tests;
 use std::fmt::Write;
 use std::time::{Duration, Instant};
 
+use serde::Serialize;
+use ts_rs::TS;
+
 use crate::card_data::Cards;
 use crate::engine::Session;
 use crate::game::{Player, Print};
@@ -44,7 +47,9 @@ pub use lines::{LeftOut, MapPlay, Stop, report_progress};
 use lines::{Lines, Range};
 
 /// The map's answer to a question: a range (ADR 0011).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Serialize, TS, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct MapAnswer {
     /// 0 to 1: the best odds over what was explored, each group not valued counting for
     /// nothing; the kept line's odds. Never above the truth.
@@ -58,10 +63,13 @@ pub struct MapAnswer {
     pub left_out: Vec<LeftOut>,
     /// The positions made (each play proposed, each group's own ceiling, each group valued):
     /// what the budget counts.
+    #[ts(type = "number")]
     pub positions: u64,
     /// Of `positions`, those made for the groups' own ceilings (each group's outcome called).
+    #[ts(type = "number")]
     pub ceiling_positions: u64,
     /// Of `positions`, the groups listed (#187): one each.
+    #[ts(type = "number")]
     pub listing_positions: u64,
     /// The goal holds at the node: no play.
     pub already_true: bool,
@@ -79,6 +87,29 @@ pub struct MapAnswer {
     pub not_judged: Vec<String>,
     /// The map and every line tried, as text.
     pub dump: String,
+}
+
+/// The map's answer as the map page reads it (`wasm::map_answer`): the answer, or the
+/// errors the page shows as results; any other error is thrown.
+#[derive(Serialize, TS, Clone, Debug, PartialEq)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+#[ts(export)]
+pub enum MapResult {
+    Answer(MapAnswer),
+    NotAnsweredYet,
+    TooBig,
+}
+
+impl MapResult {
+    /// The result for `answer`, or the error to throw.
+    pub fn from_answer(answer: Result<MapAnswer, SolveError>) -> Result<MapResult, SolveError> {
+        match answer {
+            Ok(a) => Ok(MapResult::Answer(a)),
+            Err(SolveError::NotAnsweredYet) => Ok(MapResult::NotAnsweredYet),
+            Err(SolveError::TooBig) => Ok(MapResult::TooBig),
+            Err(e) => Err(e),
+        }
+    }
 }
 
 /// The width the range stops at by default: 1 percentage point (ADR 0011, a number to tune).

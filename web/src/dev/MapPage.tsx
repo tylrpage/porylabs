@@ -19,6 +19,7 @@ import {
 } from '../game/solver.ts'
 import type { Goal } from '../game/types/Goal'
 import type { GoalAnswer } from '../game/types/GoalAnswer'
+import type { MapStop } from '../game/types/MapStop'
 import { playerEntries } from '../replay/goals.ts'
 import { decodeStudy } from '../replay/study.ts'
 import { runMap, type MapResult } from './map.ts'
@@ -64,7 +65,7 @@ async function importKept(
 
 const percent = (p: number) => `${(p * 100).toFixed(2)}%`
 
-const STOPS: Record<Extract<MapResult, { kind: 'answer' }>['stop'], string> = {
+const STOPS: Record<MapStop, string> = {
   Explored: 'Explored: everything that could move the answer was valued',
   NotJudged: 'Not judged: everything valued, ways not judged yet keep the ceiling up',
   Width: 'Width: the range is narrower than the width asked',
@@ -365,8 +366,8 @@ function MapView({ run }: { run: Run<MapResult> }) {
         <h3>Line</h3>
         {a.line.length ? (
           <ol aria-label="Line">
-            {a.line.map((way, i) => (
-              <li key={i}>{way}</li>
+            {a.line.map((play, i) => (
+              <li key={i}>{play.way}</li>
             ))}
           </ol>
         ) : (

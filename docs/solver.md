@@ -3218,8 +3218,11 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      Cancel). Width and position budget are inputs (1 point and 20,000, the real-node
      sample's). The map reaches the page through the WASM export `map_answer`, built with
      the crate's `map-page` feature, which every WASM build turns on (`npm run wasm`, the
-     `--if-stale` builds before `npm run dev` and `npm test`, and `npm run build`). The page
-     is its own chunk, so no other page downloads it.
+     `--if-stale` builds before `npm run dev` and `npm test`, and `npm run build`). Its
+     answer crosses as Rust types whose TS is generated like every other (#185, overturning
+     #153 default 6): `MapResult` (the answer, Not answered yet or Too big), `MapAnswer`,
+     `MapStop` (`map::Stop`), `LeftOut` and `MapPlay`. A WASM built without the feature has
+     none of it. The page is its own chunk, so no other page downloads it.
    - *Checked* (`solver/src/solver/tests/map_active.rs`, `map_ways.rs`): the retreat paid,
      Switch, Kieran's switch mode, the retreat used (0%) and X already Active; the retreat
      paid by the turn's attachment (twin: the attachment made, 0%), by Energy Switch (twin:

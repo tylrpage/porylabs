@@ -3,31 +3,12 @@
 // (mapWorker.ts), so a map that builds for a long time can be cancelled; where there are no
 // Workers (tests under jsdom), on the main thread.
 import type { OddsJob } from '../game/analysis.ts'
+import type { MapResult } from '../game/types/MapResult.ts'
 import * as wasm from '../game/wasm/porytools_solver.js'
 
-/** The map's answer, as `wasm::map_answer` writes it. */
-export type MapResult =
-  | {
-      kind: 'answer'
-      floor: number
-      ceiling: number
-      stop: 'Explored' | 'NotJudged' | 'Width' | 'Budget'
-      /** `ways`: open ways not followed yet, the line ending in the way; `unlisted`: the
-       *  chance of reaching its groups not listed yet (part of `chance`). */
-      leftOut: { line: string; groups: number; ways: number; unlisted: number; chance: number }[]
-      positions: number
-      /** Of `positions`, those for the groups' own ceilings. */
-      ceilingPositions: number
-      /** Of `positions`, the draw groups listed (one each). */
-      listingPositions: number
-      alreadyTrue: boolean
-      line: string[]
-      noWay: string | null
-      notJudged: string[]
-      dump: string
-    }
-  | { kind: 'notAnsweredYet' }
-  | { kind: 'tooBig' }
+/** The map's answer, as `wasm::map_answer` writes it (`MapResult` in the solver; the
+ *  `answer` case is its `MapAnswer`). */
+export type { MapResult }
 
 /** A map run: the site's run job, and where the range stops (`width` 0 to 1, `max`
  *  positions; none: the map's default width, no budget). */

@@ -329,3 +329,15 @@ fn the_dump_of_the_switch_board_matches_its_snapshot() {
     let snapshot = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
     assert_eq!(dump, snapshot, "the dump:\n{dump}");
 }
+
+/// The map page's result (`MapResult`, #185): Not answered yet and Too big are results with
+/// their `kind`, as the generated TS type says; any other error stays an error to throw.
+#[test]
+fn the_map_result_holds_the_errors_the_page_shows() {
+    use crate::solver::SolveError;
+    use crate::solver::map::MapResult;
+    let json = |e| serde_json::to_string(&MapResult::from_answer(Err(e)).unwrap()).unwrap();
+    assert_eq!(json(SolveError::NotAnsweredYet), r#"{"kind":"notAnsweredYet"}"#);
+    assert_eq!(json(SolveError::TooBig), r#"{"kind":"tooBig"}"#);
+    assert!(MapResult::from_answer(Err(SolveError::NotATurn)).is_err());
+}

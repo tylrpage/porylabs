@@ -177,10 +177,8 @@ pub fn line_tree(
 /// The map of ways' answer (`docs/solver.md`, "The map of ways"), for the map page (`/dev/map`):
 /// arguments as for `odds`, with the settings the site's solver takes (`thinning` as for
 /// `line_tree`), stopping at `width` (0 to 1; `undefined`: `map::WIDTH`) or `max_positions`
-/// (`undefined`: no budget). Returns JSON, hand-built since the page is the only reader:
-/// `{ kind: "answer", floor, ceiling, stop, leftOut: [{ line, groups, ways, unlisted, chance }], positions,
-/// ceilingPositions, listingPositions, alreadyTrue, line: [way], noWay, notJudged: [text], dump }`, `{ kind: "notAnsweredYet" }`
-/// or `{ kind: "tooBig" }`; any other error is thrown. Only with the `map-page` feature, which
+/// (`undefined`: no budget). Returns a `map::MapResult` as JSON (its TS type is generated):
+/// the answer, Not answered yet or Too big; any other error is thrown. Only with the `map-page` feature, which
 /// every WASM build turns on.
 #[cfg(feature = "map-page")]
 #[wasm_bindgen]
@@ -196,7 +194,7 @@ pub fn map_answer(
     width: Option<f64>,
     max_positions: Option<f64>,
 ) -> Result<String, JsError> {
-    use crate::solver::{SolveError, map};
+    use crate::solver::map;
     let going = parse_going(going)?;
     let thinning: crate::solver::Thinning = match thinning {
         Some(t) => serde_json::from_value(serde_json::Value::String(t))?,
@@ -222,33 +220,9 @@ pub fn map_answer(
         max_positions: max_positions.map_or(u64::MAX, |n| n.max(1.0) as u64),
         group_ceilings: true,
     };
-    let json = match map::map_answer_with(&question, limits) {
-        Ok(a) => serde_json::json!({
-            "kind": "answer",
-            "floor": a.floor,
-            "ceiling": a.ceiling,
-            "stop": format!("{:?}", a.stop),
-            "leftOut": a.left_out.iter().map(|l| serde_json::json!({
-                "line": l.line,
-                "groups": l.groups,
-                "ways": l.ways,
-                "unlisted": l.unlisted,
-                "chance": l.chance,
-            })).collect::<Vec<_>>(),
-            "positions": a.positions,
-            "ceilingPositions": a.ceiling_positions,
-            "listingPositions": a.listing_positions,
-            "alreadyTrue": a.already_true,
-            "line": a.line.iter().map(|p| p.way.clone()).collect::<Vec<_>>(),
-            "noWay": a.no_way,
-            "notJudged": a.not_judged,
-            "dump": a.dump,
-        }),
-        Err(SolveError::NotAnsweredYet) => serde_json::json!({ "kind": "notAnsweredYet" }),
-        Err(SolveError::TooBig) => serde_json::json!({ "kind": "tooBig" }),
-        Err(e) => return Err(JsError::new(&e.to_string())),
-    };
-    Ok(json.to_string())
+    let result = map::MapResult::from_answer(map::map_answer_with(&question, limits))
+        .map_err(|e| JsError::new(&e.to_string()))?;
+    Ok(serde_json::to_string(&result)?)
 }
 
 /// Whether an allocation failed in this module: the WASM ran out of memory, and the call that

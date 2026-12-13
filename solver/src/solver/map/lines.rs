@@ -30,6 +30,9 @@ use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 use std::rc::Rc;
 
+use serde::Serialize;
+use ts_rs::TS;
+
 use crate::engine::{Choice, ChoiceKind, Command, Outcome, Pause, Pick, Put, Session};
 use crate::game::queries::abilities_used_this_turn;
 use crate::game::state::Pokemon;
@@ -47,7 +50,8 @@ use crate::solver::facts::Spot;
 const MAX_READS: usize = 64;
 
 /// One play of a line: what it is, and the commands and answers that play it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Serialize, TS, Clone, Debug, PartialEq)]
+#[ts(export)]
 pub struct MapPlay {
     /// The way played, for the dump and the tests ("retreat", "Switch", "Kieran, mode 1").
     pub way: String,
@@ -208,8 +212,9 @@ struct Node<'c> {
     kind: Kind<'c>,
 }
 
-/// Why the range stopped narrowing.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Why the range stopped narrowing. `MapStop` in TS, beside the import's `Stop`.
+#[derive(Serialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
+#[ts(export, rename = "MapStop")]
 pub enum Stop {
     /// Every group that could move the answer was valued: the floor and the ceiling meet.
     Explored,
@@ -223,7 +228,9 @@ pub enum Stop {
 }
 
 /// Groups left out of the answer, by the line they are on.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Serialize, TS, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct LeftOut {
     /// The plays to the chance step, by name ("Gwynn"; "Switch, Draw 4 Supporter").
     pub line: String,
