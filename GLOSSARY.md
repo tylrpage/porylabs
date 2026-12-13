@@ -401,7 +401,9 @@ demand**: when a play on a line in a group reads a card the group counts togethe
 counts or tests it), or a later draw on it keeps one apart, the group splits by that card's class, never finer than the **lookup** keeps
 cards apart (two hands whose cards hit the same nodes). A coarse group is a real group: a line
 whose plays don't depend on what it counts together has the same odds in every hand of it
-([ADR 0012](docs/adr/0012-draw-groups-split-on-demand.md)).
+([ADR 0012](docs/adr/0012-draw-groups-split-on-demand.md)). Its ceiling is its own (the
+goal's, the same in every hand of it) until its lines reach it; lines that close below it
+split it into the lookup's groups.
 _Avoid_: bucket, class (that was the old search's word), outcome group
 
 **The rest**:

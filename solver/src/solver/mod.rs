@@ -964,6 +964,11 @@ impl<'a> Search<'a> {
         self.ceiling_of(s, false)
     }
 
+    /// The classes of `prints` the goal's ceiling reads at `s` (`Reacher::ceiling_classes`).
+    fn ceiling_classes_of(&self, s: &Session, prints: &[String]) -> Vec<Vec<String>> {
+        self.reacher.ceiling_classes(self.goal, s.state(), prints)
+    }
+
     /// As `ceiling`, `only_prizes` as `Reacher::ceiling`'s.
     fn ceiling_of(&self, s: &Session, only_prizes: bool) -> Option<f64> {
         profile!("search: ceiling");

@@ -349,3 +349,92 @@ fn a_coin_flip_is_listed_too() {
     assert!(groups.next().is_some());
     assert_eq!(groups.unlisted(), 0.5);
 }
+
+/// Each group by its count of each of `classes`, its chance summed (two outcomes with the same
+/// counts are one group), sorted.
+fn by_counts(groups: &[(Outcome, f64)], classes: &[Vec<(Print, u32)>]) -> Vec<(Vec<u32>, f64)> {
+    let mut out: std::collections::BTreeMap<Vec<u32>, f64> = std::collections::BTreeMap::new();
+    for (outcome, p) in groups {
+        let Outcome::Cards(prints) = outcome else {
+            panic!("a draw's outcomes are cards");
+        };
+        let mut counts = vec![0; classes.len()];
+        for print in prints {
+            let c = classes
+                .iter()
+                .position(|c| c.iter().any(|(q, _)| q == print))
+                .expect("a pool print has a class");
+            counts[c] += 1;
+        }
+        *out.entry(counts).or_default() += p;
+    }
+    out.into_iter().collect()
+}
+
+#[test]
+fn a_prizes_chance_split_all_the_way_gives_the_lookups_groups_in_a_real_game() {
+    // The Mega Lucario ex game, node 23 (ADR 0012): Fighting Gong is the first look at the
+    // deck. Its `Prizes` chance starts with Riolu kept apart (the class "Riolu is Active"'s
+    // ceiling reads), every other card counted together: a group per count of Riolu prized.
+    // Each group split by every lookup class lists the lookup's groups within it, each with
+    // its chance given the group's; together they are the lookup's groups, each with its
+    // chance.
+    let (s, chance, player) = real_chance("mlucario-ceruledge", 23, FIGHTING_GONG);
+    assert!(matches!(chance.kind, ChanceKind::Prizes { .. }));
+    let map = map_for(&s, player, "Riolu");
+    let riolu: Vec<Vec<Print>> = vec![
+        chance
+            .pool
+            .iter()
+            .filter(|(p, _)| p == RIOLU)
+            .map(|(p, _)| p.clone())
+            .collect(),
+    ];
+    let mut coarse = chance::coarse_groups(&map, &s, &chance, player, &|_| riolu.clone()).unwrap();
+    let key = coarse.coarse.clone().unwrap();
+    let mut coarse_listed = Vec::new();
+    let mut split = Vec::new();
+    while let Some((outcome, p, counts)) = coarse.next_counted() {
+        coarse_listed.push((outcome, p));
+        let finer = key.split_all();
+        assert!(finer.fine());
+        let mut within = 0.0;
+        for (sub, q) in one_at_a_time(chance::split_groups(&chance, &key, &counts, p, finer)) {
+            within += q;
+            split.push((sub, p * q));
+        }
+        assert!(
+            (within - 1.0).abs() < 1e-9,
+            "a group's sub-groups sum to {within}"
+        );
+    }
+    let riolu_prized = chance
+        .pool
+        .iter()
+        .find(|(p, _)| p == RIOLU)
+        .map_or(0, |(_, n)| *n)
+        + 1;
+    assert_eq!(coarse_listed.len() as u32, riolu_prized.min(count(&chance) + 1));
+    let lookup = chance::listed_whole(&map, &s, &chance, player).unwrap();
+    let classes: Vec<Vec<(Print, u32)>> = key
+        .lookup
+        .iter()
+        .map(|c| {
+            chance
+                .pool
+                .iter()
+                .filter(|(p, _)| c.contains(p))
+                .cloned()
+                .collect()
+        })
+        .collect();
+    let (split, lookup) = (by_counts(&split, &classes), by_counts(&lookup, &classes));
+    assert_eq!(split.len(), lookup.len(), "how many groups");
+    for ((a, p), (b, q)) in split.iter().zip(&lookup) {
+        assert_eq!(a, b);
+        assert!(
+            (p - q).abs() <= 1e-9 * p.max(*q),
+            "{a:?}: {p} split, {q} by the lookup"
+        );
+    }
+}

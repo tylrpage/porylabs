@@ -7,6 +7,10 @@
 //! may put into play or onto a Pokémon is kept apart by print: the engine judges a card in
 //! play by its own text. An outcome per count of each class, its chance the closed form
 //! (hypergeometric), or summed from the engine's outcomes when the deck's split is weighed.
+//!
+//! A `Prizes` chance starts **coarse** and splits on demand (ADR 0012, `Coarse`): kept apart at
+//! first are only the classes the goal's ceiling reads, the rest counted together; the lines
+//! (`lines.rs`) split a group by the lookup class a read or a later draw needs.
 
 use crate::engine::{Chance, ChanceKind, Outcome, Session};
 use crate::game::{Player, Print};
@@ -91,11 +95,172 @@ pub(crate) fn key(map: &Map, live: &[bool], print: &str) -> Option<Key> {
 /// chance is worked out from the pool and the deck as the player knows it, per count of each
 /// class, without listing every hand.
 pub(crate) struct Groups {
-    /// Listed, not yet handed out: likeliest first.
-    ready: std::collections::VecDeque<(Outcome, f64)>,
+    /// Listed, not yet handed out: likeliest first, each with its count of each class.
+    ready: std::collections::VecDeque<(Outcome, f64, Vec<u32>)>,
     /// The chance of the groups handed out so far.
     listed: f64,
     draw: Option<Box<Draw>>,
+    /// The `Prizes` chance's key (ADR 0012): its classes are the key's, in `Coarse::classes`
+    /// order. `None`: the lookup's classes (a draw, until the next ticket) or a coin flip.
+    pub(crate) coarse: Option<Coarse>,
+}
+
+/// A `Prizes` chance's key (ADR 0012, "Draw groups split on demand"): the parts of the pool
+/// kept apart, every other print counted together as the rest. It starts with the classes
+/// the goal's ceiling reads and splits by the lookup's classes (`lookup`, the pool's classes
+/// before ADR 0012), so it never ends finer than them, save where a ceiling class cuts one.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Coarse {
+    /// The lookup's classes of the pool, the other cards last: where splitting stops.
+    pub(crate) lookup: Vec<Vec<Print>>,
+    /// The parts kept apart, each a set of prints of the pool.
+    pub(crate) apart: Vec<Vec<Print>>,
+    /// The pool's prints, in pool order.
+    pool: Vec<Print>,
+}
+
+impl Coarse {
+    /// The first key: the ceiling's classes kept apart (`ceiling`, each print in at most
+    /// one), every other print of the pool the rest.
+    pub(crate) fn first(pool: &[(Print, u32)], lookup: Vec<Vec<Print>>, ceiling: &[Vec<Print>]) -> Coarse {
+        let pool: Vec<Print> = pool.iter().map(|(p, _)| p.clone()).collect();
+        let apart = ceiling
+            .iter()
+            .map(|c| c.iter().filter(|p| pool.contains(p)).cloned().collect::<Vec<_>>())
+            .filter(|c| !c.is_empty())
+            .collect();
+        Coarse { lookup, apart, pool }
+    }
+
+    /// The prints counted together.
+    pub(crate) fn rest(&self) -> Vec<Print> {
+        self.pool
+            .iter()
+            .filter(|p| !self.apart.iter().any(|a| a.contains(p)))
+            .cloned()
+            .collect()
+    }
+
+    /// The key's classes: the parts kept apart, then the rest (possibly empty), each with its
+    /// copies in `pool`.
+    pub(crate) fn classes(&self, pool: &[(Print, u32)]) -> Vec<Vec<(Print, u32)>> {
+        let with = |part: &[Print]| -> Vec<(Print, u32)> {
+            pool.iter().filter(|(p, _)| part.contains(p)).cloned().collect()
+        };
+        let mut out: Vec<Vec<(Print, u32)>> = self.apart.iter().map(|a| with(a)).collect();
+        // The rest's cards the map knows nothing of (the lookup's other cards, last) first: a
+        // group's outcome takes them first, so its lines find the cards they need where any
+        // member could (`Draw::class_order`).
+        let other = self.lookup.last().cloned().unwrap_or_default();
+        let rest = self.rest();
+        let (unknown, known): (Vec<Print>, Vec<Print>) = rest.into_iter().partition(|p| other.contains(p));
+        out.push(
+            unknown
+                .iter()
+                .chain(&known)
+                .flat_map(|p| pool.iter().find(|(q, _)| q == p).cloned())
+                .collect(),
+        );
+        out
+    }
+
+    /// The part `print` is in (`None`: not in the pool, so no group decides it).
+    fn part(&self, print: &str) -> Option<Vec<Print>> {
+        if !self.pool.iter().any(|p| p == print) {
+            return None;
+        }
+        Some(
+            self.apart
+                .iter()
+                .find(|a| a.iter().any(|p| p == print))
+                .cloned()
+                .unwrap_or_else(|| self.rest()),
+        )
+    }
+
+    fn lookup_of(&self, print: &str) -> Option<&Vec<Print>> {
+        self.lookup.iter().find(|c| c.iter().any(|p| p == print))
+    }
+
+    /// The class a read of a card of `print` needs kept apart, when the key counts it with
+    /// cards of another lookup class (`None`: its part lies in its lookup class, or the print
+    /// isn't the chance step's to decide). A part inside one lookup class holds prints the
+    /// map tells apart by nothing, as the lookup's groups always have.
+    pub(crate) fn read_needs(&self, print: &str) -> Option<Vec<Print>> {
+        let part = self.part(print)?;
+        let class = self.lookup_of(print)?;
+        (!part.iter().all(|p| class.contains(p))).then(|| class.clone())
+    }
+
+    /// The class a later chance step's class `class` needs kept apart (ADR 0012: every later
+    /// chance step's classes kept apart here too): its count left in the deck is the same in
+    /// every member of a group only when each of its prints' parts lies inside it. `None`
+    /// when it holds.
+    pub(crate) fn later_needs(&self, class: &[Print]) -> Option<Vec<Print>> {
+        let broken = class.iter().any(|p| {
+            self.part(p)
+                .is_some_and(|part| !part.iter().all(|q| class.contains(q)))
+        });
+        broken.then(|| class.iter().filter(|p| self.pool.contains(p)).cloned().collect())
+    }
+
+    /// The key split by `class`: each part cut by it, and its prints in the rest a part of
+    /// their own. A refinement: every new part lies in one part of this key.
+    pub(crate) fn split(&self, class: &[Print]) -> Coarse {
+        let mut apart = Vec::new();
+        for a in &self.apart {
+            let (inside, outside): (Vec<Print>, Vec<Print>) =
+                a.iter().cloned().partition(|p| class.contains(p));
+            apart.extend([inside, outside].into_iter().filter(|c| !c.is_empty()));
+        }
+        let joined: Vec<Print> = self.rest().into_iter().filter(|p| class.contains(p)).collect();
+        if !joined.is_empty() {
+            apart.push(joined);
+        }
+        Coarse {
+            lookup: self.lookup.clone(),
+            apart,
+            pool: self.pool.clone(),
+        }
+    }
+
+    /// The key split by every lookup class: the lookup's groups (each part cut by the
+    /// ceiling's classes too, where one cuts a lookup class).
+    pub(crate) fn split_all(&self) -> Coarse {
+        let mut key = self.clone();
+        for class in &self.lookup {
+            key = key.split(class);
+        }
+        key
+    }
+
+    /// Whether every part, the rest too, lies in one lookup class: then the members of a group
+    /// differ only in prints the map tells apart by nothing, and a group's valuing holds for
+    /// all of them, its ceiling too.
+    pub(crate) fn fine(&self) -> bool {
+        let rest = self.rest();
+        self.apart
+            .iter()
+            .chain((!rest.is_empty()).then_some(&rest))
+            .all(|part| {
+                self.lookup_of(&part[0])
+                    .is_some_and(|class| part.iter().all(|p| class.contains(p)))
+            })
+    }
+
+    /// For each class of `finer` (a split of this key), the class of this key it lies in.
+    fn parents_of(&self, finer: &Coarse) -> Vec<usize> {
+        let rest = self.apart.len();
+        let rest_part = finer.rest();
+        let parts = finer.apart.iter().chain(std::iter::once(&rest_part));
+        parts
+            .map(|part| {
+                part.first()
+                    .and_then(|p| self.apart.iter().position(|a| a.contains(p)))
+                    .unwrap_or(rest)
+            })
+            .collect()
+    }
 }
 
 /// The counts of a draw's classes, and the passes that list them by chance.
@@ -119,6 +284,12 @@ struct Draw {
     low: f64,
     high: f64,
     done: bool,
+    /// Listing the sub-groups of one group (`split_groups`): per class, the class of the
+    /// group's key it lies in, and the group's count of each of those.
+    within: Option<(Vec<usize>, Vec<u32>)>,
+    /// A group's outcome takes its prints class by class in the classes' order (a coarse
+    /// key's, whose rest puts the cards the map knows nothing of first), not the engine's.
+    class_order: bool,
 }
 
 /// The chance step's groups as a lister; `None` for a chance the map doesn't value (another
@@ -127,9 +298,15 @@ pub(crate) fn groups(map: &Map, s: &Session, chance: &Chance, player: Player) ->
     let count = match chance.kind {
         ChanceKind::CoinFlip => {
             return Some(Groups {
-                ready: chance.outcomes().into_iter().filter(|(_, p)| *p > 0.0).collect(),
+                ready: chance
+                    .outcomes()
+                    .into_iter()
+                    .filter(|(_, p)| *p > 0.0)
+                    .map(|(o, p)| (o, p, Vec::new()))
+                    .collect(),
                 listed: 0.0,
                 draw: None,
+                coarse: None,
             });
         }
         ChanceKind::Cards { player: p, count } | ChanceKind::Prizes { player: p, count } if p == player => {
@@ -142,12 +319,64 @@ pub(crate) fn groups(map: &Map, s: &Session, chance: &Chance, player: Player) ->
     Some(groups_of(chance, classes(map, s, chance, player), count))
 }
 
+/// A chance step's groups as the map values them (ADR 0012): a `Prizes` chance of the
+/// player's by its first key (`Coarse::first`, the classes the goal's ceiling reads, given
+/// by `ceiling` for the pool's prints), anything else as `groups`.
+pub(crate) fn coarse_groups(
+    map: &Map,
+    s: &Session,
+    chance: &Chance,
+    player: Player,
+    ceiling: &dyn Fn(&[Print]) -> Vec<Vec<Print>>,
+) -> Option<Groups> {
+    let ChanceKind::Prizes { player: p, count } = chance.kind else {
+        return groups(map, s, chance, player);
+    };
+    if p != player {
+        return None;
+    }
+    let lookup: Vec<Vec<Print>> = classes(map, s, chance, player)
+        .into_iter()
+        .map(|c| c.into_iter().map(|(p, _)| p).collect::<Vec<_>>())
+        .filter(|c| !c.is_empty())
+        .collect();
+    let prints: Vec<Print> = chance.pool.iter().map(|(p, _)| p.clone()).collect();
+    let key = Coarse::first(&chance.pool, lookup, &ceiling(&prints));
+    let mut groups = groups_of(chance, key.classes(&chance.pool), count);
+    if let Some(draw) = groups.draw.as_mut() {
+        draw.class_order = true;
+    }
+    groups.coarse = Some(key);
+    Some(groups)
+}
+
+/// The sub-groups of one group of a `Prizes` chance (`counts` of `key`'s classes, its chance
+/// `p`), by `finer`, a split of `key`: each sub-group's chance given the group's, so they sum
+/// to 1.
+pub(crate) fn split_groups(chance: &Chance, key: &Coarse, counts: &[u32], p: f64, finer: Coarse) -> Groups {
+    let count = match chance.kind {
+        ChanceKind::Cards { count, .. } | ChanceKind::Prizes { count, .. } => count,
+        _ => unreachable!("only a `Prizes` chance's groups are coarse"),
+    };
+    let mut draw = Draw::new(chance, finer.classes(&chance.pool), count);
+    draw.scale /= p;
+    draw.within = Some((key.parents_of(&finer), counts.to_vec()));
+    draw.class_order = true;
+    Groups {
+        ready: std::collections::VecDeque::new(),
+        listed: 0.0,
+        draw: Some(Box::new(draw)),
+        coarse: Some(finer),
+    }
+}
+
 /// A draw's groups by these classes of its pool (each print in one).
 pub(crate) fn groups_of(chance: &Chance, classes: Vec<Vec<(Print, u32)>>, count: u32) -> Groups {
     Groups {
         ready: std::collections::VecDeque::new(),
         listed: 0.0,
         draw: Some(Box::new(Draw::new(chance, classes, count))),
+        coarse: None,
     }
 }
 
@@ -179,12 +408,23 @@ impl Groups {
     /// so far are all handed out, the next passes run until another is found or none is left,
     /// so `exhausted` is known after the last group: the rest's chance is then 0, not what
     /// rounding leaves of 1 minus the chances listed.
+    #[cfg(test)]
     pub(crate) fn next(&mut self) -> Option<(Outcome, f64)> {
+        self.next_counted().map(|(o, p, _)| (o, p))
+    }
+
+    /// As `next`, with the group's count of each class.
+    pub(crate) fn next_counted(&mut self) -> Option<(Outcome, f64, Vec<u32>)> {
         self.fill();
         let out = self.ready.pop_front()?;
         self.listed += out.1;
         self.fill();
         Some(out)
+    }
+
+    /// The classes the groups count (empty for a coin flip).
+    pub(crate) fn classes(&self) -> &[Vec<(Print, u32)>] {
+        self.draw.as_ref().map_or(&[], |d| &d.classes)
     }
 
     /// Runs passes until a group is ready or every group is listed.
@@ -196,7 +436,7 @@ impl Groups {
             more.sort_by(|a, b| b.1.total_cmp(&a.1));
             for (counts, p) in more {
                 if let Some(outcome) = draw.outcome(&counts) {
-                    self.ready.push_back((outcome, p));
+                    self.ready.push_back((outcome, p, counts));
                 }
             }
         }
@@ -205,7 +445,7 @@ impl Groups {
     /// The most the next group listed can have: its chance once listed, else the least the
     /// last pass listed (every group not listed yet is below it), else every unlisted one's.
     pub(crate) fn likeliest_unlisted(&self) -> f64 {
-        if let Some((_, p)) = self.ready.front() {
+        if let Some((_, p, _)) = self.ready.front() {
             return *p;
         }
         match &self.draw {
@@ -333,6 +573,8 @@ impl Draw {
             low: f64::INFINITY,
             high: f64::INFINITY,
             done: false,
+            within: None,
+            class_order: false,
         }
     }
 
@@ -351,19 +593,42 @@ impl Draw {
         }
         let mut out = Vec::new();
         let mut counts = Vec::with_capacity(self.terms.len());
-        self.walk(0, self.count as usize, &unit(self.top), &mut counts, &mut out);
+        let mut used = self.within.as_ref().map_or(Vec::new(), |(_, c)| vec![0; c.len()]);
+        self.walk(
+            0,
+            self.count as usize,
+            &unit(self.top),
+            &mut counts,
+            &mut used,
+            &mut out,
+        );
         out
     }
 
-    fn walk(&self, j: usize, left: usize, q: &[f64], counts: &mut Vec<u32>, out: &mut Vec<(Vec<u32>, f64)>) {
+    fn walk(
+        &self,
+        j: usize,
+        left: usize,
+        q: &[f64],
+        counts: &mut Vec<u32>,
+        used: &mut [u32],
+        out: &mut Vec<(Vec<u32>, f64)>,
+    ) {
         if j == self.terms.len() {
             let p = self.scale * q[self.top];
-            if left == 0 && p > 0.0 && p >= self.low && p < self.high {
+            let within = self.within.as_ref().is_none_or(|(_, c)| c.as_slice() == used);
+            if left == 0 && within && p > 0.0 && p >= self.low && p < self.high {
                 out.push((counts.clone(), p));
             }
             return;
         }
         for m in 0..=left.min(self.terms[j].len() - 1) {
+            // Within one group: no more of a class of its key than the group has.
+            if let Some((of, c)) = &self.within
+                && used[of[j]] + m as u32 > c[of[j]]
+            {
+                break;
+            }
             let mut next = vec![0.0; self.top + 1];
             add_product(&mut next, q, &self.terms[j][m]);
             let most = self.scale * next.iter().sum::<f64>() * self.bound[j + 1][left - m];
@@ -371,7 +636,13 @@ impl Draw {
                 continue;
             }
             counts.push(m as u32);
-            self.walk(j + 1, left - m, &next, counts, out);
+            if let Some((of, _)) = &self.within {
+                used[of[j]] += m as u32;
+            }
+            self.walk(j + 1, left - m, &next, counts, used, out);
+            if let Some((of, _)) = &self.within {
+                used[of[j]] -= m as u32;
+            }
             counts.pop();
         }
     }
@@ -383,49 +654,55 @@ impl Draw {
         if !self.unknown {
             return Some(Outcome::Cards(representative(&self.classes, counts)));
         }
-        let class_of: Vec<usize> = self
-            .chance
-            .pool
-            .iter()
-            .map(|(print, _)| {
-                self.classes
-                    .iter()
-                    .position(|c| c.iter().any(|(p, _)| p == print))
-                    .expect("a pool print has a class")
-            })
-            .collect();
+        let class_of = |print: &str| {
+            self.classes
+                .iter()
+                .position(|c| c.iter().any(|(p, _)| p == print))
+                .expect("a pool print has a class")
+        };
+        // The pool in the engine's order, or class by class in the classes' own order.
+        let order: Vec<(Print, u32, usize)> = if self.class_order {
+            self.classes
+                .iter()
+                .enumerate()
+                .flat_map(|(c, class)| class.iter().map(move |(p, n)| (p.clone(), *n, c)))
+                .collect()
+        } else {
+            self.chance
+                .pool
+                .iter()
+                .map(|(p, n)| (p.clone(), *n, class_of(p)))
+                .collect()
+        };
         let mut left = counts.to_vec();
         let mut set = Vec::new();
-        self.first_allowed(0, &class_of, &mut left, &mut set)
+        self.first_allowed(&order, &mut left, &mut set)
     }
 
     fn first_allowed(
         &self,
-        i: usize,
-        class_of: &[usize],
+        order: &[(Print, u32, usize)],
         left: &mut Vec<u32>,
         set: &mut Vec<Print>,
     ) -> Option<Outcome> {
-        if i == self.chance.pool.len() {
+        let Some(((print, n, c), after)) = order.split_first() else {
             let outcome = Outcome::Cards(set.clone());
             return (left.iter().all(|&l| l == 0) && self.chance.probability(&outcome) > 0.0)
                 .then_some(outcome);
-        }
-        let (print, n) = &self.chance.pool[i];
-        let c = class_of[i];
+        };
+        let c = *c;
         for k in (0..=left[c].min(*n)).rev() {
             // The classes' counts must still fit in the prints after this one.
             left[c] -= k;
             let fits = left[c]
-                <= self.chance.pool[i + 1..]
+                <= after
                     .iter()
-                    .zip(&class_of[i + 1..])
-                    .filter(|(_, cc)| **cc == c)
-                    .map(|((_, n), _)| n)
+                    .filter(|(_, _, cc)| *cc == c)
+                    .map(|(_, n, _)| n)
                     .sum::<u32>();
             if fits {
                 set.extend(std::iter::repeat_n(print.clone(), k as usize));
-                if let Some(o) = self.first_allowed(i + 1, class_of, left, set) {
+                if let Some(o) = self.first_allowed(after, left, set) {
                     return Some(o);
                 }
                 set.truncate(set.len() - k as usize);

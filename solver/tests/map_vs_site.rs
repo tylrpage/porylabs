@@ -207,3 +207,51 @@ fn node_25_lunatone_is_active_is_answered_by_the_retreat_alone() {
     assert!(a.dump.contains("OPEN WAY  "), "{}", a.dump);
     assert!(!a.dump.contains("chance step"), "{}", a.dump);
 }
+
+/// ADR 0012's node (#191): the Mega Lucario ex game, node 23, Solrock Active alone, Fighting
+/// Gong and a Basic Fighting Energy in the hand. Fighting Gong is the first look at the deck,
+/// so it opens the `Prizes` chance, keyed first by the class "Riolu is Active"'s ceiling reads
+/// (Riolu): Fighting Gong takes a Riolu, it's benched, the Energy attached and Solrock
+/// retreated, which only all of Riolu prized stops. 99.91%, explored, in a few positions
+/// (before: 6.71% to 99.91% at the 20,000 budget, the chance in 38,649 groups).
+#[test]
+fn node_23_riolu_is_active_is_valued_over_the_coarse_prizes_groups() {
+    let cards = cards();
+    let record = import_log(&cards, "mlucario-ceruledge");
+    let goal = active("Riolu");
+    let question = Question {
+        cards: &cards,
+        record: &record,
+        node: Some(23),
+        goal: &goal,
+        horizon: Horizon::ThisTurn,
+        going: None,
+        speed_ups: SpeedUps::ALL,
+        expand: Expand::SHOWN,
+        thinning: Thinning::None,
+    };
+    let (map, _) = map_answer_timed(
+        &question,
+        Limits {
+            width: WIDTH,
+            max_positions: 20_000,
+            group_ceilings: true,
+        },
+        BUILD_CAP,
+    );
+    let a = map.unwrap();
+    println!(
+        "node 23, Riolu is Active: {:.4}% to {:.4}%, {:?}, {} positions",
+        a.floor * 100.0,
+        a.ceiling * 100.0,
+        a.stop,
+        a.positions
+    );
+    assert_eq!(a.stop, Stop::Explored, "{}", a.dump);
+    assert!(a.ceiling - a.floor < 1e-12, "{}", a.dump);
+    assert_eq!(format!("{:.2}", a.floor * 100.0), "99.91", "{}", a.dump);
+    assert!(a.positions < 200, "{} positions\n{}", a.positions, a.dump);
+    let line: Vec<&str> = a.line.iter().map(|p| p.way.as_str()).collect();
+    assert!(line.contains(&"Fighting Gong"), "{line:?}\n{}", a.dump);
+    assert_eq!(line.last(), Some(&"retreat"), "{}", a.dump);
+}

@@ -1866,6 +1866,12 @@ impl<'c> Session<'c> {
         Ok(Some(pause))
     }
 
+    /// The id the next card made gets: every card made from here on (a card coming off the
+    /// deck's untracked pool, a search's or a draw's) has an id at least this.
+    pub fn next_card_id(&self) -> Id {
+        self.next_id
+    }
+
     fn new_id(&mut self) -> Id {
         let id = self.next_id;
         self.next_id += 1;

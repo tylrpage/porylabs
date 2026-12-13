@@ -268,7 +268,8 @@ fn answer(
         now
     });
     let ceiling = |at: &Session, only_prizes: bool| search.ceiling_of(at, only_prizes).unwrap_or(1.0);
-    let mut lines = Lines::new(&map, player, &ceiling, limits.group_ceilings);
+    let ceiling_classes = |at: &Session, prints: &[String]| search.ceiling_classes_of(at, prints);
+    let mut lines = Lines::new(&map, player, &ceiling, &ceiling_classes, limits.group_ceilings);
     let range = lines.range(&s, limits.width, limits.max_positions);
     if let Some(at) = valuing {
         cost.valuing = at.elapsed();
@@ -522,6 +523,7 @@ fn dump(
             }
             lines::End::Dropped(why) => format!("dropped: {why}"),
             lines::End::NotJudged(case) => format!("not judged yet: {case}"),
+            lines::End::Split(class) => format!("needs {class} kept apart: its group splits"),
         };
         let plays = if plays.is_empty() {
             "no play".to_string()

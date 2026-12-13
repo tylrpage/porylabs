@@ -196,6 +196,43 @@ impl Reacher<'_> {
         if all == 0.0 { 1.0 } else { met / all }
     }
 
+    /// The classes of `prints` the goal's ceiling reads at `state` (ADR 0012, "The first
+    /// key"): the prints in the same atoms of the ceiling's plan together, the prints in none
+    /// left out. The ceiling at a position where these classes' prized counts are known is the
+    /// same whichever other cards are prized. Empty when the record doesn't know the decklist.
+    pub(super) fn ceiling_classes(&self, goal: &Goal, state: &State, prints: &[String]) -> Vec<Vec<String>> {
+        let Some(decklist) = &self.decklist else {
+            return Vec::new();
+        };
+        let mut plan = Plan { atoms: Vec::new() };
+        // Only where the goal's cards may be: the atoms of the whole ceiling's plan, never fewer.
+        self.need(goal, state, decklist, &mut plan, true);
+        // Past 32 atoms the ceiling is 1 everywhere (`ceiling`): it reads no class.
+        if plan.atoms.len() > 32 {
+            return Vec::new();
+        }
+        let mut classes: Vec<(u32, Vec<String>)> = Vec::new();
+        for print in prints {
+            let Some(card) = self.cards.of_print(print) else {
+                continue;
+            };
+            let mask = plan
+                .atoms
+                .iter()
+                .enumerate()
+                .filter(|(_, a)| a.matches(print, card))
+                .fold(0u32, |m, (i, _)| m | 1 << i);
+            if mask == 0 {
+                continue;
+            }
+            match classes.iter_mut().find(|(m, _)| *m == mask) {
+                Some((_, c)) => c.push(print.clone()),
+                None => classes.push((mask, vec![print.clone()])),
+            }
+        }
+        classes.into_iter().map(|(_, c)| c).collect()
+    }
+
     fn need<'g>(
         &'g self,
         goal: &'g Goal,

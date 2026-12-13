@@ -3087,7 +3087,8 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      right only where the way **settles** the choice; any other choice is not judged yet
      ("No silent dead ends" below, M6c 22). **A chance step** on a play (the player's draw, the `Prizes` chance of their first
      deck search, a coin flip) branches over its **draw groups, keyed by the lookup**
-     (`chance.rs`; "Draws on the map" below): an outcome per count of each set of prints
+     (`chance.rs`; "Draws on the map" below; a `Prizes` chance's first keyed coarse and
+     split on demand, step 2 item 3): an outcome per count of each set of prints
      counted together, its chance the closed form, hypergeometric (when the deck's split is
      weighed, the prizes' weights per count of each set, #187). Its groups are listed when
      the ranking reaches the step, likeliest first, one at a time (#187, #189). The engine runs the rest of the play (Run
@@ -3531,7 +3532,7 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
       Determination and Judge are holes ("the hand shuffled into the deck"), so a decklist
       with them never closes its range.
    3. *Draw groups split on demand* (owner grill 2026-12-12, [ADR 0012](adr/0012-draw-groups-split-on-demand.md);
-      decided, next before the trial goes on). Found on the dev page: node 23 of the Mega
+      decided, built for the `Prizes` chance (#191), a draw next). Found on the dev page: node 23 of the Mega
       Lucario ex game, "Riolu is Active" (Solrock Active alone; Fighting Gong, a Basic
       Fighting Energy, Lunatone, Meowth ex, Lillie's Determination, Air Balloon and Gravity
       Mountain in the hand) stopped at the budget at 6.71% to 99.91% (20,039 positions,
@@ -3561,6 +3562,58 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
       100% in one position; every `map_active` and range board keeps its floor and ceiling
       around the reference; a draw (Lillie's Determination, Lunar Cycle) split all the way
       gives the lookup's groups, each with its chance (`map/listing_tests.rs`).
+      **Built (#191), first on the `Prizes` chance** (a draw keeps the lookup's keys until the
+      next ticket). `chance::coarse_groups` keys a `Prizes` chance of the player's by
+      `chance::Coarse`: the pool's lookup classes (`chance::classes` as before, where splitting
+      stops) and the parts kept apart, at first the classes the goal's ceiling reads at the
+      step's position (`Reacher::ceiling_classes`: the pool's prints by the atoms of the
+      ceiling's plan, the same atoms `Reacher::ceiling` counts), every other print the rest.
+      Its groups are listed one at a time as before (#189). A group valued is a **coarse
+      group** while the lines under it are made (`GroupCtx`, the nearest one above a node):
+      - *A command's reads.* When a command played under it ends (`drive` at the player's next
+        command), every card it read (`Session::reads`) that the step decided (an id made from
+        the deck after the outcome, at least `Session::next_card_id` there, or a prize) is
+        checked: a print whose part of the key is not inside its lookup class needs that
+        lookup class kept apart (`Coarse::read_needs`). A part inside one lookup class (the
+        rest too, once it is one class) is kept apart as the lookup always kept its classes:
+        its prints differ in nothing the map tells apart.
+      - *A later chance step's classes.* A chance step met on a line under it (a draw)
+        needs each of its classes but the other cards kept apart: every print of it in the
+        pool has its part inside the class (`Coarse::later_needs`), else the group splits by
+        that class (the other cards' count is what the deck's size leaves).
+      - Either need ends the line there as an open item (`Kind::Split`, the dump's "needs …
+        kept apart: its group splits"): nothing in the floor, the read's ceiling (or the
+        group's own, in the play that continues after the outcome) in the ceiling, ranked as a
+        group. Reached, the group's valuing is dropped (its positions stay counted) and it
+        becomes its sub-groups by the key split by that class (`Coarse::split`: each part cut
+        by it, its prints in the rest a part of their own), listed one at a time
+        (`chance::split_groups`: the passes kept to the group's counts, each chance given the
+        group's), each keeping the group's own ceiling at no position.
+      - *The ceiling of a coarse group.* Its lines hold for every member as a floor, but a
+        line its outcome can't make (a card of the rest prized there and in the deck in
+        another member) leaves no open item. So a coarse group whose parts aren't each inside
+        one lookup class (`Coarse::fine`) counts its own ceiling, not its lines', and when its
+        lines close (their ceiling, the cases not judged yet aside, at their floor) below its
+        own ceiling, it splits by every lookup class (`Coarse::split_all`, ADR 0012's worst
+        case: exactly the lookup's groups). A group's outcome prizes the rest's other cards
+        first (`Draw::class_order`), so its lines find the cards they need wherever any member
+        could and say what they read.
+      Read from: the reads from the engine on the group's own position; the ceiling's classes
+      from `ceiling.rs`'s atoms (the rule the group's own ceiling already uses, #178); the
+      lookup classes and a later draw's classes from the lookup's keys (`chance::key`, ADR
+      0010), as every draw's groups are. Seams: node 23, "Riolu is Active": 99.91%, explored,
+      in 124 positions, no split needed (`tests/map_vs_site.rs`); node 25 still 100% in one
+      position; `tests/map_split_groups.rs`: Fighting Gong taking the Energy for Solrock's
+      Retreat Cost splits by the Energy's class (1 - C(48,2)/C(52,6), the reference inside
+      the range), and Fighting Gong then Lunar Cycle splits by the Energy's class and then
+      Switch's (the draw's), the reference inside; `map/listing_tests.rs`: node 23's coarse
+      groups split all the way are the lookup's groups, each with its chance. *Found:* every
+      map board keeps its floor and ceiling; positions moved on six: Pecharunt ex
+      prized or not 13 to 15 and 16 to 17, the Makuhita candidate board 51 to 38 and 72 to 40,
+      Latias ex benched from the deck 26 to 18 and 37 to 20, Latias ex to the hand then the
+      Bench 31 to 19 and 42 to 21, the two Switch ways over Lillie's Determination 261 to 211,
+      348 to 259, 18 to 20 and 22 to 25, the 16-print draw of 8 20,009 to 20,029 (the
+      budget).
    Each is checked on node 25 (100%, explored, in well under a second) and on the boards
    above (the floor and ceiling around the reference). The map's build, which hits its 60 s
    cap on the Alakazam games, is measured again after both and decided on its own.
