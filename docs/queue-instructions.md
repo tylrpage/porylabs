@@ -13,6 +13,17 @@ applies as always; this file says what changes when nobody is watching.
   that breaks a pillar (a way decided by zone, route, name or kind; a case the code leaves
   dead) is parked as a question, never a default or a "known limit" (ADR 0009, "How a
   session checks itself").
+- **A seam that waits on an open ticket is not a question** (owner, 2026-12-13): when what
+  the ticket's general rule and "What to build" ask for is built, and a seam's check still
+  fails only because the answer names cases not judged yet (its floor is never above the
+  reference, nothing is a silent 0, nothing crashes), don't park. Read the dump for every
+  case it names, and the open tickets (`node tools/queue/queue.mjs status`, then `view`)
+  for the one whose general rule covers each. When every case has one, commit the check as
+  an ignored test whose comment names each case with its ticket, report built, and list
+  under `defaults` the seam as you would reword it and the seam each of those tickets
+  should carry for this board; the unblock session makes those edits. Park only when a
+  named case has no open ticket whose general rule covers it, or the check fails for
+  another reason. A ticket that would cover it only by a special case doesn't count.
 - **The "read from" line:** for every condition a solver change adds, your summary says how
   the code decides it (applied by the engine on this board, read from the card file by DSL
   word, or read by kind) and which existing rules answer the same question.
