@@ -284,9 +284,7 @@ fn a_search_whose_pick_depends_on_the_prizes() -> Session<'static> {
 #[test]
 fn a_search_whose_pick_depends_on_the_prizes_splits_the_prizes_group_by_its_class() {
     let s = a_search_whose_pick_depends_on_the_prizes();
-    // In the sub-group with Pecharunt ex prized, Ultra Ball's way for Pecharunt ex doesn't
-    // settle what the search takes instead (ADR 0014, proposed): the reference check is the
-    // ignored test below.
+    // The reference is inside the range; that the answer equals it is the ignored test below.
     let answer = map_at(&s, &pawniard_active(), Thinning::All);
     assert!(
         answer.dump.contains(&format!("needs {PECHARUNT_EX} kept apart")),
@@ -302,12 +300,14 @@ fn a_search_whose_pick_depends_on_the_prizes_splits_the_prizes_group_by_its_clas
     );
 }
 
-/// The same board run to the end: the answer is the reference's. Ignored: a missed line (the
-/// search taking Dudunsparce when Pecharunt ex is prized, then Run Away Draw and an Air
-/// Balloon), waiting on how the map answers a choice its way doesn't settle (ADR 0014,
-/// proposed).
+/// The same board run to the end: the answer is the reference's. Ignored (owner, 2026-12-13):
+/// the line with Pecharunt ex prized (Ultra Ball takes Dudunsparce, Run Away Draw, an Air
+/// Balloon, retreat) meets three cases not judged yet, one per open ticket:
+/// - #201: Ultra Ball's choice its way doesn't settle (which cards the search takes instead).
+/// - #208: the cards attached to Dudunsparce, shuffled into the deck with it.
+/// - #214: Run Away Draw's condition on having drawn, which reads the draw step before it.
 #[test]
-#[ignore]
+#[ignore = "cases not judged yet: #201, #208, #214"]
 fn a_search_whose_pick_depends_on_the_prizes_is_valued_as_the_reference() {
     let s = a_search_whose_pick_depends_on_the_prizes();
     let reference = odds_at(s.record(), s.record().main_line_end(), &pawniard_active());
