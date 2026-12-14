@@ -1,6 +1,6 @@
 //! A hole counts toward the ceiling (ticket M6c 25, #180; ADR 0009 pillar 8, "The holes list",
 //! "No silent dead ends"; ADR 0011; `docs/solver.md`, "The map of ways"). A card of the
-//! player's decklist with an effect the catalogue can't read yet (`Effect::unread`) may be the
+//! player's decklist with a word the holes list sorts as not read yet (`map::holes`) may be the
 //! line the map can't see, so the root read counts it as a case not judged yet: the ceiling
 //! is the goal's ceiling at the node, the floor and every line found are untouched, and the
 //! answer names the hole with its card. Each board is checked three ways
@@ -90,7 +90,11 @@ fn a_draw_that_shuffles_the_hand_back_is_named_and_its_line_keeps_its_odds() {
     let answer = checked_with(
         &s,
         &in_play(RIOLU, Place::Active),
-        &["Lillie's Determination (MEG-119): the hand shuffled into the deck"],
+        &[
+            "Lillie's Determination (MEG-119): the hand shuffled into the deck",
+            // Its "instead" amount, named since #199: the ceiling was already the goal's.
+            "Lillie's Determination (MEG-119): a draw with an amount under a condition (`instead`)",
+        ],
     );
     let closed_form: f64 = (0..=2)
         .map(|j| choose(2, j) * choose(50, 46 - j) / choose(52, 46) * at_least_one(51, j, 8))

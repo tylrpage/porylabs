@@ -110,11 +110,15 @@ fn energy_switch_board(on_riolu: &'static str) -> Session<'static> {
     s
 }
 
+/// Energy Switch's hole, named for a decklist that holds it (the holes list, #199): a card
+/// moved between two Benched Pokémon.
+const ENERGY_SWITCH_HOLE: &str = "Energy Switch (MEG-115): a card moved between two Benched Pokémon";
+
 #[test]
 fn energy_switch_moves_a_basic_energy_onto_the_active_to_pay_the_retreat() {
     let s = energy_switch_board(FIGHTING);
-    let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.floor, 1.0);
+    let answer = checked_with(&s, &riolu_active(), &[ENERGY_SWITCH_HOLE]);
+    assert_eq!((answer.floor, answer.ceiling), (1.0, 1.0));
     assert_eq!(ways(&answer), ["Energy Switch", "retreat"]);
     assert!(active_is(&played(&s, &answer), RIOLU));
 }
@@ -122,8 +126,11 @@ fn energy_switch_moves_a_basic_energy_onto_the_active_to_pay_the_retreat() {
 #[test]
 fn with_only_a_special_energy_on_the_bench_energy_switch_is_dead() {
     let s = energy_switch_board(MIST);
-    let answer = checked(&s, &riolu_active());
+    let answer = checked_with(&s, &riolu_active(), &[ENERGY_SWITCH_HOLE]);
     assert_eq!(answer.floor, 0.0);
+    // Since #199 Energy Switch's hole is named: the ceiling is the goal's at the node (Riolu
+    // is on the Bench), where it was 0%.
+    assert_eq!(answer.ceiling, 1.0, "{}", answer.dump);
     assert!(answer.dump.contains("Energy Switch → p2"), "{}", answer.dump);
 }
 
@@ -135,8 +142,8 @@ fn the_attachment_and_energy_switch_together_pay_a_retreat_cost_of_two() {
     let riolu = benched(&s, 0);
     attach(&mut s, FIGHTING, riolu);
     next_turn(&mut s, HARIYAMA);
-    let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.floor, 1.0);
+    let answer = checked_with(&s, &riolu_active(), &[ENERGY_SWITCH_HOLE]);
+    assert_eq!((answer.floor, answer.ceiling), (1.0, 1.0));
     assert_eq!(ways(&answer), ["attach an Energy", "Energy Switch", "retreat"]);
     assert!(active_is(&played(&s, &answer), RIOLU));
 }
@@ -403,8 +410,11 @@ fn a_draw_brings_latias_ex_to_the_hand_and_its_way_is_alive_under_it() {
         ],
         crate::cards::testing::BLANK_ITEM,
     );
-    let answer = checked(&s, &riolu_active());
+    let answer = checked_with(&s, &riolu_active(), &[super::map_draws::GWYNN_HOLE]);
     assert_odds(&answer, 3.0 / 52.0);
+    // Since #199 Gwynn's hole is named: the ceiling is the goal's at the node (Riolu is on
+    // the Bench), where the range was closed.
+    assert_eq!(answer.ceiling, 1.0, "{}", answer.dump);
     assert_eq!(ways(&answer), ["Gwynn", "bench", "retreat"]);
     assert!(active_is(&played(&s, &answer), RIOLU));
 }

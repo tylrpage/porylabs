@@ -18,6 +18,7 @@ mod catalogue;
 mod chance;
 mod failures;
 mod graph;
+pub(crate) mod holes;
 mod lines;
 #[cfg(test)]
 mod listing_tests;

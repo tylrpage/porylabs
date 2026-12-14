@@ -19,7 +19,7 @@ items, `` - `read` (count): reason ``. The test checks every summary's counts ag
 reads under it, so they can't drift.
 
 <details>
-<summary><b>A limit of the game</b> (123 places, 162 reads)</summary>
+<summary><b>A limit of the game</b> (133 places, 172 reads)</summary>
 
 Reads that are a limit or a fact of the game (the turn's Supporter, attachment and Stadium play, Bench spots, Tool slots, a card's printed stage), the goal's own words, the card file's shape, or proposals the engine decides.
 
@@ -126,6 +126,44 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 <summary><code>of</code> (1 read)</summary>
 
 - `is_supporter` (1): One Supporter a turn: a Supporter's script needs the turn's Supporter not played, the limit the engine checks by the same kind (owner, #170).
+
+</details>
+
+</details>
+
+<details>
+<summary><code>map/holes.rs</code> (8 places, 8 reads)</summary>
+
+<details>
+<summary><code>card</code> (2 reads)</summary>
+
+- `CardEffect::Stadium` (1): The holes list sorts the card file's shape (`card!`'s keys, exhaustively, #199): which part of a card file a word is written in, never a judgment of a card on the board.
+- `CardEffect::Tool` (1): The holes list sorts the card file's shape (`card!`'s keys, exhaustively, #199): which part of a card file a word is written in, never a judgment of a card on the board.
+
+</details>
+
+<details>
+<summary><code>card_effect</code> (6 reads)</summary>
+
+- `CardEffect::Energy(_)` (1): The holes list sorts the card file's shape (`card!`'s keys, exhaustively, #199): which part of a card file a word is written in, never a judgment of a card on the board.
+- `CardEffect::Item(_)` (1): The holes list sorts the card file's shape (`card!`'s keys, exhaustively, #199): which part of a card file a word is written in, never a judgment of a card on the board.
+- `CardEffect::Pokemon(_)` (1): The holes list sorts the card file's shape (`card!`'s keys, exhaustively, #199): which part of a card file a word is written in, never a judgment of a card on the board.
+- `CardEffect::Stadium` (1): The holes list sorts the card file's shape (`card!`'s keys, exhaustively, #199): which part of a card file a word is written in, never a judgment of a card on the board.
+- `CardEffect::Supporter(_)` (1): The holes list sorts the card file's shape (`card!`'s keys, exhaustively, #199): which part of a card file a word is written in, never a judgment of a card on the board.
+- `CardEffect::Tool` (1): The holes list sorts the card file's shape (`card!`'s keys, exhaustively, #199): which part of a card file a word is written in, never a judgment of a card on the board.
+
+</details>
+
+</details>
+
+<details>
+<summary><code>map/holes/list.rs</code> (2 places, 2 reads)</summary>
+
+<details>
+<summary><code>words</code> (2 reads)</summary>
+
+- `CardEffect::Stadium` (1): The holes list sorts the card file's shape (`card!`'s keys, exhaustively, #199): which part of a card file a word is written in, never a judgment of a card on the board.
+- `CardEffect::Tool` (1): The holes list sorts the card file's shape (`card!`'s keys, exhaustively, #199): which part of a card file a word is written in, never a judgment of a card on the board.
 
 </details>
 

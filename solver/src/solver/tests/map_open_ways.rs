@@ -56,8 +56,12 @@ fn board(energy: u32, riolu_benched: bool) -> Session<'static> {
     s
 }
 
-/// The hand's shuffle of Lillie's Determination and Judge, a hole of the decklist (#180).
-const SHUFFLE: [&str; 1] = ["the hand shuffled into the deck"];
+/// The hand's shuffle of Lillie's Determination and Judge, a hole of the decklist (#180), and
+/// Lillie's Determination's "instead" amount (#199).
+const SHUFFLE: [&str; 2] = [
+    "the hand shuffled into the deck",
+    "a draw with an amount under a condition (`instead`)",
+];
 
 fn riolu_active() -> Goal {
     in_play(RIOLU, Place::Active)

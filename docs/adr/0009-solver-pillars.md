@@ -66,7 +66,13 @@ Decided (owner grill, 2026-12-11, #129): the pillars below are the solver's desi
   session that adds a DSL word sorts it and reads it in the same change, or says in its
   summary that it left a hole. A word read only for some of its values ("a discard, from
   the hand") is a hole for the others, and filling it one combination at a time breaks
-  pillar 8.
+  pillar 8. The list is `solver/src/solver/map/holes.md`, written by the test beside the
+  sorting module `holes.rs` (#199): a folding tree, group → DSL word as card files write it
+  → one row per value of the word's fields, each read (as what), not read yet (what is
+  missing, and whether the answer names it for the decklist, where a line meets it, or by
+  the word it is in), or nothing the map needs (why); then every zone of the engine and the
+  rules of the game that move cards without a play. The test fails when the file is stale
+  or a public word of the DSL has no row.
 - **The same card by every route.** A new kind of way is tested from every zone its card can
   come from and by every kind of move that can take it there (a search, a draw, a search
   straight to the Bench, a recovery): the same card reaching the same place gets the same

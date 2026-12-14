@@ -15,8 +15,8 @@ use super::can_attack::decklist;
 use super::in_play_piece::in_play;
 use super::inert::SWITCH;
 use super::line_rules::question;
-use super::map_active::{checked, map_reads, played};
-use super::map_draws::{ENRICHING_ENERGY, GWYNN, makuhita_stuck};
+use super::map_active::{checked, checked_with, map_reads, played};
+use super::map_draws::{ENRICHING_ENERGY, GWYNN, GWYNN_HOLE, makuhita_stuck};
 use super::*;
 use crate::cards::testing::{BLANK_ITEM, DRAW_2_POKEMON, as_you_saw_it, in_hand as hand_cards};
 use crate::engine::{Command, Outcome, Pause, Session};
@@ -115,11 +115,15 @@ fn the_likelier_group_is_valued_first() {
     // Gwynn discards the one Hariyama and draws 3 of the 52 unseen cards, one of them Switch:
     // two groups, "Switch drawn" (3/52, worth 100%: Switch is played) and the other cards
     // (49/52, worth 0%: no way is left). The other cards come last in the chance's order, so
-    // only the ranking puts them first.
+    // only the ranking puts them first. Since #199 Gwynn's hole is named (a second Pokémon
+    // brought to the hand first would draw 6): the floor and line are as before, and the
+    // ceiling is the goal's at the node (Riolu is on the Bench) at every budget, so the
+    // ranking shows in what is left out.
     let s = gwynn_board();
     let drawn = 3.0 / 52.0;
-    let full = checked(&s, &riolu_active());
+    let full = checked_with(&s, &riolu_active(), &[GWYNN_HOLE]);
     assert!((full.floor - drawn).abs() < 1e-12, "{}", full.dump);
+    assert_eq!(full.ceiling, 1.0, "{}", full.dump);
     // The read's open ways are followed first (each worth up to the read's ceiling, #186):
     // once they are, Gwynn's groups, not listed yet (#187), are all that is left out, 0% to
     // 100%.
@@ -140,20 +144,29 @@ fn the_likelier_group_is_valued_first() {
         none.dump
     );
     // Then the groups are listed one at a time (#189), the likelier first, and it is valued
-    // first, worth nothing (its read's open ways followed, none makes the goal), so the
-    // ceiling falls to the other's chance: that group, listed, is all that is left out.
+    // first, worth nothing (its read's open ways followed, none makes the goal): the other,
+    // listed, is all that is left out (before #199 the ceiling fell to its chance).
     let listed = (none.positions..)
         .map(|budget| range(&s, 0.0, budget))
-        .find(|a| a.ceiling < 1.0)
+        .find(|a| {
+            a.left_out
+                .iter()
+                .any(|l| l.line == "Gwynn" && l.groups == 1 && (l.chance - drawn).abs() < 1e-12)
+        })
         .unwrap();
     assert_eq!(listed.stop, Stop::Budget);
     assert_eq!(listed.floor, 0.0, "{}", listed.dump);
-    assert!((listed.ceiling - drawn).abs() < 1e-12, "{}", listed.dump);
+    assert_eq!(listed.ceiling, 1.0, "{}", listed.dump);
     assert_eq!(listed.left_out.len(), 1, "{}", listed.dump);
     assert_eq!(listed.left_out[0].line, "Gwynn");
     assert_eq!((listed.left_out[0].groups, listed.left_out[0].ways), (1, 0));
     assert_eq!(listed.left_out[0].unlisted, 0.0, "{}", listed.dump);
-    assert!((listed.left_out[0].chance - drawn).abs() < 1e-12);
+    assert!(
+        (listed.left_out[0].chance - drawn).abs() < 1e-12,
+        "{:?}\n{}",
+        listed.left_out,
+        listed.dump
+    );
     // Once it is valued, only the open ways of its read are left out.
     let one = (listed.positions..)
         .map(|budget| range(&s, 0.0, budget))
@@ -161,7 +174,7 @@ fn the_likelier_group_is_valued_first() {
         .unwrap();
     assert_eq!(one.stop, Stop::Budget);
     assert_eq!(one.floor, 0.0, "{}", one.dump);
-    assert!((one.ceiling - drawn).abs() < 1e-12, "{}", one.dump);
+    assert_eq!(one.ceiling, 1.0, "{}", one.dump);
     assert!(!one.left_out.is_empty());
     for l in &one.left_out {
         assert_eq!((l.groups, l.ways), (0, 1), "{}", one.dump);

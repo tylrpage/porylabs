@@ -99,9 +99,10 @@ pub(crate) struct Entry {
     pub(crate) moves: Vec<Moved>,
 }
 
-/// An effect of a decklist's card the catalogue can't read yet (ADR 0009, "No silent dead
-/// ends"): what it does to the player's cards isn't listed (`Effect::unread`), or the card has
-/// no effect the engine runs. Never a way; the answer names it as not judged yet.
+/// A hole of a decklist's card (ADR 0009, "No silent dead ends", "The holes list"): a word of
+/// its card file the holes list sorts as not read yet, named for the decklist
+/// (`holes::holes_of`), or a print not in the card data. Never a way; the answer names it as
+/// not judged yet.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Unread {
     pub(crate) print: Print,
@@ -138,10 +139,11 @@ impl Catalogue {
             let Some(def) = cards::of(&card.id) else {
                 continue;
             };
+            for what in super::holes::holes_of(def) {
+                not_read(what);
+            }
             let mut out = Read {
                 entries: &mut entries,
-                unread: &mut unread,
-                print,
             };
             if let Some(script) = def.effect.script() {
                 let mut needs = vec![Piece::InHand(Group::print(print))];
@@ -261,12 +263,10 @@ fn actions() -> Vec<Entry> {
 /// Where `read` puts what it finds of one card.
 struct Read<'a> {
     entries: &'a mut Vec<Entry>,
-    unread: &'a mut Vec<Unread>,
-    print: &'a Print,
 }
 
 /// An entry for each effect of the script (costs, then steps, and each mode's steps) that
-/// moves something; each effect that moves what the map doesn't read yet, noted as unread.
+/// moves something the map reads (what it doesn't read yet is in the holes list).
 fn read(script: &Script, source: &Source, needs: &[Piece], out: &mut Read) {
     for effect in script.costs.iter().chain(&script.steps) {
         walk(effect, source, needs, &mut Vec::new(), out);
@@ -301,14 +301,6 @@ fn walk(effect: &Effect, source: &Source, needs: &[Piece], modes: &mut Vec<u32>,
         }
         _ => {}
     }
-    if let Some(what) = effect.unread()
-        && !out.unread.iter().any(|u| u.print == *out.print && u.what == what)
-    {
-        out.unread.push(Unread {
-            print: out.print.clone(),
-            what,
-        });
-    }
     // A switch of an Active of a kind ("their Active Water Pokémon") needs one in the Active
     // Spot, by its own text.
     let mut own = needs.to_vec();
@@ -329,8 +321,8 @@ fn walk(effect: &Effect, source: &Source, needs: &[Piece], modes: &mut Vec<u32>,
             ..Moved::new(m.cards, m.from, m.to)
         });
     }
-    // An effect that moves none of the player's cards the map reads: `Effect::unread` has
-    // said whether it moves any it doesn't read yet.
+    // An effect that moves none of the player's cards the map reads: the holes list says
+    // whether it moves any it doesn't read yet.
     if !moves.is_empty() {
         out.entries.push(Entry {
             source: source.clone(),
@@ -343,14 +335,11 @@ fn walk(effect: &Effect, source: &Source, needs: &[Piece], modes: &mut Vec<u32>,
         return;
     };
     for m in facts.iter().filter(|m| m.this) {
+        // `Effect::moves` lists the Pokémon using the Ability only from in play.
         let at = match m.from {
             Spot::Active => At::Active,
             Spot::Bench => At::Bench,
-            _ => {
-                out.unread.push(Unread {
-                    print: out.print.clone(),
-                    what: "an Ability moving its own Pokémon from out of play",
-                });
+            Spot::Hand | Spot::Discard | Spot::Deck | Spot::OnActive | Spot::OnBench | Spot::Stadium => {
                 continue;
             }
         };

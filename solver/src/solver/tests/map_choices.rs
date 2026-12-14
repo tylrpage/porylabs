@@ -20,7 +20,7 @@ use super::can_attack::{active, attach, decklist};
 use super::in_play_piece::in_play;
 use super::inert::SWITCH;
 use super::map_active::{checked, checked_with, played, ways};
-use super::map_draws::{GWYNN, makuhita_stuck};
+use super::map_draws::{GWYNN, GWYNN_HOLE, makuhita_stuck};
 use super::*;
 use crate::cards::testing::{
     BLANK_ITEM, ITEM_RECOVERY_ITEM, as_you_saw_it, in_hand as hand_cards, with_in_discard,
@@ -66,7 +66,7 @@ fn gwynn_with_two_pokemon_to_discard_is_not_judged_yet() {
         &[GWYNN, HARIYAMA, HARIYAMA, BLANK_ITEM, BLANK_ITEM],
         BLANK_ITEM,
     );
-    let answer = checked_with(&s, &in_play(RIOLU, Place::Active), &[DISCARD]);
+    let answer = checked_with(&s, &in_play(RIOLU, Place::Active), &[DISCARD, GWYNN_HOLE]);
     let three = at_least_one(52, 2, 3);
     assert!((answer.floor - three).abs() < 1e-12, "{}", answer.dump);
     let reference = odds_at(
@@ -146,15 +146,27 @@ fn switch_to_riolu_is_settled_by_the_way() {
 
 #[test]
 fn gwynn_with_one_pokemon_to_discard_has_no_choice() {
-    // One Hariyama: discarded with no choice (ruling 2301), so nothing is named.
+    // One Hariyama: discarded with no choice (ruling 2301), so no choice is named. Gwynn's
+    // hole is (#199): a second Pokémon brought to the hand first would draw 6, a line the map
+    // doesn't propose, so the ceiling is the goal's at the node (Riolu is on the Bench) where
+    // the range was closed.
     let s = makuhita_stuck(
         &[(GWYNN, 1), (SWITCH, 2), (BLANK_ITEM, 4)],
         &[GWYNN, HARIYAMA, BLANK_ITEM, BLANK_ITEM, BLANK_ITEM],
         BLANK_ITEM,
     );
-    let answer = checked(&s, &in_play(RIOLU, Place::Active));
-    assert!(answer.not_judged.is_empty(), "{:?}", answer.not_judged);
-    assert_eq!(answer.floor, answer.ceiling);
+    let answer = checked_with(&s, &in_play(RIOLU, Place::Active), &[GWYNN_HOLE]);
+    assert!(
+        !answer.not_judged.iter().any(|c| c.contains(DISCARD)),
+        "{:?}",
+        answer.not_judged
+    );
+    assert!(
+        (answer.floor - at_least_one(52, 2, 3)).abs() < 1e-12,
+        "{}",
+        answer.dump
+    );
+    assert_eq!(answer.ceiling, 1.0, "{}", answer.dump);
 }
 
 /// Ultra Ball played from a hand of Switch, Riolu and `rest`: paused at its discard of 2.

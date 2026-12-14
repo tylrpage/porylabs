@@ -38,6 +38,16 @@ use crate::solver::map::Stop;
 use crate::solver::{CardGroup, Place};
 
 pub(super) const GWYNN: &str = "PBL-78";
+/// Gwynn's hole, named for a decklist that holds it (the holes list, #199): its draw counts
+/// what the discard took, and a line that brings a second Pokémon to the hand first for a
+/// bigger draw is never proposed.
+pub(super) const GWYNN_HOLE: &str = "Gwynn (PBL-78): a draw for each card an earlier step discarded";
+/// Run Away Draw's holes (#199): its `when` (the condition isn't a need), and the cards
+/// attached to Dudunsparce shuffled into the deck with it.
+pub(super) const RUN_AWAY_DRAW_HOLES: [&str; 2] = [
+    "Dudunsparce (PRE-80): the condition of a `when` isn't a need",
+    "Dudunsparce (PRE-80): the cards attached to the Pokémon, shuffled into the deck",
+];
 pub(super) const ENRICHING_ENERGY: &str = "SSP-191";
 const DUNSPARCE: &str = "PRE-79";
 const DUDUNSPARCE: &str = "PRE-80";
@@ -108,8 +118,11 @@ fn a_supporter_that_draws_3_with_2_switch_in_the_deck() {
         &[GWYNN, HARIYAMA, BLANK_ITEM, BLANK_ITEM, BLANK_ITEM],
         BLANK_ITEM,
     );
-    let answer = checked(&s, &riolu_active());
+    let answer = checked_with(&s, &riolu_active(), &[GWYNN_HOLE]);
     assert_odds(&answer, at_least_one(52, 2, 3));
+    // Since #199 Gwynn's hole is named: the ceiling is the goal's at the node (Riolu is on
+    // the Bench), where the range was closed.
+    assert_eq!(answer.ceiling, 1.0, "{}", answer.dump);
     assert_eq!(ways(&answer), ["Gwynn", "Switch"]);
     assert!(active_is(&played(&s, &answer), &[RIOLU]));
     // The draw is one way to the piece Switch in the hand, with nothing grown under it.
@@ -215,8 +228,9 @@ fn run_away_draw_by_an_active_dudunsparce_promotes_x_from_the_bench() {
         &[(DUDUNSPARCE, 1), (BLANK_ITEM, 3)],
         &[DUDUNSPARCE, BLANK_ITEM, BLANK_ITEM, BLANK_ITEM],
     );
-    let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.floor, 1.0, "{}", answer.dump);
+    // Run Away Draw's holes are named (#199); the floor is 100%, so the range is unchanged.
+    let answer = checked_with(&s, &riolu_active(), &RUN_AWAY_DRAW_HOLES);
+    assert_eq!((answer.floor, answer.ceiling), (1.0, 1.0), "{}", answer.dump);
     assert_eq!(ways(&answer), ["Dudunsparce's Run Away Draw"]);
     assert!(active_is(&played(&s, &answer), &[RIOLU]));
     // The rulebook's promotion is a move of the Ability's entry: a Benched Pokémon to the
@@ -246,8 +260,12 @@ fn dudunsparce_drawn_evolved_and_its_run_away_draw_used() {
         &[GWYNN, HARIYAMA, BLANK_ITEM, BLANK_ITEM],
     );
     let unseen: u32 = crate::solver::map::unseen_count(&s, 0);
-    let answer = checked(&s, &riolu_active());
+    let holes = [RUN_AWAY_DRAW_HOLES[0], RUN_AWAY_DRAW_HOLES[1], GWYNN_HOLE];
+    let answer = checked_with(&s, &riolu_active(), &holes);
     assert_odds(&answer, at_least_one(unseen, 1, 3));
+    // Since #199 the holes of Gwynn and Run Away Draw are named: the ceiling is the goal's at
+    // the node (Riolu is on the Bench), where the range was closed.
+    assert_eq!(answer.ceiling, 1.0, "{}", answer.dump);
     assert_eq!(ways(&answer), ["Gwynn", "evolve", "Dudunsparce's Run Away Draw"]);
     assert!(active_is(&played(&s, &answer), &[RIOLU]));
     // Run Away Draw by a Benched Dudunsparce takes it out of play, which changes nothing about
