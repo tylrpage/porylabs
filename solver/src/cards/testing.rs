@@ -206,6 +206,11 @@ pub const ITEM_RECOVERY_POKEMON: &str = "TEST-52";
 /// order (ticket M6c 40).
 pub const HAND_RESET_SEARCH_ITEM: &str = "TEST-53";
 
+/// A test-only Item: "Discard up to 2 Pokémon from your hand, and draw 2 cards for each card you
+/// discarded in this way." (`test_only/discard_draw_item.rs`): Gwynn's words on an Item, for a
+/// choice a later step reads on another kind of effect (ticket M6c 41).
+pub const DISCARD_DRAW_ITEM: &str = "TEST-54";
+
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
 /// card, once one gets a card file.
@@ -348,7 +353,9 @@ const TEST_ONLY_CARDS: &str = r#"[
      "abilities": [{"name": "Recover", "text": "Once during your turn, you may put an Item card from your discard pile into your hand."}],
      "attacks": [], "retreat": 1, "rules": [], "id": "TEST-52"},
     {"kind": "trainer", "name": "Hand Reset Search Item", "trainer": "Item", "id": "TEST-53",
-     "rules": ["Discard your hand. Then, search your deck for a Basic Pokémon, reveal it, and put it into your hand. Then, shuffle your deck."]}
+     "rules": ["Discard your hand. Then, search your deck for a Basic Pokémon, reveal it, and put it into your hand. Then, shuffle your deck."]},
+    {"kind": "trainer", "name": "Discard Draw Item", "trainer": "Item", "id": "TEST-54",
+     "rules": ["Discard up to 2 Pokémon from your hand, and draw 2 cards for each card you discarded in this way."]}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

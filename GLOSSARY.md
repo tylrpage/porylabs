@@ -119,8 +119,12 @@ many, in what order, or whether to use a "may". The engine asks every choice it 
 with **one allowed answer** (read from the choice as offered, duplicates merged:
 `docs/engine.md`) is answered with it by whoever drives the engine. On the map, a choice is **settled** when at
 most one allowed answer holds every pick the way's own pieces ask for (the card it moves, the
-Pokémon that fits it); a choice with more answers that the way doesn't settle is not judged
-yet (see **Way**).
+Pokémon that fits it). A choice the way doesn't settle among cards not in play (the hand, the
+deck, the discard pile, the Prize cards) is a **node of answers** not listed yet (ADR 0014): its
+first answer is the one the way's pieces ask for, and the others, one per count taken from each
+lookup class (duplicates merged first), are listed one at a time as the ranking reaches them,
+each a line, the node the best of them. Any other choice the way doesn't settle (among cards in
+play, or the opponent's) is not judged yet (see **Way**).
 _Avoid_: prompt, decision
 
 **Duplicate options**:

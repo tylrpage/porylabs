@@ -376,22 +376,31 @@ fn a_group_whose_own_ceiling_is_0_is_closed_and_never_valued() {
     assert!((reference - closed_form).abs() < 1e-12);
     // Switch, the first open way, followed: its lines reach Ultra Ball and Gwynn, each a
     // chance step with its own ceiling (#186), their groups not listed yet (#187). Ultra
-    // Ball's are listed first (the first made, on a tie), one group at a time (#189): the
-    // likelier, Pecharunt ex in the deck, with its own ceiling; the prized one is still
-    // unlisted (6/52), and Gwynn's are all unlisted.
+    // Ball's discard of 2 from Gwynn, Switch and three Hariyama and Gwynn's discard of 1 or 2
+    // Hariyama are nodes of answers (#201): their items rank with the read's ceiling, above
+    // any group, so every answer is listed before the first group (4 Ultra Ball lines, one
+    // per grouped discard keeping a Pokémon search, and 2 Gwynn lines, one per count), each
+    // a chance step with its own ceiling. Ultra Ball's groups are listed first (the first
+    // made, on a tie), one group at a time (#189): the likelier, Pecharunt ex in the deck,
+    // with its own ceiling; the prized one is still unlisted (6/52), and the other lines'
+    // groups are all unlisted. The left-out lines add up by name.
     let followed = |a: &MapAnswer| a.left_out.iter().any(|l| l.groups > 0);
     let first = (0..)
         .map(|budget| range_of(&s, &goal, 0.0, budget, true))
         .find(followed)
         .unwrap();
-    assert_eq!(first.ceiling_positions, 3, "{}", first.dump);
+    assert_eq!(first.ceiling_positions, 7, "{}", first.dump);
     let groups = |a: &MapAnswer, line: &str| a.left_out.iter().find(|l| l.line == line).map(|l| l.groups);
     assert_eq!(groups(&first, "Ultra Ball"), Some(1), "{}", first.dump);
     let ultra_ball = first.left_out.iter().find(|l| l.line == "Ultra Ball").unwrap();
-    assert!((ultra_ball.unlisted - 6.0 / 52.0).abs() < 1e-12, "{}", first.dump);
+    assert!(
+        (ultra_ball.unlisted - (3.0 + 6.0 / 52.0)).abs() < 1e-12,
+        "{}",
+        first.dump
+    );
     assert_eq!(groups(&first, "Gwynn"), Some(0), "{}", first.dump);
     let gwynn = first.left_out.iter().find(|l| l.line == "Gwynn").unwrap();
-    assert!((gwynn.unlisted - 1.0).abs() < 1e-12, "{}", first.dump);
+    assert!((gwynn.unlisted - 2.0).abs() < 1e-12, "{}", first.dump);
     // The group in the deck is worth the read's ceiling (benched, then Switch), which already
     // counts the prized Pecharunt ex: the prized group, whose own ceiling is 0, is never
     // listed, let alone valued (with the batch of 4 before #189 it was listed and closed).
@@ -455,9 +464,11 @@ fn the_reference_is_inside_at_every_budget_and_the_ranges_only_narrow_sooner() {
     }
     // With a group whose own ceiling is 0: the same ranges. Since #186 a read's open ways
     // carry the read's own ceiling, which already counts the prized Pecharunt ex, so on this
-    // board the groups' and chance steps' own ceilings save nothing: closed at 18 positions,
-    // 15 without them (before #186, 15 and 18; before #187, 18 and 13; with #187's batch of
-    // 4 groups, 22 and 17: since #189 a group is listed only when the ranking reaches it).
+    // board the groups' and chance steps' own ceilings save nothing: closed at 46 positions,
+    // 35 without them (before #186, 15 and 18; before #187, 18 and 13; with #187's batch of
+    // 4 groups, 22 and 17: since #189 a group is listed only when the ranking reaches it;
+    // 18 and 15 before #201 listed the answers of Ultra Ball's and Gwynn's discards, which
+    // rank above every group).
     let s = pecharunt_two_ways();
     let goal = pecharunt_active();
     assert_eq!(ranges(&s, &goal, true), ranges(&s, &goal, false));
@@ -466,7 +477,7 @@ fn the_reference_is_inside_at_every_budget_and_the_ranges_only_narrow_sooner() {
             .find(|&b| range_of(&s, &goal, 0.0, b, group_ceilings).stop == Stop::Explored)
             .unwrap()
     };
-    assert_eq!((closed_at(true), closed_at(false)), (18, 15));
+    assert_eq!((closed_at(true), closed_at(false)), (46, 35));
 }
 
 /// The #152 budget and width boards, before and after #178: the positions (the groups' own

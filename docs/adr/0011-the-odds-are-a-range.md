@@ -43,7 +43,12 @@ Decided (owner grill, 2026-12-11, #129): the answer is a **range**, from a **flo
   by the same rule, and the way followed is the best of what it grew, as a read is. A need a
   later need's line undid is made again, and the way's next order of its needs is an item of
   the ranking (nothing in the floor, the ceiling at its read in the ceiling) once an end in
-  the orders listed met one.
+  the orders listed met one. Amended again by ADR 0014 (built for choices among cards not in
+  play, #201): a choice the way doesn't settle on such a play is a node of answers. Its first
+  answer (the one the way's pieces ask for) is played on; its other answers are one item of
+  the ranking under the way followed (nothing in the floor, the ceiling there in the
+  ceiling, ranked after the ways on a tie), listed one at a time, each a line, and never
+  taken once a line above reaches the ceiling there.
 - **A draw's groups are listed when the ranking reaches its chance step**, likeliest first, one
   at a time (owner, 2026-12-12, #154; a batch of 4 at first, #187, then one, #189: listing the groups of Lillie's Determination drawing
   8 took minutes before anything was valued). Until then the chance step counts the goal's

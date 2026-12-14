@@ -1,11 +1,12 @@
-//! A choice the way doesn't settle is not judged yet (ticket M6c 22, `docs/solver.md`, "The map
-//! of ways"). When a play pauses at a choice, the map gives its fixed answer; the choice is
-//! settled when it has one allowed answer, or when the way's own pieces ask for picks that
-//! leave one (the card the search takes, the card a discard puts in the discard pile, the
-//! Pokémon that fits). Any other choice with more than one allowed answer is named, listed in
-//! the answer and counted toward its read's ceiling; the line is still played with the map's
-//! answer, so floors and lines don't change. Each board is checked three ways
-//! (`map_active::checked`).
+//! A choice the way doesn't settle (ticket M6c 22, `docs/solver.md`, "The map of ways"). When a
+//! play pauses at a choice, the map gives its fixed answer; the choice is settled when it has
+//! one allowed answer, or when the way's own pieces ask for picks that leave one (the card the
+//! search takes, the card a discard puts in the discard pile, the Pokémon that fits). Since
+//! #201 (ADR 0014) a choice not settled among cards not in play is a node of answers: the fixed
+//! answer first, the others (one per count of each lookup class) listed one at a time as the
+//! ranking reaches them, each a line. Any other choice not settled (among cards in play) is
+//! still named, listed in the answer and counted toward its read's ceiling. Each board is
+//! checked three ways (`map_active::checked`).
 //!
 //! The cards, from their text (see also `map_draws.rs`): Gwynn: "Discard up to 2 Pokémon that
 //! don't have a Rule Box from your hand, and draw 3 cards for each card you discarded in this
@@ -20,14 +21,15 @@ use super::can_attack::{active, attach, decklist};
 use super::in_play_piece::in_play;
 use super::inert::SWITCH;
 use super::map_active::{checked, checked_with, played, ways};
+use super::map_draws::ENRICHING_ENERGY;
 use super::map_draws::{GWYNN, GWYNN_HOLE, makuhita_stuck};
 use super::*;
 use crate::cards::testing::{
-    BLANK_ITEM, ITEM_RECOVERY_ITEM, as_you_saw_it, in_hand as hand_cards, with_in_discard,
+    BLANK_ITEM, DISCARD_DRAW_ITEM, ITEM_RECOVERY_ITEM, as_you_saw_it, in_hand as hand_cards, with_in_discard,
 };
 use crate::engine::{Command, Pause, Pick};
 use crate::solver::Place;
-use crate::solver::map::{Stop, settled};
+use crate::solver::map::settled;
 
 const PAWNIARD: &str = "PR-SV-111";
 const DISCARD: &str = "a choice the way doesn't settle (which cards and how many to discard)";
@@ -56,35 +58,195 @@ fn active_is(s: &crate::engine::Session, print: &str) -> bool {
 }
 
 #[test]
-fn gwynn_with_two_pokemon_to_discard_is_not_judged_yet() {
-    // Two Hariyama in the hand: Gwynn may discard 1 (draw 3) or 2 (draw 6). The map discards
-    // the minimum, so it draws 3: 1 − C(50,3)/C(52,3) ≈ 11.3%, where drawing 6 gives
-    // 1 − C(50,6)/C(52,6) ≈ 21.9%, the reference's. The count isn't settled by the way (a
-    // draw), so the case is named and the reference is inside the range.
+fn gwynn_with_two_pokemon_to_discard_discards_both_and_draws_6() {
+    // Two Hariyama in the hand: Gwynn may discard 1 (draw 3) or 2 (draw 6). The first answer
+    // is the map's (the minimum, nothing asked), 1 − C(50,3)/C(52,3) ≈ 11.3%; it is below the
+    // read's ceiling, so the other answer is listed (ADR 0014): discarding both draws 6, the
+    // reference's 1 − C(50,6)/C(52,6) ≈ 21.9%. The choice is no longer named.
     let s = makuhita_stuck(
         &[(GWYNN, 1), (SWITCH, 2), (BLANK_ITEM, 4)],
         &[GWYNN, HARIYAMA, HARIYAMA, BLANK_ITEM, BLANK_ITEM],
         BLANK_ITEM,
     );
-    let answer = checked_with(&s, &in_play(RIOLU, Place::Active), &[DISCARD, GWYNN_HOLE]);
-    let three = at_least_one(52, 2, 3);
-    assert!((answer.floor - three).abs() < 1e-12, "{}", answer.dump);
+    let answer = checked_with(&s, &in_play(RIOLU, Place::Active), &[GWYNN_HOLE]);
+    let six = at_least_one(52, 2, 6);
+    assert!((answer.floor - six).abs() < 1e-12, "{}", answer.dump);
     let reference = odds_at(
         s.record(),
         s.record().main_line_end(),
         &in_play(RIOLU, Place::Active),
     );
-    assert!((reference - at_least_one(52, 2, 6)).abs() < 1e-9, "{reference}");
-    assert!(answer.ceiling >= reference - 1e-9, "{}", answer.dump);
-    assert_eq!(answer.stop, Stop::NotJudged);
+    assert!((reference - six).abs() < 1e-9, "{reference}");
     assert_eq!(ways(&answer), ["Gwynn", "Switch"]);
     assert!(
-        answer
-            .not_judged
-            .iter()
-            .any(|c| c.starts_with("Gwynn → p") && c.contains(DISCARD)),
+        !answer.not_judged.iter().any(|c| c.contains(DISCARD)),
         "{:?}",
         answer.not_judged
+    );
+    assert!(
+        answer
+            .dump
+            .contains("Gwynn: another answer of its choice listed: Hariyama, Hariyama"),
+        "{}",
+        answer.dump
+    );
+    // The line discards both.
+    let discards = answer.line.iter().flat_map(|p| &p.moves).find_map(|m| match m {
+        crate::solver::Move::Choice { picks } => Some(picks.len()),
+        _ => None,
+    });
+    assert_eq!(discards, Some(2), "{:?}", answer.line);
+}
+
+#[test]
+fn enriching_energy_then_gwynn_drawn_discards_what_draws_most() {
+    // The Enriching Energy range board with Gwynn as the second draw (#176, from #173's
+    // default 6: map 15.76%, reference 16.54%). Enriching Energy draws 4 of the 52 unseen
+    // cards; Gwynn drawn discards the Hariyama drawn with it, up to 2, and draws 3 for each.
+    // A group with two Hariyama drawn needs Gwynn's count above the minimum: the floor is the
+    // reference's.
+    let s = makuhita_stuck(
+        &[(ENRICHING_ENERGY, 1), (SWITCH, 2), (GWYNN, 1), (BLANK_ITEM, 5)],
+        &[ENRICHING_ENERGY, BLANK_ITEM, BLANK_ITEM, BLANK_ITEM, BLANK_ITEM],
+        BLANK_ITEM,
+    );
+    let goal = in_play(RIOLU, Place::Active);
+    let answer = checked_with(&s, &goal, &[GWYNN_HOLE]);
+    let reference = odds_at(s.record(), s.record().main_line_end(), &goal);
+    assert!((reference - 0.1654).abs() < 5e-5, "{reference}");
+    assert!(
+        (answer.floor - reference).abs() < 1e-9,
+        "{reference}\n{}",
+        answer.dump
+    );
+    assert!(
+        !answer.not_judged.iter().any(|c| c.contains(DISCARD)),
+        "{:?}",
+        answer.not_judged
+    );
+}
+
+#[test]
+fn an_item_whose_draw_reads_its_discards_count_discards_both() {
+    // Discard Draw Item (test-only): "Discard up to 2 Pokémon from your hand, and draw 2 cards
+    // for each card you discarded in this way." Gwynn's words on an Item (#176's seam: another
+    // kind of effect whose later step reads the choice's count). Two Hariyama in the hand: the
+    // first answer discards 1 and draws 2; the other count is another answer of the same node,
+    // with no rule of its own: discarding both draws 4, the reference's 1 − C(50,4)/C(52,4).
+    let s = makuhita_stuck(
+        &[(DISCARD_DRAW_ITEM, 1), (SWITCH, 2), (BLANK_ITEM, 4)],
+        &[DISCARD_DRAW_ITEM, HARIYAMA, HARIYAMA, BLANK_ITEM, BLANK_ITEM],
+        BLANK_ITEM,
+    );
+    let goal = in_play(RIOLU, Place::Active);
+    let answer = checked_with(&s, &goal, &[DISCARD_DRAW_ITEM_HOLE]);
+    let four = at_least_one(52, 2, 4);
+    assert!((answer.floor - four).abs() < 1e-12, "{}", answer.dump);
+    let reference = odds_at(s.record(), s.record().main_line_end(), &goal);
+    assert!((reference - four).abs() < 1e-9, "{reference}");
+    assert_eq!(ways(&answer), ["Discard Draw Item", "Switch"]);
+    assert!(
+        !answer.not_judged.iter().any(|c| c.contains(DISCARD)),
+        "{:?}",
+        answer.not_judged
+    );
+    assert!(
+        answer
+            .dump
+            .contains("Discard Draw Item: another answer of its choice listed: Hariyama, Hariyama"),
+        "{}",
+        answer.dump
+    );
+}
+
+/// Its draw for each card discarded is a hole of the decklist, as Gwynn's is (#199).
+const DISCARD_DRAW_ITEM_HOLE: &str =
+    "Discard Draw Item (TEST-54): a draw for each card an earlier step discarded";
+
+const LATIAS_EX: &str = "SSP-76";
+const PECHARUNT_EX: &str = "SFA-39";
+const PRECIOUS_TROLLEY: &str = "SSP-185";
+
+/// Going second at your first turn: Makuhita Active with no Energy (Retreat Cost 2), `benched`
+/// Benched, Precious Trolley, Poké Pad and Hariyama in the hand, Poké Pad played first and
+/// finding nothing (the prizes are 6 Hariyama), so the deck is seen and the search has no
+/// chance step. `deck` in the deck with Hariyama.
+fn trolley_board(benched: &[&'static str], deck: &[&'static str]) -> crate::engine::Session<'static> {
+    let mut list = vec![(MAKUHITA, 1), (PRECIOUS_TROLLEY, 1), (POKE_PAD, 1)];
+    for &card in benched.iter().chain(deck) {
+        match list.iter_mut().find(|(p, _)| *p == card) {
+            Some((_, n)) => *n += 1,
+            None => list.push((card, 1)),
+        }
+    }
+    let mut hand = vec![MAKUHITA];
+    hand.extend_from_slice(benched);
+    hand.extend([PRECIOUS_TROLLEY, POKE_PAD]);
+    while hand.len() < 7 {
+        hand.push(HARIYAMA);
+    }
+    let mut s = your_turn_1_going_second(decklist(&list), &hand, benched.len(), &[HARIYAMA; 6], HARIYAMA);
+    let card = hand_cards(&s, POKE_PAD)[0];
+    s.submit(Command::PlayCard { card }).unwrap();
+    if let Pause::Chance(_) = s.pause() {
+        s.call(crate::engine::Outcome::Cards(crate::cards::testing::prints(
+            &[HARIYAMA; 6],
+        )))
+        .unwrap();
+    }
+    s.answer(&[]).unwrap();
+    assert_eq!(s.pause(), &Pause::Commands(0));
+    s
+}
+
+#[test]
+fn precious_trolley_benching_only_latias_ex_reaches_the_ceiling_and_lists_nothing_else() {
+    // Precious Trolley: "Search your deck for any number of Basic Pokémon and put them onto
+    // your Bench." Latias ex's Skyliner: "Your Basic Pokémon in play have no Retreat Cost."
+    // Latias ex, 2 Pawniard and a Makuhita in the deck, Riolu Benched: the first answer takes
+    // only Latias ex (what the way's pieces ask for), then the retreat: 100%, the read's
+    // ceiling, so no other answer is listed.
+    let s = trolley_board(&[RIOLU], &[LATIAS_EX, PAWNIARD, PAWNIARD, MAKUHITA]);
+    let answer = checked(&s, &in_play(RIOLU, Place::Active));
+    assert_eq!(answer.floor, 1.0, "{}", answer.dump);
+    assert_eq!(ways(&answer), ["Precious Trolley", "retreat"]);
+    assert!(active_is(&played(&s, &answer), RIOLU));
+    assert!(
+        !answer.dump.contains("another answer of its choice listed"),
+        "{}",
+        answer.dump
+    );
+    // The answers not listed are left in the tree, never taken.
+    assert!(answer.dump.contains("another answer of w"), "{}", answer.dump);
+}
+
+#[test]
+fn precious_trolley_takes_both_basics_when_a_second_is_needed() {
+    // The twin: no Latias ex, Pawniard and Pecharunt ex in the deck, nothing Benched, goal
+    // "Pawniard is Active". Pecharunt ex's Subjugating Chains switches a Benched Darkness
+    // Pokémon (not a Pecharunt ex) into the Active Spot, so it needs both on the Bench, and
+    // there is one Precious Trolley: the first answer takes only the one the need being made
+    // asks for, and the line taking both is another answer, listed and kept.
+    let s = trolley_board(&[], &[PAWNIARD, PECHARUNT_EX, MAKUHITA]);
+    let goal = in_play(PAWNIARD, Place::Active);
+    // Subjugating Chains as a way to put Makuhita on the Bench (for the retreat's piece) with
+    // no Darkness Pokémon Benched is refused: a case not judged yet of its own (#198).
+    let answer = checked_with(&s, &goal, &["Subjugating Chains → p"]);
+    assert_eq!(answer.floor, 1.0, "{}", answer.dump);
+    assert_eq!(
+        ways(&answer),
+        ["Precious Trolley", "Pecharunt ex's Subjugating Chains"]
+    );
+    assert!(active_is(&played(&s, &answer), PAWNIARD));
+    let taken = answer.line.iter().flat_map(|p| &p.moves).find_map(|m| match m {
+        crate::solver::Move::Choice { picks } => Some(picks.len()),
+        _ => None,
+    });
+    assert_eq!(taken, Some(2), "{:?}", answer.line);
+    assert!(
+        answer.dump.contains("another answer of its choice listed"),
+        "{}",
+        answer.dump
     );
 }
 

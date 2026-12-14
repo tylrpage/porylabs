@@ -10,6 +10,7 @@ pub mod card_search_item;
 pub mod clinging_test_pokemon;
 pub mod damage_item;
 pub mod devolve_item;
+pub mod discard_draw_item;
 pub mod discard_draw_supporter;
 pub mod discount_test_pokemon;
 pub mod double_colorless_energy;
@@ -62,6 +63,7 @@ pub const ALL: &[fn() -> CardDef] = &[
     clinging_test_pokemon::def,
     damage_item::def,
     devolve_item::def,
+    discard_draw_item::def,
     discard_draw_supporter::def,
     discount_test_pokemon::def,
     double_colorless_energy::def,

@@ -25,7 +25,10 @@
 //! played; one with a need not holding makes no line, and each way to its first such need (in
 //! its order) is an open way under it, at any depth. A followed way is the best of what it
 //! grew, as a read is. A need a later need's line undid is made again, and the way's next
-//! order of its needs becomes an item of the ranking (`Kind::Orders`), listed when reached. A
+//! order of its needs becomes an item of the ranking (`Kind::Orders`), listed when reached.
+//! **A choice the way doesn't settle** among cards not in play is a node of answers (#201, ADR
+//! 0014): its first answer, the map's, is played on, and the others are an item of the ranking
+//! (`Kind::Answers`), listed one at a time, each answer a line. A
 //! chance step on a line has its own ceiling, at the position before the draw. A group or way under a line that can no longer be the
 //! best, or under a read whose line is at the read's ceiling, is never taken. It stops when
 //! the range is narrower than the width, at the position budget, or with nothing open.
@@ -54,6 +57,10 @@ use crate::solver::facts::Spot;
 /// spends a card or a limit of the turn, so a real line stays far below it. A group deeper is
 /// left open.
 const MAX_READS: usize = 64;
+
+/// How many answers a choice among cards not in play lists at most (ADR 0014); one with more
+/// stays a case not judged yet, never answered by a part of them.
+const MAX_ANSWERS: usize = 4096;
 
 /// One play of a line: what it is, and the commands and answers that play it.
 #[derive(Serialize, TS, Clone, Debug, PartialEq)]
@@ -96,6 +103,9 @@ pub(crate) enum End {
     Undone(usize),
     /// Another order of the way's needs, listed (ADR 0014).
     Order(Vec<usize>),
+    /// Another answer of a choice the way doesn't settle, listed (ADR 0014): its cards by name
+    /// ("nothing" for none).
+    Answer(String),
 }
 
 /// A point of a line with no chance step before it: the session there and the plays to it.
@@ -179,6 +189,42 @@ enum Driven<'c> {
     Chance(Step<'c>),
     /// The group (its node) and the class it needs kept apart.
     Needs(usize, Vec<Print>, MapPlay),
+    /// Paused at a choice among cards not in play that the way doesn't settle (ADR 0014): a
+    /// node of answers not listed yet.
+    Choice(Box<AtChoice<'c>>),
+}
+
+/// A play paused at a choice the way doesn't settle, among cards not in play: the answer the
+/// way's pieces ask for (the map's fixed answer), and the other answers in their order, one
+/// per count of each lookup class (`Lines::answers`).
+struct AtChoice<'c> {
+    at: Rc<Session<'c>>,
+    play: MapPlay,
+    mode: usize,
+    aim: Aim,
+    first: Vec<Pick>,
+    rest: Vec<Vec<Pick>>,
+}
+
+/// The answers of a choice not listed yet (`Kind::Answers`, ADR 0014): nothing to the floor,
+/// the ceiling of the node they are under to the ceiling. Reached, the next is listed (one
+/// position), its line made as the first one's was, and the rest stay an item.
+struct Answers<'c> {
+    way: usize,
+    choice: AtChoice<'c>,
+    after: After,
+}
+
+/// How a line goes on past a choice's answer: as the play of a way being made (its frame, the
+/// ways waiting above it, and the line from its read to the play), or as the rest of a play
+/// valued in a group (the map read again at the player's next command).
+enum After {
+    Way {
+        frame: Frame,
+        stack: Stack,
+        line: Rc<Vec<MapPlay>>,
+    },
+    Group,
 }
 
 /// A coarse group of a draw or a `Prizes` chance being valued (ADR 0012): what a line under it
@@ -316,6 +362,9 @@ enum Kind<'c> {
     /// A way's orders of its needs not listed yet (`Lines::orders`): nothing to the floor, the
     /// read's ceiling to the ceiling.
     Orders(usize),
+    /// A choice's answers not listed yet (`Answers`): nothing to the floor, its ceiling to the
+    /// ceiling.
+    Answers(Box<Answers<'c>>),
     /// A chance step's groups not listed yet.
     Unlisted(Box<Unlisted<'c>>),
     /// The chance-weighted sum of its children (a chance step's groups, a group valued).
@@ -830,6 +879,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             match self.nodes[next].kind {
                 Kind::OpenWay(_) => self.follow(next),
                 Kind::Orders(_) => self.list_order(next),
+                Kind::Answers(_) => self.list_answer(next),
                 Kind::Unlisted(_) => self.list(next),
                 Kind::Split(_) => self.split(next),
                 _ => self.value_group(next),
@@ -1176,6 +1226,230 @@ impl<'m, 'c> Lines<'m, 'c> {
         self.attach(node, rel, pass, hits, from);
     }
 
+    /// Answers a choice way `way`'s play paused at with `picks`, and drives the play on.
+    fn answer(
+        &self,
+        way: usize,
+        c: &AtChoice<'c>,
+        picks: &[Pick],
+    ) -> Result<Driven<'c>, (Option<MapPlay>, Failure)> {
+        let mut s = (*c.at).clone();
+        let mut play = c.play.clone();
+        if let Err(reason) = s.answer(picks) {
+            return Err((Some(play), Failure::Answer(reason)));
+        }
+        play.moves.push(Move::Choice {
+            picks: picks.to_vec(),
+        });
+        self.drive(way, s, play, c.mode, c.aim.clone())
+    }
+
+    /// The item of a choice's answers not listed yet after the first (`Kind::Answers`), not
+    /// under any node yet, carrying `cap`.
+    fn answers_item(&mut self, way: usize, choice: AtChoice<'c>, after: After, cap: f64) -> usize {
+        let item = self.add(
+            Vec::new(),
+            1.0,
+            Kind::Answers(Box::new(Answers { way, choice, after })),
+        );
+        self.nodes[item].cap = cap;
+        item
+    }
+
+    /// Lists the next answer of a choice (`Kind::Answers` item `n`, one position): the play
+    /// answered so and driven on, its line made under the node the item is under as the first
+    /// answer's was; the answers after it stay an item there.
+    fn list_answer(&mut self, n: usize) {
+        let Kind::Answers(mut a) = std::mem::replace(&mut self.nodes[n].kind, Kind::Sum(Vec::new())) else {
+            return;
+        };
+        let parent = self.nodes[n].parent.expect("an item of answers is under a node");
+        if let Kind::Best(c) = &mut self.nodes[parent].kind {
+            c.retain(|&c| c != n);
+        }
+        self.nodes[n].parent = None;
+        if a.choice.rest.is_empty() {
+            self.settle(self.nodes.len(), Some(parent));
+            return;
+        }
+        self.count(1);
+        let picks = a.choice.rest.remove(0);
+        let way = a.way;
+        self.tried.push(Tried {
+            way: Some(way),
+            plays: vec![a.choice.play.clone()],
+            end: End::Answer(picks_named(&a.choice.at, &picks)),
+        });
+        let from = self.nodes.len();
+        let hits = self.hits;
+        self.ctx = self.coarse_above(parent);
+        let driven = self.answer(way, &a.choice, &picks);
+        let at = Rc::clone(&a.choice.at);
+        let cap = self.nodes[parent].cap;
+        let more = !a.choice.rest.is_empty();
+        match std::mem::replace(&mut a.after, After::Group) {
+            After::Way { frame, stack, line } => {
+                self.record_unsettled(&at);
+                let rel = line.len() - self.nodes[n].plays.len();
+                let mut pass = Pass {
+                    cap,
+                    grown: Vec::new(),
+                    touched: Vec::new(),
+                };
+                if more {
+                    a.after = After::Way {
+                        frame: frame.clone(),
+                        stack: Rc::clone(&stack),
+                        line: Rc::clone(&line),
+                    };
+                    let item = self.add(Vec::new(), 1.0, Kind::Answers(a));
+                    self.nodes[item].cap = cap;
+                    pass.grown.push(Grown::Node(item, (*line).clone()));
+                }
+                let b = Branch {
+                    s: (*at).clone(),
+                    plays: (*line).clone(),
+                };
+                self.went(driven, &frame, b, stack, &mut pass);
+                self.ctx = None;
+                self.attach(parent, rel, pass, hits, from);
+            }
+            After::Group => {
+                let met = self.record_unsettled(&at);
+                let (children, below) = self.group_line(driven, Some(way), &at, cap);
+                self.ctx = None;
+                let mut added = vec![self.over(Kind::Sum(children), 1.0)];
+                if met || below {
+                    added.push(self.add(Vec::new(), 1.0, Kind::NotJudged));
+                }
+                if more {
+                    let item = self.add(Vec::new(), 1.0, Kind::Answers(a));
+                    self.nodes[item].cap = cap;
+                    added.push(item);
+                }
+                for &c in &added {
+                    self.nodes[c].parent = Some(parent);
+                }
+                if let Kind::Best(c) = &mut self.nodes[parent].kind {
+                    c.extend(added);
+                }
+                self.settle(from, Some(parent));
+            }
+        }
+    }
+
+    /// The name of a choice's answers not listed yet, for the dump and what was left out.
+    fn answers_name(&self, a: &Answers<'c>) -> String {
+        format!(
+            "another answer of w{} {}'s choice ({} left)",
+            a.way,
+            self.map.way_name(a.way, a.choice.at.card_data()),
+            a.choice.rest.len()
+        )
+    }
+
+    /// The answers of a choice among cards not in play other than `first` (ADR 0014, "One
+    /// answer"), in their order, or `None` when the choice isn't one: an option that is a card
+    /// in play or no card, or more answers than `MAX_ANSWERS`. Two options are one answer when
+    /// the engine merged them (`docs/engine.md`, "Duplicate options": one option, listed once
+    /// per copy); answers that differ only by cards of one lookup class (`chance::key`, the ways
+    /// live at the position) are one answer, so an answer is how many cards it takes of each
+    /// class, within the choice's minimum, maximum and allowed sets (`Choice::only`). Each is
+    /// played as the first options of each class. Their order only breaks ties in the ranking:
+    /// the fewest cards of classes that are no way first, then the fewest cards.
+    fn answers(&self, s: &Session<'c>, choice: &Choice, first: &[Pick]) -> Option<Vec<Vec<Pick>>> {
+        let state = s.state();
+        let in_play = |id: Id| {
+            state.players.iter().any(|p| {
+                p.active
+                    .iter()
+                    .chain(&p.bench)
+                    .any(|pk| pk.stack.contains(&id) || pk.attached.contains(&id))
+            }) || state.stadium.contains(&id)
+        };
+        let print = |pick: &Pick| match pick {
+            Pick::Card(id) if !in_play(*id) => state.print_of(*id).map(str::to_string),
+            Pick::Print(p) => Some(p.clone()),
+            _ => None,
+        };
+        let live = chance::live_ways(self.map, s, self.player);
+        let mut keys: Vec<Option<chance::Key>> = Vec::new();
+        // Each class's options (a merged option is listed once per card it stands for).
+        let mut members: Vec<Vec<Pick>> = Vec::new();
+        let class_of = |keys: &mut Vec<Option<chance::Key>>, members: &mut Vec<Vec<Pick>>, p: &str| {
+            let k = chance::key(self.map, &live, p);
+            match keys.iter().position(|x| *x == k) {
+                Some(i) => i,
+                None => {
+                    keys.push(k);
+                    members.push(Vec::new());
+                    keys.len() - 1
+                }
+            }
+        };
+        let mut class_by_option: Vec<(Pick, usize)> = Vec::new();
+        for option in &choice.options {
+            let p = print(option)?;
+            let c = class_of(&mut keys, &mut members, &p);
+            members[c].push(option.clone());
+            class_by_option.push((option.clone(), c));
+        }
+        let tally = |picks: &[Pick]| -> Option<Vec<u32>> {
+            let mut t = vec![0; keys.len()];
+            for pick in picks {
+                let (_, c) = class_by_option.iter().find(|(o, _)| o == pick)?;
+                t[*c] += 1;
+            }
+            Some(t)
+        };
+        let first_t = tally(first)?;
+        let mut found: Vec<(Vec<u32>, Vec<Pick>)> = Vec::new();
+        if choice.only.is_empty() {
+            let sizes: Vec<u32> = members.iter().map(|m| m.len() as u32).collect();
+            let mut counts = vec![0u32; sizes.len()];
+            // Every count of each class, the total within the minimum and the maximum.
+            loop {
+                let total: u32 = counts.iter().sum();
+                if total >= choice.min && total <= choice.max && counts != first_t {
+                    if found.len() >= MAX_ANSWERS {
+                        return None;
+                    }
+                    let picks = counts
+                        .iter()
+                        .enumerate()
+                        .flat_map(|(c, &k)| members[c][..k as usize].iter().cloned())
+                        .collect();
+                    found.push((counts.clone(), picks));
+                }
+                let Some(i) = (0..counts.len()).find(|&i| counts[i] < sizes[i]) else {
+                    break;
+                };
+                for c in &mut counts[..i] {
+                    *c = 0;
+                }
+                counts[i] += 1;
+            }
+        } else {
+            for set in &choice.only {
+                let t = tally(set)?;
+                if t != first_t && !found.iter().any(|(f, _)| *f == t) {
+                    found.push((t, set.clone()));
+                }
+            }
+        }
+        let is_way = |c: usize| keys[c].as_ref().is_some_and(|k| !k.is.is_empty());
+        found.sort_by_key(|(t, _)| {
+            let no_way: u32 = t
+                .iter()
+                .enumerate()
+                .filter(|&(c, _)| !is_way(c))
+                .map(|(_, &k)| k)
+                .sum();
+            (no_way, t.iter().sum::<u32>())
+        });
+        Some(found.into_iter().map(|(_, picks)| picks).collect())
+    }
+
     /// The name of a way's orders not listed yet, for the dump and what was left out.
     fn order_name(&self, o: usize) -> String {
         let way = self.orders[o].frame.way;
@@ -1381,7 +1655,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                     }
                 }
                 // After the ways, before the groups.
-                Kind::Orders(_) => Tie {
+                Kind::Orders(_) | Kind::Answers(_) => Tie {
                     group: false,
                     drawn: true,
                     unmet: usize::MAX,
@@ -1422,9 +1696,12 @@ impl<'m, 'c> Lines<'m, 'c> {
         let node = &self.nodes[n];
         let (lo, hi, hv) = match &node.kind {
             Kind::Holds => (1.0, 1.0, 1.0),
-            Kind::Open(_) | Kind::OpenWay(_) | Kind::Orders(_) | Kind::Unlisted(_) | Kind::Split(_) => {
-                (0.0, 1.0, 1.0)
-            }
+            Kind::Open(_)
+            | Kind::OpenWay(_)
+            | Kind::Orders(_)
+            | Kind::Answers(_)
+            | Kind::Unlisted(_)
+            | Kind::Split(_) => (0.0, 1.0, 1.0),
             Kind::NotJudged => (0.0, 1.0, 0.0),
             Kind::Sum(c) => c.iter().fold((0.0, 0.0, 0.0), |(lo, hi, hv), &c| {
                 let c = &self.nodes[c];
@@ -1499,6 +1776,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             Kind::Open(_)
             | Kind::OpenWay(_)
             | Kind::Orders(_)
+            | Kind::Answers(_)
             | Kind::Unlisted(_)
             | Kind::NotJudged
             | Kind::Split(_) => (0.0, 1.0),
@@ -1535,7 +1813,12 @@ impl<'m, 'c> Lines<'m, 'c> {
         while let Some(Ranked(_, _, n)) = self.ranking.pop() {
             if matches!(
                 self.nodes[n].kind,
-                Kind::Open(_) | Kind::OpenWay(_) | Kind::Orders(_) | Kind::Unlisted(_) | Kind::Split(_)
+                Kind::Open(_)
+                    | Kind::OpenWay(_)
+                    | Kind::Orders(_)
+                    | Kind::Answers(_)
+                    | Kind::Unlisted(_)
+                    | Kind::Split(_)
             ) && self.matters(n)
             {
                 return Some(n);
@@ -1621,40 +1904,10 @@ impl<'m, 'c> Lines<'m, 'c> {
                     None => Ok(Driven::Commands(Box::new(s), play)),
                 };
                 unsettled = self.record_unsettled(&at);
-                match driven {
-                    Ok(Driven::Commands(at, play)) => {
-                        let r = self.read(&at);
-                        self.nodes[r].plays = vec![play];
-                        vec![r]
-                    }
-                    Ok(Driven::Chance(step)) => {
-                        let sum = self.chance_node(step);
-                        let Kind::Sum(c) =
-                            std::mem::replace(&mut self.nodes[sum].kind, Kind::Sum(Vec::new()))
-                        else {
-                            unreachable!()
-                        };
-                        c
-                    }
-                    Ok(Driven::Needs(group, class, play)) => {
-                        let split = self.split_need(group, class, &play, way);
-                        self.nodes[split].cap = self.nodes[n].cap;
-                        vec![split]
-                    }
-                    Err((play, failure)) => {
-                        let plays: Vec<MapPlay> = play.into_iter().collect();
-                        if self.refused(&at, way, plays.clone(), &failure) {
-                            unsettled = true;
-                        } else {
-                            self.tried.push(Tried {
-                                way,
-                                plays,
-                                end: End::Dropped(failure.describe()),
-                            });
-                        }
-                        Vec::new()
-                    }
-                }
+                let cap = self.nodes[n].cap;
+                let (children, u) = self.group_line(driven, way, &at, cap);
+                unsettled |= u;
+                children
             }
         };
         self.ctx = None;
@@ -1675,6 +1928,64 @@ impl<'m, 'c> Lines<'m, 'c> {
         self.settle(from, Some(n));
     }
 
+    /// The rest of a play valued in a group (way `way`; `None`: the draw for the turn), from
+    /// where it went: the map read again at the player's next command, a further chance step's
+    /// groups, a split; refused, nothing. Paused at a choice the way doesn't settle among
+    /// cards not in play (ADR 0014): a `Best` (not a read) of its first answer's line and an
+    /// item of its other answers, `cap` the group's ceiling. With whether a case not judged
+    /// yet was met.
+    fn group_line(
+        &mut self,
+        driven: Result<Driven<'c>, (Option<MapPlay>, Failure)>,
+        way: Option<usize>,
+        at: &Session<'c>,
+        cap: f64,
+    ) -> (Vec<usize>, bool) {
+        match driven {
+            Ok(Driven::Commands(at, play)) => {
+                let r = self.read(&at);
+                self.nodes[r].plays = vec![play];
+                (vec![r], false)
+            }
+            Ok(Driven::Chance(step)) => {
+                let sum = self.chance_node(step);
+                let Kind::Sum(c) = std::mem::replace(&mut self.nodes[sum].kind, Kind::Sum(Vec::new())) else {
+                    unreachable!()
+                };
+                (c, false)
+            }
+            Ok(Driven::Needs(group, class, play)) => {
+                let split = self.split_need(group, class, &play, way);
+                self.nodes[split].cap = cap;
+                (vec![split], false)
+            }
+            Ok(Driven::Choice(choice)) => {
+                let w = way.expect("a choice is met on a way's play");
+                let first = self.answer(w, &choice, &choice.first);
+                let met = self.record_unsettled(at);
+                let (children, below) = self.group_line(first, way, at, cap);
+                let line = self.over(Kind::Sum(children), 1.0);
+                let item = self.answers_item(w, *choice, After::Group, cap);
+                let best = self.over(Kind::Best(vec![line, item]), cap);
+                self.nodes[best].following = true;
+                (vec![best], met || below)
+            }
+            Err((play, failure)) => {
+                let plays: Vec<MapPlay> = play.into_iter().collect();
+                if self.refused(at, way, plays.clone(), &failure) {
+                    (Vec::new(), true)
+                } else {
+                    self.tried.push(Tried {
+                        way,
+                        plays,
+                        end: End::Dropped(failure.describe()),
+                    });
+                    (Vec::new(), false)
+                }
+            }
+        }
+    }
+
     /// The ends of `n` where the goal holds, each with its chance and the plays to it: at a
     /// read, those of its best line (the highest floor, then the fewest plays to its likeliest
     /// end, then the first).
@@ -1693,6 +2004,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             Kind::Open(_)
             | Kind::OpenWay(_)
             | Kind::Orders(_)
+            | Kind::Answers(_)
             | Kind::Unlisted(_)
             | Kind::NotJudged
             | Kind::Split(_) => Vec::new(),
@@ -1760,6 +2072,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                     (self.map.way_name(way, open.at.card_data()), true)
                 }
                 Kind::Orders(o) => (self.order_name(*o), true),
+                Kind::Answers(a) => (self.answers_name(a), true),
                 _ => continue,
             };
             if !self.matters(n) {
@@ -1806,6 +2119,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                     format!("w{way} {}", self.map.way_name(way, cards))
                 }
                 Kind::Orders(o) => self.order_name(*o),
+                Kind::Answers(a) => self.answers_name(a),
                 _ => continue,
             };
             let plays = self.names_to(n);
@@ -2025,6 +2339,26 @@ impl<'m, 'c> Lines<'m, 'c> {
         let played = self.play(way, chosen, &b.s);
         self.wanted.clear();
         self.record_unsettled(&b.s);
+        self.went(played, &frame, b, stack, pass);
+    }
+
+    /// Where the play of `frame`'s way went from `b` (its start, and the line from its read to
+    /// there): at the player's next command, the piece it serves made (the way waiting on it
+    /// goes on) or short (its ways after this one); at a chance step or a split, a line kept
+    /// at the read; refused, dropped. Paused at a choice the way doesn't settle, among cards
+    /// not in play (ADR 0014): its first answer (the map's, the one the way's pieces ask for)
+    /// is played on, and its other answers are an item of the ranking (`Kind::Answers`).
+    fn went(
+        &mut self,
+        played: Result<Driven<'c>, (Option<MapPlay>, Failure)>,
+        frame: &Frame,
+        b: Branch<'c>,
+        stack: Stack,
+        pass: &mut Pass,
+    ) {
+        let way = frame.way;
+        let serves = self.map.ways[way].serves;
+        let base = frame.base;
         match played {
             Ok(Driven::Commands(at, play)) => {
                 let at = *at;
@@ -2061,11 +2395,31 @@ impl<'m, 'c> Lines<'m, 'c> {
                 let node = self.split_need(group, class, &play, Some(way));
                 pass.grown.push(Grown::Step(node, b.plays));
             }
+            Ok(Driven::Choice(choice)) => {
+                let first = self.answer(way, &choice, &choice.first);
+                self.record_unsettled(&b.s);
+                let item = self.answers_item(
+                    way,
+                    *choice,
+                    After::Way {
+                        frame: frame.clone(),
+                        stack: Rc::clone(&stack),
+                        line: Rc::new(b.plays.clone()),
+                    },
+                    pass.cap,
+                );
+                pass.grown.push(Grown::Node(item, b.plays.clone()));
+                self.went(first, frame, b, stack, pass);
+            }
             Err((play, failure)) => {
                 let mut plays = b.plays.clone();
                 plays.extend(play);
                 if !self.refused(&b.s, Some(way), plays[base..].to_vec(), &failure) {
-                    drop(self, &plays, failure.describe());
+                    self.tried.push(Tried {
+                        way: Some(way),
+                        plays: plays[base..].to_vec(),
+                        end: End::Dropped(failure.describe()),
+                    });
                 }
             }
         }
@@ -2531,9 +2885,10 @@ impl<'m, 'c> Lines<'m, 'c> {
     /// from and serves (`fits`); a search's card by the piece it takes from; a discard by the
     /// piece it serves when that is the discard pile, else the cards the lookup knows least;
     /// any other by its first allowed answer. That answer is only right where the way settles
-    /// the choice (`settled`, M6c 22): a choice with more than one allowed answer that the
-    /// way's pieces don't settle is still answered so, but noted (`unsettled`) as a case not
-    /// judged yet, never a fact. A chance step of the player's (a draw, the first search's
+    /// the choice (`settled`, M6c 22). A choice the way's pieces don't settle among cards not in
+    /// play stops the play there (`Driven::Choice`): a node of answers, that answer first
+    /// (ADR 0014, `answers`). Any other is still answered so, but noted (`unsettled`) as a
+    /// case not judged yet, never a fact. A chance step of the player's (a draw, the first search's
     /// `Prizes` chance) or a coin flip stops it: its groups (`chance::outcomes`) are valued in
     /// the ranking's order, the play going on from each. A refused answer drops the line. A
     /// search picks a card of `aim`'s prints first.
@@ -2656,7 +3011,23 @@ impl<'m, 'c> Lines<'m, 'c> {
                 },
             };
             if !settled(&s, &choice, &asked) {
-                self.unsettled.borrow_mut().push((way, choice.kind));
+                // Among cards not in play: a node of answers (ADR 0014), the map's answer
+                // first. Any other choice stays a case not judged yet, played with the map's
+                // answer.
+                match self.answers(&s, &choice, &picks) {
+                    Some(rest) if !rest.is_empty() => {
+                        return Ok(Driven::Choice(Box::new(AtChoice {
+                            at: Rc::new(s),
+                            play,
+                            mode,
+                            aim,
+                            first: picks,
+                            rest,
+                        })));
+                    }
+                    Some(_) => {}
+                    None => self.unsettled.borrow_mut().push((way, choice.kind)),
+                }
             }
             if let Err(reason) = s.answer(&picks) {
                 return Err((Some(play), Failure::Answer(reason)));
@@ -2881,6 +3252,31 @@ pub(crate) fn settled(s: &Session, choice: &Choice, asked: &[Pick]) -> bool {
         Ordering::Less => false,
         // One count: one answer unless it takes some but not all of two classes or more.
         Ordering::Equal => !(lo > 0 && lo < left && rest.len() >= 2),
+    }
+}
+
+/// A choice's picks by card name, for the dump ("nothing" for none).
+fn picks_named(s: &Session, picks: &[Pick]) -> String {
+    let state = s.state();
+    let cards = s.card_data();
+    let names: Vec<String> = picks
+        .iter()
+        .map(|pick| {
+            let print = match pick {
+                Pick::Card(id) => state.print_of(*id).map(str::to_string),
+                Pick::Print(p) => Some(p.clone()),
+                _ => None,
+            };
+            print
+                .as_deref()
+                .and_then(|p| cards.of_print(p))
+                .map_or_else(|| format!("{pick:?}"), |c| c.name.clone())
+        })
+        .collect();
+    if names.is_empty() {
+        "nothing".to_string()
+    } else {
+        names.join(", ")
     }
 }
 

@@ -346,6 +346,9 @@ fn latias_ex_in_the_deck(
 
 const PRECIOUS_TROLLEY: &str = "SSP-185";
 
+/// The case an answer filling the Bench meets: the bench's way to a free spot.
+const BENCH_FULL: &str = "a Bench spot free: no way to it is grown yet";
+
 fn assert_odds(answer: &crate::solver::map::MapAnswer, closed_form: f64) {
     assert!(
         (answer.floor - closed_form).abs() < 1e-12,
@@ -364,17 +367,19 @@ fn assert_odds(answer: &crate::solver::map::MapAnswer, closed_form: f64) {
 #[test]
 fn a_search_benching_latias_ex_from_the_deck_is_judged_by_its_card() {
     let s = latias_ex_in_the_deck(&[(PRECIOUS_TROLLEY, 1)], &[PRECIOUS_TROLLEY], HARIYAMA);
-    // Precious Trolley may bench any number of Basic Pokémon: it takes Latias ex, and more
-    // (a Pawniard) is another answer the way doesn't settle (M6c 22).
-    let answer = checked_with(
-        &s,
-        &riolu_active(),
-        &["a choice the way doesn't settle (which cards and how many the search takes)"],
-    );
+    // Precious Trolley may bench any number of Basic Pokémon: it takes Latias ex, and the
+    // other answers are listed where that line is below the ceiling (ADR 0014: Latias ex
+    // prized). Those benching four Pawniard fill the Bench, where the bench's way to its free
+    // spot is a case not judged yet (`Piece::not_grown`).
+    let answer = checked_with(&s, &riolu_active(), &[BENCH_FULL]);
     assert_odds(&answer, 1.0 - 6.0 / 52.0);
     assert_eq!(ways(&answer), ["Precious Trolley", "retreat"]);
     assert!(active_is(&played(&s, &answer), RIOLU));
-    assert_eq!(answer.not_judged.len(), 1, "{:?}", answer.not_judged);
+    assert!(
+        !answer.not_judged.iter().any(|c| c.contains("doesn't settle")),
+        "{:?}",
+        answer.not_judged
+    );
 }
 
 /// Ultra Ball ("You can use this card only if you discard 2 other cards from your hand. Search
@@ -383,13 +388,11 @@ fn a_search_benching_latias_ex_from_the_deck_is_judged_by_its_card() {
 #[test]
 fn a_search_to_the_hand_then_the_bench_gives_latias_ex_the_same_judgment() {
     let s = latias_ex_in_the_deck(&[(ULTRA_BALL, 1)], &[ULTRA_BALL], HARIYAMA);
-    // With Latias ex prized, the search takes nothing where it could take a Pawniard (M6c 22).
-    let answer = checked_with(
-        &s,
-        &riolu_active(),
-        &["a choice the way doesn't settle (which cards and how many the search takes)"],
-    );
+    // With Latias ex prized, the search takes nothing, and taking a Pawniard is another
+    // answer, listed and valued (ADR 0014): the range closes at the reference.
+    let answer = checked(&s, &riolu_active());
     assert_odds(&answer, 1.0 - 6.0 / 52.0);
+    assert_eq!(answer.ceiling, answer.floor, "{}", answer.dump);
     assert_eq!(ways(&answer), ["Ultra Ball", "bench", "retreat"]);
     assert!(active_is(&played(&s, &answer), RIOLU));
 }
@@ -507,11 +510,9 @@ fn a_candidate_in_the_deck_is_taken_by_its_word_and_makuhita_there_is_not_tried(
         &[PRECIOUS_TROLLEY],
     );
     // Precious Trolley may bench any number of Basic Pokémon: more than Latias ex is another
-    // answer the way doesn't settle (M6c 22).
-    let (answer, tried) = tried_on_a_copy(
-        &s,
-        &["a choice the way doesn't settle (which cards and how many the search takes)"],
-    );
+    // answer, listed where Latias ex is prized (ADR 0014); four Pawniard fill the Bench (a
+    // case not judged yet).
+    let (answer, tried) = tried_on_a_copy(&s, &[BENCH_FULL]);
     assert_odds(&answer, 1.0 - 6.0 / 52.0);
     assert_eq!(ways(&answer), ["Precious Trolley", "retreat"]);
     assert_eq!(tried, [LATIAS_EX]);

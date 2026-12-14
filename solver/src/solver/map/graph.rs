@@ -508,8 +508,9 @@ pub(crate) enum Unjudged {
     /// A piece of a kind the map grows no way to yet (`Piece::not_grown`), not holding.
     NotGrown,
     /// A choice on the way's play with more than one allowed answer that the way's own pieces
-    /// don't settle (`Lines::settled`): the map plays its fixed answer, so the line is played,
-    /// but another answer may do more.
+    /// don't settle (`Lines::settled`), among cards in play or with an option that is no card
+    /// (a choice among cards not in play is a node of answers, ADR 0014): the map plays its
+    /// fixed answer, so the line is played, but another answer may do more.
     Unsettled(ChoiceKind),
     /// With every need of the way holding, its play can't be made for a need of the play
     /// itself that the map doesn't read yet (`Failure::sort`, #198): the line may pass through

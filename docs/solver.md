@@ -3132,8 +3132,9 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      holding (`Piece::not_grown`: the Stadium in play used, by another Stadium
      played; a Bench spot free, by a Benched Pokémon leaving play or a bigger Bench); and in
      the catalogue, a word of a decklist's card file the **holes list** sorts as not read yet
-     and named for the decklist (below); a **choice the way doesn't settle** (M6c 22,
-     below); and a **play that can't be made for a need of its own** (M6c 37, below). The
+     and named for the decklist (below); a **choice the way doesn't settle** among cards
+     in play or the opponent's (M6c 22, below; among cards not in play it is a node of
+     answers since #201); and a **play that can't be made for a need of its own** (M6c 37, below). The
      facts: a limit of the turn spent (the retreat,
      the attachment, the Stadium play, the Supporter, an Ability's name); a way that needs a piece above it on its path; a
      move that doesn't reach the piece; a card whose data says it evolves from nothing; an
@@ -3372,7 +3373,8 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      line uses it (0%).
      **Missed lines found** (M6c 08, the reference above the map run to the end; ADR 0009's
      "No silent dead ends"; the owner ticketed each apart, 2026-12-12): Gwynn discards the fewest Pokémon it allows, so it never draws 6 (M6c 22: a choice the
-     way doesn't settle is not judged yet, built; #176: a choice a later step reads is a branch).
+     way doesn't settle is not judged yet, built; found since #201: a choice among cards not in
+     play is a node of answers, and the count a later step reads is one of its answers).
    - *A choice the way doesn't settle* (M6c 22; ADR 0009, "No silent dead ends"). Before, a
      choice answered by its first allowed option or its minimum (the play goes on) was sorted
      as a fact (M6c 16); it is now a case not judged yet unless the way settles it. A choice
@@ -3404,6 +3406,58 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      nothing where it could take another Pokémon (Ultra Ball for Pecharunt ex, for Latias ex,
      the second conflict board); Precious Trolley may bench more than Latias ex (both Trolley
      boards).
+     **A node of answers** (#201, ADR 0014's second half; ADR 0011, "The read joins the
+     ranking"). **Built.** A choice of the player's that the way doesn't settle, whose every
+     option is a card not in play (in the hand, the deck, the discard pile, the Prize cards:
+     an option naming a card in a Pokémon's stack, attached to one, or the Stadium, or no card,
+     keeps the choice the case above), whatever the effect and whatever is chosen, stops the
+     play (`Driven::Choice`). Its answers (`Lines::answers`): the options by lookup class
+     (`chance::key` with the ways live at the position, the same classes that stop a draw
+     group's splitting; a print the lookup doesn't know is one class with the other such
+     cards), after the engine's merge of duplicates (one option listed once per copy); an
+     answer is how many cards it takes of each class, within the choice's minimum and maximum,
+     or one of its allowed sets (`Choice::only`), and is played as the first options of each
+     class. The **first answer** is the map's fixed answer (the one the way's pieces ask for,
+     as before) and is played on at once, in the same pass. If any answer is left, the others
+     are one item of the ranking (`Kind::Answers`: nothing in the floor, the ceiling of the
+     node it is under in the ceiling, ranked after the ways on a tie), under the way followed
+     beside the first answer's lines (or, past a chance step, under a `Best` of the first
+     answer's line and the item, in the group). Reached, it lists its next answer (one
+     position; "another answer of its choice listed: …" in the dump), whose line goes on as
+     the first one's did (the way's frame and the ways waiting, or the map read again in the
+     group), and the rest stay an item. Nothing under a read at its ceiling is taken, so when
+     the first answer's line reaches the ceiling there no other answer is listed. The order
+     among the others only breaks ties: the fewest cards of classes that are no way first,
+     then the fewest cards. A choice with more than 4,096 answers stays the case above. A
+     count a later step reads (#176: Gwynn's draw for each card discarded) is one more answer
+     of the same node, with no rule of its own. Under a coarse group the options are those of
+     the hand valued; an answer's pick of a class the group counts together is read by the
+     next command and asks for the split (ADR 0012), as before. A mode and a "you may" stay
+     one way per answer. *Read from:* the choice as the engine offers it on this board
+     (options, minimum, maximum, allowed sets, duplicates merged); whether an option is in
+     play, from the state; the classes from the lookup (by kind of fact: the pieces a print
+     meets and the ways it is, as for the draw groups); "settled" as before. Nothing new is
+     read from card files or by a card's kind. Seams (`map_choices.rs`, each checked three
+     ways): the #152 Gwynn board with two Hariyama: discarding both and drawing 6 is found,
+     1 − C(50,6)/C(52,6) ≈ 21.9%, the reference's, the choice not named; Enriching Energy
+     drawing 4 with Gwynn in the deck as the second draw (#176's board, from #173): the floor
+     is the reference's (16.54%); Discard Draw Item (test-only, Gwynn's words on an Item; no
+     real Item or Ability reads a count chosen earlier): discarding 2 draws 4, the reference's;
+     Precious Trolley with the deck seen, Latias ex, two Pawniard and a Makuhita in it,
+     "Riolu is Active": benching only Latias ex and the retreat, 100%, no other answer listed;
+     its twin, Pawniard and Pecharunt ex in the deck and nothing Benched, "Pawniard is Active":
+     the answer taking both is the line (Subjugating Chains), 100%. *Found:* every map board
+     keeps its floor or raises it to the reference (rows compared): the two conflict boards'
+     second (Ultra Ball's discard after Draw 4 Supporter) and Ultra Ball for Pecharunt ex and
+     for Latias ex close at the reference (their ceilings down to the floor); both Precious
+     Trolley boards with Latias ex unseen keep 88.46% with their ceilings down (99.98% to
+     96.00%, 99.999% to 99.20%) but meet a full Bench (four Pawniard benched: "a Bench spot
+     free" not grown yet); the Ultra Ball or Gwynn board for Pecharunt ex closes at the same
+     odds in 46 positions (18 before: every answer of Ultra Ball's discard and of Gwynn's ranks
+     above the groups, and each place Ultra Ball is played lists its own); the Pawniard board
+     of #196 (`map_split_groups.rs`): Ultra Ball's choice is no longer named, its answer taking
+     Dudunsparce is listed, and the floor is the reference's (90.67%, 383 positions); the
+     ceiling stays 100% for #208's and #214's cases.
      **A hole counts toward the ceiling** (#180). Seams (`map_holes.rs`): going second at
      turn 2, Abra Active since turn 1, Rare Candy and Alakazam in the hand, no Kadabra in the
      decklist, "Alakazam is Active": Rare Candy's skip of the Stage 1 is named, the floor 0

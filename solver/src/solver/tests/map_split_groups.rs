@@ -301,13 +301,14 @@ fn a_search_whose_pick_depends_on_the_prizes_splits_the_prizes_group_by_its_clas
 }
 
 /// The same board run to the end: the answer is the reference's. Ignored (owner, 2026-12-13):
-/// the line with Pecharunt ex prized (Ultra Ball takes Dudunsparce, Run Away Draw, an Air
-/// Balloon, retreat) meets three cases not judged yet, one per open ticket:
-/// - #201: Ultra Ball's choice its way doesn't settle (which cards the search takes instead).
+/// since #201 Ultra Ball's choice is a node of answers, and the line with Pecharunt ex prized
+/// (Ultra Ball takes Dudunsparce, Run Away Draw, an Air Balloon, retreat) is found: the floor
+/// is the reference's (90.67%, 383 positions). The ceiling stays 100% for two cases not judged
+/// yet, one per open ticket:
 /// - #208: the cards attached to Dudunsparce, shuffled into the deck with it.
 /// - #214: Run Away Draw's condition on having drawn, which reads the draw step before it.
 #[test]
-#[ignore = "cases not judged yet: #201, #208, #214"]
+#[ignore = "cases not judged yet: #208, #214"]
 fn a_search_whose_pick_depends_on_the_prizes_is_valued_as_the_reference() {
     let s = a_search_whose_pick_depends_on_the_prizes();
     let reference = odds_at(s.record(), s.record().main_line_end(), &pawniard_active());

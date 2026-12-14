@@ -543,6 +543,7 @@ fn dump(
                     "p{need} undone by a later need's line: made again, and another order of the way's needs listed when reached"
                 )
             }
+            lines::End::Answer(picks) => format!("another answer of its choice listed: {picks}"),
             lines::End::Order(order) => {
                 let order: Vec<String> = order.iter().map(|p| format!("p{p}")).collect();
                 format!("another order of its needs: {}", order.join(", "))

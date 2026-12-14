@@ -323,15 +323,13 @@ fn two_ways_that_conflict_over_the_switch_are_each_valued_and_the_better_kept() 
     // With Blank Items to discard, Ultra Ball keeps the Switch: it finds one of the two
     // unless both are prized (C(6,2) / C(52,2)), and wins.
     let s = conflict(1, &[ULTRA_BALL, SWITCH, BLANK_ITEM, BLANK_ITEM, BLANK_ITEM]);
-    // Ultra Ball's 2 cards discarded are the map's fixed answer (M6c 22): the way doesn't
-    // settle them.
+    // Ultra Ball's 2 cards discarded: the way doesn't settle them, so they are a node of
+    // answers (ADR 0014), one per count of each lookup class (Switch, the Blank Items).
+    // Keeping the Switch reaches the read's ceiling first.
     let answer = checked_with(
         &s,
         &riolu_or_pawniard_active(),
-        &[
-            "the hand shuffled into the deck",
-            "a choice the way doesn't settle (which cards and how many to discard)",
-        ],
+        &["the hand shuffled into the deck"],
     );
     assert_odds(&answer, 1.0 - choose(6, 2) / choose(52, 2));
     assert_eq!(ways(&answer), ["Ultra Ball", "bench", "Switch"]);
@@ -342,17 +340,21 @@ fn two_ways_that_conflict_over_the_switch_are_each_valued_and_the_better_kept() 
     // With only Ultra Ball and the Switch besides it, Ultra Ball must discard the Switch and
     // Draw 4 Supporter: what it finds can't be moved up, so the draw wins.
     let s = conflict(4, &[ULTRA_BALL, SWITCH]);
-    // After the draw Ultra Ball's discard has more than one answer (M6c 22). With both
-    // prized, its search would take nothing where it could take another Pokémon, but that
-    // group's own ceiling is 0 (no Riolu or Pawniard left outside the prizes): it is closed,
-    // never played (#178).
+    // After the draw Ultra Ball's discard has more than one answer: each grouped answer is
+    // valued (ADR 0014). With both prized, its search would take nothing where it could take
+    // another Pokémon, but that group's own ceiling is 0 (no Riolu or Pawniard left outside
+    // the prizes): it is closed, never played (#178).
     let answer = checked_with(
         &s,
         &riolu_or_pawniard_active(),
-        &[
-            "the hand shuffled into the deck",
-            "a choice the way doesn't settle (which cards and how many to discard)",
-        ],
+        &["the hand shuffled into the deck"],
+    );
+    assert!(
+        answer
+            .dump
+            .contains("Ultra Ball: another answer of its choice listed"),
+        "{}",
+        answer.dump
     );
     assert!(
         answer.dump.contains("; 1 groups closed by a ceiling of 0"),
