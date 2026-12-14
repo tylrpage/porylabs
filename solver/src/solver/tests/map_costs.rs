@@ -141,12 +141,14 @@ fn a_tool_raising_the_cost_past_what_can_be_paid_with_no_switch_is_0_percent() {
     tool_onto_active(&mut s, HEAVY_TOOL);
     let answer = checked(&s, &riolu_active());
     assert_eq!(answer.floor, 0.0);
-    // The attachment is played and leaves the cost short; nothing else serves it.
+    // The attachment is played and leaves the cost short; every other way to it is dropped
+    // (ADR 0014: each way to the need is an open way, followed alone).
     assert!(
-        answer.dump.contains("by w0: no play: dropped: no line makes p2"),
+        answer.dump.contains("by w1: attach an Energy: short"),
         "{}",
         answer.dump
     );
+    assert!(!answer.dump.contains("makes it"), "{}", answer.dump);
 }
 
 #[test]

@@ -355,8 +355,10 @@ solver works on whatever could still move the answer most and stops when the ran
 enough or at the budget ([ADR 0011](docs/adr/0011-the-odds-are-a-range.md)). Never sampled.
 A draw group not valued yet is **open**: the floor counts it for nothing, the ceiling for its
 **own ceiling**, the goal's ceiling at the group's position (after its outcome). An open group
-whose own ceiling is 0 is **closed** without being valued. A way the read hasn't followed yet
-is an **open way**: the floor counts it for nothing, the ceiling for the ceiling at its read.
+whose own ceiling is 0 is **closed** without being valued. A way not followed yet is an
+**open way**: a way to the goal at a read, or, at any depth, a way to the first need not
+holding of a way followed (ADR 0014); the floor counts it for nothing, the ceiling for the
+ceiling at its read.
 A chance step's draw groups not listed yet are its **unlisted draw groups**, counted
 together: nothing in the floor, their chance times the ceiling there in the ceiling. The **width** is how narrow the range must be to stop (1 percentage point
 to start). The ceiling is above every line the map holds; a missed line can be above it. A

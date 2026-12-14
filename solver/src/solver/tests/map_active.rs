@@ -139,6 +139,19 @@ fn checked_against(s: &Session, goal: &Goal, not_judged: &[&str], hole_line: boo
     if std::env::var_os("MAP_READS").is_some() {
         eprintln!("READS {}: {reads}", std::thread::current().name().unwrap_or("?"));
     }
+    // `MAP_ROWS=1` prints a row per board: its floor, ceiling, stop, positions and line, to
+    // compare two builds of the map.
+    if std::env::var_os("MAP_ROWS").is_some() {
+        eprintln!(
+            "ROW|{}|{:.6}|{:.6}|{:?}|{}|{}",
+            std::thread::current().name().unwrap_or("?"),
+            answer.floor,
+            answer.ceiling,
+            answer.stop,
+            answer.positions,
+            ways(&answer).join(", ")
+        );
+    }
     for refusal in REFUSALS {
         if not_judged.is_empty() || refusal != "not judged yet" {
             assert!(!answer.dump.contains(refusal), "{refusal}:\n{}", answer.dump);

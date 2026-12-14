@@ -538,6 +538,15 @@ fn dump(
             lines::End::Dropped(why) => format!("dropped: {why}"),
             lines::End::NotJudged(case) => format!("not judged yet: {case}"),
             lines::End::Split(class) => format!("needs {class} kept apart: its group splits"),
+            lines::End::Undone(need) => {
+                format!(
+                    "p{need} undone by a later need's line: made again, and another order of the way's needs listed when reached"
+                )
+            }
+            lines::End::Order(order) => {
+                let order: Vec<String> = order.iter().map(|p| format!("p{p}")).collect();
+                format!("another order of its needs: {}", order.join(", "))
+            }
         };
         let plays = if plays.is_empty() {
             "no play".to_string()

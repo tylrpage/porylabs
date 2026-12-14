@@ -76,6 +76,9 @@ positions, but a line with thousands of small items starves the rest, and the fl
 the player sees: to be measured against the rank above before anything is decided); sharing
 reads still open (the tree becomes a graph: after the numbers).
 
+**Built so far:** needs made lazily, with the node of orders (#200; `docs/solver.md`, "A way's
+needs are made lazily"). The ADR stays proposed until the owner's review.
+
 **Consequences:** amends ADR 0011 (open ways at any depth; a node of answers) and ADR 0012
 (what a closed coarse group splits by, and its order). #176 closes with the ticket for
 choices. Every speed ticket waits for #197's table of today's numbers, so each has a before.

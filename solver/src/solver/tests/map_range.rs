@@ -124,25 +124,31 @@ fn the_likelier_group_is_valued_first() {
     let full = checked_with(&s, &riolu_active(), &[GWYNN_HOLE]);
     assert!((full.floor - drawn).abs() < 1e-12, "{}", full.dump);
     assert_eq!(full.ceiling, 1.0, "{}", full.dump);
-    // The read's open ways are followed first (each worth up to the read's ceiling, #186):
-    // once they are, Gwynn's groups, not listed yet (#187), are all that is left out, 0% to
-    // 100%.
-    let none = (0..)
-        .map(|budget| range(&s, 0.0, budget))
-        .find(|a| a.left_out.iter().all(|l| l.ways == 0))
-        .unwrap();
+    // The read's open ways, at every depth (each worth up to the read's ceiling, #186, ADR
+    // 0014), are followed first: while one is left out, Gwynn's groups are all not listed yet
+    // (#187), 0% to 100%. The last of them drops at no position, so the budget where none is
+    // left out already has Gwynn's first group listed.
+    let mut budget = 0;
+    let none = loop {
+        let a = range(&s, 0.0, budget);
+        if a.left_out.iter().all(|l| l.ways == 0) {
+            break a;
+        }
+        assert_eq!((a.floor, a.ceiling), (0.0, 1.0), "{}", a.dump);
+        for l in a.left_out.iter().filter(|l| l.line == "Gwynn") {
+            assert_eq!(l.groups, 0, "{}", a.dump);
+            assert!(
+                l.unlisted == 0.0 || (l.unlisted - 1.0).abs() < 1e-12,
+                "{}",
+                a.dump
+            );
+        }
+        budget += 1;
+    };
     assert_eq!(none.stop, Stop::Budget);
     assert_eq!((none.floor, none.ceiling), (0.0, 1.0), "{}", none.dump);
     assert_eq!(none.left_out.len(), 1);
     assert_eq!(none.left_out[0].line, "Gwynn");
-    assert_eq!(none.left_out[0].groups, 0);
-    assert!((none.left_out[0].unlisted - 1.0).abs() < 1e-12, "{}", none.dump);
-    assert!(
-        none.dump
-            .contains("LEFT OUT  Gwynn: 0 groups, groups not listed yet (chance 100%)"),
-        "{}",
-        none.dump
-    );
     // Then the groups are listed one at a time (#189), the likelier first, and it is valued
     // first, worth nothing (its read's open ways followed, none makes the goal): the other,
     // listed, is all that is left out (before #199 the ceiling fell to its chance).

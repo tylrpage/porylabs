@@ -278,7 +278,10 @@ fn node_25_lunatone_is_active_is_answered_by_the_retreat_alone() {
 /// 99.91% at the 20,000 budget, the chance in 38,649 groups). In 124 positions with the draws
 /// keyed by the lookup (#191); 1,300 with them coarse too (#192): Lunar Cycle's group with
 /// no Riolu drawn (83%) and Lillie's Determination's (64%) now outrank Fighting Gong's group
-/// with 1 Riolu prized (28%), which the range waits on, so they are valued first.
+/// with 1 Riolu prized (28%), which the range waits on, so they are valued first. 2,528 with
+/// a way's needs made lazily (#200): each way to a need goes on to the rest of the line, where
+/// only the need's line with the fewest plays did, so more lines reach a chance step (2,201
+/// tried, 996 before) and more groups are listed (69, 37 before).
 #[test]
 fn node_23_riolu_is_active_is_valued_over_the_coarse_prizes_groups() {
     let cards = cards();
@@ -315,7 +318,7 @@ fn node_23_riolu_is_active_is_valued_over_the_coarse_prizes_groups() {
     assert_eq!(a.stop, Stop::Explored, "{}", a.dump);
     assert!(a.ceiling - a.floor < 1e-12, "{}", a.dump);
     assert_eq!(format!("{:.2}", a.floor * 100.0), "99.91", "{}", a.dump);
-    assert!(a.positions < 1_500, "{} positions\n{}", a.positions, a.dump);
+    assert!(a.positions < 3_000, "{} positions\n{}", a.positions, a.dump);
     let line: Vec<&str> = a.line.iter().map(|p| p.way.as_str()).collect();
     assert!(line.contains(&"Fighting Gong"), "{line:?}\n{}", a.dump);
     assert_eq!(line.last(), Some(&"retreat"), "{}", a.dump);

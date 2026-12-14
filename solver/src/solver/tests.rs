@@ -42,6 +42,7 @@ mod map_costs;
 mod map_draws;
 mod map_holes;
 mod map_lazy_groups;
+mod map_lazy_needs;
 mod map_open_ways;
 mod map_range;
 mod map_refused;

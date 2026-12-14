@@ -3076,8 +3076,9 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      Ability's name used). A read never opens a way to the goal that is dead for the turn
      there (its own need a limit spent): following it could only drop it (M6c 13; so after
      Dawn, Kieran's switch is no way, and the two Supporters are never one line).
-   - *The lines* (`lines.rs`): each need made first (by its best line, at each end of the
-     line before it), then the way's command proposed to the engine; a mode is answered by
+   - *The lines* (`lines.rs`): each need made first, lazily (#200, below: each way to the
+     first need not holding is an open way, and every line that makes it goes on), then the
+     way's command proposed to the engine; a mode is answered by
      the entry's, a Benched Pokémon by the need's cards, an attached card by the need's cards
      at its place and the Pokémon it goes to by the place of the piece served, a search's
      card by the need it takes from (a card passing it, else the fewest the search allows), a
@@ -3106,8 +3107,9 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      (the Tool's Pokémon), and dropped before it is proposed when none brings the piece
      nearer. A way whose play leaves its piece short (one Energy of a Retreat Cost of
      two) is followed by the piece's later ways in the map's order from there (the
-     attachment, then Energy Switch), at each end where it is short. A refused play or a
-     need undone by a later one drops the line at that end: an effect in play that stops a
+     attachment, then Energy Switch), at each end where it is short. A need undone by a
+     later need's line is made again, and the way's other orders of its needs are listed
+     (#200, below). A refused play drops the line at that end: an effect in play that stops a
      play (the Active can't retreat) isn't on the map, the engine refuses it and another way
      is followed. The best line is taken: the highest odds, then the fewest plays to its
      likeliest end; the line shown is that end's plays (a chance step's outcome among its
@@ -3228,9 +3230,9 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      goal's ceiling at the read (#178, owner 2026-12-12; before it an open group counted 1). A
      group whose own ceiling is 0 is **closed**: worth 0 without being valued, never ranked and
      never left out. They meet when nothing open could move the answer. **A need made by a line ending in a chance step** is
-     a line of its own beside the need's line with no chance step (which the way goes on
-     from): each is an option at the read, since nothing is played after a chance step but
-     the map read again from the goal. A chance step reached through several pieces with the
+     a line of its own beside the need's lines with no chance step (which the way goes on
+     from, #200): each is an option at the read, since nothing is played after a chance step
+     but the map read again from the goal. A chance step reached through several pieces with the
      same moves is one line, kept once. **One ranking**: the open groups by the chance of
      reaching them (the product of the chances on the way from the start) times their gap
      (their own ceiling, as nothing else is known of an open group); the top one is valued next: its
@@ -3502,7 +3504,8 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
       a way that is not a draw, then the fewest needs not holding at the read (none: all
       hold), then the map's order. Following an open way plays it as a read did before
       (its needs made first, and where it leaves the goal short the goal's ways after it in
-      the map's order), so below the goal's own ways a way is still followed whole. Its
+      the map's order), so below the goal's own ways a way was still followed whole (until
+      #200, below: open ways at any depth). Its
       lines join the read's: a line that makes the goal, the lines ending in a chance step
       (a step already kept at the read through another way dropped, as before), and a case
       not judged yet met on it; a chance step kept gets its own ceiling at the position
@@ -3779,6 +3782,63 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
 
    The Alakazam maps had 532 to 589 pieces and 264 to 311 ways when the cap stopped them. The
    numbers measured before on one node are on #188.
+
+   *A way's needs are made lazily* (#200; [ADR 0014](adr/0014-choices-and-needs-in-the-ranking.md),
+   its first half, proposed; ADR 0011, "The read joins the ranking"). **Built.** A way
+   followed (`Lines::follow`, `enter`) whose needs all hold is played; one with a need not
+   holding makes no line: each way to its first need not holding, in its order, is an
+   **open way** under it (`Frame`, the way waiting, on the open way's stack), at any depth,
+   ranked as the goal's ways are (the chance of reaching it times its gap, the read's
+   ceiling; ties as before: not a draw, the fewest needs not holding, the map's order). A
+   way followed is the best of what it grew, as a read is (a `Best` that is not a read: it
+   adds no depth). Where a way makes its piece, the way waiting on that piece goes on
+   (`resolve`: its next need not holding, or its play; none waiting: the goal holds, an end);
+   where it leaves it short, the piece's ways after it are open ways there. Every line that
+   makes a need goes on, where the eager build went on from the one with the fewest plays.
+   Below the goal's own ways every way to the need is opened (one dead for the turn drops when
+   followed, as before); at a read, one dead for the turn is still never opened. **A need
+   undone** by a later need's line (a need before the one just made, in the way's order, no
+   longer holding) is made again, its ways open ways as any need's (at most as many times as
+   the way has needs: every play spends a card or a limit, so this only caps a long chain),
+   and the dump says so (`p… undone by a later need's line`). **The order of a way's needs**
+   is a node of answers not listed yet (`Orders`): when a way is followed with two or more
+   needs not holding, its catalogue order is listed under a node of its own; another order
+   (the next permutation of the needs not holding then, the others keeping their place) is an
+   item of the ranking (`Kind::Orders`: nothing to the floor, the read's ceiling to the
+   ceiling, ranked after the ways on a tie) only once an end in the orders listed met a need
+   undone, and it is listed when the ranking reaches it (one position; `another order of its
+   needs` in the dump; it leaves the ranking, and the next comes only when an end meets a need
+   undone again). Open ways and orders left at a width or budget stop are in what was left
+   out and in the dump (`OPEN WAY`). Read from: whether a need holds, from the pieces' `holds`
+   at the position (as before); the order, from `Way::needs` (the catalogue's); a need
+   undone, from `holds` after the line, by its place in the order. Nothing new is read from
+   card files or by kind. Seams: every board of the map's tests, run to the end, keeps its
+   floor, ceiling and stop (89 rows compared, `MAP_ROWS=1` prints them); the line of one
+   board has the same plays in another order ("a line playing a drawn search splits the
+   draw's group", attach an Energy before Lunar Cycle: among equal floors and play counts the
+   first made is kept, and the lazy build makes them in another order); positions fell on 7
+   boards (the second Item Recovery Pokémon 6 to 3, Item Recovery Item twice 5 to 2, Ultra
+   Ball for Pecharunt ex 17 to 13 and 9 to 3, Surfing Beach in the hand 5 to 3, Pecharunt ex
+   benched 6 to 2) and moved on none other. `map_lazy_needs.rs`: Switch needing Switch in the
+   hand then Riolu on the Bench, Item Recovery Pokémon's Ability the only way back for Switch
+   and Hand Reset Search Item (test-only: "Discard your hand. Then, search your deck for a
+   Basic Pokémon…") Riolu's only way to the hand: in the catalogue's order the search's
+   discard undoes Switch and the Ability can't be used again; the other order is listed and
+   makes the goal, 100% as the reference; the twin with Item Recovery Item in the hand (the
+   search discards it in the other order): no line, nothing not judged yet; at every budget
+   the floor never falls and the ceiling never rises. `map_open_ways.rs`: Switch in the
+   discard pile and Item Recovery Item in the deck (Switch's way three ways deep) beside the
+   retreat with its cost paid: 100% in one position, Switch left open, no line under it
+   tried. The real-node sample by hand (`map_vs_site`, `CAP=100000`, the three nodes in
+   parallel; build + valuing): node 23, Meowth ex and Lunatone 100% in 3 positions (4
+   before); node 25 unchanged (1 and 2); node 47, Lunatone, Meowth ex and Riolu unchanged
+   (1, 1, 2), Mega Lucario ex 0% to 100% at the budget, 100,000 positions in 7.6 s + 26.0 s
+   (100,179 in 7.8 s + 40.2 s before), Hariyama the same in 7.9 s + 43.5 s (100,186 in
+   10.7 s + 44.8 s). Node 23, "Riolu is Active" (`map_vs_site`'s node-23 test, 20,000
+   budget): 99.91%, explored, as before, in 2,528 positions and 6.1 s (1,300 and 3.3 s
+   before): every way to a need goes on to the rest of the line, so more lines reach a
+   chance step (2,201 tried, 996 before) and more groups are listed (69, 37 before), all
+   valued since the read's floor stays below its ceiling.
 3. **The other goals as roots.** In hand, In play, Energy attached, Can attack.
 4. **Free plays and the settings.** Free / costly / never for the plays that serve no way
    (thins), and the thinning levels as a filter on which plays are proposed.

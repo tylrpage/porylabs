@@ -16,6 +16,7 @@ use super::in_play_piece::in_play;
 use super::inert::SWITCH;
 use super::map_active::{checked_with, checked_with_hole_line, played, ways};
 use super::*;
+use crate::cards::testing::{ITEM_RECOVERY_ITEM, in_hand as hand_cards, with_in_discard};
 use crate::engine::Session;
 use crate::solver::Place;
 
@@ -27,7 +28,12 @@ const JUDGE: &str = "POR-76";
 /// the deck), Switch, Lillie's Determination and Judge in the hand with Hariyama. The prizes
 /// are known (all Hariyama).
 fn board(energy: u32, riolu_benched: bool) -> Session<'static> {
-    let list = [
+    board_with(energy, riolu_benched, &[])
+}
+
+/// As `board`, with `more` in the decklist (in the deck).
+fn board_with(energy: u32, riolu_benched: bool, more: &[(&'static str, u32)]) -> Session<'static> {
+    let mut list = vec![
         (MAKUHITA, 1),
         (RIOLU, 1),
         (FIGHTING, 2),
@@ -35,6 +41,7 @@ fn board(energy: u32, riolu_benched: bool) -> Session<'static> {
         (LILLIES_DETERMINATION, 1),
         (JUDGE, 1),
     ];
+    list.extend_from_slice(more);
     let mut opening = vec![MAKUHITA];
     let bench = if riolu_benched {
         opening.push(RIOLU);
@@ -130,4 +137,33 @@ fn with_riolu_only_in_the_deck_only_a_draw_makes_it() {
     assert!(answer.floor > 0.0, "{}", answer.dump);
     assert!(answer.dump.contains("past a chance step"), "{}", answer.dump);
     assert!(riolu_is_active(&played(&s, &answer)));
+}
+
+#[test]
+fn a_way_three_ways_deep_is_left_open_and_none_of_its_needs_ways_is_followed() {
+    // Switch is in the discard pile and Item Recovery Item in the deck: Switch's way to the
+    // goal needs Switch in the hand, whose way (Item Recovery Item) needs Item Recovery Item in
+    // the hand, whose ways are the draws (ADR 0014: each way to a need is an open way, made
+    // only when the ranking reaches it). The retreat (its cost paid, every need holding) makes
+    // the goal at once: 100% in one position, Switch left open, and no way under it followed.
+    let s = board_with(2, true, &[(ITEM_RECOVERY_ITEM, 1)]);
+    let switch = hand_cards(&s, SWITCH)[0];
+    let s = with_in_discard(&s, &[switch]);
+    let answer = checked_with(&s, &riolu_active(), &SHUFFLE);
+    assert_eq!((answer.floor, answer.ceiling), (1.0, 1.0));
+    assert_eq!(ways(&answer), ["retreat"]);
+    assert!(riolu_is_active(&played(&s, &answer)));
+    assert_eq!(answer.positions, 1, "{}", answer.dump);
+    assert!(
+        answer.dump.contains(" Switch at the node: not followed"),
+        "{}",
+        answer.dump
+    );
+    let lines = &answer.dump[answer.dump.find("LINES").unwrap()..answer.dump.find("ANSWER").unwrap()];
+    assert_eq!(
+        lines.trim(),
+        "LINES\n  by w0: retreat: makes it",
+        "{}",
+        answer.dump
+    );
 }

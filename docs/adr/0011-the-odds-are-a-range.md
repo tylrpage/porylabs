@@ -37,7 +37,13 @@ Decided (owner grill, 2026-12-11, #129): the answer is a **range**, from a **flo
   a way whose needs all hold before an unmet one, then the fewest unmet needs, then the map's
   order. A way followed to a chance step has its own ceiling, the goal's ceiling at the
   position before the draw (one position). So a read stops proposing once a line it made
-  reaches the ceiling there.
+  reaches the ceiling there. Amended by [ADR 0014](0014-choices-and-needs-in-the-ranking.md)
+  (built for needs, #200): open ways are at any depth. A way followed whose needs don't all
+  hold makes no line; each way to its first need not holding is an open way under it, ranked
+  by the same rule, and the way followed is the best of what it grew, as a read is. A need a
+  later need's line undid is made again, and the way's next order of its needs is an item of
+  the ranking (nothing in the floor, the ceiling at its read in the ceiling) once an end in
+  the orders listed met one.
 - **A draw's groups are listed when the ranking reaches its chance step**, likeliest first, one
   at a time (owner, 2026-12-12, #154; a batch of 4 at first, #187, then one, #189: listing the groups of Lillie's Determination drawing
   8 took minutes before anything was valued). Until then the chance step counts the goal's

@@ -1,5 +1,5 @@
 //! Why a play the map proposed can't be made (M6c 37, #198), and the sort of each reason. A
-//! way's play is proposed once every need of the way holds (`Lines::through_needs`), so a play
+//! way's play is proposed once every need of the way holds (`Lines::needs_or_play`), so a play
 //! that then fails meets something the way's needs don't hold. Each reason is sorted once,
 //! with no catch-all (a new reason doesn't compile until it is sorted here):
 //!

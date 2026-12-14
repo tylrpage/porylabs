@@ -25,6 +25,7 @@ pub mod evolve_draw_stage_2;
 pub mod gathering_test_pokemon;
 pub mod guard_test_tool;
 pub mod hand_bottom_item;
+pub mod hand_reset_search_item;
 pub mod hand_size_supporter;
 pub mod heavy_test_stadium;
 pub mod heavy_test_tool;
@@ -80,6 +81,7 @@ pub const ALL: &[fn() -> CardDef] = &[
     heavy_test_tool::def,
     hexing_test_pokemon::def,
     hand_size_supporter::def,
+    hand_reset_search_item::def,
     item_recovery_item::def,
     item_recovery_pokemon::def,
     item_search_item::def,

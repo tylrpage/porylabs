@@ -1,6 +1,6 @@
 //! The lines (ADR 0010, "The engine is asked") and the range (ADR 0011): from the goal piece
-//! down its ways, each way's needs made first, then the way's play proposed to the engine,
-//! which decides. A refused play drops the line (ADR 0007). A way whose play leaves its piece
+//! down its ways, each way's needs made (lazily, below), then the way's play proposed to the
+//! engine, which decides. A refused play drops the line (ADR 0007). A way whose play leaves its piece
 //! short (one Energy of a Retreat Cost of two) is followed by the piece's other ways from
 //! there, each way once. A way to a piece the engine works out (the Retreat Cost paid) is
 //! played with the card and place the engine found bring it nearer on a copy of the position
@@ -20,9 +20,13 @@
 //! own ceiling, as nothing else is known of an open group), the top one valued next (a read
 //! of the map there). **A read joins the ranking** (#186): each way to the goal is an **open
 //! way** until the ranking reaches it, worth nothing to the floor and the read's ceiling to
-//! the ceiling, ranked with the groups; on a tie the quickest to check first (`Tie`). A way
-//! followed plays its needs and itself as before; a chance step on it has its own ceiling,
-//! at the position before the draw. A group or way under a line that can no longer be the
+//! the ceiling, ranked with the groups; on a tie the quickest to check first (`Tie`). **A
+//! way's needs are made lazily** (#200, ADR 0014): a way followed whose needs all hold is
+//! played; one with a need not holding makes no line, and each way to its first such need (in
+//! its order) is an open way under it, at any depth. A followed way is the best of what it
+//! grew, as a read is. A need a later need's line undid is made again, and the way's next
+//! order of its needs becomes an item of the ranking (`Kind::Orders`), listed when reached. A
+//! chance step on a line has its own ceiling, at the position before the draw. A group or way under a line that can no longer be the
 //! best, or under a read whose line is at the read's ceiling, is never taken. It stops when
 //! the range is narrower than the width, at the position budget, or with nothing open.
 
@@ -87,6 +91,11 @@ pub(crate) enum End {
     /// Under a coarse group, the play read a card of these prints, which the group's key counts
     /// together with others (ADR 0012): the group splits by them when the ranking reaches it.
     Split(String),
+    /// A later need's line undid this need of the way (ADR 0014): it is made again, and the
+    /// way's next order of its needs is listed when the ranking reaches it.
+    Undone(usize),
+    /// Another order of the way's needs, listed (ADR 0014).
+    Order(Vec<usize>),
 }
 
 /// A point of a line with no chance step before it: the session there and the plays to it.
@@ -96,29 +105,71 @@ pub(crate) struct Branch<'c> {
     pub(crate) plays: Vec<MapPlay>,
 }
 
-/// A line ending in a chance step: its node in the tree (its groups) and the plays before the
-/// chanced play.
-struct Alt {
+/// A way followed whose needs don't all hold yet (ADR 0014, "Needs are made lazily"): it waits
+/// while the ways to its first need not holding, in its order, are open ways in the ranking.
+#[derive(Clone)]
+struct Frame {
+    way: usize,
+    /// Its place among the ways to the piece it serves (`Map::ways_to`): where it leaves the
+    /// piece short, the piece's ways after it follow.
+    index: usize,
+    /// The need being made (`usize::MAX` before the first).
+    need: usize,
+    /// Its needs in the order they are made: the catalogue's first (`Way::needs`).
+    order: Rc<Vec<usize>>,
+    /// The print the way is judged by (`Map::nearer`): a search for its needs, or for the needs
+    /// of the ways under it, picks a card of it first.
+    print: Option<Print>,
+    /// The length of the line when the way was followed: the way's plays are those after it.
+    base: usize,
+    /// How many times a need a later need's line undid was made again.
+    remakes: usize,
+    /// Its node of orders (`Orders`), when more than one of its needs didn't hold when it
+    /// was followed.
+    orders: Option<usize>,
+}
+
+/// The ways waiting on their needs, outermost first.
+type Stack = Rc<Vec<Frame>>;
+
+/// What following a way (or listing an order) gives, each with the plays from its read to it:
+/// nodes made (an end where the goal holds, open ways, a node of orders), and lines ending in
+/// a chance step or a split (kept once per read, `attach`).
+enum Grown {
+    Node(usize, Vec<MapPlay>),
+    Step(usize, Vec<MapPlay>),
+}
+
+/// The pass of `follow` or `list_order`: the ceiling its open ways carry (their read's), what
+/// it grew, and older nodes of orders that got an item (`more_orders`).
+struct Pass {
+    cap: f64,
+    grown: Vec<Grown>,
+    touched: Vec<usize>,
+}
+
+/// A way's orders of its needs (ADR 0014): a node of answers not listed yet. The catalogue's
+/// order is listed when the way is followed; another is listed when the ranking reaches its
+/// item (`Kind::Orders`), which is made only when an end in the orders listed so far met a
+/// need a later need's line undid.
+struct Orders<'c> {
+    /// The node holding the orders listed (a `Best` of their lines).
     node: usize,
-    plays: Vec<MapPlay>,
-}
-
-/// What `make` finds for a piece: the line that makes it with no chance step (the fewest
-/// plays), to go on from; and every line that ends in a chance step on the way, each an
-/// option of its own (its groups' worth is read from the goal).
-#[derive(Default)]
-struct Made<'c> {
-    det: Option<Branch<'c>>,
-    alts: Vec<Alt>,
-}
-
-impl<'c> Made<'c> {
-    /// Keeps `b` as the line to go on from when it has fewer plays (the first on a tie).
-    fn offer(&mut self, b: Branch<'c>) {
-        if self.det.as_ref().is_none_or(|d| b.plays.len() < d.plays.len()) {
-            self.det = Some(b);
-        }
-    }
+    /// Where the way was followed, and the line to there from its read.
+    at: Rc<Session<'c>>,
+    line: Rc<Vec<MapPlay>>,
+    /// The ways waiting above it.
+    stack: Stack,
+    /// The way's frame as it was followed (its order is replaced by each order listed).
+    frame: Frame,
+    /// The places in the way's needs of those not holding when it was followed: an order
+    /// permutes them, the others keep their place.
+    unmet: Vec<usize>,
+    /// The last permutation of `unmet` listed, and whether one after it is left.
+    perm: Vec<usize>,
+    more: bool,
+    /// Whether its item is in the ranking.
+    pending: bool,
 }
 
 /// A play proposed and driven: at the player's next command, or at a chance step; or, under
@@ -243,11 +294,16 @@ struct Unlisted<'c> {
     base: f64,
 }
 
-/// A way to the goal not followed yet at a read (an **open way**, #186): the read's position
-/// and its place in the goal's ways (`Map::ways_to`).
+/// A way not followed yet (an **open way**, #186, at any depth since ADR 0014): to the goal at
+/// a read, or to the first need not holding of the ways waiting (`stack`). Its position, the
+/// line to it from its read, the piece it serves and its place in that piece's ways
+/// (`Map::ways_to`).
 struct OpenWay<'c> {
     at: Rc<Session<'c>>,
+    line: Rc<Vec<MapPlay>>,
+    piece: usize,
     index: usize,
+    stack: Stack,
 }
 
 enum Kind<'c> {
@@ -257,6 +313,9 @@ enum Kind<'c> {
     Open(Box<Open<'c>>),
     /// A way not followed yet: nothing to the floor, the read's ceiling to the ceiling.
     OpenWay(OpenWay<'c>),
+    /// A way's orders of its needs not listed yet (`Lines::orders`): nothing to the floor, the
+    /// read's ceiling to the ceiling.
+    Orders(usize),
     /// A chance step's groups not listed yet.
     Unlisted(Box<Unlisted<'c>>),
     /// The chance-weighted sum of its children (a chance step's groups, a group valued).
@@ -296,6 +355,8 @@ struct Node<'c> {
     untrusted: bool,
     /// Its split by every lookup class, once its lines closed below its own ceiling.
     rest: Option<usize>,
+    /// A `Best` that is a way followed or a way's orders, not a read of the map.
+    following: bool,
 }
 
 /// Why the range stopped narrowing. `MapStop` in TS, beside the import's `Stop`.
@@ -565,8 +626,10 @@ pub(crate) struct Lines<'m, 'c> {
     /// caller records them (`record_unsettled`).
     unsettled: std::cell::RefCell<Vec<(usize, ChoiceKind)>>,
     /// The prints the ways being made are judged by (`Map::nearer`), innermost last: a search
-    /// for one of their needs picks one of them first.
+    /// for one of their needs picks one of them first. Set for each play from its frames.
     wanted: Vec<Print>,
+    /// Each way's orders of its needs (`Kind::Orders`).
+    orders: Vec<Orders<'c>>,
     nodes: Vec<Node<'c>>,
     ranking: BinaryHeap<Ranked>,
     /// At each read, the chance steps of the lines kept so far, by their moves: the same step
@@ -610,6 +673,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             hole: !map.catalogue.unread.is_empty(),
             unsettled: std::cell::RefCell::new(Vec::new()),
             wanted: Vec::new(),
+            orders: Vec::new(),
             nodes: Vec::new(),
             ranking: BinaryHeap::new(),
             seen: std::collections::HashMap::new(),
@@ -647,7 +711,10 @@ impl<'m, 'c> Lines<'m, 'c> {
     /// Counts a way played through (or a copy judged), and every 2 s prints the counts, the
     /// positions, the pieces being made (outermost first) and the way being played with the
     /// plays before it.
-    fn beat(&self, way: usize, start: &Branch<'c>, above: &[usize], copy: bool) {
+    fn beat(&self, way: usize, start: &Branch<'c>, stack: &Stack, copy: bool) {
+        let above: Vec<usize> = std::iter::once(self.map.root)
+            .chain(stack.iter().map(|f| f.need))
+            .collect();
         BEAT.with(|b| {
             let mut b = b.borrow_mut();
             if copy {
@@ -762,6 +829,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             };
             match self.nodes[next].kind {
                 Kind::OpenWay(_) => self.follow(next),
+                Kind::Orders(_) => self.list_order(next),
                 Kind::Unlisted(_) => self.list(next),
                 Kind::Split(_) => self.split(next),
                 _ => self.value_group(next),
@@ -828,6 +896,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             coarse: None,
             untrusted: false,
             rest: None,
+            following: false,
         });
         self.nodes.len() - 1
     }
@@ -1001,12 +1070,17 @@ impl<'m, 'c> Lines<'m, 'c> {
         }
         let cap = timed(|c| format!("a ceiling ({c})"), || (self.ceiling)(s, false));
         let at = Rc::new(s.clone());
+        let line = Rc::new(Vec::new());
+        let stack: Stack = Rc::new(Vec::new());
         let children = ways
             .into_iter()
             .map(|index| {
                 let open = OpenWay {
                     at: Rc::clone(&at),
+                    line: Rc::clone(&line),
+                    piece: self.map.root,
                     index,
+                    stack: Rc::clone(&stack),
                 };
                 let n = self.add(Vec::new(), 1.0, Kind::OpenWay(open));
                 self.nodes[n].cap = cap;
@@ -1016,106 +1090,183 @@ impl<'m, 'c> Lines<'m, 'c> {
         self.over(Kind::Best(children), cap)
     }
 
-    /// Follows open way `n` from its read's position: the way played, its needs made first,
-    /// and where it leaves the goal short, the goal's ways after it in the map's order (as
-    /// `ways_after`). Its lines join the read's: a line that makes the goal, the lines ending in
-    /// a chance step (one already kept at the read through another way is dropped), each with
-    /// its own ceiling at the position before the draw (one position), and a case not judged
-    /// yet met on the way.
+    /// Follows open way `n` from its position (ADR 0014, "Needs are made lazily"): a way whose
+    /// needs all hold is played (where it makes its piece, the way waiting on that piece goes
+    /// on; where it leaves it short, the piece's ways after it are open ways); a way with a
+    /// need not holding makes no line: the ways to its first such need are open ways under it.
+    /// What it grows joins the tree under `n`, now the best of its lines (`attach`).
     fn follow(&mut self, n: usize) {
-        let Kind::OpenWay(open) = std::mem::replace(&mut self.nodes[n].kind, Kind::Sum(Vec::new())) else {
+        let Kind::OpenWay(open) = std::mem::replace(&mut self.nodes[n].kind, Kind::Best(Vec::new())) else {
             return;
         };
-        let read = self.nodes[n].parent.expect("an open way is under its read");
-        if let Kind::Best(c) = &mut self.nodes[read].kind {
+        self.nodes[n].following = true;
+        let way = self.map.ways_to[open.piece][open.index];
+        let from = self.nodes.len();
+        let hits = self.hits;
+        self.ctx = self.coarse_above(n);
+        let start = Branch {
+            s: (*open.at).clone(),
+            plays: (*open.line).clone(),
+        };
+        let mut pass = Pass {
+            cap: self.nodes[n].cap,
+            grown: Vec::new(),
+            touched: Vec::new(),
+        };
+        timed(
+            |_: &()| format!("following w{way}"),
+            || self.enter(way, open.index, start, Rc::clone(&open.stack), &mut pass),
+        );
+        self.ctx = None;
+        self.attach(n, open.line.len(), pass, hits, from);
+    }
+
+    /// Lists the next order of a way's needs (`Kind::Orders` item `n`, one position): the way
+    /// followed again from where it was, its needs made in that order. The item leaves the
+    /// ranking; another is made only when an end in the orders listed meets a need undone
+    /// again (`more_orders`).
+    fn list_order(&mut self, n: usize) {
+        let Kind::Orders(o) = std::mem::replace(&mut self.nodes[n].kind, Kind::Sum(Vec::new())) else {
+            return;
+        };
+        let node = self.orders[o].node;
+        if let Kind::Best(c) = &mut self.nodes[node].kind {
             c.retain(|&c| c != n);
         }
         self.nodes[n].parent = None;
-        let root = self.map.root;
-        let way = self.map.ways_to[root][open.index];
+        self.orders[o].pending = false;
+        let has_next = next_permutation(&mut self.orders[o].perm);
+        if !has_next {
+            self.orders[o].more = false;
+            self.settle(self.nodes.len(), Some(node));
+            return;
+        }
+        self.count(1);
+        let mut later = self.orders[o].perm.clone();
+        self.orders[o].more = next_permutation(&mut later);
+        let os = &self.orders[o];
+        let mut frame = os.frame.clone();
+        let needs = &self.map.ways[frame.way].needs;
+        let mut order = needs.clone();
+        for (j, &place) in os.unmet.iter().enumerate() {
+            order[place] = needs[os.unmet[os.perm[j]]];
+        }
+        self.tried.push(Tried {
+            way: Some(frame.way),
+            plays: Vec::new(),
+            end: End::Order(order.clone()),
+        });
+        frame.order = Rc::new(order);
+        let start = Branch {
+            s: (*os.at).clone(),
+            plays: (*os.line).clone(),
+        };
+        let stack = Rc::clone(&os.stack);
+        let rel = os.line.len();
         let from = self.nodes.len();
         let hits = self.hits;
-        self.ctx = self.coarse_above(read);
-        let start = Branch {
-            s: (*open.at).clone(),
-            plays: Vec::new(),
+        self.ctx = self.coarse_above(node);
+        let mut pass = Pass {
+            cap: self.nodes[node].cap,
+            grown: Vec::new(),
+            touched: Vec::new(),
         };
-        let mut above = vec![root];
-        let made = timed(
-            |m: &Made| format!("following w{way} ({} alternatives)", m.alts.len()),
-            || {
-                let mut made = Made::default();
-                let (end, alts) = self.through(way, &start, &mut above);
-                made.alts.extend(alts);
-                match end {
-                    Some((b, true)) => made.offer(b),
-                    Some((b, false)) => {
-                        let more = self.ways_after(root, &b, open.index + 1, &mut above);
-                        made.alts.extend(more.alts);
-                        if let Some(d) = more.det {
-                            made.offer(d);
-                        }
-                    }
-                    None => {}
-                }
-                made
-            },
-        );
+        self.needs_or_play(frame, start, stack, &mut pass, true);
         self.ctx = None;
+        self.attach(node, rel, pass, hits, from);
+    }
+
+    /// The name of a way's orders not listed yet, for the dump and what was left out.
+    fn order_name(&self, o: usize) -> String {
+        let way = self.orders[o].frame.way;
+        format!(
+            "another order of w{way} {}'s needs",
+            self.map.way_name(way, self.orders[o].at.card_data())
+        )
+    }
+
+    /// Puts what a pass grew under `n` (a `Best`), whose position is `rel` plays from its read:
+    /// each node with its plays from `n`; a chance step reached at the read through another
+    /// way already is one line, kept once (compared by their moves: two ways may name one play,
+    /// "attach an Energy" of Enriching Energy and its attach trigger), each kept getting its
+    /// own ceiling at the position before the draw (one position); and a case not judged yet
+    /// met in the pass beside them. Then the floor and ceiling are carried up.
+    fn attach(&mut self, n: usize, rel: usize, pass: Pass, hits: usize, from: usize) {
+        let read = self.read_of(n);
         let mut children = Vec::new();
-        if let Some(end) = made.det {
-            children.push(self.add(end.plays, 1.0, Kind::Holds));
+        for grown in pass.grown {
+            match grown {
+                Grown::Node(c, plays) => {
+                    self.nodes[c].plays = plays[rel..].to_vec();
+                    children.push(c);
+                }
+                Grown::Step(c, plays) => {
+                    let step = match &self.nodes[c].kind {
+                        Kind::Sum(s) => s.first().and_then(|&s| match &self.nodes[s].kind {
+                            Kind::Open(open) => Some((open.play.moves.clone(), Rc::clone(&open.at))),
+                            Kind::Unlisted(u) => Some((u.play.moves.clone(), Rc::clone(&u.at))),
+                            _ => None,
+                        }),
+                        _ => None,
+                    };
+                    let mut key: Vec<Vec<Move>> = plays.iter().map(|p| p.moves.clone()).collect();
+                    key.extend(step.as_ref().map(|(m, _)| m.clone()));
+                    let seen = self.seen.entry(read).or_default();
+                    if seen.contains(&key) {
+                        // Never valued: its groups leave the tree.
+                        if let Kind::Sum(s) =
+                            std::mem::replace(&mut self.nodes[c].kind, Kind::Sum(Vec::new()))
+                        {
+                            for s in s {
+                                self.nodes[s].kind = Kind::Sum(Vec::new());
+                            }
+                        }
+                        continue;
+                    }
+                    seen.push(key);
+                    self.nodes[c].plays = plays[rel..].to_vec();
+                    if let Some((_, at)) = step {
+                        self.step_ceiling(c, &at);
+                    }
+                    // A line needing a split: the ceiling at its read.
+                    if matches!(self.nodes[c].kind, Kind::Split(_)) {
+                        self.nodes[c].cap = self.nodes[n].cap;
+                    }
+                    children.push(c);
+                }
+            }
         }
-        let has_case = match &self.nodes[read].kind {
+        let has_case = match &self.nodes[n].kind {
             Kind::Best(c) => c.iter().any(|&c| matches!(self.nodes[c].kind, Kind::NotJudged)),
             _ => false,
         };
         if self.hits > hits && !has_case {
             children.push(self.add(Vec::new(), 1.0, Kind::NotJudged));
         }
-        // The same chance step reached through several pieces is one line: kept once.
-        // Compared by their moves: two ways may name one play ("attach an Energy" of Enriching
-        // Energy and its attach trigger).
-        for alt in made.alts {
-            let step = match &self.nodes[alt.node].kind {
-                Kind::Sum(c) => c.first().and_then(|&c| match &self.nodes[c].kind {
-                    Kind::Open(open) => Some((open.play.moves.clone(), Rc::clone(&open.at))),
-                    Kind::Unlisted(u) => Some((u.play.moves.clone(), Rc::clone(&u.at))),
-                    _ => None,
-                }),
-                _ => None,
-            };
-            let mut key: Vec<Vec<Move>> = alt.plays.iter().map(|p| p.moves.clone()).collect();
-            key.extend(step.as_ref().map(|(m, _)| m.clone()));
-            let seen = self.seen.entry(read).or_default();
-            if seen.contains(&key) {
-                // Never valued: its groups leave the tree.
-                if let Kind::Sum(c) = std::mem::replace(&mut self.nodes[alt.node].kind, Kind::Sum(Vec::new()))
-                {
-                    for c in c {
-                        self.nodes[c].kind = Kind::Sum(Vec::new());
-                    }
-                }
-                continue;
-            }
-            seen.push(key);
-            self.nodes[alt.node].plays = alt.plays;
-            if let Some((_, at)) = step {
-                self.step_ceiling(alt.node, &at);
-            }
-            // A line needing a split: the ceiling at its read.
-            if matches!(self.nodes[alt.node].kind, Kind::Split(_)) {
-                self.nodes[alt.node].cap = self.nodes[read].cap;
-            }
-            children.push(alt.node);
-        }
         for &c in &children {
-            self.nodes[c].parent = Some(read);
+            self.nodes[c].parent = Some(n);
         }
-        if let Kind::Best(c) = &mut self.nodes[read].kind {
+        if let Kind::Best(c) = &mut self.nodes[n].kind {
             c.extend(children);
         }
-        self.settle(from, Some(read));
+        self.settle(from, Some(n));
+        for t in pass.touched {
+            self.settle(self.nodes.len(), Some(t));
+        }
+    }
+
+    /// The read `n` is under (or is): the nearest `Best` that isn't a way followed.
+    fn read_of(&self, n: usize) -> usize {
+        let mut at = n;
+        loop {
+            if matches!(self.nodes[at].kind, Kind::Best(_)) && !self.nodes[at].following {
+                return at;
+            }
+            match self.nodes[at].parent {
+                Some(p) => at = p,
+                None => return at,
+            }
+        }
     }
 
     /// The ceiling of a chance step's unlisted groups (#187): the goal's ceiling at the chance
@@ -1199,7 +1350,7 @@ impl<'m, 'c> Lines<'m, 'c> {
             };
             let (reach, depth) = (self.nodes[p].reach, self.nodes[p].depth);
             let under_sum = matches!(self.nodes[p].kind, Kind::Sum(_));
-            let read = matches!(self.nodes[n].kind, Kind::Best(_));
+            let read = matches!(self.nodes[n].kind, Kind::Best(_)) && !self.nodes[n].following;
             let node = &mut self.nodes[n];
             node.reach = if under_sum { reach * node.weight } else { reach };
             node.depth = depth + usize::from(read);
@@ -1217,7 +1368,7 @@ impl<'m, 'c> Lines<'m, 'c> {
                     order: 0,
                 },
                 Kind::OpenWay(open) => {
-                    let way = &self.map.ways[self.map.ways_to[self.map.root][open.index]];
+                    let way = &self.map.ways[self.map.ways_to[open.piece][open.index]];
                     Tie {
                         group: false,
                         drawn: way.drawn,
@@ -1229,6 +1380,13 @@ impl<'m, 'c> Lines<'m, 'c> {
                         order: open.index,
                     }
                 }
+                // After the ways, before the groups.
+                Kind::Orders(_) => Tie {
+                    group: false,
+                    drawn: true,
+                    unmet: usize::MAX,
+                    order: usize::MAX,
+                },
                 _ => continue,
             };
             // Unlisted groups rank by the most one listing can bring: their likeliest group's
@@ -1264,7 +1422,9 @@ impl<'m, 'c> Lines<'m, 'c> {
         let node = &self.nodes[n];
         let (lo, hi, hv) = match &node.kind {
             Kind::Holds => (1.0, 1.0, 1.0),
-            Kind::Open(_) | Kind::OpenWay(_) | Kind::Unlisted(_) | Kind::Split(_) => (0.0, 1.0, 1.0),
+            Kind::Open(_) | Kind::OpenWay(_) | Kind::Orders(_) | Kind::Unlisted(_) | Kind::Split(_) => {
+                (0.0, 1.0, 1.0)
+            }
             Kind::NotJudged => (0.0, 1.0, 0.0),
             Kind::Sum(c) => c.iter().fold((0.0, 0.0, 0.0), |(lo, hi, hv), &c| {
                 let c = &self.nodes[c];
@@ -1336,9 +1496,12 @@ impl<'m, 'c> Lines<'m, 'c> {
         let node = &self.nodes[n];
         let (lo, hi) = match &node.kind {
             Kind::Holds => (1.0, 1.0),
-            Kind::Open(_) | Kind::OpenWay(_) | Kind::Unlisted(_) | Kind::NotJudged | Kind::Split(_) => {
-                (0.0, 1.0)
-            }
+            Kind::Open(_)
+            | Kind::OpenWay(_)
+            | Kind::Orders(_)
+            | Kind::Unlisted(_)
+            | Kind::NotJudged
+            | Kind::Split(_) => (0.0, 1.0),
             Kind::Sum(c) => c.iter().fold((0.0, 0.0), |(lo, hi), &c| {
                 let (l, h) = self.exact(c);
                 let w = self.nodes[c].weight;
@@ -1372,7 +1535,7 @@ impl<'m, 'c> Lines<'m, 'c> {
         while let Some(Ranked(_, _, n)) = self.ranking.pop() {
             if matches!(
                 self.nodes[n].kind,
-                Kind::Open(_) | Kind::OpenWay(_) | Kind::Unlisted(_) | Kind::Split(_)
+                Kind::Open(_) | Kind::OpenWay(_) | Kind::Orders(_) | Kind::Unlisted(_) | Kind::Split(_)
             ) && self.matters(n)
             {
                 return Some(n);
@@ -1527,9 +1690,12 @@ impl<'m, 'c> Lines<'m, 'c> {
         };
         match &self.nodes[n].kind {
             Kind::Holds => vec![(1.0, Vec::new())],
-            Kind::Open(_) | Kind::OpenWay(_) | Kind::Unlisted(_) | Kind::NotJudged | Kind::Split(_) => {
-                Vec::new()
-            }
+            Kind::Open(_)
+            | Kind::OpenWay(_)
+            | Kind::Orders(_)
+            | Kind::Unlisted(_)
+            | Kind::NotJudged
+            | Kind::Split(_) => Vec::new(),
             Kind::Sum(c) => c
                 .iter()
                 .flat_map(|&c| under(c, self.ends(c), self.nodes[c].weight))
@@ -1590,9 +1756,10 @@ impl<'m, 'c> Lines<'m, 'c> {
                 Kind::Unlisted(u) => (u.play.way.clone(), false),
                 Kind::Split(_) => ("its group split".to_string(), false),
                 Kind::OpenWay(open) => {
-                    let way = self.map.ways_to[self.map.root][open.index];
+                    let way = self.map.ways_to[open.piece][open.index];
                     (self.map.way_name(way, open.at.card_data()), true)
                 }
+                Kind::Orders(o) => (self.order_name(*o), true),
                 _ => continue,
             };
             if !self.matters(n) {
@@ -1633,178 +1800,117 @@ impl<'m, 'c> Lines<'m, 'c> {
         let cards = s.card_data();
         let mut out = Vec::new();
         for (n, node) in self.nodes.iter().enumerate() {
-            let Kind::OpenWay(open) = &node.kind else {
-                continue;
+            let what = match &node.kind {
+                Kind::OpenWay(open) => {
+                    let way = self.map.ways_to[open.piece][open.index];
+                    format!("w{way} {}", self.map.way_name(way, cards))
+                }
+                Kind::Orders(o) => self.order_name(*o),
+                _ => continue,
             };
-            let way = self.map.ways_to[self.map.root][open.index];
             let plays = self.names_to(n);
             let after = if plays.is_empty() {
                 "at the node".to_string()
             } else {
                 format!("after {}", plays.join(", "))
             };
-            out.push(format!("w{way} {} {after}", self.map.way_name(way, cards)));
+            out.push(format!("{what} {after}"));
         }
         out
     }
 
-    /// What makes `piece` from `s`: the line with no chance step and the fewest plays, and
-    /// every line ending in a chance step. A piece that holds is made with no play.
-    fn make(&mut self, piece: usize, s: &Session<'c>, above: &mut Vec<usize>) -> Made<'c> {
-        let start = Branch {
-            s: s.clone(),
-            plays: Vec::new(),
-        };
-        if self.map.pieces[piece].holds(s, self.player) {
-            return Made {
-                det: Some(start),
-                alts: Vec::new(),
-            };
-        }
-        if self.map.above(piece, above) {
-            return Made::default();
-        }
-        above.push(piece);
-        let made = self.ways_after(piece, &start, 0, above);
-        above.pop();
-        made
-    }
-
-    /// Each way to `piece` from the `from`th on, played from `start`: where it makes the piece
-    /// the line is made; where it leaves it short, the ways after it in the map's order follow
-    /// (each set of ways tried once, in that order).
-    fn ways_after(
+    /// The open ways to `piece` from its `from`th way, at `b`, the ways in `stack` waiting:
+    /// each a node not under any yet, carrying `cap`.
+    fn open_ways_to(
         &mut self,
         piece: usize,
-        start: &Branch<'c>,
         from: usize,
-        above: &mut Vec<usize>,
-    ) -> Made<'c> {
-        let mut out = Made::default();
-        let ways = self.map.ways_to[piece].clone();
-        for (i, &way) in ways.iter().enumerate().skip(from) {
-            let (end, alts) = self.through(way, start, above);
-            out.alts.extend(alts);
-            match end {
-                Some((b, true)) => out.offer(b),
-                Some((b, false)) => {
-                    let more = self.ways_after(piece, &b, i + 1, above);
-                    out.alts.extend(more.alts);
-                    if let Some(d) = more.det {
-                        out.offer(d);
-                    }
-                }
-                None => {}
-            }
-        }
-        out
+        b: &Branch<'c>,
+        stack: &Stack,
+        cap: f64,
+    ) -> Vec<usize> {
+        let at = Rc::new(b.s.clone());
+        let line = Rc::new(b.plays.clone());
+        (from..self.map.ways_to[piece].len())
+            .map(|index| {
+                let open = OpenWay {
+                    at: Rc::clone(&at),
+                    line: Rc::clone(&line),
+                    piece,
+                    index,
+                    stack: Rc::clone(stack),
+                };
+                let n = self.add(Vec::new(), 1.0, Kind::OpenWay(open));
+                self.nodes[n].cap = cap;
+                n
+            })
+            .collect()
     }
 
-    /// The way played from `start` (`through_needs`). A way to a piece judged by the engine
-    /// whose moved need doesn't hold yet is judged first by the card's print from any zone
-    /// (`Map::nearer`, ADR 0009, "The same card by every route"): dropped when no card brings
-    /// the piece nearer, else the print found is wanted while its needs are made, so a search
-    /// for them picks it first.
-    fn through(
-        &mut self,
-        way: usize,
-        start: &Branch<'c>,
-        above: &mut Vec<usize>,
-    ) -> (Option<(Branch<'c>, bool)>, Vec<Alt>) {
+    /// Way `way` (the `index`th to its piece) followed from `b`, the ways in `stack` waiting
+    /// on it. A way to a piece judged by the engine whose moved need doesn't hold yet is judged
+    /// first by the card's print from any zone (`Map::nearer`, ADR 0009, "The same card by
+    /// every route"): dropped when no card brings the piece nearer, else the print found is
+    /// wanted while its needs are made, so a search for them picks it first.
+    fn enter(&mut self, way: usize, index: usize, b: Branch<'c>, stack: Stack, pass: &mut Pass) {
         if progressing() {
-            self.beat(way, start, above, false);
+            self.beat(way, &b, &stack, false);
         }
         let w = &self.map.ways[way];
         let serves = w.serves;
+        let unjudged = w.unjudged.clone();
         let unmet = w
             .moved
-            .is_some_and(|m| !self.map.pieces[m].holds(&start.s, self.player));
-        if w.unjudged.is_some() || !unmet || !self.map.pieces[serves].judged_by_engine() {
-            return self.through_needs(way, start, above);
-        }
-        if progressing() {
-            self.beat(way, start, above, true);
-        }
-        match self.map.nearer(way, &start.s, self.player, true) {
-            Ok(Some((candidate, _))) => {
-                let print = candidate.print(&start.s).map(Print::from);
-                let pushed = print.is_some();
-                self.wanted.extend(print);
-                let out = self.through_needs(way, start, above);
-                if pushed {
-                    self.wanted.pop();
+            .is_some_and(|m| !self.map.pieces[m].holds(&b.s, self.player));
+        let mut print = None;
+        if unjudged.is_none() && unmet && self.map.pieces[serves].judged_by_engine() {
+            if progressing() {
+                self.beat(way, &b, &stack, true);
+            }
+            match self.map.nearer(way, &b.s, self.player, true) {
+                Ok(Some((candidate, _))) => print = candidate.print(&b.s).map(Print::from),
+                Ok(None) => {
+                    self.tried.push(Tried {
+                        way: Some(way),
+                        plays: Vec::new(),
+                        end: End::Dropped(format!(
+                            "on a copy with any print of the player's moved by the way, p{serves} is no nearer"
+                        )),
+                    });
+                    return;
                 }
-                out
-            }
-            Ok(None) => {
-                self.tried.push(Tried {
-                    way: Some(way),
-                    plays: Vec::new(),
-                    end: End::Dropped(format!(
-                        "on a copy with any print of the player's moved by the way, p{serves} is no nearer"
-                    )),
-                });
-                (None, Vec::new())
-            }
-            Err(case) => {
-                self.not_judged(&start.s, way, Vec::new(), serves, &case);
-                (None, Vec::new())
+                Err(case) => {
+                    self.not_judged(&b.s, way, Vec::new(), serves, &case);
+                    return;
+                }
             }
         }
+        if let Some(case) = unjudged {
+            self.not_judged(&b.s, way, Vec::new(), serves, &case);
+            return;
+        }
+        let frame = Frame {
+            way,
+            index,
+            need: usize::MAX,
+            order: Rc::new(self.map.ways[way].needs.clone()),
+            print,
+            base: b.plays.len(),
+            remakes: 0,
+            orders: None,
+        };
+        self.needs_or_play(frame, b, stack, pass, true);
     }
 
-    /// The way played from `start`, its needs made first (each by its line with no chance
-    /// step): the end, with whether the piece it serves holds there; and the lines that end in
-    /// a chance step on the way (a need's, or the play's own).
-    fn through_needs(
-        &mut self,
-        way: usize,
-        start: &Branch<'c>,
-        above: &mut Vec<usize>,
-    ) -> (Option<(Branch<'c>, bool)>, Vec<Alt>) {
-        let w = &self.map.ways[way];
-        let needs = w.needs.clone();
-        let serves = w.serves;
-        let base = start.plays.len();
-        let mut alts = Vec::new();
-        if let Some(case) = w.unjudged.clone() {
-            self.not_judged(&start.s, way, Vec::new(), serves, &case);
-            return (None, alts);
-        }
-        let mut b = start.clone();
-        for &need in &needs {
-            if self.map.pieces[need].not_grown().is_some() && !self.map.pieces[need].holds(&b.s, self.player)
-            {
-                self.not_judged(&b.s, way, b.plays[base..].to_vec(), need, &Unjudged::NotGrown);
-                return (None, alts);
-            }
-            let made = self.make(need, &b.s, above);
-            let none = made.alts.is_empty();
-            for alt in made.alts {
-                let mut plays = b.plays.clone();
-                plays.extend(alt.plays);
-                alts.push(Alt {
-                    node: alt.node,
-                    plays,
-                });
-            }
-            match made.det {
-                Some(end) => {
-                    b.plays.extend(end.plays);
-                    b.s = end.s;
-                }
-                None => {
-                    if none {
-                        self.tried.push(Tried {
-                            way: Some(way),
-                            plays: b.plays[base..].to_vec(),
-                            end: End::Dropped(format!("no line makes p{need}")),
-                        });
-                    }
-                    return (None, alts);
-                }
-            }
-        }
+    /// The way of `frame` at `b` (`fresh`: just followed, else a need of it just made): its
+    /// first need not holding, in its order, is made next, its ways open ways under the way;
+    /// with every need holding, its play. A need that held once and a later need's line undid
+    /// is made again; the way's next order is then listed when the ranking reaches it
+    /// (`more_orders`), so no end is dropped for the order its needs were made in.
+    fn needs_or_play(&mut self, mut frame: Frame, b: Branch<'c>, stack: Stack, pass: &mut Pass, fresh: bool) {
+        let way = frame.way;
+        let serves = self.map.ways[way].serves;
+        let base = frame.base;
         let drop = |lines: &mut Self, plays: &[MapPlay], why: String| {
             lines.tried.push(Tried {
                 way: Some(way),
@@ -1812,13 +1918,88 @@ impl<'m, 'c> Lines<'m, 'c> {
                 end: End::Dropped(why),
             });
         };
-        // A later need's line may have undone an earlier one: that end is dropped.
-        if let Some(&lost) = needs
-            .iter()
-            .find(|&&n| !self.map.pieces[n].holds(&b.s, self.player))
-        {
-            drop(self, &b.plays, format!("p{lost} no longer holds"));
-            return (None, alts);
+        let holds = |lines: &Self, need: usize| lines.map.pieces[need].holds(&b.s, lines.player);
+        if let Some(k) = frame.order.iter().position(|&need| !holds(self, need)) {
+            let need = frame.order[k];
+            if self.map.pieces[need].not_grown().is_some() {
+                self.not_judged(&b.s, way, b.plays[base..].to_vec(), need, &Unjudged::NotGrown);
+                return;
+            }
+            let undone = !fresh
+                && frame
+                    .order
+                    .iter()
+                    .position(|&n| n == frame.need)
+                    .is_some_and(|made| k < made);
+            if undone {
+                // Every play spends a card or a limit, so this ends; the cap only keeps a long
+                // undoing chain from growing past what any line could use.
+                if frame.remakes >= frame.order.len() {
+                    drop(
+                        self,
+                        &b.plays,
+                        format!("p{need} no longer holds, made again too often"),
+                    );
+                    return;
+                }
+                frame.remakes += 1;
+                self.tried.push(Tried {
+                    way: Some(way),
+                    plays: b.plays[base..].to_vec(),
+                    end: End::Undone(need),
+                });
+                if let Some(o) = frame.orders {
+                    self.more_orders(o, pass);
+                }
+            }
+            let mut above = vec![self.map.root];
+            above.extend(stack.iter().map(|f| f.need));
+            if self.map.ways_to[need].is_empty() || self.map.above(need, &above) {
+                drop(self, &b.plays, format!("no line makes p{need}"));
+                return;
+            }
+            let unmet: Vec<usize> = (0..frame.order.len())
+                .filter(|&i| !holds(self, frame.order[i]))
+                .collect();
+            let with_orders = fresh && frame.orders.is_none() && unmet.len() >= 2;
+            let template = frame.clone();
+            frame.need = need;
+            if with_orders {
+                let o = self.orders.len();
+                frame.orders = Some(o);
+                let mut waiting = (*stack).clone();
+                waiting.push(frame);
+                let ways = self.open_ways_to(need, 0, &b, &Rc::new(waiting), pass.cap);
+                let node = self.add(Vec::new(), 1.0, Kind::Best(ways.clone()));
+                self.nodes[node].following = true;
+                self.nodes[node].cap = pass.cap;
+                for &w in &ways {
+                    self.nodes[w].parent = Some(node);
+                }
+                let perm: Vec<usize> = (0..unmet.len()).collect();
+                self.orders.push(Orders {
+                    node,
+                    at: Rc::new(b.s.clone()),
+                    line: Rc::new(b.plays.clone()),
+                    stack,
+                    frame: Frame {
+                        orders: Some(o),
+                        ..template
+                    },
+                    unmet,
+                    perm,
+                    more: true,
+                    pending: false,
+                });
+                pass.grown.push(Grown::Node(node, b.plays));
+            } else {
+                let mut waiting = (*stack).clone();
+                waiting.push(frame);
+                for w in self.open_ways_to(need, 0, &b, &Rc::new(waiting), pass.cap) {
+                    pass.grown.push(Grown::Node(w, b.plays.clone()));
+                }
+            }
+            return;
         }
         let chosen = if self.map.pieces[serves].judged_by_engine() {
             match self.map.nearer(way, &b.s, self.player, false) {
@@ -1826,30 +2007,44 @@ impl<'m, 'c> Lines<'m, 'c> {
                 Ok(None) => {
                     let why = format!("on a copy with the way's moves made, p{serves} is no nearer");
                     drop(self, &b.plays, why);
-                    return (None, alts);
+                    return;
                 }
                 Err(case) => {
                     self.not_judged(&b.s, way, b.plays[base..].to_vec(), serves, &case);
-                    return (None, alts);
+                    return;
                 }
             }
         } else {
             None
         };
+        self.wanted = stack
+            .iter()
+            .chain(std::iter::once(&frame))
+            .filter_map(|f| f.print.clone())
+            .collect();
         let played = self.play(way, chosen, &b.s);
+        self.wanted.clear();
         self.record_unsettled(&b.s);
         match played {
             Ok(Driven::Commands(at, play)) => {
                 let at = *at;
                 let mut plays = b.plays.clone();
                 plays.push(play);
-                let holds = self.map.pieces[serves].holds(&at, self.player);
+                let made = self.map.pieces[serves].holds(&at, self.player);
                 self.tried.push(Tried {
                     way: Some(way),
                     plays: plays[base..].to_vec(),
-                    end: if holds { End::Makes } else { End::Short },
+                    end: if made { End::Makes } else { End::Short },
                 });
-                (Some((Branch { s: at, plays }, holds)), alts)
+                let end = Branch { s: at, plays };
+                if made {
+                    self.resolve(end, stack, pass);
+                } else {
+                    // Short: the piece's ways after this one, from here.
+                    for w in self.open_ways_to(serves, frame.index + 1, &end, &stack, pass.cap) {
+                        pass.grown.push(Grown::Node(w, end.plays.clone()));
+                    }
+                }
             }
             Ok(Driven::Chance(step)) => {
                 let mut plays = b.plays[base..].to_vec();
@@ -1860,13 +2055,11 @@ impl<'m, 'c> Lines<'m, 'c> {
                     end: End::Chance,
                 });
                 let node = self.chance_node(step);
-                alts.push(Alt { node, plays: b.plays });
-                (None, alts)
+                pass.grown.push(Grown::Step(node, b.plays));
             }
             Ok(Driven::Needs(group, class, play)) => {
                 let node = self.split_need(group, class, &play, Some(way));
-                alts.push(Alt { node, plays: b.plays });
-                (None, alts)
+                pass.grown.push(Grown::Step(node, b.plays));
             }
             Err((play, failure)) => {
                 let mut plays = b.plays.clone();
@@ -1874,9 +2067,39 @@ impl<'m, 'c> Lines<'m, 'c> {
                 if !self.refused(&b.s, Some(way), plays[base..].to_vec(), &failure) {
                     drop(self, &plays, failure.describe());
                 }
-                (None, alts)
             }
         }
+    }
+
+    /// The piece the innermost waiting way was making holds at `b`: that way goes on (its next
+    /// need, or its play); with none waiting, the goal holds there, an end.
+    fn resolve(&mut self, b: Branch<'c>, stack: Stack, pass: &mut Pass) {
+        let mut waiting = (*stack).clone();
+        match waiting.pop() {
+            None => {
+                let holds = self.add(Vec::new(), 1.0, Kind::Holds);
+                pass.grown.push(Grown::Node(holds, b.plays));
+            }
+            Some(frame) => self.needs_or_play(frame, b, Rc::new(waiting), pass, false),
+        }
+    }
+
+    /// An end in the orders of way's needs listed so far met a need undone: the next order, if
+    /// one is left and none is waiting, becomes an item in the ranking under the orders' node.
+    fn more_orders(&mut self, o: usize, pass: &mut Pass) {
+        let os = &self.orders[o];
+        if os.pending || !os.more {
+            return;
+        }
+        let node = os.node;
+        self.orders[o].pending = true;
+        let item = self.add(Vec::new(), 1.0, Kind::Orders(o));
+        self.nodes[item].cap = self.nodes[node].cap;
+        self.nodes[item].parent = Some(node);
+        if let Kind::Best(c) = &mut self.nodes[node].kind {
+            c.push(item);
+        }
+        pass.touched.push(node);
     }
 
     /// A line under coarse group `group` that needs `class` kept apart: an open item
@@ -2659,4 +2882,19 @@ pub(crate) fn settled(s: &Session, choice: &Choice, asked: &[Pick]) -> bool {
         // One count: one answer unless it takes some but not all of two classes or more.
         Ordering::Equal => !(lo > 0 && lo < left && rest.len() >= 2),
     }
+}
+
+/// Turns `perm` into the next permutation in lexicographic order; `false` (and `perm` left as
+/// it was) when it is the last.
+fn next_permutation(perm: &mut [usize]) -> bool {
+    let Some(i) = (1..perm.len()).rev().find(|&i| perm[i - 1] < perm[i]) else {
+        return false;
+    };
+    let j = (i..perm.len())
+        .rev()
+        .find(|&j| perm[j] > perm[i - 1])
+        .expect("one is larger");
+    perm.swap(i - 1, j);
+    perm[i..].reverse();
+    true
 }

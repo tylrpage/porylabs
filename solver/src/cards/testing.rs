@@ -200,6 +200,12 @@ pub const ITEM_RECOVERY_ITEM: &str = "TEST-51";
 /// once-a-turn Ability that isn't a draw, for the map of ways (ticket M6c 21).
 pub const ITEM_RECOVERY_POKEMON: &str = "TEST-52";
 
+/// A test-only Item: "Discard your hand. Then, search your deck for a Basic Pokémon, reveal it,
+/// and put it into your hand. Then, shuffle your deck." (`test_only/hand_reset_search_item.rs`):
+/// a play that takes every card of the hand with no choice, for a way's needs made in another
+/// order (ticket M6c 40).
+pub const HAND_RESET_SEARCH_ITEM: &str = "TEST-53";
+
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
 /// card, once one gets a card file.
@@ -340,7 +346,9 @@ const TEST_ONLY_CARDS: &str = r#"[
      "rules": ["Put an Item card from your discard pile into your hand."]},
     {"kind": "pokemon", "name": "Item Recovery Pokémon", "stage": "Basic", "hp": 70, "types": ["Colorless"], "tags": [],
      "abilities": [{"name": "Recover", "text": "Once during your turn, you may put an Item card from your discard pile into your hand."}],
-     "attacks": [], "retreat": 1, "rules": [], "id": "TEST-52"}
+     "attacks": [], "retreat": 1, "rules": [], "id": "TEST-52"},
+    {"kind": "trainer", "name": "Hand Reset Search Item", "trainer": "Item", "id": "TEST-53",
+     "rules": ["Discard your hand. Then, search your deck for a Basic Pokémon, reveal it, and put it into your hand. Then, shuffle your deck."]}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {
