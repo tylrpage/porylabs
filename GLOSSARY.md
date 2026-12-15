@@ -98,9 +98,15 @@ _Avoid_: hint
 **Settle**:
 To pick one of a guess's options. An import isn't finished until every guess is settled.
 
-**Session**:
-What the replay page has open: an import in progress or a finished record. Saved in the
-browser and reopened automatically; "Start over" begins a new one.
+**Active Study**:
+The Study the replay page has open: an import in progress or a finished record, with its
+goals and notes. Saved in the browser and reopened automatically.
+_Avoid_: session (that's the engine's, or a queue run's)
+
+**Saved Study**:
+A Study kept in this browser, with a name and when it was last opened. Listed as "Your
+Studies"; opening one makes it the Active Study.
+_Avoid_: save, file, library
 
 ## Engine
 
@@ -212,7 +218,7 @@ _Avoid_: state-based actions, cleanup
 The engine's working state at one node of a record: the fold's state, the steps still to
 run, and what it waits for (a choice, a chance, or a player's command). Never part of the
 record.
-_Avoid_: session (alone: that's the replay page's)
+_Avoid_: session (alone)
 
 **Pending**:
 Where cards in the middle of an effect sit in the engine session (looked at, revealed,

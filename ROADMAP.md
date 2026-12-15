@@ -104,7 +104,48 @@ as one number, a thinning option on the analysis, harmless-play limits that err 
 estimated time left and a Too big that says why, and profiling; a second round on what is
 kept apart before the first deck search follows those.
 
-## M6c — The map of ways ☐
+## M6.1 — Style ☐
+Settled in the UX grill (owner, 2026-12-15). The site looks generic: it gets its own look.
+Rules go in `docs/ux-guidelines.md`, "Look", as they're decided.
+- ☐ A style tile at `/dev/style` (outside the nav, like `/dev/map`), light and dark side by
+  side: palette, type, buttons, dropdowns, a panel, a goal card, a slice of the board. Tried
+  and picked by eye with the owner before any page changes; it stays as the tokens' reference
+- ☐ Colour: pink and cyan hues; cyan is you, pink the opponent (blue good, red bad). Accents
+  are muted versions of them; the hierarchy (accent, tertiary, neutrals, status) is tried on
+  the tile. Colour and shape only, never anything that looks like Porygon
+- ☐ Hard or slanted corners on our own chrome: one cut pair of corners, or slants on a few
+  elements, both tried on the tile. Real card images keep their own corners; highlight styles
+  are tried there too
+- ☐ One self-hosted display font (OFL) for headings, the wordmark and tabs; the system font
+  for body text
+- ☐ Tokens in `:root`, then the header, footer, Replay and About moved onto them. The
+  Analysis tab gets the look only, no layout change (M6c changes its results). Deck and Odds
+  get the tokens through shared CSS, no page work (M6.4 removes them)
+
+## M6.2 — Import & replay ☐
+- ☐ The import says why it asks: before the first question, what the log leaves out, how
+  many questions, that the count may go down as answers settle others, and that Skip picks
+  valid answers
+- ☐ No question whose answer changes nothing (#82, #218, #219)
+- ☐ Repeated triggers in the log ("Battle Cage was activated" five times after one Phantom
+  Dive, and after Munkidori's Adrena-Brain): find whether one cause covers them, then fix it
+  generally
+
+## M6.3 — Notes & Studies ☐
+- ☐ Notes easy to find: added in one tap from the board, shown while you're on their node,
+  not only inside the log. Details grilled when the milestone starts
+- ☐ Your Studies: Saved Studies kept in this browser, listed in `/replay` with a **New**
+  button (Import from PTCG Live, New game from a decklist, Paste a code); Start over no
+  longer throws work away
+
+## M6.4 — Studies home ☐
+- ☐ Your Studies becomes the site's home page; the Deck and Odds pages go away, and what
+  they keep moves into a Study (perhaps a page within it, since a Study has your deck).
+  Decided when the milestone starts, with an ADR and CLAUDE.md's mission and odds-page lines
+  rewritten then. Old `/deck` and `/odds` links are removed, not redirected (no outside users
+  yet)
+
+## M6c — The map of ways ☐ (paused until M6.4)
 Spec: `docs/solver.md`, "The map of ways"; [ADR 0009](docs/adr/0009-solver-pillars.md) (the
 solver's pillars), [ADR 0010](docs/adr/0010-the-map-of-ways.md),
 [ADR 0011](docs/adr/0011-the-odds-are-a-range.md) (owner grill, 2026-12-11),
@@ -214,6 +255,8 @@ lists are only a test set.
 - ☐ A "before / after rotation" toggle on the site (the data already supports it; from M1)
 - ☐ Share links that carry custom groups and questions (the decklist link already works;
   from M2)
+- ☐ A line on each import question saying why it's asked: what the log left out and what
+  the answer changes, one sentence per kind of guess (from M6.2)
 
 ---
 

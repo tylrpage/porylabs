@@ -266,6 +266,21 @@ Studies and notes".
 - **The replay view never sends you to another page's tool.** The odds page links into
   `/replay` ("Odds from here"), not the other way.
 
+## Look
+
+The site's own look (M6.1, owner grill 2026-12-15). Values are picked by eye on the style tile
+at `/dev/style`, which stays the reference; rules land here as they're picked.
+
+- **Pink and cyan, by seat: cyan is you, pink the opponent** (blue good, red bad). Accents are
+  muted versions of the same hues, so the site reads as one palette; tried on the style tile.
+- **Colour and shape only, never Porygon itself.** No silhouette, face, sprite or polygon
+  mascot: the name already leans on a trademark, so the look stays clearly our own.
+- **Hard or slanted corners on our own chrome; real card images keep theirs.** Buttons,
+  panels, tabs, dialogs, goal cards, the caption pill and our own card backs take the shape;
+  a picture of a card is never clipped. The exact shape is picked on the style tile.
+- **One display font for headings, the wordmark and tabs; the system font for body text.**
+  Self-hosted under the OFL, never loaded from a font service.
+
 ## General
 
 - **Buttons are the same height as dropdowns and text boxes** (same vertical padding and
