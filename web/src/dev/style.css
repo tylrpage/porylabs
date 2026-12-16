@@ -373,26 +373,78 @@
   border-radius: calc(var(--cw) * 0.045);
 }
 
+/* Our own card back: the real cards' shape (no cut corners), so a face-down card reads as a
+   card. A frame in the surface colour, then the pattern. Seat backs take the colour of the
+   area they're in: --seat is set per area. */
+.you {
+  --seat: var(--you);
+  --seat-line: var(--you-line);
+}
+.opp {
+  --seat: var(--opp);
+  --seat-line: var(--opp-line);
+}
+
 .cardback {
-  --c: 0.6rem;
-  --edge: color-mix(in oklch, var(--text) 45%, var(--surface));
-  --fill: repeating-linear-gradient(
-    135deg,
-    color-mix(in oklch, var(--text) 38%, var(--surface)) 0 0.35rem,
-    color-mix(in oklch, var(--text) 44%, var(--surface)) 0.35rem 0.7rem
-  );
   display: block;
   width: var(--cw);
   aspect-ratio: 63 / 88;
+  border-radius: calc(var(--cw) * 0.045);
+  border: calc(var(--cw) * 0.05) solid var(--surface);
+  box-shadow: 0 0 0 1px var(--border);
 }
 
-.tile[data-theme='dark'] .cardback {
-  --edge: color-mix(in oklch, var(--text) 30%, var(--surface));
-  --fill: repeating-linear-gradient(
+[data-back='split'] .cardback {
+  background: linear-gradient(135deg, var(--you) 0 50%, var(--opp) 50% 100%);
+  box-shadow:
+    0 0 0 1px var(--border),
+    inset 0 0 0 1px color-mix(in oklch, var(--text) 15%, transparent);
+}
+
+[data-back='seat-plain'] .cardback {
+  background: var(--seat);
+}
+
+[data-back='seat-stripes'] .cardback {
+  background: repeating-linear-gradient(
     135deg,
-    color-mix(in oklch, var(--text) 22%, var(--surface)) 0 0.35rem,
-    color-mix(in oklch, var(--text) 28%, var(--surface)) 0.35rem 0.7rem
+    var(--seat) 0 0.3rem,
+    color-mix(in oklch, var(--seat) 65%, var(--surface)) 0.3rem 0.6rem
   );
+}
+
+[data-back='seat-frame'] .cardback {
+  border-color: var(--seat-line);
+  background: color-mix(in oklch, var(--seat) 35%, var(--surface));
+  box-shadow:
+    0 0 0 1px var(--border),
+    inset 0 0 0 calc(var(--cw) * 0.06) var(--surface),
+    inset 0 0 0 calc(var(--cw) * 0.06 + 1px) var(--seat-line);
+}
+
+.back-samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.back-samples li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.back-pair {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.back-pair .cardback {
+  --cw: 3.6rem;
 }
 
 .caption {

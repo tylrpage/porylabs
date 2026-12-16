@@ -84,6 +84,7 @@ function Tile({ theme, pick }: { theme: Theme; pick: Choices }) {
       data-theme={theme}
       data-corners={pick.corners}
       data-highlight={pick.highlight}
+      data-back={pick.back}
       style={vars}
     >
       <header className="tile-header">
@@ -172,12 +173,15 @@ function Tile({ theme, pick }: { theme: Theme; pick: Choices }) {
         </article>
       </div>
 
+      <h2>Card backs</h2>
+      <BackSamples />
+
       <h2>Board</h2>
       <div className="tile-board">
         <div className="area opp">
           <span className="seat seat-opp">Opponent</span>
           <div className="row">
-            <span className="cardback sh" aria-label="Face-down card" />
+            <span className="cardback" aria-label="Face-down card" />
             <img className="rc" src={images.budew} alt="Budew" />
           </div>
         </div>
@@ -194,7 +198,7 @@ function Tile({ theme, pick }: { theme: Theme; pick: Choices }) {
             <span className="hit" aria-label="Highlighted">
               <img className="rc" src={images.dreepy} alt="Dreepy" />
             </span>
-            <span className="cardback sh" aria-label="Face-down card" />
+            <span className="cardback" aria-label="Face-down card" />
           </div>
         </div>
       </div>
@@ -230,6 +234,34 @@ function Swatches() {
         <li key={name}>
           <span className="chip" style={{ background: `var(${name})` }} />
           <span className="small">{label}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+const backs: [string, string][] = [
+  ['split', 'Split'],
+  ['seat-plain', 'Seat, plain'],
+  ['seat-stripes', 'Seat, stripes'],
+  ['seat-frame', 'Seat, framed'],
+]
+
+/** Every card back side by side, yours and the opponent's, whatever the picker says. */
+function BackSamples() {
+  return (
+    <ul className="back-samples">
+      {backs.map(([back, label]) => (
+        <li key={back} data-back={back}>
+          <span className="back-pair">
+            <span className="you">
+              <span className="cardback" aria-label={`${label}, yours`} />
+            </span>
+            <span className="opp">
+              <span className="cardback" aria-label={`${label}, the opponent's`} />
+            </span>
+          </span>
+          <span className="small muted">{label}</span>
         </li>
       ))}
     </ul>

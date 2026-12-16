@@ -12,6 +12,7 @@ export const choices = {
   corners: ['round', 'cut', 'slant'],
   font: ['chakra', 'oxanium', 'saira', 'grotesk', 'system'],
   highlight: ['outline', 'glow', 'brackets'],
+  back: ['split', 'seat-plain', 'seat-stripes', 'seat-frame'],
 } as const
 
 export type Choices = { [K in keyof typeof choices]: (typeof choices)[K][number] }
@@ -23,6 +24,7 @@ export const defaults: Choices = {
   corners: 'cut',
   font: 'chakra',
   highlight: 'outline',
+  back: 'split',
 }
 
 export const labels: { [K in keyof Choices]: string } = {
@@ -32,6 +34,7 @@ export const labels: { [K in keyof Choices]: string } = {
   corners: 'Corners',
   font: 'Display font',
   highlight: 'Card highlight',
+  back: 'Card back',
 }
 
 export const optionLabels: Record<string, string> = {
@@ -53,6 +56,10 @@ export const optionLabels: Record<string, string> = {
   outline: 'Outline',
   glow: 'Glow',
   brackets: 'Corner brackets',
+  split: 'Split cyan and pink',
+  'seat-plain': 'By seat, plain',
+  'seat-stripes': 'By seat, stripes',
+  'seat-frame': 'By seat, framed',
 }
 
 export const fontFamilies: Record<Choices['font'], string> = {
