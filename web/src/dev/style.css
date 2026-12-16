@@ -1,0 +1,510 @@
+/* The style tile (/dev/style). Everything inside a .tile reads only the tile's own tokens, set
+   inline per theme, so light and dark sit side by side whatever the system theme is. */
+
+.style-page {
+  /* Wider than the shell, so both tiles fit beside each other. */
+  position: relative;
+  left: 50%;
+  width: min(100vw - 2rem, 92rem);
+  transform: translateX(-50%);
+}
+
+.style-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.style-picks label {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.85rem;
+}
+
+.style-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
+  gap: 1rem;
+}
+
+.tile {
+  --c: 0.55rem;
+  --cw: 4.6rem;
+  --edge: var(--border);
+  --fill: var(--surface);
+
+  padding: 1rem 1.25rem 1.5rem;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.tile[data-theme='light'] {
+  color-scheme: light;
+}
+.tile[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+.tile a {
+  color: var(--accent-text);
+}
+
+.tile .muted {
+  color: var(--muted);
+}
+
+.tile h2,
+.tile-brand,
+.tab,
+.display-1,
+.display-2,
+.display-3,
+.panel-title,
+.goal-odds,
+.seat {
+  font-family: var(--display);
+}
+
+.tile h2 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Header and tabs */
+
+.tile-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.tile-brand {
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.tile-tabs {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.tab {
+  --c: 0.4rem;
+  --edge: transparent;
+  --fill: transparent;
+  padding: 0.15rem 0.7rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.tab.active {
+  --edge: var(--accent-line);
+  --fill: color-mix(in oklch, var(--accent) 40%, var(--bg));
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+/* Palette */
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.4rem 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.swatches li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.chip {
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 1px solid color-mix(in oklch, var(--text) 25%, transparent);
+}
+
+/* Type */
+
+.tile-type p {
+  margin: 0.2rem 0;
+}
+
+.display-1 {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.display-2 {
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+.display-3 {
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+
+.tile .small {
+  font-size: 0.85rem;
+}
+
+/* Controls */
+
+.tile-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tile button {
+  font: inherit;
+  line-height: normal;
+  padding: 0.2rem 0.8rem;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.tile button:hover {
+  --edge: var(--accent-line);
+}
+
+.tile button.primary {
+  --edge: var(--accent-line);
+  --fill: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.tile button.primary:hover {
+  --edge: var(--accent-line);
+  --fill: var(--accent-line);
+}
+
+.tile button:disabled {
+  cursor: default;
+  opacity: 0.55;
+  --edge: var(--border);
+}
+
+/* A field's frame is the wrapper, so the cut and slant shapes can draw its border. */
+.sh-field {
+  display: inline-flex;
+}
+
+.sh-field select,
+.sh-field input {
+  font: inherit;
+  line-height: normal;
+  padding: 0.2rem 0.5rem;
+  border: 0;
+  background-color: transparent;
+  color: var(--text);
+  outline: none;
+}
+
+.sh-field select {
+  appearance: none;
+  padding-right: 1.7rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    right 0.85rem center,
+    right 0.55rem center;
+  background-size: 0.3rem 0.3rem;
+  background-repeat: no-repeat;
+}
+
+.sh-field select option {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.sh-field:has(:focus-visible),
+.tile button:focus-visible {
+  --edge: var(--accent-text);
+  outline: none;
+}
+
+/* Panel and goal card */
+
+.tile-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.panel,
+.goal {
+  padding: 0.6rem 0.8rem;
+}
+
+.panel p,
+.goal p {
+  margin: 0.15rem 0;
+}
+
+.panel-title {
+  font-weight: 700;
+}
+
+.good {
+  color: var(--good);
+}
+.bad {
+  color: var(--bad);
+}
+.warn {
+  color: var(--warn);
+}
+
+.goal-words {
+  font-weight: 600;
+}
+
+.goal .goal-label {
+  margin-top: 0.4rem;
+}
+
+.goal-odds {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.goal-picked {
+  font-weight: 600;
+}
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-top: 0.5rem;
+  padding: 0.35rem 0.5rem;
+}
+
+.picker .sh-field,
+.picker select {
+  width: 100%;
+}
+
+.picker.play {
+  border: 1px solid var(--accent-line);
+}
+
+.picker.draw {
+  border: 1px dashed var(--muted);
+}
+
+.picker-label {
+  color: var(--muted);
+}
+
+/* Board */
+
+.tile-board {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.5rem;
+  background: var(--mat);
+}
+
+.area {
+  position: relative;
+  padding: 1.4rem 0.5rem 0.5rem;
+  background: var(--bg);
+}
+
+.area.you {
+  border-left: 3px solid var(--you-line);
+}
+.area.opp {
+  border-left: 3px solid var(--opp-line);
+}
+
+.seat {
+  position: absolute;
+  top: 0.15rem;
+  left: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.seat-you,
+.seat-you-text {
+  color: var(--you-text);
+  font-weight: 700;
+}
+.seat-opp {
+  color: var(--opp-text);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0.3rem;
+}
+
+.rc {
+  display: block;
+  width: var(--cw);
+  aspect-ratio: 63 / 88;
+  border-radius: calc(var(--cw) * 0.045);
+}
+
+.cardback {
+  --c: 0.6rem;
+  --edge: color-mix(in oklch, var(--text) 45%, var(--surface));
+  --fill: repeating-linear-gradient(
+    135deg,
+    color-mix(in oklch, var(--text) 38%, var(--surface)) 0 0.35rem,
+    color-mix(in oklch, var(--text) 44%, var(--surface)) 0.35rem 0.7rem
+  );
+  display: block;
+  width: var(--cw);
+  aspect-ratio: 63 / 88;
+}
+
+.tile[data-theme='dark'] .cardback {
+  --edge: color-mix(in oklch, var(--text) 30%, var(--surface));
+  --fill: repeating-linear-gradient(
+    135deg,
+    color-mix(in oklch, var(--text) 22%, var(--surface)) 0 0.35rem,
+    color-mix(in oklch, var(--text) 28%, var(--surface)) 0.35rem 0.7rem
+  );
+}
+
+.caption {
+  --c: 0.4rem;
+  align-self: center;
+  padding: 0.15rem 0.9rem;
+  font-size: 0.9rem;
+}
+
+/* Card highlights. Real card images keep their own rounded corners. */
+
+.hit {
+  position: relative;
+  display: block;
+}
+
+[data-highlight='outline'] .hit .rc {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+}
+
+[data-highlight='glow'] .hit .rc {
+  box-shadow:
+    0 0 0 2px var(--accent-line),
+    0 0 0.7rem 0.15rem var(--accent);
+}
+
+/* Two corner brackets, at the corners our own chrome cuts. */
+[data-highlight='brackets'] .hit::before,
+[data-highlight='brackets'] .hit::after {
+  content: '';
+  position: absolute;
+  width: 35%;
+  height: 25%;
+  border: 0 solid var(--accent-line);
+  pointer-events: none;
+}
+[data-highlight='brackets'] .hit::before {
+  top: -4px;
+  left: -4px;
+  border-width: 3px 0 0 3px;
+}
+[data-highlight='brackets'] .hit::after {
+  right: -4px;
+  bottom: -4px;
+  border-width: 0 3px 3px 0;
+}
+
+/* Shapes. Every shaped element (.sh) sets --edge and --fill; the shape draws them. */
+
+[data-corners='round'] .sh {
+  border: 1px solid var(--edge);
+  border-radius: 0.4rem;
+  background: var(--fill);
+}
+
+/* Cut and slant draw the border as the element's own background under a clip, and the fill
+   as a pseudo-element 1px inside with the same clip, so the diagonal edges get a border too
+   (a plain border would be clipped away there). */
+:is([data-corners='cut'], [data-corners='slant']) .sh {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid transparent;
+  background: var(--edge);
+  background-clip: border-box;
+}
+
+:is([data-corners='cut'], [data-corners='slant']) .sh::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--fill);
+}
+
+/* Cut: the top-left and bottom-right corners. */
+[data-corners='cut'] .sh {
+  clip-path: polygon(
+    var(--c) 0,
+    100% 0,
+    100% calc(100% - var(--c)),
+    calc(100% - var(--c)) 100%,
+    0 100%,
+    0 var(--c)
+  );
+}
+
+[data-corners='cut'] .sh::before {
+  /* 1px across the diagonal: the inner box starts 1px in on both axes. */
+  --ci: calc(var(--c) - 0.59px);
+  clip-path: polygon(
+    var(--ci) 0,
+    100% 0,
+    100% calc(100% - var(--ci)),
+    calc(100% - var(--ci)) 100%,
+    0 100%,
+    0 var(--ci)
+  );
+}
+
+/* Slant: buttons, fields, tabs and the caption lean; panels and cards stay square. */
+[data-corners='slant'] :is(button, .sh-field, .tab, .caption).sh {
+  --s: 0.45rem;
+  padding-inline: calc(0.8rem + var(--s) / 2);
+  clip-path: polygon(var(--s) 0, 100% 0, calc(100% - var(--s)) 100%, 0 100%);
+}
+
+[data-corners='slant'] :is(button, .sh-field, .tab, .caption).sh::before {
+  --si: var(--s);
+  clip-path: polygon(var(--si) 0, 100% 0, calc(100% - var(--si)) 100%, 0 100%);
+}
+
+[data-corners='slant'] .sh-field.sh {
+  padding-inline: calc(var(--s) / 2);
+}

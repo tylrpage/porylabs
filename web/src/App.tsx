@@ -13,6 +13,7 @@ const Replay = lazy(() => import('./pages/Replay.tsx'))
 // Debugging pages, linked from nowhere, in production too. Split off, so no other page
 // downloads them.
 const MapPage = lazy(() => import('./dev/MapPage.tsx'))
+const StylePage = lazy(() => import('./dev/StylePage.tsx'))
 
 export default function App() {
   return (
@@ -35,6 +36,14 @@ export default function App() {
           element={
             <Suspense fallback={<p className="muted">Loading…</p>}>
               <MapPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="dev/style"
+          element={
+            <Suspense fallback={<p className="muted">Loading…</p>}>
+              <StylePage />
             </Suspense>
           }
         />
