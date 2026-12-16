@@ -394,18 +394,41 @@
   box-shadow: 0 0 0 1px var(--border);
 }
 
-[data-back='split'] .cardback {
+/* The monogram fills the whole card, no frame: the grey field is the back. */
+.cardback.back-monogram {
+  border: 0;
+  overflow: hidden;
+  background: var(--back);
+}
+
+.back-monogram .monogram {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mono-pink {
+  fill: var(--opp);
+}
+.mono-cyan {
+  fill: var(--you);
+}
+.mono-light {
+  fill: var(--back-light);
+}
+
+.cardback.back-split {
   background: linear-gradient(135deg, var(--you) 0 50%, var(--opp) 50% 100%);
   box-shadow:
     0 0 0 1px var(--border),
     inset 0 0 0 1px color-mix(in oklch, var(--text) 15%, transparent);
 }
 
-[data-back='seat-plain'] .cardback {
+.cardback.back-seat-plain {
   background: var(--seat);
 }
 
-[data-back='seat-stripes'] .cardback {
+.cardback.back-seat-stripes {
   background: repeating-linear-gradient(
     135deg,
     var(--seat) 0 0.3rem,
@@ -413,7 +436,7 @@
   );
 }
 
-[data-back='seat-frame'] .cardback {
+.cardback.back-seat-frame {
   border-color: var(--seat-line);
   background: color-mix(in oklch, var(--seat) 35%, var(--surface));
   box-shadow:

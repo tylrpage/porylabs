@@ -12,7 +12,7 @@ export const choices = {
   corners: ['round', 'cut', 'slant'],
   font: ['chakra', 'oxanium', 'saira', 'grotesk', 'system'],
   highlight: ['outline', 'glow', 'brackets'],
-  back: ['split', 'seat-plain', 'seat-stripes', 'seat-frame'],
+  back: ['monogram', 'split', 'seat-plain', 'seat-stripes', 'seat-frame'],
 } as const
 
 export type Choices = { [K in keyof typeof choices]: (typeof choices)[K][number] }
@@ -24,7 +24,7 @@ export const defaults: Choices = {
   corners: 'cut',
   font: 'chakra',
   highlight: 'outline',
-  back: 'split',
+  back: 'monogram',
 }
 
 export const labels: { [K in keyof Choices]: string } = {
@@ -56,6 +56,7 @@ export const optionLabels: Record<string, string> = {
   outline: 'Outline',
   glow: 'Glow',
   brackets: 'Corner brackets',
+  monogram: 'Monogram p',
   split: 'Split cyan and pink',
   'seat-plain': 'By seat, plain',
   'seat-stripes': 'By seat, stripes',
@@ -155,6 +156,9 @@ export function tokens(theme: Theme, pick: Choices): Record<string, string> {
     '--good': text(good, 0.14),
     '--bad': text(bad, 0.17),
     '--warn': text(80, 0.14),
+    // The monogram card back: a cool grey field, darker in dark mode so it doesn't glow.
+    '--back': neutral(dark ? 0.36 : 0.48),
+    '--back-light': neutral(0.99),
     '--display': fontFamilies[pick.font],
   }
 }

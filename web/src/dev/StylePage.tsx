@@ -84,7 +84,6 @@ function Tile({ theme, pick }: { theme: Theme; pick: Choices }) {
       data-theme={theme}
       data-corners={pick.corners}
       data-highlight={pick.highlight}
-      data-back={pick.back}
       style={vars}
     >
       <header className="tile-header">
@@ -181,7 +180,7 @@ function Tile({ theme, pick }: { theme: Theme; pick: Choices }) {
         <div className="area opp">
           <span className="seat seat-opp">Opponent</span>
           <div className="row">
-            <span className="cardback" aria-label="Face-down card" />
+            <CardBack back={pick.back} label="Face-down card" />
             <img className="rc" src={images.budew} alt="Budew" />
           </div>
         </div>
@@ -198,7 +197,7 @@ function Tile({ theme, pick }: { theme: Theme; pick: Choices }) {
             <span className="hit" aria-label="Highlighted">
               <img className="rc" src={images.dreepy} alt="Dreepy" />
             </span>
-            <span className="cardback" aria-label="Face-down card" />
+            <CardBack back={pick.back} label="Face-down card" />
           </div>
         </div>
       </div>
@@ -240,7 +239,8 @@ function Swatches() {
   )
 }
 
-const backs: [string, string][] = [
+const backs: [Choices['back'], string][] = [
+  ['monogram', 'Monogram'],
   ['split', 'Split'],
   ['seat-plain', 'Seat, plain'],
   ['seat-stripes', 'Seat, stripes'],
@@ -252,18 +252,40 @@ function BackSamples() {
   return (
     <ul className="back-samples">
       {backs.map(([back, label]) => (
-        <li key={back} data-back={back}>
+        <li key={back}>
           <span className="back-pair">
             <span className="you">
-              <span className="cardback" aria-label={`${label}, yours`} />
+              <CardBack back={back} label={`${label}, yours`} />
             </span>
             <span className="opp">
-              <span className="cardback" aria-label={`${label}, the opponent's`} />
+              <CardBack back={back} label={`${label}, the opponent's`} />
             </span>
           </span>
           <span className="small muted">{label}</span>
         </li>
       ))}
     </ul>
+  )
+}
+
+/**
+ * Our own card back. The monogram is a polygonal p in the seat colours (the owner's rough,
+ * traced at 378 x 528, the card's 63:88), with a white quad in its counter; the other backs
+ * are drawn by CSS alone and hide it.
+ */
+function CardBack({ back, label }: { back: Choices['back']; label: string }) {
+  return (
+    <span className={`cardback back-${back}`} aria-label={label}>
+      {back === 'monogram' && (
+        <svg className="monogram" viewBox="0 0 378 528" aria-hidden="true">
+          <polygon className="mono-cyan" points="257,192 261,300 233,322 153,322 146,296 222,288" />
+          <polygon
+            className="mono-pink"
+            points="118,393 135,190 160,160 232,160 257,192 151,214 145,393"
+          />
+          <polygon className="mono-light" points="178,240 218,238 205,266 178,266" />
+        </svg>
+      )}
+    </span>
   )
 }
