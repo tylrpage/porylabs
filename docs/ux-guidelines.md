@@ -271,15 +271,28 @@ Studies and notes".
 The site's own look (M6.1, owner grill 2026-12-15). Values are picked by eye on the style tile
 at `/dev/style`, which stays the reference; rules land here as they're picked.
 
-- **Pink and cyan, by seat: cyan is you, pink the opponent** (blue good, red bad). Accents are
-  muted versions of the same hues, so the site reads as one palette; tried on the style tile.
+- **Pink and cyan, by seat: cyan is you, pink the opponent** (blue good, red bad). Porygon's
+  pastel pair (owner, 2026-12-16): a sky cyan (OKLCH hue 215) and a salmon-leaning pink (hue
+  5), bright and light. Each hue comes in three shades: the pastel fill, a darker line for
+  outlines and borders (a pastel outline vanishes on the light background) and a darker text
+  shade. Pastel fills are light in both themes, so text on them is dark in both.
+- **The accent is cyan, pink the tertiary.** Status colours use the seat hues: good is cyan,
+  bad is pink. Neutrals are a cool grey (a faint blue tint).
+- **Colours are derived, never picked as hex.** OKLCH from the two hues, with the chroma
+  lowered as far as sRGB needs so the hue never shifts (cyan can't be strong at mid
+  lightness). A difference that gamut fitting erases isn't a choice: accent muting was tried
+  and dropped because it barely showed.
 - **Colour and shape only, never Porygon itself.** No silhouette, face, sprite or polygon
   mascot: the name already leans on a trademark, so the look stays clearly our own.
-- **Hard or slanted corners on our own chrome; real card images keep theirs.** Buttons,
-  panels, tabs, dialogs, goal cards, the caption pill and our own card backs take the shape;
-  a picture of a card is never clipped. The exact shape is picked on the style tile.
-- **One display font for headings, the wordmark and tabs; the system font for body text.**
-  Self-hosted under the OFL, never loaded from a font service.
+- **A cut pair of corners on our own chrome; real card images keep theirs.** The top-left and
+  bottom-right corners are cut at 45° (owner, 2026-12-16): buttons, fields, panels, tabs,
+  dialogs, goal cards, the caption pill and our own card backs. A picture of a card is never
+  clipped. The border follows the cut (drawn under a clip, not a CSS border), so focus shows
+  as a stronger edge rather than an outline, which the clip would hide.
+- **A highlighted card gets an outline in the accent line shade**, offset from the card and
+  following its own rounded corners.
+- **Chakra Petch for headings, the wordmark and tabs; the system font for body text.**
+  Self-hosted under the OFL (Fontsource, bundled by Vite), never loaded from a font service.
 
 ## General
 

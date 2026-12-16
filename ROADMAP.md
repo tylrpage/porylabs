@@ -107,17 +107,20 @@ kept apart before the first deck search follows those.
 ## M6.1 — Style ☐
 Settled in the UX grill (owner, 2026-12-15). The site looks generic: it gets its own look.
 Rules go in `docs/ux-guidelines.md`, "Look", as they're decided.
-- ☐ A style tile at `/dev/style` (outside the nav, like `/dev/map`), light and dark side by
+- ☑ A style tile at `/dev/style` (outside the nav, like `/dev/map`), light and dark side by
   side: palette, type, buttons, dropdowns, a panel, a goal card, a slice of the board. Tried
   and picked by eye with the owner before any page changes; it stays as the tokens' reference
-- ☐ Colour: pink and cyan hues; cyan is you, pink the opponent (blue good, red bad). Accents
+- ☑ Colour: pink and cyan hues; cyan is you, pink the opponent (blue good, red bad). Accents
   are muted versions of them; the hierarchy (accent, tertiary, neutrals, status) is tried on
   the tile. Colour and shape only, never anything that looks like Porygon
-- ☐ Hard or slanted corners on our own chrome: one cut pair of corners, or slants on a few
+- ☑ Hard or slanted corners on our own chrome: one cut pair of corners, or slants on a few
   elements, both tried on the tile. Real card images keep their own corners; highlight styles
   are tried there too
-- ☐ One self-hosted display font (OFL) for headings, the wordmark and tabs; the system font
+- ☑ One self-hosted display font (OFL) for headings, the wordmark and tabs; the system font
   for body text
+  Picked on the tile (owner, 2026-12-16): Porygon's pastel cyan and pink, cyan accent, cool
+  neutrals, seat hues for status, a cut pair of corners, an outline highlight, Chakra Petch;
+  the rules are in `docs/ux-guidelines.md`, "Look"
 - ☐ Tokens in `:root`, then the header, footer, Replay and About moved onto them. The
   Analysis tab gets the look only, no layout change (M6c changes its results). Deck and Odds
   get the tokens through shared CSS, no page work (M6.4 removes them)

@@ -7,7 +7,6 @@ export type Theme = 'light' | 'dark'
 
 export const choices = {
   accent: ['cyan', 'pink'],
-  muting: ['soft', 'medium', 'vivid'],
   neutrals: ['cool', 'warm', 'grey'],
   status: ['seat', 'classic'],
   corners: ['round', 'cut', 'slant'],
@@ -19,7 +18,6 @@ export type Choices = { [K in keyof typeof choices]: (typeof choices)[K][number]
 
 export const defaults: Choices = {
   accent: 'cyan',
-  muting: 'medium',
   neutrals: 'cool',
   status: 'seat',
   corners: 'cut',
@@ -29,7 +27,6 @@ export const defaults: Choices = {
 
 export const labels: { [K in keyof Choices]: string } = {
   accent: 'Accent',
-  muting: 'Accent muting',
   neutrals: 'Neutrals',
   status: 'Status colours',
   corners: 'Corners',
@@ -40,9 +37,6 @@ export const labels: { [K in keyof Choices]: string } = {
 export const optionLabels: Record<string, string> = {
   cyan: 'Cyan (pink tertiary)',
   pink: 'Pink (cyan tertiary)',
-  soft: 'Soft',
-  medium: 'Medium',
-  vivid: 'Vivid',
   cool: 'Cool grey',
   warm: 'Warm grey',
   grey: 'Plain grey',
@@ -75,7 +69,6 @@ const PINK = 5
 const BLUE = 250
 const RED = 25
 
-const accentChroma = { soft: 0.07, medium: 0.1, vivid: 0.13 }
 const neutralTint = {
   cool: { h: 235, c: 0.012 },
   warm: { h: 60, c: 0.008 },
@@ -120,7 +113,7 @@ export function tokens(theme: Theme, pick: Choices): Record<string, string> {
   const dark = theme === 'dark'
   const n = neutralTint[pick.neutrals]
   const neutral = (l: number) => oklch(l, n.c, n.h)
-  const c = accentChroma[pick.muting]
+  const c = 0.1
   const [main, other] = pick.accent === 'cyan' ? [CYAN, PINK] : [PINK, CYAN]
   // Pastel fills (bright, light), a line colour a step darker for outlines and borders that
   // must show on the background, and a text colour that reads on it.
@@ -145,7 +138,7 @@ export function tokens(theme: Theme, pick: Choices): Record<string, string> {
     '--on-accent': neutral(0.2),
     '--tertiary': strong(other, c),
     '--tertiary-text': text(other, c),
-    // Seats keep full strength whatever the accent muting: they're for telling players apart.
+    // Seats are a touch stronger than the accents: they.re for telling players apart.
     '--you': strong(CYAN, 0.11),
     '--you-line': line(CYAN, 0.11),
     '--you-text': text(CYAN, 0.11),
