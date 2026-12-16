@@ -278,12 +278,18 @@ function CardBack({ back, label }: { back: Choices['back']; label: string }) {
     <span className={`cardback back-${back}`} aria-label={label}>
       {back === 'monogram' && (
         <svg className="monogram" viewBox="0 0 378 528" aria-hidden="true">
-          <polygon className="mono-cyan" points="257,192 261,300 233,322 153,322 146,296 222,288" />
-          <polygon
-            className="mono-pink"
-            points="118,393 135,190 160,160 232,160 257,192 151,214 145,393"
-          />
-          <polygon className="mono-light" points="178,240 218,238 205,266 178,266" />
+          {/* 85% of the rough, about the p's centre. */}
+          <g transform="translate(190 276) scale(0.85) translate(-190 -276)">
+            <polygon
+              className="mono-cyan"
+              points="257,192 261,300 233,322 153,322 146,296 222,288"
+            />
+            <polygon
+              className="mono-pink"
+              points="118,393 135,190 160,160 232,160 257,192 151,214 145,393"
+            />
+            <polygon className="mono-light" points="178,240 218,238 205,266 178,266" />
+          </g>
         </svg>
       )}
     </span>

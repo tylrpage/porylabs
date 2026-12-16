@@ -398,7 +398,12 @@
 .cardback.back-monogram {
   border: 0;
   overflow: hidden;
-  background: var(--back);
+  /* Very faint diagonal stripes, a shade lighter than the field. */
+  background: repeating-linear-gradient(
+    135deg,
+    var(--back) 0 0.3rem,
+    color-mix(in oklch, var(--back), white 5%) 0.3rem 0.6rem
+  );
 }
 
 .back-monogram .monogram {
