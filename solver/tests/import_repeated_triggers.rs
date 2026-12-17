@@ -59,13 +59,15 @@ fn fingerprint(r: &ImportResult) -> String {
 /// The fingerprints from before this change (the importer making one Trigger action per
 /// line): merging a run must leave them as they were. alakazam-mgolisopod's since #224: Risky
 /// Ruins' counters are on the Dunsparce Buddy-Buddy Poffin just Benched, not on the identical
-/// one Benched before (`import_follow_effect.rs`); its questions are the same.
+/// one Benched before (`import_follow_effect.rs`); its questions are the same. Since #225 it
+/// no longer asks which Munkidori used Adrena-Brain on the opponent's turns (three questions);
+/// its tables are the same.
 #[test]
 fn the_questions_and_tables_are_as_before() {
     let before = [
         ("alakazam-dragapult", "27d70df8fbd0122f"),
         ("alakazam-gengar", "ac8a885a02e88a18"),
-        ("alakazam-mgolisopod", "aa63478c9bae3f37"),
+        ("alakazam-mgolisopod", "4de66ce1d164ad22"),
     ];
     let mut got = Vec::new();
     for (name, _) in before {

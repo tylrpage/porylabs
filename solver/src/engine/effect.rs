@@ -697,6 +697,27 @@ pub(super) fn ability(s: &Session, player: Player, pokemon: Id) -> Result<&'stat
     }
 }
 
+/// Whether anything on the table still reads that the player's Pokémon `pokemon` is part of
+/// used its Ability this turn: its once-a-turn limit, unless a limit on the player ("You
+/// can't use more than 1 Lunar Cycle Ability each turn") covers the Ability itself, which
+/// already stops every use the mark would. `None` when the Ability has no card file.
+pub(super) fn use_mark_read(s: &Session, player: Player, pokemon: Id) -> Option<bool> {
+    let ability = ability(s, player, pokemon).ok()?;
+    let me = &s.state.players[player as usize];
+    let name = me
+        .active
+        .iter()
+        .chain(&me.bench)
+        .find(|pk| pk.stack.contains(&pokemon))
+        .and_then(|pk| pk.stack.last())
+        .and_then(|&top| s.card(top))
+        .and_then(|c| c.abilities.first())
+        .map(|a| a.name.as_str())
+        .unwrap_or_default();
+    let covered = ability.one_per_turn_named.is_some_and(|part| name.contains(part));
+    Some(ability.once_per_turn && !covered)
+}
+
 /// Whether the player can use the Ability of their Pokémon that `pokemon` is part of now.
 /// Reads only what the player can see.
 pub(super) fn check_ability(s: &Session, player: Player, pokemon: Id) -> Result<(), Reason> {

@@ -1,7 +1,7 @@
 //! Board picks about your Pokémon (`docs/live-import.md`, Tests): which Riolu got an
 //! Energy, which evolved, which Lunatone became Active after a retreat. The first two are a
-//! dependent pair. Which Lunatone used Lunar Cycle isn't asked: its text never says "this
-//! Pokémon", so it doesn't matter.
+//! dependent pair. Which Lunatone used Lunar Cycle isn't asked: its limit is on the
+//! player, so nothing reads which one used it.
 
 use porytools_solver::game::{self, ActionKind};
 use porytools_solver::import::{self, Answer, ImportInput, ImportResult};

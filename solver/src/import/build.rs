@@ -185,6 +185,7 @@ impl<'a> Search<'a> {
             just_played: None,
             filled: BTreeSet::new(),
             user: None,
+            user_point: None,
             self_ko: None,
             devolved: Vec::new(),
             attached_to: None,
@@ -366,6 +367,8 @@ struct Builder<'a> {
     filled: BTreeSet<Id>,
     /// The Pokémon whose Ability or attack the current sub-entries belong to.
     user: Option<Id>,
+    /// The quiet choice that picked `user` (`pick_ability_user`), until a sub-line reads it.
+    user_point: Option<usize>,
     /// A Pokémon its own effect Knocks Out ("If you use this Ability, this Pokémon is Knocked
     /// Out"): its Knock Out needs no damage.
     self_ko: Option<Id>,
@@ -427,6 +430,19 @@ fn start_players(input: &Input) -> [StartPlayer; 2] {
             },
         },
     ]
+}
+
+/// Whether an Ability's limit on the player ("You can't use more than 1 Lunar Cycle Ability
+/// each turn"; "… more than 1 Ability that has "Last-Ditch" in its name …") covers the
+/// Ability named `name`.
+fn limit_covers(text: &str, name: &str) -> bool {
+    let Some(rest) = text.split("can't use more than 1 ").nth(1) else {
+        return false;
+    };
+    match rest.strip_prefix("Ability that has \"") {
+        Some(r) => r.split('"').next().is_some_and(|part| name.contains(part)),
+        None => rest.starts_with(&format!("{name} Ability")),
+    }
 }
 
 fn player_name(p: Player) -> &'static str {
@@ -627,6 +643,7 @@ impl<'a> Builder<'a> {
         self.actions.push(Arc::unwrap_or_clone(action));
         self.effect = None;
         self.user = None;
+        self.user_point = None;
         self.devolved.clear();
         self.attached_to = None;
         self.fixed = Fixed::default();
@@ -892,13 +909,10 @@ impl<'a> Builder<'a> {
             .find(|a| a.name == ability)
             .map(|a| a.text.as_str())
             .unwrap_or_default();
-        let Some(rest) = text.split("can't use more than 1 ").nth(1) else {
+        if !text.contains("can't use more than 1 ") {
             return Ok(());
-        };
-        let covers = |name: &str| match rest.strip_prefix("Ability that has \"") {
-            Some(r) => r.split('"').next().is_some_and(|part| name.contains(part)),
-            None => rest.starts_with(&format!("{name} Ability")),
-        };
+        }
+        let covers = |name: &str| limit_covers(text, name);
         let used = queries::ability_uses_this_turn(&self.state)
             .into_iter()
             .filter(|&(who, _)| who == p)
@@ -918,10 +932,14 @@ impl<'a> Builder<'a> {
     /// A Pokémon whose card file has the Ability is a candidate only when the engine allows
     /// its use on this table (its check of the command; a triggered Ability's trigger
     /// waiting). For one without, the rules below read its text, as before card files:
-    /// once a turn, not one that already used it this turn. When the Ability's text never
-    /// says "this Pokémon", which one used it changes nothing but which is marked as used,
-    /// so it isn't asked: the search keeps any that fits the log (a later use by a second
-    /// copy, or the first one leaving play, settles it).
+    /// once a turn, not one that already used it this turn. Identical copies merge.
+    ///
+    /// The choice tells its options apart only by which one is marked as having used the
+    /// Ability this turn, a mark the engine clears when the turn ends. So it's quiet (the
+    /// search still tries each; the first fit stands) on the opponent's turn, which no
+    /// analysis reaches past its end, and on your turn when nothing reads the mark
+    /// (`mark_read`). The effect's lasting changes are its sub-lines' own choices; a sub-line
+    /// that takes its Pokémon from the user instead (`read_user`) makes the choice asked.
     fn pick_ability_user(&mut self, p: Player, name: &str, ability: &str) -> R<Id> {
         let engine = self.engine(p);
         let waiting = engine.pending_triggers();
@@ -949,7 +967,7 @@ impl<'a> Builder<'a> {
         }
         let used = queries::abilities_used_this_turn(&self.state);
         let mut ids = Vec::new();
-        let mut matters = false;
+        let mut read = false;
         for (_, pk) in self.pokemon(p) {
             if self.top_name(pk) != Some(name) {
                 continue;
@@ -965,7 +983,7 @@ impl<'a> Builder<'a> {
             let text = a.text.to_lowercase();
             if let Some(v) = from_files.get(&pk.stack[0]) {
                 if v.is_ok() {
-                    matters |= text.contains("this pokémon");
+                    read |= engine.use_mark_read(p, pk.stack[0]) == Some(true);
                     ids.push(pk.stack[0]);
                 }
                 continue;
@@ -986,7 +1004,9 @@ impl<'a> Builder<'a> {
             {
                 continue;
             }
-            matters |= text.contains("this pokémon");
+            // Without a card file, the text's once-a-turn limit reads the mark, unless a
+            // limit on the player covers the Ability itself (Lunar Cycle).
+            read |= text.contains("once during your turn") && !limit_covers(&a.text, ability);
             ids.push(pk.stack[0]);
         }
         if ids.is_empty() {
@@ -996,11 +1016,33 @@ impl<'a> Builder<'a> {
             ));
         }
         let prompt = format!("Which {name} used {ability}?");
-        if matters {
-            return Ok(self.choose_instance(ids, prompt));
+        let quiet = self.state.turn_player() == Some(OPPONENT) || !read;
+        let mut seen = BTreeSet::new();
+        let all = ids.len();
+        let distinct: Vec<Id> = ids
+            .into_iter()
+            .filter(|&id| seen.insert(self.signature(id)))
+            .collect();
+        // Keep the slot a choice would have taken, so later keys on this line don't move.
+        if distinct.len() == 1 && all > 1 {
+            self.slot += 1;
         }
-        let options = ids.iter().map(|&id| Pick::Instance(id)).collect();
-        Ok(ids[self.choose_point(prompt, options, None, true)])
+        let options = distinct.iter().map(|&id| Pick::Instance(id)).collect();
+        let points = self.points.len();
+        let picked = distinct[self.choose_point(prompt, options, None, quiet)];
+        if quiet && self.points.len() > points {
+            self.user_point = Some(points);
+        }
+        Ok(picked)
+    }
+
+    /// The current effect's own Pokémon ("this Pokémon"), for a sub-line that takes its
+    /// Pokémon from it: a lasting change, so a quiet choice of the user becomes asked.
+    fn read_user(&mut self) -> Option<Id> {
+        if let Some(at) = self.user_point.take() {
+            self.points[at].quiet = false;
+        }
+        self.user
     }
 
     /// The print of a card named in the log. Yours come from your decklist, limited by the
@@ -2932,6 +2974,30 @@ impl<'a> Builder<'a> {
                     .offered
                     .as_ref()
                     .map(|ids| ids.iter().copied().filter(|&id| named(self, id)).collect());
+                // The engine followed the use by this user: a Pokémon it fixed as the user, or
+                // a choice that offers another option of a quiet user's choice but not the
+                // user, comes from the user.
+                let others: Vec<Id> = self
+                    .user_point
+                    .map(|at| &self.points[at].options)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|o| match o {
+                        Pick::Instance(id) if Some(*id) != self.user => Some(*id),
+                        _ => None,
+                    })
+                    .collect();
+                let from_user = match (placed, &offered) {
+                    (Some(at), _) => Some(self.fixed.placed[at].0) == self.user,
+                    (None, Some(ids)) => {
+                        self.user.is_some_and(|u| !ids.contains(&u))
+                            && ids.iter().any(|id| others.contains(id))
+                    }
+                    _ => false,
+                };
+                if from_user {
+                    self.read_user();
+                }
                 let target = match (placed, offered, that) {
                     (Some(at), ..) => self.fixed.placed.remove(at).0,
                     (None, Some(ids), _) if !ids.is_empty() => {
@@ -3158,6 +3224,7 @@ impl<'a> Builder<'a> {
                         .pokemon(who)
                         .any(|(s, pk)| s == spot && pk.stack[0] == u && self.top_name(pk) == Some(onto)) =>
             {
+                self.read_user();
                 u
             }
             _ => self.pick_pokemon(who, onto, Some(spot), format!("Which {onto} got the {card}?"))?,
@@ -3213,6 +3280,7 @@ impl<'a> Builder<'a> {
                 && sentences.iter().any(|t| t.contains("from this pokémon"))
             {
                 from = vec![a];
+                self.read_user();
             }
             if from.is_empty() {
                 return contra(format!("no other Pokémon had {card} to move"));
@@ -3321,7 +3389,7 @@ impl<'a> Builder<'a> {
             return Err(Failure::Hard("the list doesn't match the number of cards".into()));
         }
         let cards: Vec<Id> = if text.contains("shuffle this pokémon and all attached cards") {
-            let Some(pk) = self.user.and_then(|u| self.pokemon_of(u)).cloned() else {
+            let Some(pk) = self.read_user().and_then(|u| self.pokemon_of(u)).cloned() else {
                 return contra("the Pokémon to shuffle in isn't in play");
             };
             let all: Vec<Id> = pk.stack.iter().chain(&pk.attached).copied().collect();
@@ -3367,6 +3435,7 @@ impl<'a> Builder<'a> {
 
     fn note_self_ko(&mut self, id: Id, text: &str) {
         if text.to_lowercase().contains("this pokémon is knocked out") {
+            self.read_user();
             self.self_ko = Some(id);
         }
     }

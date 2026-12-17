@@ -1458,6 +1458,13 @@ impl<'c> Session<'c> {
         self.check(command)
     }
 
+    /// Whether anything still reads which of the player's Pokémon used its Ability this
+    /// turn, for the one `pokemon` is part of (`effect::use_mark_read`): its once-a-turn
+    /// limit, unless a limit on the player covers it. `None` without a card file.
+    pub fn use_mark_read(&self, player: Player, pokemon: Id) -> Option<bool> {
+        effect::use_mark_read(self, player, pokemon)
+    }
+
     /// The triggers waiting to resolve (`trigger.rs`): for a card's trigger the card, for a
     /// triggered Ability the Pokémon's bottom card.
     pub fn pending_triggers(&self) -> Vec<Id> {

@@ -382,10 +382,25 @@ real logs happen to hit them:
   hand, which analysis reads). Playing one of them asks which went where ("Which Riolu went
   to the Bench?") only while the hand holds copies of more than one print; with one copy
   left, it's the print already settled or answered for it (owner, 2026-11-27).
-- Which Pokémon used an Ability isn't asked when the Ability's text never says "this
-  Pokémon" (Lunar Cycle): the only difference is which one the board marks as having used
-  it, and that resets at the end of the turn (owner, 2026-11-27). It's a quiet choice
-  (`Point.quiet`): the search still tries each copy, so the log settles it when it can.
+- Which Pokémon used an Ability tells its options apart only by which one the board marks
+  as having used it, a mark the engine clears at the end of the turn (owner, 2026-11-27;
+  #225). It's a quiet choice (`Point.quiet`: the search still tries each copy, so the log
+  settles it when it can; the first fit stands):
+  - on the opponent's turn, always (the third rule below);
+  - on your turn, when nothing reads the mark. The engine reads it for an Ability with a card
+    file when the Ability is once a turn (`once_per_turn`) and no limit on the player covers
+    it (`only_one_per_turn_named`: after one Lunar Cycle no Lunatone can use it, so which did
+    is never read) (`Session::use_mark_read`). Without a card file the importer's text rules
+    stand in: "Once during your turn", unless "You can't use more than 1 … Ability" covers
+    the Ability itself. Asked otherwise (two Munkidori, one used Adrena-Brain: the other can
+    still use it);
+  - the effect's lasting changes are its sub-lines' own choices. A sub-line that takes its
+    Pokémon from the user instead makes the choice asked: "attach … to this Pokémon", "move
+    … from this Pokémon", "shuffle this Pokémon and all attached cards", "this Pokémon is
+    Knocked Out", and a "put N damage counters" whose Pokémon the engine fixed as the user,
+    or whose offered Pokémon leave the user out but hold another copy it could have been.
+  Identical copies merge first, as for any choice of Pokémon. This replaced a text check
+  (asked whenever the text said "this Pokémon").
   A once-a-turn Ability ("Once during your turn") is never offered for a Pokémon that
   already used it this turn (`queries::abilities_used_this_turn`; evolving or leaving play
   makes a new Pokémon). A limit on the player ("You can't use more than 1 Lunar Cycle
@@ -432,8 +447,11 @@ real logs happen to hit them:
   - On the opponent's turn, a difference that is gone by the end of that turn isn't asked:
     analysis runs only on your turn, so it can't reach a node you analyse, and the search
     already checks the rest of that turn fits either way. Which Munkidori used Adrena-Brain
-    (#219) is one. On your turn it is still asked (a once-a-turn Ability's use changes your
-    line tree). This extends the quiet choice above.
+    (#219) is one. On your turn it is still asked when the engine reads the mark (a
+    once-a-turn Ability's use changes your line tree). This extends the quiet choice above.
+    Built (#225) for the one such mark the importer chooses, which Pokémon used an Ability
+    (`pick_ability_user`; works without a card file for the card). Decided by the turn
+    (`State::turn_player`) and, on your turn, by whether the mark is read, as above.
 - Repeated triggers (M6.2, owner, 2026-12-17). Whenever an opponent's attack or Ability could
   place damage counters on the Bench, Live logs "Battle Cage was activated. / - Damage to X
   was prevented." once per Benched Pokémon it protects, whatever was aimed where (fixtures
