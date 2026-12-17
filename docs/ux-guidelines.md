@@ -162,6 +162,9 @@ contain` (`-x` for rows that only scroll sideways, so a vertical wheel over a wi
   Zone show a side under the top card, one solid band as thick as the pile is full (a full
   deck at most; separate card edges looked uneven). The bottom of the pile stays put and the
   top card sinks as it empties, as a real pile does. Only a look: the count says how many.
+  Each pile, side included, sits as far from the middle line for both players, and the
+  discard pile sits a little further out than the row, clear of a full deck's side. The
+  earlier stages under an evolved Pokémon use the same colours as a pile's side.
   The opponent's deck lists "In their deck or hand" and "Seen this game" instead
   (`docs/replay-viewer.md`, Knowledge). Every number is what's certain, as a plain number
   ("2", never "at least 2" or a likely guess): players read it as known for sure.

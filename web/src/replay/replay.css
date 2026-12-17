@@ -218,6 +218,10 @@
     'prizes bench discard';
   column-gap: calc(var(--cw) * 0.3);
   row-gap: calc(var(--cw) * 0.15);
+  /* A full pile's thickness (see .pile), and how much further from the middle line the
+     discard pile sits than a row below the deck, so a full deck's side stays clear of it. */
+  --pile-t: calc(var(--cw) * 0.18);
+  --pile-drop: calc(var(--cw) * 0.1);
 }
 .board:has(.pile.lost) {
   --pile-col: 2.25;
@@ -238,6 +242,12 @@
   grid-template-areas:
     'prizes bench discard'
     'prizes active deck';
+}
+/* A pile's side always hangs below it, so the piles mirror as whole piles, side included:
+   each sits as far from the middle line as the bottom player's. */
+.area.top .deck-cell,
+.area.top .discard-cell {
+  align-self: end;
 }
 
 .active-row,
@@ -264,6 +274,16 @@
   align-self: start;
   display: flex;
   gap: calc(var(--cw) * 0.12);
+  margin-top: var(--pile-drop);
+}
+.area.top .discard-cell {
+  margin-top: 0;
+  margin-bottom: var(--pile-drop);
+}
+/* A pile cell is as tall as a full pile, side included. */
+.deck-cell,
+.discard-cell {
+  padding-bottom: var(--pile-t);
 }
 
 /* Cards */
@@ -378,14 +398,15 @@
   transform: rotate(180deg);
 }
 
-/* Earlier stages, just a card border's width showing underneath. */
+/* Earlier stages, just a card border's width showing underneath, in the same colours as a
+   pile's side (.pile-side). */
 .mon-under {
   position: absolute;
   inset: 0;
   z-index: -1;
-  border: 1px solid var(--muted);
+  border: 1px solid var(--back-rim);
   border-radius: 5% / 3.6%;
-  background: var(--surface);
+  background: var(--back-edge);
   transform: translateY(calc(var(--i) * 3px));
 }
 
@@ -548,8 +569,7 @@
 .pile {
   /* A full pile's thickness, and how full this one is (pileDepth). The bottom of the pile
      stays put: the whole pile (top card, count, highlight) sits lower the fewer cards it
-     holds, and its side reaches down to the same place. */
-  --pile-t: calc(var(--cw) * 0.18);
+     holds, and its side reaches down to the same place. --pile-t is on .mat. */
   --fill: 0;
   position: relative;
   display: block;
