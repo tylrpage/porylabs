@@ -159,9 +159,6 @@ function PokemonCard({ mon, where }: { mon: Pokemon; where: string }) {
       }
     >
       <span className="mon-card">
-        {under.map((id, i) => (
-          <span key={id} className="mon-under" style={vars({ '--i': under.length - i })} />
-        ))}
         {tools.map((id, i) => (
           <span key={id} className="mon-tool" style={vars({ '--i': i })}>
             <CardFace db={db} print={state.cards[id]?.card ?? null} />

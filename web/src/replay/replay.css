@@ -398,18 +398,6 @@
   transform: rotate(180deg);
 }
 
-/* Earlier stages, just a card border's width showing underneath, in the same colours as a
-   pile's side (.pile-side). */
-.mon-under {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border: 1px solid var(--back-rim);
-  border-radius: 5% / 3.6%;
-  background: var(--back-edge);
-  transform: translateY(calc(var(--i) * 3px));
-}
-
 /* A Tool peeking out from behind the Pokémon. */
 .mon-tool {
   position: absolute;
