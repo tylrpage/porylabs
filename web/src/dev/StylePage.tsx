@@ -85,6 +85,7 @@ function Tile({ theme, pick }: { theme: Theme; pick: Choices }) {
       data-theme={theme}
       data-corners={pick.corners}
       data-highlight={pick.highlight}
+      data-p-outline={pick.pOutline}
       style={vars}
     >
       <header className="tile-header">

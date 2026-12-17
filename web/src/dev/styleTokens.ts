@@ -23,6 +23,7 @@ export const choices = {
     'seat-stripes',
     'seat-frame',
   ],
+  pOutline: ['dark', 'light', 'none'],
 } as const
 
 export type Choices = { [K in keyof typeof choices]: (typeof choices)[K][number] }
@@ -34,7 +35,8 @@ export const defaults: Choices = {
   corners: 'cut',
   font: 'chakra',
   highlight: 'outline',
-  back: 'monogram',
+  back: 'mono-slate',
+  pOutline: 'dark',
 }
 
 export const labels: { [K in keyof Choices]: string } = {
@@ -45,6 +47,7 @@ export const labels: { [K in keyof Choices]: string } = {
   font: 'Display font',
   highlight: 'Card highlight',
   back: 'Card back',
+  pOutline: 'Outline round the p',
 }
 
 export const optionLabels: Record<string, string> = {
@@ -71,6 +74,9 @@ export const optionLabels: Record<string, string> = {
   'mono-indigo': 'Monogram p, dusky indigo',
   'mono-teal': 'Monogram p, dark teal grey',
   'mono-charcoal': 'Monogram p, charcoal',
+  dark: 'Dark, the border colour',
+  light: 'Light',
+  none: 'None',
   split: 'Split cyan and pink',
   'seat-plain': 'By seat, plain',
   'seat-stripes': 'By seat, stripes',

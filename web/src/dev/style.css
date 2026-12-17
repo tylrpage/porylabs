@@ -410,6 +410,19 @@
   height: 100%;
 }
 
+/* An outline round the whole p (not each shape, so no lines inside it): four hard shadows,
+   one each way, under the shapes. */
+[data-p-outline='dark'] .back-monogram svg {
+  --p-outline: var(--back-edge);
+}
+[data-p-outline='light'] .back-monogram svg {
+  --p-outline: color-mix(in oklch, var(--back), white 25%);
+}
+:is([data-p-outline='dark'], [data-p-outline='light']) .back-monogram svg {
+  filter: drop-shadow(1px 0 0 var(--p-outline)) drop-shadow(-1px 0 0 var(--p-outline))
+    drop-shadow(0 1px 0 var(--p-outline)) drop-shadow(0 -1px 0 var(--p-outline));
+}
+
 /* Candidate fields for the monogram back, the same in both themes: each a dark colour the
    pastel p reads on, with a darker border. */
 .back-mono-slate {
