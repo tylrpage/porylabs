@@ -62,6 +62,8 @@ export function tokens(theme: Theme): Record<string, string> {
     dark ? oklch(0.8, chroma, h) : oklch(0.68, chroma * 1.6, h)
   const text = (h: number, chroma: number) =>
     dark ? oklch(0.87, chroma * 0.9, h) : oklch(0.5, chroma * 1.6, h)
+  const back = (l: number, chroma: number, h: number) =>
+    oklch(Math.round((l + (dark ? -0.07 : 0.09)) * 100) / 100, chroma, h)
   return {
     '--bg': neutral(dark ? 0.17 : 0.985),
     '--surface': neutral(dark ? 0.215 : 1),
@@ -87,15 +89,16 @@ export function tokens(theme: Theme): Record<string, string> {
     '--good': text(CYAN, 0.14),
     '--bad': text(PINK, 0.17),
     '--warn': text(WARN, 0.14),
-    // Card backs, by seat and the same in both themes: slate blue for you, rose slate (the
-    // same darkness and strength on the pink hue) for the opponent. The edge outlines the p;
-    // the rim, lighter than the field, is the card's border, so its edge shows on the mat.
-    '--back-you': oklch(0.33, 0.035, 255),
-    '--back-you-edge': oklch(0.25, 0.03, 255),
-    '--back-opp': oklch(0.33, 0.035, 5),
-    '--back-opp-edge': oklch(0.25, 0.03, 5),
-    '--back-you-rim': oklch(0.45, 0.05, 255),
-    '--back-opp-rim': oklch(0.45, 0.05, 5),
+    // Card backs, by seat: slate blue for you, rose slate (the same darkness and strength on
+    // the pink hue) for the opponent. The edge outlines the p; the rim, lighter than the
+    // field, is the card's border, so its edge shows on the mat. A shade lighter in light
+    // mode and darker in dark, so they sit with the page rather than stand out from it.
+    '--back-you': back(0.33, 0.035, 255),
+    '--back-you-edge': back(0.25, 0.03, 255),
+    '--back-opp': back(0.33, 0.035, 5),
+    '--back-opp-edge': back(0.25, 0.03, 5),
+    '--back-you-rim': back(0.45, 0.05, 255),
+    '--back-opp-rim': back(0.45, 0.05, 5),
     '--back-light': neutral(0.99),
   }
 }

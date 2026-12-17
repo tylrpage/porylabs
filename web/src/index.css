@@ -23,12 +23,12 @@
   --good: light-dark(oklch(0.5 0.088 215), oklch(0.87 0.104 215));
   --bad: light-dark(oklch(0.5 0.201 5), oklch(0.87 0.073 5));
   --warn: light-dark(oklch(0.5 0.104 80), oklch(0.87 0.124 80));
-  --back-you: oklch(0.33 0.035 255);
-  --back-you-edge: oklch(0.25 0.03 255);
-  --back-opp: oklch(0.33 0.035 5);
-  --back-opp-edge: oklch(0.25 0.03 5);
-  --back-you-rim: oklch(0.45 0.05 255);
-  --back-opp-rim: oklch(0.45 0.05 5);
+  --back-you: light-dark(oklch(0.42 0.035 255), oklch(0.26 0.035 255));
+  --back-you-edge: light-dark(oklch(0.34 0.03 255), oklch(0.18 0.03 255));
+  --back-opp: light-dark(oklch(0.42 0.035 5), oklch(0.26 0.035 5));
+  --back-opp-edge: light-dark(oklch(0.34 0.03 5), oklch(0.18 0.03 5));
+  --back-you-rim: light-dark(oklch(0.54 0.05 255), oklch(0.38 0.05 255));
+  --back-opp-rim: light-dark(oklch(0.54 0.05 5), oklch(0.38 0.05 5));
   --back-light: oklch(0.99 0 none);
   /* Derived from the theme colours, so they work in light and dark mode unchanged. */
   --row-stripe: color-mix(in srgb, var(--text) 4%, transparent);
