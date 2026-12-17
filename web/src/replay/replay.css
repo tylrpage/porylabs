@@ -1135,6 +1135,15 @@
   grid-column: 2 / -1;
 }
 
+/* A log entry's note lets clicks through to the jump button; only its buttons take them. */
+.log .note {
+  pointer-events: none;
+}
+
+.log .note button {
+  pointer-events: auto;
+}
+
 .log .log-add-note {
   justify-self: start;
   font-size: 0.82rem;

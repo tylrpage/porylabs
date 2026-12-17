@@ -184,6 +184,9 @@ contain` (`-x` for rows that only scroll sideways, so a vertical wheel over a wi
   Analysis results list "Unsupported cards" and mark them inside the line tree, and the
   board's marks show while the Analysis tab or sheet is open; a replay without analysis
   stays clean.
+- **A log entry jumps to its node from anywhere in it** (owner, 2026-12-17): its text,
+  changes, icons and note let the click through; only their own buttons (card names, Edit
+  note, the chevron) take it. Anything new added inside an entry follows suit.
 
 ## Analysis and Studies
 
