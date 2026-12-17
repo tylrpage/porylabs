@@ -201,6 +201,9 @@ pub enum CountersOn {
     /// "on the Attacking Pokémon": the opponent's Pokémon that used the latest attack, wherever
     /// it is now (a `when_damaged_by_an_attack` trigger).
     AttackingPokemon,
+    /// "on that Pokémon": the Pokémon put onto a Bench that fired the trigger resolving, either
+    /// player's (a `whenever_put_onto_bench` trigger, `trigger::that_pokemon`).
+    ThatPokemon,
 }
 
 /// The Pokémon (by bottom card) that used the latest attack, if it's still in play for `side`.
@@ -421,6 +424,8 @@ pub enum Property {
     Trainers(&'static str),
     /// Not a card with this name ("except any Pecharunt ex").
     NotNamed(&'static str),
+    /// Not of this type ("non-Darkness"): not a Pokémon of it, nor an Energy that provides it.
+    NotOfType(Type),
 }
 
 /// A Pokémon card's stage.
@@ -538,11 +543,7 @@ impl Filter {
             Property::Tool => card.is_tool(),
             Property::Stadium => card.is_stadium(),
             Property::BasicEnergy => card.kind == Kind::Energy && card.basic,
-            Property::OfType(t) => match card.kind {
-                Kind::Pokemon => card.types.iter().any(|name| name == t.name()),
-                Kind::Energy => card.provides.as_deref() == Some(t.name()),
-                _ => false,
-            },
+            Property::OfType(t) => of_type(card, *t),
             Property::Tera => card.kind == Kind::Pokemon && card.tags.iter().any(|t| t == "Tera"),
             Property::Ancient => {
                 card.kind == Kind::Pokemon && card.tags.iter().any(|t| t == "Ancient")
@@ -556,7 +557,17 @@ impl Filter {
                         .is_some_and(|rest| rest.starts_with(' '))
             }
             Property::NotNamed(name) => card.name != *name,
+            Property::NotOfType(t) => !of_type(card, *t),
         }) || self.or.as_ref().is_some_and(|f| f.passes(card))
+    }
+}
+
+/// A Pokémon of the type, or an Energy that provides it.
+fn of_type(card: &Card, t: Type) -> bool {
+    match card.kind {
+        Kind::Pokemon => card.types.iter().any(|name| name == t.name()),
+        Kind::Energy => card.provides.as_deref() == Some(t.name()),
+        _ => false,
     }
 }
 
@@ -890,6 +901,7 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
                 CountersOn::OpponentsActive => theirs.active.is_none(),
                 CountersOn::OpponentsBenched => theirs.bench.is_empty(),
                 CountersOn::AttackingPokemon => attacking_pokemon(s, 1 - player).is_none(),
+                CountersOn::ThatPokemon => super::trigger::that_pokemon(s, card).is_none(),
             }
         }
     }
@@ -1586,6 +1598,18 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     }
                     CountersOn::AttackingPokemon => {
                         if let Some(pokemon) = attacking_pokemon(s, owner) {
+                            place_counters(s, player, owner, pokemon, n)?;
+                        }
+                        Ok(None)
+                    }
+                    CountersOn::ThatPokemon => {
+                        let card = match s.building.as_ref().map(|b| &b.action.kind) {
+                            Some(&ActionKind::Trigger { card, .. }) => Some(card),
+                            Some(&ActionKind::UseAbility { pokemon, .. }) => Some(pokemon),
+                            _ => None,
+                        };
+                        if let Some((owner, pokemon)) = card.and_then(|c| super::trigger::that_pokemon(s, c))
+                        {
                             place_counters(s, player, owner, pokemon, n)?;
                         }
                         Ok(None)

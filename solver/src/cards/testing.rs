@@ -217,7 +217,6 @@ pub const DISCARD_DRAW_ITEM: &str = "TEST-54";
 pub const USED_AS_BLANK: &[&str] = &[
     "ASC-159", // Drakloak
     "ASC-160", // Dragapult ex
-    "MEG-127", // Risky Ruins
 ];
 
 const TEST_ONLY_CARDS: &str = r#"[

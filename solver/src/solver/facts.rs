@@ -22,7 +22,7 @@
 use std::sync::LazyLock;
 
 use crate::cards::{self, Script};
-use crate::engine::{Condition, Count, Effect, Filter, Trigger, Whose};
+use crate::engine::{BenchOf, BenchedFrom, BenchedPokemon, Condition, Count, Effect, Filter, Trigger, Whose};
 use crate::game::action::Zone;
 
 /// Every card passes: what an unknown kind may read or take.
@@ -561,9 +561,21 @@ impl Condition {
 impl Trigger {
     /// Whether the trigger fires only on the Pokémon being benched from the hand (one that
     /// might fire on a card moving from the hand otherwise breaks the rules that read it).
-    pub(crate) fn only_benched_from_hand(self) -> bool {
+    pub(crate) fn only_benched_from_hand(&self) -> bool {
         match self {
-            Trigger::PlayedFromHandToBench => true,
+            Trigger::PutOntoBench(on) => {
+                on.which == BenchedPokemon::This && on.from == BenchedFrom::PlayedFromHand
+            }
+            Trigger::PlayedFromHandToEvolve => false,
+        }
+    }
+
+    /// Whether playing this Pokémon from the hand onto the Bench fires it: a "put onto a
+    /// Bench" trigger for this Pokémon, onto its owner's Bench (a play is always during the
+    /// owner's turn, by any route the trigger takes).
+    pub(crate) fn fires_on_playing_it(&self) -> bool {
+        match self {
+            Trigger::PutOntoBench(on) => on.which == BenchedPokemon::This && on.whose == BenchOf::Yours,
             Trigger::PlayedFromHandToEvolve => false,
         }
     }

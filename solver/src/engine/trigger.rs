@@ -1,6 +1,7 @@
 //! Triggered effects (`docs/engine.md`, "Effect kinds", "Trigger points"): Abilities that
-//! fire by themselves on what an action did, rather than by a command, and the "is damaged by
-//! an attack" triggers of Tools and Special Energy (`DamagedTrigger`).
+//! fire by themselves on what an action did, rather than by a command, the "is damaged by an
+//! attack" triggers of Tools and Special Energy (`DamagedTrigger`), and a Stadium's "put onto
+//! a Bench" trigger (`BenchTrigger`).
 //!
 //! Which triggers are waiting is worked out from the history, as the rest of the turn is:
 //! the ones the latest action fired, less those resolved since (their `useAbility`, or a
@@ -13,30 +14,88 @@ use crate::game::action::{ActionKind, ChangeKind, Zone};
 use crate::game::state::Step as HistoryStep;
 use crate::game::{Id, Player};
 
-use crate::cards::{self, DamagedTrigger};
+use crate::cards::{self, BenchTrigger, DamagedTrigger, Script};
 use crate::game::state::State;
 
+use super::Filter;
 use super::effect::{ability, ability_steps, check_use, script_does_nothing};
 use super::{Choice, ChoiceKind, EngineError, Input, Pause, Pick, Session, Step};
 
-/// What makes a triggered Ability fire.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What makes a triggered effect fire.
+#[derive(Clone, Debug, PartialEq)]
 pub enum Trigger {
-    /// "When you play this Pokémon from your hand onto your Bench": a `playBasic` of it.
-    PlayedFromHandToBench,
+    /// "When … a Pokémon is put onto a Bench" (`PutOntoBench`): the one trigger for a Pokémon
+    /// put onto a Bench, whatever card watches it (a Pokémon's Ability, a Stadium).
+    PutOntoBench(PutOntoBench),
     /// "When you play this Pokémon from your hand to evolve 1 of your Pokémon": an `evolve`
     /// of it, or a card effect putting it from the hand onto a Pokémon (Rare Candy, owner
     /// 2026-12-04).
     PlayedFromHandToEvolve,
 }
 
-/// A trigger waiting to resolve: its controller, the Pokémon (by bottom card; for a card's
-/// trigger, the card), and the node of the action that fired it.
+/// "When a Pokémon is put onto a Bench": what the watching card watches for. It fires once for
+/// each Pokémon an action puts onto a Bench during a turn (never in the setup) that passes all
+/// four fields; a Pokémon that was already in play and moves to the Bench (a switch) isn't put
+/// onto it. The watching card's script acts on that Pokémon (`on_that_pokemon()`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PutOntoBench {
+    /// Whose Bench: the watching card's owner's, or either player's.
+    pub whose: BenchOf,
+    /// Which Pokémon: the watching Pokémon itself, or any whose card passes a filter.
+    pub which: BenchedPokemon,
+    /// From where: played from the hand (a `playBasic`), or put there from any zone.
+    pub from: BenchedFrom,
+    /// When: any time, or only during the turn of the player whose Bench it is.
+    pub when: BenchedWhen,
+}
+
+/// Whose Bench a `PutOntoBench` watches.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BenchOf {
+    /// "onto your Bench": the watching card's owner's.
+    Yours,
+    /// "any player … onto their Bench": either player's.
+    Either,
+}
+
+/// Which Pokémon a `PutOntoBench` watches.
+#[derive(Clone, Debug, PartialEq)]
+pub enum BenchedPokemon {
+    /// "this Pokémon": the watching Pokémon itself.
+    This,
+    /// "a Basic non-Darkness Pokémon": one whose card passes the filter.
+    Passing(Filter),
+}
+
+/// From where a `PutOntoBench` watches.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BenchedFrom {
+    /// "play … from your hand onto your Bench": moved to the Bench by a `playBasic`. An effect
+    /// that puts it onto the Bench (Precious Trolley, Buddy-Buddy Poffin) doesn't play it
+    /// (owner, 2026-11-29).
+    PlayedFromHand,
+    /// "puts … onto their Bench": by any route, played or put there by an effect.
+    AnyZone,
+}
+
+/// When a `PutOntoBench` watches.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BenchedWhen {
+    AnyTime,
+    /// "during their turn": only during the turn of the player whose Bench it is (owner,
+    /// 2026-12-17).
+    TheirTurn,
+}
+
+/// A trigger waiting to resolve: its controller, the watching card (a Pokémon by its bottom
+/// card; for a card's trigger, the card), the node of the action that fired it, and the
+/// Pokémon it fired for (its owner and bottom card), when it fired for one (put onto a Bench).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Pending {
     player: Player,
     pokemon: Id,
     source: usize,
+    target: Option<(Player, Id)>,
 }
 
 /// The next trigger step, if any trigger is waiting.
@@ -44,29 +103,36 @@ pub(super) fn next(s: &Session) -> Option<Step> {
     let pending = pending(s);
     let turn_player = s.state.turn_player()?;
     for player in [turn_player, 1 - turn_player] {
-        let mine: Vec<Pending> = pending.iter().copied().filter(|t| t.player == player).collect();
-        match mine[..] {
-            [] => {}
-            [Pending { pokemon, source, .. }] => {
-                return Some(Step::Trigger {
-                    player,
-                    pokemon,
-                    source,
-                });
-            }
-            [Pending { source, .. }, ..] => {
-                return Some(Step::OrderTriggers {
-                    player,
-                    pokemon: mine.iter().map(|t| t.pokemon).collect(),
-                    source,
-                });
+        // One card firing for several Pokémon at once resolves them in the order they were
+        // put onto the Bench: the order choice is among cards.
+        let mut cards: Vec<Id> = Vec::new();
+        let mut source = None;
+        for t in pending.iter().filter(|t| t.player == player) {
+            source.get_or_insert(t.source);
+            if !cards.contains(&t.pokemon) {
+                cards.push(t.pokemon);
             }
         }
+        let Some(source) = source else { continue };
+        return Some(match cards[..] {
+            [pokemon] => Step::Trigger {
+                player,
+                pokemon,
+                source,
+            },
+            _ => Step::OrderTriggers {
+                player,
+                pokemon: cards,
+                source,
+            },
+        });
     }
     None
 }
 
-fn pending(s: &Session) -> Vec<Pending> {
+/// The triggers the latest action that isn't a trigger's fired, less one for each use of the
+/// same card since (`useAbility`, `trigger`) and each decline, in the order they fired.
+fn unresolved(s: &Session) -> Vec<Pending> {
     let mut resolved = Vec::new();
     for (index, step) in s.state.history.iter().enumerate().rev() {
         match step.action.kind {
@@ -80,18 +146,45 @@ fn pending(s: &Session) -> Vec<Pending> {
             }
             _ => {}
         }
-        return fired(s, index)
-            .into_iter()
-            .filter(|t| !resolved.contains(&t.pokemon))
-            .filter(|t| !s.declined_triggers.contains(&(t.source, t.pokemon)))
-            .filter(|t| match damaged_trigger(s, t.pokemon) {
-                Some(trigger) => !script_does_nothing(s, t.player, t.pokemon, &trigger.script),
-                None => ability(s, t.player, t.pokemon)
-                    .is_ok_and(|a| check_use(s, t.player, t.pokemon, a).is_ok()),
-            })
-            .collect();
+        let mut out = fired(s, index);
+        let declined = s
+            .declined_triggers
+            .iter()
+            .filter(|(source, _)| *source == step.node)
+            .map(|&(_, card)| card);
+        for card in resolved.into_iter().chain(declined) {
+            if let Some(i) = out.iter().position(|t| t.pokemon == card) {
+                out.remove(i);
+            }
+        }
+        return out;
     }
     Vec::new()
+}
+
+fn pending(s: &Session) -> Vec<Pending> {
+    unresolved(s)
+        .into_iter()
+        .filter(|t| match card_script(s, t.pokemon) {
+            Some(script) => !script_does_nothing(s, t.player, t.pokemon, script),
+            None => {
+                ability(s, t.player, t.pokemon).is_ok_and(|a| check_use(s, t.player, t.pokemon, a).is_ok())
+            }
+        })
+        .collect()
+}
+
+/// "That Pokémon" for the trigger of `card` resolving now: the Pokémon (its owner and bottom
+/// card) the card's first trigger not yet resolved fired for, while it's still in play.
+pub(super) fn that_pokemon(s: &Session, card: Id) -> Option<(Player, Id)> {
+    let (owner, pokemon) = unresolved(s).into_iter().find(|t| t.pokemon == card)?.target?;
+    let theirs = &s.state.players[owner as usize];
+    theirs
+        .active
+        .iter()
+        .chain(&theirs.bench)
+        .any(|pk| pk.stack[0] == pokemon)
+        .then_some((owner, pokemon))
 }
 
 /// The cards and Pokémon (by bottom card) of the triggers waiting to resolve.
@@ -99,9 +192,9 @@ pub(super) fn pending_cards(s: &Session) -> Vec<Id> {
     pending(s).into_iter().map(|t| t.pokemon).collect()
 }
 
-/// Whether the card's card file has an "is damaged by an attack" trigger.
+/// Whether the card's card file gives it a trigger of its own (not an Ability's).
 pub(super) fn has_trigger(s: &Session, card: Id) -> bool {
-    damaged_trigger(s, card).is_some()
+    card_script(s, card).is_some()
 }
 
 /// The card's "is damaged by an attack" trigger, if its card file has one.
@@ -109,13 +202,30 @@ fn damaged_trigger(s: &Session, card: Id) -> Option<&'static DamagedTrigger> {
     cards::of(&s.card(card)?.id)?.when_damaged.as_ref()
 }
 
+/// The card's "put onto a Bench" trigger, if its card file has one (a Stadium's).
+fn bench_trigger(s: &Session, card: Id) -> Option<&'static BenchTrigger> {
+    cards::of(&s.card(card)?.id)?.when_benched.as_ref()
+}
+
+/// The script of the card's own trigger, if its card file has one.
+fn card_script(s: &Session, card: Id) -> Option<&'static Script> {
+    let def = cards::of(&s.card(card)?.id)?;
+    def.when_damaged
+        .as_ref()
+        .map(|t| &t.script)
+        .or(def.when_benched.as_ref().map(|t| &t.script))
+}
+
 /// The triggers an action (the history's `index`) fired.
 fn fired(s: &Session, index: usize) -> Vec<Pending> {
     let step = &s.state.history[index];
-    match step.action.kind {
+    let mut out = match step.action.kind {
         ActionKind::Attack { player, .. } => damaged(s, index, player),
-        _ => played(s, step),
-    }
+        _ => Vec::new(),
+    };
+    out.extend(evolved(s, step));
+    out.extend(benched(s, index));
+    out
 }
 
 /// The "is damaged by an attack" triggers an attack by `attacker` fired: each card attached to
@@ -164,6 +274,7 @@ fn damaged(s: &Session, index: usize, attacker: Player) -> Vec<Pending> {
                     player: owner,
                     pokemon: card,
                     source: step.node,
+                    target: None,
                 });
             }
         }
@@ -184,39 +295,155 @@ fn active_before(s: &Session, player: Player, index: usize) -> Option<Id> {
         .map(|pk| pk.stack[0])
 }
 
-/// The triggered Abilities an action fired: each Pokémon in play whose Ability's trigger
-/// matches.
-fn played(s: &Session, step: &HistoryStep) -> Vec<Pending> {
-    // The cards played from the hand by the action, with the trigger each one fires.
-    let (player, trigger) = match step.action.kind {
-        ActionKind::PlayBasic { player, .. } => (player, Trigger::PlayedFromHandToBench),
-        // Cards put onto a stack come from the hand: an evolve, or Rare Candy in a `playCard`.
-        ActionKind::Evolve { player, .. } | ActionKind::PlayCard { player, .. } => {
-            (player, Trigger::PlayedFromHandToEvolve)
-        }
-        _ => return Vec::new(),
+/// The "played from the hand to evolve" Abilities an action fired: each Pokémon it put from
+/// the hand onto a stack whose Ability has that trigger.
+fn evolved(s: &Session, step: &HistoryStep) -> Vec<Pending> {
+    // Cards put onto a stack come from the hand: an evolve, or Rare Candy in a `playCard`.
+    let (ActionKind::Evolve { player, .. } | ActionKind::PlayCard { player, .. }) = step.action.kind else {
+        return Vec::new();
     };
     step.action
         .changes
         .iter()
-        .filter_map(|c| match (&c.kind, trigger) {
-            (ChangeKind::Move { cards, to }, Trigger::PlayedFromHandToBench) if to.zone == Zone::Bench => {
-                Some(cards)
-            }
-            (ChangeKind::Move { cards, to }, Trigger::PlayedFromHandToEvolve)
-                if matches!(to.zone, Zone::Stack { .. }) =>
-            {
-                Some(cards)
-            }
+        .filter_map(|c| match &c.kind {
+            ChangeKind::Move { cards, to } if matches!(to.zone, Zone::Stack { .. }) => Some(cards),
             _ => None,
         })
         .flatten()
-        .filter(|&&pokemon| ability(s, player, pokemon).is_ok_and(|a| a.trigger == Some(trigger)))
+        .filter(|&&pokemon| {
+            ability(s, player, pokemon).is_ok_and(|a| a.trigger == Some(Trigger::PlayedFromHandToEvolve))
+        })
         .map(|&pokemon| Pending {
             player,
             pokemon: super::turn::bottom(s, player, pokemon),
             source: step.node,
+            target: None,
         })
+        .collect()
+}
+
+/// A Pokémon an action put onto a Bench: the Bench's owner, its bottom card, and its top card.
+struct Benched {
+    owner: Player,
+    pokemon: Id,
+    top: Id,
+}
+
+/// The "put onto a Bench" triggers an action (the history's `index`) fired, during a turn: for
+/// each Pokémon it put onto a Bench, in order, each watching card's trigger whose fields all
+/// pass (the Stadium in play, then each Pokémon in play with such an Ability, the turn
+/// player's first). A Stadium's trigger is controlled by the player whose Bench it is; an
+/// Ability's, by the Pokémon's owner.
+fn benched(s: &Session, index: usize) -> Vec<Pending> {
+    let Some(turn_player) = s.state.turn_player() else {
+        return Vec::new();
+    };
+    let step = &s.state.history[index];
+    let played = matches!(step.action.kind, ActionKind::PlayBasic { .. });
+    let mut moved = Vec::new();
+    let mut put = Vec::new();
+    for change in &step.action.changes {
+        match &change.kind {
+            ChangeKind::Move { cards, to } if to.zone == Zone::Bench => moved.extend(cards.iter().copied()),
+            ChangeKind::FromDeck { cards, to, .. } if to.zone == Zone::Bench => {
+                put.extend(cards.iter().map(|c| c.id))
+            }
+            _ => {}
+        }
+    }
+    if moved.is_empty() && put.is_empty() {
+        return Vec::new();
+    }
+    // The watching cards: the Stadium in play (owner of the card), and each Pokémon in play
+    // with a "put onto a Bench" Ability (its owner).
+    let mut watchers: Vec<(Player, Id, &PutOntoBench, bool)> = Vec::new();
+    if let Some(&stadium) = s.state.stadium.last()
+        && let Some(t) = bench_trigger(s, stadium)
+        && let Some(owner) = s.state.cards.get(&stadium).map(|c| c.owner)
+    {
+        watchers.push((owner, stadium, &t.on, true));
+    }
+    for side in [turn_player, 1 - turn_player] {
+        let mine = &s.state.players[side as usize];
+        for pk in mine.active.iter().chain(&mine.bench) {
+            if let Ok(a) = ability(s, side, pk.stack[0])
+                && let Some(Trigger::PutOntoBench(on)) = &a.trigger
+            {
+                watchers.push((side, pk.stack[0], on, false));
+            }
+        }
+    }
+    if watchers.is_empty() {
+        return Vec::new();
+    }
+    // A card moved to the Bench by anything but a `playBasic` may have been in play already
+    // (a switch): that isn't putting it onto the Bench.
+    if !played && !moved.is_empty() {
+        let before = in_play_before(s, index);
+        moved.retain(|id| !before.contains(id));
+    }
+    let benched: Vec<Benched> = moved
+        .into_iter()
+        .chain(put)
+        .filter_map(|id| {
+            (0..2).find_map(|owner: Player| {
+                let pk = s.state.players[owner as usize]
+                    .bench
+                    .iter()
+                    .find(|pk| pk.stack.contains(&id))?;
+                Some(Benched {
+                    owner,
+                    pokemon: pk.stack[0],
+                    top: *pk.stack.last()?,
+                })
+            })
+        })
+        .collect();
+    let mut out = Vec::new();
+    for b in &benched {
+        for &(owner, watcher, on, card) in &watchers {
+            let whose = match on.whose {
+                BenchOf::Yours => b.owner == owner,
+                BenchOf::Either => true,
+            };
+            let which = match &on.which {
+                BenchedPokemon::This => !card && b.pokemon == watcher,
+                BenchedPokemon::Passing(filter) => s.card(b.top).is_some_and(|c| filter.passes(c)),
+            };
+            let from = match on.from {
+                BenchedFrom::PlayedFromHand => played,
+                BenchedFrom::AnyZone => true,
+            };
+            let when = match on.when {
+                BenchedWhen::AnyTime => true,
+                BenchedWhen::TheirTurn => turn_player == b.owner,
+            };
+            if whose && which && from && when {
+                out.push(Pending {
+                    player: if card { b.owner } else { owner },
+                    pokemon: watcher,
+                    source: step.node,
+                    target: Some((b.owner, b.pokemon)),
+                });
+            }
+        }
+    }
+    out
+}
+
+/// Every card in play (either side's stacks) before the history's `index`, from the record
+/// folded up to it. Read only when a watched action moved a card to a Bench.
+fn in_play_before(s: &Session, index: usize) -> Vec<Id> {
+    let mut then = State::new_game(&s.record.start);
+    for step in &s.state.history[..index] {
+        if crate::game::fold::apply_action(&mut then, step.node, &step.action).is_err() {
+            return Vec::new();
+        }
+    }
+    then.players
+        .iter()
+        .flat_map(|p| p.active.iter().chain(&p.bench))
+        .flat_map(|pk| pk.stack.iter().copied())
         .collect()
 }
 
@@ -244,7 +471,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             })?;
             Ok(None)
         }
-        Step::Trigger { player, pokemon, .. } if damaged_trigger(s, pokemon).is_some() => {
+        Step::Trigger { player, pokemon, .. } if card_script(s, pokemon).is_some() => {
             use_card(s, player, pokemon);
             Ok(None)
         }
@@ -302,7 +529,7 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
 
 /// The card's `trigger` and its script, ahead of anything else queued.
 fn use_card(s: &mut Session, player: Player, card: Id) {
-    let script = &damaged_trigger(s, card).expect("checked").script;
+    let script = card_script(s, card).expect("checked");
     let mut steps = vec![Step::TriggerCard { player, card }];
     steps.extend(
         script

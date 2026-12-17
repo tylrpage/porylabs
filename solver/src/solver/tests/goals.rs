@@ -497,9 +497,10 @@ fn an_evolved_pokemon_counts_by_its_top_card_only() {
 
 // In play against a brute force. The tiny deck: 3 Dreepy, 2 Makuhita (Basic Pokémon), 2
 // Drakloak (Stage 1 from Dreepy), 3 Dragapult ex (Stage 2 from Drakloak), 3 Rare Candy, 3 Risky
-// Ruins (a Stadium). Drakloak's Recon Directive and Risky Ruins' text have no effect in the
-// engine yet, so they're blank here too (not Abra's line: Kadabra's Psychic Draw has a card
-// file now). Going second, Dreepy Active and Dreepy on the Bench since setup; you drew
+// Ruins (a Stadium). Drakloak's Recon Directive has no effect in the engine yet, so it's blank
+// here too (not Abra's line: Kadabra's Psychic Draw has a card file now). Risky Ruins puts
+// 2 damage counters on a Basic put onto the Bench, which Knocks none of these out and which no
+// in-play goal reads, so the brute force leaves it out. Going second, Dreepy Active and Dreepy on the Bench since setup; you drew
 // Dragapult ex for your turn 1 and did nothing. From before your turn 2's draw: in hand
 // Drakloak, Rare Candy, 2 Dragapult ex, Makuhita, Risky Ruins; unseen Dreepy, Makuhita,
 // Drakloak, Dragapult ex, 2 Rare Candy, 2 Risky Ruins. No Energy, so no retreating.

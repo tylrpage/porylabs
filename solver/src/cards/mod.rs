@@ -26,7 +26,9 @@
 /// to is in the Active Spot and is damaged by an attack from your opponent's Pokémon (even if
 /// this Pokémon is Knocked Out), …" is `when_damaged_by_an_attack: …` after its other lines (a
 /// `DamagedTrigger`: a script, or `if_holder(filter, script)`); a Tool with only that writes
-/// `tool: []`.
+/// `tool: []`. A Stadium's "Whenever … puts a … Pokémon onto … Bench, …" is
+/// `whenever_put_onto_bench: (put_onto_bench(filter)…, script)` after its continuous effects (a
+/// `BenchTrigger`); a Stadium with only that writes `stadium: []`.
 macro_rules! card {
     (@continuous) => { Vec::<$crate::engine::ContinuousEffect>::new() };
     (@continuous $continuous:expr) => {
@@ -39,6 +41,9 @@ macro_rules! card {
         card!(@def $name, $print, $review, $effect, $continuous, $damaged, None);
     };
     (@def $name:literal, $print:literal, $review:ident, $effect:expr, $continuous:expr, $damaged:expr, $stadium_use:expr) => {
+        card!(@def $name, $print, $review, $effect, $continuous, $damaged, $stadium_use, None);
+    };
+    (@def $name:literal, $print:literal, $review:ident, $effect:expr, $continuous:expr, $damaged:expr, $stadium_use:expr, $benched:expr) => {
         pub(crate) fn def() -> $crate::cards::CardDef {
             #[allow(unused_imports)]
             use $crate::cards::dsl::*;
@@ -50,6 +55,7 @@ macro_rules! card {
                 continuous: $continuous,
                 when_damaged: $damaged,
                 stadium_use: $stadium_use,
+                when_benched: $benched,
             }
         }
     };
@@ -106,12 +112,14 @@ macro_rules! card {
         print: $print:literal,
         review: $review:ident,
         stadium: $continuous:expr
-        $(, once_during_each_players_turn: $stadium_use:expr)? $(,)?
+        $(, once_during_each_players_turn: $stadium_use:expr)?
+        $(, whenever_put_onto_bench: $benched:expr)? $(,)?
     ) => {
         card!(@def $name, $print, $review, $crate::cards::CardEffect::Stadium,
             $crate::cards::sourced($crate::engine::continuous::Source::Stadium, $continuous),
             None,
-            None$(.or(Some(::core::convert::Into::<$crate::cards::Script>::into($stadium_use))))?);
+            None$(.or(Some(::core::convert::Into::<$crate::cards::Script>::into($stadium_use))))?,
+            None$(.or(Some(::core::convert::Into::<$crate::cards::BenchTrigger>::into($benched))))?);
     };
     (
         name: $name:literal,
@@ -140,6 +148,7 @@ macro_rules! card {
                 ),
                 when_damaged: None,
                 stadium_use: None,
+                when_benched: None,
             }
         }
     };
@@ -182,7 +191,7 @@ use crate::card_data::{Card, Cards, Damage, Kind};
 use crate::engine::Type;
 use std::sync::OnceLock;
 
-pub use dsl::{Ability, AttachTrigger, DamagedTrigger, Script};
+pub use dsl::{Ability, AttachTrigger, BenchTrigger, DamagedTrigger, Script};
 
 /// Every card file.
 const ALL: &[fn() -> CardDef] = &[
@@ -216,6 +225,7 @@ const ALL: &[fn() -> CardDef] = &[
     meg::kadabra::def,
     meg::mega_kangaskhan_ex::def,
     meg::rare_candy::def,
+    meg::risky_ruins::def,
     meg::strange_timepiece::def,
     meg::surfing_beach::def,
     pbl::gwynn::def,
@@ -269,6 +279,9 @@ pub struct CardDef {
     /// A Stadium's "Once during each player's turn, that player may …": the script a player
     /// runs by using the Stadium in play (`useStadium`, `docs/engine.md`, "Using a Stadium").
     pub stadium_use: Option<Script>,
+    /// A Stadium's "Whenever … puts a … Pokémon onto … Bench" trigger (`docs/engine.md`,
+    /// "Triggers"), if it has one.
+    pub when_benched: Option<BenchTrigger>,
 }
 
 /// The continuous effects with their source, from where the card file declares them: one

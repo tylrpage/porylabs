@@ -240,7 +240,7 @@ pub(super) fn hand_shufflers(cards: &Cards, list: &Contents) -> Shufflers {
                 found.pokemon |= pokemon.ability.as_ref().is_some_and(|a| {
                     // A trigger other than being benched from the hand might fire on a
                     // card moving from the hand: then the rule doesn't hold.
-                    let other_trigger = a.trigger.is_some_and(|t| !t.only_benched_from_hand());
+                    let other_trigger = a.trigger.as_ref().is_some_and(|t| !t.only_benched_from_hand());
                     other_trigger || shuffles_hand(&a.script)
                 })
             }

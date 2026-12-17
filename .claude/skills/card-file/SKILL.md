@@ -137,7 +137,9 @@ The card's kind is one of:
 - For a Pokémon Tool, `tool: …`; for a Stadium, `stadium: …`: its continuous effects
   (modifiers and restrictions), one or a `vec![…]` (`tool: []` for none). A Stadium's "Once during each
   player's turn, that player may …" is `once_during_each_players_turn: script` after
-  `stadium: …` (used by the `UseStadium` command, by either player; Surfing Beach). A Tool or a
+  `stadium: …` (used by the `UseStadium` command, by either player; Surfing Beach). A Stadium's
+"Whenever … puts a … Pokémon onto … Bench, …" is `whenever_put_onto_bench: (put_onto_bench(filter)…,
+script)` as its last line (Risky Ruins). A Tool or a
   Special Energy then takes `when_damaged_by_an_attack: …` as its last line for "If the
   Pokémon this card is attached to is in the Active Spot and is damaged by an attack from
   your opponent's Pokémon (even if this Pokémon is Knocked Out), …" (Spiky Energy, Lucky
@@ -272,6 +274,7 @@ card that added it. Read the doc comment before using a word.
 | `.of_type(Fighting)` | "a Basic Fighting Energy card", "a Basic Fighting Pokémon" (any type) | Fighting Gong |
 | `.of_trainer("Lillie's")` | "Lillie's Pokémon" (the name starts with it) | Lillie's Pearl |
 | `.except_named("Pecharunt ex")` | "except any Pecharunt ex" | Pecharunt ex |
+| `.not_of_type(Darkness)` | "a Basic non-Darkness Pokémon" (not of that type) | Risky Ruins |
 | `.or(filter)` | "a Pokémon or a Basic Energy card" (one `.or` per filter; a property after it panics) | Night Stretcher |
 
 **Counts**
@@ -299,6 +302,16 @@ card that added it. Read the doc comment before using a word.
 | `when_damaged_by_an_attack: script` | "If the Pokémon this card is attached to is in the Active Spot and is damaged by an attack from your opponent's Pokémon (even if this Pokémon is Knocked Out), …": fires after an `attack` whose damage (more than 0) hit the holder while Active, before the check ladder; one `trigger` action of the card, its owner the controller; skipped when its script would do nothing | Spiky Energy |
 | `if_holder(filter, script)` | "If the Darkness Pokémon this card is attached to …": fires only when the holder's top card passes | Punk Helmet |
 | `on_attacking_pokemon()` | where, for `damage_counters`: "on the Attacking Pokémon" (the Pokémon that used the latest attack, wherever it is now) | Spiky Energy |
+
+**Put-onto-a-Bench trigger** (one trigger, `Trigger::PutOntoBench`, for any watching card; `docs/engine.md`, "Triggers")
+
+| Word | Text it means | Added by |
+|---|---|---|
+| `whenever_put_onto_bench: (on, script)` (a Stadium's last line) | "Whenever … puts a … Pokémon onto … Bench, …": fires once for each Pokémon an action puts onto a Bench during a turn (any route: played, searched onto it; never the setup, a retreat or a switch) that `on` passes; one `trigger` action of the card each, controlled by the player whose Bench it is; skipped when its script would do nothing | Risky Ruins |
+| `put_onto_bench(filter)` | "puts a Basic Pokémon onto your Bench": a Pokémon whose top card passes, onto the watching card's owner's Bench, by any route, any time | Risky Ruins |
+| `.any_players()` | "any player puts … onto their Bench": either player's Bench | Risky Ruins |
+| `.during_their_turn()` | "during their turn": only during the turn of the player whose Bench it is | Risky Ruins |
+| `on_that_pokemon()` | where, for `damage_counters`: "on that Pokémon" (the Pokémon put onto the Bench that fired the trigger, either player's) | Risky Ruins |
 
 **Continuous effect words** (modifiers and restrictions; `docs/engine.md`, "Continuous effects")
 
@@ -331,7 +344,7 @@ card that added it. Read the doc comment before using a word.
 | Word | Text it means | Added by |
 |---|---|---|
 | `once_per_turn(script)` | "Once during your turn" (each Pokémon once; a bare script is an Ability with no limit) | Dudunsparce |
-| `.when_played_from_hand_to_bench()` | "when you play this Pokémon from your hand onto your Bench" | Meowth ex |
+| `.when_played_from_hand_to_bench()` | "when you play this Pokémon from your hand onto your Bench": the put-onto-a-Bench trigger for this Pokémon, onto your Bench, played from the hand (a `playBasic`; never Precious Trolley or Buddy-Buddy Poffin) | Meowth ex |
 | `.when_played_from_hand_to_evolve()` | "when you play this Pokémon from your hand to evolve 1 of your Pokémon" (Rare Candy too) | Kadabra |
 | `.may()` | "you may use this Ability" (a `May` choice; triggered Abilities only) | Meowth ex |
 | `.knocks_out_itself()` | an Ability that requires the Pokémon using it to Knock Out itself (a mark Damp reads; the Knock Out isn't a step yet) | test-only Knock Out Draw Test Pokémon |
@@ -346,7 +359,8 @@ Night Stretcher (`asc/`, discard pile search), Fighting Gong (`asc/`, `of_type`)
 (`jtg/`, `twm/`, a damaged-by-an-attack trigger, tested with an opponent attacking), Air Balloon (`asc/`, a Tool), Brave
 Bangle (`wht/`, a Tool with a target, a condition and a damage kind), Hariyama (`meg/`,
 self-damage and a triggered Ability),
-Nighttime Mine (`asc/`, a Stadium), Surfing Beach (`meg/`, a Stadium a player uses), Riolu PRE-50 and Mega Kangaskhan ex (`pre/`, `meg/`,
+Nighttime Mine (`asc/`, a Stadium), Surfing Beach (`meg/`, a Stadium a player uses), Risky Ruins
+(`meg/`, a Stadium's put-onto-a-Bench trigger, tested on both players' turns), Riolu PRE-50 and Mega Kangaskhan ex (`pre/`, `meg/`,
 non-flat damage with coin flips), Pecharunt ex (`sfa/`, a filtered switch, non-flat damage by
 a count), Flutter Mane and Alakazam (`pre/`, `meg/`, damage counters placed by an attack), Lillie's Pearl (`jtg/`, a Prize-card modifier with a Knock Out condition), Briar (`pre/`, "During this turn"), Unfair Stamp (`twm/`, a condition on the history), Flutter Mane and Genesect (restrictions from an
 Ability), Festival Grounds (a Stadium's restriction), Lunatone

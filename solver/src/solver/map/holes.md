@@ -20,10 +20,10 @@ Each row is a value of the word's fields (none when it has one), and its sort:
 Where a word is played from is its source's: an attack ends the turn and a damaged trigger
 fires during the opponent's turn, so the holes in them name nothing for a decklist.
 
-Today: 149 words: 41 with a hole, 63 read, 45 nothing the map needs.
+Today: 155 words: 42 with a hole, 64 read, 49 nothing the map needs.
 
 <details>
-<summary><b>The card (<code>card!</code>)</b> (16 words: 1 with a hole, 9 read, 6 nothing the map needs)</summary>
+<summary><b>The card (<code>card!</code>)</b> (20 words: 1 with a hole, 9 read, 10 nothing the map needs)</summary>
 
 The keys of a card file: what kind of play each part of the card is.
 
@@ -31,6 +31,13 @@ The keys of a card file: what kind of play each part of the card is.
 <summary><code>ability</code>: read</summary>
 
 - read as steps: a Pokémon's Ability and attacks, each sorted by its words
+
+</details>
+
+<details>
+<summary><code>any_players</code>: nothing the map needs</summary>
+
+- nothing the map needs: fires by itself on a Pokémon put onto a Bench while the card is in play: never a way to a piece; its script's words are sorted where they are written
 
 </details>
 
@@ -45,6 +52,13 @@ The keys of a card file: what kind of play each part of the card is.
 <summary><code>continuous</code>: read</summary>
 
 - read as a change to a piece the engine judges: its continuous effects, each sorted by its word; the engine applies them on a copy
+
+</details>
+
+<details>
+<summary><code>during_their_turn</code>: nothing the map needs</summary>
+
+- nothing the map needs: fires by itself on a Pokémon put onto a Bench while the card is in play: never a way to a piece; its script's words are sorted where they are written
 
 </details>
 
@@ -100,6 +114,13 @@ The keys of a card file: what kind of play each part of the card is.
 </details>
 
 <details>
+<summary><code>put_onto_bench</code>: nothing the map needs</summary>
+
+- nothing the map needs: fires by itself on a Pokémon put onto a Bench while the card is in play: never a way to a piece; its script's words are sorted where they are written
+
+</details>
+
+<details>
 <summary><code>review</code>: nothing the map needs</summary>
 
 - nothing the map needs: the card's identity: a way's card is read by its print from the card data
@@ -139,6 +160,13 @@ The keys of a card file: what kind of play each part of the card is.
 <summary><code>when_damaged_by_an_attack</code>: nothing the map needs</summary>
 
 - nothing the map needs: fires when the holder is damaged by the opponent's attack: never during the player's turn
+
+</details>
+
+<details>
+<summary><code>whenever_put_onto_bench</code>: nothing the map needs</summary>
+
+- nothing the map needs: fires by itself on a Pokémon put onto a Bench while the card is in play: never a way to a piece; its script's words are sorted where they are written
 
 </details>
 
@@ -624,7 +652,7 @@ What a `provided`, a `when`, an `instead` or a continuous effect's `.when` check
 </details>
 
 <details>
-<summary><b>Filters</b> (17 words: 0 with a hole, 17 read, 0 nothing the map needs)</summary>
+<summary><b>Filters</b> (18 words: 0 with a hole, 18 read, 0 nothing the map needs)</summary>
 
 Which cards a step takes or a piece counts.
 
@@ -680,6 +708,13 @@ Which cards a step takes or a piece counts.
 
 <details>
 <summary><code>hp_at_most</code>: read</summary>
+
+- read as a filter: a property of the card data a piece's cards are narrowed by (`Group::and`)
+
+</details>
+
+<details>
+<summary><code>not_of_type</code>: read</summary>
 
 - read as a filter: a property of the card data a piece's cards are narrowed by (`Group::and`)
 
@@ -751,7 +786,7 @@ Which cards a step takes or a piece counts.
 </details>
 
 <details>
-<summary><b>Damage, Special Conditions and the next turn</b> (15 words: 7 with a hole, 0 read, 8 nothing the map needs)</summary>
+<summary><b>Damage, Special Conditions and the next turn</b> (16 words: 8 with a hole, 0 read, 8 nothing the map needs)</summary>
 
 What an attack or an effect does to Pokémon rather than to where cards are.
 
@@ -813,6 +848,13 @@ What an attack or an effect does to Pokémon rather than to where cards are.
 
 <details>
 <summary><code>on_opponents_benched_in_any_way</code>: not read yet</summary>
+
+- **not read yet** (named for the decklist): a Knock Out it brings: Prize cards taken into the hand and the Pokémon with its cards to a discard pile, rules of the game the map doesn't read yet
+
+</details>
+
+<details>
+<summary><code>on_that_pokemon</code>: not read yet</summary>
 
 - **not read yet** (named for the decklist): a Knock Out it brings: Prize cards taken into the hand and the Pokémon with its cards to a discard pile, rules of the game the map doesn't read yet
 

@@ -7,5 +7,6 @@ pub(super) mod hariyama;
 pub(super) mod kadabra;
 pub(super) mod mega_kangaskhan_ex;
 pub(super) mod rare_candy;
+pub(super) mod risky_ruins;
 pub(super) mod strange_timepiece;
 pub(super) mod surfing_beach;

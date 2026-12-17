@@ -68,7 +68,7 @@ pub use effect::{
 };
 pub use lockout::{Locked, Lockout, Lockouts};
 pub use rng::Rng;
-pub use trigger::Trigger;
+pub use trigger::{BenchOf, BenchedFrom, BenchedPokemon, BenchedWhen, PutOntoBench, Trigger};
 
 /// Steps one command (or the setup) may run before the engine stops with an error instead
 /// of looping forever.
@@ -261,8 +261,8 @@ enum Step {
         pokemon: Vec<Id>,
         source: usize,
     },
-    /// A card's trigger (`when_damaged_by_an_attack`), resolving: `trigger` of the card, then
-    /// its script.
+    /// A card's trigger (`when_damaged_by_an_attack`, `whenever_put_onto_bench`), resolving:
+    /// `trigger` of the card, then its script.
     TriggerCard {
         player: Player,
         card: Id,

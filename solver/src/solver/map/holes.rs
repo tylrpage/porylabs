@@ -22,7 +22,9 @@
 //! as card files write it, is `holes.md` beside this file, written by this module's test.
 
 use crate::cards::dsl::AttackRules;
-use crate::cards::{Ability, AttachTrigger, CardDef, CardEffect, DamagedTrigger, Provides, Script};
+use crate::cards::{
+    Ability, AttachTrigger, BenchTrigger, CardDef, CardEffect, DamagedTrigger, Provides, Script,
+};
 use crate::engine::continuous::Source as From;
 use crate::engine::{
     Amount, Condition, ContinuousEffect, ContinuousKind, CostChange, Count, CountersOn, DamageCount, Each,
@@ -411,9 +413,10 @@ fn each(each: Each) -> Sort {
 
 fn counters_on(on: CountersOn) -> Sort {
     match on {
-        CountersOn::OpponentsActive | CountersOn::OpponentsBenched | CountersOn::AttackingPokemon => {
-            Hole(Decklist, KNOCK_OUT)
-        }
+        CountersOn::OpponentsActive
+        | CountersOn::OpponentsBenched
+        | CountersOn::AttackingPokemon
+        | CountersOn::ThatPokemon => Hole(Decklist, KNOCK_OUT),
     }
 }
 
@@ -492,7 +495,8 @@ fn property(property: &Property) -> Sort {
         | Property::Ancient
         | Property::Ex
         | Property::Trainers(_)
-        | Property::NotNamed(_) => Read(As::Filter, DATA),
+        | Property::NotNamed(_)
+        | Property::NotOfType(_) => Read(As::Filter, DATA),
         Property::Stage(s) => stage(*s),
         Property::OfType(t) => type_(*t),
     }
@@ -716,7 +720,7 @@ fn ability(ability: &Ability, out: &mut Vec<Sort>) {
     } = ability;
     out.push(if *once_per_turn { ONCE } else { ACTIVATED });
     if let Some(t) = fires {
-        out.push(trigger(*t));
+        out.push(trigger(t));
     }
     if *may {
         out.push(MAY);
@@ -730,9 +734,9 @@ fn ability(ability: &Ability, out: &mut Vec<Sort>) {
     script(steps, out);
 }
 
-fn trigger(trigger: Trigger) -> Sort {
+fn trigger(trigger: &Trigger) -> Sort {
     match trigger {
-        Trigger::PlayedFromHandToBench | Trigger::PlayedFromHandToEvolve => Hole(
+        Trigger::PutOntoBench(_) | Trigger::PlayedFromHandToEvolve => Hole(
             WhereMet,
             "an Ability that fires on its own: the play that fires it isn't proposed with it, so \
              its way is not judged yet where a line meets it (`Unjudged::Triggered`)",
@@ -755,6 +759,14 @@ fn attach_trigger(trigger: &AttachTrigger, out: &mut Vec<Sort>) {
         ),
     });
     script(steps, out);
+}
+
+fn bench_trigger(trigger: &BenchTrigger) -> Sort {
+    let BenchTrigger { on: _, script: _ } = trigger;
+    Nothing(
+        "fires by itself on a Pokémon put onto a Bench while the card is in play: never a way to \
+         a piece; its script's words are sorted where they are written",
+    )
 }
 
 fn damaged_trigger(trigger: &DamagedTrigger) -> Sort {
@@ -925,6 +937,7 @@ fn card(def: &CardDef) -> Vec<(bool, Sort)> {
         continuous: effects,
         when_damaged,
         stadium_use,
+        when_benched,
     } = def;
     let mut out = Vec::new();
     let mut this_turn = |sorts: Vec<Sort>, played: bool| out.extend(sorts.into_iter().map(|s| (played, s)));
@@ -966,6 +979,10 @@ fn card(def: &CardDef) -> Vec<(bool, Sort)> {
     if let Some(s) = stadium_use {
         sorts.push(STADIUM_USE);
         script(s, &mut sorts);
+    }
+    if let Some(t) = when_benched {
+        sorts.push(bench_trigger(t));
+        script(&t.script, &mut sorts);
     }
     this_turn(sorts, true);
     if let Some(t) = when_damaged {

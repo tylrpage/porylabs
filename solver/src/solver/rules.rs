@@ -3174,7 +3174,7 @@ impl Rules<'_, '_> {
                 }
                 CardEffect::Pokemon(pokemon) => {
                     if let Some(ability) = &pokemon.ability
-                        && ability.trigger == Some(Trigger::PlayedFromHandToBench)
+                        && ability.trigger.as_ref().is_some_and(Trigger::fires_on_playing_it)
                     {
                         candidates.push((Command::PlayBasic { card: id }, &ability.script, id));
                     }
@@ -3314,7 +3314,7 @@ impl Rules<'_, '_> {
                     }
                     CardEffect::Pokemon(pokemon) => {
                         let ability = pokemon.ability.as_ref()?;
-                        (ability.trigger == Some(Trigger::PlayedFromHandToBench))
+                        (ability.trigger.as_ref().is_some_and(Trigger::fires_on_playing_it))
                             .then_some(&ability.script)?
                     }
                     CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium => return None,

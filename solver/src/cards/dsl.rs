@@ -19,8 +19,8 @@ pub use crate::engine::Type::{
 };
 pub use crate::engine::Whose::{Opponents, Yours};
 pub use crate::engine::{
-    Condition, Count, CountersOn, DamageCount, Each, Effect, Filter, Flips, Lockout, Property, Stage,
-    Trigger, Type, Whose,
+    BenchOf, BenchedFrom, BenchedPokemon, BenchedWhen, Condition, Count, CountersOn, DamageCount, Each,
+    Effect, Filter, Flips, Lockout, Property, PutOntoBench, Stage, Trigger, Type, Whose,
 };
 pub use crate::game::action::ConditionKind::{Asleep, Burned, Confused, Paralyzed, Poisoned};
 pub use crate::game::action::Zone::{Bench, Deck, Discard, Hand};
@@ -72,12 +72,18 @@ pub fn once_per_turn(script: impl Into<Script>) -> Ability {
 }
 
 impl Ability {
-    /// "When you play this Pokémon from your hand onto your Bench": it fires on a `playBasic`
-    /// of this Pokémon, never when an effect puts it onto the Bench (Precious Trolley) or in
-    /// the setup. Not offered when its script would do nothing (Meowth ex's search with an
-    /// empty deck).
+    /// "When you play this Pokémon from your hand onto your Bench": the "put onto a Bench"
+    /// trigger (`PutOntoBench`) for this Pokémon, onto your Bench, played from the hand, any
+    /// time. It fires on a `playBasic` of this Pokémon, never when an effect puts it onto the
+    /// Bench (Precious Trolley) or in the setup. Not offered when its script would do nothing
+    /// (Meowth ex's search with an empty deck).
     pub fn when_played_from_hand_to_bench(mut self) -> Ability {
-        self.trigger = Some(Trigger::PlayedFromHandToBench);
+        self.trigger = Some(Trigger::PutOntoBench(PutOntoBench {
+            whose: BenchOf::Yours,
+            which: BenchedPokemon::This,
+            from: BenchedFrom::PlayedFromHand,
+            when: BenchedWhen::AnyTime,
+        }));
         self
     }
 
@@ -722,6 +728,13 @@ pub fn on_attacking_pokemon() -> CountersOn {
     CountersOn::AttackingPokemon
 }
 
+/// "on that Pokémon", for `damage_counters` in a `whenever_put_onto_bench` trigger: the
+/// Pokémon put onto the Bench that fired it, whoever's it is; no change when it's no longer in
+/// play. Added by Risky Ruins MEG-127.
+pub fn on_that_pokemon() -> CountersOn {
+    CountersOn::ThatPokemon
+}
+
 /// "on your opponent's Benched Pokémon in any way you like", for `damage_counters`.
 pub fn on_opponents_benched_in_any_way() -> CountersOn {
     CountersOn::OpponentsBenched
@@ -1165,6 +1178,14 @@ impl Filter {
         self
     }
 
+    /// "non-Darkness" in "a Basic non-Darkness Pokémon": not a Pokémon of that type, nor an
+    /// Energy that provides it. Added by Risky Ruins MEG-127.
+    pub fn not_of_type(mut self, t: Type) -> Filter {
+        assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
+        self.all.push(Property::NotOfType(t));
+        self
+    }
+
     /// "except any Pecharunt ex": not a card with this name.
     pub fn except_named(mut self, name: &'static str) -> Filter {
         assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
@@ -1577,6 +1598,55 @@ pub fn onto(filter: Filter, script: impl Into<Script>) -> AttachTrigger {
     AttachTrigger {
         onto: Some(filter),
         script: script.into(),
+    }
+}
+
+/// "Whenever … puts a … Pokémon onto … Bench, …": a card's trigger on a Pokémon put onto a
+/// Bench (`docs/engine.md`, "Triggers"), with the script it runs, which acts on that Pokémon
+/// (`on_that_pokemon()`). It fires once per Pokémon put onto a Bench whose fields pass, during
+/// a turn, and resolves as a `trigger` action of the card, controlled by the player whose Bench
+/// it is; skipped, writing nothing, when its script would do nothing. A Stadium writes it as
+/// `whenever_put_onto_bench: (put_onto_bench(filter)…, script)`. Added by Risky Ruins MEG-127.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BenchTrigger {
+    pub on: PutOntoBench,
+    pub script: Script,
+}
+
+impl<S: Into<Script>> From<(PutOntoBench, S)> for BenchTrigger {
+    fn from((on, script): (PutOntoBench, S)) -> BenchTrigger {
+        BenchTrigger {
+            on,
+            script: script.into(),
+        }
+    }
+}
+
+/// "puts a Basic Pokémon onto your Bench": the "put onto a Bench" trigger (`PutOntoBench`) for
+/// a Pokémon whose card passes `which`, onto the watching card's owner's Bench, by any route
+/// (played from the hand or put there by an effect), any time. `.any_players()` and
+/// `.during_their_turn()` narrow or widen it.
+pub fn put_onto_bench(which: Filter) -> PutOntoBench {
+    PutOntoBench {
+        whose: BenchOf::Yours,
+        which: BenchedPokemon::Passing(which),
+        from: BenchedFrom::AnyZone,
+        when: BenchedWhen::AnyTime,
+    }
+}
+
+impl PutOntoBench {
+    /// "any player puts … onto their Bench": either player's Bench.
+    pub fn any_players(mut self) -> PutOntoBench {
+        self.whose = BenchOf::Either;
+        self
+    }
+
+    /// "during their turn": only during the turn of the player whose Bench it is; one put onto
+    /// a player's Bench during the other player's turn doesn't fire it (owner, 2026-12-17).
+    pub fn during_their_turn(mut self) -> PutOntoBench {
+        self.when = BenchedWhen::TheirTurn;
+        self
     }
 }
 

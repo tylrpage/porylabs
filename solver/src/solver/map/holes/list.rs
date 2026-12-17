@@ -249,6 +249,38 @@ fn words() -> Vec<Word> {
             one(out[0])
         }),
         word(
+            "whenever_put_onto_bench",
+            card,
+            one(h::bench_trigger(&BenchTrigger::from((
+                put_onto_bench(pokemon()),
+                draw(1),
+            )))),
+        ),
+        word(
+            "put_onto_bench",
+            card,
+            one(h::bench_trigger(&BenchTrigger::from((
+                put_onto_bench(pokemon()),
+                draw(1),
+            )))),
+        ),
+        word(
+            "any_players",
+            card,
+            one(h::bench_trigger(&BenchTrigger::from((
+                put_onto_bench(pokemon()).any_players(),
+                draw(1),
+            )))),
+        ),
+        word(
+            "during_their_turn",
+            card,
+            one(h::bench_trigger(&BenchTrigger::from((
+                put_onto_bench(pokemon()).during_their_turn(),
+                draw(1),
+            )))),
+        ),
+        word(
             "if_holder",
             card,
             one(h::damaged_trigger(&if_holder(pokemon(), draw(1)))),
@@ -270,12 +302,17 @@ fn words() -> Vec<Word> {
         word(
             "when_played_from_hand_to_bench",
             scripts,
-            one(h::trigger(Trigger::PlayedFromHandToBench)),
+            one(h::trigger(
+                &once_per_turn(draw(1))
+                    .when_played_from_hand_to_bench()
+                    .trigger
+                    .unwrap(),
+            )),
         ),
         word(
             "when_played_from_hand_to_evolve",
             scripts,
-            one(h::trigger(Trigger::PlayedFromHandToEvolve)),
+            one(h::trigger(&Trigger::PlayedFromHandToEvolve)),
         ),
         word("may", scripts, one(h::MAY)),
         word("only_one_per_turn_named", scripts, one(h::NAMED_LIMIT)),
@@ -528,6 +565,7 @@ fn words() -> Vec<Word> {
             damage,
             one(h::counters_on(on_attacking_pokemon())),
         ),
+        word("on_that_pokemon", damage, one(h::counters_on(on_that_pokemon()))),
         word(
             "on_opponents_benched_in_any_way",
             damage,
@@ -678,6 +716,7 @@ fn words() -> Vec<Word> {
         ("without_rule_box", pokemon().without_rule_box()),
         ("of_trainer", pokemon().of_trainer("Lillie's")),
         ("except_named", pokemon().except_named("X")),
+        ("not_of_type", pokemon().not_of_type(Darkness)),
         ("tera", pokemon().tera()),
         ("ancient", pokemon().ancient()),
         ("ex", pokemon().ex()),
@@ -1023,10 +1062,11 @@ fn the_card_macros_keys_are_words() {
         "tool",
         "stadium",
         "once_during_each_players_turn",
+        "whenever_put_onto_bench",
     ] {
         assert!(words.contains(key), "{key}: {words:?}");
     }
-    assert_eq!(words.len(), 14, "{words:?}");
+    assert_eq!(words.len(), 15, "{words:?}");
 }
 
 /// Writes the list; fails when it was stale (run again, and commit the file).

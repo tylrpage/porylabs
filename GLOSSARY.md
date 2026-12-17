@@ -169,7 +169,10 @@ An effect that fires by itself on what just happened ("when you play this Pokém
 hand onto your Bench", "when this Pokémon is Knocked Out"), not by a command. A "may" in it
 is a choice as it fires; several at once give their controller a choice of order. An
 **attach trigger** is a Special Energy's "when you attach this card from your hand", fired
-only by the turn's attachment and run inside it.
+only by the turn's attachment and run inside it. A **put-onto-a-Bench trigger** is the one
+trigger for a Pokémon put onto a Bench, whatever card watches it (an Ability, a Stadium):
+whose Bench, which Pokémon, from where and when; moving to the Bench from the Active Spot
+(a retreat, a switch) isn't putting it there.
 _Avoid_: passive, auto-ability
 
 **Called**:

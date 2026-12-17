@@ -353,11 +353,26 @@ worked out from the history like the setup:
   Live orders them itself, `docs/live-differences.md`). One with "you may use this
   Ability" asks a `May` choice (the Pokémon as the one option; picking nothing declines);
   a yes, or a trigger with no "may", writes one `useAbility` with its script's changes, so
-  only a yes counts toward the player's limits (owner, 2026-11-28). The only trigger so far
-  is "when you play this Pokémon from your hand onto your Bench": a `playBasic`'s move of it
-  to the Bench. An effect that puts it onto the Bench (Precious Trolley) and placing it in
-  the setup never fire it: Last-Ditch Catch needs Meowth ex played from the hand onto the
-  Bench, and Trolley puts it straight onto the Bench (owner, 2026-11-29). A Tool's or Special Energy's "is damaged by an attack" trigger
+  only a yes counts toward the player's limits (owner, 2026-11-28). **One trigger for a
+  Pokémon put onto a Bench** (`Trigger::PutOntoBench`, M6.2): its fields say whose Bench (the
+  watching card's owner's, or either player's), which Pokémon (the watching Pokémon itself,
+  or any whose top card passes a filter), from where (played from the hand, a `playBasic`; or
+  any route, an effect's search onto the Bench too) and when (any time, or only during the
+  turn of the player whose Bench it is). It fires once for each Pokémon an action puts onto a
+  Bench during a turn (a `move` or a deck `fromDeck` to a Bench) whose fields all pass, for
+  each watching card: the Stadium in play and each Pokémon in play whose Ability has it. The
+  setup never fires it, and neither does a Pokémon already in play moving to the Bench (a
+  retreat or a switch is a `switch`; a `move` of a card that was in play before the action,
+  read from the record folded to before it, is skipped): retreating to the Bench or devolving
+  there isn't putting it onto the Bench (compendium 2329 and 2328, 2026-04-09). "When you play
+  this Pokémon from your hand onto your Bench" (Meowth ex) is this Pokémon, your Bench, played
+  from the hand, any time: an effect that puts it onto the Bench (Precious Trolley) never
+  fires it, since Trolley puts it straight onto the Bench (owner, 2026-11-29). A Stadium's
+  (Risky Ruins, `whenever_put_onto_bench`) resolves as a card's trigger, one `trigger` action of
+  the Stadium per Pokémon, controlled by the player whose Bench it is, with no "may"; its
+  script acts on that Pokémon (`on_that_pokemon()`). Several from one card resolve in the order
+  the Pokémon were put onto the Bench (the order choice is among cards); a card's resolved and
+  declined triggers are counted off that order, from the history. A Tool's or Special Energy's "is damaged by an attack" trigger
   (M8 08, "Knock Outs, prizes and attacks") is waiting the same way: what the latest action
   that isn't a `useAbility` or a `trigger` fired, less the cards whose `trigger` came since; it
   has no "may" and writes a `trigger` action of the card.
@@ -550,7 +565,8 @@ What a triggered or replacement effect can hook, as a checklist for the DSL:
   evolving, retreating, using a Special Energy, and taking a Prize card.
 - **Turn phases**: start of turn (before the draw, the draw, after the draw), end of turn,
   Checkup.
-- **Changes on the table**: a Pokémon comes into play; moves within play (switch, retreat,
+- **Changes on the table**: a Pokémon comes into play (built: put onto a Bench,
+  `Trigger::PutOntoBench`, "Triggers" above); moves within play (switch, retreat,
   promote); leaves play (Knocked Out, back to the hand or deck, discarded). These three are
   different events: moving within play never fires "leaves play". Also: cards discarded,
   damage taken, a Pokémon evolves or devolves, a card is revealed.
