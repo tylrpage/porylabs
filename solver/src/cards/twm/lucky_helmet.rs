@@ -20,7 +20,8 @@ card! {
 mod tests {
     use crate::cards::testing::*;
     use crate::engine::{Chance, ChanceKind, Command, Outcome, Pause, Session};
-    use crate::game::action::ActionKind;
+    use crate::game::Viewer;
+    use crate::game::action::{ActionKind, ChangeKind, Loc, Zone};
 
     const HELMET: &str = "TWM-158";
     const MAKUHITA: &str = "MEG-72"; // 80 HP, the holder
@@ -114,6 +115,46 @@ mod tests {
             matches!(kinds[trigger + 1], ActionKind::KnockOut { .. }),
             "{kinds:?}"
         );
+    }
+
+    /// On a table built elsewhere (the importer's), just after their attack: only the
+    /// Active's Helmet is a trigger waiting, not the one on the Bench (`docs/live-import.md`,
+    /// "No question whose answer changes nothing", #82).
+    #[test]
+    fn on_a_table_after_their_attack_only_the_actives_helmet_is_waiting() {
+        let s = facing(
+            &[MAKUHITA, MAKUHITA, HELMET, HELMET],
+            1,
+            &[RIOLU, FIGHTING, FIGHTING],
+            0,
+        );
+        let s = with_on_active(&s, 0, &[HELMET]);
+        let s = with_on_active(&s, 1, &[FIGHTING, FIGHTING]);
+        let benched = s.state().players[0].bench[0].stack[0];
+        let other = in_hand(&s, HELMET)[0];
+        let s = with_changes(
+            &s,
+            vec![ChangeKind::Move {
+                cards: vec![other],
+                to: Loc {
+                    zone: Zone::Attached { on: benched },
+                    player: None,
+                },
+            }],
+        );
+        let active_helmet = helmet(&s);
+        let mut s = s;
+        their_attack(&mut s, 0);
+        let attack = s
+            .record()
+            .nodes
+            .iter()
+            .position(|n| matches!(n.action.kind, ActionKind::Attack { .. }))
+            .expect("their attack");
+        let table = crate::game::fold(s.record(), Some(attack)).unwrap();
+        let on = Session::on_table(cards(), s.record().start.clone(), Viewer::All, table, 1);
+        assert!(on.has_trigger(other));
+        assert_eq!(on.pending_triggers(), vec![active_helmet]);
     }
 
     #[test]

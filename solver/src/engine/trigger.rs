@@ -94,6 +94,16 @@ fn pending(s: &Session) -> Vec<Pending> {
     Vec::new()
 }
 
+/// The cards and Pokémon (by bottom card) of the triggers waiting to resolve.
+pub(super) fn pending_cards(s: &Session) -> Vec<Id> {
+    pending(s).into_iter().map(|t| t.pokemon).collect()
+}
+
+/// Whether the card's card file has an "is damaged by an attack" trigger.
+pub(super) fn has_trigger(s: &Session, card: Id) -> bool {
+    damaged_trigger(s, card).is_some()
+}
+
 /// The card's "is damaged by an attack" trigger, if its card file has one.
 fn damaged_trigger(s: &Session, card: Id) -> Option<&'static DamagedTrigger> {
     cards::of(&s.card(card)?.id)?.when_damaged.as_ref()

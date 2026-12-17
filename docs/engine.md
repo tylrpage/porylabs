@@ -221,6 +221,16 @@ has to wait, and `pause()` says for what:
 Every rejection (a command, an answer, a called outcome) is a `Reason` and writes nothing.
 The setup runs straight on into turn 1; there is no pause between them.
 
+`Session::on_table(cards, start, viewpoint, state, player)` (#222) is a session for queries
+on a table built elsewhere: the Live importer's, as far as it has read a log. Nothing runs;
+it waits for `player`'s commands. `check_command` gives the verdict `submit` would,
+`pending_triggers` the triggers waiting (a card's own trigger by the card, a triggered
+Ability by the Pokémon's bottom card), and `has_trigger` whether a card's card file gives it
+a trigger the engine fires. On such a table a card whose print isn't known (a hand the log
+never showed) could be any card, so it passes every filter: Lunatone's cost of a Basic
+Fighting Energy from the opponent's unseen hand can be paid, and the log's next lines show
+what was discarded.
+
 ### Setup
 
 The rulebook's order, from two decks to the start of turn 1:

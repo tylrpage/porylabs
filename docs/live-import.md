@@ -402,6 +402,23 @@ real logs happen to hit them:
     counters on the Pokémon just benched, so it has one target (#218); Lucky Helmet triggers
     only for the Active damaged by an attack, so only the Active's Helmet fits (#82). A card
     with no card file keeps asking as now.
+    Built (#222), the importer's first use of the engine (`Builder::engine`: a
+    `Session::on_table` on the table built so far, `docs/engine.md`):
+    - "X was activated." for a card attached to a Pokémon: a copy whose card file gives it a
+      trigger (`has_trigger`) is a candidate only when the engine has that trigger waiting
+      (`pending_triggers`). Copies without such a trigger are kept as before. The card just
+      attached (an Energy's "when you attach") is still the only candidate.
+    - An Ability's use ("used X", or "played X" for a Pokémon): a Pokémon whose card file
+      has the Ability is a candidate only when the engine allows the use, by its check of
+      the `useAbility` command, or for a triggered Ability by its trigger waiting. One
+      without keeps the text rules above (once a turn, "when you play this Pokémon", "in the
+      Active Spot", the limit on the player).
+    - A card played from the hand (a Trainer), when the hand holds copies of more than one
+      print of it: a copy with a card file is a candidate only when the engine allows the
+      `playCard`. With one print there's no question, so the engine isn't asked.
+    - Every candidate ruled out is a contradiction, as a failed clue is (a second Lunar Cycle
+      in a turn: "can't use more than 1 Lunar Cycle Ability each turn").
+    - An attack has one candidate, the Active, so it needs no check.
   - On the opponent's turn, a difference that is gone by the end of that turn isn't asked:
     analysis runs only on your turn, so it can't reach a node you analyse, and the search
     already checks the rest of that turn fits either way. Which Munkidori used Adrena-Brain

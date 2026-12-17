@@ -3,7 +3,7 @@
 //! dependent pair. Which Lunatone used Lunar Cycle isn't asked: its text never says "this
 //! Pokémon", so it doesn't matter.
 
-use porytools_solver::game;
+use porytools_solver::game::{self, ActionKind};
 use porytools_solver::import::{self, Answer, ImportInput, ImportResult};
 
 mod common;
@@ -184,11 +184,11 @@ fn whose_energy_moved_is_a_board_pick() {
     assert!(run(&log, &input).questions.is_empty());
 }
 
-/// Which attached card was activated is asked the same way: whose Lucky Helmet it was. The
+/// Which attached card was activated is read from its card file in the engine (#82): the
 /// opponent's second Lucky Helmet (on Chikorita) is added to a real log, so two Pokémon have
-/// one when it's activated.
+/// one when it's activated, but only the Active's was damaged by an attack, so it isn't asked.
 #[test]
-fn whose_card_was_activated_is_a_board_pick() {
+fn only_the_card_its_card_file_fires_for_was_activated() {
     let played = "Opponent played Chikorita to the Bench.\n";
     let log = read("tests/fixtures/live/alakazam-ogerpon-meganium.txt")
         .replacen(
@@ -207,32 +207,24 @@ fn whose_card_was_activated_is_a_board_pick() {
         ..Default::default()
     };
     let r = run(&log, &input);
+    assert_eq!(r.stop, None);
+    assert!(log.contains("Opponent attached Lucky Helmet to Chikorita on the Bench."));
     let asked = common::asked_at(&r, &log, "Lucky Helmet was activated.");
-    let [q] = asked[..] else {
-        panic!("{:?}", shape(&r));
-    };
-    assert_eq!(q.prompt, "Which Pokémon's Lucky Helmet was activated?");
-    let state = game::fold(&r.record, Some(q.node - 1)).unwrap();
-    let ps = &state.players[1];
+    assert!(asked.is_empty(), "{asked:?}");
+    // The first Helmet's Trigger action is the Active's (Teal Mask Ogerpon ex).
     let cards = cards();
-    let name = |id: u32| cards.of_print(state.print_of(id).unwrap()).unwrap().name.clone();
-    let mut holders: Vec<String> = q
-        .options
-        .iter()
-        .map(|o| {
-            let import::Pick::Instance(id) = o else {
-                panic!("{q:?}")
+    let (state, card) = (0..r.record.nodes.len())
+        .find_map(|n| {
+            let ActionKind::Trigger { card, .. } = r.record.nodes[n].action.kind else {
+                return None;
             };
-            let pk = ps
-                .active
-                .iter()
-                .chain(&ps.bench)
-                .find(|p| p.stack[0] == *id)
-                .unwrap_or_else(|| panic!("not one of the opponent's Pokémon: {q:?}"));
-            assert!(pk.attached.iter().any(|&a| name(a) == "Lucky Helmet"));
-            name(*pk.stack.last().unwrap())
+            let state = game::fold(&r.record, Some(n - 1)).unwrap();
+            let print = state.print_of(card)?;
+            (cards.of_print(print)?.name == "Lucky Helmet").then_some((state, card))
         })
-        .collect();
-    holders.sort();
-    assert_eq!(holders, ["Chikorita", "Teal Mask Ogerpon ex"]);
+        .expect("the Helmet's trigger");
+    let name = |id: u32| cards.of_print(state.print_of(id).unwrap()).unwrap().name.clone();
+    let active = state.players[1].active.as_ref().unwrap();
+    assert!(active.attached.contains(&card));
+    assert_eq!(name(*active.stack.last().unwrap()), "Teal Mask Ogerpon ex");
 }

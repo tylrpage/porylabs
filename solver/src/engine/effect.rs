@@ -896,8 +896,12 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
 }
 
 /// Whether the card passes `filter`. A filter every card passes ("2 other cards") looks at no
-/// print, so it reads nothing (`Session::reads`); the card must still be known.
+/// print, so it reads nothing (`Session::reads`); the card must still be known, but on a
+/// table built from a log (`Session::on_table`) an unknown card could be any card.
 fn passes(s: &Session, id: Id, filter: &Filter) -> bool {
+    if s.hidden_may_be_any() && s.state.print_of(id).is_none() {
+        return true;
+    }
     if filter.is_any() {
         return s.state.print_of(id).is_some();
     }

@@ -1109,6 +1109,9 @@ pub struct Session<'c> {
     rng: Rng,
     /// The cards the command being played (or the last one) read (`reads`).
     reads: RefCell<Reads>,
+    /// A table built from a log (`on_table`): a card whose print isn't known could be any
+    /// card, so it passes every filter.
+    hidden_may_be_any: bool,
 }
 
 /// What a played command read so far (`docs/engine.md`, "What a command read").
@@ -1151,6 +1154,7 @@ impl Clone for Session<'_> {
             steps,
             rng,
             reads,
+            hidden_may_be_any,
         } = self;
         let record = {
             profile!("engine: clone the record");
@@ -1175,6 +1179,7 @@ impl Clone for Session<'_> {
             steps: *steps,
             rng: rng.clone(),
             reads: reads.clone(),
+            hidden_may_be_any: *hidden_may_be_any,
         }
     }
 }
@@ -1263,9 +1268,54 @@ impl<'c> Session<'c> {
             steps: 0,
             rng: Rng::new(seed),
             reads: RefCell::default(),
+            hidden_may_be_any: false,
         };
         session.run();
         Ok(session)
+    }
+
+    /// A session on a table built elsewhere (the importer's, as far as it has read a log):
+    /// `state` with its history from `start`, waiting for `player`'s commands. For asking what
+    /// the rules allow on that table (`check_command`, `pending_triggers`), not for playing on:
+    /// nothing runs. A card the table doesn't know (a hand the log never showed) could be any
+    /// card, so it passes every filter: the log's own lines show what it was.
+    pub fn on_table(
+        cards: &'c Cards,
+        start: Start,
+        viewpoint: Viewer,
+        state: State,
+        player: Player,
+    ) -> Session<'c> {
+        let record = Record {
+            format: FORMAT.into(),
+            version: VERSION,
+            viewpoint,
+            source: Source::PtcglImport,
+            players: [PlayerInfo::default(), PlayerInfo::default()],
+            start,
+            nodes: Vec::new(),
+        };
+        Session {
+            cards,
+            placeholder: Card::placeholder(),
+            passive: None,
+            record,
+            at: None,
+            state,
+            queue: VecDeque::new(),
+            building: None,
+            waiting: None,
+            pause: Pause::Commands(player),
+            called: false,
+            declined: [false; 2],
+            declined_triggers: Vec::new(),
+            prizes_unseen: false,
+            next_id: Id::MAX,
+            steps: 0,
+            rng: Rng::new(0),
+            reads: RefCell::default(),
+            hidden_may_be_any: true,
+        }
     }
 
     /// From now on, Prize cards the record's viewer takes go to their hand without being
@@ -1376,6 +1426,28 @@ impl<'c> Session<'c> {
                 (c, verdict)
             })
             .collect()
+    }
+
+    /// Whether a card the session doesn't know could be any card (`on_table`).
+    pub(crate) fn hidden_may_be_any(&self) -> bool {
+        self.hidden_may_be_any
+    }
+
+    /// Whether the command is legal now, as `submit` checks it, without running it.
+    pub fn check_command(&self, command: &Command) -> Result<(), Reason> {
+        self.check(command)
+    }
+
+    /// The triggers waiting to resolve (`trigger.rs`): for a card's trigger the card, for a
+    /// triggered Ability the Pokémon's bottom card.
+    pub fn pending_triggers(&self) -> Vec<Id> {
+        trigger::pending_cards(self)
+    }
+
+    /// Whether the card's card file gives it a trigger the engine fires by itself (an "is
+    /// damaged by an attack" trigger).
+    pub fn has_trigger(&self, card: Id) -> bool {
+        trigger::has_trigger(self, card)
     }
 
     /// Whether the player's Active could use its attack at `position` but for the going-first

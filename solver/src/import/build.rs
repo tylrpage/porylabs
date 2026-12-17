@@ -15,9 +15,10 @@ use ts_rs::TS;
 use super::log::{Entry, Event, Log, OPPONENT, PlayDest, Spot, Sub, SubEvent, Used, YOU};
 use super::table::{self, Fetch};
 use crate::card_data::{Card, Cards, Kind};
+use crate::engine::{Command, Reason, Session};
 use crate::game::action::{Coin, ConditionKind, DeckPos, EndReason, Flag, Note};
 use crate::game::fold::{apply_change, begin_action, face_down_now, finish_action, with_known_cards};
-use crate::game::record::{Contents, StartDeck, StartPlayer};
+use crate::game::record::{Contents, Start, StartDeck, StartPlayer};
 use crate::game::state::Pokemon;
 use crate::game::{
     Action, ActionKind, Change, ChangeKind, Id, Loc, NewCard, Player, Print, State, Viewer, Zone, queries,
@@ -157,21 +158,7 @@ struct Saved<'a> {
 
 impl<'a> Search<'a> {
     pub fn new(input: &'a Input<'a>) -> Search<'a> {
-        let total: u32 = input.decklist.iter().map(|(_, n)| n).sum();
-        let start = [
-            StartPlayer {
-                deck: StartDeck {
-                    count: total,
-                    contents: Some(input.decklist.clone()),
-                },
-            },
-            StartPlayer {
-                deck: StartDeck {
-                    count: 60,
-                    contents: None,
-                },
-            },
-        ];
+        let start = start_players(input);
         let state = State::new_game(&crate::game::record::Start {
             players: start.clone(),
         });
@@ -404,6 +391,26 @@ struct Builder<'a> {
     blame: Option<String>,
     /// The last activation that changed nothing (`activated`): its entry and its action.
     quiet_trigger: Option<(usize, usize)>,
+}
+
+/// The start of the record an import builds: your deck from your decklist, the opponent's 60
+/// unknown cards.
+fn start_players(input: &Input) -> [StartPlayer; 2] {
+    let total: u32 = input.decklist.iter().map(|(_, n)| n).sum();
+    [
+        StartPlayer {
+            deck: StartDeck {
+                count: total,
+                contents: Some(input.decklist.clone()),
+            },
+        },
+        StartPlayer {
+            deck: StartDeck {
+                count: 60,
+                contents: None,
+            },
+        },
+    ]
 }
 
 fn player_name(p: Player) -> &'static str {
@@ -891,12 +898,38 @@ impl<'a> Builder<'a> {
     }
 
     /// Which of `p`'s Pokémon named `name` used its Ability `ability` (the Active first).
-    /// Once a turn, not one that already used it this turn. When the Ability's text never
+    /// A Pokémon whose card file has the Ability is a candidate only when the engine allows
+    /// its use on this table (its check of the command; a triggered Ability's trigger
+    /// waiting). For one without, the rules below read its text, as before card files:
+    /// once a turn, not one that already used it this turn. When the Ability's text never
     /// says "this Pokémon", which one used it changes nothing but which is marked as used,
     /// so it isn't asked: the search keeps any that fits the log (a later use by a second
     /// copy, or the first one leaving play, settles it).
     fn pick_ability_user(&mut self, p: Player, name: &str, ability: &str) -> R<Id> {
-        self.check_ability_limit(p, ability)?;
+        let engine = self.engine(p);
+        let waiting = engine.pending_triggers();
+        // Per copy, whether the engine allows the use, when its card file has the Ability: by
+        // the check of the command, or for a triggered Ability by its trigger waiting.
+        let verdict = |bottom: Id| match engine.check_command(&Command::UseAbility { pokemon: bottom }) {
+            Err(Reason::TriggeredAbility) if waiting.contains(&bottom) => Some(Ok(())),
+            Err(Reason::AbilityUnsupported) => None,
+            v => Some(v),
+        };
+        let from_files: BTreeMap<Id, Result<(), Reason>> = self
+            .pokemon(p)
+            .filter(|(_, pk)| self.top_name(pk) == Some(name))
+            .filter_map(|(_, pk)| verdict(pk.stack[0]).map(|v| (pk.stack[0], v)))
+            .collect();
+        if from_files.is_empty() {
+            self.check_ability_limit(p, ability)?;
+        } else if from_files.values().all(Result::is_err)
+            && from_files.values().any(|v| *v == Err(Reason::NamedAbilityUsed))
+        {
+            return contra(format!(
+                "{} can't use more than 1 {ability} Ability each turn",
+                player_name(p)
+            ));
+        }
         let used = queries::abilities_used_this_turn(&self.state);
         let mut ids = Vec::new();
         let mut matters = false;
@@ -913,6 +946,13 @@ impl<'a> Builder<'a> {
                 continue;
             };
             let text = a.text.to_lowercase();
+            if let Some(v) = from_files.get(&pk.stack[0]) {
+                if v.is_ok() {
+                    matters |= text.contains("this pokémon");
+                    ids.push(pk.stack[0]);
+                }
+                continue;
+            }
             if text.contains("once during your turn") && used.contains(&pk.stack[0]) {
                 continue;
             }
@@ -1076,6 +1116,49 @@ impl<'a> Builder<'a> {
             return Ok((id, Some(print)));
         }
         contra(format!("{} had no {name} in hand", player_name(p)))
+    }
+
+    /// `hand_pick` for a card played from the hand: when the hand holds copies of more than
+    /// one print (a question), a known copy whose card file the engine has is a candidate only
+    /// when the engine allows playing it on this table.
+    fn hand_pick_playable(&mut self, p: Player, name: &str, prompt: String) -> R<(Id, Option<Print>)> {
+        let prints: BTreeSet<&str> = self.state.players[p as usize]
+            .hand
+            .iter()
+            .filter(|&&id| self.name_of(id) == Some(name))
+            .filter_map(|&id| self.state.print_of(id))
+            .collect();
+        if prints.len() < 2 {
+            return self.hand_pick(p, name, prompt);
+        }
+        let engine = self.engine(p);
+        let ruled_out: Vec<Id> = self.state.players[p as usize]
+            .hand
+            .iter()
+            .copied()
+            .filter(|&id| self.name_of(id) == Some(name))
+            .filter(|&id| self.card(id).is_some_and(|c| crate::cards::of(&c.id).is_some()))
+            .filter(|&id| engine.check_command(&Command::PlayCard { card: id }).is_err())
+            .collect();
+        if ruled_out.is_empty() {
+            return self.hand_pick(p, name, prompt);
+        }
+        let known: Vec<Id> = self.state.players[p as usize]
+            .hand
+            .iter()
+            .copied()
+            .filter(|&id| self.name_of(id) == Some(name) && !ruled_out.contains(&id))
+            .collect();
+        if !known.is_empty() {
+            return Ok((self.choose_instance(known, prompt), None));
+        }
+        // An unknown card in the hand may still be it.
+        let hand = &self.state.players[p as usize].hand;
+        if let Some(&id) = hand.iter().find(|&&id| self.state.print_of(id).is_none()) {
+            let print = self.print_for(p, name)?;
+            return Ok((id, Some(print)));
+        }
+        contra(format!("{} couldn't play {name} here", player_name(p)))
     }
 
     fn reveal(&mut self, id: Id, print: Option<Print>) -> R<()> {
@@ -1688,6 +1771,20 @@ impl<'a> Builder<'a> {
         table
     }
 
+    /// The engine on the table built so far, waiting for `player`'s commands: what the card
+    /// files allow there (`docs/live-import.md`, "No question whose answer changes nothing").
+    fn engine(&self, player: Player) -> Session<'a> {
+        Session::on_table(
+            self.input.cards,
+            Start {
+                players: start_players(self.input),
+            },
+            Viewer::Player(YOU),
+            self.state.clone(),
+            player,
+        )
+    }
+
     /// "Telepathic Psychic Energy was activated.": a Stadium, or a card attached to a
     /// Pokémon (an Energy just attached, a Tool), does what its text says.
     ///
@@ -1734,6 +1831,18 @@ impl<'a> Builder<'a> {
         }
         if ids.is_empty() {
             return contra(format!("{card} isn't in play"));
+        }
+        // A copy whose card file gives it a trigger is a candidate only when the engine has
+        // its trigger waiting on this table (Lucky Helmet: only the damaged Active's).
+        if just.is_none() {
+            let engine = self.engine(self.state.turn_player().unwrap_or(YOU));
+            if ids.iter().any(|&id| engine.has_trigger(id)) {
+                let waiting = engine.pending_triggers();
+                ids.retain(|id| !engine.has_trigger(*id) || waiting.contains(id));
+                if ids.is_empty() {
+                    return contra(format!("no {card} in play had its trigger waiting"));
+                }
+            }
         }
         let id = self.choose_attached(ids, format!("Which Pokémon's {card} was activated?"));
         let owner = self.state.cards[&id].owner;
@@ -1904,7 +2013,7 @@ impl<'a> Builder<'a> {
             self.put_back(who)?;
             return self.end();
         }
-        let (id, print) = self.hand_pick(who, card, format!("Which {card} was played?"))?;
+        let (id, print) = self.hand_pick_playable(who, card, format!("Which {card} was played?"))?;
         self.used.insert(card.to_string());
         self.begin(
             ActionKind::PlayCard {

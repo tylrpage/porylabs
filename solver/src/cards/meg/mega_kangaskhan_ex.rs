@@ -18,8 +18,8 @@ card! {
 mod tests {
     use crate::cards::testing::*;
     use crate::engine::{Chance, ChanceKind, Command, Outcome, Pause, Reason, Session};
-    use crate::game::Id;
     use crate::game::action::{ChangeKind, Coin};
+    use crate::game::{Id, Viewer};
 
     const KANGASKHAN: &str = "MEG-104";
     const MAKUHITA: &str = "MEG-72"; // 80 HP, Weakness Psychic
@@ -63,6 +63,27 @@ mod tests {
         let mut s = s;
         assert_eq!(
             s.submit(Command::UseAbility { pokemon: benched }),
+            Err(Reason::ConditionNotMet)
+        );
+    }
+
+    /// The same check on a table built elsewhere (the importer's): the Active may use Run
+    /// Errand, the Benched one may not.
+    #[test]
+    fn on_a_table_only_the_active_may_use_run_errand() {
+        let s = two_kangaskhan();
+        let active = s.state().players[0].active.as_ref().unwrap().stack[0];
+        let benched = s.state().players[0].bench[0].stack[0];
+        let on = Session::on_table(
+            cards(),
+            s.record().start.clone(),
+            Viewer::All,
+            s.state().clone(),
+            0,
+        );
+        assert_eq!(on.check_command(&Command::UseAbility { pokemon: active }), Ok(()));
+        assert_eq!(
+            on.check_command(&Command::UseAbility { pokemon: benched }),
             Err(Reason::ConditionNotMet)
         );
     }
