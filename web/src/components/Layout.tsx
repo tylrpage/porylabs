@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet, useMatch } from 'react-router'
 import Disclaimer from './Disclaimer.tsx'
+import ThemeSelect from './ThemeSelect.tsx'
 
 export default function Layout() {
   // The replay board uses the whole window: full width, and exactly the height under the
@@ -21,6 +22,7 @@ export default function Layout() {
             <NavLink to="/replay">Replay</NavLink>
             <NavLink to="/about">About</NavLink>
           </nav>
+          <ThemeSelect />
         </header>
         <main>
           <Outlet />

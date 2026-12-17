@@ -54,6 +54,14 @@
   background: var(--bg);
 }
 
+/* The header's theme control (ThemeSelect.tsx) pins a scheme; without it, the device's. */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -154,6 +162,7 @@ a {
 }
 
 .site-header nav {
+  margin-left: auto;
   display: flex;
   flex-wrap: wrap;
   gap: 0.3rem;
@@ -188,6 +197,15 @@ a {
   --fill: color-mix(in oklch, var(--accent) 40%, var(--bg));
   color: var(--accent-text);
   font-weight: 700;
+}
+
+/* The theme control sits at the header's right end, after the tabs, and small. */
+.site-header .theme-select {
+  font-size: 0.85rem;
+}
+.shell.wide .site-header .theme-select {
+  padding-top: 0.05rem;
+  padding-bottom: 0.05rem;
 }
 
 main {
