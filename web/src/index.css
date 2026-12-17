@@ -8,9 +8,9 @@
   --text: light-dark(oklch(0.2 0 none), oklch(0.95 0 none));
   --muted: light-dark(oklch(0.48 0 none), oklch(0.72 0 none));
   --border: light-dark(oklch(0.89 0 none), oklch(0.34 0 none));
-  --accent: light-dark(oklch(0.8 0.135 215), oklch(0.83 0.1 215));
-  --accent-line: light-dark(oklch(0.68 0.12 215), oklch(0.8 0.1 215));
-  --accent-text: light-dark(oklch(0.5 0.088 215), oklch(0.87 0.09 215));
+  --accent: light-dark(oklch(0.8 0.162 85), oklch(0.83 0.12 85));
+  --accent-line: light-dark(oklch(0.68 0.139 85), oklch(0.8 0.12 85));
+  --accent-text: light-dark(oklch(0.5 0.103 85), oklch(0.87 0.108 85));
   --on-accent: oklch(0.2 0 none);
   --tertiary: light-dark(oklch(0.8 0.121 5), oklch(0.83 0.099 5));
   --tertiary-text: light-dark(oklch(0.5 0.16 5), oklch(0.87 0.073 5));
@@ -35,9 +35,10 @@
   --row-hover: color-mix(in srgb, var(--text) 9%, transparent);
   /* The display font: headings, the wordmark and tabs. Body text keeps the system font. */
   --display: 'Chakra Petch', system-ui, sans-serif;
-  /* A highlighted card: a ring in the accent line shade hugging the card's own corners, with
-     a soft glow of the same hue round it. */
-  --glow: 0 0 0 2px var(--accent-line), 0 0 0.7rem 0.15rem var(--accent);
+  /* A highlighted card: a ring in its seat's line shade hugging the card's own corners, with
+     a soft glow of the same hue round it. Your seat's blue here; the opponent's side and the
+     Stadium on their turn set it to pink (replay.css). */
+  --glow: 0 0 0 2px var(--you-line), 0 0 0.7rem 0.15rem var(--you);
   /* How far a cut corner reaches along each edge (.cut and friends, below). */
   --cut: 0.55rem;
 

@@ -287,7 +287,10 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   5), bright and light. Each hue comes in three shades: the pastel fill, a darker line for
   outlines and borders (a pastel outline vanishes on the light background) and a darker text
   shade. Pastel fills are light in both themes, so text on them is dark in both.
-- **The accent is cyan, pink the tertiary.** Status colours use the seat hues: good is cyan,
+- **The accent is gold, pink the tertiary; blue is only ever you** (owner, 2026-12-17). The
+  accent (OKLCH hue 85) marks selection: button edges on hover and focus, the selected tab,
+  the current page in the header, the current log entry. Cyan is kept for your seat in the
+  replay, so it never means "selected". Status colours use the seat hues: good is cyan,
   bad is pink. Neutrals are a pure grey, untinted, written with hue `none` so that
   `color-mix()` in OKLCH keeps the other colour's hue (a grey at hue 0 turned cyan mixes
   purple).
@@ -311,10 +314,10 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   cards). Focus shows as a stronger edge, since a square outline wouldn't follow the cut; a
   floating box's shadow is a `drop-shadow` filter for the same reason. A dashed edge can't
   follow the cut, so a dashed field (the line tree's "If you draw") stays square.
-- **A highlighted card glows** (owner, 2026-12-16): a 2px ring in the accent line shade
+- **A highlighted card glows** (owner, 2026-12-16): a 2px ring in its seat's line shade
   hugging the card's own rounded corners, with a soft glow of the same colour around it
-  (`--glow`). A highlight takes the colour of the side of the board it's on: the
-  same shape in the opponent's pink on their side. The Stadium is on both sides, so it takes
+  (`--glow`). A highlight takes the colour of the side of the board it's on: your cyan,
+  the same shape in the opponent's pink on their side. The Stadium is on both sides, so it takes
   the colour of whoever's turn it is.
 - **Our own card back: the porytools p on a dark field, coloured by seat** (owner,
   2026-12-16). Your backs are slate blue, the opponent's rose slate (the same darkness and
