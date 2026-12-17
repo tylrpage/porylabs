@@ -5,6 +5,7 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import type { Pokemon } from '../game/types/Pokemon'
 import { unsupportedLabel } from '../cards/support.ts'
+import { turnPlayer } from '../game/replay.ts'
 import CardFace from './CardFace.tsx'
 import {
   conditionLabels,
@@ -57,7 +58,7 @@ export default function Board({
       <div className="board">
         <PlayerArea player={top} at="top" onlyName={onlyNamed === top} />
         <div className="mid">
-          <Stadium />
+          <Stadium bottom={bottom} />
           <div className="caption" aria-live="polite">
             {caption}
           </div>
@@ -465,13 +466,19 @@ function HandStrip({ player }: { player: number }) {
   )
 }
 
-/** Two cards wide: a Legendary Stadium is two cards side by side. */
-function Stadium() {
+/** Two cards wide: a Legendary Stadium is two cards side by side. The Stadium sits between
+ *  both sides, so its highlight takes the colour of whoever's turn it is: the opponent's turn
+ *  marks it `opp-turn`. */
+function Stadium({ bottom }: { bottom: number }) {
   const v = useViewer()
   const { db, state } = v
   const ids = state.stadium
+  const oppTurn =
+    state.turn > 0 &&
+    state.firstPlayer !== null &&
+    turnPlayer(state.turn, state.firstPlayer) !== bottom
   return (
-    <div className="stadium">
+    <div className={cls('stadium', oppTurn && 'opp-turn')}>
       {ids.map((id) => {
         const print = state.cards[id]?.card ?? null
         const hit = touched(v, [id])

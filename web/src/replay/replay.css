@@ -187,6 +187,10 @@
   /* The opponent's highlighted cards glow in their seat's pink, the same shape as --glow. */
   --glow: 0 0 0 2px var(--opp-line), 0 0 0.7rem 0.15rem var(--opp);
 }
+/* The Stadium is on neither side: it glows in the colour of whoever's turn it is. */
+.stadium.opp-turn {
+  --glow: 0 0 0 2px var(--opp-line), 0 0 0.7rem 0.15rem var(--opp);
+}
 
 /* Both mats use the same columns, so the two Active Spots line up. The pile column widens on
    both sides when either player has a Lost Zone. */

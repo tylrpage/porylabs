@@ -302,7 +302,9 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   follow the cut, so a dashed field (the line tree's "If you draw") stays square.
 - **A highlighted card glows** (owner, 2026-12-16): a 2px ring in the accent line shade
   hugging the card's own rounded corners, with a soft glow of the same colour around it
-  (`--glow`). On the opponent's side of the board it is the same shape in their seat's pink.
+  (`--glow`). A highlight takes the colour of the side of the board it's on: the
+  same shape in the opponent's pink on their side. The Stadium is on both sides, so it takes
+  the colour of whoever's turn it is.
 - **Our own card back: the porytools p on a dark field, coloured by seat** (owner,
   2026-12-16). Your backs are slate blue, the opponent's rose slate (the same darkness and
   strength on the pink hue). The p is `web/src/assets/monogram.svg`, the owner's design:
