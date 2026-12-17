@@ -55,12 +55,13 @@ export function tokens(theme: Theme): Record<string, string> {
   const c = 0.1
   // Pastel fills (bright, light), a line colour a step darker for outlines and borders that
   // must show on the background, and a text colour that reads on it.
+  // Light mode takes more chroma: on a near-white page the same strength reads faded.
   const strong = (h: number, chroma: number) =>
-    dark ? oklch(0.83, chroma, h) : oklch(0.8, chroma, h)
+    dark ? oklch(0.83, chroma, h) : oklch(0.8, chroma * 1.35, h)
   const line = (h: number, chroma: number) =>
-    dark ? oklch(0.8, chroma, h) : oklch(0.68, chroma * 1.2, h)
+    dark ? oklch(0.8, chroma, h) : oklch(0.68, chroma * 1.6, h)
   const text = (h: number, chroma: number) =>
-    dark ? oklch(0.87, chroma * 0.9, h) : oklch(0.5, chroma * 1.2, h)
+    dark ? oklch(0.87, chroma * 0.9, h) : oklch(0.5, chroma * 1.6, h)
   return {
     '--bg': neutral(dark ? 0.17 : 0.985),
     '--surface': neutral(dark ? 0.215 : 1),
