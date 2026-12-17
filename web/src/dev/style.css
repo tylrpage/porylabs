@@ -411,8 +411,7 @@
 }
 
 /* An outline on every shape of the p, so it runs round the outside and also where the
-   colours meet. The same width on any card size (non-scaling); CSS beats the file's own
-   stroke attributes. */
+   colours meet. CSS beats the file's own stroke attributes. */
 [data-p-outline='dark'] .back-monogram svg {
   --p-outline: var(--back-edge);
 }
@@ -422,9 +421,9 @@
 :is([data-p-outline='dark'], [data-p-outline='light']) .back-monogram svg path {
   stroke: var(--p-outline);
   stroke-opacity: 1;
-  stroke-width: 1.5px;
+  /* In the file's units, so the line scales with the card: 1.5px on a card 9rem wide. */
+  stroke-width: 2.2;
   stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
 }
 
 /* Candidate fields for the monogram back, the same in both themes: each a dark colour the
