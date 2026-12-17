@@ -119,9 +119,9 @@ export function ImportIntro({
           A PTCG Live log leaves some details out, but we&apos;ve worked out as much about the game
           as possible.{' '}
           <strong>
-            {count} {count === 1 ? 'question is' : 'questions are'}
+            {count} {count === 1 ? 'question' : 'questions'}
           </strong>{' '}
-          left.
+          {count === 1 ? 'is' : 'are'} left.
         </p>
         <ul>
           <li>Every option shown fits the rest of the game.</li>
