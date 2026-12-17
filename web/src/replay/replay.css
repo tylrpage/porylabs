@@ -184,6 +184,8 @@
 }
 .area.side-b {
   background: color-mix(in srgb, var(--opp) 7%, var(--mat));
+  /* The opponent's highlighted cards glow in their seat's pink, the same shape as --glow. */
+  --glow: 0 0 0 2px var(--opp-line), 0 0 0.7rem 0.15rem var(--opp);
 }
 
 /* Both mats use the same columns, so the two Active Spots line up. The pile column widens on

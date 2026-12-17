@@ -42,7 +42,10 @@ export function oklch(l: number, c: number, h: number) {
     }
     c = lo
   }
-  return `oklch(${l} ${Math.round(c * 1000) / 1000} ${h})`
+  const chroma = Math.round(c * 1000) / 1000
+  // A grey has no hue: `none`, so color-mix() in oklch keeps the other colour's hue instead of
+  // swinging round the wheel towards hue 0 (cyan mixed with grey came out purple).
+  return `oklch(${l} ${chroma} ${chroma === 0 ? 'none' : h})`
 }
 
 /** The colour tokens of one theme. */
