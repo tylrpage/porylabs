@@ -185,17 +185,23 @@ contain` (`-x` for rows that only scroll sideways, so a vertical wheel over a wi
   board's marks show while the Analysis tab or sheet is open; a replay without analysis
   stays clean.
 - **A log entry jumps to its node from anywhere in it** (owner, 2026-12-17): its text,
-  changes, icons and note let the click through; only their own buttons (card names, Edit
-  note, the chevron) take it. Anything new added inside an entry follows suit.
+  changes and icons let the click through; only their own buttons (card names, the Note
+  button, the chevron) take it. Anything new added inside an entry follows suit.
 
 ## Analysis and Studies
 
 Settled with the owner on 2026-11-30; the design is `docs/replay-viewer.md`, "Analysis,
 Studies and notes".
 
-- **One way to replace what's open: Start over.** No paste or new-game buttons while a
-  Study is open; they live on the start screen. Start over warns only when there's work to
-  lose (goals or notes) and says how to keep it ("Copy it first to keep it").
+- **Nothing closes work away** (owner, 2026-12-17): every Study is saved, so opening or
+  making another never asks first; only Delete loses work, and it asks, inside the page.
+- **A Study's actions live in its menu bar** (owner, 2026-12-17), Google Docs style: logo,
+  name, File, View, Report, with the site nav under a ☰. Buttons over the board are for the
+  board; the bar gives the board its height back.
+- **Reporting is one place** (owner, 2026-12-17): every report button opens the same Report
+  dialog, preset for where it was pressed, and the dialog says what gets sent.
+- **A node's note is read and written on the board** (owner, 2026-12-17): the note bar at its
+  top, like a slide's speaker notes; the log only marks and jumps.
 - **Answers are about where you are.** The Analysis tab shows the current node's goals;
   the rest of the Study is a short list of jump links, and markers on the timeline and in
   the log. Never a wall of every result.
@@ -277,8 +283,7 @@ Studies and notes".
   likeliest group that can still reach the goal.
 - **Looking at a line never changes the Study.** Lines open as temporary branches with
   **Back to the main line**; only goals and notes are kept, and only on the main line.
-- **The replay view never sends you to another page's tool.** The odds page links into
-  `/replay` ("Odds from here"), not the other way.
+- **The replay view never sends you to another page's tool.**
 
 ## Look
 

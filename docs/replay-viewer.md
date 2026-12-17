@@ -199,21 +199,75 @@ terms (Study, Note, Goal, Line, Line tree) are in `GLOSSARY.md`. Whatever is ope
 `/replay` is a **Study**: a record, the goals set at its nodes and notes. (Not
 "questions": those are the import's.)
 
-### Getting in and out
-- **Start screen** (nothing open): **PTCG Live log** (as now; a finished import is a Study
-  with no goals or notes), **New from a decklist**, **Paste a Study** (replaces Game
-  record; a bare record opens as a Study with no goals), and the samples.
-- **New from a decklist:** a decklist box, filled in from the deck last typed on the deck
-  and odds pages, and **Open**. It makes a Study whose record is node 0 of a new game: setup
-  odds are goals set there (`docs/solver.md`, One flow).
-- **Toolbar while a Study is open:** **Copy Study** (copies the code; a "Copied" tip
-  confirms) and **Start over**. No paste while a Study is open: Start over, then paste.
-  Start over's confirm says "This closes the Study. Copy it first to keep it." when the
-  Study has goals or notes.
-- The one Study open is saved in browser storage after every change, as the session is now.
-- The **odds page** links here ("Odds from here": New from a decklist with its deck filled
-  in, through Start over's confirm when a Study is open). The replay view never links to
-  the odds page.
+### Getting in and out (M6.3)
+Grilled with the owner on 2026-12-17; replaces M6's start screen, Copy Study, Paste a Study
+and Start over.
+- **Your Studies** is the home page for now, crude (M6.4 polishes it and removes Deck and
+  Odds): one row per Saved Study, most recent first, with its name, when it was last opened
+  and **Delete** (asks first, in the page). An import still at its questions is listed too,
+  marked "Importing" with where it is ("question 4 of 9"); opening it continues the
+  questions. Above the rows: **New** and **Open a file** (a Study file dropped on the list
+  opens too), and one quiet line, "Kept in this browser only. Export a Study to keep a copy."
+  With no Saved Studies yet, the New options show on the page.
+- **New** (a dialog, the same from the list and from the menu bar's File): **Import from
+  PTCG Live**, **New game from a decklist**, **Open a sample**. Making or opening anything
+  leaves the Study that was open saved.
+- **New game from a decklist:** a decklist box and **Open**, with **Use a deck from your
+  Studies** (every Saved Study's deck); nothing is filled in from the Deck page. It makes a
+  Study whose record is node 0 of a new game: setup odds are goals set there
+  (`docs/solver.md`, One flow).
+- **Import from PTCG Live's decklist:** **Use a deck from your Studies** lists only the
+  decks that fit the log: every card of yours the log names is in the deck, at least as many
+  copies as the log shows. Most recent first; with none that fit, it doesn't show. Picking
+  one fills the box, still editable.
+- **An open Study is at `/replay/<id>`** (its id in this browser), so Back returns to the
+  list and a reload reopens it. An id this browser doesn't have shows "This Study isn't
+  saved in this browser" and the list. The nav's Replay goes to the list.
+- **Saved in IndexedDB** after every change; the site asks the browser to keep its storage
+  (`navigator.storage.persist()`). Storage that's full says so ("Couldn't save: this
+  browser's storage for porytools is full. Delete a Study you don't need."), never silently.
+  No cap on how many, no automatic clean-up. The one session `localStorage` kept before
+  becomes the first Saved Study.
+- **Names:** made once, when the Study is made: your deck's main Pokémon, "vs" the
+  opponent's when the record shows any, and the date ("Dragapult ex vs Gardevoir ex ·
+  Dec 17"; a new game, "Dragapult ex · Dec 17"). The main Pokémon: most copies (in your
+  decklist; for the opponent, seen in the record), then most attacks made in the record,
+  then the highest stage, then the one listed first. After that only Rename changes it.
+- **Study files, not codes:** **Export** downloads `<Study name>.porytools.json`, plain
+  versioned JSON with the name, the record, goals and notes; an import still at its
+  questions exports its log (anonymized, as stored), deck and answers, and opening the file
+  continues the questions. Copy Study, Paste a Study and the old codes' reader go (no
+  outside users). Decklist links in the URL stay.
+
+### The menu bar (M6.3)
+On `/replay/<id>` one bar replaces the site header, like Google Docs': the **logo** (home,
+the list), the **Study's name** (click to rename in place), then menus:
+- **File:** **New** (the New dialog), **Rename**, **Export**, **Change answers** (imports
+  only), **Delete** (asks first, then the list).
+- **View** (all-seeing records only): Viewpoint.
+- **Report** (below).
+- A **☰** at the right end holds the nav links and the theme picker.
+
+During the import's questions the bar shows too; its Report replaces Report a problem.
+
+### Report (M6.3)
+One dialog for every report: a "What went wrong?" box, then what it attaches, said in words:
+the node you're on, the import's log (anonymized), deck and answers when it's an import, and
+a checkbox per goal at this node. **Send report** posts it (below); **Download report**
+(`porytools-report-<date>.json`) is the smaller fallback, for offline or a failed send. A
+goal card's **Report issue** and **Copy error** open the same dialog with that goal ticked
+(Copy error's with its error). The dialog says what gets sent; About has a short privacy
+note.
+
+Reports are kept in a free database: a Cloudflare Pages Function (`functions/`, deployed
+with the site) takes `POST /api/report` into D1, with a size cap (about 1 MB) and a rate
+limit per visitor (Turnstile only if spam appears). The owner creates and binds the D1
+database once. `npm run reports` pulls new reports into files the `analysis-report` skill
+reads.
+
+### Hidden for now (M6.3)
+The nav is Home, Replay, About. `/deck` and `/odds` work only by typed address until M6.4
+removes them; "Odds from here" goes. The home page links to Replay only.
 
 ### The node 0 board
 A new game from a decklist alone: your 60-card deck on its pile, empty mats, and the
@@ -375,21 +429,28 @@ One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the
   the record, dealing the example hand of each group picked, shown in the log as branches are
   ("↳ Play Judge, then if you draw Riolu (34%)") and as a branch marker on the timeline; the
   row shown is highlighted. **Back to the main line** (or Esc) returns to the goal's node.
-  Lines are temporary: never in the Study, gone on reload or Start over, and they take no
-  notes. The picks and the tab's scroll are kept by the page, so a phone's sheet reopens
+  Lines are temporary: never in the Study, gone on reload or when the Study closes, and they
+  take no notes (the note bar is hidden on them). The picks and the tab's scroll are kept by the page, so a phone's sheet reopens
   where it was.
 
 ### Goals and notes
 - A goal card has **Edit** (reopens the builder with its goal and horizon; Find odds
   replaces it in place and reruns, keeping its note) and **Delete** (at once; asks first
   only if it has a note). More goals at a node: Add a goal again.
-- **Notes:** plain text, about 500 characters, with a count near the limit. A main-line
-  node's note (the start entry, under Setup, included: node 0 of a new game takes one):
-  **Add note** inside its log entry's chevron; once written it shows under the
-  entry, always visible, with Edit and Delete. A goal's note: a text box on its card.
-- **Markers:** the timeline gets a note marker and a goal marker where a node has
-  them; log entries get a small note icon and goal icon (our own SVG, labelled). The
-  log's goal icon jumps there and opens Analysis.
+- **Notes** (M6.3, owner 2026-12-17; like a slide's speaker notes): plain text, up to 2,000
+  characters, with a count near the limit. Any node of the record takes one (node 0 of a
+  new game and branches included); the temporary lines from the line tree don't.
+- **The note bar** is the only place a node's note is read or written. Folded, it is a
+  one-line strip at the top of the board, under the menu bar: a note icon and the note's
+  first line, or a muted "Add a note". A tap unfolds it down over the opponent's area to
+  about the middle of their Bench (their Active, the caption and your side stay in view): a
+  plain text box, saved as you type; emptied, the note is gone. It stays unfolded as you
+  move between nodes, until its chevron or Esc folds it. The same on phones.
+- **A goal's note** is its own section at the bottom of the goal card: a divider, a small
+  "Note" label, the text box, set apart from the result and the line tree.
+- **Markers:** the timeline gets a note marker and a goal marker where a node has them. A
+  log entry with a note shows a **Note** button (our note icon), never the text: it jumps
+  there and unfolds the note bar. The goal icon jumps there and opens Analysis.
 
 ## Built (choices made while building)
 - Player colours go by seat, not by player number: the bottom player is blue, the top one

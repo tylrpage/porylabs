@@ -48,9 +48,9 @@ Settle, Session).
 
 What `/replay` has open (an import in progress or a finished record, pasted or imported) is
 the **session**. It's saved in the browser after every answer and reopened automatically on
-the next visit, with no "continue?" prompt. **Start over** (also "New session") is always
-in the top bar; it asks for confirmation inside the page, since only one session is kept
-for now. Later: several saved sessions to switch between.
+the next visit, with no "continue?" prompt. Since M6.3 every
+session is a Saved Study: Start over is gone, and the list of Your Studies switches between
+them (`docs/replay-viewer.md`, "Getting in and out").
 
 ### Question screen
 
@@ -251,7 +251,8 @@ copied report to the owner directly (no GitHub issue link, owner 2026-11-26). Th
 Markdown: your note, where you were (the prize
 question, question N with its line, or finished), the site version (commit), the line where
 the import stopped and why, your decklist, prizes filled in, answers so far, and the Live
-log with both usernames replaced. A built-in feedback feature replaces it later.
+log with both usernames replaced. M6.3 replaces it with the menu bar's **Report**, sent to a
+database (`docs/replay-viewer.md`, "Report"; owner, 2026-12-17).
 
 ## Tests
 

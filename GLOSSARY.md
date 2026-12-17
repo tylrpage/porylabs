@@ -105,8 +105,29 @@ _Avoid_: session (that's the engine's, or a queue run's)
 
 **Saved Study**:
 A Study kept in this browser, with a name and when it was last opened. Listed as "Your
-Studies"; opening one makes it the Active Study.
-_Avoid_: save, file, library
+Studies"; opening one makes it the Active Study. Every Study is one, an import at its
+questions included.
+_Avoid_: save, library
+
+**Study file**:
+A Study exported from the browser: plain versioned JSON, `<name>.porytools.json`. How a Study
+is kept elsewhere or shared; replaced the copy-and-paste code.
+_Avoid_: code, save
+
+**Menu bar**:
+The bar over an open Study, in place of the site header: logo, the Study's name, File, View,
+Report, and the site nav under a ☰.
+_Avoid_: toolbar (the old buttons it replaced)
+
+**Note bar**:
+The strip at the top of the board that shows the node's note, unfolding into the box to
+write it in. The only place a node's note is read or written.
+
+**Report**:
+What a player sends the owner when something looks wrong: their words plus what the site
+attaches (the node, the import's answers, the goals picked). Sent to the reports database, or
+downloaded as a file.
+_Avoid_: bug report, feedback (for the thing sent)
 
 ## Engine
 
@@ -245,11 +266,12 @@ _Avoid_: Explore, what-if, sandbox (playing on freely is not a feature)
 
 **Study**:
 A shareable bundle: a record, the goals set at its nodes (each with its horizon) and notes. It
-holds no results: whoever opens it reruns them. Shared as a copy-and-paste code.
+holds no results: whoever opens it reruns them. Shared as a Study file.
 _Avoid_: review, analysis, annotation (for the bundle)
 
 **Note**:
-A player's plain text on a main-line node or a goal in a Study, never in the record.
+A player's plain text on a node of the record or a goal in a Study, never in the record
+itself. A node's note is read and written in the note bar.
 
 **Horizon**:
 When a goal must hold by: **This turn** or **Next turn** (the end of it goes without saying;

@@ -104,9 +104,9 @@ merge commit, never pushing): `docs/parallel-sessions.md`.
   wasm-pack on CI and Cloudflare Pages).
 - Tests run over real tournament decklists (`data/test-decklists.json`); nothing from them
   is published.
-- Sharing: decklists encoded in the URL (lz-string), no server. Records and Studies
-  (record + questions + notes) are copy-and-paste codes; short share links come later with
-  a backend.
+- Sharing: decklists encoded in the URL (lz-string), no server. Studies (record + goals +
+  notes) are saved in the browser and shared as Study files (M6.3); reports go to a free D1
+  database through a Pages Function. Short share links come later.
 
 ## Specs (read the relevant one before working in its area)
 - `docs/game-format.md`: game record = initial state + event log, folded; hidden

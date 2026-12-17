@@ -141,15 +141,22 @@ intro"; Implementation, "No question whose answer changes nothing" and "Repeated
   action
 
 ## M6.3 — Notes & Studies ☐
-- ☐ Notes easy to find: added in one tap from the board, shown while you're on their node,
-  not only inside the log. Details grilled when the milestone starts
-- ☐ Your Studies: Saved Studies kept in this browser, listed in `/replay` with a **New**
-  button (Import from PTCG Live, New game from a decklist, Paste a code); Start over no
-  longer throws work away
+Grilled with the owner (2026-12-17); the spec is `docs/replay-viewer.md`, "Getting in and
+out", "The menu bar", "Report", "Hidden for now" and "Goals and notes".
+- ☐ The note bar: a node's note read and written at the top of the board, unfolding over the
+  opponent's area, saved as you type; any node of the record takes one; the log shows a Note
+  button that jumps and unfolds; a goal's note set apart on its card
+- ☐ Your Studies: every Study saved in this browser (IndexedDB), listed on a crude home page
+  with New, Open a file and Delete; an open Study at `/replay/<id>`; names made from the
+  decks; decks reused from your Studies; Study files replace codes; Start over goes
+- ☐ The menu bar over an open Study: logo, name, File, View, Report, the nav under a ☰
+- ☐ Report: one dialog for every report, sent to a free database (Pages Function + D1), with a
+  download as the fallback
+- ☐ Deck and Odds hidden from the nav (reachable by typed address until M6.4)
 
 ## M6.4 — Studies home ☐
-- ☐ Your Studies becomes the site's home page; the Deck and Odds pages go away, and what
-  they keep moves into a Study (perhaps a page within it, since a Study has your deck).
+- ☐ Your Studies, the home page since M6.3, gets its real design; the Deck and Odds pages go
+  away, and what they keep moves into a Study (perhaps a page within it, since a Study has your deck).
   Decided when the milestone starts, with an ADR and CLAUDE.md's mission and odds-page lines
   rewritten then. Old `/deck` and `/odds` links are removed, not redirected (no outside users
   yet)
