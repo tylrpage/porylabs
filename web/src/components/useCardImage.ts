@@ -14,3 +14,17 @@ export default function useCardImage(card: Card | undefined): {
   const urls = card ? [card.image, card.imageBackup].filter((u) => u !== undefined) : []
   return { src: urls[failures], onError: () => setFailures((n) => n + 1) }
 }
+
+/**
+ * The same CDN's high-resolution version of a small card image URL (TCGdex `low.webp` →
+ * `high.webp`, pokemontcg.io `N.png` → `N_hires.png`), or undefined for any other URL.
+ */
+export function highResImage(url: string): string | undefined {
+  if (url.startsWith('https://assets.tcgdex.net/') && url.endsWith('/low.webp')) {
+    return `${url.slice(0, -'low.webp'.length)}high.webp`
+  }
+  if (url.startsWith('https://images.pokemontcg.io/') && /\/[^/_]+\.png$/.test(url)) {
+    return `${url.slice(0, -'.png'.length)}_hires.png`
+  }
+  return undefined
+}

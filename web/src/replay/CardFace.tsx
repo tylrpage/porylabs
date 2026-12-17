@@ -1,5 +1,7 @@
-import useCardImage from '../components/useCardImage.ts'
+import { useState } from 'react'
+import useCardImage, { highResImage } from '../components/useCardImage.ts'
 import type { CardDb } from '../cards/db.ts'
+import type { Card } from '../cards/types.ts'
 import { printLabel } from '../cards/ids.ts'
 import monogram from '../assets/monogram.svg?raw'
 import './cardBack.css'
@@ -8,12 +10,14 @@ import './cardBack.css'
  * A card on the board: its small image from the card data's CDN (never hosted here), a drawn
  * face when there's no image, or our own card back for cards the viewer doesn't know. The
  * size comes from the parent; labels go on the button around it, so the image has no alt.
+ * `large` (a close-up) also loads the CDN's high-res image over the small one.
  */
 export default function CardFace(props: {
   db: CardDb
   print: string | null
   back?: boolean
   alt?: string
+  large?: boolean
 }) {
   // Keyed by print, so failed images don't stick to the next card shown here.
   return <Face key={props.print ?? ''} {...props} />
@@ -24,16 +28,34 @@ function Face({
   print,
   back = false,
   alt = '',
+  large = false,
 }: {
   db: CardDb
   print: string | null
   back?: boolean
   alt?: string
+  large?: boolean
 }) {
   const card = print === null ? undefined : db.cardOfPrint(print)
   const image = useCardImage(card)
   if (back || print === null) return <CardBack />
   if (image.src) {
+    const high = large ? highResImage(image.src) : undefined
+    if (high) {
+      return (
+        <span className="rc rc-large">
+          <img
+            key={image.src}
+            src={image.src}
+            alt={alt}
+            decoding="async"
+            draggable={false}
+            onError={image.onError}
+          />
+          <HighRes key={high} src={high} />
+        </span>
+      )
+    }
     return (
       <img
         // Keyed by URL, so the backup gets a fresh img rather than the failed one's state.
@@ -47,6 +69,29 @@ function Face({
       />
     )
   }
+  return <BlankFace card={card} print={print} />
+}
+
+/**
+ * The high-res image laid over the small one, shown once it has loaded, so the small image
+ * (usually cached from the board) shows at once and the sharper one never flashes blank.
+ * If it fails, the small one simply stays.
+ */
+function HighRes({ src }: { src: string }) {
+  const [loaded, setLoaded] = useState(false)
+  return (
+    <img
+      className={loaded ? 'rc-high loaded' : 'rc-high'}
+      src={src}
+      alt=""
+      decoding="async"
+      draggable={false}
+      onLoad={() => setLoaded(true)}
+    />
+  )
+}
+
+function BlankFace({ card, print }: { card: Card | undefined; print: string }) {
   return (
     <span className="rc rc-blank">
       <span className="rc-name">{card?.name ?? printLabel(print)}</span>

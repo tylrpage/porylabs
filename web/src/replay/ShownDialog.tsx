@@ -5,7 +5,7 @@ import { useViewer, type ListSection, type Shown } from './context.ts'
 import Dialog from './Dialog.tsx'
 import { cardName } from './steps.ts'
 
-/** A close-up of one card (the small image scaled up), or a list of a pile's cards. */
+/** A close-up of one card (its high-res image), or a list of a pile's cards. */
 export default function ShownDialog({ shown, onClose }: { shown: Shown; onClose: () => void }) {
   const { db } = useViewer()
   if (shown.kind === 'closeUp') {
@@ -21,7 +21,7 @@ export default function ShownDialog({ shown, onClose }: { shown: Shown; onClose:
             lays out a selected card. */}
         <div className="closeup-body">
           <div className="closeup-card">
-            <CardFace db={db} print={shown.print} alt={name} />
+            <CardFace db={db} print={shown.print} alt={name} large />
           </div>
           {shown.print === null && <p className="muted">Unknown card</p>}
           {shown.confirm && (

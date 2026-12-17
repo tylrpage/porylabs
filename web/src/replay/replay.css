@@ -1217,6 +1217,29 @@
   border-radius: 4.5% / 3.3%;
 }
 
+/* A close-up's small image with the high-res one laid over it once loaded (CardFace.tsx). */
+.rc-large {
+  position: relative;
+  overflow: hidden;
+}
+
+.rc-large img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.rc-large .rc-high {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+.rc-large .rc-high.loaded {
+  opacity: 1;
+}
+
 .closeup .rc-blank {
   font-size: 1rem;
 }
