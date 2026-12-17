@@ -338,8 +338,8 @@
 /* Highlight for what the current action moved or changed (also in the aria labels): the card
    glows (docs/ux-guidelines.md, "Look"). One style on every card: it goes on a card-sized box
    and takes the card's corner radius, which the ring follows. The 2px ring stays inside the
-   4px rows of cards keep between them and clipping or scrolling rows keep as padding, so
-   rings never merge or get cut off; only the soft glow past it may.
+   4px rows of cards keep between them, so rings never merge; clipping or scrolling rows pad
+   --glow-room, so the glow isn't cut off at their edges.
    .replay-page beats `.board button`'s radius. */
 .replay-page .hit,
 .replay-page .mon.hit .mon-card::after,
@@ -712,12 +712,13 @@
   }
 }
 
+/* Pads room for the glow and takes it back with a negative margin, like .hand. */
 .seen-strip {
   display: flex;
   gap: 8px;
-  max-width: 100%;
-  margin: 0;
-  padding: 4px;
+  max-width: calc(100% + 2 * (var(--glow-room) - 4px));
+  margin: calc(4px - var(--glow-room));
+  padding: var(--glow-room);
   list-style: none;
   overflow-x: auto;
   overscroll-behavior-x: contain;
@@ -749,7 +750,8 @@
 /* Hands */
 
 /* The cards are centred and a hand too wide scrolls. Fixed height: a hand card, its
-   outline, a scroll bar. */
+   outline, a scroll bar. The scroller pads room for the glow and takes it back with a
+   negative margin, so the glow spills over the area's padding instead of being clipped. */
 .hand-row {
   flex: none;
   display: flex;
@@ -762,13 +764,13 @@
   flex: 1;
   align-self: center;
   width: max-content;
-  max-width: 100%;
+  max-width: calc(100% + 2 * (var(--glow-room) - 5px));
   min-width: 0;
   display: flex;
   align-items: flex-start;
   gap: max(8px, var(--cw) * 0.08);
-  margin: 0;
-  padding: 5px;
+  margin: calc(5px - var(--glow-room));
+  padding: var(--glow-room);
   list-style: none;
   overflow: auto hidden;
   overscroll-behavior-x: contain;
@@ -786,8 +788,8 @@
   width: 100%;
 }
 
-/* The top player's hand, cards centred. Room for the cards' outlines inside .strip-cards,
-   which clips. */
+/* The top player's hand, cards centred. .strip-cards clips: it pads room for the glow and
+   takes it back with a negative margin, like .hand. */
 .hand-strip {
   flex: none;
   display: flex;
@@ -802,9 +804,10 @@
   align-self: center;
   display: flex;
   gap: 8px;
-  max-width: 100%;
+  max-width: calc(100% + 2 * (var(--glow-room) - 4px));
   min-width: 0;
-  padding: 4px;
+  margin: calc(4px - var(--glow-room));
+  padding: var(--glow-room);
   overflow: hidden;
 }
 

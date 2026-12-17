@@ -42,6 +42,9 @@
      a soft glow of the same hue round it. Your seat's blue here; the opponent's side and the
      Stadium on their turn set it to pink (replay.css). */
   --glow: 0 0 0 2px var(--you-line), 0 0 0.7rem 0.15rem var(--you);
+  /* How far --glow reaches past the card: its spread plus its blur. A row that clips or
+     scrolls pads this much, so the glow isn't cut off at its edge. */
+  --glow-room: 0.85rem;
   /* How far a cut corner reaches along each edge (.cut and friends, below). */
   --cut: 0.55rem;
 

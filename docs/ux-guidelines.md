@@ -324,7 +324,9 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   hugging the card's own rounded corners, with a soft glow of the same colour around it
   (`--glow`). A highlight takes the colour of the side of the board it's on: your cyan,
   the same shape in the opponent's pink on their side. The Stadium is on both sides, so it takes
-  the colour of whoever's turn it is.
+  the colour of whoever's turn it is. The glow is never cut off: a row that clips or
+  scrolls pads `--glow-room` and takes it back with a negative margin, so the glow spills
+  over its neighbours rather than stopping at a box edge.
 - **Our own card back: the porytools p on a dark field, coloured by seat** (owner,
   2026-12-16). Your backs are slate blue, the opponent's rose slate (the same darkness and
   strength on the pink hue). The p is `web/src/assets/monogram.svg`, the owner's design:
