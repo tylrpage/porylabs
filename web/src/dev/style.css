@@ -398,6 +398,8 @@
 .cardback.back-monogram {
   overflow: hidden;
   border-color: var(--back-edge);
+  /* One border: the dark one runs to the card's edge, no thin line outside it. */
+  box-shadow: none;
   background: var(--back);
 }
 
