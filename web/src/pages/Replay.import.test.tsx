@@ -12,6 +12,8 @@ import venusaurLog from '../../../solver/tests/fixtures/live/venusaur-solar-tran
 import venusaurDeck from '../../../solver/tests/fixtures/live/venusaur-solar-transfer.deck.txt?raw'
 import rayquazaLog from '../../../solver/tests/fixtures/live/alakazam-mrayquaza.txt?raw'
 import rayquazaDeck from '../../../solver/tests/fixtures/live/alakazam-mrayquaza.deck.txt?raw'
+import golisopodLog from '../../../solver/tests/fixtures/live/alakazam-mgolisopod.txt?raw'
+import golisopodDeck from '../../../solver/tests/fixtures/live/alakazam-mgolisopod.deck.txt?raw'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -271,6 +273,47 @@ describe('Live log import', () => {
       await noteThenChange()
       expect(screen.queryByText(/Finishing will delete/)).toBeNull()
     })
+  })
+
+  it('shows a run of Battle Cage triggers as one Log entry, the Pokémon it protected under it', async () => {
+    renderReplay()
+    const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+    fireEvent.change(within(live).getByLabelText('PTCG Live log'), {
+      target: { value: golisopodLog },
+    })
+    fireEvent.change(within(live).getByLabelText('Your decklist'), {
+      target: { value: golisopodDeck },
+    })
+    fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+    // Every question skipped: the triggers don't depend on the answers.
+    await startQuestions()
+    for (;;) {
+      const banner = await screen.findByRole('region', { name: 'Import question' })
+      const finish = within(banner).queryByRole('button', { name: 'Finish' })
+      if (finish && !finish.hasAttribute('disabled')) {
+        fireEvent.click(finish)
+        break
+      }
+      fireEvent.click(within(banner).getByRole('button', { name: 'Skip' }))
+    }
+    await screen.findByRole('button', { name: 'Copy Study' })
+    const openLog = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Log' }))
+      return screen.getByRole('dialog', { name: 'Log' })
+    }
+    const runs = () => within(openLog()).getAllByRole('button', { name: /Battle Cage triggers$/ })
+    // The log: four activations after Adrena-Brain, then three (Genesect, Dunsparce, Alakazam,
+    // Dudunsparce; Genesect, Dudunsparce, Dudunsparce). A jump closes the log; the entry
+    // jumped to shows its changes.
+    expect(runs()).toHaveLength(2)
+    fireEvent.click(runs()[0])
+    expect(
+      within(openLog()).getByText('Protected: Genesect, Dunsparce, Alakazam, Dudunsparce'),
+    ).toBeInTheDocument()
+    fireEvent.click(runs()[1])
+    expect(
+      within(openLog()).getByText('Protected: Genesect, Dudunsparce, Dudunsparce'),
+    ).toBeInTheDocument()
   })
 
   it('loads each Live sample from the dropdown', async () => {

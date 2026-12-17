@@ -97,7 +97,7 @@ Every action and change may also have:
 | `retreat` | `player`, `pokemon`, `to` | |
 | `useAbility` | `player`, `pokemon` | The Ability of the Pokémon's top card (at most one per card). |
 | `useStadium` | `player`, `card` | Using the Stadium in play ("once during each player's turn, that player may…"), its changes inside. Not an Ability: what stops Abilities doesn't stop it. Live logs it as "played Prism Tower." with Prism Tower in the Stadium spot (a Stadium can't be played with one of the same name in play). |
-| `trigger` | `player`, `card` | Effects that fire by themselves (on play, on KO…). |
+| `trigger` | `player`, `card`, `unaffected?` | Effects that fire by themselves (on play, on KO…). `unaffected`: Pokémon by name that the source's lines for it name as unaffected, for showing only, never read as clues. A Live import writes a run of one card's activations that change nothing (no change, and the table after each is the table before) as one `trigger` listing them (`docs/live-import.md`, "Repeated triggers"). |
 | `attack` | `player`, `pokemon`, `attack` (position), `from`? | Position in the top card's attacks; `from` is the Tool that grants it (Technical Machine: Fluorite, Core Memory, Mega Rayquaza Cap), indexing that card's attacks. |
 | `checkup` | | Pokémon Checkup between turns, after `endTurn`. The engine writes it only when Checkup does something (M4 14). |
 | `knockOut` | `pokemon` | How it happened is a query: a KO right after an `attack` is "by an attack", inside `checkup` it's from Checkup. |

@@ -142,6 +142,13 @@ pub enum ActionKind {
     Trigger {
         player: Player,
         card: Id,
+        /// The Pokémon, by name, that the source's lines for this trigger name as unaffected
+        /// ("Damage to Abra was prevented."): a Live import writes a run of one card's
+        /// activations that change nothing on the table as one `trigger` listing them. For
+        /// showing only: never read as clues.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<String>>", optional)]
+        unaffected: Vec<String>,
     },
     Attack {
         player: Player,

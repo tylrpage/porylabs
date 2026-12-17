@@ -136,7 +136,7 @@ intro"; Implementation, "No question whose answer changes nothing" and "Repeated
 - ☐ No question whose answer changes nothing (#82, #218, #219): an effect's conditions and
   targets from its card file (card files for Risky Ruins and the fixtures' other triggers),
   and no question on the opponent's turn about a difference gone by the end of that turn
-- ☐ Repeated triggers: one cause, Live logs a protecting trigger once per Benched Pokémon
+- ☑ Repeated triggers: one cause, Live logs a protecting trigger once per Benched Pokémon
   it protects; a run of one card's activations that change nothing becomes one Trigger
   action
 

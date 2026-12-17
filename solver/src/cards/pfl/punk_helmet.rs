@@ -60,7 +60,7 @@ mod tests {
     #[test]
     fn on_a_darkness_pokemon_damaged_by_their_attack_it_places_4_counters_on_the_attacker() {
         let (s, actions) = punched(PAWNIARD, 0);
-        let ActionKind::Trigger { player: 0, card } = actions[1] else {
+        let ActionKind::Trigger { player: 0, card, .. } = actions[1] else {
             panic!("{actions:?}");
         };
         assert_eq!(s.card(card).unwrap().id, HELMET);

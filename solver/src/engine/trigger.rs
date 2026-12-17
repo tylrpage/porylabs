@@ -227,7 +227,11 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             s.wait(step, Pause::Choice(choice))
         }
         Step::TriggerCard { player, card } => {
-            s.begin(ActionKind::Trigger { player, card })?;
+            s.begin(ActionKind::Trigger {
+                player,
+                card,
+                unaffected: Vec::new(),
+            })?;
             Ok(None)
         }
         Step::Trigger { player, pokemon, .. } if damaged_trigger(s, pokemon).is_some() => {

@@ -231,8 +231,10 @@ pub enum SubEvent {
     },
     /// A line that changes nothing on the table: "Damage to Abra was prevented.", "Effects of
     /// Powerful Hand did not affect …", Ruler's Roar's "shuffled their cards." (a Live text
-    /// quirk: it names the other player).
-    Nothing,
+    /// quirk: it names the other player). `pokemon`: the Pokémon the line names, if any.
+    Nothing {
+        pokemon: Option<String>,
+    },
     Shuffled {
         who: Player,
     },
@@ -722,10 +724,19 @@ impl Reader<'_> {
         if let Some(n) = t.strip_prefix("Cards revealed from Mulligan ") {
             return Some(SubEvent::MulliganReveal(number(n)?));
         }
-        if (t.starts_with("Damage to ") && t.ends_with(" was prevented."))
-            || (t.starts_with("Effects of ") && t.contains(" did not affect "))
+        if let Some(r) = t.strip_prefix("Damage to ")
+            && let Some(pokemon) = r.strip_suffix(" was prevented.")
         {
-            return Some(SubEvent::Nothing);
+            return Some(SubEvent::Nothing {
+                pokemon: Some(pokemon.into()),
+            });
+        }
+        if let Some(r) = t.strip_prefix("Effects of ")
+            && let Some((_, pokemon)) = r.split_once(" did not affect ")
+        {
+            return Some(SubEvent::Nothing {
+                pokemon: Some(pokemon.trim_end_matches('.').into()),
+            });
         }
         if let Some(r) = t.strip_suffix(" drawn cards.") {
             number(r)?;
@@ -807,7 +818,7 @@ impl Reader<'_> {
             return Some(SubEvent::ShuffledHand { who });
         }
         if rest == "shuffled their cards." {
-            return Some(SubEvent::Nothing);
+            return Some(SubEvent::Nothing { pokemon: None });
         }
         if let Some(r) = rest.strip_prefix("flipped ") {
             if let Some(h) = r.strip_prefix("a coin and it landed on ") {

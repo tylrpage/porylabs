@@ -87,9 +87,15 @@ export function buildSteps(
       // These sentences name the player themselves.
       actor: 'player' in action && action.type !== 'chooseFirst' ? action.player : null,
       text: d.action(action),
-      changes: action.changes.map((c) => ({
-        text: d.change(c),
-      })),
+      changes: [
+        ...action.changes.map((c) => ({
+          text: d.change(c),
+        })),
+        // A run of one card's triggers that changed nothing, as one entry (a Live import).
+        ...(action.type === 'trigger' && action.unaffected?.length
+          ? [{ text: [`Protected: ${action.unaffected.join(', ')}`] }]
+          : []),
+      ],
       main: d.mainCard(action),
       turn: after.turn,
       turnText: turnLabel(after.turn, after.firstPlayer, record.viewpoint),

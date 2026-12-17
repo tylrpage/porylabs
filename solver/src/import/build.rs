@@ -207,6 +207,7 @@ impl<'a> Search<'a> {
             looked: 0,
             most: [BTreeMap::new(), BTreeMap::new()],
             blame: None,
+            quiet_trigger: None,
         };
         Search {
             start,
@@ -401,6 +402,8 @@ struct Builder<'a> {
     /// The card name of a pass that ended with more than 4 of it (`check_copies`): only a
     /// choice about that name can fix it.
     blame: Option<String>,
+    /// The last activation that changed nothing (`activated`): its entry and its action.
+    quiet_trigger: Option<(usize, usize)>,
 }
 
 fn player_name(p: Player) -> &'static str {
@@ -1432,7 +1435,7 @@ impl<'a> Builder<'a> {
             Event::DiscardedFrom { .. } | Event::AddedToHand { .. } | Event::Counters { .. } => {
                 Err(Failure::Hard("the importer can't place this line yet".into()))
             }
-            Event::Activated { card } => self.activated(e, card),
+            Event::Activated { card } => self.activated(*i, e, card),
             Event::TimedOut { who } => {
                 self.turn_open = None;
                 self.begin(ActionKind::EndTurn { player: *who }, false)?;
@@ -1677,9 +1680,22 @@ impl<'a> Builder<'a> {
         self.end()
     }
 
+    /// The table, without the history (which counts actions, not what's on the table).
+    fn table(&mut self) -> State {
+        let history = std::mem::take(&mut self.state.history);
+        let table = self.state.clone();
+        self.state.history = history;
+        table
+    }
+
     /// "Telepathic Psychic Energy was activated.": a Stadium, or a card attached to a
     /// Pokémon (an Energy just attached, a Tool), does what its text says.
-    fn activated(&mut self, e: &Entry, card: &str) -> R<()> {
+    ///
+    /// Repeated triggers (`docs/live-import.md`): an activation that changes nothing (its
+    /// lines write no change and the table after them is the table before) right after
+    /// another of the same card that changed nothing, with no question between, joins that
+    /// one's Trigger action. The Pokémon its lines name go in the action's `unaffected`.
+    fn activated(&mut self, i: usize, e: &Entry, card: &str) -> R<()> {
         let mut ids: Vec<Id> = self
             .state
             .stadium
@@ -1726,10 +1742,21 @@ impl<'a> Builder<'a> {
             .find(|(_, pk)| pk.attached.contains(&id))
             .map(|(_, pk)| pk.stack[0]);
         self.used.insert(card.to_string());
+        let unaffected: Vec<String> = e
+            .subs
+            .iter()
+            .filter_map(|s| match &s.event {
+                SubEvent::Nothing { pokemon } => pokemon.clone(),
+                _ => None,
+            })
+            .collect();
+        let points = self.points.len();
+        let before = self.table();
         self.begin(
             ActionKind::Trigger {
                 player: owner,
                 card: id,
+                unaffected: unaffected.clone(),
             },
             false,
         )?;
@@ -1738,7 +1765,35 @@ impl<'a> Builder<'a> {
         for sub in &e.subs {
             self.effect_sub(sub)?;
         }
-        self.end()
+        let quiet = self.cur.as_ref().is_some_and(|a| a.changes.is_empty()) && self.table() == before;
+        let run = match self.quiet_trigger {
+            Some((entry, at)) if quiet && entry + 1 == i && at + 1 == self.actions.len() => {
+                matches!(self.actions[at].kind, ActionKind::Trigger { card, .. } if card == id)
+                    && self.points.len() == points
+            }
+            _ => false,
+        };
+        if !run {
+            self.end()?;
+            self.quiet_trigger = quiet.then(|| (i, self.actions.len() - 1));
+            return Ok(());
+        }
+        // Joins the run: the open action is dropped, its Pokémon listed on the first.
+        self.cur = None;
+        self.effect = None;
+        self.user = None;
+        let at = self.actions.len() - 1;
+        if let ActionKind::Trigger { unaffected: list, .. } = &mut self.actions[at].kind {
+            list.extend(unaffected);
+        }
+        let step = self
+            .state
+            .history
+            .last_mut()
+            .expect("the run's action is in the history");
+        step.action = Arc::new(self.actions[at].clone());
+        self.quiet_trigger = Some((i, at));
+        Ok(())
     }
 
     /// The card whose effect this entry is, if the importer doesn't know it (`table::KNOWN`):
@@ -2315,7 +2370,7 @@ impl<'a> Builder<'a> {
                 continue;
             }
             let quiet = matches!(&e.event, Event::Activated { .. })
-                && e.subs.iter().all(|s| s.event == SubEvent::Nothing);
+                && e.subs.iter().all(|s| matches!(s.event, SubEvent::Nothing { .. }));
             match &e.event {
                 Event::KnockedOut { who: w, card } => {
                     self.consumed.insert(j);
@@ -2758,7 +2813,7 @@ impl<'a> Builder<'a> {
             | SubEvent::Used(_)
             | SubEvent::Chose { .. }
             | SubEvent::ShuffledHand { .. }
-            | SubEvent::Nothing => Ok(()),
+            | SubEvent::Nothing { .. } => Ok(()),
             SubEvent::Drawn | SubEvent::MulliganReveal(_) => {
                 Err(Failure::Hard("the importer can't place this line yet".into()))
             }

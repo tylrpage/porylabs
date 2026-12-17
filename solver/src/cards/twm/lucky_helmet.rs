@@ -79,7 +79,14 @@ mod tests {
             .record()
             .nodes
             .iter()
-            .find(|n| n.action.kind == ActionKind::Trigger { player: 0, card })
+            .find(|n| {
+                n.action.kind
+                    == ActionKind::Trigger {
+                        player: 0,
+                        card,
+                        unaffected: vec![],
+                    }
+            })
             .expect("the helmet's trigger");
         assert_eq!(node.action.changes.len(), 1, "{:?}", node.action.changes);
         assert_eq!(s.state().players[0].hand.len(), hand + 2);
@@ -95,7 +102,13 @@ mod tests {
         let kinds: Vec<_> = s.record().nodes.iter().map(|n| n.action.kind.clone()).collect();
         let trigger = kinds
             .iter()
-            .position(|k| *k == ActionKind::Trigger { player: 0, card })
+            .position(|k| {
+                *k == ActionKind::Trigger {
+                    player: 0,
+                    card,
+                    unaffected: vec![],
+                }
+            })
             .expect("the helmet's trigger");
         assert!(
             matches!(kinds[trigger + 1], ActionKind::KnockOut { .. }),

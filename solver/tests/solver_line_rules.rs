@@ -735,12 +735,13 @@ fn node_26_before_the_first_deck_search_reaches_riolu_unless_all_3_are_prized() 
     );
 }
 
-/// Node 158 of the Gengar sample: 1 card left in your deck, 3 unseen cards (the log never
-/// named your prizes), Hilda in hand.
-const NODE_158: usize = 158;
+/// Node 147 of the Gengar sample (158 before each run of Battle Cage triggers became one
+/// action): 1 card left in your deck, 3 unseen cards (the log never named your prizes),
+/// Hilda in hand.
+const NODE_147: usize = 147;
 
 #[test]
-fn node_158_hilda_takes_nothing_with_its_first_search_so_its_energy_search_takes_enriching_energy() {
+fn node_147_hilda_takes_nothing_with_its_first_search_so_its_energy_search_takes_enriching_energy() {
     // The one card left counts as any unseen card (owner, 2026-11-29), and the player picks
     // which of Hilda's searches takes it (owner, 2026-12-07): the Energy search, for
     // Enriching Energy.
@@ -749,7 +750,7 @@ fn node_158_hilda_takes_nothing_with_its_first_search_so_its_energy_search_takes
     for names in [&["Enriching Energy"][..], &["Enriching Energy", "Dudunsparce"]] {
         let goal = in_hand_all(names);
         let mut q = question(&cards, &record, &goal);
-        q.node = Some(NODE_158);
+        q.node = Some(NODE_147);
         let Attempt::Answer {
             answer: GoalAnswer::Odds {
                 odds, skipped, tree, ..

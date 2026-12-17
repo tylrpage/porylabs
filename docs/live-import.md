@@ -413,6 +413,13 @@ real logs happen to hit them:
   Adrena-Brain each lists the whole Bench). A run of activations in a row of one card whose
   lines all change nothing becomes one Trigger action, the Pokémon it protected listed under
   it; the lines are never read as clues. Written for any such trigger, not for Battle Cage.
+  Built (#221): an activation changes nothing when the importer's fold of its lines writes
+  no change and leaves the table as it was; it joins the Trigger action of the activation of
+  the same card on the line just before, if that one changed nothing too and no question
+  came between. The names its lines give ("Damage to X was prevented.", "Effects of … did
+  not affect X.") go in the action's `unaffected`, and the Log lists them as "Protected:".
+  Quiet triggers between a Knock Out and its prize card are still dropped by the prize rule
+  (`take_prizes`), which finds them by their lines' wording.
 - Copies of one name that arrive together (an opening hand, a draw of 8, a mulligan
   reveal) take their prints in a fixed order and count against your list as a group, so two
   Riolu of different prints drawn together aren't asked about: whichever is called which,

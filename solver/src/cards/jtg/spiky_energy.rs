@@ -108,7 +108,11 @@ mod tests {
         let card = spiky(&s);
         let riolu = opponents_active(&s);
         let actions = their_attack(&mut s, 0);
-        let trigger = ActionKind::Trigger { player: 0, card };
+        let trigger = ActionKind::Trigger {
+            player: 0,
+            card,
+            unaffected: vec![],
+        };
         assert_eq!(actions[1], trigger);
         assert_eq!(
             changes_of(&s, trigger),
@@ -128,7 +132,14 @@ mod tests {
         let makuhita = s.state().players[0].active.as_ref().unwrap().stack[0];
         let riolu = opponents_active(&s);
         let actions = their_attack(&mut s, 0);
-        assert_eq!(actions[1], ActionKind::Trigger { player: 0, card });
+        assert_eq!(
+            actions[1],
+            ActionKind::Trigger {
+                player: 0,
+                card,
+                unaffected: vec![]
+            }
+        );
         assert!(matches!(actions[2], ActionKind::KnockOut { .. }), "{actions:?}");
         assert!(s.state().players[0].discard.contains(&makuhita));
         assert!(s.state().players[0].discard.contains(&card));

@@ -4,7 +4,14 @@ import type { Coin } from "./Coin.ts";
 import type { EndReason } from "./EndReason.ts";
 import type { Flag } from "./Flag.ts";
 
-export type Action = { changes: Array<Change>, } & ({ "type": "openingCoinFlip", caller: number, call: Coin, winner: number, } | { "type": "chooseFirst", player: number, first: number, } | { "type": "openingHand", player: number, } | { "type": "mulligan", player: number, } | { "type": "placeStart", player: number, } | { "type": "setPrizes", player: number, } | { "type": "mulliganDraws", player: number, count: number, } | { "type": "revealStart" } | { "type": "startTurn", player: number, } | { "type": "playCard", player: number, card: number, } | { "type": "playBasic", player: number, card: number, } | { "type": "evolve", player: number, card: number, onto: number, } | { "type": "attachEnergy", player: number, card: number, onto: number, } | { "type": "retreat", player: number, pokemon: number, to: number, } | { "type": "useAbility", player: number, pokemon: number, } | { "type": "useStadium", player: number, card: number, } | { "type": "trigger", player: number, card: number, } | { "type": "attack", player: number, pokemon: number, 
+export type Action = { changes: Array<Change>, } & ({ "type": "openingCoinFlip", caller: number, call: Coin, winner: number, } | { "type": "chooseFirst", player: number, first: number, } | { "type": "openingHand", player: number, } | { "type": "mulligan", player: number, } | { "type": "placeStart", player: number, } | { "type": "setPrizes", player: number, } | { "type": "mulliganDraws", player: number, count: number, } | { "type": "revealStart" } | { "type": "startTurn", player: number, } | { "type": "playCard", player: number, card: number, } | { "type": "playBasic", player: number, card: number, } | { "type": "evolve", player: number, card: number, onto: number, } | { "type": "attachEnergy", player: number, card: number, onto: number, } | { "type": "retreat", player: number, pokemon: number, to: number, } | { "type": "useAbility", player: number, pokemon: number, } | { "type": "useStadium", player: number, card: number, } | { "type": "trigger", player: number, card: number, 
+/**
+ * The Pokémon, by name, that the source's lines for this trigger name as unaffected
+ * ("Damage to Abra was prevented."): a Live import writes a run of one card's
+ * activations that change nothing on the table as one `trigger` listing them. For
+ * showing only: never read as clues.
+ */
+unaffected?: Array<string>, } | { "type": "attack", player: number, pokemon: number, 
 /**
  * Position in the top card's attacks (or `from`'s).
  */
