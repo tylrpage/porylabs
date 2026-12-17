@@ -8,10 +8,10 @@
   --text: light-dark(oklch(0.2 0 none), oklch(0.95 0 none));
   --muted: light-dark(oklch(0.48 0 none), oklch(0.72 0 none));
   --border: light-dark(oklch(0.89 0 none), oklch(0.34 0 none));
-  --accent: light-dark(oklch(0.8 0.162 85), oklch(0.83 0.12 85));
-  --accent-line: light-dark(oklch(0.68 0.139 85), oklch(0.8 0.12 85));
-  --accent-text: light-dark(oklch(0.5 0.103 85), oklch(0.87 0.108 85));
-  --on-accent: oklch(0.2 0 none);
+  --accent: light-dark(oklch(0.25 0 none), oklch(0.92 0 none));
+  --accent-line: light-dark(oklch(0.5 0 none), oklch(0.7 0 none));
+  --accent-text: light-dark(oklch(0.2 0 none), oklch(0.95 0 none));
+  --on-accent: light-dark(oklch(0.985 0 none), oklch(0.17 0 none));
   --tertiary: light-dark(oklch(0.8 0.121 5), oklch(0.83 0.099 5));
   --tertiary-text: light-dark(oklch(0.5 0.16 5), oklch(0.87 0.073 5));
   --you: light-dark(oklch(0.8 0.141 215), oklch(0.83 0.11 215));
@@ -33,6 +33,8 @@
   /* Derived from the theme colours, so they work in light and dark mode unchanged. */
   --row-stripe: color-mix(in srgb, var(--text) 4%, transparent);
   --row-hover: color-mix(in srgb, var(--text) 9%, transparent);
+  /* The selected row or tab: a grey a step stronger than a hovered row. */
+  --selected: color-mix(in srgb, var(--text) 13%, transparent);
   /* The display font: headings, the wordmark and tabs. Body text keeps the system font. */
   --display: 'Chakra Petch', system-ui, sans-serif;
   /* A highlighted card: a ring in its seat's line shade hugging the card's own corners, with
@@ -176,7 +178,7 @@ a {
 }
 
 /* Tabs: the page links in the header and the replay's Log and Analysis. Bare until picked,
-   then a filled, cut shape in the accent. */
+   then a grey, cut shape with an underline (the underline, so it isn't shade alone). */
 .site-header nav a,
 .tab {
   --cut: 0.4rem;
@@ -196,10 +198,11 @@ a {
 
 .site-header nav a.active,
 .tab[aria-selected='true'] {
-  --edge: var(--accent-line);
-  --fill: color-mix(in oklch, var(--accent) 40%, var(--bg));
-  color: var(--accent-text);
+  --fill: var(--selected);
+  color: var(--text);
   font-weight: 700;
+  text-decoration: underline 2px;
+  text-underline-offset: 0.3em;
 }
 
 /* The theme control sits at the header's right end, after the tabs, and small. */

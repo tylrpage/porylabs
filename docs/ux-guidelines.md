@@ -287,11 +287,13 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   5), bright and light. Each hue comes in three shades: the pastel fill, a darker line for
   outlines and borders (a pastel outline vanishes on the light background) and a darker text
   shade. Pastel fills are light in both themes, so text on them is dark in both.
-- **The accent is gold, pink the tertiary; blue is only ever you** (owner, 2026-12-17). The
-  accent (OKLCH hue 85) marks selection: button edges on hover and focus, the selected tab,
-  the current page in the header, the current log entry. Cyan is kept for your seat in the
-  replay, so it never means "selected". Status colours use the seat hues: good is cyan,
-  bad is pink. Neutrals are a pure grey, untinted, written with hue `none` so that
+- **The accent is grey, pink the tertiary; blue is only ever you** (owner, 2026-12-17). The
+  seat hues are the site's only colours (a gold accent was tried and read as busy beside
+  them). Selection is neutral: button edges darken on hover and focus, the primary button is
+  filled in the text colour, the selected tab and the current page are a grey cut shape with
+  an underline, the current log entry a grey row (`--selected`). Cyan is kept for your seat
+  in the replay, so it never means "selected". Status colours use the seat hues: good is
+  cyan, bad is pink. Neutrals are a pure grey, untinted, written with hue `none` so that
   `color-mix()` in OKLCH keeps the other colour's hue (a grey at hue 0 turned cyan mixes
   purple).
 - **Light and dark follow the device unless the player picks one.** The header's theme
@@ -335,9 +337,10 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
 - **Chakra Petch for headings, the wordmark and tabs; the system font for body text.**
   Self-hosted under the OFL (Fontsource, bundled by Vite), never loaded from a font service.
   `--display` in `:root`; `h1` to `h3` take it.
-- **Pastel fills, darker lines.** `--accent` (and `--you`, `--opp`) are fills; a border,
-  outline or small mark on the background uses the `-line` shade and text the `-text` shade,
-  or it vanishes in light mode. Text on a pastel fill is `--on-accent`, dark in both themes.
+- **Pastel fills, darker lines.** `--you` and `--opp` are fills; a border, outline or small
+  mark on the background uses the `-line` shade and text the `-text` shade, or it vanishes in
+  light mode. Text on a pastel fill is dark in both themes. The grey `--accent` fill is the
+  text colour, so text on it is `--on-accent`, the page colour.
 
 ## General
 

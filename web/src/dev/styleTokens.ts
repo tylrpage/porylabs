@@ -1,5 +1,5 @@
 // The site's colour tokens (M6.1), derived in OKLCH from two seat hues, cyan (you) and pink
-// (the opponent), and a gold accent for selection, never picked as hex. The values live in `:root` in index.css as light-dark()
+// (the opponent), and a neutral accent for selection, never picked as hex. The values live in `:root` in index.css as light-dark()
 // pairs; StylePage.test.tsx checks they match what this file derives, so a change starts
 // here and is copied there (`tokensCss()` prints the block).
 
@@ -8,9 +8,6 @@ export type Theme = 'light' | 'dark'
 // Porygon's own pair: a sky cyan and a salmon-leaning pink.
 const CYAN = 215
 const PINK = 5
-// The accent: selection, focus and the current page or tab. Kept off the seat hues, so blue
-// always means you.
-const GOLD = 85
 const WARN = 80
 // Neutrals: pure grey, no tint (a blue tint read as the whole site being cold).
 const NEUTRAL = { h: 0, c: 0 }
@@ -74,11 +71,13 @@ export function tokens(theme: Theme): Record<string, string> {
     '--text': neutral(dark ? 0.95 : 0.2),
     '--muted': neutral(dark ? 0.72 : 0.48),
     '--border': neutral(dark ? 0.34 : 0.89),
-    '--accent': strong(GOLD, 0.12),
-    '--accent-line': line(GOLD, 0.12),
-    '--accent-text': text(GOLD, 0.12),
-    // Pastel fills are light in both themes, so the text on them is dark in both.
-    '--on-accent': neutral(0.2),
+    // The accent marks selection, focus and the current page or tab, in grey: the seat hues
+    // are the only colours, so blue always means you. Its fill is the text colour (the
+    // primary button), its line a step lighter than the text, and the text on it the page's.
+    '--accent': neutral(dark ? 0.92 : 0.25),
+    '--accent-line': neutral(dark ? 0.7 : 0.5),
+    '--accent-text': neutral(dark ? 0.95 : 0.2),
+    '--on-accent': neutral(dark ? 0.17 : 0.985),
     '--tertiary': strong(PINK, c),
     '--tertiary-text': text(PINK, c),
     // Seats are a touch stronger than the accents: they're for telling players apart.
