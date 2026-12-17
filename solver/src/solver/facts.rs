@@ -289,6 +289,14 @@ impl Effect {
                 reads_sizes: matches!(count, Some(crate::engine::DamageCount::CardsInHand(_))),
                 ..q
             },
+            // Its Knock Out may take Prize cards. It reads only damage counters on Pokémon in
+            // play, which no line rule reads yet.
+            Effect::MoveCounters { .. } => EffectFacts {
+                classified: false,
+                harmless: false,
+                moves_cards: true,
+                ..q
+            },
             Effect::ShuffleHandIntoDeck { each_player } => EffectFacts {
                 harmless: false,
                 shuffles_hand: true,
@@ -531,6 +539,7 @@ impl Condition {
             | Condition::PutAnyInDeck
             | Condition::ThisPokemonActive
             | Condition::StadiumInPlay(_)
+            | Condition::ThisPokemonHasEnergy(_)
             | Condition::Switched => None,
         }
     }
@@ -553,6 +562,7 @@ impl Condition {
             | Condition::PutAnyInDeck
             | Condition::ThisPokemonActive
             | Condition::StadiumInPlay(_)
+            | Condition::ThisPokemonHasEnergy(_)
             | Condition::Switched => None,
         }
     }

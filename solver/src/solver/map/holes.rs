@@ -330,6 +330,12 @@ pub(crate) fn effect(effect: &Effect) -> Sort {
             Hole(Decklist, KNOCK_OUT)
         }
         Effect::Counters { per: _, count: _, on } => counters_on(*on),
+        Effect::MoveCounters {
+            count: _,
+            from: _,
+            one_source: _,
+            to: _,
+        } => Hole(Decklist, KNOCK_OUT),
         Effect::Unclassified => Hole(Decklist, "an effect of a kind not classified"),
     }
 }
@@ -364,6 +370,7 @@ fn inner(effect: &Effect) -> Vec<&Effect> {
         | Effect::SelfDamage { .. }
         | Effect::AttackDamage { .. }
         | Effect::Counters { .. }
+        | Effect::MoveCounters { .. }
         | Effect::Unclassified => Vec::new(),
     }
 }
@@ -459,7 +466,8 @@ fn condition(condition: Condition) -> Sort {
         | Condition::PutAnyInDeck
         | Condition::ThisPokemonActive
         | Condition::Switched
-        | Condition::StadiumInPlay(_) => Hole(ByWord, CONDITION),
+        | Condition::StadiumInPlay(_)
+        | Condition::ThisPokemonHasEnergy(_) => Hole(ByWord, CONDITION),
     }
 }
 
@@ -645,7 +653,7 @@ fn fields(e: &Effect, out: &mut Vec<Sort>) {
             out.extend(filter(onto));
         }
         Effect::MoveAttached { filter: f } | Effect::Devolve { filter: f } => out.extend(filter(f)),
-        Effect::DiscardTools { count: c } => out.push(count(*c)),
+        Effect::DiscardTools { count: c } | Effect::MoveCounters { count: c, .. } => out.push(count(*c)),
         Effect::AttackDamage { per: _, count: c } => out.push(damage_count(*c)),
         Effect::Counters {
             per: _,

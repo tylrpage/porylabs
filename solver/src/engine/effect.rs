@@ -174,9 +174,61 @@ pub enum Effect {
         count: Option<DamageCount>,
         on: CountersOn,
     },
+    /// Damage counters moved (`move_damage_counters`): up to `count` of them from Pokémon in
+    /// `from` (only 1 of them when `one_source`) to 1 Pokémon in `to`, never one they come
+    /// from. A choice of the source when `one_source` (`MoveCounters`), then of how many from
+    /// each (`CountersFrom`), then of the Pokémon they go to (`CountersOnto`). Like placed
+    /// counters they skip the damage order. In an attack, "prevent all effects of attacks" on
+    /// an opponent's Pokémon keeps its counters where they are, and counters moved onto it
+    /// vanish (TPCi Rules Team, 2017-05-04, https://compendium.pokegym.net/ruling/79/).
+    MoveCounters {
+        count: Count,
+        from: Pokemons,
+        one_source: bool,
+        to: Pokemons,
+    },
     /// Test-only (M6 35): does nothing, standing in for a kind of effect the solver's rules
     /// haven't classified. No real card file uses it (the fast guard).
     Unclassified,
+}
+
+/// Some of a side's Pokémon in play: `whose` side's, in the Active Spot or on the Bench
+/// (`only`), or both (`None`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pokemons {
+    pub whose: Whose,
+    pub only: Option<Zone>,
+}
+
+impl Pokemons {
+    /// Each of these Pokémon (by bottom card), the Active first, with its damage counters.
+    fn list(self, s: &Session, player: Player) -> Vec<(Id, u32)> {
+        let owner = self.whose.of(player);
+        let side = &s.state.players[owner as usize];
+        let active = side.active.iter().filter(|_| self.only != Some(Zone::Bench));
+        let bench = side.bench.iter().filter(|_| self.only != Some(Zone::Active));
+        active.chain(bench).map(|pk| (pk.stack[0], pk.counters)).collect()
+    }
+}
+
+/// A `MoveCounters`' sources (by bottom card) with the counters on each: those in `from` with
+/// any counters and a Pokémon in `to` other than them. In an attack, not an opponent's Pokémon
+/// protected from its effects: "if you try to move damage from something that blocks effects,
+/// the damage stays there" (TPCi Rules Team, 2017-05-04,
+/// https://compendium.pokegym.net/ruling/79/).
+fn counter_sources(s: &Session, player: Player, from: Pokemons, to: Pokemons) -> Vec<(Id, u32)> {
+    let targets = to.list(s, player);
+    let owner = from.whose.of(player);
+    from.list(s, player)
+        .into_iter()
+        .filter(|&(id, counters)| {
+            counters > 0
+                && targets.iter().any(|&(t, _)| t != id)
+                && !(in_attack(s)
+                    && owner != player
+                    && super::continuous::attack_effects_prevented(s, owner, id))
+        })
+        .collect()
 }
 
 /// What an `AttackDamage` counts.
@@ -317,6 +369,10 @@ pub enum Condition {
     /// A Stadium with this name is in play, either player's ("If Festival Grounds is in
     /// play").
     StadiumInPlay(&'static str),
+    /// The Pokémon whose Ability or attack it is has an Energy attached that provides this
+    /// type, as provided on that Pokémon now (`cards::energy_provided`): "if this Pokémon has
+    /// any Darkness Energy attached".
+    ThisPokemonHasEnergy(Type),
 }
 
 impl Condition {
@@ -352,6 +408,22 @@ impl Condition {
                 .stadium
                 .iter()
                 .any(|&id| s.card(id).is_some_and(|c| c.name == name)),
+            Condition::ThisPokemonHasEnergy(t) => {
+                let me = &s.state.players[player as usize];
+                let Some(pk) = me.active.iter().chain(&me.bench).find(|pk| pk.stack.contains(&source)) else {
+                    return false;
+                };
+                let Some(holder) = pk.stack.last().and_then(|&id| s.card(id)) else {
+                    return false;
+                };
+                pk.attached.iter().any(|&id| {
+                    s.card(id).is_some_and(|c| {
+                        cards::energy_provided(c, holder)
+                            .iter()
+                            .any(|u| u.counts_for(t.name()))
+                    })
+                })
+            }
             Condition::InPlayNamed { name, bench } => {
                 let me = &s.state.players[player as usize];
                 me.active
@@ -375,6 +447,7 @@ impl Condition {
             | Condition::StadiumInPlay(_)
             | Condition::PutAnyInDeck
             | Condition::ThisPokemonActive
+            | Condition::ThisPokemonHasEnergy(_)
             | Condition::Switched => false,
         }
     }
@@ -916,6 +989,7 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
         | Effect::SelfDamage { .. }
         | Effect::AttackDamage { .. }
         | Effect::Unclassified => false,
+        Effect::MoveCounters { from, to, .. } => counter_sources(s, player, *from, *to).is_empty(),
         Effect::Counters { on, .. } => {
             let theirs = &opponent;
             match on {
@@ -1661,6 +1735,37 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     }
                 }
             }
+            Effect::MoveCounters {
+                from, one_source, to, ..
+            } => {
+                let sources: Vec<Id> = s.listed(|| {
+                    counter_sources(s, player, from, to)
+                        .into_iter()
+                        .map(|(id, _)| id)
+                        .collect()
+                });
+                if sources.is_empty() {
+                    return Ok(None);
+                }
+                if !one_source {
+                    s.queue.push_front(Step::CountersFrom {
+                        player,
+                        effect: effect.clone(),
+                        sources,
+                    });
+                    return Ok(None);
+                }
+                let choice = Choice {
+                    player,
+                    kind: ChoiceKind::InPlay,
+                    options: sources.into_iter().map(Pick::Card).collect(),
+                    min: 1,
+                    max: 1,
+                    only: Vec::new(),
+                    alike: Vec::new(),
+                };
+                s.wait(step, Pause::Choice(choice))
+            }
             Effect::ThisTurn(ref effect) => {
                 // Marks it in force: `continuous::this_turn` reads the mark (M8 12).
                 if let Some(at) = this_turn_place(s, effect) {
@@ -1870,6 +1975,64 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             };
             s.wait(step, Pause::Choice(choice))
         }
+        Step::CountersFrom {
+            player,
+            effect: Effect::MoveCounters { count, from, to, .. },
+            ref sources,
+        } => {
+            let on: Vec<(Id, u32)> = s.listing(|| {
+                counter_sources(s, player, from, to)
+                    .into_iter()
+                    .filter(|(id, _)| sources.contains(id))
+                    .collect()
+            });
+            // Each source listed once per counter it has (at most the count): an answer is how
+            // many come from each.
+            let options: Vec<Pick> = on
+                .iter()
+                .flat_map(|&(id, n)| (0..n.min(count.max)).map(move |_| Pick::Card(id)))
+                .collect();
+            let most = (options.len() as u32).min(count.max);
+            if most == 0 {
+                return Ok(None);
+            }
+            let choice = Choice {
+                player,
+                kind: ChoiceKind::InPlay,
+                options,
+                min: count.least(in_attack(s)).min(most),
+                max: most,
+                only: Vec::new(),
+                alike: Vec::new(),
+            };
+            s.wait(step, Pause::Choice(choice))
+        }
+        Step::CountersOnto {
+            player,
+            effect: Effect::MoveCounters { to, .. },
+            ref moved,
+        } => {
+            let targets: Vec<Id> = s.listed(|| {
+                to.list(s, player)
+                    .into_iter()
+                    .map(|(id, _)| id)
+                    .filter(|id| !moved.contains(id))
+                    .collect()
+            });
+            if targets.is_empty() {
+                return Ok(None);
+            }
+            let choice = Choice {
+                player,
+                kind: ChoiceKind::InPlay,
+                options: targets.into_iter().map(Pick::Card).collect(),
+                min: 1,
+                max: 1,
+                only: Vec::new(),
+                alike: Vec::new(),
+            };
+            s.wait(step, Pause::Choice(choice))
+        }
         Step::DevolveTo { player, pokemon } => {
             // The cards it can devolve to: every card of its stack but the top one.
             let below = s.listed(|| devolve_options(s, player, pokemon));
@@ -2040,6 +2203,7 @@ fn unsupported(effect: &Effect) -> &'static str {
             unreachable!("always supported")
         }
         Effect::Counters { .. } => "a count of damage counters from coin flips",
+        Effect::MoveCounters { .. } => unreachable!("always supported"),
     }
 }
 
@@ -2148,6 +2312,21 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
             let to = card_pick(picks.into_iter().next().expect("min 1"));
             return devolve(s, player, pokemon, to);
         }
+        Step::CountersFrom { player, effect, .. } => {
+            let moved: Vec<Id> = picks.into_iter().map(card_pick).collect();
+            if !moved.is_empty() {
+                s.queue.push_front(Step::CountersOnto {
+                    player,
+                    effect,
+                    moved,
+                });
+            }
+            return Ok(());
+        }
+        Step::CountersOnto { player, moved, .. } => {
+            let onto = card_pick(picks.into_iter().next().expect("min 1"));
+            return move_counters(s, player, &moved, onto);
+        }
         step => unreachable!("{step:?} doesn't wait for a choice"),
     };
     match effect {
@@ -2172,6 +2351,15 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         Effect::Attach { .. } | Effect::MoveAttached { .. } => {
             let card = card_pick(picks.into_iter().next().expect("min 1"));
             s.queue.push_front(Step::AttachOnto { player, card, effect });
+            Ok(())
+        }
+        Effect::MoveCounters { .. } => {
+            let source = card_pick(picks.into_iter().next().expect("min 1"));
+            s.queue.push_front(Step::CountersFrom {
+                player,
+                effect,
+                sources: vec![source],
+            });
             Ok(())
         }
         Effect::Devolve { .. } => {
@@ -2252,6 +2440,31 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
             Ok(())
         }
     }
+}
+
+/// Damage counters moved onto `onto` (by bottom card), one from each Pokémon in `moved` per
+/// time it's named: for each source a `heal` of its counters, then `counters` on `onto`, as
+/// the importer writes "moved n damage counters from … to …". Counters an attack moves onto an
+/// opponent's Pokémon protected from its effects vanish (`place_counters`).
+fn move_counters(s: &mut Session, player: Player, moved: &[Id], onto: Id) -> Result<(), EngineError> {
+    let owner = (0..2)
+        .find(|&p| super::turn::in_play(s, p).contains(&onto))
+        .expect("the target is in play");
+    let mut sources: Vec<Id> = Vec::new();
+    for &id in moved {
+        if !sources.contains(&id) {
+            sources.push(id);
+        }
+    }
+    for source in sources {
+        let count = moved.iter().filter(|&&id| id == source).count() as u32;
+        s.change(ChangeKind::Heal {
+            pokemon: source,
+            amount: count * 10,
+        })?;
+        place_counters(s, player, owner, onto, count)?;
+    }
+    Ok(())
 }
 
 fn card_pick(pick: Pick) -> Id {

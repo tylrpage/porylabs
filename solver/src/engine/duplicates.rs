@@ -399,6 +399,7 @@ fn step_names(step: &Step, id: Id) -> bool {
         Step::OrderTriggers { pokemon, .. } => pokemon.contains(&id),
         Step::Stage2Onto { onto, .. } => *onto == id,
         Step::AttachOnto { card, .. } => *card == id,
+        Step::CountersFrom { sources: ids, .. } | Step::CountersOnto { moved: ids, .. } => ids.contains(&id),
         _ => false,
     }
 }

@@ -20,7 +20,7 @@ Each row is a value of the word's fields (none when it has one), and its sort:
 Where a word is played from is its source's: an attack ends the turn and a damaged trigger
 fires during the opponent's turn, so the holes in them name nothing for a decklist.
 
-Today: 155 words: 42 with a hole, 64 read, 49 nothing the map needs.
+Today: 161 words: 48 with a hole, 64 read, 49 nothing the map needs.
 
 <details>
 <summary><b>The card (<code>card!</code>)</b> (20 words: 1 with a hole, 9 read, 10 nothing the map needs)</summary>
@@ -568,7 +568,7 @@ How many cards a step takes, or what an amount counts.
 </details>
 
 <details>
-<summary><b>Conditions</b> (11 words: 11 with a hole, 0 read, 0 nothing the map needs)</summary>
+<summary><b>Conditions</b> (12 words: 12 with a hole, 0 read, 0 nothing the map needs)</summary>
 
 What a `provided`, a `when`, an `instead` or a continuous effect's `.when` checks.
 
@@ -630,6 +630,13 @@ What a `provided`, a `when`, an `instead` or a continuous effect's `.when` check
 
 <details>
 <summary><code>stadium_in_play</code>: not read yet</summary>
+
+- **not read yet** (named by the word it is in): a condition the map doesn't read as a piece yet (ADR 0013): named as the word it is written in says (`provided`: where met; `when`, `instead`: for the decklist)
+
+</details>
+
+<details>
+<summary><code>this_pokemon_has_energy</code>: not read yet</summary>
 
 - **not read yet** (named by the word it is in): a condition the map doesn't read as a piece yet (ADR 0013): named as the word it is written in says (`provided`: where met; `when`, `instead`: for the decklist)
 
@@ -786,9 +793,23 @@ Which cards a step takes or a piece counts.
 </details>
 
 <details>
-<summary><b>Damage, Special Conditions and the next turn</b> (16 words: 8 with a hole, 0 read, 8 nothing the map needs)</summary>
+<summary><b>Damage, Special Conditions and the next turn</b> (21 words: 13 with a hole, 0 read, 8 nothing the map needs)</summary>
 
 What an attack or an effect does to Pokémon rather than to where cards are.
+
+<details>
+<summary><code>active_pokemon</code>: not read yet</summary>
+
+- **not read yet** (named for the decklist): a Knock Out it brings: Prize cards taken into the hand and the Pokémon with its cards to a discard pile, rules of the game the map doesn't read yet
+
+</details>
+
+<details>
+<summary><code>benched_pokemon</code>: not read yet</summary>
+
+- **not read yet** (named for the decklist): a Knock Out it brings: Prize cards taken into the hand and the Pokémon with its cards to a discard pile, rules of the game the map doesn't read yet
+
+</details>
 
 <details>
 <summary><code>damage_counters</code>: not read yet</summary>
@@ -826,9 +847,23 @@ What an attack or an effect does to Pokémon rather than to where cards are.
 </details>
 
 <details>
+<summary><code>from_1_pokemon</code>: not read yet</summary>
+
+- **not read yet** (named for the decklist): a Knock Out it brings: Prize cards taken into the hand and the Pokémon with its cards to a discard pile, rules of the game the map doesn't read yet
+
+</details>
+
+<details>
 <summary><code>more_damage_this_turn</code>: nothing the map needs</summary>
 
 - nothing the map needs: damage: no piece is about damage
+
+</details>
+
+<details>
+<summary><code>move_damage_counters</code>: not read yet</summary>
+
+- **not read yet** (named for the decklist): a Knock Out it brings: Prize cards taken into the hand and the Pokémon with its cards to a discard pile, rules of the game the map doesn't read yet
 
 </details>
 
@@ -871,6 +906,13 @@ What an attack or an effect does to Pokémon rather than to where cards are.
 <summary><code>opponents_active_is_now</code>: nothing the map needs</summary>
 
 - `Asleep`, `Confused`, `Paralyzed`, `Poisoned`, `Burned`: nothing the map needs: only the opponent's cards: no piece is about the opponent's side
+
+</details>
+
+<details>
+<summary><code>pokemon_in_play</code>: not read yet</summary>
+
+- **not read yet** (named for the decklist): a Knock Out it brings: Prize cards taken into the hand and the Pokémon with its cards to a discard pile, rules of the game the map doesn't read yet
 
 </details>
 

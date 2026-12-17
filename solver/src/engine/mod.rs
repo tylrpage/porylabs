@@ -63,8 +63,8 @@ pub use continuous::{
     Prizes, Restriction, Role, Target, ValueKind, modified_cost,
 };
 pub use effect::{
-    Condition, Count, CountersOn, DamageCount, Each, Effect, Filter, Flips, Property, Stage, Type, Whose,
-    skips_stage_1,
+    Condition, Count, CountersOn, DamageCount, Each, Effect, Filter, Flips, Pokemons, Property, Stage, Type,
+    Whose, skips_stage_1,
 };
 pub use lockout::{Locked, Lockout, Lockouts};
 pub use rng::Rng;
@@ -293,6 +293,20 @@ enum Step {
         player: Player,
         card: Id,
         effect: Effect,
+    },
+    /// A `MoveCounters`, once its sources (by bottom card) are known: how many counters come
+    /// from each.
+    CountersFrom {
+        player: Player,
+        effect: Effect,
+        sources: Vec<Id>,
+    },
+    /// A `MoveCounters`, once its counters are chosen (each source once per counter): the
+    /// Pokémon they go to.
+    CountersOnto {
+        player: Player,
+        effect: Effect,
+        moved: Vec<Id>,
     },
     /// A `Devolve`, once its Pokémon (by bottom card) is chosen: how far it devolves.
     DevolveTo {
@@ -1970,6 +1984,8 @@ impl<'c> Session<'c> {
             | Step::SearchFound { .. }
             | Step::Stage2Onto { .. }
             | Step::AttachOnto { .. }
+            | Step::CountersFrom { .. }
+            | Step::CountersOnto { .. }
             | Step::DevolveTo { .. }
             | Step::DamageFlip { .. }
             | Step::PlayTool { .. } => effect::resume(self, step, input),
@@ -2025,6 +2041,8 @@ impl<'c> Session<'c> {
             | Step::SearchFound { .. }
             | Step::Stage2Onto { .. }
             | Step::AttachOnto { .. }
+            | Step::CountersFrom { .. }
+            | Step::CountersOnto { .. }
             | Step::DevolveTo { .. }
             | Step::DamageFlip { .. }
             | Step::TrainerDone { .. } => effect::exec(self, step),

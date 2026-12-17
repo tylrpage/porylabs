@@ -10,8 +10,8 @@ use common::{cards, decklist, line_of, read};
 /// Two Munkidori, one Active with a Basic Darkness Energy and 3 damage counters, one on the
 /// Bench with a Basic Darkness Energy, before one uses Adrena-Brain ("Once during your
 /// turn, if this Pokémon has any Darkness Energy attached, you may move up to 3 damage
-/// counters from 1 of your Pokémon to 1 of your opponent's Pokémon."). Neither has a card
-/// file. `{O}` is the side that owns them, `{P}` the other.
+/// counters from 1 of your Pokémon to 1 of your opponent's Pokémon."). Both have a Darkness
+/// Energy, so its card file allows either. `{O}` is the side that owns them, `{P}` the other.
 const TWO_MUNKIDORI: &str = "Setup
 Player chose heads for the opening coin flip.
 {FIRST} won the coin toss.
@@ -81,18 +81,6 @@ fn asked(r: &ImportResult, log: &str, owner: &str) -> Vec<(String, usize)> {
         .filter(|q| q.key.line == line)
         .map(|q| (q.prompt.clone(), q.options.len()))
         .collect()
-}
-
-#[test]
-fn munkidori_has_no_card_file() {
-    let cards = cards();
-    let munkidori = cards.named("Munkidori");
-    assert!(!munkidori.is_empty());
-    assert!(
-        munkidori
-            .iter()
-            .all(|c| porytools_solver::cards::of(&c.id).is_none())
-    );
 }
 
 /// #219: on the opponent's turn, which Munkidori used Adrena-Brain only decides which one

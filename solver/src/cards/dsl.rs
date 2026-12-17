@@ -20,7 +20,7 @@ pub use crate::engine::Type::{
 pub use crate::engine::Whose::{Opponents, Yours};
 pub use crate::engine::{
     BenchOf, BenchedFrom, BenchedPokemon, BenchedWhen, Condition, Count, CountersOn, DamageCount, Each,
-    Effect, Filter, Flips, Lockout, Property, PutOntoBench, Stage, Trigger, Type, Whose,
+    Effect, Filter, Flips, Lockout, Pokemons, Property, PutOntoBench, Stage, Trigger, Type, Whose,
 };
 pub use crate::game::action::ConditionKind::{Asleep, Burned, Confused, Paralyzed, Poisoned};
 pub use crate::game::action::Zone::{Bench, Deck, Discard, Hand};
@@ -738,6 +738,84 @@ pub fn on_that_pokemon() -> CountersOn {
 /// "on your opponent's Benched Pokémon in any way you like", for `damage_counters`.
 pub fn on_opponents_benched_in_any_way() -> CountersOn {
     CountersOn::OpponentsBenched
+}
+
+/// "move up to 3 damage counters from 1 of your Pokémon to 1 of your opponent's Pokémon",
+/// "move any number of damage counters from your opponent's Benched Pokémon to their Active
+/// Pokémon": up to `count` damage counters from Pokémon in `from` (each with any) to 1 Pokémon
+/// in `to` other than them. `.from_1_pokemon()` takes them all from 1 Pokémon ("from 1 of
+/// your Pokémon"); without it, from any number of them. `up_to(n)` is at least 1 in an
+/// Ability or a Trainer, 0 in an attack (`up_to`); `any_number()` 0.
+///
+/// Choices, all `InPlay`: with `.from_1_pokemon()`, the source (min = max = 1); then how many
+/// from each source (each listed once per counter on it, at most the count; an answer is how
+/// many come from each; min the count's least, max the count or the counters there, whichever
+/// is fewer); then the Pokémon they go to (min = max = 1). Each choice is asked even with one
+/// allowed answer; 0 counters chosen ends it. Writes, for each source, a `heal` of 10 per
+/// counter moved and a `counters` change on the target, as the importer writes "moved n damage
+/// counters from … to …". The counters skip the damage order; a Knock Out waits for the end of
+/// the action. In an attack, an opponent's Pokémon protected from its effects ("prevent all
+/// effects of attacks") isn't a source, and counters moved onto it vanish (TPCi Rules Team,
+/// 2017-05-04, https://compendium.pokegym.net/ruling/79/).
+///
+/// Would do nothing when no Pokémon in `from` has a damage counter and a Pokémon in `to`
+/// other than it. Added by Munkidori ASC-99 (Adrena-Brain) and Sableye TEF-107 (Damage
+/// Collection).
+pub fn move_damage_counters(count: Count, from: Pokemons, to: Pokemons) -> Effect {
+    Effect::MoveCounters {
+        count,
+        from,
+        one_source: false,
+        to,
+    }
+}
+
+impl Effect {
+    /// "from 1 of your Pokémon", on `move_damage_counters`: every counter moved comes from the
+    /// same Pokémon, chosen first.
+    pub fn from_1_pokemon(self) -> Effect {
+        match self {
+            Effect::MoveCounters { count, from, to, .. } => Effect::MoveCounters {
+                count,
+                from,
+                one_source: true,
+                to,
+            },
+            e => panic!("only move_damage_counters moves from 1 Pokémon, not {e:?}"),
+        }
+    }
+}
+
+/// "your Pokémon", "your opponent's Pokémon": `whose` side's Pokémon in play (Active and
+/// Benched). For `move_damage_counters`.
+pub fn pokemon_in_play(whose: Whose) -> Pokemons {
+    Pokemons { whose, only: None }
+}
+
+/// "your opponent's Benched Pokémon": `whose` side's Benched Pokémon. For
+/// `move_damage_counters`.
+pub fn benched_pokemon(whose: Whose) -> Pokemons {
+    Pokemons {
+        whose,
+        only: Some(Zone::Bench),
+    }
+}
+
+/// "their Active Pokémon": `whose` side's Active Pokémon. For `move_damage_counters`.
+pub fn active_pokemon(whose: Whose) -> Pokemons {
+    Pokemons {
+        whose,
+        only: Some(Zone::Active),
+    }
+}
+
+/// "if this Pokémon has any Darkness Energy attached": the Pokémon whose Ability it is has an
+/// attached Energy that provides that type on it now (a Basic Energy of the type, or a
+/// Special Energy whose card file provides it there; `cards::energy_provided`). For
+/// `provided` (`ConditionNotMet` otherwise) or `when`. No choice, no change. Added by
+/// Munkidori ASC-99.
+pub fn this_pokemon_has_energy(t: Type) -> Condition {
+    Condition::ThisPokemonHasEnergy(t)
 }
 
 /// "During your next turn, this Pokémon can't use `attack`." A lockout (`docs/engine.md`,

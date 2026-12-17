@@ -520,6 +520,11 @@ fn words() -> Vec<Word> {
             one(h::condition(this_pokemon_is_active())),
         ),
         word(
+            "this_pokemon_has_energy",
+            conditions,
+            one(h::condition(this_pokemon_has_energy(Darkness))),
+        ),
+        word(
             "prizes_remaining",
             conditions,
             one(h::condition(prizes_remaining(6))),
@@ -570,6 +575,50 @@ fn words() -> Vec<Word> {
             "on_opponents_benched_in_any_way",
             damage,
             one(h::counters_on(on_opponents_benched_in_any_way())),
+        ),
+        word(
+            "move_damage_counters",
+            damage,
+            one(effect(move_damage_counters(
+                up_to(3),
+                pokemon_in_play(Yours),
+                pokemon_in_play(Opponents),
+            ))),
+        ),
+        word(
+            "from_1_pokemon",
+            damage,
+            one(effect(
+                move_damage_counters(up_to(3), pokemon_in_play(Yours), pokemon_in_play(Opponents))
+                    .from_1_pokemon(),
+            )),
+        ),
+        word(
+            "pokemon_in_play",
+            damage,
+            one(effect(move_damage_counters(
+                up_to(3),
+                pokemon_in_play(Yours),
+                pokemon_in_play(Opponents),
+            ))),
+        ),
+        word(
+            "benched_pokemon",
+            damage,
+            one(effect(move_damage_counters(
+                any_number(),
+                benched_pokemon(Opponents),
+                active_pokemon(Opponents),
+            ))),
+        ),
+        word(
+            "active_pokemon",
+            damage,
+            one(effect(move_damage_counters(
+                any_number(),
+                benched_pokemon(Opponents),
+                active_pokemon(Opponents),
+            ))),
         ),
         word(
             "damage_for_each",

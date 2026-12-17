@@ -185,6 +185,7 @@ card that added it. Read the doc comment before using a word.
 | `stadium_in_play("Festival Grounds")` | "If Festival Grounds is in play" (either player's) | Seaking PRE-21 |
 | `this_pokemon_is_active()` | "if this Pokémon is in the Active Spot" (an Ability's user) | Mega Kangaskhan ex |
 | `you_switched()` | "If you do", after a switch (an earlier step switched your Active) | Pecharunt ex |
+| `this_pokemon_has_energy(Darkness)` | "if this Pokémon has any Darkness Energy attached" (an attached Energy provides the type on it now, as the engine reads Energy provided; any type) | Munkidori ASC-99 |
 
 **Steps**
 
@@ -232,6 +233,9 @@ card that added it. Read the doc comment before using a word.
 | `damage_counters(n, on)` | "Put n damage counters on …": skip the damage order; in an attack, "prevent all effects of attacks" on the target stops them; a Knock Out waits for the end of the action | Flutter Mane PRE-43 |
 | `on_opponents_active()`, `on_opponents_benched_in_any_way()` | where: "your opponent's Active Pokémon"; "your opponent's Benched Pokémon in any way you like" (one `InPlay` choice, each Benched Pokémon once per counter, min = max = n; none with one) | Flutter Mane PRE-43 |
 | `damage_counters_for_each(per, count, on)` | "Place 2 damage counters on … for each …" (a count with no coin flip) | Alakazam MEG-56 |
+| `move_damage_counters(count, from, to)` | "move up to 3 damage counters from … to 1 of your opponent's Pokémon", "move any number of damage counters from your opponent's Benched Pokémon to their Active Pokémon" (`InPlay` choices: how many from each source, each listed once per counter, then the Pokémon they go to; a `heal` and a `counters` per source; in an attack, a Pokémon protected from its effects isn't a source and counters moved onto it vanish) | Munkidori ASC-99, Sableye TEF-107 |
+| `.from_1_pokemon()` (on `move_damage_counters`) | "from 1 of your Pokémon": all from one Pokémon, chosen first | Munkidori ASC-99 |
+| `pokemon_in_play(Yours)`, `benched_pokemon(Opponents)`, `active_pokemon(Opponents)` | whose Pokémon, for `move_damage_counters`: "your Pokémon", "your opponent's Benched Pokémon", "their Active Pokémon" | Munkidori ASC-99, Sableye TEF-107 |
 | `your_active_is_now(Poisoned)` | "the new Active Pokémon is now Poisoned" (your own Active) | Pecharunt ex |
 | `.of(filter)` (on `switch_active()`) | "1 of your Benched Darkness Pokémon": only those are options | Pecharunt ex |
 | `.of_active(filter)` (on `switch_active()`) | "switch their Active Water Pokémon with …": only while the Active passes (else it would do nothing) | Surfing Beach |

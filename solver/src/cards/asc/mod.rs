@@ -7,6 +7,7 @@ pub(super) mod fighting_gong;
 pub(super) mod lillies_determination;
 pub(super) mod lunatone;
 pub(super) mod mega_lucario_ex;
+pub(super) mod munkidori;
 pub(super) mod night_stretcher;
 pub(super) mod nighttime_mine;
 pub(super) mod psyduck;
