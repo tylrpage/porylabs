@@ -1,6 +1,8 @@
 <?xml version="1.0" standalone="no"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 20010904//EN" "http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd">
 <!-- Created using Krita: https://krita.org -->
+<!-- porytools monogram. The site recolours the shapes by class (mono-pink, mono-cyan,
+     mono-light): keep the classes when exporting again. -->
 <svg xmlns="http://www.w3.org/2000/svg" 
     xmlns:xlink="http://www.w3.org/1999/xlink"
     xmlns:krita="http://krita.org/namespaces/svg/krita"
@@ -9,5 +11,5 @@
     height="190.08pt"
     viewBox="0 0 136.08 190.08">
 <defs/>
-<path id="shape0" transform="matrix(0.72 0 0 0.72 40.248 61.2)" fill="#f0a6d0" stroke-opacity="0" stroke="#000000" stroke-width="0" stroke-linecap="square" stroke-linejoin="bevel" d="M19.1 12L35.1 0L63.1 0L77.1 16L61.8937 24.3625L49.1 14L31.1 22L16 108L0 120Z" sodipodi:nodetypes="cccccccccc"/><path id="shape1" transform="matrix(0.72 0 0 0.72 47.8912500006423 72.72)" fill="#a8ecf0" stroke-opacity="0" stroke="#000000" stroke-width="0" stroke-linecap="square" stroke-linejoin="bevel" d="M66.4844 0L58.1844 47L42.1844 59L11.6531 58.0625C5.20625 53.2083 6.44687 49.2917 0 44.4375L15.7781 35.25L30.1844 43L45.2844 36L51.0906 8.45625Z" sodipodi:nodetypes="cccccccccc"/><path id="shape2" transform="matrix(0.72 0 0 0.72 58.9139999966015 71.28)" fill="#ffffff" stroke-opacity="0" stroke="#000000" stroke-width="0" stroke-linecap="square" stroke-linejoin="bevel" d="M5.175 8L23.175 0L36.125 10.3L29.975 38L14.875 45L0 36.5Z" sodipodi:nodetypes="ccccccc"/>
+<path id="shape0" class="mono-pink" transform="matrix(0.72 0 0 0.72 40.248 61.2)" fill="#f0a6d0" stroke-opacity="0" stroke="#000000" stroke-width="0" stroke-linecap="square" stroke-linejoin="bevel" d="M19.1 12L35.1 0L63.1 0L77.1 16L61.8937 24.3625L49.1 14L31.1 22L16 108L0 120Z" sodipodi:nodetypes="cccccccccc"/><path id="shape1" class="mono-cyan" transform="matrix(0.72 0 0 0.72 47.8912500006423 72.72)" fill="#a8ecf0" stroke-opacity="0" stroke="#000000" stroke-width="0" stroke-linecap="square" stroke-linejoin="bevel" d="M66.4844 0L58.1844 47L42.1844 59L11.6531 58.0625C5.20625 53.2083 6.44687 49.2917 0 44.4375L15.7781 35.25L30.1844 43L45.2844 36L51.0906 8.45625Z" sodipodi:nodetypes="cccccccccc"/><path id="shape2" class="mono-light" transform="matrix(0.72 0 0 0.72 58.9139999966015 71.28)" fill="#ffffff" stroke-opacity="0" stroke="#000000" stroke-width="0" stroke-linecap="square" stroke-linejoin="bevel" d="M5.175 8L23.175 0L36.125 10.3L29.975 38L14.875 45L0 36.5Z" sodipodi:nodetypes="ccccccc"/>
 </svg>
