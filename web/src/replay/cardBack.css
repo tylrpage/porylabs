@@ -1,15 +1,17 @@
 /* Our own card back (docs/ux-guidelines.md, "Look"): the porytools p on a field coloured by
-   the seat of the area it's in, with the real cards' shape (no cut corners) and one darker
-   border of the field's hue. Outside a seat's area it takes yours. */
+   the seat of the area it's in, with the real cards' shape (no cut corners) and one lighter
+   border of the field's hue, so its edge shows on the mat. Outside a seat's area it takes yours. */
 
 :root,
 .side-a {
   --back: var(--back-you);
   --back-edge: var(--back-you-edge);
+  --back-rim: var(--back-you-rim);
 }
 .side-b {
   --back: var(--back-opp);
   --back-edge: var(--back-opp-edge);
+  --back-rim: var(--back-opp-rim);
 }
 
 /* .rc.rc-back: beats .rc's placeholder background in replay.css, which may load later. */
@@ -20,7 +22,8 @@
   aspect-ratio: 245 / 337;
   overflow: hidden;
   border-radius: 5% / 3.6%;
-  background: var(--back);
+  /* The border is the card's own background, showing round the field. */
+  background: var(--back-rim);
   container-type: inline-size;
   /* The p's colours, pulled a tenth of the way toward the field so it sits in the back rather
      than popping off it. OKLab, not OKLCH: a straight mix keeps each hue, where OKLCH would
@@ -28,12 +31,15 @@
   --p-mix: 10%;
 }
 
-/* The border, in the card's own size (its own container units). */
+/* The field inside the border, in the card's own size (its own container units). Its
+   corners are rounded, half as much as the card's: a border as thick as the card's corner
+   radius would leave them square. */
 .rc-back .monogram {
   position: absolute;
-  inset: 0;
-  border: 5cqi solid var(--back-edge);
-  border-radius: inherit;
+  inset: 5cqi;
+  overflow: hidden;
+  border-radius: 2.5cqi;
+  background: var(--back);
 }
 
 .rc-back svg {

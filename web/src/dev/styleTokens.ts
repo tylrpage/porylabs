@@ -87,11 +87,14 @@ export function tokens(theme: Theme): Record<string, string> {
     '--bad': text(PINK, 0.17),
     '--warn': text(WARN, 0.14),
     // Card backs, by seat and the same in both themes: slate blue for you, rose slate (the
-    // same darkness and strength on the pink hue) for the opponent, each with a darker border.
+    // same darkness and strength on the pink hue) for the opponent. The edge outlines the p;
+    // the rim, lighter than the field, is the card's border, so its edge shows on the mat.
     '--back-you': oklch(0.33, 0.035, 255),
     '--back-you-edge': oklch(0.25, 0.03, 255),
     '--back-opp': oklch(0.33, 0.035, 5),
     '--back-opp-edge': oklch(0.25, 0.03, 5),
+    '--back-you-rim': oklch(0.45, 0.05, 255),
+    '--back-opp-rim': oklch(0.45, 0.05, 5),
     '--back-light': neutral(0.99),
   }
 }

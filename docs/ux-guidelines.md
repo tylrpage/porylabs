@@ -311,9 +311,12 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   pink stem and top, cyan bowl, a white counter, recoloured by the site through its classes
   (`mono-pink`, `mono-cyan`, `mono-light`; keep them when exporting again). Its colours are
   mixed a tenth toward the field (in OKLab, which keeps each hue) so it sits in the back;
-  every shape has a thin outline in the border colour, round the p and where its colours
+  every shape has a thin outline, darker than the field, round the p and where its colours
   meet, scaling with the card. The back has the real cards' shape and rounded corners (no
-  cut corners) and one darker border of its field's hue. Seat colour is never the only cue:
+  cut corners) and one border of its field's hue, lighter than the field so the card's edge
+  shows on the mat (owner, 2026-12-16; a darker one blended in and made backs look narrower
+  than faces, and a much lighter one stood out too much). The field inside it has rounded
+  corners, half the card's rounding. Seat colour is never the only cue:
   the area's name says whose cards they are.
 - **Chakra Petch for headings, the wordmark and tabs; the system font for body text.**
   Self-hosted under the OFL (Fontsource, bundled by Vite), never loaded from a font service.

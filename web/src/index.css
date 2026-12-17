@@ -27,6 +27,8 @@
   --back-you-edge: oklch(0.25 0.03 255);
   --back-opp: oklch(0.33 0.035 5);
   --back-opp-edge: oklch(0.25 0.03 5);
+  --back-you-rim: oklch(0.45 0.05 255);
+  --back-opp-rim: oklch(0.45 0.05 5);
   --back-light: oklch(0.99 0 none);
   /* Derived from the theme colours, so they work in light and dark mode unchanged. */
   --row-stripe: color-mix(in srgb, var(--text) 4%, transparent);
