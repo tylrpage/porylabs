@@ -54,6 +54,20 @@ for now. Later: several saved sessions to switch between.
 
 ### Question screen
 
+- **The intro** (M6.2, owner, 2026-12-17): an import with any question opens on an intro
+  step before the first one (prints, card or prize question), on every import; with no
+  question there is none. Its text:
+  > **A few questions before the replay**
+  > A PTCG Live log leaves some details out, but we've worked out as much about the game as
+  > possible. **N questions** are left.
+  > - Every option shown fits the rest of the game.
+  > - An answer can settle other questions, so the count may go down.
+  > - **Skip** picks one of those options for you.
+  >
+  > [Start]
+
+  N counts every question, the prize question included. Back on the first question returns
+  to the intro; the intro has no Back (Start over stays in the top bar).
 - A **question banner** replaces the toolbar at the very top (where Sample and Paste sit),
   in one style for every kind of question: Back, the question ("Which N's Zorua evolved?")
   with its Live log line in smaller text, the count ("2 of 5"), **Show board** / **Show
@@ -377,6 +391,28 @@ real logs happen to hit them:
   Ability each turn", or an Ability with "Last-Ditch" in its name) makes a second use that
   turn a contradiction, whichever Pokémon it is (`queries::ability_uses_this_turn`). The
   board shows "Ability used" on the Pokémon that used it until the turn ends.
+- No question whose answer changes nothing (M6.2, owner, 2026-12-17; #82, #218, #219). Three
+  rules, and no general before-and-after board comparison (a real log showing a question none
+  of them catches becomes an idea issue):
+  - Identical copies merge before any choice (above: same stack, attachments, damage and
+    conditions). Two bare Riolu, one evolved: not asked; with different attachments: asked.
+  - An effect's conditions and targets come from its card file in the engine, not from a case
+    in `table.rs`: the importer offers only the options the card allows. Risky Ruins puts its
+    counters on the Pokémon just benched, so it has one target (#218); Lucky Helmet triggers
+    only for the Active damaged by an attack, so only the Active's Helmet fits (#82). A card
+    with no card file keeps asking as now.
+  - On the opponent's turn, a difference that is gone by the end of that turn isn't asked:
+    analysis runs only on your turn, so it can't reach a node you analyse, and the search
+    already checks the rest of that turn fits either way. Which Munkidori used Adrena-Brain
+    (#219) is one. On your turn it is still asked (a once-a-turn Ability's use changes your
+    line tree). This extends the quiet choice above.
+- Repeated triggers (M6.2, owner, 2026-12-17). Whenever an opponent's attack or Ability could
+  place damage counters on the Bench, Live logs "Battle Cage was activated. / - Damage to X
+  was prevented." once per Benched Pokémon it protects, whatever was aimed where (fixtures
+  alakazam-dragapult, -gengar, -mgolisopod: a run after Phantom Dive, Chaotic Pain and
+  Adrena-Brain each lists the whole Bench). A run of activations in a row of one card whose
+  lines all change nothing becomes one Trigger action, the Pokémon it protected listed under
+  it; the lines are never read as clues. Written for any such trigger, not for Battle Cage.
 - Copies of one name that arrive together (an opening hand, a draw of 8, a mulligan
   reveal) take their prints in a fixed order and count against your list as a group, so two
   Riolu of different prints drawn together aren't asked about: whichever is called which,

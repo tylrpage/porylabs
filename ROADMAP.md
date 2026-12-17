@@ -128,13 +128,17 @@ Rules go in `docs/ux-guidelines.md`, "Look", as they're decided. Accepted by the
   get the tokens through shared CSS, no page work (M6.4 removes them)
 
 ## M6.2 — Import & replay ☐
-- ☐ The import says why it asks: before the first question, what the log leaves out, how
-  many questions, that the count may go down as answers settle others, and that Skip picks
-  valid answers
-- ☐ No question whose answer changes nothing (#82, #218, #219)
-- ☐ Repeated triggers in the log ("Battle Cage was activated" five times after one Phantom
-  Dive, and after Munkidori's Adrena-Brain): find whether one cause covers them, then fix it
-  generally
+Grilled with the owner (2026-12-17); the spec is `docs/live-import.md` (Question screen, "The
+intro"; Implementation, "No question whose answer changes nothing" and "Repeated triggers").
+- ☐ The import says why it asks: an intro step before the first question (what the log leaves
+  out, how many questions, that every option fits the game, that the count may go down, that
+  Skip picks one of those options)
+- ☐ No question whose answer changes nothing (#82, #218, #219): an effect's conditions and
+  targets from its card file (card files for Risky Ruins and the fixtures' other triggers),
+  and no question on the opponent's turn about a difference gone by the end of that turn
+- ☐ Repeated triggers: one cause, Live logs a protecting trigger once per Benched Pokémon
+  it protects; a run of one card's activations that change nothing becomes one Trigger
+  action
 
 ## M6.3 — Notes & Studies ☐
 - ☐ Notes easy to find: added in one tap from the board, shown while you're on their node,
