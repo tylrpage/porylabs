@@ -546,9 +546,15 @@
 /* Deck, discard, Lost Zone */
 
 .pile {
+  /* A full pile's thickness, and how full this one is (pileDepth). The bottom of the pile
+     stays put: the whole pile (top card, count, highlight) sits lower the fewer cards it
+     holds, and its side reaches down to the same place. */
+  --pile-t: calc(var(--cw) * 0.18);
+  --fill: 0;
   position: relative;
   display: block;
   width: var(--cw);
+  transform: translateY(calc((1 - var(--fill)) * var(--pile-t)));
 }
 
 .pile > .rc {
@@ -559,7 +565,20 @@
 .pile-under {
   position: absolute;
   inset: 0;
-  transform: translateY(14%);
+  /* The known bottom card peeks out under the pile's side. */
+  transform: translateY(calc(var(--fill) * var(--pile-t) + var(--cw) * 0.12));
+}
+
+/* The pile's side under the top card: one solid band, as thick as the pile is full, darker than
+   a card back's border so the top card's edge shows against it, outlined in that border's
+   colour. */
+.pile-side {
+  position: absolute;
+  inset: 0;
+  border-radius: 5% / 3.6%;
+  background: var(--back-edge);
+  border: 1px solid var(--back-rim);
+  transform: translateY(calc(var(--fill) * var(--pile-t)));
 }
 
 .pile-name {

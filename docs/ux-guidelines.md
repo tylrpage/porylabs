@@ -158,6 +158,10 @@ contain` (`-x` for rows that only scroll sideways, so a vertical wheel over a wi
   available (owner, 2026-11-30). Known top and bottom cards come first ("Top", "Bottom"), a
   known top card shows face up on the pile. Show what the player could know, labelled as
   such; never more.
+- **A pile looks as thick as it is** (owner, 2026-12-16): the deck, discard pile and Lost
+  Zone show a side under the top card, one solid band as thick as the pile is full (a full
+  deck at most; separate card edges looked uneven). The bottom of the pile stays put and the
+  top card sinks as it empties, as a real pile does. Only a look: the count says how many.
   The opponent's deck lists "In their deck or hand" and "Seen this game" instead
   (`docs/replay-viewer.md`, Knowledge). Every number is what's certain, as a plain number
   ("2", never "at least 2" or a likely guess): players read it as known for sure.

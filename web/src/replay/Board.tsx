@@ -300,6 +300,7 @@ function Deck({ player }: { player: number }) {
     <button
       type="button"
       className={cls('pile', hit && 'hit')}
+      style={pileDepth(count)}
       aria-label={`Deck: ${plural(count, 'card')}${known ? `, ${known}` : ''}${hit ? `, ${v.hitText}` : ''}`}
       onClick={() =>
         v.show({
@@ -321,6 +322,7 @@ function Deck({ player }: { player: number }) {
               <CardFace db={db} print={bottomPrint} />
             </span>
           )}
+          <span className="pile-side" />
           <CardFace db={db} print={topPrint} />
         </>
       )}
@@ -342,6 +344,7 @@ function Discard({ player, lost = false }: { player: number; lost?: boolean }) {
     <button
       type="button"
       className={cls('pile', lost && 'lost', hit && 'hit')}
+      style={pileDepth(ids.length)}
       aria-label={`${name}: ${plural(ids.length, 'card')}${topPrint ? `, top: ${cardName(db, topPrint)}` : ''}${hit ? `, ${v.hitText}` : ''}`}
       onClick={() =>
         v.show({
@@ -357,11 +360,24 @@ function Discard({ player, lost = false }: { player: number; lost?: boolean }) {
         })
       }
     >
-      {ids.length === 0 ? <span className="slot" /> : <CardFace db={db} print={topPrint} />}
+      {ids.length === 0 ? (
+        <span className="slot" />
+      ) : (
+        <>
+          <span className="pile-side" />
+          <CardFace db={db} print={topPrint} />
+        </>
+      )}
       <span className="count">{ids.length}</span>
       {lost && <span className="pile-name">Lost Zone</span>}
     </button>
   )
+}
+
+/** How full a pile is, 0 for one card to 1 for a full deck (more, as a big discard pile can
+ *  hold, looks full): the pile looks that thick. Only a look: the count says how many. */
+function pileDepth(count: number): CSSProperties {
+  return { '--fill': Math.min(1, Math.max(0, (count - 1) / 59)) } as CSSProperties
 }
 
 /** A vertical wheel over a row that scrolls sideways scrolls the row, and never the page,
