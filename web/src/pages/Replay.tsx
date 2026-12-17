@@ -88,6 +88,7 @@ import {
   type SaveResult,
   type SavedStudy,
 } from '../replay/studies.ts'
+import { sessionName } from '../replay/studyName.ts'
 import YourStudies, { StudiesLink } from '../replay/YourStudies.tsx'
 import { anchorItems, moveToRebuilt } from '../replay/reanchor.ts'
 import {
@@ -181,7 +182,7 @@ function NewStudy({ db, solver }: { db: CardDb; solver: Solver }) {
   const navigate = useNavigate()
   const [failed, setFailed] = useState<SaveResult | null>(null)
   const open = (session: Session) => {
-    const saved = newSavedStudy(session)
+    const saved = newSavedStudy(session, sessionName(solver, db, session, new Date()))
     void saveStudy(saved).then((result) =>
       result === 'saved' ? navigate(`/replay/${saved.id}`, { replace: true }) : setFailed(result),
     )

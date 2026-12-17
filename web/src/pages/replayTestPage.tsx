@@ -8,7 +8,13 @@ import { vi } from 'vitest'
 import App from '../App.tsx'
 import type { GameRecord } from '../game/solver.ts'
 import type { Session } from '../replay/session.ts'
-import { deleteAllStudies, listStudies, newSavedStudy, saveStudy } from '../replay/studies.ts'
+import {
+  deleteAllStudies,
+  listStudies,
+  newSavedStudy,
+  plainName,
+  saveStudy,
+} from '../replay/studies.ts'
 import type { Study, StudyGoal, StudyNote } from '../replay/study.ts'
 
 /** The Saved Study seeded last: `openReplay()` opens it. */
@@ -30,7 +36,7 @@ export interface SeedStudy {
 }
 
 function seed(session: Session): string {
-  const saved = newSavedStudy(session)
+  const saved = newSavedStudy(session, plainName(new Date()))
   seeded = saved.id
   void saveStudy(saved)
   return saved.id

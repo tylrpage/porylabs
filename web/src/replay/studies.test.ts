@@ -25,16 +25,16 @@ const study = (text: string): Session => ({
 
 describe('Saved Studies', () => {
   it('saves a Study and gets it back by id', async () => {
-    const saved = studies.newSavedStudy(study('first'), new Date(2026, 11, 17))
-    expect(saved.name).toBe('Study · Dec 17')
+    const saved = studies.newSavedStudy(study('first'), 'Abra · Dec 17', new Date(2026, 11, 17))
+    expect(saved.name).toBe('Abra · Dec 17')
     expect(await studies.saveStudy(saved)).toBe('saved')
     expect(await studies.getStudy(saved.id)).toEqual(saved)
     expect(await studies.getStudy('no-such-id')).toBeNull()
   })
 
   it('lists every Saved Study, most recently opened first', async () => {
-    const older = studies.newSavedStudy(study('older'), new Date(2026, 11, 16))
-    const newer = studies.newSavedStudy(study('newer'), new Date(2026, 11, 17))
+    const older = studies.newSavedStudy(study('older'), 'older', new Date(2026, 11, 16))
+    const newer = studies.newSavedStudy(study('newer'), 'newer', new Date(2026, 11, 17))
     await studies.saveStudy(newer)
     await studies.saveStudy(older)
     expect((await studies.listStudies()).map((s) => s.id)).toEqual([newer.id, older.id])
@@ -44,8 +44,8 @@ describe('Saved Studies', () => {
   })
 
   it('deletes a Saved Study', async () => {
-    const a = studies.newSavedStudy(study('a'))
-    const b = studies.newSavedStudy(study('b'))
+    const a = studies.newSavedStudy(study('a'), 'a')
+    const b = studies.newSavedStudy(study('b'), 'b')
     await studies.saveStudy(a)
     await studies.saveStudy(b)
     await studies.deleteStudy(a.id)
@@ -74,7 +74,7 @@ describe('Saved Studies', () => {
     vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
       throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
     })
-    expect(await studies.saveStudy(studies.newSavedStudy(study('big')))).toBe('full')
+    expect(await studies.saveStudy(studies.newSavedStudy(study('big'), 'big'))).toBe('full')
     expect(studies.STORAGE_FULL).toBe(
       "Couldn't save: this browser's storage for porytools is full. Delete a Study you don't need.",
     )
@@ -83,7 +83,7 @@ describe('Saved Studies', () => {
   it('asks the browser to keep its storage', async () => {
     const persist = vi.fn(() => Promise.resolve(true))
     vi.stubGlobal('navigator', { ...navigator, storage: { persist } })
-    await studies.saveStudy(studies.newSavedStudy(study('kept')))
+    await studies.saveStudy(studies.newSavedStudy(study('kept'), 'kept'))
     expect(persist).toHaveBeenCalled()
   })
 })

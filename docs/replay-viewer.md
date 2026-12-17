@@ -235,6 +235,15 @@ and Start over.
   Dec 17"; a new game, "Dragapult ex · Dec 17"). The main Pokémon: most copies (in your
   decklist; for the opponent, seen in the record), then most attacks made in the record,
   then the highest stage, then the one listed first. After that only Rename changes it.
+  Built (`web/src/replay/studyName.ts`): copies are counted per Pokémon name over its
+  prints; the opponent's are the most of each print seen at one node of the main line
+  (Seen this game, from the end of the main line). Attacks are counted on the main line, by
+  the attacking Pokémon's top card in the folded state just before. "Listed first" for the
+  opponent is the first put into play. "You" is the record's viewpoint (Player 1 in an
+  all-seeing record). An import is named from what its log imports with no answers yet; a
+  record with no Pokémon either side, and the session kept before Your Studies, are
+  "Study · Dec 17". **Rename** on a list row edits the name in the row (Save, Cancel or
+  Escape); an empty name keeps the old one.
 - **Study files, not codes:** **Export** downloads `<Study name>.porytools.json`, plain
   versioned JSON with the name, the record, goals and notes; an import still at its
   questions exports its log (anonymized, as stored), deck and answers, and opening the file

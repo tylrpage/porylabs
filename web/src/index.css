@@ -839,6 +839,18 @@ section h2 {
   font-weight: 600;
 }
 
+.study-rename {
+  display: flex;
+  flex: 1 1 12rem;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.study-rename input {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
 .study-delete {
   display: flex;
   align-items: center;

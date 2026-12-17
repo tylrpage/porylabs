@@ -87,7 +87,8 @@ async function moveOldSession(db: IDBDatabase): Promise<void> {
     localStorage.removeItem(OLD_SESSION_KEY)
     return
   }
-  const result = await put(db, newSavedStudy(session))
+  const now = new Date()
+  const result = await put(db, newSavedStudy(session, plainName(now), now))
   if (result === 'saved') localStorage.removeItem(OLD_SESSION_KEY)
 }
 
@@ -139,14 +140,16 @@ function newId(): string {
   return Array.from(bytes, (b) => b.toString(36).padStart(2, '0')).join('')
 }
 
-/** The name until the naming rule lands: "Study · Dec 17". */
-export function placeholderName(date: Date): string {
+/** The name of a Study with none from its decks (the session kept before Your Studies):
+ *  "Study · Dec 17". */
+export function plainName(date: Date): string {
   return `Study · ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
 }
 
-/** A new Saved Study for this session, opened now (not saved yet). */
-export function newSavedStudy(session: Session, now = new Date()): SavedStudy {
-  return { id: newId(), name: placeholderName(now), opened: now.getTime(), session }
+/** A new Saved Study for this session with this name (studyName.ts), opened now (not saved
+ *  yet). */
+export function newSavedStudy(session: Session, name: string, now = new Date()): SavedStudy {
+  return { id: newId(), name, opened: now.getTime(), session }
 }
 
 /** Saves (or replaces) a Saved Study. */

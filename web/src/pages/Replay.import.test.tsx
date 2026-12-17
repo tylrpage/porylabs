@@ -111,7 +111,8 @@ describe('Live log import', () => {
     const prompt = banner.querySelector('.question-text strong')!.textContent!
 
     fireEvent.click(within(banner).getByRole('link', { name: 'Your Studies' }))
-    const row = await screen.findByRole('listitem', { name: /^Study · / })
+    // Named from the decks: 4 Applin, the most of your Pokémon.
+    const row = await screen.findByRole('listitem', { name: /^Applin vs .+ · / })
     expect(row).toHaveTextContent(`Importing, question 1 of ${count}`)
     fireEvent.click(within(row).getByRole('link'))
     const again = await screen.findByRole('region', { name: 'Import question' })
