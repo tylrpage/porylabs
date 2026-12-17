@@ -590,6 +590,9 @@
   position: relative;
   isolation: isolate;
   border: 1px solid transparent;
+  /* Square, whatever a global rule says (buttons are rounded site-wide): a rounded corner
+     here would break the border where the square fill covers it. */
+  border-radius: 0;
   background: var(--edge);
   background-clip: border-box;
 }
