@@ -152,7 +152,8 @@ out", "The menu bar", "Report", "Hidden for now" and "Goals and notes".
 - ☐ The menu bar over an open Study: logo, name, File, View, Report, the nav under a ☰
 - ☐ Report: one dialog for every report, sent to a free database (Pages Function + D1), with a
   download as the fallback
-- ☐ Deck and Odds hidden from the nav (reachable by typed address until M6.4)
+- ☐ Deck and Odds hidden: the nav is Studies and About (reachable by typed address until M6.4)
+[Tickets](https://github.com/tylrpage/porytools/issues?q=milestone%3AM6.3)
 
 ## M6.4 — Studies home ☐
 - ☐ Your Studies, the home page since M6.3, gets its real design; the Deck and Odds pages go

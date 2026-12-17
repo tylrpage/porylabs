@@ -222,7 +222,7 @@ and Start over.
   one fills the box, still editable.
 - **An open Study is at `/replay/<id>`** (its id in this browser), so Back returns to the
   list and a reload reopens it. An id this browser doesn't have shows "This Study isn't
-  saved in this browser" and the list. The nav's Replay goes to the list.
+  saved in this browser" and the list. `/replay` alone redirects home.
 - **Saved in IndexedDB** after every change; the site asks the browser to keep its storage
   (`navigator.storage.persist()`). Storage that's full says so ("Couldn't save: this
   browser's storage for porytools is full. Delete a Study you don't need."), never silently.
@@ -266,8 +266,8 @@ database once. `npm run reports` pulls new reports into files the `analysis-repo
 reads.
 
 ### Hidden for now (M6.3)
-The nav is Home, Replay, About. `/deck` and `/odds` work only by typed address until M6.4
-removes them; "Odds from here" goes. The home page links to Replay only.
+The nav is **Studies** (home, the list) and **About**. `/deck` and `/odds` work only by typed
+address until M6.4 removes them; "Odds from here" goes.
 
 ### The node 0 board
 A new game from a decklist alone: your 60-card deck on its pile, empty mats, and the
