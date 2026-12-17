@@ -2,16 +2,15 @@
 // with the solver's runs stubbed: a fake Worker takes each run and the test answers it. The
 // record is the solver's tiny-deck test game at your turn 1, after the draw (all-seeing,
 // against the passive opponent). Real card data; a file of its own, since it loads once.
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '../App.tsx'
 import { answer, FakeWorker, running, share } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
 import type { CardSupportData } from '../game/types/CardSupportData.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
+import { forgetSaved, openReplay, seedStudy } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -33,11 +32,8 @@ const support: CardSupportData = {
 
 beforeEach(() => {
   FakeWorker.all = []
-  localStorage.clear()
-  localStorage.setItem(
-    'porytools.replay.session',
-    JSON.stringify({ kind: 'study', study: { record: JSON.parse(tinyDeck), notes: [] } }),
-  )
+  forgetSaved()
+  seedStudy({ record: JSON.parse(tinyDeck), notes: [] })
   vi.stubGlobal('Worker', FakeWorker)
   vi.stubGlobal(
     'fetch',
@@ -58,11 +54,7 @@ const press = (key: string) =>
   fireEvent.keyDown(screen.getByRole('slider', { name: 'Action' }), { key })
 
 const renderReplay = async () => {
-  render(
-    <MemoryRouter initialEntries={['/replay']}>
-      <App />
-    </MemoryRouter>,
-  )
+  openReplay()
   await screen.findByRole('slider', { name: 'Action' })
   // Your turn 1, after the draw.
   press('End')

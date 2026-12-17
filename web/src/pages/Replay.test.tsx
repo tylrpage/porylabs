@@ -1,11 +1,10 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import LZString from 'lz-string'
-import { MemoryRouter } from 'react-router'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '../App.tsx'
 import { fixtureFetch } from '../cards/fixture.ts'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
+import { forgetSaved, openReplay, savedSession } from './replayTestPage.tsx'
 
 // The page loads the solver without bytes; loading it here first makes that a cache hit.
 beforeAll(async () => {
@@ -16,16 +15,11 @@ beforeAll(async () => {
 })
 
 beforeEach(() => {
-  localStorage.clear()
+  forgetSaved()
   vi.stubGlobal('fetch', vi.fn(fixtureFetch()))
 })
 
-const renderReplay = () =>
-  render(
-    <MemoryRouter initialEntries={['/replay']}>
-      <App />
-    </MemoryRouter>,
-  )
+const renderReplay = () => openReplay()
 
 const caption = () => document.querySelector('.caption')!.textContent
 
@@ -239,7 +233,7 @@ describe('replay page', () => {
     fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
     expect(within(zone).getByText(/newer version/)).toBeInTheDocument()
     expect(screen.queryByRole('slider', { name: 'Action' })).toBeNull()
-    expect(localStorage.getItem('porytools.replay.session')).toBeNull()
+    expect(savedSession()).toBeNull()
   })
 
   it('copies the Study, starts over at once, and gets the same Study back by pasting', async () => {
@@ -286,7 +280,7 @@ describe('replay page', () => {
     await screen.findByRole('slider', { name: 'Action' })
     fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
     expect(screen.getByRole('region', { name: 'Paste a Study' })).toBeInTheDocument()
-    expect(localStorage.getItem('porytools.replay.session')).toBeNull()
+    expect(savedSession()).toBeNull()
   })
 })
 

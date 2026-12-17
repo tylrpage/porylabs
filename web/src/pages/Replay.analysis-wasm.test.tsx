@@ -3,15 +3,14 @@
 // first deck search: the prizes known). The fixture, `solver-after-first-search.json`, is
 // written by the solver's tests (`line_rules.rs`, `no_draw_board`). A file of its own, since
 // the card data loads once per file.
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '../App.tsx'
 import { fixtureFetch } from '../cards/fixture.ts'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import afterFirstSearch from '../../../solver/tests/fixtures/solver-after-first-search.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
+import { forgetSaved, openReplay, seedStudy } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -21,11 +20,8 @@ beforeAll(async () => {
 })
 
 beforeEach(() => {
-  localStorage.clear()
-  localStorage.setItem(
-    'porytools.replay.session',
-    JSON.stringify({ kind: 'study', study: { record: JSON.parse(afterFirstSearch), notes: [] } }),
-  )
+  forgetSaved()
+  seedStudy({ record: JSON.parse(afterFirstSearch), notes: [] })
   vi.stubGlobal('fetch', vi.fn(fixtureFetch(cardsJson)))
 })
 
@@ -44,11 +40,7 @@ function findOdds(sheet: HTMLElement, card: string, n: number) {
 
 describe('the Analysis tab through the WASM solver', () => {
   it('shows the odds the solver finds', async () => {
-    render(
-      <MemoryRouter initialEntries={['/replay']}>
-        <App />
-      </MemoryRouter>,
-    )
+    openReplay()
     await screen.findByRole('slider', { name: 'Action' })
     fireEvent.keyDown(window, { key: 'End' })
     fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
@@ -74,11 +66,7 @@ describe('the Analysis tab through the WASM solver', () => {
   }, 20_000)
 
   it("lists the goal's outs on a result, an unsupported one marked", async () => {
-    render(
-      <MemoryRouter initialEntries={['/replay']}>
-        <App />
-      </MemoryRouter>,
-    )
+    openReplay()
     await screen.findByRole('slider', { name: 'Action' })
     fireEvent.keyDown(window, { key: 'End' })
     fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
@@ -105,11 +93,7 @@ describe('the Analysis tab through the WASM solver', () => {
       ...navigator,
       clipboard: { writeText: (t: string) => (written.push(t), Promise.resolve()) },
     })
-    render(
-      <MemoryRouter initialEntries={['/replay']}>
-        <App />
-      </MemoryRouter>,
-    )
+    openReplay()
     await screen.findByRole('slider', { name: 'Action' })
     fireEvent.keyDown(window, { key: 'End' })
     fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))

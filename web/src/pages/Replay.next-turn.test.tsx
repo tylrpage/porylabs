@@ -3,16 +3,15 @@
 // Next turn and the passive opponent, and is marked "Not available yet" with no run. Runs are
 // stubbed like Replay.goals.test.tsx. The record is the solver's tiny-deck game: your turn 1
 // after the draw is its last node (9).
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '../App.tsx'
 import { answer, FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import type { StudyGoal } from '../replay/study.ts'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
+import { forgetSaved, openReplay, savedStudy, seedStudy } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -30,22 +29,15 @@ const goalAt = (id: number, horizon: StudyGoal['horizon']): StudyGoal => ({
   horizon,
 })
 
-const seed = (goals: StudyGoal[]) =>
-  localStorage.setItem(
-    'porytools.replay.session',
-    JSON.stringify({
-      kind: 'study',
-      study: { record: JSON.parse(tinyDeck), notes: [], goals },
-    }),
-  )
+const seed = (goals: StudyGoal[]) => seedStudy({ record: JSON.parse(tinyDeck), notes: [], goals })
 const saved = () =>
-  JSON.parse(localStorage.getItem('porytools.replay.session')!).study as {
+  savedStudy() as {
     goals: StudyGoal[]
   }
 
 beforeEach(() => {
   FakeWorker.all = []
-  localStorage.clear()
+  forgetSaved()
   vi.stubGlobal('Worker', FakeWorker)
   vi.stubGlobal(
     'fetch',
@@ -58,11 +50,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 const renderReplay = async () => {
-  render(
-    <MemoryRouter initialEntries={['/replay']}>
-      <App />
-    </MemoryRouter>,
-  )
+  openReplay()
   const slider = await screen.findByRole('slider', { name: 'Action' })
   fireEvent.keyDown(slider, { key: 'End' })
 }

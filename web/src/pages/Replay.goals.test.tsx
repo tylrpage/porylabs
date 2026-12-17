@@ -1,16 +1,15 @@
 // Goals kept in the Study (docs/replay-viewer.md, "Running" and "Goals and notes"), with the
 // solver's runs stubbed like Replay.analysis.test.tsx. The record is the solver's tiny-deck
 // game: your turn 1 after the draw is its last node (9); the start is node 0.
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '../App.tsx'
 import { answer, FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import { decodeStudy, encodeStudy, type StudyGoal } from '../replay/study.ts'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
+import { forgetSaved, openReplay, savedStudy, seedStudy } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -28,22 +27,15 @@ const goalAt = (id: number, node: number | null, atLeast = 1, note?: string): St
   ...(note === undefined ? {} : { note }),
 })
 
-const seed = (goals: StudyGoal[]) =>
-  localStorage.setItem(
-    'porytools.replay.session',
-    JSON.stringify({
-      kind: 'study',
-      study: { record: JSON.parse(tinyDeck), notes: [], goals },
-    }),
-  )
+const seed = (goals: StudyGoal[]) => seedStudy({ record: JSON.parse(tinyDeck), notes: [], goals })
 const saved = () =>
-  JSON.parse(localStorage.getItem('porytools.replay.session')!).study as {
+  savedStudy() as {
     goals: StudyGoal[]
   }
 
 beforeEach(() => {
   FakeWorker.all = []
-  localStorage.clear()
+  forgetSaved()
   vi.stubGlobal('Worker', FakeWorker)
   vi.stubGlobal(
     'fetch',
@@ -59,11 +51,7 @@ const press = (key: string) =>
   fireEvent.keyDown(screen.getByRole('slider', { name: 'Action' }), { key })
 
 const renderReplay = async (at: 'Home' | 'End' = 'End') => {
-  render(
-    <MemoryRouter initialEntries={['/replay']}>
-      <App />
-    </MemoryRouter>,
-  )
+  openReplay()
   await screen.findByRole('slider', { name: 'Action' })
   press(at)
 }

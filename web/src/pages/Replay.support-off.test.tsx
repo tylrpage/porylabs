@@ -3,13 +3,12 @@
 // says nothing about support or review, and works when that file can't load (owner,
 // 2026-11-29). The marks themselves are tested in Replay.support.test.tsx. A file of its own,
 // since the card data loads once per file.
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '../App.tsx'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
+import { forgetSaved, openReplay } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -19,7 +18,7 @@ beforeAll(async () => {
 })
 
 beforeEach(() => {
-  localStorage.clear()
+  forgetSaved()
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) =>
@@ -30,12 +29,7 @@ beforeEach(() => {
   )
 })
 
-const renderReplay = () =>
-  render(
-    <MemoryRouter initialEntries={['/replay']}>
-      <App />
-    </MemoryRouter>,
-  )
+const renderReplay = () => openReplay()
 
 async function openSample(name: RegExp) {
   const zone = await screen.findByRole('region', { name: 'Paste a Study' })

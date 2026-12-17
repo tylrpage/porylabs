@@ -1,9 +1,7 @@
 // "Report issue" on the Analysis tab (docs/solver.md, "Missed lines"): on every answer
 // and on "Too big for now", never on "Not available yet". Runs are stubbed with a fake Worker.
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '../App.tsx'
 import { answer, fail, FakeWorker, tooBig } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
 import type { GoalOdds } from '../game/types/GoalOdds.ts'
@@ -11,6 +9,7 @@ import { decodeStudy, type StudyGoal } from '../replay/study.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
+import { forgetSaved, openReplay, seedStudy } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -19,18 +18,14 @@ beforeAll(async () => {
   await loadSolver(bytes)
 })
 
-const seed = (goals: StudyGoal[]) =>
-  localStorage.setItem(
-    'porytools.replay.session',
-    JSON.stringify({ kind: 'study', study: { record: JSON.parse(tinyDeck), notes: [], goals } }),
-  )
+const seed = (goals: StudyGoal[]) => seedStudy({ record: JSON.parse(tinyDeck), notes: [], goals })
 
 const written: string[] = []
 
 beforeEach(() => {
   FakeWorker.all = []
   written.length = 0
-  localStorage.clear()
+  forgetSaved()
   vi.stubGlobal('Worker', FakeWorker)
   vi.stubGlobal('navigator', {
     ...navigator,
@@ -62,11 +57,7 @@ const inHand: StudyGoal = {
 }
 
 async function open() {
-  render(
-    <MemoryRouter initialEntries={['/replay']}>
-      <App />
-    </MemoryRouter>,
-  )
+  openReplay()
   const slider = await screen.findByRole('slider', { name: 'Action' })
   fireEvent.keyDown(slider, { key: 'End' })
   fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))

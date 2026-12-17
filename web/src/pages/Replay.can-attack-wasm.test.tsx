@@ -7,10 +7,8 @@
 // `solver-enriching-last-board.json` (`can_attack.rs`, `punch_with_only_enriching`): Riolu
 // (SCR-81, Punch {F}{C}) Active with a Fighting Energy, Enriching Energy the only Energy in hand.
 // A file of its own, since the card data loads once per file.
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '../App.tsx'
 import { fixtureFetch } from '../cards/fixture.ts'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
@@ -18,6 +16,7 @@ import canAttackBoard from '../../../solver/tests/fixtures/solver-can-attack-boa
 import noWayBoard from '../../../solver/tests/fixtures/solver-no-way-board.json?raw'
 import enrichingLastBoard from '../../../solver/tests/fixtures/solver-enriching-last-board.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
+import { forgetSaved, openReplay, seedStudy } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -27,7 +26,7 @@ beforeAll(async () => {
 })
 
 beforeEach(() => {
-  localStorage.clear()
+  forgetSaved()
   vi.stubGlobal('fetch', vi.fn(fixtureFetch(cardsJson)))
 })
 
@@ -47,15 +46,8 @@ async function canAttack(
   attack: string,
   and?: (choose: (name: string, label: string | RegExp) => void) => void,
 ) {
-  localStorage.setItem(
-    'porytools.replay.session',
-    JSON.stringify({ kind: 'study', study: { record: JSON.parse(record), notes: [] } }),
-  )
-  render(
-    <MemoryRouter initialEntries={['/replay']}>
-      <App />
-    </MemoryRouter>,
-  )
+  seedStudy({ record: JSON.parse(record), notes: [] })
+  openReplay()
   await screen.findByRole('slider', { name: 'Action' })
   fireEvent.keyDown(window, { key: 'End' })
   fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))

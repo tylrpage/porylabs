@@ -1,9 +1,7 @@
 // The Live log import flow on /replay, with the real card data (the importer needs every
 // card the sample log names). A file of its own, since the card data loads once per file.
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '../App.tsx'
 import { fixtureFetch } from '../cards/fixture.ts'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
@@ -14,6 +12,7 @@ import rayquazaLog from '../../../solver/tests/fixtures/live/alakazam-mrayquaza.
 import rayquazaDeck from '../../../solver/tests/fixtures/live/alakazam-mrayquaza.deck.txt?raw'
 import golisopodLog from '../../../solver/tests/fixtures/live/alakazam-mgolisopod.txt?raw'
 import golisopodDeck from '../../../solver/tests/fixtures/live/alakazam-mgolisopod.deck.txt?raw'
+import { forgetSaved, openReplay, savedSession, seedImport } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -23,16 +22,11 @@ beforeAll(async () => {
 })
 
 beforeEach(() => {
-  localStorage.clear()
+  forgetSaved()
   vi.stubGlobal('fetch', vi.fn(fixtureFetch(cardsJson)))
 })
 
-const renderReplay = () =>
-  render(
-    <MemoryRouter initialEntries={['/replay']}>
-      <App />
-    </MemoryRouter>,
-  )
+const renderReplay = () => openReplay()
 
 /** Loads a sample from a zone's Sample dropdown. */
 const pickSample = (zone: HTMLElement, name: RegExp) => {
@@ -203,7 +197,7 @@ describe('Live log import', () => {
   })
 
   describe('Change answers keeps notes with their actions', () => {
-    const saved = () => JSON.parse(localStorage.getItem('porytools.replay.session')!)
+    const saved = savedSession
     const openLog = () => {
       fireEvent.click(screen.getByRole('button', { name: 'Log' }))
       return screen.getByRole('dialog', { name: 'Log' })
@@ -227,7 +221,7 @@ describe('Live log import', () => {
     const reopen = (change: (session: any) => void) => {
       const session = saved()
       change(session)
-      localStorage.setItem('porytools.replay.session', JSON.stringify(session))
+      seedImport(session)
       cleanup()
       renderReplay()
     }

@@ -3,10 +3,8 @@
 // is the line rules' for "Makuhita in hand" with Lillie's Determination and Judge in the hand
 // (`solver-options-board.json`, `solver-options-answer.json`, kept by the solver's tests): a
 // decision with two options, each with its own draw's groups.
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '../App.tsx'
 import { answer, FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
 import type { GoalAnswer } from '../game/types/GoalAnswer.ts'
@@ -16,6 +14,7 @@ import optionsAnswer from '../../../solver/tests/fixtures/solver-options-answer.
 import meowthBoard from '../../../solver/tests/fixtures/solver-meowth-board.json?raw'
 import meowthAnswer from '../../../solver/tests/fixtures/solver-meowth-answer.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
+import { forgetSaved, openReplay, savedSession, seedStudy } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -26,11 +25,8 @@ beforeAll(async () => {
 
 beforeEach(() => {
   FakeWorker.all = []
-  localStorage.clear()
-  localStorage.setItem(
-    'porytools.replay.session',
-    JSON.stringify({ kind: 'study', study: { record: JSON.parse(board), notes: [] } }),
-  )
+  forgetSaved()
+  seedStudy({ record: JSON.parse(board), notes: [] })
   vi.stubGlobal('Worker', FakeWorker)
   vi.stubGlobal(
     'fetch',
@@ -49,11 +45,7 @@ const press = (key: string) =>
   fireEvent.keyDown(screen.getByRole('slider', { name: 'Action' }), { key })
 
 const renderReplay = async () => {
-  render(
-    <MemoryRouter initialEntries={['/replay']}>
-      <App />
-    </MemoryRouter>,
-  )
+  openReplay()
   await screen.findByRole('slider', { name: 'Action' })
   press('End')
 }
@@ -159,7 +151,7 @@ describe('the line tree', () => {
 
   it('opens the line shown on the board as a branch, dealing the group picked', async () => {
     const sheet = await withTree()
-    const study = localStorage.getItem('porytools.replay.session')
+    const study = savedSession()
     const before = slider().getAttribute('aria-valuetext')
     pick(picker(sheet, 'If you draw'), 'A search for Makuhita · 7% → 100%')
     const pad = within(tree(sheet)).getByRole('button', { name: /Poké Pad.*Show it$/ })
@@ -187,7 +179,7 @@ describe('the line tree', () => {
     expect(screen.queryByText(/^Line:/)).toBeNull()
     expect(slider().getAttribute('aria-valuetext')).toBe(before)
     // Lines are never in the Study.
-    expect(localStorage.getItem('porytools.replay.session')).toBe(study)
+    expect(savedSession()).toEqual(study)
   })
 
   it('reopens the sheet at the same picks and scroll', async () => {
@@ -238,10 +230,7 @@ describe('the line tree', () => {
 
 describe('a search picking between options', () => {
   beforeEach(() => {
-    localStorage.setItem(
-      'porytools.replay.session',
-      JSON.stringify({ kind: 'study', study: { record: JSON.parse(meowthBoard), notes: [] } }),
-    )
+    seedStudy({ record: JSON.parse(meowthBoard), notes: [] })
   })
 
   it("comes after the row of the play whose search it answers (Meowth ex's Ability)", async () => {

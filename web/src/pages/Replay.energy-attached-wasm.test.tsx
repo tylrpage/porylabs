@@ -3,15 +3,14 @@
 // with a Psychic Energy, Mega Lucario ex on the Bench with one Fighting Energy, a Fighting
 // Energy and Switch in hand, the prizes known. "At least 2 Fighting Energy on Mega Lucario ex"
 // is one attachment short.
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '../App.tsx'
 import { fixtureFetch } from '../cards/fixture.ts'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import board from '../../../solver/tests/fixtures/solver-can-attack-board.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
+import { forgetSaved, openReplay, seedStudy } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -21,7 +20,7 @@ beforeAll(async () => {
 })
 
 beforeEach(() => {
-  localStorage.clear()
+  forgetSaved()
   vi.stubGlobal('fetch', vi.fn(fixtureFetch(cardsJson)))
 })
 
@@ -37,15 +36,8 @@ async function energyOn(
   pokemon: string,
   first?: (choose: (name: string, label: string) => void) => void,
 ) {
-  localStorage.setItem(
-    'porytools.replay.session',
-    JSON.stringify({ kind: 'study', study: { record: JSON.parse(record), notes: [] } }),
-  )
-  render(
-    <MemoryRouter initialEntries={['/replay']}>
-      <App />
-    </MemoryRouter>,
-  )
+  seedStudy({ record: JSON.parse(record), notes: [] })
+  openReplay()
   await screen.findByRole('slider', { name: 'Action' })
   fireEvent.keyDown(window, { key: 'End' })
   fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))

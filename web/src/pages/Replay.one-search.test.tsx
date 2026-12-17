@@ -3,10 +3,8 @@
 // available yet" and runs nothing, and one of this turn the line rules don't answer yet says
 // "Not available yet" after its run. Runs are stubbed: a fake Worker takes each run and the test
 // answers it.
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '../App.tsx'
 import { answer, FakeWorker, notAnsweredYet, running, tooBig } from '../game/fakeAnalysisWorker.ts'
 import type { GoalAnswer } from '../game/types/GoalAnswer.ts'
 import { loadSolver } from '../game/solver.ts'
@@ -15,6 +13,7 @@ import type { StudyGoal } from '../replay/study.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
+import { forgetSaved, openReplay, seedStudy } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -23,15 +22,11 @@ beforeAll(async () => {
   await loadSolver(bytes)
 })
 
-const seed = (goals: StudyGoal[]) =>
-  localStorage.setItem(
-    'porytools.replay.session',
-    JSON.stringify({ kind: 'study', study: { record: JSON.parse(tinyDeck), notes: [], goals } }),
-  )
+const seed = (goals: StudyGoal[]) => seedStudy({ record: JSON.parse(tinyDeck), notes: [], goals })
 
 beforeEach(() => {
   FakeWorker.all = []
-  localStorage.clear()
+  forgetSaved()
   vi.stubGlobal('Worker', FakeWorker)
   vi.stubGlobal(
     'fetch',
@@ -54,11 +49,7 @@ const inHand: StudyGoal = {
 }
 
 async function open() {
-  render(
-    <MemoryRouter initialEntries={['/replay']}>
-      <App />
-    </MemoryRouter>,
-  )
+  openReplay()
   const slider = await screen.findByRole('slider', { name: 'Action' })
   fireEvent.keyDown(slider, { key: 'End' })
   fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))

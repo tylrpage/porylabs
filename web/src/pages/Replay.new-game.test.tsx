@@ -1,15 +1,14 @@
 // New from a decklist on /replay (node 0 of a new game) and the odds page's Odds from here,
 // with the real card data and a real tournament decklist (internal test set; nothing from
 // it is published). A file of its own, since the card data loads once per file.
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '../App.tsx'
 import { fixtureFetch } from '../cards/fixture.ts'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
 import testDecklists from '../../../data/test-decklists.json?raw'
+import { forgetSaved, openReplay } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -24,7 +23,7 @@ const LIST = Object.values(
 
 let copied = ''
 beforeEach(() => {
-  localStorage.clear()
+  forgetSaved()
   vi.stubGlobal('fetch', vi.fn(fixtureFetch(cardsJson)))
   copied = ''
   vi.stubGlobal('navigator', {
@@ -37,12 +36,7 @@ beforeEach(() => {
   })
 })
 
-const renderAt = (path: string) =>
-  render(
-    <MemoryRouter initialEntries={[path]}>
-      <App />
-    </MemoryRouter>,
-  )
+const renderAt = (path: string) => openReplay(path)
 
 const caption = () => document.querySelector('.caption')!.textContent
 

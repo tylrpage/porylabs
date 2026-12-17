@@ -5,17 +5,16 @@
 // are stubbed like Replay.analysis.test.tsx. The record is the solver's tiny-deck game at your
 // turn 1 after the draw: Riolu, Makuhita, Mega Lucario ex, Hariyama, Basic Fighting Energy,
 // Ultra Ball and Poké Pad.
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '../App.tsx'
 import { answer, FakeWorker, notAnsweredYet, running } from '../game/fakeAnalysisWorker.ts'
 import type { GoalAnswer } from '../game/types/GoalAnswer'
 import { loadSolver } from '../game/solver.ts'
-import { decodeStudy, encodeStudy, type Study, type StudyGoal } from '../replay/study.ts'
+import { decodeStudy, encodeStudy, type StudyGoal } from '../replay/study.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
+import { forgetSaved, openReplay, savedStudy, seedStudy } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -26,21 +25,15 @@ beforeAll(async () => {
 
 /** A Study on the tiny-deck game with these goals, at its last node (9). */
 const seed = (...goals: Omit<StudyGoal, 'id' | 'node'>[]) =>
-  localStorage.setItem(
-    'porytools.replay.session',
-    JSON.stringify({
-      kind: 'study',
-      study: {
-        record: JSON.parse(tinyDeck),
-        notes: [],
-        goals: goals.map((g, id) => ({ ...g, id, node: 9 })),
-      },
-    }),
-  )
+  seedStudy({
+    record: JSON.parse(tinyDeck),
+    notes: [],
+    goals: goals.map((g, id) => ({ ...g, id, node: 9 })),
+  })
 
 beforeEach(() => {
   FakeWorker.all = []
-  localStorage.clear()
+  forgetSaved()
   seed()
   vi.stubGlobal('Worker', FakeWorker)
   vi.stubGlobal(
@@ -54,11 +47,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 const renderReplay = async () => {
-  render(
-    <MemoryRouter initialEntries={['/replay']}>
-      <App />
-    </MemoryRouter>,
-  )
+  openReplay()
   await screen.findByRole('slider', { name: 'Action' })
   fireEvent.keyDown(screen.getByRole('slider', { name: 'Action' }), { key: 'End' })
 }
@@ -414,16 +403,13 @@ describe('a group made with New group', () => {
     expect(goalCards(sheet)[0]).toHaveTextContent('At least 2 Basics in hand')
 
     // Copy Study, then paste it: the goal reads and reruns the same.
-    const saved = JSON.parse(localStorage.getItem('porytools.replay.session')!).study as Study
+    const saved = savedStudy()
     const decoded = decodeStudy(encodeStudy(saved))
     if (!('study' in decoded)) throw new Error(decoded.error)
     expect(decoded.study.goals).toEqual(saved.goals)
     cleanup()
     FakeWorker.all = []
-    localStorage.setItem(
-      'porytools.replay.session',
-      JSON.stringify({ kind: 'study', study: decoded.study }),
-    )
+    seedStudy(decoded.study)
     await renderReplay()
     expect(JSON.parse(running()[0].job.goal)).toEqual(goal)
     expect(goalCards(openAnalysis())[0]).toHaveTextContent('At least 2 Basics in hand')

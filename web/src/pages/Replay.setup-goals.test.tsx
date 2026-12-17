@@ -3,10 +3,8 @@
 // goal; at an import's setup node, the horizon only, going first or second as the record says.
 // The line rules don't cover the setup yet (owner, 2026-12-04): a setup goal is saved and shown
 // "Not available yet", with no run. The solver's runs are stubbed like Replay.goals.test.tsx.
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '../App.tsx'
 import { CardDb } from '../cards/db.ts'
 import type { CardData } from '../cards/types.ts'
 import { FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
@@ -15,6 +13,7 @@ import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import type { StudyGoal } from '../replay/study.ts'
 import liveGame from '../../../solver/tests/fixtures/ptcgl-game.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
+import { forgetSaved, openReplay, savedStudy, seedStudy } from './replayTestPage.tsx'
 
 let solver: Solver
 beforeAll(async () => {
@@ -34,18 +33,15 @@ const newGame = () =>
   ])
 
 const seed = (record: GameRecord, goals: StudyGoal[] = []) =>
-  localStorage.setItem(
-    'porytools.replay.session',
-    JSON.stringify({ kind: 'study', study: { record, notes: [], goals } }),
-  )
+  seedStudy({ record, notes: [], goals })
 const saved = () =>
-  JSON.parse(localStorage.getItem('porytools.replay.session')!).study as {
+  savedStudy() as {
     goals: StudyGoal[]
   }
 
 beforeEach(() => {
   FakeWorker.all = []
-  localStorage.clear()
+  forgetSaved()
   vi.stubGlobal('Worker', FakeWorker)
   vi.stubGlobal(
     'fetch',
@@ -59,11 +55,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 /** Opens the replay at position `at` (0: the start). */
 const renderAt = async (at: number) => {
-  render(
-    <MemoryRouter initialEntries={['/replay']}>
-      <App />
-    </MemoryRouter>,
-  )
+  openReplay()
   const slider = await screen.findByRole('slider', { name: 'Action' })
   fireEvent.keyDown(slider, { key: 'Home' })
   for (let i = 0; i < at; i++) fireEvent.keyDown(slider, { key: 'ArrowRight' })

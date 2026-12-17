@@ -2,14 +2,13 @@
 // show them (docs/engine.md, "Status: support and review"), with the real card data and card
 // status data. Off, as the replay viewer is today: Replay.support-off.test.tsx. A file of
 // its own, since the card data loads once per file.
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '../App.tsx'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
 import type { CardSupportData } from '../game/types/CardSupportData.ts'
+import { forgetSaved, openReplay } from './replayTestPage.tsx'
 
 /** The cards these tests look at, by display print. */
 const support: CardSupportData = {
@@ -31,7 +30,7 @@ beforeAll(async () => {
 })
 
 beforeEach(() => {
-  localStorage.clear()
+  forgetSaved()
   vi.stubGlobal(
     'fetch',
     vi.fn(
@@ -41,12 +40,7 @@ beforeEach(() => {
   )
 })
 
-const renderReplay = () =>
-  render(
-    <MemoryRouter initialEntries={['/replay']}>
-      <App />
-    </MemoryRouter>,
-  )
+const renderReplay = () => openReplay()
 
 async function openSample(name: RegExp) {
   const zone = await screen.findByRole('region', { name: 'Paste a Study' })

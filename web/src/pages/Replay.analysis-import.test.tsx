@@ -1,15 +1,14 @@
 // The Analysis tab on imported Live games (docs/replay-viewer.md, The Analysis tab, A result),
 // with the solver's runs stubbed (a fake Worker; the test answers). Real card data, support
 // data listing no cards. A file of its own, since the card data loads once per file.
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '../App.tsx'
 import { fixtureFetch } from '../cards/fixture.ts'
 import { answer, FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver, type GameRecord } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
+import { forgetSaved, openReplay } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -20,7 +19,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   FakeWorker.all = []
-  localStorage.clear()
+  forgetSaved()
   vi.stubGlobal('fetch', vi.fn(fixtureFetch(cardsJson)))
 })
 
@@ -42,11 +41,7 @@ const startQuestions = async () =>
   fireEvent.click(await screen.findByRole('button', { name: 'Start' }))
 
 async function importFestivalLead() {
-  render(
-    <MemoryRouter initialEntries={['/replay']}>
-      <App />
-    </MemoryRouter>,
-  )
+  openReplay()
   const live = await screen.findByRole('region', { name: 'PTCG Live log' })
   pickSample(live, /Festival Lead/)
   fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
@@ -65,11 +60,7 @@ async function importFestivalLead() {
 /** Mega Lucario vs Ceruledge, the prize question skipped: the log never names 2 of your
  *  prizes. */
 async function importMegaLucarioSkipped() {
-  render(
-    <MemoryRouter initialEntries={['/replay']}>
-      <App />
-    </MemoryRouter>,
-  )
+  openReplay()
   const live = await screen.findByRole('region', { name: 'PTCG Live log' })
   pickSample(live, /Mega Lucario/)
   fireEvent.click(within(live).getByRole('button', { name: 'Import' }))

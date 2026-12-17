@@ -2,15 +2,14 @@
 // real WASM solver (no Worker under jsdom, so runs go on the main thread): "Riolu in hand",
 // Solrock Active and Lunatone on the Bench with Lunar Cycle still to use, two Basic Fighting
 // Energy in hand (`solver-lunar-cycle-board.json`, kept by the solver's tests).
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '../App.tsx'
 import { fixtureFetch } from '../cards/fixture.ts'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import board from '../../../solver/tests/fixtures/solver-lunar-cycle-board.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
+import { forgetSaved, openReplay, seedStudy } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -20,11 +19,8 @@ beforeAll(async () => {
 })
 
 beforeEach(() => {
-  localStorage.clear()
-  localStorage.setItem(
-    'porytools.replay.session',
-    JSON.stringify({ kind: 'study', study: { record: JSON.parse(board), notes: [] } }),
-  )
+  forgetSaved()
+  seedStudy({ record: JSON.parse(board), notes: [] })
   vi.stubGlobal('fetch', vi.fn(fixtureFetch(cardsJson)))
 })
 
@@ -33,11 +29,7 @@ const slow = { timeout: 5000 }
 
 describe('the outs line', () => {
   it('lists the outs in the deck, in the hand and the Abilities in play in one list', async () => {
-    render(
-      <MemoryRouter initialEntries={['/replay']}>
-        <App />
-      </MemoryRouter>,
-    )
+    openReplay()
     await screen.findByRole('slider', { name: 'Action' })
     fireEvent.keyDown(screen.getByRole('slider', { name: 'Action' }), { key: 'End' })
     fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
