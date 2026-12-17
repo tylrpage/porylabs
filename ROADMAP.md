@@ -104,9 +104,10 @@ as one number, a thinning option on the analysis, harmless-play limits that err 
 estimated time left and a Too big that says why, and profiling; a second round on what is
 kept apart before the first deck search follows those.
 
-## M6.1 — Style ☐
+## M6.1 — Style ☑
 Settled in the UX grill (owner, 2026-12-15). The site looks generic: it gets its own look.
-Rules go in `docs/ux-guidelines.md`, "Look", as they're decided.
+Rules go in `docs/ux-guidelines.md`, "Look", as they're decided. Accepted by the owner
+(2026-12-17).
 - ☑ A style tile at `/dev/style` (outside the nav, like `/dev/map`), light and dark side by
   side: palette, type, buttons, dropdowns, a panel, a goal card, a slice of the board. Tried
   and picked by eye with the owner before any page changes; it stays as the tokens' reference
