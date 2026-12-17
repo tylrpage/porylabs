@@ -277,7 +277,7 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   outlines and borders (a pastel outline vanishes on the light background) and a darker text
   shade. Pastel fills are light in both themes, so text on them is dark in both.
 - **The accent is cyan, pink the tertiary.** Status colours use the seat hues: good is cyan,
-  bad is pink. Neutrals are a cool grey (a faint blue tint).
+  bad is pink. Neutrals are a pure grey, untinted.
 - **Colours are derived, never picked as hex.** `src/dev/styleTokens.ts` derives them and
   `:root` holds them as `light-dark()` pairs (a test keeps the two in step), OKLCH from the two hues, with the chroma
   lowered as far as sRGB needs so the hue never shifts (cyan can't be strong at mid

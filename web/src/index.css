@@ -2,16 +2,16 @@
   /* The site's colours (docs/ux-guidelines.md, "Look"): derived in src/dev/styleTokens.ts,
      which StylePage.test.tsx keeps in step with this block. light-dark() follows the
      element's colour scheme, so the style tile can show both themes side by side. */
-  --bg: light-dark(oklch(0.985 0.008 235), oklch(0.17 0.012 235));
-  --surface: light-dark(oklch(1 0 235), oklch(0.215 0.012 235));
-  --mat: light-dark(oklch(0.96 0.012 235), oklch(0.195 0.012 235));
-  --text: light-dark(oklch(0.2 0.012 235), oklch(0.95 0.012 235));
-  --muted: light-dark(oklch(0.48 0.012 235), oklch(0.72 0.012 235));
-  --border: light-dark(oklch(0.89 0.012 235), oklch(0.34 0.012 235));
+  --bg: light-dark(oklch(0.985 0 0), oklch(0.17 0 0));
+  --surface: light-dark(oklch(1 0 0), oklch(0.215 0 0));
+  --mat: light-dark(oklch(0.96 0 0), oklch(0.195 0 0));
+  --text: light-dark(oklch(0.2 0 0), oklch(0.95 0 0));
+  --muted: light-dark(oklch(0.48 0 0), oklch(0.72 0 0));
+  --border: light-dark(oklch(0.89 0 0), oklch(0.34 0 0));
   --accent: light-dark(oklch(0.8 0.1 215), oklch(0.83 0.1 215));
   --accent-line: light-dark(oklch(0.68 0.12 215), oklch(0.8 0.1 215));
   --accent-text: light-dark(oklch(0.5 0.088 215), oklch(0.87 0.09 215));
-  --on-accent: oklch(0.2 0.012 235);
+  --on-accent: oklch(0.2 0 0);
   --tertiary: light-dark(oklch(0.8 0.1 5), oklch(0.83 0.099 5));
   --tertiary-text: light-dark(oklch(0.5 0.12 5), oklch(0.87 0.073 5));
   --you: light-dark(oklch(0.8 0.11 215), oklch(0.83 0.11 215));
@@ -27,7 +27,7 @@
   --back-you-edge: oklch(0.25 0.03 255);
   --back-opp: oklch(0.33 0.035 5);
   --back-opp-edge: oklch(0.25 0.03 5);
-  --back-light: oklch(0.99 0.006 235);
+  --back-light: oklch(0.99 0 0);
   /* Derived from the theme colours, so they work in light and dark mode unchanged. */
   --row-stripe: color-mix(in srgb, var(--text) 4%, transparent);
   --row-hover: color-mix(in srgb, var(--text) 9%, transparent);

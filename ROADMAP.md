@@ -118,8 +118,8 @@ Rules go in `docs/ux-guidelines.md`, "Look", as they're decided.
   are tried there too
 - ☑ One self-hosted display font (OFL) for headings, the wordmark and tabs; the system font
   for body text
-  Picked on the tile (owner, 2026-12-16): Porygon's pastel cyan and pink, cyan accent, cool
-  neutrals, seat hues for status, a cut pair of corners, a glow highlight, Chakra Petch, our own card
+  Picked on the tile (owner, 2026-12-16): Porygon's pastel cyan and pink, cyan accent, untinted
+  grey neutrals (were cool; too blue on the site), seat hues for status, a cut pair of corners, a glow highlight, Chakra Petch, our own card
   back (the p on slate blue for you, rose slate for the opponent);
   the rules are in `docs/ux-guidelines.md`, "Look"
 - ☑ Tokens in `:root`, then the header, footer, Replay and About moved onto them. The

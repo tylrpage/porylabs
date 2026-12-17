@@ -9,8 +9,8 @@ export type Theme = 'light' | 'dark'
 const CYAN = 215
 const PINK = 5
 const WARN = 80
-// Cool neutrals: a faint blue tint.
-const NEUTRAL = { h: 235, c: 0.012 }
+// Neutrals: pure grey, no tint (a blue tint read as the whole site being cold).
+const NEUTRAL = { h: 0, c: 0 }
 
 /** Linear sRGB of an OKLCH colour (Björn Ottosson's OKLab matrices). */
 function linearRgb(l: number, c: number, h: number): [number, number, number] {
