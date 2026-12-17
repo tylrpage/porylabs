@@ -15,7 +15,7 @@ use ts_rs::TS;
 use super::log::{Entry, Event, Log, OPPONENT, PlayDest, Spot, Sub, SubEvent, Used, YOU};
 use super::table::{self, Fetch};
 use crate::card_data::{Card, Cards, Kind};
-use crate::engine::{Command, Reason, Session};
+use crate::engine::{Command, Effect, Follow, Pick as EnginePick, Reason, Session};
 use crate::game::action::{Coin, ConditionKind, DeckPos, EndReason, Flag, Note};
 use crate::game::fold::{apply_change, begin_action, face_down_now, finish_action, with_known_cards};
 use crate::game::record::{Contents, Start, StartDeck, StartPlayer};
@@ -188,6 +188,7 @@ impl<'a> Search<'a> {
             self_ko: None,
             devolved: Vec::new(),
             attached_to: None,
+            fixed: Fixed::default(),
             kept: BTreeSet::new(),
             kept_shown: BTreeMap::new(),
             kept_closed: false,
@@ -373,6 +374,9 @@ struct Builder<'a> {
     devolved: Vec<String>,
     /// The Pokémon the current effect last attached a card to, for "… on that Pokémon".
     attached_to: Option<Id>,
+    /// How far the engine followed the current effect (`follow`): what a "put … damage
+    /// counters" line's Pokémon is.
+    fixed: Fixed,
     /// Your hand after your mulligans, when the log doesn't list it: the cards still unknown.
     kept: BTreeSet<Id>,
     /// What those cards were later shown to be, written onto the hand's draw at the end.
@@ -391,6 +395,18 @@ struct Builder<'a> {
     blame: Option<String>,
     /// The last activation that changed nothing (`activated`): its entry and its action.
     quiet_trigger: Option<(usize, usize)>,
+}
+
+/// What the engine fixed of the damage counters when it followed the current effect
+/// (`Builder::follow`).
+#[derive(Clone, Debug, Default)]
+struct Fixed {
+    /// The counters it placed before any choice (on a Pokémon by its bottom card, and how
+    /// many): where the card's text puts them.
+    placed: Vec<(Id, u32)>,
+    /// The Pokémon (by bottom card) its damage-counters step's choice offers, when it waits
+    /// on one.
+    offered: Option<Vec<Id>>,
 }
 
 /// The start of the record an import builds: your deck from your decklist, the opponent's 60
@@ -613,6 +629,7 @@ impl<'a> Builder<'a> {
         self.user = None;
         self.devolved.clear();
         self.attached_to = None;
+        self.fixed = Fixed::default();
         self.looked = 0;
         Ok(())
     }
@@ -1785,6 +1802,40 @@ impl<'a> Builder<'a> {
         )
     }
 
+    /// What the engine fixes of the damage counters when it runs `play` on the table built
+    /// so far (`docs/live-import.md`, "No question whose answer changes nothing"). Nothing for
+    /// a card with no card file, or when the engine can't run it here.
+    fn follow(&self, player: Player, play: Follow) -> Fixed {
+        let Some(followed) = self.engine(player).follow(play) else {
+            return Fixed::default();
+        };
+        let placed = followed
+            .changes
+            .into_iter()
+            .filter_map(|c| match c.kind {
+                ChangeKind::Counters { pokemon, count } => Some((pokemon, count)),
+                _ => None,
+            })
+            .collect();
+        let offered = followed.choice.and_then(|(effect, choice)| {
+            matches!(effect, Effect::Counters { .. }).then(|| {
+                let mut ids: Vec<Id> = choice
+                    .options
+                    .iter()
+                    .filter_map(|p| match p {
+                        EnginePick::Card(id) => Some(*id),
+                        _ => None,
+                    })
+                    .chain(choice.alike.iter().flat_map(|(_, more)| more.iter().copied()))
+                    .collect();
+                ids.sort_unstable();
+                ids.dedup();
+                ids
+            })
+        });
+        Fixed { placed, offered }
+    }
+
     /// "Telepathic Psychic Energy was activated.": a Stadium, or a card attached to a
     /// Pokémon (an Energy just attached, a Tool), does what its text says.
     ///
@@ -1846,6 +1897,7 @@ impl<'a> Builder<'a> {
         }
         let id = self.choose_attached(ids, format!("Which Pokémon's {card} was activated?"));
         let owner = self.state.cards[&id].owner;
+        let fixed = self.follow(self.state.turn_player().unwrap_or(YOU), Follow::Trigger(id));
         let holder = (0..2)
             .flat_map(|p| self.pokemon(p))
             .find(|(_, pk)| pk.attached.contains(&id))
@@ -1871,6 +1923,7 @@ impl<'a> Builder<'a> {
         )?;
         self.effect = Some((self.card(id).expect("in play, so known").clone(), None));
         self.user = holder;
+        self.fixed = fixed;
         for sub in &e.subs {
             self.effect_sub(sub)?;
         }
@@ -1891,6 +1944,7 @@ impl<'a> Builder<'a> {
         self.cur = None;
         self.effect = None;
         self.user = None;
+        self.fixed = Fixed::default();
         let at = self.actions.len() - 1;
         if let ActionKind::Trigger { unaffected: list, .. } = &mut self.actions[at].kind {
             list.extend(unaffected);
@@ -2144,6 +2198,12 @@ impl<'a> Builder<'a> {
                 .expect("in play");
             let data = self.card(top).expect("in play, so known");
             self.used.insert(u.pokemon.clone());
+            let play = if self.engine(u.who).pending_triggers().contains(&id) {
+                Follow::Trigger(id)
+            } else {
+                Follow::Command(Command::UseAbility { pokemon: id })
+            };
+            let fixed = self.follow(u.who, play);
             self.begin(
                 ActionKind::UseAbility {
                     player: u.who,
@@ -2153,6 +2213,7 @@ impl<'a> Builder<'a> {
             )?;
             self.effect = Some((data.clone(), Some(u.what.clone())));
             self.user = Some(id);
+            self.fixed = fixed;
             self.note_self_ko(id, &data.effect_text(Some(&u.what)));
             for sub in subs {
                 self.effect_sub(sub)?;
@@ -2235,6 +2296,10 @@ impl<'a> Builder<'a> {
         if from.is_none() {
             self.check_cost(id, data, index)?;
         }
+        let fixed = match from {
+            None => self.follow(u.who, Follow::Command(Command::Attack { attack: index })),
+            Some(_) => Fixed::default(),
+        };
         self.begin(
             ActionKind::Attack {
                 player: u.who,
@@ -2246,6 +2311,7 @@ impl<'a> Builder<'a> {
         )?;
         self.effect = Some((data.clone(), Some(u.what.clone())));
         self.user = Some(id);
+        self.fixed = fixed;
         if let Some((owner, name, amount)) = &u.target {
             let target =
                 self.pick_pokemon_active_first(*owner, name, format!("Which {name} took the damage?"))?;
@@ -2851,9 +2917,28 @@ impl<'a> Builder<'a> {
                             .pokemon_of(t)
                             .is_some_and(|pk| self.top_name(pk) == Some(pokemon))
                 });
-                let target = match that {
-                    Some(t) => t,
-                    None => self.effect_target(*who, *owner, pokemon)?,
+                // Where the engine, following the effect, put this many counters on a Pokémon
+                // of this name before any choice: the card's text fixes it, so no question.
+                let named =
+                    |b: &Self, id: Id| b.pokemon_of(id).is_some_and(|pk| b.top_name(pk) == Some(pokemon));
+                let placed = self
+                    .fixed
+                    .placed
+                    .iter()
+                    .position(|&(id, n)| n == *count && named(self, id));
+                // Or the Pokémon the step's choice offers: only those can have them.
+                let offered: Option<Vec<Id>> = self
+                    .fixed
+                    .offered
+                    .as_ref()
+                    .map(|ids| ids.iter().copied().filter(|&id| named(self, id)).collect());
+                let target = match (placed, offered, that) {
+                    (Some(at), ..) => self.fixed.placed.remove(at).0,
+                    (None, Some(ids), _) if !ids.is_empty() => {
+                        self.choose_instance(ids, format!("Which {pokemon} got the damage counters?"))
+                    }
+                    (None, _, Some(t)) => t,
+                    (None, ..) => self.effect_target(*who, *owner, pokemon)?,
                 };
                 self.change(ChangeKind::Counters {
                     pokemon: target,

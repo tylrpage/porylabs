@@ -230,6 +230,11 @@ a trigger the engine fires. On such a table a card whose print isn't known (a ha
 never showed) could be any card, so it passes every filter: Lunatone's cost of a Basic
 Fighting Energy from the opponent's unseen hand can be paid, and the log's next lines show
 what was discarded.
+`follow` (#224) runs one logged play's effect on that table: a waiting trigger (by its card,
+or a triggered Ability's Pokémon) or a command, until the session has to wait. It gives the
+changes the play's action wrote before its first choice or chance (all of them when it needs
+none) and, when it waits on a choice partway through the effect, that choice with the step of
+the effect that asks it. Ids for cards it makes start past the table's.
 
 ### Setup
 

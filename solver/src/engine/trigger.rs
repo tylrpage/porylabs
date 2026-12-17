@@ -187,6 +187,21 @@ pub(super) fn that_pokemon(s: &Session, card: Id) -> Option<(Player, Id)> {
         .then_some((owner, pokemon))
 }
 
+/// Queues every waiting trigger of `card` (a card's, or a triggered Ability's by the
+/// Pokémon's bottom card) to resolve next, in the order they fired, as their `Trigger` steps
+/// would; `false` when none is waiting. A "you may" Ability is used: the log shows it was.
+pub(super) fn resolve(s: &mut Session, card: Id) -> bool {
+    let waiting: Vec<Pending> = pending(s).into_iter().filter(|t| t.pokemon == card).collect();
+    for t in waiting.iter().rev() {
+        if card_script(s, card).is_some() {
+            use_card(s, t.player, card);
+        } else {
+            use_it(s, t.player, card);
+        }
+    }
+    !waiting.is_empty()
+}
+
 /// The cards and Pokémon (by bottom card) of the triggers waiting to resolve.
 pub(super) fn pending_cards(s: &Session) -> Vec<Id> {
     pending(s).into_iter().map(|t| t.pokemon).collect()

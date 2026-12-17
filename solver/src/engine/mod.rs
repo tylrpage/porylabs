@@ -899,6 +899,25 @@ pub enum Outcome {
     Cards(Vec<Print>),
 }
 
+/// A logged play whose effect `Session::follow` runs: a waiting trigger (a card's, by the
+/// card; a triggered Ability's, by the Pokémon's bottom card), or a command.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Follow {
+    Trigger(Id),
+    Command(Command),
+}
+
+/// How far `Session::follow` ran a logged play's effect.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Followed {
+    /// The changes its action wrote before the first choice or chance it waits on (all of
+    /// them when it needs none): what the card's text fixes.
+    pub changes: Vec<Change>,
+    /// The choice it waits on, when it waits on one partway through the effect, with the step
+    /// of the effect that asks it: the options the rules offer there.
+    pub choice: Option<(Effect, Choice)>,
+}
+
 /// What a player asks the engine to do.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", tag = "command")]
@@ -1276,8 +1295,8 @@ impl<'c> Session<'c> {
 
     /// A session on a table built elsewhere (the importer's, as far as it has read a log):
     /// `state` with its history from `start`, waiting for `player`'s commands. For asking what
-    /// the rules allow on that table (`check_command`, `pending_triggers`), not for playing on:
-    /// nothing runs. A card the table doesn't know (a hand the log never showed) could be any
+    /// the rules allow on that table (`check_command`, `pending_triggers`), and for following
+    /// one logged play's effect (`follow`), not for playing on. A card the table doesn't know (a hand the log never showed) could be any
     /// card, so it passes every filter: the log's own lines show what it was.
     pub fn on_table(
         cards: &'c Cards,
@@ -1286,6 +1305,7 @@ impl<'c> Session<'c> {
         state: State,
         player: Player,
     ) -> Session<'c> {
+        let next_id = state.cards.keys().max().map_or(0, |id| id + 1);
         let record = Record {
             format: FORMAT.into(),
             version: VERSION,
@@ -1310,7 +1330,7 @@ impl<'c> Session<'c> {
             declined: [false; 2],
             declined_triggers: Vec::new(),
             prizes_unseen: false,
-            next_id: Id::MAX,
+            next_id,
             steps: 0,
             rng: Rng::new(0),
             reads: RefCell::default(),
@@ -1448,6 +1468,64 @@ impl<'c> Session<'c> {
     /// damaged by an attack" trigger).
     pub fn has_trigger(&self, card: Id) -> bool {
         trigger::has_trigger(self, card)
+    }
+
+    /// Follows the effect of a logged play (`on_table`): resolves the waiting triggers of
+    /// `card` (`pending_triggers`; Live logs one activation when one card fires for several
+    /// Pokémon at once), or submits `command`, and runs until the session has to wait. `None` when nothing could run (no such trigger waiting, the command refused, or
+    /// the engine stopped).
+    pub fn follow(&mut self, play: Follow) -> Option<Followed> {
+        let from = self.state.history.len();
+        // The play's own actions: a trigger's, one per time it fired; a command's first.
+        let card = match play {
+            Follow::Trigger(card) => {
+                if !trigger::resolve(self, card) {
+                    return None;
+                }
+                self.run();
+                Some(card)
+            }
+            Follow::Command(command) => {
+                self.submit(command).ok()?;
+                None
+            }
+        };
+        if matches!(self.pause, Pause::Stopped(_)) {
+            return None;
+        }
+        let written = self.state.history.get(from..)?;
+        let own = |a: &Action| match (card, &a.kind) {
+            (Some(c), ActionKind::Trigger { card, .. }) => *card == c,
+            (Some(c), ActionKind::UseAbility { pokemon, .. }) => *pokemon == c,
+            _ => false,
+        };
+        let done: Vec<&Action> = match card {
+            Some(_) => written
+                .iter()
+                .map(|step| &*step.action)
+                .take_while(|a| own(a))
+                .collect(),
+            None => written.iter().map(|step| &*step.action).take(1).collect(),
+        };
+        let in_progress = self
+            .building
+            .as_ref()
+            .map(|b| &b.action)
+            .filter(|a| card.is_none() || own(a));
+        let finished = card.is_none() && !done.is_empty();
+        let mut changes: Vec<Change> = done.iter().flat_map(|a| a.changes.iter().cloned()).collect();
+        if !finished && let Some(a) = in_progress {
+            changes.extend(a.changes.iter().cloned());
+        }
+        let choice = match (&self.pause, &self.waiting) {
+            (Pause::Choice(choice), Some(Step::Effect { effect, .. }))
+                if !finished && in_progress.is_some() =>
+            {
+                Some((effect.clone(), choice.clone()))
+            }
+            _ => None,
+        };
+        Some(Followed { changes, choice })
     }
 
     /// Whether the player's Active could use its attack at `position` but for the going-first
@@ -1864,8 +1942,9 @@ impl<'c> Session<'c> {
     fn stop(&mut self, error: EngineError) {
         self.queue.clear();
         self.waiting = None;
-        // An action stopped partway is in no node: back to the state at the last one.
-        if self.building.take().is_some() {
+        // An action stopped partway is in no node: back to the state at the last one. A table
+        // built elsewhere (`on_table`) isn't the fold of this record; nothing more runs on it.
+        if self.building.take().is_some() && !self.hidden_may_be_any {
             self.state = game::fold(&self.record, self.at).expect("the record folded before");
         }
         self.pause = Pause::Stopped(error);

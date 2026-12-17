@@ -419,6 +419,16 @@ real logs happen to hit them:
     - Every candidate ruled out is a contradiction, as a failed clue is (a second Lunar Cycle
       in a turn: "can't use more than 1 Lunar Cycle Ability each turn").
     - An attack has one candidate, the Active, so it needs no check.
+    Built (#224), the effect's targets: the importer has the engine follow the logged play
+    (`Session::follow`: a card's trigger waiting for "X was activated.", an Ability's use, an
+    attack from the Pokémon's own card) on the table before it. A "put N damage counters on
+    X" line takes its Pokémon from the engine when the engine placed N counters on a Pokémon
+    named X before the effect's first choice or chance: the card's text fixes it (Risky Ruins:
+    the Pokémon just benched, wherever another of its name sits). When the engine instead
+    waits on the choice of a damage-counters step, only the Pokémon that choice offers are
+    candidates, asked when they differ (Hex Hurl: the opponent's Benched Pokémon, never the
+    Active). A card with no card file, a line that matches nothing the engine did, and every
+    other kind of line keep the text rules as before.
   - On the opponent's turn, a difference that is gone by the end of that turn isn't asked:
     analysis runs only on your turn, so it can't reach a node you analyse, and the search
     already checks the rest of that turn fits either way. Which Munkidori used Adrena-Brain
