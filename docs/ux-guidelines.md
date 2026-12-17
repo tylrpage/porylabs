@@ -92,7 +92,7 @@ with the reason.
   card instead of adding a line. The grey gap around the areas is even on all four sides.
   Moving between actions should change only what the action changed, or the eye chases the
   layout instead of the cards.
-- **One highlight style for every card, its outline following the card's corners.** Same
+- **One highlight style for every card, following the card's corners.** Same
   colour, width and offset on hand, piles, prizes, Stadium, Active and Bench, with the
   card's own corner radius on the outlined box, and groups (a hand strip, the prize stack)
   highlighted per card. Rows that can light up several cards keep enough gap and padding
@@ -289,8 +289,18 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   dialogs, goal cards, the caption pill and our own card backs. A picture of a card is never
   clipped. The border follows the cut (drawn under a clip, not a CSS border), so focus shows
   as a stronger edge rather than an outline, which the clip would hide.
-- **A highlighted card gets an outline in the accent line shade**, offset from the card and
-  following its own rounded corners.
+- **A highlighted card glows** (owner, 2026-12-16): a 2px ring in the accent line shade
+  hugging the card's own rounded corners, with a soft glow of the same colour around it.
+- **Our own card back: the porytools p on a dark field, coloured by seat** (owner,
+  2026-12-16). Your backs are slate blue, the opponent's rose slate (the same darkness and
+  strength on the pink hue). The p is `web/src/assets/monogram.svg`, the owner's design:
+  pink stem and top, cyan bowl, a white counter, recoloured by the site through its classes
+  (`mono-pink`, `mono-cyan`, `mono-light`; keep them when exporting again). Its colours are
+  mixed a tenth toward the field (in OKLab, which keeps each hue) so it sits in the back;
+  every shape has a thin outline in the border colour, round the p and where its colours
+  meet, scaling with the card. The back has the real cards' shape and rounded corners (no
+  cut corners) and one darker border of its field's hue. Seat colour is never the only cue:
+  the area's name says whose cards they are.
 - **Chakra Petch for headings, the wordmark and tabs; the system font for body text.**
   Self-hosted under the OFL (Fontsource, bundled by Vite), never loaded from a font service.
 

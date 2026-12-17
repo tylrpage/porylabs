@@ -36,7 +36,7 @@ export const defaults: Choices = {
   status: 'seat',
   corners: 'cut',
   font: 'chakra',
-  highlight: 'outline',
+  highlight: 'glow',
   back: 'mono-seat-rose',
   pOutline: 'dark',
 }

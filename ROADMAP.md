@@ -119,7 +119,8 @@ Rules go in `docs/ux-guidelines.md`, "Look", as they're decided.
 - ☑ One self-hosted display font (OFL) for headings, the wordmark and tabs; the system font
   for body text
   Picked on the tile (owner, 2026-12-16): Porygon's pastel cyan and pink, cyan accent, cool
-  neutrals, seat hues for status, a cut pair of corners, an outline highlight, Chakra Petch;
+  neutrals, seat hues for status, a cut pair of corners, a glow highlight, Chakra Petch, our own card
+  back (the p on slate blue for you, rose slate for the opponent);
   the rules are in `docs/ux-guidelines.md`, "Look"
 - ☐ Tokens in `:root`, then the header, footer, Replay and About moved onto them. The
   Analysis tab gets the look only, no layout change (M6c changes its results). Deck and Odds
