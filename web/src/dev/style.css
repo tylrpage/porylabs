@@ -410,17 +410,21 @@
   height: 100%;
 }
 
-/* An outline round the whole p (not each shape, so no lines inside it): four hard shadows,
-   one each way, under the shapes. */
+/* An outline on every shape of the p, so it runs round the outside and also where the
+   colours meet. The same width on any card size (non-scaling); CSS beats the file's own
+   stroke attributes. */
 [data-p-outline='dark'] .back-monogram svg {
   --p-outline: var(--back-edge);
 }
 [data-p-outline='light'] .back-monogram svg {
   --p-outline: color-mix(in oklch, var(--back), white 25%);
 }
-:is([data-p-outline='dark'], [data-p-outline='light']) .back-monogram svg {
-  filter: drop-shadow(1px 0 0 var(--p-outline)) drop-shadow(-1px 0 0 var(--p-outline))
-    drop-shadow(0 1px 0 var(--p-outline)) drop-shadow(0 -1px 0 var(--p-outline));
+:is([data-p-outline='dark'], [data-p-outline='light']) .back-monogram svg path {
+  stroke: var(--p-outline);
+  stroke-opacity: 1;
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
 }
 
 /* Candidate fields for the monogram back, the same in both themes: each a dark colour the
