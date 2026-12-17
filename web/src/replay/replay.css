@@ -579,6 +579,22 @@
   z-index: 1;
 }
 
+/* A pile glows from its bottom card's place, like the zone itself lit up: round the side, with
+   the top card covering the top edge (all of it shows with one card). */
+.replay-page .pile.hit {
+  box-shadow: none;
+}
+.replay-page .pile.hit::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  transform: translateY(calc(var(--fill) * var(--pile-t)));
+  border-radius: 5% / 3.6%;
+  box-shadow: var(--glow);
+  pointer-events: none;
+}
+
 .pile-under {
   position: absolute;
   inset: 0;
