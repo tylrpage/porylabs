@@ -85,7 +85,6 @@ function Tile({ theme, pick }: { theme: Theme; pick: Choices }) {
       data-theme={theme}
       data-corners={pick.corners}
       data-highlight={pick.highlight}
-      data-p-outline={pick.pOutline}
       style={vars}
     >
       <header className="tile-header">
@@ -182,7 +181,7 @@ function Tile({ theme, pick }: { theme: Theme; pick: Choices }) {
         <div className="area opp">
           <span className="seat seat-opp">Opponent</span>
           <div className="row">
-            <CardBack back={pick.back} label="Face-down card" />
+            <CardBack label="Face-down card" />
             <img className="rc" src={images.budew} alt="Budew" />
           </div>
         </div>
@@ -199,7 +198,7 @@ function Tile({ theme, pick }: { theme: Theme; pick: Choices }) {
             <span className="hit" aria-label="Highlighted">
               <img className="rc" src={images.dreepy} alt="Dreepy" />
             </span>
-            <CardBack back={pick.back} label="Face-down card" />
+            <CardBack label="Face-down card" />
           </div>
         </div>
       </div>
@@ -241,54 +240,33 @@ function Swatches() {
   )
 }
 
-const backs: [Choices['back'], string][] = [
-  ['monogram', 'Cool grey'],
-  ['mono-slate', 'Slate blue'],
-  ['mono-indigo', 'Indigo'],
-  ['mono-teal', 'Teal grey'],
-  ['mono-charcoal', 'Charcoal'],
-  ['mono-seat-rose', 'By seat: slate, rose'],
-  ['mono-seat-plum', 'By seat: slate, plum'],
-  ['split', 'Split'],
-  ['seat-plain', 'Seat, plain'],
-  ['seat-stripes', 'Seat, stripes'],
-  ['seat-frame', 'Seat, framed'],
-]
-
-/** Every card back side by side, yours and the opponent's, whatever the picker says. */
+/** Your back and the opponent's, at sample size and large, so the p's detail shows. */
 function BackSamples() {
   return (
-    <ul className="back-samples">
-      {backs.map(([back, label]) => (
-        <li key={back}>
-          <span className="back-pair">
-            <span className="you">
-              <CardBack back={back} label={`${label}, yours`} />
-            </span>
-            <span className="opp">
-              <CardBack back={back} label={`${label}, the opponent's`} />
-            </span>
+    <div className="back-samples">
+      {['small', 'large'].map((size) => (
+        <span key={size} className={`back-pair ${size}`}>
+          <span className="you">
+            <CardBack label={`Your card back, ${size}`} />
           </span>
-          <span className="small muted">{label}</span>
-        </li>
+          <span className="opp">
+            <CardBack label={`The opponent's card back, ${size}`} />
+          </span>
+        </span>
       ))}
-    </ul>
+    </div>
   )
 }
 
 /**
- * Our own card back. The monogram is the polygonal p from `assets/monogram.svg` (the owner's
- * design on the card's 63:88 canvas) on a grey field with a darker border; the other backs
- * are drawn by CSS alone.
+ * Our own card back: the polygonal p from `assets/monogram.svg` (the owner's design on the
+ * card's 63:88 canvas), inlined so its classes take the site's colours, on a field coloured
+ * by the seat of the area it's in.
  */
-function CardBack({ back, label }: { back: Choices['back']; label: string }) {
-  const mono = back.startsWith('mono')
+function CardBack({ label }: { label: string }) {
   return (
-    <span className={`cardback back-${back}${mono ? ' back-monogram' : ''}`} aria-label={label}>
-      {mono && (
-        // The monogram file itself, inlined so its classes take the site's colours.
-        <span className="monogram" dangerouslySetInnerHTML={{ __html: monogram }} />
-      )}
+    <span className="cardback" aria-label={label}>
+      <span className="monogram" dangerouslySetInnerHTML={{ __html: monogram }} />
     </span>
   )
 }

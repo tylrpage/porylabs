@@ -12,20 +12,6 @@ export const choices = {
   corners: ['round', 'cut', 'slant'],
   font: ['chakra', 'oxanium', 'saira', 'grotesk', 'system'],
   highlight: ['outline', 'glow', 'brackets'],
-  back: [
-    'monogram',
-    'mono-slate',
-    'mono-indigo',
-    'mono-teal',
-    'mono-charcoal',
-    'mono-seat-rose',
-    'mono-seat-plum',
-    'split',
-    'seat-plain',
-    'seat-stripes',
-    'seat-frame',
-  ],
-  pOutline: ['dark', 'light', 'none'],
 } as const
 
 export type Choices = { [K in keyof typeof choices]: (typeof choices)[K][number] }
@@ -37,8 +23,6 @@ export const defaults: Choices = {
   corners: 'cut',
   font: 'chakra',
   highlight: 'glow',
-  back: 'mono-seat-rose',
-  pOutline: 'dark',
 }
 
 export const labels: { [K in keyof Choices]: string } = {
@@ -48,8 +32,6 @@ export const labels: { [K in keyof Choices]: string } = {
   corners: 'Corners',
   font: 'Display font',
   highlight: 'Card highlight',
-  back: 'Card back',
-  pOutline: 'Outline round the p',
 }
 
 export const optionLabels: Record<string, string> = {
@@ -71,20 +53,6 @@ export const optionLabels: Record<string, string> = {
   outline: 'Outline',
   glow: 'Glow',
   brackets: 'Corner brackets',
-  monogram: 'Monogram p, cool grey',
-  'mono-slate': 'Monogram p, deep slate blue',
-  'mono-indigo': 'Monogram p, dusky indigo',
-  'mono-teal': 'Monogram p, dark teal grey',
-  'mono-charcoal': 'Monogram p, charcoal',
-  'mono-seat-rose': 'Monogram p, slate blue / rose slate by seat',
-  'mono-seat-plum': 'Monogram p, slate blue / plum by seat',
-  dark: 'Dark, the border colour',
-  light: 'Light',
-  none: 'None',
-  split: 'Split cyan and pink',
-  'seat-plain': 'By seat, plain',
-  'seat-stripes': 'By seat, stripes',
-  'seat-frame': 'By seat, framed',
 }
 
 export const fontFamilies: Record<Choices['font'], string> = {
@@ -180,9 +148,12 @@ export function tokens(theme: Theme, pick: Choices): Record<string, string> {
     '--good': text(good, 0.14),
     '--bad': text(bad, 0.17),
     '--warn': text(80, 0.14),
-    // The monogram card back: a cool grey field, darker in dark mode so it doesn't glow.
-    '--back': neutral(dark ? 0.36 : 0.48),
-    '--back-edge': neutral(dark ? 0.27 : 0.36),
+    // Card backs, by seat and the same in both themes: slate blue for you, rose slate (the
+    // same darkness and strength on the pink hue) for the opponent, each with a darker border.
+    '--back-you': oklch(0.33, 0.035, 255),
+    '--back-you-edge': oklch(0.25, 0.03, 255),
+    '--back-opp': oklch(0.33, 0.035, 5),
+    '--back-opp-edge': oklch(0.25, 0.03, 5),
     '--back-light': neutral(0.99),
     '--display': fontFamilies[pick.font],
   }

@@ -373,97 +373,38 @@
   border-radius: calc(var(--cw) * 0.045);
 }
 
-/* Our own card back: the real cards' shape (no cut corners), so a face-down card reads as a
-   card. A frame in the surface colour, then the pattern. Seat backs take the colour of the
-   area they're in: --seat is set per area. */
+/* Our own card back: the p on a field coloured by the seat of the area it's in, with the
+   real cards' shape (no cut corners) and one darker border of the field's hue. */
 .you {
-  --seat: var(--you);
-  --seat-line: var(--you-line);
+  --back: var(--back-you);
+  --back-edge: var(--back-you-edge);
 }
 .opp {
-  --seat: var(--opp);
-  --seat-line: var(--opp-line);
+  --back: var(--back-opp);
+  --back-edge: var(--back-opp-edge);
 }
 
 .cardback {
   display: block;
   width: var(--cw);
   aspect-ratio: 63 / 88;
-  border-radius: calc(var(--cw) * 0.045);
-  border: calc(var(--cw) * 0.05) solid var(--surface);
-  box-shadow: 0 0 0 1px var(--border);
-}
-
-/* The monogram: the p on a grey field, inside a darker grey border. */
-.cardback.back-monogram {
   overflow: hidden;
-  border-color: var(--back-edge);
-  /* One border: the dark one runs to the card's edge, no thin line outside it. */
-  box-shadow: none;
+  border-radius: calc(var(--cw) * 0.045);
+  border: calc(var(--cw) * 0.05) solid var(--back-edge);
   background: var(--back);
 }
 
-.back-monogram .monogram,
-.back-monogram svg {
+.cardback .monogram,
+.cardback svg {
   display: block;
   width: 100%;
   height: 100%;
 }
 
-/* An outline on every shape of the p, so it runs round the outside and also where the
-   colours meet. CSS beats the file's own stroke attributes. */
-[data-p-outline='dark'] .back-monogram svg {
-  --p-outline: var(--back-edge);
-}
-[data-p-outline='light'] .back-monogram svg {
-  --p-outline: color-mix(in oklch, var(--back), white 25%);
-}
-:is([data-p-outline='dark'], [data-p-outline='light']) .back-monogram svg path {
-  stroke: var(--p-outline);
-  stroke-opacity: 1;
-  /* In the file's units, so the line scales with the card: 1.5px on a card 9rem wide. */
-  stroke-width: 2.2;
-  stroke-linejoin: round;
-}
-
-/* Candidate fields for the monogram back, the same in both themes: each a dark colour the
-   pastel p reads on, with a darker border. */
-.back-mono-slate {
-  --back: oklch(0.33 0.035 255);
-  --back-edge: oklch(0.25 0.03 255);
-}
-/* By seat: yours slate blue, the opponent's the same darkness and strength on the pink side
-   (rose on the pink hue itself, or plum between pink and violet). */
-.back-mono-seat-rose,
-.back-mono-seat-plum {
-  --back: oklch(0.33 0.035 255);
-  --back-edge: oklch(0.25 0.03 255);
-}
-.opp .back-mono-seat-rose {
-  --back: oklch(0.33 0.035 5);
-  --back-edge: oklch(0.25 0.03 5);
-}
-.opp .back-mono-seat-plum {
-  --back: oklch(0.33 0.035 330);
-  --back-edge: oklch(0.25 0.03 330);
-}
-.back-mono-indigo {
-  --back: oklch(0.34 0.05 285);
-  --back-edge: oklch(0.26 0.045 285);
-}
-.back-mono-teal {
-  --back: oklch(0.36 0.03 215);
-  --back-edge: oklch(0.28 0.028 215);
-}
-.back-mono-charcoal {
-  --back: oklch(0.26 0.008 235);
-  --back-edge: oklch(0.19 0.006 235);
-}
-
-/* The p's colours, pulled a tenth of the way toward the card's field so it sits in the
-   back rather than popping off it. OKLab, not OKLCH: a straight mix keeps each hue, where
-   OKLCH would turn the pink lavender on a blue field. */
-.back-monogram {
+/* The p's colours, pulled a tenth of the way toward the field so it sits in the back rather
+   than popping off it. OKLab, not OKLCH: a straight mix keeps each hue, where OKLCH would
+   turn the pink lavender on a blue field. */
+.cardback {
   --p-mix: 10%;
 }
 .mono-pink {
@@ -476,48 +417,21 @@
   fill: color-mix(in oklab, var(--back-light), var(--back) var(--p-mix));
 }
 
-.cardback.back-split {
-  background: linear-gradient(135deg, var(--you) 0 50%, var(--opp) 50% 100%);
-  box-shadow:
-    0 0 0 1px var(--border),
-    inset 0 0 0 1px color-mix(in oklch, var(--text) 15%, transparent);
-}
-
-.cardback.back-seat-plain {
-  background: var(--seat);
-}
-
-.cardback.back-seat-stripes {
-  background: repeating-linear-gradient(
-    135deg,
-    var(--seat) 0 0.3rem,
-    color-mix(in oklch, var(--seat) 65%, var(--surface)) 0.3rem 0.6rem
-  );
-}
-
-.cardback.back-seat-frame {
-  border-color: var(--seat-line);
-  background: color-mix(in oklch, var(--seat) 35%, var(--surface));
-  box-shadow:
-    0 0 0 1px var(--border),
-    inset 0 0 0 calc(var(--cw) * 0.06) var(--surface),
-    inset 0 0 0 calc(var(--cw) * 0.06 + 1px) var(--seat-line);
+/* An outline on every shape of the p, so it runs round the outside and also where the
+   colours meet, in the border colour. CSS beats the file's own stroke attributes. */
+.cardback svg path {
+  stroke: var(--back-edge);
+  stroke-opacity: 1;
+  /* In the file's units, so the line scales with the card: 1.5px on a card 9rem wide. */
+  stroke-width: 2.2;
+  stroke-linejoin: round;
 }
 
 .back-samples {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem 1.25rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.back-samples li {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25rem;
+  align-items: flex-end;
+  gap: 1.25rem;
 }
 
 .back-pair {
@@ -525,8 +439,12 @@
   gap: 0.4rem;
 }
 
-.back-pair .cardback {
+.back-pair.small .cardback {
   --cw: 3.6rem;
+}
+
+.back-pair.large .cardback {
+  --cw: 9rem;
 }
 
 .caption {
