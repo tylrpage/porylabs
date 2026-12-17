@@ -247,6 +247,8 @@ const backs: [Choices['back'], string][] = [
   ['mono-indigo', 'Indigo'],
   ['mono-teal', 'Teal grey'],
   ['mono-charcoal', 'Charcoal'],
+  ['mono-seat-rose', 'By seat: slate, rose'],
+  ['mono-seat-plum', 'By seat: slate, plum'],
   ['split', 'Split'],
   ['seat-plain', 'Seat, plain'],
   ['seat-stripes', 'Seat, stripes'],

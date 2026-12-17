@@ -432,6 +432,21 @@
   --back: oklch(0.33 0.035 255);
   --back-edge: oklch(0.25 0.03 255);
 }
+/* By seat: yours slate blue, the opponent's the same darkness and strength on the pink side
+   (rose on the pink hue itself, or plum between pink and violet). */
+.back-mono-seat-rose,
+.back-mono-seat-plum {
+  --back: oklch(0.33 0.035 255);
+  --back-edge: oklch(0.25 0.03 255);
+}
+.opp .back-mono-seat-rose {
+  --back: oklch(0.33 0.035 5);
+  --back-edge: oklch(0.25 0.03 5);
+}
+.opp .back-mono-seat-plum {
+  --back: oklch(0.33 0.035 330);
+  --back-edge: oklch(0.25 0.03 330);
+}
 .back-mono-indigo {
   --back: oklch(0.34 0.05 285);
   --back-edge: oklch(0.26 0.045 285);
