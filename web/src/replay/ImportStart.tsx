@@ -79,7 +79,7 @@ function DecklistZone({
   return (
     <section className="import-zone cut" aria-labelledby={`${id}-h`}>
       <div className="zone-head">
-        <h2 id={`${id}-h`}>New from a decklist</h2>
+        <h2 id={`${id}-h`}>New game from a decklist</h2>
       </div>
       <p className="muted small">
         A new game from your decklist, before the opening hand: ask how likely your setup is.
@@ -147,7 +147,7 @@ function LiveZone({
   return (
     <section className="import-zone cut" aria-labelledby={`${id}-h`}>
       <div className="zone-head">
-        <h2 id={`${id}-h`}>PTCG Live log</h2>
+        <h2 id={`${id}-h`}>Import from PTCG Live</h2>
         <SampleSelect
           samples={LIVE_SAMPLES}
           onPick={(s) => {
@@ -201,7 +201,7 @@ function StudyZone({ solver, onOpen }: { solver: Solver; onOpen(session: Session
 
   const open = () => {
     if (!isRecordText(text) && text.trim() !== '' && solver.isLiveLog(text))
-      return setProblem('This is a PTCG Live log: paste it under PTCG Live log.')
+      return setProblem('This is a PTCG Live log: paste it under Import from PTCG Live.')
     const decoded = decodeStudy(text)
     // The viewer reports anything wrong past this (a newer record version, broken actions).
     if ('error' in decoded) return setProblem(decoded.error)

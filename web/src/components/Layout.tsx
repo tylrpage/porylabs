@@ -1,29 +1,27 @@
-import { Link, NavLink, Outlet, useMatch } from 'react-router'
+import { Link, Outlet, useLocation, useMatch } from 'react-router'
 import Disclaimer from './Disclaimer.tsx'
+import SiteNav from './SiteNav.tsx'
 import ThemeSelect from './ThemeSelect.tsx'
 
 export default function Layout() {
   // The replay board uses the whole window: full width, and exactly the height under the
   // header, with the footer below the fold.
-  const wide = useMatch('/replay') !== null
+  const wide = /^\/replay(\/|$)/.test(useLocation().pathname)
+  // An open Study has its menu bar in place of the header (docs/replay-viewer.md).
+  const study = useMatch('/replay/:id')
+  const header = !study || study.params.id === 'new'
   return (
     <div className={wide ? 'shell wide' : 'shell'}>
       <div className="screen">
-        <header className="site-header">
-          <Link to="/" className="brand">
-            porytools
-          </Link>
-          <nav aria-label="Main">
-            <NavLink to="/" end>
-              Home
-            </NavLink>
-            <NavLink to="/deck">Deck</NavLink>
-            <NavLink to="/odds">Odds</NavLink>
-            <NavLink to="/replay">Replay</NavLink>
-            <NavLink to="/about">About</NavLink>
-          </nav>
-          <ThemeSelect />
-        </header>
+        {header && (
+          <header className="site-header">
+            <Link to="/" className="brand">
+              porytools
+            </Link>
+            <SiteNav />
+            <ThemeSelect />
+          </header>
+        )}
         <main>
           <Outlet />
         </main>

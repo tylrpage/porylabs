@@ -4,7 +4,16 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixtureFetch } from '../cards/fixture.ts'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
-import { forgetSaved, openReplay, reloadReplay, savedSession } from './replayTestPage.tsx'
+import {
+  copyStudy,
+  forgetSaved,
+  goHome,
+  openMenu,
+  openReplay,
+  pickMenuItem,
+  reloadReplay,
+  savedSession,
+} from './replayTestPage.tsx'
 
 // The page loads the solver without bytes; loading it here first makes that a cache hit.
 beforeAll(async () => {
@@ -121,7 +130,7 @@ describe('replay page', () => {
     expect(within(log).getByRole('button', { name: /Back to the main line/ })).toBeInTheDocument()
 
     expect(screen.getByRole('region', { name: 'Player 1' })).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Viewpoint'), { target: { value: '1' } })
+    pickMenuItem('View', 'Player 2')
     expect(screen.getByRole('region', { name: 'You' })).toBeInTheDocument()
   })
 
@@ -129,12 +138,17 @@ describe('replay page', () => {
     renderReplay()
     await openSample(/Solver turn 1/)
     const slider = await screen.findByRole('slider', { name: 'Action' })
-    const menu = screen.getByLabelText('Viewpoint')
+    const view = openMenu('View')
     expect(
-      within(menu)
-        .getAllByRole('option')
-        .map((o) => o.textContent),
-    ).toEqual(['Both players', 'Player 1', 'Player 2'])
+      within(view)
+        .getAllByRole('menuitemradio')
+        .map((o) => [o.textContent!.replace('●', ''), o.getAttribute('aria-checked')]),
+    ).toEqual([
+      ['Both players', 'true'],
+      ['Player 1', 'false'],
+      ['Player 2', 'false'],
+    ])
+    fireEvent.keyDown(view, { key: 'Escape' })
     // After Player 1's first draw (action 6). No one has searched a deck: Player 1's six
     // prizes are face down although the record names them, and the hand is face up.
     fireEvent.change(slider, { target: { value: '6' } })
@@ -171,9 +185,9 @@ describe('replay page', () => {
       })
     }
     const both = [lists('Player 1'), lists('Player 2')]
-    fireEvent.change(menu, { target: { value: '0' } })
+    pickMenuItem('View', 'Player 1')
     expect(lists('You')).toEqual(both[0])
-    fireEvent.change(menu, { target: { value: '1' } })
+    pickMenuItem('View', 'Player 2')
     expect(lists('You')).toEqual(both[1])
   })
 
@@ -215,7 +229,7 @@ describe('replay page', () => {
     fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
     expect(within(zone).getByText(/Not a Study/)).toBeInTheDocument()
 
-    const live = screen.getByRole('region', { name: 'PTCG Live log' })
+    const live = screen.getByRole('region', { name: 'Import from PTCG Live' })
     fireEvent.change(within(live).getByLabelText('PTCG Live log'), {
       target: { value: '{"format": "porytools-game"}' },
     })
@@ -250,14 +264,13 @@ describe('replay page', () => {
     await openSample(/PTCG Live game/)
     await screen.findByRole('slider', { name: 'Action' })
     expect(screen.queryByRole('button', { name: 'Paste a Study' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Copy Study' }))
-    expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument()
+    await copyStudy()
     expect(copied).not.toMatch(/^\s*\{/)
     const first = caption()
     const code = copied
 
     // A new Study from Your Studies, pasting the code.
-    fireEvent.click(screen.getByRole('link', { name: 'Your Studies' }))
+    goHome()
     fireEvent.click(await screen.findByRole('button', { name: 'New' }))
     const zone = await screen.findByRole('region', { name: 'Paste a Study' })
     fireEvent.change(within(zone).getByLabelText('Study'), { target: { value: code } })
@@ -265,8 +278,7 @@ describe('replay page', () => {
     await screen.findByRole('slider', { name: 'Action' })
     expect(caption()).toBe(first)
     copied = ''
-    fireEvent.click(screen.getByRole('button', { name: 'Copy Study' }))
-    await screen.findByRole('button', { name: 'Copied' })
+    await copyStudy()
     expect(copied).toBe(code)
   })
 
@@ -280,7 +292,7 @@ describe('replay page', () => {
     await reloadReplay()
     await screen.findByRole('slider', { name: 'Action' })
     // Your Studies lists it; its row opens it again.
-    fireEvent.click(screen.getByRole('link', { name: 'Your Studies' }))
+    goHome()
     const row = await screen.findByRole('listitem', { name: /^Study · / })
     expect(screen.queryByRole('slider', { name: 'Action' })).toBeNull()
     fireEvent.click(within(row).getByRole('link'))
@@ -365,8 +377,7 @@ describe('notes', () => {
     const copied = stubClipboard()
     await addNote('Keep this')
     closeLog()
-    fireEvent.click(screen.getByRole('button', { name: 'Copy Study' }))
-    await screen.findByRole('button', { name: 'Copied' })
+    await copyStudy()
     const code = copied.text
 
     // A reload keeps it.
@@ -378,7 +389,7 @@ describe('notes', () => {
     closeLog()
 
     // Pasted into a new Study.
-    fireEvent.click(screen.getByRole('link', { name: 'Your Studies' }))
+    goHome()
     fireEvent.click(await screen.findByRole('button', { name: 'New' }))
 
     const zone = await screen.findByRole('region', { name: 'Paste a Study' })

@@ -6,16 +6,15 @@ tabletop were the references; we borrow their layout ideas, never their art or l
 Terms follow `GLOSSARY.md` (action, change, log, viewpoint, branch).
 
 ## Page
-- Full width, filling the window height under the site header, so the board never scrolls
-  the page. The disclaimer footer stays below it.
-- **Toolbar** above the board: sample buttons; "Paste a record" (opens a dialog); a
-  **Viewpoint** menu (Both players / Player 1 / Player 2), shown only for all-seeing records
-  (see Knowledge below);
-  `check` problems as a warning count that expands into the list.
+- Full width, filling the window height under the menu bar (an open Study's, in place of
+  the site header), so the board never scrolls the page. The disclaimer footer stays below it.
+- **The menu bar** ("The menu bar (M6.3)" below) on top: View holds the **Viewpoint** (Both
+  players / Player 1 / Player 2), only for all-seeing records (see Knowledge below); after
+  the menus, `check` problems as a warning count that expands into the list.
 - **Two views, picked automatically** from the window's shape and width, no toggle:
   - **Horizontal** (landscape and wide enough for board plus log): the log is a column on
     the right, always visible. The timeline spans the board's width.
-  - **Vertical** (everything else): top to bottom, toolbar; opponent's hand strip;
+  - **Vertical** (everything else): top to bottom, menu bar; opponent's hand strip;
     opponent's side; Stadium line with the caption; your side; your hand; timeline and
     controls with a **Log** button, at the bottom where thumbs reach. The Log button opens
     the log as a full-height sheet over the board, closed with ✕. Tapping an entry jumps
@@ -223,8 +222,8 @@ and Start over.
 - **An open Study is at `/replay/<id>`** (its id in this browser), so Back returns to the
   list and a reload reopens it. An id this browser doesn't have shows "This Study isn't
   saved in this browser" and the list. `/replay` alone redirects home.
-  Until the New dialog lands, New on the list leads to the start options at `/replay/new`,
-  and a plain "Your Studies" link stands in for the menu bar's logo.
+  The start options still show as a page at `/replay` and `/replay/new` (the odds page's
+  Odds from here) until those go.
 - **Saved in IndexedDB** after every change; the site asks the browser to keep its storage
   (`navigator.storage.persist()`). Storage that's full says so ("Couldn't save: this
   browser's storage for porytools is full. Delete a Study you don't need."), never silently.
@@ -259,7 +258,19 @@ the list), the **Study's name** (click to rename in place), then menus:
 - **Report** (below).
 - A **☰** at the right end holds the nav links and the theme picker.
 
-During the import's questions the bar shows too; its Report replaces Report a problem.
+During the import's questions the bar shows too; its Report replaces the banner's Report a
+problem.
+
+Built (`web/src/replay/MenuBar.tsx`): the name is a button that becomes a field (Enter or
+leaving it saves, Escape cancels, an empty name keeps the old one). File and View are menu
+buttons (WAI-ARIA): Enter, Space or Down opens on the first item, Up on the last; the arrows,
+Home and End move and wrap; Escape closes back to the button; Tab or a click elsewhere
+closes. View's viewpoints are a choice of one, the current one marked. Report is a plain
+button (one action), shown where a report dialog exists today: an import, at its questions
+and finished; a goal card keeps its own Report issue. Change answers shows on a finished
+import only. Until Study files land, File holds **Copy Study** where Export will go, and the
+New dialog keeps Paste a Study (with the samples) as its third option. The ☰ is a popup (not
+a menu: it holds links and a select), closed by Escape or a click elsewhere.
 
 ### Report (M6.3)
 One dialog for every report: a "What went wrong?" box, then what it attaches, said in words:

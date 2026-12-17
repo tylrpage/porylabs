@@ -9,7 +9,6 @@ import type { Question } from '../game/types/Question'
 import CardFace from './CardFace.tsx'
 import { useViewer } from './context.ts'
 import { cardName } from './steps.ts'
-import { StudiesLink } from './YourStudies.tsx'
 
 /** One step of an import (the prize question or a card question), as the banner shows it. */
 export interface BannerStep {
@@ -93,17 +92,13 @@ export function QuestionBanner({ step, view }: { step: BannerStep; view?: PanelT
       >
         {last ? 'Finish' : 'Next'}
       </button>
-      <button type="button" onClick={step.report}>
-        Report a problem
-      </button>
-      <StudiesLink />
     </section>
   )
 }
 
 /** Before the first question (docs/live-import.md, Question screen, "The intro"): what a log
- *  leaves out and how many questions are left. The way back to Your Studies stays in the bar above it; there is
- *  no Back. */
+ *  leaves out and how many questions are left. The menu bar above it leads home; there is no
+ *  Back. */
 export function ImportIntro({
   count,
   notes,
@@ -118,9 +113,6 @@ export function ImportIntro({
   const heading = useId()
   return (
     <>
-      <div className="intro-bar">
-        <StudiesLink />
-      </div>
       <section className="import-intro cut" aria-labelledby={heading}>
         <h2 id={heading}>A few questions before the replay</h2>
         <p>

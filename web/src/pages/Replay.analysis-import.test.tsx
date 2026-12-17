@@ -8,7 +8,7 @@ import { answer, FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver, type GameRecord } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
-import { forgetSaved, openReplay } from './replayTestPage.tsx'
+import { finished, forgetSaved, openReplay } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -42,7 +42,7 @@ const startQuestions = async () =>
 
 async function importFestivalLead() {
   openReplay()
-  const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+  const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
   pickSample(live, /Festival Lead/)
   fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
   await startQuestions()
@@ -52,7 +52,7 @@ async function importFestivalLead() {
   fireEvent.click(within(choose).getByRole('button', { name: /^Switch/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
   fireEvent.click(within(banner()).getByRole('button', { name: 'Finish' }))
-  await screen.findByRole('button', { name: 'Copy Study' })
+  await finished()
   // The import ran on the main thread (no Worker); analysis runs go to the fake one.
   vi.stubGlobal('Worker', FakeWorker)
 }
@@ -61,7 +61,7 @@ async function importFestivalLead() {
  *  prizes. */
 async function importMegaLucarioSkipped() {
   openReplay()
-  const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+  const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
   pickSample(live, /Mega Lucario/)
   fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
   await startQuestions()
@@ -77,7 +77,7 @@ async function importMegaLucarioSkipped() {
   while (!banner().textContent!.includes('What were your prize cards?'))
     fireEvent.click(within(banner()).getByRole('button', { name: 'Skip' }))
   fireEvent.click(within(banner()).getByRole('button', { name: 'Finish' }))
-  await screen.findByRole('button', { name: 'Copy Study' })
+  await finished()
   // The import ran on the main thread (no Worker); analysis runs go to the fake one.
   vi.stubGlobal('Worker', FakeWorker)
 }

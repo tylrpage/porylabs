@@ -2,9 +2,9 @@
 // browser. A test seeds its Study or import here, opens the page here and reads back what the
 // page saved here, never through browser storage itself, so moving where Studies are kept
 // changes only this file.
-import { act, render } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { vi } from 'vitest'
+import { expect, vi } from 'vitest'
 import App from '../App.tsx'
 import type { GameRecord } from '../game/solver.ts'
 import type { Session } from '../replay/session.ts'
@@ -98,4 +98,39 @@ export async function reloadReplay() {
   const [last] = await listStudies()
   if (!last) throw new Error('No Study is saved')
   return openReplay(`/replay/${last.id}`)
+}
+
+/** Opens one of the menu bar's menus (File, View) and returns it. */
+export function openMenu(label: string): HTMLElement {
+  fireEvent.click(screen.getByRole('button', { name: label }))
+  return screen.getByRole('menu', { name: label })
+}
+
+/** Picks an item from one of the menu bar's menus. */
+export function pickMenuItem(menu: string, item: string) {
+  const list = openMenu(menu)
+  const items = [...list.querySelectorAll<HTMLElement>('[role^=menuitem]')]
+  const found = items.find((i) => i.textContent?.replace(/^●/, '') === item)
+  if (!found) throw new Error(`No ${item} in ${menu}`)
+  fireEvent.click(found)
+}
+
+/** The menu bar's logo: home, the list. */
+export function goHome() {
+  fireEvent.click(screen.getByRole('link', { name: 'porytools' }))
+}
+
+/** File ▸ Copy Study, once copied. */
+export async function copyStudy() {
+  pickMenuItem('File', 'Copy Study')
+  await screen.findByText('Study copied')
+}
+
+/** Waits for an import's finished record: no intro or question, the timeline shown. */
+export async function finished() {
+  await waitFor(() => {
+    expect(screen.queryByRole('region', { name: 'Import question' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'A few questions before the replay' })).toBeNull()
+    expect(screen.getByRole('slider', { name: 'Action' })).toBeInTheDocument()
+  })
 }

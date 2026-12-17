@@ -1,8 +1,11 @@
 // Your Studies, crude for now (docs/replay-viewer.md, "Getting in and out (M6.3)"): every
 // Saved Study, most recently opened first, with New above the rows.
-import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { deleteStudy, listStudies, saveStudy, type SavedStudy } from './studies.ts'
+
+// Split off, so the home page downloads the solver only when New opens.
+const NewDialog = lazy(() => import('./NewDialog.tsx'))
 
 /** Where an import at its questions is: "at the intro" or "question 4 of 9". */
 function importWhere(saved: SavedStudy): string | null {
@@ -22,17 +25,8 @@ const when = (ms: number) =>
     minute: '2-digit',
   })
 
-/** Back to Your Studies, in place of Start over until the menu bar lands. */
-export function StudiesLink() {
-  return (
-    <Link to="/" className="studies-link">
-      Your Studies
-    </Link>
-  )
-}
-
 export default function YourStudies() {
-  const navigate = useNavigate()
+  const [newOpen, setNewOpen] = useState(false)
   const [list, setList] = useState<SavedStudy[] | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null)
@@ -62,11 +56,16 @@ export default function YourStudies() {
         <button
           type="button"
           className={list?.length === 0 ? 'primary' : undefined}
-          onClick={() => navigate('/replay/new')}
+          onClick={() => setNewOpen(true)}
         >
           New
         </button>
       </div>
+      {newOpen && (
+        <Suspense fallback={null}>
+          <NewDialog onClose={() => setNewOpen(false)} />
+        </Suspense>
+      )}
       <p className="muted small">Kept in this browser only. Export a Study to keep a copy.</p>
       {list === null ? (
         <p className="muted">Loading…</p>

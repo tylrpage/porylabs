@@ -69,12 +69,11 @@ count.
   > [Start]
 
   N counts every question, the prize question included. Back on the first question returns
-  to the intro; the intro has no Back (the link back to Your Studies stays in the top bar).
-- A **question banner** replaces the toolbar at the very top (where Sample and Paste sit),
+  to the intro; the intro has no Back (the menu bar above it leads home).
+- A **question banner** sits at the top, under the menu bar,
   in one style for every kind of question: Back, the question ("Which N's Zorua evolved?")
   with its Live log line in smaller text, the count ("2 of 5"), **Show board** / **Show
-  question** (panel questions only), **Skip** (card and prints questions), Next, and Start
-  over at the end. Skip picks the first option as the panel shows it and moves on; on a
+  question** (panel questions only), **Skip** (card and prints questions), and Next. Skip picks the first option as the panel shows it and moves on; on a
   prints question, the first print and then the next ones until the game fits. Its
   explanation shows on hover or keyboard focus: for players who don't care about recreating
   the game exactly (owner, 2026-11-30). A skipped pick is the player's answer like any
@@ -246,8 +245,8 @@ note, as CLAUDE.md requires for unmodeled cards.
 ## Report a problem
 
 Reporting a bug is always one tap away during an import (owner, 2026-11-26): **Report a
-problem** sits in the question banner on every step, in the finished import's toolbar and
-in the stop note, and the choice lists have "None of these" / "My card isn't here". It
+problem** is the menu bar's **Report** on every step (the question banner's button went with
+the menu bar, M6.3), and sits in the stop note, and the choice lists have "None of these" / "My card isn't here". It
 opens a dialog: a "What went wrong?" box and **Copy bug report**. For now users send the
 copied report to the owner directly (no GitHub issue link, owner 2026-11-26). The report is
 Markdown: your note, where you were (the prize

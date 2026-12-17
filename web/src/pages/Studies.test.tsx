@@ -14,6 +14,7 @@ import {
   fillStorage,
   forgetSaved,
   goBack,
+  goHome,
   openReplay,
   seedOldSession,
   seedStudy,
@@ -101,13 +102,13 @@ describe('Your Studies', () => {
     // Opening the first one makes it the most recent.
     openReplay(`/replay/${first}`)
     await screen.findByRole('slider', { name: 'Action' })
-    fireEvent.click(screen.getByRole('link', { name: 'Your Studies' }))
+    goHome()
     const [top, next] = await rows()
     expect(rowLink(top)).toHaveAttribute('href', `/replay/${first}`)
     expect(rowLink(next)).toHaveAttribute('href', `/replay/${second}`)
   })
 
-  it('New leads to the start options, and what opens there is a new Saved Study', async () => {
+  it('New opens the New dialog, and what opens there is a new Saved Study', async () => {
     tiny('kept')
     openReplay('/')
     fireEvent.click(await screen.findByRole('button', { name: 'New' }))
@@ -117,7 +118,7 @@ describe('Your Studies', () => {
     fireEvent.change(select, { target: { value: (option as HTMLOptionElement).value } })
     fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
     await screen.findByRole('slider', { name: 'Action' })
-    // Back skips the start options: the list, now with both.
+    // Back: the list, now with both.
     goBack()
     expect(await rows()).toHaveLength(2)
   })
@@ -125,7 +126,7 @@ describe('Your Studies', () => {
   it("names a new game from its decklist's main Pokémon and the date", async () => {
     openReplay('/')
     fireEvent.click(await screen.findByRole('button', { name: 'New' }))
-    const zone = await screen.findByRole('region', { name: 'New from a decklist' })
+    const zone = await screen.findByRole('region', { name: 'New game from a decklist' })
     fireEvent.change(within(zone).getByRole('textbox', { name: 'Decklist' }), {
       target: { value: alakazamDeck },
     })

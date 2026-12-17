@@ -12,7 +12,15 @@ import rayquazaLog from '../../../solver/tests/fixtures/live/alakazam-mrayquaza.
 import rayquazaDeck from '../../../solver/tests/fixtures/live/alakazam-mrayquaza.deck.txt?raw'
 import golisopodLog from '../../../solver/tests/fixtures/live/alakazam-mgolisopod.txt?raw'
 import golisopodDeck from '../../../solver/tests/fixtures/live/alakazam-mgolisopod.deck.txt?raw'
-import { forgetSaved, openReplay, savedSession, seedImport } from './replayTestPage.tsx'
+import {
+  finished,
+  forgetSaved,
+  goHome,
+  openReplay,
+  pickMenuItem,
+  savedSession,
+  seedImport,
+} from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -43,7 +51,7 @@ const startQuestions = async () =>
 
 async function importFestivalLead() {
   renderReplay()
-  const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+  const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
   pickSample(live, /Festival Lead/)
   fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
   await startQuestions()
@@ -53,13 +61,13 @@ async function importFestivalLead() {
   fireEvent.click(within(choose).getByRole('button', { name: /^Switch/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
   fireEvent.click(within(banner).getByRole('button', { name: 'Finish' }))
-  await screen.findByRole('button', { name: 'Copy Study' })
+  await finished()
 }
 
 describe('Live log import', () => {
   it('imports the sample as played: only the prize question, then the record', async () => {
     renderReplay()
-    const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+    const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
     pickSample(live, /Festival Lead/)
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
     await startQuestions()
@@ -88,21 +96,21 @@ describe('Live log import', () => {
     fireEvent.click(within(banner).getByRole('button', { name: 'Show question' }))
     expect(screen.getByRole('region', { name: 'Your prize cards' })).toBeInTheDocument()
 
-    // Report a problem is always there.
-    fireEvent.click(within(banner).getByRole('button', { name: 'Report a problem' }))
+    // The menu bar's Report is always there.
+    fireEvent.click(screen.getByRole('button', { name: 'Report' }))
     const report = screen.getByRole('dialog', { name: 'Report a problem' })
     expect(within(report).getByRole('button', { name: 'Copy bug report' })).toBeInTheDocument()
     expect(within(report).queryByRole('link')).toBeNull()
     fireEvent.click(within(report).getByRole('button', { name: 'Close' }))
 
     fireEvent.click(within(banner).getByRole('button', { name: 'Finish' }))
-    expect(await screen.findByRole('button', { name: 'Copy Study' })).toBeInTheDocument()
+    await finished()
     expect(screen.queryByRole('region', { name: 'Import question' })).not.toBeInTheDocument()
   })
 
   it('lists an import at its questions as Importing, and its row continues the questions', async () => {
     renderReplay()
-    const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+    const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
     pickSample(live, /Festival Lead/)
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
     await startQuestions()
@@ -110,7 +118,7 @@ describe('Live log import', () => {
     const [, count] = /(\d+) of (\d+)/.exec(banner.textContent!)!
     const prompt = banner.querySelector('.question-text strong')!.textContent!
 
-    fireEvent.click(within(banner).getByRole('link', { name: 'Your Studies' }))
+    goHome()
     // Named from the decks: 4 Applin, the most of your Pokémon.
     const row = await screen.findByRole('listitem', { name: /^Applin vs .+ · / })
     expect(row).toHaveTextContent(`Importing, question 1 of ${count}`)
@@ -125,7 +133,7 @@ describe('Live log import', () => {
 
     it('opens on the intro, counting every question, the prize question included', async () => {
       renderReplay()
-      const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+      const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
       pickSample(live, /Mega Lucario/)
       fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
 
@@ -142,9 +150,9 @@ describe('Live log import', () => {
       const count = Number(/(\d+) questions are left/.exec(shown.textContent!)![1])
       // The Charcadet prints, the card questions, and your prizes last.
       expect(count).toBeGreaterThan(2)
-      // No Back on the intro; the way back to Your Studies stays.
+      // No Back on the intro; the menu bar's way home stays.
       expect(within(shown).queryByRole('button', { name: 'Back' })).toBeNull()
-      expect(screen.getByRole('link', { name: 'Your Studies' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'porytools' })).toBeInTheDocument()
 
       // Start: question 1 of the same count.
       fireEvent.click(within(shown).getByRole('button', { name: 'Start' }))
@@ -162,7 +170,7 @@ describe('Live log import', () => {
 
     it('says "1 question" when only the prize question is left, and Back returns to it', async () => {
       renderReplay()
-      const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+      const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
       pickSample(live, /Festival Lead/)
       fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
       const shown = await screen.findByRole('region', { name: 'A few questions before the replay' })
@@ -177,7 +185,7 @@ describe('Live log import', () => {
     it('has no intro when there is no question: the record opens', async () => {
       // You took all six prizes, and the log settles everything.
       renderReplay()
-      const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+      const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
       fireEvent.change(within(live).getByLabelText('PTCG Live log'), {
         target: { value: rayquazaLog },
       })
@@ -185,7 +193,7 @@ describe('Live log import', () => {
         target: { value: rayquazaDeck },
       })
       fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
-      expect(await screen.findByRole('button', { name: 'Copy Study' })).toBeInTheDocument()
+      await finished()
       expect(intro()).toBeNull()
       expect(screen.queryByRole('region', { name: 'Import question' })).toBeNull()
     })
@@ -208,7 +216,7 @@ describe('Live log import', () => {
         within(screen.getByRole('dialog', { name: 'Log' })).getByRole('button', { name: 'Close' }),
       )
       const last = (await saved()).notes[0].node as number
-      fireEvent.click(screen.getByRole('button', { name: 'Change answers' }))
+      pickMenuItem('File', 'Change answers')
       await screen.findByRole('region', { name: 'Import question' })
       return last
     }
@@ -228,7 +236,7 @@ describe('Live log import', () => {
       // only its anchor says which action it belongs to.
       await reopen((s) => (s.notes[0].node = 0))
       fireEvent.click(await screen.findByRole('button', { name: 'Finish' }))
-      await screen.findByRole('button', { name: 'Copy Study' })
+      await finished()
       expect((await saved()).notes).toEqual([{ node: last, text: 'Last prize' }])
       expect((await saved()).anchors).toBeUndefined()
     })
@@ -239,7 +247,7 @@ describe('Live log import', () => {
       await screen.findByRole('region', { name: 'Import question' })
       expect(screen.getByText(/Finishing will delete 1 note: .Last prize./)).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
-      await screen.findByRole('button', { name: 'Copy Study' })
+      await finished()
       expect((await saved()).notes).toEqual([])
     })
 
@@ -254,7 +262,7 @@ describe('Live log import', () => {
       expect(screen.getByText(/Finishing will delete 1 note: .Last prize./)).toBeInTheDocument()
       expect((await saved()).notes).toHaveLength(1)
       fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
-      await screen.findByRole('button', { name: 'Copy Study' })
+      await finished()
       expect((await saved()).notes).toEqual([])
     })
 
@@ -266,7 +274,7 @@ describe('Live log import', () => {
 
   it('shows a run of Battle Cage triggers as one Log entry, the Pokémon it protected under it', async () => {
     renderReplay()
-    const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+    const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
     fireEvent.change(within(live).getByLabelText('PTCG Live log'), {
       target: { value: golisopodLog },
     })
@@ -285,7 +293,7 @@ describe('Live log import', () => {
       }
       fireEvent.click(within(banner).getByRole('button', { name: 'Skip' }))
     }
-    await screen.findByRole('button', { name: 'Copy Study' })
+    await finished()
     const openLog = () => {
       fireEvent.click(screen.getByRole('button', { name: 'Log' }))
       return screen.getByRole('dialog', { name: 'Log' })
@@ -307,7 +315,7 @@ describe('Live log import', () => {
 
   it('loads each Live sample from the dropdown', async () => {
     renderReplay()
-    const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+    const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
     const value = (label: string) =>
       (within(live).getByLabelText(label) as HTMLTextAreaElement).value
     pickSample(live, /Mega Lucario/)
@@ -320,7 +328,7 @@ describe('Live log import', () => {
 
   it('asks each question, then opens the record', async () => {
     renderReplay()
-    const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+    const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
     pickSample(live, /Festival Lead/)
     const value = (label: string) =>
       (within(live).getByLabelText(label) as HTMLTextAreaElement).value
@@ -383,14 +391,14 @@ describe('Live log import', () => {
 
     // Finished: the normal viewer, with Copy Study.
     expect(screen.queryByRole('region', { name: 'Import question' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Copy Study' })).toBeInTheDocument()
+    await finished()
     fireEvent.keyDown(window, { key: 'End' })
     expect(document.querySelector('.caption')!.textContent).toMatch(/Game over/)
   })
 
   it('asks whose Energy moved on the board: only the Pokémon it could have come from', async () => {
     renderReplay()
-    const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+    const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
     fireEvent.change(within(live).getByLabelText('PTCG Live log'), {
       target: { value: venusaurLog },
     })
@@ -432,7 +440,7 @@ describe('Live log import', () => {
 
   it("asks the opponent's prints first, picking one or more", async () => {
     renderReplay()
-    const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+    const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
     pickSample(live, /Mega Lucario/)
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
     await startQuestions()
@@ -466,7 +474,7 @@ describe('Live log import', () => {
   })
   it('checks the prints you pick against the whole game, and lists them newest first', async () => {
     renderReplay()
-    const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+    const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
     pickSample(live, /dialogs/)
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
     await startQuestions()
@@ -498,7 +506,7 @@ describe('Live log import', () => {
 
   it('skips a question with the first options that make a valid game', async () => {
     renderReplay()
-    const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+    const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
     pickSample(live, /dialogs/)
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
     await startQuestions()
@@ -628,7 +636,7 @@ describe('Live log import', () => {
     // Mega Lucario vs Ceruledge, the prize question skipped: the log names the 4 prizes you
     // took (Hariyama, Riolu, Ultra Ball, Basic Fighting Energy), never the other 2.
     renderReplay()
-    const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+    const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
     pickSample(live, /Mega Lucario/)
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
     await startQuestions()
@@ -647,7 +655,7 @@ describe('Live log import', () => {
     while (!banner().textContent!.includes('What were your prize cards?'))
       fireEvent.click(within(banner()).getByRole('button', { name: 'Skip' }))
     fireEvent.click(within(banner()).getByRole('button', { name: 'Finish' }))
-    await screen.findByRole('button', { name: 'Copy Study' })
+    await finished()
 
     const caption = () => document.querySelector('.caption')!.textContent!
     const you = () => screen.getByRole('region', { name: 'You' })

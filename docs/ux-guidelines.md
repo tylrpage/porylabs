@@ -115,7 +115,7 @@ contain` (`-x` for rows that only scroll sideways, so a vertical wheel over a wi
   area's outer corner (top left, bottom left), over the board so it takes no height. A label
   that needs a row of its own costs every card on the board some size.
 - **Questions about the board are answered on the board.** One banner style at the very
-  top (where the toolbar sits) for every question; when the answer is a card instance, its
+  top (under the menu bar) for every question; when the answer is a card instance, its
   options are highlighted on the board, and anything else (a print, a prize) goes in a
   **panel in the board's place**, never a dialog, so the banner's Back / Next, the scrub
   buttons and the log column stay in reach. The banner's **Show board** / **Show question**
@@ -197,7 +197,9 @@ Studies and notes".
   making another never asks first; only Delete loses work, and it asks, inside the page.
 - **A Study's actions live in its menu bar** (owner, 2026-12-17), Google Docs style: logo,
   name, File, View, Report, with the site nav under a ☰. Buttons over the board are for the
-  board; the bar gives the board its height back.
+  board; the bar gives the board its height back. Its menus work by keyboard like any
+  popup: they open from the keyboard on their first item, the arrows move, Escape closes
+  back to the button that opened them, and a click elsewhere closes them.
 - **Reporting is one place** (owner, 2026-12-17): every report button opens the same Report
   dialog, preset for where it was pressed, and the dialog says what gets sent.
 - **A node's note is read and written on the board** (owner, 2026-12-17): the note bar at its

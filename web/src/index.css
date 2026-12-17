@@ -121,8 +121,8 @@ a {
 
 /* With nothing open (the import zones), or on the import's intro, the page grows past the
    window instead, or the stacked zones (a long intro on a short window) would run under the
-   footer. */
-.shell.wide .screen:has(.import-start, .import-intro) {
+   footer. The New dialog's zones don't count. */
+.shell.wide .screen:has(.import-start:not(dialog *), .import-intro) {
   height: auto;
   min-height: 100vh;
   min-height: 100dvh;
@@ -171,20 +171,23 @@ a {
   text-decoration: none;
 }
 
-.site-header nav {
+.site-header .site-nav {
   margin-left: auto;
+}
+
+.site-nav {
   display: flex;
   flex-wrap: wrap;
   gap: 0.3rem;
 }
 
-.site-header nav a {
+.site-nav a {
   text-decoration: none;
 }
 
 /* Tabs: the page links in the header and the replay's Log and Analysis. Bare until picked,
    then a grey, cut shape with bold text (the weight, so it isn't shade alone). */
-.site-header nav a,
+.site-nav a,
 .tab {
   --cut: 0.4rem;
   --edge: transparent;
@@ -195,13 +198,13 @@ a {
   color: var(--muted);
 }
 
-.site-header nav a:hover,
+.site-nav a:hover,
 .tab:hover {
   --edge: var(--border);
   color: var(--text);
 }
 
-.site-header nav a.active,
+.site-nav a.active,
 .tab[aria-selected='true'] {
   --fill: var(--selected);
   color: var(--text);
@@ -263,7 +266,7 @@ h3 {
   select,
   textarea,
   input:is(:not([type]), [type='text'], [type='search'], [type='number']),
-  .site-header nav a,
+  .site-nav a,
   .cut
 ) {
   --edge: var(--border);
@@ -290,7 +293,7 @@ h3 {
 
 /* Focus shows as a stronger edge, which follows the cut where an outline wouldn't. */
 :is(button, select, textarea, input):focus-visible,
-.site-header nav a:focus-visible {
+.site-nav a:focus-visible {
   --edge: var(--accent-text);
   outline: none;
 }
@@ -863,8 +866,4 @@ section h2 {
 .study-delete legend {
   float: left;
   padding: 0;
-}
-
-.studies-link {
-  align-self: center;
 }

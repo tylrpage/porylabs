@@ -27,7 +27,6 @@ import {
 import { parseDecklist } from '../deck/parse.ts'
 import {
   importRunner,
-  loadSolver,
   type GameRecord,
   type ImportResult,
   type Knowledge,
@@ -66,6 +65,9 @@ import {
 import Dialog from '../replay/Dialog.tsx'
 import Icon from '../replay/Icons.tsx'
 import ImportStart from '../replay/ImportStart.tsx'
+import MenuBar, { type StudyMenus } from '../replay/MenuBar.tsx'
+import { SaveProblem } from '../replay/NewDialog.tsx'
+import { useOpenNew } from '../replay/useOpenNew.ts'
 import Log from '../replay/Log.tsx'
 import PrizePanel from '../replay/PrizePanel.tsx'
 import {
@@ -80,16 +82,14 @@ import { sortPrizeOptions } from '../replay/prizeOrder.ts'
 import ScrubButton from '../replay/ScrubButton.tsx'
 import { anonymizeLog, type Session } from '../replay/session.ts'
 import {
+  deleteStudy,
   getStudy,
-  newSavedStudy,
   saveStudy,
-  STORAGE_FULL,
   type ImportProgress,
   type SaveResult,
   type SavedStudy,
 } from '../replay/studies.ts'
-import { sessionName } from '../replay/studyName.ts'
-import YourStudies, { StudiesLink } from '../replay/YourStudies.tsx'
+import YourStudies from '../replay/YourStudies.tsx'
 import { anchorItems, moveToRebuilt } from '../replay/reanchor.ts'
 import {
   encodeStudy,
@@ -113,25 +113,8 @@ import {
   storedWords,
   type ResolvedPart,
 } from '../replay/goals.ts'
+import { useSolver } from '../replay/useSolver.ts'
 import '../replay/replay.css'
-
-type Loaded =
-  { status: 'loading' } | { status: 'ready'; solver: Solver } | { status: 'error'; message: string }
-
-function useSolver(): Loaded {
-  const [state, setState] = useState<Loaded>({ status: 'loading' })
-  useEffect(() => {
-    let live = true
-    loadSolver().then(
-      (solver) => live && setState({ status: 'ready', solver }),
-      (e: unknown) => live && setState({ status: 'error', message: (e as Error).message }),
-    )
-    return () => {
-      live = false
-    }
-  }, [])
-  return state
-}
 
 export default function Replay() {
   // Support and review matter only with analysis: the Analysis tab loads them the first time
@@ -179,32 +162,12 @@ function Loader({ db, solver }: { db: CardDb; solver: Solver }) {
 function NewStudy({ db, solver }: { db: CardDb; solver: Solver }) {
   // The odds page's Odds from here (`?new`): New from a decklist is the one to use.
   const [params] = useSearchParams()
-  const navigate = useNavigate()
-  const [failed, setFailed] = useState<SaveResult | null>(null)
-  const open = (session: Session) => {
-    const saved = newSavedStudy(session, sessionName(solver, db, session, new Date()))
-    void saveStudy(saved).then((result) =>
-      result === 'saved' ? navigate(`/replay/${saved.id}`, { replace: true }) : setFailed(result),
-    )
-  }
+  const { open, failed } = useOpenNew(db, solver, true)
   return (
     <>
-      <div className="replay-toolbar">
-        <StudiesLink />
-      </div>
       {failed && <SaveProblem result={failed} />}
       <ImportStart db={db} solver={solver} onOpen={open} fromOdds={params.has('new')} />
     </>
-  )
-}
-
-function SaveProblem({ result }: { result: SaveResult }) {
-  return (
-    <p className="problem error" role="alert">
-      {result === 'full'
-        ? STORAGE_FULL
-        : "Couldn't save: this browser isn't keeping data for porytools (a private window, or site data blocked)."}
-    </p>
   )
 }
 
@@ -213,6 +176,7 @@ type Opened = { status: 'loading' } | { status: 'missing' } | { status: 'ready';
 /** The Saved Study at `/replay/<id>`, saved after every change; an id this browser doesn't
  *  have says so and shows the list. */
 function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: Solver }) {
+  const navigate = useNavigate()
   const [opened, setOpened] = useState<Opened>({ status: 'loading' })
   const [failed, setFailed] = useState<SaveResult | null>(null)
   const latest = useRef<SavedStudy | null>(null)
@@ -254,37 +218,55 @@ function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: So
     [save],
   )
 
-  if (opened.status === 'loading') return <p className="muted">Loading…</p>
+  if (opened.status === 'loading')
+    return (
+      <>
+        <MenuBar />
+        <p className="muted">Loading…</p>
+      </>
+    )
   if (opened.status === 'missing')
     return (
       <>
+        <MenuBar />
         <p className="problem error">This Study isn&apos;t saved in this browser.</p>
         <h2>Your Studies</h2>
         <YourStudies />
       </>
     )
-  const { session } = opened.saved
-  const problem = failed && <SaveProblem result={failed} />
+  const { session, name } = opened.saved
+  // The bar over this Study, with what the session adds to its menus.
+  const bar: Bar = (more) => (
+    <>
+      <MenuBar
+        study={{
+          name,
+          onRename: (renamed) => latest.current && save({ ...latest.current, name: renamed }),
+          onDelete: () => void deleteStudy(id).then(() => navigate('/')),
+          ...more,
+        }}
+      />
+      {failed && <SaveProblem result={failed} />}
+    </>
+  )
   if (session.kind === 'study')
     return (
-      <>
-        {problem}
-        <StudySession
-          db={db}
-          solver={solver}
-          study={session.study}
-          onChange={(study) => setSession({ kind: 'study', study })}
-        />
-      </>
+      <StudySession
+        db={db}
+        solver={solver}
+        study={session.study}
+        bar={bar}
+        onChange={(study) => setSession({ kind: 'study', study })}
+      />
     )
   return (
     <>
-      {problem}
       <ImportSession
         key={`${session.log}\n${session.deck}`}
         db={db}
         solver={solver}
         session={session}
+        bar={bar}
         onChange={setSession}
         onProgress={setProgress}
       />
@@ -292,42 +274,44 @@ function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: So
   )
 }
 
+/** The menu bar, given what the open session adds to it. */
+type Bar = (more: Omit<StudyMenus, 'name' | 'onRename' | 'onDelete'>) => ReactNode
+
 function StudySession({
   db,
   solver,
   study,
+  bar,
   onChange,
 }: {
   db: CardDb
   solver: Solver
   study: Study
+  bar: Bar
   onChange(study: Study): void
 }) {
   const parsed = useMemo(() => checkRecord(study.record, solver), [study, solver])
-  const buttons = (
-    <>
-      <CopyButton label="Copy Study" text={() => encodeStudy(study)} />
-      <StudiesLink />
-    </>
-  )
+  // All-seeing records can be shown as either player saw them (View).
+  const [view, setView] = useState<Seen>(study.record.viewpoint)
+  const copyStudy = () => encodeStudy(study)
   if ('error' in parsed)
     return (
       <>
-        <div className="replay-toolbar">{buttons}</div>
+        {bar({ copyStudy })}
         <p className="problem error">Not a game record: {parsed.error}</p>
       </>
     )
-  const tools = (
-    <>
-      {buttons}
-      {parsed.errors.length > 0 && <Problems errors={parsed.errors} />}
-    </>
-  )
+  const tools = bar({
+    copyStudy,
+    view: study.record.viewpoint === 'all' ? { value: view, onChange: setView } : undefined,
+    extra: parsed.errors.length > 0 && <Problems errors={parsed.errors} />,
+  })
   return (
     <Viewer
       db={db}
       solver={solver}
       record={study.record}
+      view={view}
       tools={tools}
       studyNotes={{ notes: study.notes, onChange: (notes) => onChange({ ...study, notes }) }}
       studyGoals={{ goals: study.goals, onChange: (goals) => onChange({ ...study, goals }) }}
@@ -382,12 +366,14 @@ function ImportSession({
   db,
   solver,
   session,
+  bar,
   onChange,
   onProgress,
 }: {
   db: CardDb
   solver: Solver
   session: ImportState
+  bar: Bar
   onChange(session: ImportState): void
   /** Where the questions are, for Your Studies. */
   onProgress(progress: ImportProgress): void
@@ -425,6 +411,7 @@ function ImportSession({
   const slow = useDelayed(job.busy, shown ? 300 : 0)
   return (
     <>
+      {!shown && bar({})}
       <output className="import-status cut floating">{slow ? 'Importing the game…' : ''}</output>
       {job.error && <p className="problem error">The import failed: {job.error}</p>}
       {shown && (
@@ -436,6 +423,7 @@ function ImportSession({
             imported={shown.done}
             decklist={decklist}
             busy={job.busy}
+            bar={bar}
             onChange={onChange}
             onProgress={onProgress}
           />
@@ -467,6 +455,7 @@ function ImportSteps({
   imported,
   decklist,
   busy,
+  bar,
   onChange,
   onProgress,
 }: {
@@ -477,6 +466,7 @@ function ImportSteps({
   decklist: [string, number][]
   /** A newer import is running: this step is on screen only until it's done. */
   busy: boolean
+  bar: Bar
   onChange(session: ImportState): void
   onProgress(progress: ImportProgress): void
 }) {
@@ -673,11 +663,42 @@ function ImportSteps({
       )
   })
 
-  if (moveOn) return null
+  // The bar: Report on every step; on the finished record, Change answers (from the last
+  // step: the prize question, or the last question) and Copy Study too.
+  const change: ImportState | null = asksPrizes
+    ? { ...session, stage: 'prizes' }
+    : answers.length > 0
+      ? { ...session, stage: 'questions', at: answers.length - 1 }
+      : lastBefore('questions')
+  const menu =
+    stage === 'done'
+      ? bar({
+          report: () => setReporting(true),
+          copyStudy: () =>
+            encodeStudy({
+              record: result.record,
+              notes: session.notes ?? [],
+              goals: session.goals ?? [],
+            }),
+          changeAnswers: change
+            ? () =>
+                go({
+                  ...change,
+                  anchors: {
+                    notes: anchorItems(session.notes ?? [], result.record),
+                    goals: anchorItems(session.goals ?? [], result.record),
+                  },
+                })
+            : undefined,
+        })
+      : bar({ report: () => setReporting(true) })
+
+  if (moveOn) return menu
 
   if (stage === 'intro')
     return (
       <>
+        {menu}
         <ImportIntro
           count={count}
           notes={stopNote}
@@ -716,7 +737,7 @@ function ImportSteps({
           db={db}
           solver={solver}
           record={result.record}
-          tools={null}
+          tools={menu}
           step={step}
           stopAt={nodes.length > 0 ? Math.min(...nodes) : undefined}
           notes={stopNote}
@@ -793,7 +814,7 @@ function ImportSteps({
           db={db}
           solver={solver}
           record={result.record}
-          tools={null}
+          tools={menu}
           step={step}
           asking={asking}
           stopAt={question.node}
@@ -823,7 +844,7 @@ function ImportSteps({
           db={db}
           solver={solver}
           record={result.record}
-          tools={null}
+          tools={menu}
           step={step}
           openAtEnd
           notes={stopNote}
@@ -844,46 +865,6 @@ function ImportSteps({
     )
   }
 
-  // Change answers starts from the last step: the prize question, or the last question.
-  const change: ImportState | null = asksPrizes
-    ? { ...session, stage: 'prizes' }
-    : answers.length > 0
-      ? { ...session, stage: 'questions', at: answers.length - 1 }
-      : lastBefore('questions')
-  const tools = (
-    <>
-      <CopyButton
-        label="Copy Study"
-        text={() =>
-          encodeStudy({
-            record: result.record,
-            notes: session.notes ?? [],
-            goals: session.goals ?? [],
-          })
-        }
-      />
-      {change && (
-        <button
-          type="button"
-          onClick={() =>
-            go({
-              ...change,
-              anchors: {
-                notes: anchorItems(session.notes ?? [], result.record),
-                goals: anchorItems(session.goals ?? [], result.record),
-              },
-            })
-          }
-        >
-          Change answers
-        </button>
-      )}
-      <button type="button" onClick={() => setReporting(true)}>
-        Report a problem
-      </button>
-      <StudiesLink />
-    </>
-  )
   const notes = (
     <>
       {stopNote}
@@ -901,7 +882,7 @@ function ImportSteps({
         db={db}
         solver={solver}
         record={result.record}
-        tools={tools}
+        tools={menu}
         notes={notes}
         studyNotes={{
           notes: rebuilt ? rebuilt.notes.moved : (session.notes ?? []),
@@ -1019,6 +1000,7 @@ function Viewer({
   db,
   solver,
   record,
+  view = record.viewpoint,
   tools,
   step,
   asking,
@@ -1032,8 +1014,11 @@ function Viewer({
   db: CardDb
   solver: Solver
   record: GameRecord
+  /** Whose view the board shows: the record's, or for an all-seeing record either player's. */
+  view?: Seen
+  /** The menu bar. */
   tools: ReactNode
-  /** An import step: its banner replaces the toolbar. */
+  /** An import step: its banner, under the menu bar. */
   step?: BannerStep
   /** A card question, answered on the board or in the options panel. */
   asking?: Asking
@@ -1054,8 +1039,6 @@ function Viewer({
   panel?: QuestionPanelSpec
 }) {
   const wide = useWide()
-  // All-seeing records can be shown as either player saw them.
-  const [view, setView] = useState<Seen>(record.viewpoint)
   // The line shown runs through `tip` (undefined: the main line); `pos` is how many of its
   // actions have happened.
   const [tip, setTip] = useState<number | undefined>(undefined)
@@ -1463,40 +1446,24 @@ function Viewer({
       }
     : null
 
-  const viewMenu = record.viewpoint === 'all' && (
-    <label className="replay-view">
-      Viewpoint{' '}
-      <select
-        value={String(view)}
-        onChange={(e) =>
-          setView(e.target.value === 'all' ? 'all' : (Number(e.target.value) as 0 | 1))
-        }
-      >
-        <option value="all">Both players</option>
-        <option value="0">Player 1</option>
-        <option value="1">Player 2</option>
-      </select>
-    </label>
-  )
-
-  const topBar = step ? (
-    <QuestionBanner
-      step={step}
-      view={
-        questionPanel && {
-          board: boardShown,
-          toggle: () => {
-            setShownStack([])
-            setBoardShown((b) => !b)
-          },
-        }
-      }
-    />
-  ) : (
-    <div className="replay-toolbar">
+  const topBar = (
+    <>
       {tools}
-      {viewMenu}
-    </div>
+      {step && (
+        <QuestionBanner
+          step={step}
+          view={
+            questionPanel && {
+              board: boardShown,
+              toggle: () => {
+                setShownStack([])
+                setBoardShown((b) => !b)
+              },
+            }
+          }
+        />
+      )}
+    </>
   )
 
   if (!state || !ctx)

@@ -8,7 +8,7 @@ import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
 import testDecklists from '../../../data/test-decklists.json?raw'
-import { forgetSaved, openReplay, savedStudy } from './replayTestPage.tsx'
+import { copyStudy, forgetSaved, goHome, openReplay, savedStudy } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -47,7 +47,7 @@ const openLog = () => {
 }
 
 async function openNewGame() {
-  const zone = await screen.findByRole('region', { name: 'New from a decklist' })
+  const zone = await screen.findByRole('region', { name: 'New game from a decklist' })
   fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
   return screen.findByRole('slider', { name: 'Action' })
 }
@@ -56,7 +56,7 @@ describe('New from a decklist', () => {
   it('fills the box with the deck last typed on the deck or odds page', async () => {
     localStorage.setItem('porytools.decklist', LIST)
     renderAt('/replay')
-    const zone = await screen.findByRole('region', { name: 'New from a decklist' })
+    const zone = await screen.findByRole('region', { name: 'New game from a decklist' })
     expect(within(zone).getByLabelText('Decklist')).toHaveValue(LIST)
   })
 
@@ -106,12 +106,11 @@ describe('New from a decklist', () => {
     expect(document.querySelectorAll('.tl-mark.note')).toHaveLength(1)
     fireEvent.click(within(log).getByRole('button', { name: 'Close' }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Copy Study' }))
-    await screen.findByRole('button', { name: 'Copied' })
+    await copyStudy()
     const code = copied
 
     // Pasted into a new Study.
-    fireEvent.click(screen.getByRole('link', { name: 'Your Studies' }))
+    goHome()
     fireEvent.click(await screen.findByRole('button', { name: 'New' }))
     const zone = await screen.findByRole('region', { name: 'Paste a Study' })
     fireEvent.change(within(zone).getByLabelText('Study'), { target: { value: code } })
@@ -125,7 +124,7 @@ describe('New from a decklist', () => {
 
   it("says why when the parser can't read the list, and opens nothing", async () => {
     renderAt('/replay')
-    const zone = await screen.findByRole('region', { name: 'New from a decklist' })
+    const zone = await screen.findByRole('region', { name: 'New game from a decklist' })
     fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
     expect(within(zone).getByText('Paste a decklist first.')).toBeInTheDocument()
 
@@ -143,7 +142,7 @@ describe('Odds from here', () => {
     localStorage.setItem('porytools.decklist', LIST)
     renderAt('/odds')
     fireEvent.click(await screen.findByRole('link', { name: /Odds from here/ }))
-    const zone = await screen.findByRole('region', { name: 'New from a decklist' })
+    const zone = await screen.findByRole('region', { name: 'New game from a decklist' })
     expect(within(zone).getByLabelText('Decklist')).toHaveValue(LIST)
   })
 
@@ -159,7 +158,7 @@ describe('Odds from here', () => {
 
     renderAt('/odds')
     fireEvent.click(await screen.findByRole('link', { name: /Odds from here/ }))
-    const zone = await screen.findByRole('region', { name: 'New from a decklist' })
+    const zone = await screen.findByRole('region', { name: 'New game from a decklist' })
     expect(within(zone).getByLabelText('Decklist')).toHaveValue(LIST)
     expect(screen.queryByRole('dialog')).toBeNull()
     const notes = (await savedStudy()).notes
