@@ -460,14 +460,20 @@
   --back-edge: oklch(0.19 0.006 235);
 }
 
+/* The p's colours, pulled a fifth of the way toward the card's field so it sits in the
+   back rather than popping off it. OKLab, not OKLCH: a straight mix keeps each hue, where
+   OKLCH would turn the pink lavender on a blue field. */
+.back-monogram {
+  --p-mix: 20%;
+}
 .mono-pink {
-  fill: var(--opp);
+  fill: color-mix(in oklab, var(--opp), var(--back) var(--p-mix));
 }
 .mono-cyan {
-  fill: var(--you);
+  fill: color-mix(in oklab, var(--you), var(--back) var(--p-mix));
 }
 .mono-light {
-  fill: var(--back-light);
+  fill: color-mix(in oklab, var(--back-light), var(--back) var(--p-mix));
 }
 
 .cardback.back-split {

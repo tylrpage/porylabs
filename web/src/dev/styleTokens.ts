@@ -37,7 +37,7 @@ export const defaults: Choices = {
   corners: 'cut',
   font: 'chakra',
   highlight: 'outline',
-  back: 'mono-slate',
+  back: 'mono-seat-rose',
   pOutline: 'dark',
 }
 
