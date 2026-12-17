@@ -291,7 +291,8 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   seat hues are the site's only colours (a gold accent was tried and read as busy beside
   them). Selection is neutral: button edges darken on hover and focus, the primary button is
   filled in the text colour, the selected tab and the current page are a grey cut shape with
-  an underline, the current log entry a grey row (`--selected`). Cyan is kept for your seat
+  bold text, the current log entry a grey row (`--selected`). The one gold is `--mark`, for
+  the log's note and goal icons (owner, 2026-12-17). Cyan is kept for your seat
   in the replay, so it never means "selected". Status colours use the seat hues: good is
   cyan, bad is pink. Neutrals are a pure grey, untinted, written with hue `none` so that
   `color-mix()` in OKLCH keeps the other colour's hue (a grey at hue 0 turned cyan mixes

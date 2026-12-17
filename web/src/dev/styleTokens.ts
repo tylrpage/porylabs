@@ -1,5 +1,6 @@
 // The site's colour tokens (M6.1), derived in OKLCH from two seat hues, cyan (you) and pink
-// (the opponent), and a neutral accent for selection, never picked as hex. The values live in `:root` in index.css as light-dark()
+// (the opponent), a neutral accent for selection and a gold for the log's note and goal
+// marks, never picked as hex. The values live in `:root` in index.css as light-dark()
 // pairs; StylePage.test.tsx checks they match what this file derives, so a change starts
 // here and is copied there (`tokensCss()` prints the block).
 
@@ -9,6 +10,7 @@ export type Theme = 'light' | 'dark'
 const CYAN = 215
 const PINK = 5
 const WARN = 80
+const GOLD = 85
 // Neutrals: pure grey, no tint (a blue tint read as the whole site being cold).
 const NEUTRAL = { h: 0, c: 0 }
 
@@ -91,6 +93,9 @@ export function tokens(theme: Theme): Record<string, string> {
     '--good': text(CYAN, 0.14),
     '--bad': text(PINK, 0.17),
     '--warn': text(WARN, 0.14),
+    // The log's note and goal icons. Lighter than a text shade in light mode, which turns gold
+    // brown; an icon needs less contrast than text.
+    '--mark': dark ? text(GOLD, 0.14) : oklch(0.64, 0.2, GOLD),
     // Card backs, by seat: slate blue for you, rose slate (the same darkness and strength on
     // the pink hue) for the opponent. The edge outlines the p; the rim, lighter than the
     // field, is the card's border, so its edge shows on the mat. A shade lighter in light

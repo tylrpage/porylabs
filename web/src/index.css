@@ -23,6 +23,7 @@
   --good: light-dark(oklch(0.5 0.088 215), oklch(0.87 0.104 215));
   --bad: light-dark(oklch(0.5 0.201 5), oklch(0.87 0.073 5));
   --warn: light-dark(oklch(0.5 0.104 80), oklch(0.87 0.124 80));
+  --mark: light-dark(oklch(0.64 0.131 85), oklch(0.87 0.126 85));
   --back-you: light-dark(oklch(0.42 0.035 255), oklch(0.26 0.035 255));
   --back-you-edge: light-dark(oklch(0.34 0.03 255), oklch(0.18 0.03 255));
   --back-opp: light-dark(oklch(0.42 0.035 5), oklch(0.26 0.035 5));
@@ -178,7 +179,7 @@ a {
 }
 
 /* Tabs: the page links in the header and the replay's Log and Analysis. Bare until picked,
-   then a grey, cut shape with an underline (the underline, so it isn't shade alone). */
+   then a grey, cut shape with bold text (the weight, so it isn't shade alone). */
 .site-header nav a,
 .tab {
   --cut: 0.4rem;
@@ -201,8 +202,6 @@ a {
   --fill: var(--selected);
   color: var(--text);
   font-weight: 700;
-  text-decoration: underline 2px;
-  text-underline-offset: 0.3em;
 }
 
 /* The theme control sits at the header's right end, after the tabs, and small. */

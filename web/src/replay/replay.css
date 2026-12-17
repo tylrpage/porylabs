@@ -1114,7 +1114,7 @@
   z-index: 1;
   display: inline-flex;
   gap: 0.2rem;
-  color: var(--accent-text);
+  color: var(--mark);
   pointer-events: none;
 }
 

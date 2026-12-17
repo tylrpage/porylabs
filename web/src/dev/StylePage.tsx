@@ -176,6 +176,7 @@ const swatches: [string, string][] = [
   ['--good', 'Good'],
   ['--bad', 'Bad'],
   ['--warn', 'Warning'],
+  ['--mark', 'Note mark'],
 ]
 
 function Swatches() {
