@@ -12,7 +12,17 @@ export const choices = {
   corners: ['round', 'cut', 'slant'],
   font: ['chakra', 'oxanium', 'saira', 'grotesk', 'system'],
   highlight: ['outline', 'glow', 'brackets'],
-  back: ['monogram', 'split', 'seat-plain', 'seat-stripes', 'seat-frame'],
+  back: [
+    'monogram',
+    'mono-slate',
+    'mono-indigo',
+    'mono-teal',
+    'mono-charcoal',
+    'split',
+    'seat-plain',
+    'seat-stripes',
+    'seat-frame',
+  ],
 } as const
 
 export type Choices = { [K in keyof typeof choices]: (typeof choices)[K][number] }
@@ -56,7 +66,11 @@ export const optionLabels: Record<string, string> = {
   outline: 'Outline',
   glow: 'Glow',
   brackets: 'Corner brackets',
-  monogram: 'Monogram p',
+  monogram: 'Monogram p, cool grey',
+  'mono-slate': 'Monogram p, deep slate blue',
+  'mono-indigo': 'Monogram p, dusky indigo',
+  'mono-teal': 'Monogram p, dark teal grey',
+  'mono-charcoal': 'Monogram p, charcoal',
   split: 'Split cyan and pink',
   'seat-plain': 'By seat, plain',
   'seat-stripes': 'By seat, stripes',

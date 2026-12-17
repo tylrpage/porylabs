@@ -241,7 +241,11 @@ function Swatches() {
 }
 
 const backs: [Choices['back'], string][] = [
-  ['monogram', 'Monogram'],
+  ['monogram', 'Cool grey'],
+  ['mono-slate', 'Slate blue'],
+  ['mono-indigo', 'Indigo'],
+  ['mono-teal', 'Teal grey'],
+  ['mono-charcoal', 'Charcoal'],
   ['split', 'Split'],
   ['seat-plain', 'Seat, plain'],
   ['seat-stripes', 'Seat, stripes'],
@@ -275,9 +279,10 @@ function BackSamples() {
  * are drawn by CSS alone.
  */
 function CardBack({ back, label }: { back: Choices['back']; label: string }) {
+  const mono = back.startsWith('mono')
   return (
-    <span className={`cardback back-${back}`} aria-label={label}>
-      {back === 'monogram' && (
+    <span className={`cardback back-${back}${mono ? ' back-monogram' : ''}`} aria-label={label}>
+      {mono && (
         // The monogram file itself, inlined so its classes take the site's colours.
         <span className="monogram" dangerouslySetInnerHTML={{ __html: monogram }} />
       )}

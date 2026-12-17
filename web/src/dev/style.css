@@ -410,6 +410,25 @@
   height: 100%;
 }
 
+/* Candidate fields for the monogram back, the same in both themes: each a dark colour the
+   pastel p reads on, with a darker border. */
+.back-mono-slate {
+  --back: oklch(0.33 0.035 255);
+  --back-edge: oklch(0.25 0.03 255);
+}
+.back-mono-indigo {
+  --back: oklch(0.34 0.05 285);
+  --back-edge: oklch(0.26 0.045 285);
+}
+.back-mono-teal {
+  --back: oklch(0.36 0.03 215);
+  --back-edge: oklch(0.28 0.028 215);
+}
+.back-mono-charcoal {
+  --back: oklch(0.26 0.008 235);
+  --back-edge: oklch(0.19 0.006 235);
+}
+
 .mono-pink {
   fill: var(--opp);
 }
