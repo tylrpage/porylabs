@@ -81,6 +81,11 @@ with the reason.
   Confused), player colours and highlights always come with a text label or aria label.
 - **One automatic layout per window shape, no toggle.** Wide landscape gets the log as a
   column; everything else gets it behind a button.
+- **Every card in play is one size** (owner, 2026-12-16): Active, Bench, prizes, Stadium,
+  deck and discard all take the board's card width, which leaves room for a full Bench, so
+  no zone shrinks on its own; when room runs short they all shrink together. Your hand is a
+  little smaller (85%), to read as apart from the board; the opponent's hand is a strip of
+  small backs.
 - **Labels inside card slots are centred both ways** ("No Stadium"), so an empty slot reads
   as one tidy box. Centre on `.slot` itself, not per label, so new slot labels get it too.
 - **An empty zone's slot sits exactly where its first card would.** Render the slot in the
