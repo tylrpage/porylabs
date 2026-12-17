@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 189 264" width="189" height="264">
+  <!-- porytools monogram: a polygonal p. On the card's 63:88 canvas, where it sits on the
+       card back. The site recolours it by class; these fills are the owner's rough. -->
+  <polygon class="mono-pink" fill="#f0a6d0" points="75,97 91,85 119,85 133,101 116.2,111.8 105,99 87,107 71.9,193 55.9,205"/>
+  <polygon class="mono-cyan" fill="#a8ecf0" points="133,101 124.7,148 108.7,160 77.7,160 68.5,147 81.7,137 96.7,144 111.8,137 116.2,111.8"/>
+  <polygon class="mono-light" fill="#ffffff" points="87,107 105,99 116.2,111.8 111.8,137 96.7,144 81.7,137"/>
+</svg>

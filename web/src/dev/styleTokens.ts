@@ -158,6 +158,7 @@ export function tokens(theme: Theme, pick: Choices): Record<string, string> {
     '--warn': text(80, 0.14),
     // The monogram card back: a cool grey field, darker in dark mode so it doesn't glow.
     '--back': neutral(dark ? 0.36 : 0.48),
+    '--back-edge': neutral(dark ? 0.27 : 0.36),
     '--back-light': neutral(0.99),
     '--display': fontFamilies[pick.font],
   }

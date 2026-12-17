@@ -10,6 +10,7 @@ import '@fontsource-variable/oxanium/wght.css'
 import '@fontsource/saira-semi-condensed/latin-500.css'
 import '@fontsource/saira-semi-condensed/latin-700.css'
 import '@fontsource-variable/space-grotesk/wght.css'
+import monogram from '../assets/monogram.svg?raw'
 import './style.css'
 import {
   choices,
@@ -269,28 +270,16 @@ function BackSamples() {
 }
 
 /**
- * Our own card back. The monogram is a polygonal p in the seat colours (the owner's rough,
- * traced at 378 x 528, the card's 63:88), with a white quad in its counter; the other backs
- * are drawn by CSS alone and hide it.
+ * Our own card back. The monogram is the polygonal p from `assets/monogram.svg` (the owner's
+ * design on the card's 63:88 canvas) on a grey field with a darker border; the other backs
+ * are drawn by CSS alone.
  */
 function CardBack({ back, label }: { back: Choices['back']; label: string }) {
   return (
     <span className={`cardback back-${back}`} aria-label={label}>
       {back === 'monogram' && (
-        <svg className="monogram" viewBox="0 0 378 528" aria-hidden="true">
-          {/* 85% of the rough, about the p's centre. */}
-          <g transform="translate(190 276) scale(0.85) translate(-190 -276)">
-            <polygon
-              className="mono-cyan"
-              points="257,192 261,300 233,322 153,322 146,296 222,288"
-            />
-            <polygon
-              className="mono-pink"
-              points="118,393 135,190 160,160 232,160 257,192 151,214 145,393"
-            />
-            <polygon className="mono-light" points="178,240 218,238 205,266 178,266" />
-          </g>
-        </svg>
+        // The monogram file itself, inlined so its classes take the site's colours.
+        <span className="monogram" dangerouslySetInnerHTML={{ __html: monogram }} />
       )}
     </span>
   )
