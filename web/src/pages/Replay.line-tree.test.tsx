@@ -151,7 +151,7 @@ describe('the line tree', () => {
 
   it('opens the line shown on the board as a branch, dealing the group picked', async () => {
     const sheet = await withTree()
-    const study = savedSession()
+    const study = await savedSession()
     const before = slider().getAttribute('aria-valuetext')
     pick(picker(sheet, 'If you draw'), 'A search for Makuhita · 7% → 100%')
     const pad = within(tree(sheet)).getByRole('button', { name: /Poké Pad.*Show it$/ })
@@ -179,7 +179,7 @@ describe('the line tree', () => {
     expect(screen.queryByText(/^Line:/)).toBeNull()
     expect(slider().getAttribute('aria-valuetext')).toBe(before)
     // Lines are never in the Study.
-    expect(savedSession()).toEqual(study)
+    expect(await savedSession()).toEqual(study)
   })
 
   it('reopens the sheet at the same picks and scroll', async () => {

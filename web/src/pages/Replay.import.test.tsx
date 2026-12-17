@@ -100,29 +100,23 @@ describe('Live log import', () => {
     expect(screen.queryByRole('region', { name: 'Import question' })).not.toBeInTheDocument()
   })
 
-  it('asks before Start over closes an import in progress', async () => {
+  it('lists an import at its questions as Importing, and its row continues the questions', async () => {
     renderReplay()
     const live = await screen.findByRole('region', { name: 'PTCG Live log' })
     pickSample(live, /Festival Lead/)
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
     await startQuestions()
-    await screen.findByRole('region', { name: 'Import question' })
+    const banner = await screen.findByRole('region', { name: 'Import question' })
+    const [, count] = /(\d+) of (\d+)/.exec(banner.textContent!)!
+    const prompt = banner.querySelector('.question-text strong')!.textContent!
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
-    const dialog = screen.getByRole('dialog', { name: 'Start over' })
-    expect(dialog).toHaveTextContent('This closes the import. Your answers so far will be lost.')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
-    expect(screen.queryByRole('dialog', { name: 'Start over' })).toBeNull()
-    expect(screen.getByRole('region', { name: 'Import question' })).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
-    fireEvent.click(
-      within(screen.getByRole('dialog', { name: 'Start over' })).getByRole('button', {
-        name: 'Start over',
-      }),
-    )
-    expect(await screen.findByRole('region', { name: 'PTCG Live log' })).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Import question' })).toBeNull()
+    fireEvent.click(within(banner).getByRole('link', { name: 'Your Studies' }))
+    const row = await screen.findByRole('listitem', { name: /^Study · / })
+    expect(row).toHaveTextContent(`Importing, question 1 of ${count}`)
+    fireEvent.click(within(row).getByRole('link'))
+    const again = await screen.findByRole('region', { name: 'Import question' })
+    expect(again).toHaveTextContent(prompt)
+    expect(again).toHaveTextContent(`1 of ${count}`)
   })
 
   describe('The intro before the questions', () => {
@@ -147,9 +141,9 @@ describe('Live log import', () => {
       const count = Number(/(\d+) questions are left/.exec(shown.textContent!)![1])
       // The Charcadet prints, the card questions, and your prizes last.
       expect(count).toBeGreaterThan(2)
-      // No Back on the intro; Start over stays.
+      // No Back on the intro; the way back to Your Studies stays.
       expect(within(shown).queryByRole('button', { name: 'Back' })).toBeNull()
-      expect(screen.getByRole('button', { name: 'Start over' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Your Studies' })).toBeInTheDocument()
 
       // Start: question 1 of the same count.
       fireEvent.click(within(shown).getByRole('button', { name: 'Start' }))
@@ -212,14 +206,14 @@ describe('Live log import', () => {
       fireEvent.click(
         within(screen.getByRole('dialog', { name: 'Log' })).getByRole('button', { name: 'Close' }),
       )
-      const last = saved().notes[0].node as number
+      const last = (await saved()).notes[0].node as number
       fireEvent.click(screen.getByRole('button', { name: 'Change answers' }))
       await screen.findByRole('region', { name: 'Import question' })
       return last
     }
     /** Reopens the page on a changed session, as a reload would. */
-    const reopen = (change: (session: any) => void) => {
-      const session = saved()
+    const reopen = async (change: (session: any) => void) => {
+      const session = await saved()
       change(session)
       seedImport(session)
       cleanup()
@@ -228,39 +222,39 @@ describe('Live log import', () => {
 
     it('moves a note to its action, not to its old node number', async () => {
       const last = await noteThenChange()
-      expect(saved().anchors.notes).toHaveLength(1)
+      expect((await saved()).anchors.notes).toHaveLength(1)
       // As if the rebuilt record numbered its nodes differently: the note sits at 0 now, and
       // only its anchor says which action it belongs to.
-      reopen((s) => (s.notes[0].node = 0))
+      await reopen((s) => (s.notes[0].node = 0))
       fireEvent.click(await screen.findByRole('button', { name: 'Finish' }))
       await screen.findByRole('button', { name: 'Copy Study' })
-      expect(saved().notes).toEqual([{ node: last, text: 'Last prize' }])
-      expect(saved().anchors).toBeUndefined()
+      expect((await saved()).notes).toEqual([{ node: last, text: 'Last prize' }])
+      expect((await saved()).anchors).toBeUndefined()
     })
 
     it('warns before Finish which notes will be deleted, and Finish deletes them', async () => {
       await noteThenChange()
-      reopen((s) => (s.anchors.notes[0] = { turn: 99, sig: 'nothing', nth: 0, same: 0 }))
+      await reopen((s) => (s.anchors.notes[0] = { turn: 99, sig: 'nothing', nth: 0, same: 0 }))
       await screen.findByRole('region', { name: 'Import question' })
       expect(screen.getByText(/Finishing will delete 1 note: .Last prize./)).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
       await screen.findByRole('button', { name: 'Copy Study' })
-      expect(saved().notes).toEqual([])
+      expect((await saved()).notes).toEqual([])
     })
 
     it('goes back with the warning when the final record loses what was not warned about', async () => {
       await noteThenChange()
       // Finished straight from a record that kept the note, but the final one doesn't.
-      reopen((s) => {
+      await reopen((s) => {
         s.anchors.notes[0] = { turn: 99, sig: 'nothing', nth: 0, same: 0 }
         s.stage = 'done'
       })
       await screen.findByRole('region', { name: 'Import question' })
       expect(screen.getByText(/Finishing will delete 1 note: .Last prize./)).toBeInTheDocument()
-      expect(saved().notes).toHaveLength(1)
+      expect((await saved()).notes).toHaveLength(1)
       fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
       await screen.findByRole('button', { name: 'Copy Study' })
-      expect(saved().notes).toEqual([])
+      expect((await saved()).notes).toEqual([])
     })
 
     it('has no warning when every note finds its action', async () => {

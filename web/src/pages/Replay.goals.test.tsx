@@ -28,10 +28,7 @@ const goalAt = (id: number, node: number | null, atLeast = 1, note?: string): St
 })
 
 const seed = (goals: StudyGoal[]) => seedStudy({ record: JSON.parse(tinyDeck), notes: [], goals })
-const saved = () =>
-  savedStudy() as {
-    goals: StudyGoal[]
-  }
+const saved = () => savedStudy() as Promise<{ goals: StudyGoal[] }>
 
 beforeEach(() => {
   FakeWorker.all = []
@@ -119,7 +116,7 @@ describe('Edit and Delete', () => {
     expect(first).toHaveTextContent('Finding odds')
     expect(second).toHaveTextContent('25%')
     expect(
-      saved().goals.map((g) => [(g.rows[0][0] as { atLeast: number }).atLeast, g.note]),
+      (await saved()).goals.map((g) => [(g.rows[0][0] as { atLeast: number }).atLeast, g.note]),
     ).toEqual([
       [2, 'Keep the Ball'],
       [2, undefined],
@@ -134,7 +131,7 @@ describe('Edit and Delete', () => {
     click(cards(sheet)[0], 'Delete')
     expect(cards(sheet)).toHaveLength(0)
     expect(screen.queryByRole('dialog', { name: 'Delete goal' })).toBeNull()
-    expect(saved().goals).toEqual([])
+    expect((await saved()).goals).toEqual([])
   })
 
   it('Delete asks first when the goal has a note', async () => {
@@ -148,7 +145,7 @@ describe('Edit and Delete', () => {
     click(cards(sheet)[0], 'Delete')
     click(screen.getByRole('dialog', { name: 'Delete goal' }), 'Delete')
     expect(cards(sheet)).toHaveLength(0)
-    expect(saved().goals).toEqual([])
+    expect((await saved()).goals).toEqual([])
   })
 
   it('writes and deletes a goal note on its card', async () => {
@@ -161,9 +158,9 @@ describe('Edit and Delete', () => {
     })
     click(sheet, 'Save note')
     expect(cards(sheet)[0]).toHaveTextContent('Needs a Ball')
-    expect(saved().goals[0].note).toBe('Needs a Ball')
+    expect((await saved()).goals[0].note).toBe('Needs a Ball')
     click(cards(sheet)[0], 'Delete note')
-    expect(saved().goals[0].note).toBeUndefined()
+    expect((await saved()).goals[0].note).toBeUndefined()
   })
 
   it('adding a goal saves its rows in the Study', async () => {
@@ -171,8 +168,8 @@ describe('Edit and Delete', () => {
     await renderReplay()
     const sheet = openAnalysis()
     click(sheet, 'Find odds')
-    expect(saved().goals).toMatchObject([{ node: 9, horizon: 'thisTurn' }])
-    expect(saved().goals[0].rows[0][0]).toMatchObject({ part: 'inHand', atLeast: 1 })
+    expect((await saved()).goals).toMatchObject([{ node: 9, horizon: 'thisTurn' }])
+    expect((await saved()).goals[0].rows[0][0]).toMatchObject({ part: 'inHand', atLeast: 1 })
   })
 })
 

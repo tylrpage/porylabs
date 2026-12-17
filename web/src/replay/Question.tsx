@@ -9,6 +9,7 @@ import type { Question } from '../game/types/Question'
 import CardFace from './CardFace.tsx'
 import { useViewer } from './context.ts'
 import { cardName } from './steps.ts'
+import { StudiesLink } from './YourStudies.tsx'
 
 /** One step of an import (the prize question or a card question), as the banner shows it. */
 export interface BannerStep {
@@ -27,7 +28,6 @@ export interface BannerStep {
   skip?(): void
   /** A skip is still finding options that fit. */
   skipping?: boolean
-  startOver(): void
   report(): void
 }
 
@@ -96,36 +96,30 @@ export function QuestionBanner({ step, view }: { step: BannerStep; view?: PanelT
       <button type="button" onClick={step.report}>
         Report a problem
       </button>
-      <button type="button" onClick={step.startOver}>
-        Start over
-      </button>
+      <StudiesLink />
     </section>
   )
 }
 
 /** Before the first question (docs/live-import.md, Question screen, "The intro"): what a log
- *  leaves out and how many questions are left. Start over stays in the bar above it; there is
+ *  leaves out and how many questions are left. The way back to Your Studies stays in the bar above it; there is
  *  no Back. */
 export function ImportIntro({
   count,
   notes,
   onStart,
-  onStartOver,
 }: {
   /** Every question left, the prize question included. */
   count: number
   /** Problems with the import (where it stopped), as the questions show them. */
   notes?: ReactNode
   onStart(): void
-  onStartOver(): void
 }) {
   const heading = useId()
   return (
     <>
       <div className="intro-bar">
-        <button type="button" onClick={onStartOver}>
-          Start over
-        </button>
+        <StudiesLink />
       </div>
       <section className="import-intro cut" aria-labelledby={heading}>
         <h2 id={heading}>A few questions before the replay</h2>

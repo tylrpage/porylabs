@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixtureFetch } from '../cards/fixture.ts'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
-import { forgetSaved, openReplay, savedSession } from './replayTestPage.tsx'
+import { forgetSaved, openReplay, reloadReplay, savedSession } from './replayTestPage.tsx'
 
 // The page loads the solver without bytes; loading it here first makes that a cache hit.
 beforeAll(async () => {
@@ -115,7 +115,7 @@ describe('replay page', () => {
   it('switches to a branch and shows an all-seeing record as one player', async () => {
     renderReplay()
     await openSample(/Solver turn 1/)
-    fireEvent.click(screen.getByRole('button', { name: 'Log' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Log' }))
     const log = screen.getByRole('dialog', { name: 'Log' })
     fireEvent.click(within(log).getByRole('button', { name: /Lillie/ }))
     expect(within(log).getByRole('button', { name: /Back to the main line/ })).toBeInTheDocument()
@@ -233,10 +233,10 @@ describe('replay page', () => {
     fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
     expect(within(zone).getByText(/newer version/)).toBeInTheDocument()
     expect(screen.queryByRole('slider', { name: 'Action' })).toBeNull()
-    expect(savedSession()).toBeNull()
+    expect(await savedSession()).toBeNull()
   })
 
-  it('copies the Study, starts over at once, and gets the same Study back by pasting', async () => {
+  it('copies the Study and gets the same Study back by pasting it into a new one', async () => {
     let copied = ''
     vi.stubGlobal('navigator', {
       clipboard: {
@@ -256,9 +256,9 @@ describe('replay page', () => {
     const first = caption()
     const code = copied
 
-    // No goals or notes: nothing to lose, so no confirm.
-    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    // A new Study from Your Studies, pasting the code.
+    fireEvent.click(screen.getByRole('link', { name: 'Your Studies' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'New' }))
     const zone = await screen.findByRole('region', { name: 'Paste a Study' })
     fireEvent.change(within(zone).getByLabelText('Study'), { target: { value: code } })
     fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
@@ -270,17 +270,21 @@ describe('replay page', () => {
     expect(copied).toBe(code)
   })
 
-  it('keeps the open Study across visits until Start over', async () => {
+  it('keeps the open Study across visits, and reopens it from Your Studies', async () => {
     const { unmount } = renderReplay()
     await openSample(/PTCG Live game/)
     await screen.findByRole('slider', { name: 'Action' })
     unmount()
 
-    renderReplay()
+    // A reload of its page reopens it.
+    await reloadReplay()
     await screen.findByRole('slider', { name: 'Action' })
-    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
-    expect(screen.getByRole('region', { name: 'Paste a Study' })).toBeInTheDocument()
-    expect(savedSession()).toBeNull()
+    // Your Studies lists it; its row opens it again.
+    fireEvent.click(screen.getByRole('link', { name: 'Your Studies' }))
+    const row = await screen.findByRole('listitem', { name: /^Study · / })
+    expect(screen.queryByRole('slider', { name: 'Action' })).toBeNull()
+    fireEvent.click(within(row).getByRole('link'))
+    await screen.findByRole('slider', { name: 'Action' })
   })
 })
 
@@ -367,25 +371,15 @@ describe('notes', () => {
 
     // A reload keeps it.
     cleanup()
-    renderReplay()
+    await reloadReplay()
     await screen.findByRole('slider', { name: 'Action' })
     openLog()
     expect(screen.getByText('Keep this')).toBeInTheDocument()
     closeLog()
 
-    // Start over asks first now, with the wording, and Cancel keeps the Study.
-    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
-    const dialog = screen.getByRole('dialog', { name: 'Start over' })
-    expect(
-      within(dialog).getByText('This closes the Study. Copy it first to keep it.'),
-    ).toBeInTheDocument()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
-    fireEvent.click(
-      within(screen.getByRole('dialog', { name: 'Start over' })).getByRole('button', {
-        name: 'Start over',
-      }),
-    )
+    // Pasted into a new Study.
+    fireEvent.click(screen.getByRole('link', { name: 'Your Studies' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'New' }))
 
     const zone = await screen.findByRole('region', { name: 'Paste a Study' })
     fireEvent.change(within(zone).getByLabelText('Study'), { target: { value: code } })
@@ -398,7 +392,7 @@ describe('notes', () => {
   it('offers no Add note on a branch', async () => {
     renderReplay()
     await openSample(/Solver turn 1/)
-    fireEvent.click(screen.getByRole('button', { name: 'Log' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Log' }))
     const log = screen.getByRole('dialog', { name: 'Log' })
     fireEvent.click(within(log).getByRole('button', { name: /Lillie/ }))
     // Every entry after the branch point is off the main line; none can take a note.

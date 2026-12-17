@@ -34,10 +34,7 @@ const newGame = () =>
 
 const seed = (record: GameRecord, goals: StudyGoal[] = []) =>
   seedStudy({ record, notes: [], goals })
-const saved = () =>
-  savedStudy() as {
-    goals: StudyGoal[]
-  }
+const saved = () => savedStudy() as Promise<{ goals: StudyGoal[] }>
 
 beforeEach(() => {
   FakeWorker.all = []
@@ -91,7 +88,9 @@ describe('at node 0 of a new game', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
     expect(running()).toHaveLength(0)
     expect(cards(sheet)[0]).toHaveTextContent('Not available yet')
-    expect(saved().goals).toMatchObject([{ node: null, horizon: 'yourTurn2', going: 'second' }])
+    expect((await saved()).goals).toMatchObject([
+      { node: null, horizon: 'yourTurn2', going: 'second' },
+    ])
   })
 
   it('says the horizon in words on each result, so one Study compares both', async () => {
@@ -121,7 +120,7 @@ describe("at an import's setup node", () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
     expect(running()).toHaveLength(0)
     expect(cards(sheet)[0]).toHaveTextContent('By your turn 1, going first')
-    expect(saved().goals[0].horizon).toBe('yourTurn1')
-    expect(saved().goals[0]).not.toHaveProperty('going')
+    expect((await saved()).goals[0].horizon).toBe('yourTurn1')
+    expect((await saved()).goals[0]).not.toHaveProperty('going')
   })
 })

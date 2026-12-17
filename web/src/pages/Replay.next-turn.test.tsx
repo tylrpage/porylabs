@@ -30,10 +30,7 @@ const goalAt = (id: number, horizon: StudyGoal['horizon']): StudyGoal => ({
 })
 
 const seed = (goals: StudyGoal[]) => seedStudy({ record: JSON.parse(tinyDeck), notes: [], goals })
-const saved = () =>
-  savedStudy() as {
-    goals: StudyGoal[]
-  }
+const saved = () => savedStudy() as Promise<{ goals: StudyGoal[] }>
 
 beforeEach(() => {
   FakeWorker.all = []
@@ -71,7 +68,7 @@ describe('the builder horizon', () => {
     expect(sheet).not.toHaveTextContent(PASSIVE)
     click(sheet, 'Find odds')
     expect(running()[0].job.horizon).toBe('thisTurn')
-    expect(saved().goals).toMatchObject([{ node: 9, horizon: 'thisTurn' }])
+    expect((await saved()).goals).toMatchObject([{ node: 9, horizon: 'thisTurn' }])
   })
 
   it('Edit reopens a stored Next turn goal and keeps its Next turn, with no run', async () => {
@@ -83,7 +80,7 @@ describe('the builder horizon', () => {
     expect(sheet).toHaveTextContent(PASSIVE)
     click(sheet, 'Find odds')
     expect(running()).toHaveLength(0)
-    expect(saved().goals[0].horizon).toBe('nextTurn')
+    expect((await saved()).goals[0].horizon).toBe('nextTurn')
     expect(cards(sheet)[0]).toHaveTextContent('Not available yet')
   })
 })

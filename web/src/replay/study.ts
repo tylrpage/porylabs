@@ -106,11 +106,6 @@ export function encodeStudy(study: Study): string {
   return LZString.compressToEncodedURIComponent(JSON.stringify(body))
 }
 
-/** Whether the Study holds work that closing it would lose: notes or goals. */
-export function studyHasWork(study: Study): boolean {
-  return study.notes.length > 0 || study.goals.length > 0
-}
-
 const notStudy = (why: string): Decoded => ({ error: `Not a Study: ${why}` })
 const NEITHER = "this isn't a Study code or a game record."
 

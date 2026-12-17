@@ -22,14 +22,18 @@ export default function App() {
         <Route index element={<Home />} />
         <Route path="deck" element={<Deck />} />
         <Route path="odds" element={<Odds />} />
-        <Route
-          path="replay"
-          element={
-            <Suspense fallback={<p className="muted">Loading…</p>}>
-              <Replay />
-            </Suspense>
-          }
-        />
+        {/* The start options (`/replay/new`; `/replay` until it goes home), and a Saved Study. */}
+        {['replay', 'replay/new', 'replay/:id'].map((path) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <Suspense fallback={<p className="muted">Loading…</p>}>
+                <Replay />
+              </Suspense>
+            }
+          />
+        ))}
         <Route path="about" element={<About />} />
         <Route
           path="dev/map"

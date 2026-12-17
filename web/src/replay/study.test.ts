@@ -4,7 +4,6 @@ import type { GameRecord } from '../game/solver.ts'
 import {
   decodeStudy,
   encodeStudy,
-  studyHasWork,
   MAX_NOTE,
   type Study,
   type StudyGoal,
@@ -84,15 +83,6 @@ describe('Study code', () => {
     expect(decodeStudy(code)).toEqual({
       study: { record, notes: [{ node: 1, text: 'x'.repeat(MAX_NOTE) }], goals: [] },
     })
-  })
-
-  it('has work to lose once it has a note', () => {
-    expect(studyHasWork(study)).toBe(false)
-    expect(studyHasWork({ record, notes: [{ node: 0, text: 'n' }], goals: [] })).toBe(true)
-  })
-
-  it('has work to lose once it has a goal', () => {
-    expect(studyHasWork({ record, notes: [], goals: [goal(0, 4)] })).toBe(true)
   })
 
   it('carries goals: their rows, horizon, node and note, in order', () => {

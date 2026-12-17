@@ -93,7 +93,7 @@ describe('The thinning option', () => {
     fireEvent.click(within(builder).getByRole('button', { name: 'Find odds' }))
     await waitFor(() => expect(running().map((r) => r.job.thinning)).toEqual(['all']))
     expect(within(sheet).getByRole('combobox', { name: 'Thinning' })).toHaveValue('all')
-    const stored = savedSession()
+    const stored = await savedSession()
     expect(stored.study.goals.map((g: StudyGoal) => g.thinning)).toEqual(['all'])
   })
 

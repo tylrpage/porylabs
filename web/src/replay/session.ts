@@ -1,7 +1,5 @@
-// What /replay has open: a Study (a pasted record or Study code), or a Live log import (in
-// progress; finished, it is a Study too).
-// Saved in this browser after every change and reopened on the next visit
-// (docs/live-import.md, Sessions). Only one is kept for now.
+// What a Saved Study holds (studies.ts): a Study (a pasted record or Study code), or a Live
+// log import (in progress; finished, it is a Study too). docs/live-import.md, Sessions.
 import type { Answer } from '../game/types/Answer'
 import type { PlayedPrints } from '../game/types/PlayedPrints'
 import type { GameRecord } from '../game/solver.ts'
@@ -47,19 +45,6 @@ interface OldImport {
   done?: boolean
 }
 
-// Storage can be unavailable (private mode, blocked site data): then nothing is kept.
-const STORAGE_KEY = 'porytools.replay.session'
-
-export function loadSession(): Session | null {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY)
-    if (!saved) return null
-    return migrate(JSON.parse(saved) as Session)
-  } catch {
-    return null
-  }
-}
-
 /** Fills in what older saves lack: prizes (before the prize question), the prints
  *  answers, and the stage (old saves had `onPrizes` and `done`; the prize question came
  *  first, so one shown there goes to the first question now). */
@@ -87,15 +72,6 @@ export function migrate(session: Session): Session {
   delete old.onPrizes
   delete old.done
   return session
-}
-
-export function saveSession(session: Session | null) {
-  try {
-    if (session) localStorage.setItem(STORAGE_KEY, JSON.stringify(session))
-    else localStorage.removeItem(STORAGE_KEY)
-  } catch {
-    // Not saved; the session still works for this visit.
-  }
 }
 
 /** The log with both usernames replaced (You → "Player", the opponent → "Opponent"). */

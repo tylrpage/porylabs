@@ -223,6 +223,8 @@ and Start over.
 - **An open Study is at `/replay/<id>`** (its id in this browser), so Back returns to the
   list and a reload reopens it. An id this browser doesn't have shows "This Study isn't
   saved in this browser" and the list. `/replay` alone redirects home.
+  Until the New dialog lands, New on the list leads to the start options at `/replay/new`,
+  and a plain "Your Studies" link stands in for the menu bar's logo.
 - **Saved in IndexedDB** after every change; the site asks the browser to keep its storage
   (`navigator.storage.persist()`). Storage that's full says so ("Couldn't save: this
   browser's storage for porytools is full. Delete a Study you don't need."), never silently.

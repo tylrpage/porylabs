@@ -1,0 +1,99 @@
+// Your Studies, crude for now (docs/replay-viewer.md, "Getting in and out (M6.3)"): every
+// Saved Study, most recently opened first, with New above the rows.
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { deleteStudy, listStudies, type SavedStudy } from './studies.ts'
+
+/** Where an import at its questions is: "at the intro" or "question 4 of 9". */
+function importWhere(saved: SavedStudy): string | null {
+  const { session, progress } = saved
+  if (session.kind !== 'import' || session.stage === 'done') return null
+  if (!progress) return 'Importing'
+  return progress.question === 0
+    ? 'Importing, at the intro'
+    : `Importing, question ${progress.question} of ${progress.of}`
+}
+
+const when = (ms: number) =>
+  new Date(ms).toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+
+/** Back to Your Studies, in place of Start over until the menu bar lands. */
+export function StudiesLink() {
+  return (
+    <Link to="/" className="studies-link">
+      Your Studies
+    </Link>
+  )
+}
+
+export default function YourStudies() {
+  const navigate = useNavigate()
+  const [list, setList] = useState<SavedStudy[] | null>(null)
+  const [deleting, setDeleting] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    void listStudies().then((l) => live && setList(l))
+    return () => {
+      live = false
+    }
+  }, [])
+  const remove = (id: string) => {
+    setDeleting(null)
+    setList((l) => l && l.filter((s) => s.id !== id))
+    void deleteStudy(id)
+  }
+  return (
+    <section className="your-studies" aria-label="Your Studies">
+      <div className="your-studies-bar">
+        <button
+          type="button"
+          className={list?.length === 0 ? 'primary' : undefined}
+          onClick={() => navigate('/replay/new')}
+        >
+          New
+        </button>
+      </div>
+      <p className="muted small">Kept in this browser only. Export a Study to keep a copy.</p>
+      {list === null ? (
+        <p className="muted">Loading…</p>
+      ) : list.length === 0 ? (
+        <p className="muted">No Studies yet.</p>
+      ) : (
+        <ul className="study-rows">
+          {list.map((s) => {
+            const importing = importWhere(s)
+            return (
+              <li key={s.id} className="study-row" aria-label={s.name}>
+                <Link to={`/replay/${s.id}`} className="study-name">
+                  {s.name}
+                </Link>
+                {importing && <span className="study-importing">{importing}</span>}
+                <span className="muted small">Opened {when(s.opened)}</span>
+                {deleting === s.id ? (
+                  <fieldset className="study-delete">
+                    <legend>Delete this Study?</legend>
+                    <button type="button" onClick={() => setDeleting(null)}>
+                      Cancel
+                    </button>
+                    <button type="button" onClick={() => remove(s.id)}>
+                      Delete
+                    </button>
+                  </fieldset>
+                ) : (
+                  <button type="button" onClick={() => setDeleting(s.id)}>
+                    Delete
+                  </button>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}

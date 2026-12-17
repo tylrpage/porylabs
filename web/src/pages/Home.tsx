@@ -1,18 +1,11 @@
-import { Link } from 'react-router'
+import YourStudies from '../replay/YourStudies.tsx'
 
+/** The home page is Your Studies for now (docs/replay-viewer.md, "Getting in and out"). */
 export default function Home() {
   return (
     <>
-      <h1>Pokémon TCG deck analysis</h1>
-      <p>
-        Free tools for Standard-format decks: opening-hand and prize odds, setup simulation, and a
-        solver that finds the lines that reach your goal by turn 1–2.
-      </p>
-      <p>
-        <Link to="/odds">Odds</Link>: paste a decklist to see your mulligan chance, the odds of
-        drawing every card by turn, and how likely cards are to be prized.
-      </p>
-      <p className="muted">Under construction: setup simulation and the solver come next.</p>
+      <h1>Your Studies</h1>
+      <YourStudies />
     </>
   )
 }

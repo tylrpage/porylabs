@@ -24,9 +24,9 @@ Settle, Session).
 | Unreadable lines, contradictions | A line the importer can't read, or a point where no option fits the rest of the game (an unknown Live text bug, an unlogged effect, an importer bug): import up to there, show the replay up to there, say what failed, offer **Report a problem**. |
 | Card knowledge | A small per-card table inside the importer, each rule tested against a real log, until the M4 effect DSL replaces it (below). |
 
-## The flow (all on `/replay`)
+## The flow (New on Your Studies, then `/replay/<id>`)
 
-1. **Empty state.** With nothing open (first visit, or after Start over), two zones fill
+1. **Empty state.** The start options (New on Your Studies, at `/replay`): two zones fill
    the screen side by side (stacked on phones): **PTCG Live log** (the log box, a "Your
    decklist" box, Import) and **Game record** (a record box, Open). Each zone has its own
    samples in a **Sample** dropdown, which fill its boxes: on the Live log side each sample
@@ -46,11 +46,13 @@ Settle, Session).
 
 ### Sessions
 
-What `/replay` has open (an import in progress or a finished record, pasted or imported) is
-the **session**. It's saved in the browser after every answer and reopened automatically on
-the next visit, with no "continue?" prompt. Since M6.3 every
-session is a Saved Study: Start over is gone, and the list of Your Studies switches between
-them (`docs/replay-viewer.md`, "Getting in and out").
+What `/replay/<id>` has open (an import in progress or a finished record, pasted or
+imported) is the **session**. Every session is a Saved Study, kept in IndexedDB after every
+answer; a reload reopens it, with no "continue?" prompt. Start over is gone: the list of Your
+Studies switches between them (`docs/replay-viewer.md`, "Getting in and out"). An import at
+its questions is listed with where it is ("question 4 of 9", counted as the banner counts;
+"at the intro" before the first), kept with the Saved Study since only the import knows the
+count.
 
 ### Question screen
 
@@ -67,7 +69,7 @@ them (`docs/replay-viewer.md`, "Getting in and out").
   > [Start]
 
   N counts every question, the prize question included. Back on the first question returns
-  to the intro; the intro has no Back (Start over stays in the top bar).
+  to the intro; the intro has no Back (the link back to Your Studies stays in the top bar).
 - A **question banner** replaces the toolbar at the very top (where Sample and Paste sit),
   in one style for every kind of question: Back, the question ("Which N's Zorua evolved?")
   with its Live log line in smaller text, the count ("2 of 5"), **Show board** / **Show

@@ -11,7 +11,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react'
-import { useSearchParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { loadCardDbWithSupport, SUPPORT_DATA_VERSION, type CardDb } from '../cards/db.ts'
 import { useCardDb } from '../cards/useCardDb.ts'
 import { analysisCards, analysisRunner } from '../game/analysis.ts'
@@ -78,12 +78,21 @@ import {
 } from '../replay/Question.tsx'
 import { sortPrizeOptions } from '../replay/prizeOrder.ts'
 import ScrubButton from '../replay/ScrubButton.tsx'
-import { anonymizeLog, loadSession, saveSession, type Session } from '../replay/session.ts'
+import { anonymizeLog, type Session } from '../replay/session.ts'
+import {
+  getStudy,
+  newSavedStudy,
+  saveStudy,
+  STORAGE_FULL,
+  type ImportProgress,
+  type SaveResult,
+  type SavedStudy,
+} from '../replay/studies.ts'
+import YourStudies, { StudiesLink } from '../replay/YourStudies.tsx'
 import { anchorItems, moveToRebuilt } from '../replay/reanchor.ts'
 import {
   encodeStudy,
   isAvailable,
-  studyHasWork,
   type NoteAt,
   type Study,
   type StudyGoal,
@@ -153,101 +162,131 @@ function checkRecord(record: GameRecord, solver: Solver): Parsed {
   }
 }
 
-/** Whether closing the session loses work: goals or notes, or an import still being answered. */
-function hasWork(session: Session): boolean {
-  if (session.kind === 'study') return studyHasWork(session.study)
-  return (
-    session.stage !== 'done' || (session.notes ?? []).length > 0 || (session.goals ?? []).length > 0
+/** What `/replay` shows: the start options (`/replay/new`, or no id), or the Saved Study
+ *  with this id. */
+function Loader({ db, solver }: { db: CardDb; solver: Solver }) {
+  const { id } = useParams()
+  return id ? (
+    <SavedStudyPage key={id} id={id} db={db} solver={solver} />
+  ) : (
+    <NewStudy db={db} solver={solver} />
   )
 }
 
-/** The session (docs/live-import.md): nothing open, a Study, or an import. */
-function Loader({ db, solver }: { db: CardDb; solver: Solver }) {
-  // The odds page's Odds from here (`?new`): New from a decklist, through Start over.
-  const [params, setParams] = useSearchParams()
-  const [fromOdds, setFromOdds] = useState(() => params.has('new'))
-  const [arrival] = useState(() => {
-    const saved = loadSession()
-    if (!fromOdds || !saved) return { session: saved, confirming: false }
-    return hasWork(saved)
-      ? { session: saved, confirming: true }
-      : { session: null, confirming: false }
-  })
-  const [session, setSessionState] = useState<Session | null>(arrival.session)
-  const [confirming, setConfirming] = useState(arrival.confirming)
-  const setSession = useCallback((s: Session | null) => {
-    setSessionState(s)
-    saveSession(s)
-  }, [])
-  const startOver = () => (session && hasWork(session) ? setConfirming(true) : setSession(null))
-  // Arriving from the odds page: the address loses `?new`, and a Study with nothing to lose
-  // is closed for good. A layout effect: a passive one could still be pending when a link is
-  // followed, and its `replace` would then undo the navigation.
-  const arrivedNew = params.has('new')
-  useLayoutEffect(() => {
-    if (!arrivedNew) return
-    setParams({}, { replace: true })
-    if (!arrival.session) saveSession(null)
-  }, [arrivedNew, arrival, setParams])
-
-  const cancel = () => {
-    setConfirming(false)
-    setFromOdds(false)
-  }
-
-  let body: ReactNode
-  if (!session)
-    body = <ImportStart db={db} solver={solver} onOpen={setSession} fromOdds={fromOdds} />
-  else if (session.kind === 'study')
-    body = (
-      <StudySession
-        db={db}
-        solver={solver}
-        study={session.study}
-        onChange={(study) => setSession({ kind: 'study', study })}
-        onStartOver={startOver}
-      />
+/** The start options: anything made or opened becomes a new Saved Study, opened at its own
+ *  address in this one's place, so Back returns to the list. */
+function NewStudy({ db, solver }: { db: CardDb; solver: Solver }) {
+  // The odds page's Odds from here (`?new`): New from a decklist is the one to use.
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const [failed, setFailed] = useState<SaveResult | null>(null)
+  const open = (session: Session) => {
+    const saved = newSavedStudy(session)
+    void saveStudy(saved).then((result) =>
+      result === 'saved' ? navigate(`/replay/${saved.id}`, { replace: true }) : setFailed(result),
     )
-  else
-    body = (
+  }
+  return (
+    <>
+      <div className="replay-toolbar">
+        <StudiesLink />
+      </div>
+      {failed && <SaveProblem result={failed} />}
+      <ImportStart db={db} solver={solver} onOpen={open} fromOdds={params.has('new')} />
+    </>
+  )
+}
+
+function SaveProblem({ result }: { result: SaveResult }) {
+  return (
+    <p className="problem error" role="alert">
+      {result === 'full'
+        ? STORAGE_FULL
+        : "Couldn't save: this browser isn't keeping data for porytools (a private window, or site data blocked)."}
+    </p>
+  )
+}
+
+type Opened = { status: 'loading' } | { status: 'missing' } | { status: 'ready'; saved: SavedStudy }
+
+/** The Saved Study at `/replay/<id>`, saved after every change; an id this browser doesn't
+ *  have says so and shows the list. */
+function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: Solver }) {
+  const [opened, setOpened] = useState<Opened>({ status: 'loading' })
+  const [failed, setFailed] = useState<SaveResult | null>(null)
+  const latest = useRef<SavedStudy | null>(null)
+  const save = useCallback((saved: SavedStudy) => {
+    latest.current = saved
+    setOpened({ status: 'ready', saved })
+    void saveStudy(saved).then((result) => setFailed(result === 'saved' ? null : result))
+  }, [])
+  useEffect(() => {
+    let live = true
+    void getStudy(id).then((saved) => {
+      if (!live) return
+      if (!saved) return setOpened({ status: 'missing' })
+      save({ ...saved, opened: Date.now() })
+    })
+    return () => {
+      live = false
+    }
+  }, [id, save])
+  const setSession = useCallback(
+    (session: Session) => {
+      const saved = latest.current
+      if (!saved) return
+      save({
+        ...saved,
+        session,
+        progress:
+          session.kind === 'import' && session.stage !== 'done' ? saved.progress : undefined,
+      })
+    },
+    [save],
+  )
+  const setProgress = useCallback(
+    (progress: ImportProgress) => {
+      const saved = latest.current
+      if (!saved || JSON.stringify(saved.progress) === JSON.stringify(progress)) return
+      save({ ...saved, progress })
+    },
+    [save],
+  )
+
+  if (opened.status === 'loading') return <p className="muted">Loading…</p>
+  if (opened.status === 'missing')
+    return (
+      <>
+        <p className="problem error">This Study isn&apos;t saved in this browser.</p>
+        <h2>Your Studies</h2>
+        <YourStudies />
+      </>
+    )
+  const { session } = opened.saved
+  const problem = failed && <SaveProblem result={failed} />
+  if (session.kind === 'study')
+    return (
+      <>
+        {problem}
+        <StudySession
+          db={db}
+          solver={solver}
+          study={session.study}
+          onChange={(study) => setSession({ kind: 'study', study })}
+        />
+      </>
+    )
+  return (
+    <>
+      {problem}
       <ImportSession
         key={`${session.log}\n${session.deck}`}
         db={db}
         solver={solver}
         session={session}
         onChange={setSession}
-        onStartOver={startOver}
+        onProgress={setProgress}
       />
-    )
-
-  return (
-    <>
-      {body}
-      {confirming && (
-        <Dialog label="Start over" className="confirm" onClose={cancel}>
-          <h2>Start over?</h2>
-          {session?.kind === 'import' && session.stage !== 'done' ? (
-            <p>This closes the import. Your answers so far will be lost.</p>
-          ) : (
-            <p>This closes the Study. Copy it first to keep it.</p>
-          )}
-          <div className="paste-actions">
-            <button type="button" onClick={cancel}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="primary"
-              onClick={() => {
-                setConfirming(false)
-                setSession(null)
-              }}
-            >
-              Start over
-            </button>
-          </div>
-        </Dialog>
-      )}
     </>
   )
 }
@@ -257,21 +296,17 @@ function StudySession({
   solver,
   study,
   onChange,
-  onStartOver,
 }: {
   db: CardDb
   solver: Solver
   study: Study
   onChange(study: Study): void
-  onStartOver(): void
 }) {
   const parsed = useMemo(() => checkRecord(study.record, solver), [study, solver])
   const buttons = (
     <>
       <CopyButton label="Copy Study" text={() => encodeStudy(study)} />
-      <button type="button" onClick={onStartOver}>
-        Start over
-      </button>
+      <StudiesLink />
     </>
   )
   if ('error' in parsed)
@@ -347,13 +382,14 @@ function ImportSession({
   solver,
   session,
   onChange,
-  onStartOver,
+  onProgress,
 }: {
   db: CardDb
   solver: Solver
   session: ImportState
   onChange(session: ImportState): void
-  onStartOver(): void
+  /** Where the questions are, for Your Studies. */
+  onProgress(progress: ImportProgress): void
 }) {
   const { log, deck, prizes, played, answers, stage } = session
   const decklist = useMemo(
@@ -400,7 +436,7 @@ function ImportSession({
             decklist={decklist}
             busy={job.busy}
             onChange={onChange}
-            onStartOver={onStartOver}
+            onProgress={onProgress}
           />
         </div>
       )}
@@ -431,7 +467,7 @@ function ImportSteps({
   decklist,
   busy,
   onChange,
-  onStartOver,
+  onProgress,
 }: {
   db: CardDb
   solver: Solver
@@ -441,7 +477,7 @@ function ImportSteps({
   /** A newer import is running: this step is on screen only until it's done. */
   busy: boolean
   onChange(session: ImportState): void
-  onStartOver(): void
+  onProgress(progress: ImportProgress): void
 }) {
   const { prizes, played, answers, stage, at } = session
   const { result, prizeQuestion } = imported
@@ -511,6 +547,19 @@ function ImportSteps({
             : null
   useEffect(() => {
     if (moveOn && !busy) onChange(moveOn)
+  })
+
+  // Where the questions are, as the banner counts them (the intro is question 0).
+  const questionAt =
+    stage === 'intro'
+      ? 0
+      : stage === 'prints'
+        ? at + 1
+        : stage === 'questions'
+          ? printSteps + at + 1
+          : count
+  useEffect(() => {
+    if (!moveOn && !busy && stage !== 'done') onProgress({ question: questionAt, of: count })
   })
 
   // Back from the first card question, or from the prize question; null on the first step.
@@ -594,10 +643,6 @@ function ImportSteps({
     })
   })
   const banner = {
-    startOver: () => {
-      setSkipping(null)
-      onStartOver()
-    },
     report: () => setReporting(true),
   }
 
@@ -636,7 +681,6 @@ function ImportSteps({
           count={count}
           notes={stopNote}
           onStart={() => go({ ...session, stage: 'prints', at: 0 })}
-          onStartOver={banner.startOver}
         />
         {report}
       </>
@@ -836,9 +880,7 @@ function ImportSteps({
       <button type="button" onClick={() => setReporting(true)}>
         Report a problem
       </button>
-      <button type="button" onClick={onStartOver}>
-        Start over
-      </button>
+      <StudiesLink />
     </>
   )
   const notes = (

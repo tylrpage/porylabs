@@ -8,7 +8,7 @@ import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
 import testDecklists from '../../../data/test-decklists.json?raw'
-import { forgetSaved, openReplay } from './replayTestPage.tsx'
+import { forgetSaved, openReplay, savedStudy } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -110,13 +110,9 @@ describe('New from a decklist', () => {
     await screen.findByRole('button', { name: 'Copied' })
     const code = copied
 
-    // A note is work: Start over asks first.
-    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
-    fireEvent.click(
-      within(screen.getByRole('dialog', { name: 'Start over' })).getByRole('button', {
-        name: 'Start over',
-      }),
-    )
+    // Pasted into a new Study.
+    fireEvent.click(screen.getByRole('link', { name: 'Your Studies' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'New' }))
     const zone = await screen.findByRole('region', { name: 'Paste a Study' })
     fireEvent.change(within(zone).getByLabelText('Study'), { target: { value: code } })
     fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
@@ -151,7 +147,7 @@ describe('Odds from here', () => {
     expect(within(zone).getByLabelText('Decklist')).toHaveValue(LIST)
   })
 
-  it("goes through Start over's confirm when the open Study has a note", async () => {
+  it('opens New from a decklist and leaves the open Study saved', async () => {
     localStorage.setItem('porytools.decklist', LIST)
     renderAt('/replay')
     await openNewGame()
@@ -163,33 +159,10 @@ describe('Odds from here', () => {
 
     renderAt('/odds')
     fireEvent.click(await screen.findByRole('link', { name: /Odds from here/ }))
-    // Cancel keeps the Study.
-    const dialog = await screen.findByRole('dialog', { name: 'Start over' })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
-    expect(screen.getByRole('slider', { name: 'Action' })).toBeInTheDocument()
-    cleanup()
-
-    renderAt('/odds')
-    fireEvent.click(await screen.findByRole('link', { name: /Odds from here/ }))
-    fireEvent.click(
-      within(await screen.findByRole('dialog', { name: 'Start over' })).getByRole('button', {
-        name: 'Start over',
-      }),
-    )
-    const zone = await screen.findByRole('region', { name: 'New from a decklist' })
-    expect(within(zone).getByLabelText('Decklist')).toHaveValue(LIST)
-  })
-
-  it('closes a Study with nothing to lose at once', async () => {
-    localStorage.setItem('porytools.decklist', LIST)
-    renderAt('/replay')
-    await openNewGame()
-    cleanup()
-
-    renderAt('/odds')
-    fireEvent.click(await screen.findByRole('link', { name: /Odds from here/ }))
     const zone = await screen.findByRole('region', { name: 'New from a decklist' })
     expect(within(zone).getByLabelText('Decklist')).toHaveValue(LIST)
     expect(screen.queryByRole('dialog')).toBeNull()
+    const notes = (await savedStudy()).notes
+    expect(notes).toEqual([{ node: null, text: 'Keep me' }])
   })
 })

@@ -1,0 +1,177 @@
+// Your Studies (docs/replay-viewer.md, "Getting in and out (M6.3)"): every Study saved in this
+// browser, listed on the home page, each open at /replay/<id>. The record is the solver's
+// tiny-deck game: your turn 1 after the draw is its last node (9).
+import { fireEvent, screen, within } from '@testing-library/react'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FakeWorker } from '../game/fakeAnalysisWorker.ts'
+import { loadSolver } from '../game/solver.ts'
+import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
+import type { StudyGoal } from '../replay/study.ts'
+import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
+import cardsJson from '../../public/data/cards.json?raw'
+import {
+  fillStorage,
+  forgetSaved,
+  goBack,
+  openReplay,
+  seedOldSession,
+  seedStudy,
+} from './replayTestPage.tsx'
+
+beforeAll(async () => {
+  const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
+    c.charCodeAt(0),
+  )
+  await loadSolver(bytes)
+})
+
+beforeEach(() => {
+  FakeWorker.all = []
+  forgetSaved()
+  vi.stubGlobal('Worker', FakeWorker)
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async (url: string) =>
+        new Response(url.endsWith('card-support.json') ? '{"version":1,"cards":{}}' : cardsJson),
+    ),
+  )
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+const goal: StudyGoal = {
+  id: 0,
+  node: 9,
+  rows: [[{ part: 'inHand', key: 'card:ASC-113', atLeast: 1 }]],
+  horizon: 'thisTurn',
+}
+const tiny = (text: string) =>
+  seedStudy({ record: JSON.parse(tinyDeck), notes: [{ node: 9, text }], goals: [goal] })
+
+const rows = async () => {
+  const list = await screen.findByRole('list')
+  return within(list).getAllByRole('listitem')
+}
+const rowLink = (row: HTMLElement) => within(row).getByRole('link')
+const openLog = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Log' }))
+  return screen.getByRole('dialog', { name: 'Log' })
+}
+const toEnd = async () =>
+  fireEvent.keyDown(await screen.findByRole('slider', { name: 'Action' }), { key: 'End' })
+
+describe('Your Studies', () => {
+  it('reopens a Study from its row with its goals and notes, and Back returns to the list', async () => {
+    tiny('First note')
+    openReplay('/')
+    expect(
+      await screen.findByText('Kept in this browser only. Export a Study to keep a copy.'),
+    ).toBeInTheDocument()
+    const [row] = await rows()
+    expect(row).toHaveTextContent(/^Study · /)
+    expect(row).toHaveTextContent(/Opened /)
+    fireEvent.click(rowLink(row))
+
+    // A note added here is kept too.
+    await toEnd()
+    let log = openLog()
+    fireEvent.click(within(log).getByRole('button', { name: 'Edit note' }))
+    fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Changed note' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save note' }))
+    fireEvent.click(within(log).getByRole('button', { name: 'Close' }))
+
+    goBack()
+    fireEvent.click(rowLink((await rows())[0]))
+    await toEnd()
+    log = openLog()
+    expect(within(log).getByText('Changed note')).toBeInTheDocument()
+    fireEvent.click(within(log).getByRole('button', { name: 'Close' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
+    const sheet = screen.getByRole('dialog', { name: 'Analysis' })
+    expect(within(sheet).getAllByRole('article')).toHaveLength(1)
+  })
+
+  it('lists every Saved Study, the one opened last first', async () => {
+    const first = tiny('first')
+    const second = tiny('second')
+    // Opening the first one makes it the most recent.
+    openReplay(`/replay/${first}`)
+    await screen.findByRole('slider', { name: 'Action' })
+    fireEvent.click(screen.getByRole('link', { name: 'Your Studies' }))
+    const [top, next] = await rows()
+    expect(rowLink(top)).toHaveAttribute('href', `/replay/${first}`)
+    expect(rowLink(next)).toHaveAttribute('href', `/replay/${second}`)
+  })
+
+  it('New leads to the start options, and what opens there is a new Saved Study', async () => {
+    tiny('kept')
+    openReplay('/')
+    fireEvent.click(await screen.findByRole('button', { name: 'New' }))
+    const zone = await screen.findByRole('region', { name: 'Paste a Study' })
+    const select = within(zone).getByRole('combobox', { name: 'Sample' }) as HTMLSelectElement
+    const option = within(select).getByRole('option', { name: /PTCG Live game/ })
+    fireEvent.change(select, { target: { value: (option as HTMLOptionElement).value } })
+    fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
+    await screen.findByRole('slider', { name: 'Action' })
+    // Back skips the start options: the list, now with both.
+    goBack()
+    expect(await rows()).toHaveLength(2)
+  })
+
+  it('asks before Delete, in the page, and Delete removes the row', async () => {
+    const kept = tiny('kept')
+    const gone = tiny('gone')
+    openReplay('/')
+    const row = (await rows()).find((r) => rowLink(r).getAttribute('href') === `/replay/${gone}`)!
+    fireEvent.click(within(row).getByRole('button', { name: 'Delete' }))
+    const confirm = within(row).getByRole('group', { name: 'Delete this Study?' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }))
+    expect(await rows()).toHaveLength(2)
+
+    fireEvent.click(within(row).getByRole('button', { name: 'Delete' }))
+    fireEvent.click(
+      within(within(row).getByRole('group', { name: 'Delete this Study?' })).getByRole('button', {
+        name: 'Delete',
+      }),
+    )
+    const left = await rows()
+    expect(left).toHaveLength(1)
+    expect(rowLink(left[0])).toHaveAttribute('href', `/replay/${kept}`)
+    // Gone from the browser too.
+    openReplay(`/replay/${gone}`)
+    expect(await screen.findByText("This Study isn't saved in this browser.")).toBeInTheDocument()
+  })
+
+  it("says a Study this browser doesn't have isn't saved here, and shows the list", async () => {
+    const id = tiny('here')
+    openReplay('/replay/not-here')
+    expect(await screen.findByText("This Study isn't saved in this browser.")).toBeInTheDocument()
+    expect(rowLink((await rows())[0])).toHaveAttribute('href', `/replay/${id}`)
+  })
+
+  it('opens the one session kept before as the first Saved Study', async () => {
+    // As localStorage kept it, from before notes and goals.
+    seedOldSession({ kind: 'study', study: { record: JSON.parse(tinyDeck) } })
+    openReplay('/')
+    const list = await rows()
+    expect(list).toHaveLength(1)
+    fireEvent.click(rowLink(list[0]))
+    await screen.findByRole('slider', { name: 'Action' })
+  })
+
+  it('says so when the storage is full', async () => {
+    tiny('note')
+    openReplay()
+    await toEnd()
+    fillStorage()
+    const log = openLog()
+    fireEvent.click(within(log).getByRole('button', { name: 'Delete note' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Couldn't save: this browser's storage for porytools is full. Delete a Study you don't need.",
+    )
+  })
+})
