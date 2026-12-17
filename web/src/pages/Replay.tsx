@@ -663,13 +663,12 @@ function ImportSteps({
       )
   })
 
-  // The bar: Report on every step; on the finished record, Change answers (from the last
-  // step: the prize question, or the last question) and Copy Study too.
-  const change: ImportState | null = asksPrizes
-    ? { ...session, stage: 'prizes' }
-    : answers.length > 0
-      ? { ...session, stage: 'questions', at: answers.length - 1 }
-      : lastBefore('questions')
+  // The bar: Report on every step; on the finished record, Change answers (from the first
+  // question; a stage with nothing to ask moves on) and Copy Study too.
+  const change: ImportState | null =
+    asksPrizes || answers.length > 0 || played.length > 0
+      ? { ...session, stage: 'prints', at: 0 }
+      : null
   const menu =
     stage === 'done'
       ? bar({

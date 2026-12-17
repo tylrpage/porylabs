@@ -182,6 +182,30 @@ describe('Live log import', () => {
       expect(intro()).toBeInTheDocument()
     })
 
+    it('Change answers opens on the first question, not the intro', async () => {
+      renderReplay()
+      const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
+      pickSample(live, /Mega Lucario/)
+      fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+      await startQuestions()
+      for (;;) {
+        const banner = await screen.findByRole('region', { name: 'Import question' })
+        const finish = within(banner).queryByRole('button', { name: 'Finish' })
+        if (finish && !finish.hasAttribute('disabled')) {
+          fireEvent.click(finish)
+          break
+        }
+        fireEvent.click(within(banner).getByRole('button', { name: 'Skip' }))
+      }
+      await finished()
+
+      pickMenuItem('File', 'Change answers')
+      const banner = await screen.findByRole('region', { name: 'Import question' })
+      expect(banner).toHaveTextContent('Which Charcadet prints did the opponent play?')
+      expect(banner).toHaveTextContent(/\b1 of \d+/)
+      expect(intro()).toBeNull()
+    })
+
     it('has no intro when there is no question: the record opens', async () => {
       // You took all six prizes, and the log settles everything.
       renderReplay()

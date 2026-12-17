@@ -132,7 +132,8 @@ the rest face down. Tapping a face-down card lists what it could be, with counts
 decklist minus every card seen elsewhere in the game, minus your other picks. You fill
 prizes in knowing what you took, so a filled-in prize is one of the prizes you **didn't**
 take. Leave any number unknown; the button works at any time and reads "Finish" (it's the
-last step). A filled-in prize's close-up has **Make unknown**. The board shows the whole game
+last step). Change answers reopens the questions at the first one, not the intro (owner,
+2026-12-17). A filled-in prize's close-up has **Make unknown**. The board shows the whole game
 (it opens at the end of the main line).
 
 - **Options are sorted by how likely each is to be prized**: most unseen copies first (your
