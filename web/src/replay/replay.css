@@ -577,7 +577,10 @@
    areas rather than resizing them. Side padding keeps the caption centred and clear of the
    Stadium. */
 .mid {
-  --stadium-left: calc(var(--cw) * 0.5);
+  /* Half a card in from the edge while the board is only as wide as its cards; on a wider
+     board, a quarter of the extra width further in, which keeps it about midway between the
+     prizes and the Active Pokémon. */
+  --stadium-left: calc(var(--cw) * 0.5 + max(0px, 100cqw - var(--cw) * var(--across)) / 4);
   /* The Stadium's width: one card, or two for a Legendary Stadium. */
   --stadium-span: var(--stadium-w);
   position: relative;
