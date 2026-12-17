@@ -342,13 +342,22 @@
    rings never merge or get cut off; only the soft glow past it may.
    .replay-page beats `.board button`'s radius. */
 .replay-page .hit,
-.replay-page .mon.hit .mon-card,
+.replay-page .mon.hit .mon-card::after,
 .option-cards .option.picked .rc {
   box-shadow: var(--glow);
   border-radius: 5% / 3.6%;
 }
 .replay-page .mon.hit {
   box-shadow: none;
+}
+/* A Pokémon's glow is drawn in front of the Tools peeking out from behind it (z-index -2),
+   which would cover a shadow on .mon-card itself. */
+.replay-page .mon.hit .mon-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
 }
 
 .count {
