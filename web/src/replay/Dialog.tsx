@@ -48,7 +48,11 @@ export default function Dialog({
   }, [close])
 
   return (
-    <dialog ref={ref} className={className ? `dialog ${className}` : 'dialog'} aria-label={label}>
+    <dialog
+      ref={ref}
+      className={className ? `dialog cut ${className}` : 'dialog cut'}
+      aria-label={label}
+    >
       <button type="button" className="dialog-close" aria-label="Close" onClick={onClose}>
         ✕
       </button>

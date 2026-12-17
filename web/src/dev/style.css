@@ -1,5 +1,7 @@
-/* The style tile (/dev/style). Everything inside a .tile reads only the tile's own tokens, set
-   inline per theme, so light and dark sit side by side whatever the system theme is. */
+/* The style tile (/dev/style). Each tile sets its own colour scheme, and the :root tokens are
+   light-dark() pairs, so light and dark sit side by side whatever the system theme is. The
+   shapes, controls, card backs and glow are the site's own rules; only the tile's layout and
+   its stand-ins for page parts (tile-*) are here. */
 
 .style-page {
   /* Wider than the shell, so both tiles fit beside each other. */
@@ -9,19 +11,6 @@
   transform: translateX(-50%);
 }
 
-.style-picks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  margin-bottom: 1rem;
-}
-
-.style-picks label {
-  display: flex;
-  flex-direction: column;
-  font-size: 0.85rem;
-}
-
 .style-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
@@ -29,11 +18,7 @@
 }
 
 .tile {
-  --c: 0.55rem;
   --cw: 4.6rem;
-  --edge: var(--border);
-  --fill: var(--surface);
-
   padding: 1rem 1.25rem 1.5rem;
   background: var(--bg);
   color: var(--text);
@@ -47,26 +32,6 @@
   color-scheme: dark;
 }
 
-.tile a {
-  color: var(--accent-text);
-}
-
-.tile .muted {
-  color: var(--muted);
-}
-
-.tile h2,
-.tile-brand,
-.tab,
-.display-1,
-.display-2,
-.display-3,
-.panel-title,
-.goal-odds,
-.seat {
-  font-family: var(--display);
-}
-
 .tile h2 {
   margin: 1.5rem 0 0.5rem;
   font-size: 0.8rem;
@@ -76,48 +41,13 @@
   color: var(--muted);
 }
 
-/* Header and tabs */
-
-.tile-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  padding-bottom: 0.6rem;
-  border-bottom: 1px solid var(--border);
-}
-
-.tile-brand {
-  font-size: 1.4rem;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-}
-
-.tile-tabs {
-  display: flex;
-  gap: 0.3rem;
-}
-
-.tab {
-  --c: 0.4rem;
-  --edge: transparent;
-  --fill: transparent;
-  padding: 0.15rem 0.7rem;
-  font-weight: 500;
-  color: var(--muted);
-}
-
-.tab.active {
-  --edge: var(--accent-line);
-  --fill: color-mix(in oklch, var(--accent) 40%, var(--bg));
-  color: var(--accent-text);
-  font-weight: 700;
+.tile .tile-header {
+  padding: 0 0 0.6rem;
 }
 
 /* Palette */
 
-.swatches {
+.tile-swatches {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
   gap: 0.4rem 0.75rem;
@@ -126,13 +56,13 @@
   list-style: none;
 }
 
-.swatches li {
+.tile-swatches li {
   display: flex;
   align-items: center;
   gap: 0.4rem;
 }
 
-.chip {
+.tile-chip {
   flex: none;
   width: 1.4rem;
   height: 1.4rem;
@@ -143,6 +73,15 @@
 
 .tile-type p {
   margin: 0.2rem 0;
+}
+
+.display-1,
+.display-2,
+.display-3,
+.tile-panel-title,
+.tile-goal-odds,
+.tile-seat {
+  font-family: var(--display);
 }
 
 .display-1 {
@@ -159,10 +98,6 @@
   font-weight: 500;
 }
 
-.tile .small {
-  font-size: 0.85rem;
-}
-
 /* Controls */
 
 .tile-row {
@@ -170,76 +105,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-}
-
-.tile button {
-  font: inherit;
-  line-height: normal;
-  padding: 0.2rem 0.8rem;
-  color: var(--text);
-  cursor: pointer;
-}
-
-.tile button:hover {
-  --edge: var(--accent-line);
-}
-
-.tile button.primary {
-  --edge: var(--accent-line);
-  --fill: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
-}
-
-.tile button.primary:hover {
-  --edge: var(--accent-line);
-  --fill: var(--accent-line);
-}
-
-.tile button:disabled {
-  cursor: default;
-  opacity: 0.55;
-  --edge: var(--border);
-}
-
-/* A field's frame is the wrapper, so the cut and slant shapes can draw its border. */
-.sh-field {
-  display: inline-flex;
-}
-
-.sh-field select,
-.sh-field input {
-  font: inherit;
-  line-height: normal;
-  padding: 0.2rem 0.5rem;
-  border: 0;
-  background-color: transparent;
-  color: var(--text);
-  outline: none;
-}
-
-.sh-field select {
-  appearance: none;
-  padding-right: 1.7rem;
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
-    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
-  background-position:
-    right 0.85rem center,
-    right 0.55rem center;
-  background-size: 0.3rem 0.3rem;
-  background-repeat: no-repeat;
-}
-
-.sh-field select option {
-  background: var(--surface);
-  color: var(--text);
-}
-
-.sh-field:has(:focus-visible),
-.tile button:focus-visible {
-  --edge: var(--accent-text);
-  outline: none;
 }
 
 /* Panel and goal card */
@@ -251,73 +116,98 @@
   align-items: start;
 }
 
-.panel,
-.goal {
+.tile-panel {
   padding: 0.6rem 0.8rem;
 }
 
-.panel p,
-.goal p {
+.tile-panel p {
   margin: 0.15rem 0;
 }
 
-.panel-title {
+.tile-panel-title {
   font-weight: 700;
 }
 
-.good {
-  color: var(--good);
-}
-.bad {
-  color: var(--bad);
-}
-.warn {
-  color: var(--warn);
-}
-
-.goal-words {
+.tile-goal-words {
   font-weight: 600;
 }
 
-.goal .goal-label {
+.tile-panel .tile-goal-label {
   margin-top: 0.4rem;
 }
 
-.goal-odds {
-  font-size: 2rem;
+.tile-goal-odds {
+  font-size: 1.8rem;
   font-weight: 700;
   line-height: 1.1;
   color: var(--accent-text);
   font-variant-numeric: tabular-nums;
 }
 
-.goal-picked {
+.tile-goal-picked {
   font-weight: 600;
 }
 
-.picker {
+.tile-picker {
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
   margin-top: 0.5rem;
-  padding: 0.35rem 0.5rem;
 }
 
-.picker .sh-field,
-.picker select {
+.tile-picker select {
   width: 100%;
 }
 
-.picker.play {
-  border: 1px solid var(--accent-line);
+.tile-picker.choice span {
+  color: var(--accent-text);
+  font-weight: 600;
 }
 
-.picker.draw {
-  border: 1px dashed var(--muted);
+.tile-picker.choice select {
+  --edge: var(--accent-line);
+  font-weight: 600;
 }
 
-.picker-label {
+.tile-picker.outcome span {
   color: var(--muted);
+}
+
+.tile-picker.outcome select {
+  border: 1px dashed var(--muted);
+  background:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%) right 0.85rem center / 0.3rem 0.3rem
+      no-repeat,
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%) right 0.55rem center / 0.3rem 0.3rem
+      no-repeat,
+    color-mix(in srgb, var(--text) 6%, var(--surface));
+}
+
+/* Card backs */
+
+.tile-backs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1.25rem;
+}
+
+.tile-back-pair {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.tile-back {
+  display: block;
+  width: var(--cw);
+}
+
+.tile-back-pair.small .tile-back {
+  --cw: 3.6rem;
+}
+
+.tile-back-pair.large .tile-back {
+  --cw: 9rem;
 }
 
 /* Board */
@@ -330,236 +220,58 @@
   background: var(--mat);
 }
 
-.area {
+.tile-area {
   position: relative;
   padding: 1.4rem 0.5rem 0.5rem;
-  background: var(--bg);
 }
 
-.area.you {
-  border-left: 3px solid var(--you-line);
+.tile-area.side-a {
+  background: color-mix(in srgb, var(--you) 7%, var(--mat));
 }
-.area.opp {
-  border-left: 3px solid var(--opp-line);
+.tile-area.side-b {
+  background: color-mix(in srgb, var(--opp) 7%, var(--mat));
 }
 
-.seat {
+.tile-seat {
   position: absolute;
   top: 0.15rem;
   left: 0.5rem;
   font-size: 0.85rem;
   font-weight: 700;
 }
-.seat-you,
-.seat-you-text {
+
+.tile .player-a {
   color: var(--you-text);
-  font-weight: 700;
+  font-weight: 600;
 }
-.seat-opp {
+.tile .player-b {
   color: var(--opp-text);
+  font-weight: 600;
 }
 
-.row {
+.tile-cards-row {
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
   padding: 0.3rem;
 }
 
-.rc {
+.tile-card {
   display: block;
   width: var(--cw);
-  aspect-ratio: 63 / 88;
-  border-radius: calc(var(--cw) * 0.045);
+  aspect-ratio: 245 / 337;
+  object-fit: cover;
+  border-radius: 5% / 3.6%;
 }
 
-/* Our own card back: the p on a field coloured by the seat of the area it's in, with the
-   real cards' shape (no cut corners) and one darker border of the field's hue. */
-.you {
-  --back: var(--back-you);
-  --back-edge: var(--back-you-edge);
-}
-.opp {
-  --back: var(--back-opp);
-  --back-edge: var(--back-opp-edge);
+.tile-card.hit {
+  box-shadow: var(--glow);
 }
 
-.cardback {
-  display: block;
-  width: var(--cw);
-  aspect-ratio: 63 / 88;
-  overflow: hidden;
-  border-radius: calc(var(--cw) * 0.045);
-  border: calc(var(--cw) * 0.05) solid var(--back-edge);
-  background: var(--back);
-}
-
-.cardback .monogram,
-.cardback svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-/* The p's colours, pulled a tenth of the way toward the field so it sits in the back rather
-   than popping off it. OKLab, not OKLCH: a straight mix keeps each hue, where OKLCH would
-   turn the pink lavender on a blue field. */
-.cardback {
-  --p-mix: 10%;
-}
-.mono-pink {
-  fill: color-mix(in oklab, var(--opp), var(--back) var(--p-mix));
-}
-.mono-cyan {
-  fill: color-mix(in oklab, var(--you), var(--back) var(--p-mix));
-}
-.mono-light {
-  fill: color-mix(in oklab, var(--back-light), var(--back) var(--p-mix));
-}
-
-/* An outline on every shape of the p, so it runs round the outside and also where the
-   colours meet, in the border colour. CSS beats the file's own stroke attributes. */
-.cardback svg path {
-  stroke: var(--back-edge);
-  stroke-opacity: 1;
-  /* In the file's units, so the line scales with the card: 1.5px on a card 9rem wide. */
-  stroke-width: 2.2;
-  stroke-linejoin: round;
-}
-
-.back-samples {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 1.25rem;
-}
-
-.back-pair {
-  display: flex;
-  gap: 0.4rem;
-}
-
-.back-pair.small .cardback {
-  --cw: 3.6rem;
-}
-
-.back-pair.large .cardback {
-  --cw: 9rem;
-}
-
-.caption {
-  --c: 0.4rem;
+.tile-caption {
+  --cut: 0.4rem;
   align-self: center;
-  padding: 0.15rem 0.9rem;
+  margin: 0;
+  padding: 0.2rem 0.9rem;
   font-size: 0.9rem;
-}
-
-/* Card highlights. Real card images keep their own rounded corners. */
-
-.hit {
-  position: relative;
-  display: block;
-}
-
-[data-highlight='outline'] .hit .rc {
-  outline: 2px solid var(--accent-line);
-  outline-offset: 2px;
-}
-
-[data-highlight='glow'] .hit .rc {
-  box-shadow:
-    0 0 0 2px var(--accent-line),
-    0 0 0.7rem 0.15rem var(--accent);
-}
-
-/* Two corner brackets, at the corners our own chrome cuts. */
-[data-highlight='brackets'] .hit::before,
-[data-highlight='brackets'] .hit::after {
-  content: '';
-  position: absolute;
-  width: 35%;
-  height: 25%;
-  border: 0 solid var(--accent-line);
-  pointer-events: none;
-}
-[data-highlight='brackets'] .hit::before {
-  top: -4px;
-  left: -4px;
-  border-width: 3px 0 0 3px;
-}
-[data-highlight='brackets'] .hit::after {
-  right: -4px;
-  bottom: -4px;
-  border-width: 0 3px 3px 0;
-}
-
-/* Shapes. Every shaped element (.sh) sets --edge and --fill; the shape draws them. */
-
-[data-corners='round'] .sh {
-  border: 1px solid var(--edge);
-  border-radius: 0.4rem;
-  background: var(--fill);
-}
-
-/* Cut and slant draw the border as the element's own background under a clip, and the fill
-   as a pseudo-element 1px inside with the same clip, so the diagonal edges get a border too
-   (a plain border would be clipped away there). */
-:is([data-corners='cut'], [data-corners='slant']) .sh {
-  position: relative;
-  isolation: isolate;
-  border: 1px solid transparent;
-  /* Square, whatever a global rule says (buttons are rounded site-wide): a rounded corner
-     here would break the border where the square fill covers it. */
-  border-radius: 0;
-  background: var(--edge);
-  background-clip: border-box;
-}
-
-:is([data-corners='cut'], [data-corners='slant']) .sh::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--fill);
-}
-
-/* Cut: the top-left and bottom-right corners. */
-[data-corners='cut'] .sh {
-  clip-path: polygon(
-    var(--c) 0,
-    100% 0,
-    100% calc(100% - var(--c)),
-    calc(100% - var(--c)) 100%,
-    0 100%,
-    0 var(--c)
-  );
-}
-
-[data-corners='cut'] .sh::before {
-  /* 1px across the diagonal: the inner box starts 1px in on both axes. */
-  --ci: calc(var(--c) - 0.59px);
-  clip-path: polygon(
-    var(--ci) 0,
-    100% 0,
-    100% calc(100% - var(--ci)),
-    calc(100% - var(--ci)) 100%,
-    0 100%,
-    0 var(--ci)
-  );
-}
-
-/* Slant: buttons, fields, tabs and the caption lean; panels and cards stay square. */
-[data-corners='slant'] :is(button, .sh-field, .tab, .caption).sh {
-  --s: 0.45rem;
-  padding-inline: calc(0.8rem + var(--s) / 2);
-  clip-path: polygon(var(--s) 0, 100% 0, calc(100% - var(--s)) 100%, 0 100%);
-}
-
-[data-corners='slant'] :is(button, .sh-field, .tab, .caption).sh::before {
-  --si: var(--s);
-  clip-path: polygon(var(--si) 0, 100% 0, calc(100% - var(--si)) 100%, 0 100%);
-}
-
-[data-corners='slant'] .sh-field.sh {
-  padding-inline: calc(var(--s) / 2);
 }

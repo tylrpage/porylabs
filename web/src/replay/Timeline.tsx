@@ -143,7 +143,7 @@ export default function Timeline({
         <span className="tl-handle" style={{ left: left(at) }} />
       </div>
       {tip && (
-        <output className="tl-tip" style={{ left: `${tip.left * 100}%` }}>
+        <output className="tl-tip cut floating" style={{ left: `${tip.left * 100}%` }}>
           {tip.text}
         </output>
       )}

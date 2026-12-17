@@ -1,24 +1,34 @@
-// The style tile (/dev/style): light and dark side by side, and a pick changes both tiles.
-import { fireEvent, render, screen } from '@testing-library/react'
+// The style tile (/dev/style) and the colour tokens it shows.
+import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import App from '../App.tsx'
-import { oklch } from './styleTokens.ts'
+import css from '../index.css?raw'
+import { oklch, tokens } from './styleTokens.ts'
 
 describe('the style tile', () => {
-  it('shows a light and a dark tile, and a pick applies to both', async () => {
+  it('shows a light and a dark tile', async () => {
     render(
-      <MemoryRouter initialEntries={['/dev/style?corners=slant']}>
+      <MemoryRouter initialEntries={['/dev/style']}>
         <App />
       </MemoryRouter>,
     )
     const light = await screen.findByRole('region', { name: 'Light' })
     const dark = screen.getByRole('region', { name: 'Dark' })
-    expect(light.dataset.corners).toBe('slant')
-    expect(dark.dataset.corners).toBe('slant')
-    fireEvent.change(screen.getByLabelText('Corners'), { target: { value: 'cut' } })
-    expect(light.dataset.corners).toBe('cut')
-    expect(dark.dataset.corners).toBe('cut')
+    expect(light.dataset.theme).toBe('light')
+    expect(dark.dataset.theme).toBe('dark')
+  })
+})
+
+describe('the colour tokens', () => {
+  it('in index.css are the ones styleTokens.ts derives', () => {
+    const light = tokens('light')
+    const dark = tokens('dark')
+    for (const name of Object.keys(light)) {
+      const value =
+        light[name] === dark[name] ? light[name] : `light-dark(${light[name]}, ${dark[name]})`
+      expect(css).toContain(`${name}: ${value};`)
+    }
   })
 })
 

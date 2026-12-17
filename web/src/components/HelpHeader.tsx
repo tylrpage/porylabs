@@ -19,7 +19,7 @@ export default function HelpHeader({ label, help }: { label: string; help: strin
         >
           {label}
         </button>
-        <span role="tooltip" id={id}>
+        <span role="tooltip" id={id} className="cut floating">
           {help}
         </span>
       </span>

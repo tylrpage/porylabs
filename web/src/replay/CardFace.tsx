@@ -1,6 +1,8 @@
 import useCardImage from '../components/useCardImage.ts'
 import type { CardDb } from '../cards/db.ts'
 import { printLabel } from '../cards/ids.ts'
+import monogram from '../assets/monogram.svg?raw'
+import './cardBack.css'
 
 /**
  * A card on the board: its small image from the card data's CDN (never hosted here), a drawn
@@ -30,7 +32,7 @@ function Face({
 }) {
   const card = print === null ? undefined : db.cardOfPrint(print)
   const image = useCardImage(card)
-  if (back || print === null) return <span className="rc rc-back" />
+  if (back || print === null) return <CardBack />
   if (image.src) {
     return (
       <img
@@ -55,6 +57,23 @@ function Face({
       )}
       {card?.kind === 'trainer' && <span className="rc-info">{card.trainer}</span>}
       {card?.kind === 'energy' && <span className="rc-info">Energy</span>}
+    </span>
+  )
+}
+
+/**
+ * Our own card back: the polygonal p from `assets/monogram.svg` (the owner's design on the
+ * card's 63:88 canvas), inlined so its classes take the site's colours, on a field coloured
+ * by the seat of the area it's in (cardBack.css).
+ */
+export function CardBack() {
+  return (
+    <span className="rc rc-back">
+      <span
+        className="monogram"
+        aria-hidden="true"
+        dangerouslySetInnerHTML={{ __html: monogram }}
+      />
     </span>
   )
 }

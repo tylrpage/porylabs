@@ -1,26 +1,10 @@
-// The style tile, /dev/style (M6.1): the site's look tried side by side in light and dark
-// before any page changes, and afterwards the tokens' reference. The choices live in the
-// address, so a pick can be shared as a link. Card images come from the card data's CDN,
-// as everywhere on the site.
-import type { CSSProperties } from 'react'
-import { useSearchParams } from 'react-router'
-import '@fontsource/chakra-petch/latin-500.css'
-import '@fontsource/chakra-petch/latin-700.css'
-import '@fontsource-variable/oxanium/wght.css'
-import '@fontsource/saira-semi-condensed/latin-500.css'
-import '@fontsource/saira-semi-condensed/latin-700.css'
-import '@fontsource-variable/space-grotesk/wght.css'
-import monogram from '../assets/monogram.svg?raw'
+// The style tile, /dev/style (M6.1): the site's look in light and dark side by side, the
+// reference for the tokens in `:root` (index.css). Picked here with the owner; now it shows
+// only the picks, drawn with the site's own classes, so it changes when the site does. Card
+// images come from the card data's CDN, as everywhere on the site.
+import { CardBack } from '../replay/CardFace.tsx'
 import './style.css'
-import {
-  choices,
-  defaults,
-  labels,
-  optionLabels,
-  tokens,
-  type Choices,
-  type Theme,
-} from './styleTokens.ts'
+import type { Theme } from './styleTokens.ts'
 
 const images = {
   dragapult: 'https://assets.tcgdex.net/en/me/me02.5/160/low.webp',
@@ -29,71 +13,37 @@ const images = {
   budew: 'https://assets.tcgdex.net/en/me/me02.5/016/low.webp',
 }
 
-function useChoices(): [Choices, (key: keyof Choices, value: string) => void] {
-  const [params, setParams] = useSearchParams()
-  const pick = { ...defaults }
-  for (const key of Object.keys(choices) as (keyof Choices)[]) {
-    const value = params.get(key)
-    if (value && (choices[key] as readonly string[]).includes(value))
-      (pick as Record<string, string>)[key] = value
-  }
-  const set = (key: keyof Choices, value: string) => {
-    const next = new URLSearchParams(params)
-    next.set(key, value)
-    setParams(next, { replace: true })
-  }
-  return [pick, set]
-}
-
 export default function StylePage() {
-  const [pick, set] = useChoices()
   return (
     <div className="style-page">
       <h1>Style tile</h1>
       <p className="muted">
-        The site&apos;s look, tried here before any page changes (M6.1). The picks are in the
-        address: send the link once it looks right.
+        The site&apos;s look (M6.1) in both themes, from the tokens in <code>:root</code>. The rules
+        are in docs/ux-guidelines.md, &ldquo;Look&rdquo;.
       </p>
-      <form className="style-picks" onSubmit={(e) => e.preventDefault()}>
-        {(Object.keys(choices) as (keyof Choices)[]).map((key) => (
-          <label key={key}>
-            <span>{labels[key]}</span>
-            <select value={pick[key]} onChange={(e) => set(key, e.target.value)}>
-              {choices[key].map((value) => (
-                <option key={value} value={value}>
-                  {optionLabels[value]}
-                </option>
-              ))}
-            </select>
-          </label>
-        ))}
-      </form>
       <div className="style-tiles">
-        <Tile theme="light" pick={pick} />
-        <Tile theme="dark" pick={pick} />
+        <Tile theme="light" />
+        <Tile theme="dark" />
       </div>
     </div>
   )
 }
 
-function Tile({ theme, pick }: { theme: Theme; pick: Choices }) {
-  const vars = tokens(theme, pick) as CSSProperties
+function Tile({ theme }: { theme: Theme }) {
   return (
-    <section
-      className="tile"
-      aria-label={theme === 'light' ? 'Light' : 'Dark'}
-      data-theme={theme}
-      data-corners={pick.corners}
-      data-highlight={pick.highlight}
-      style={vars}
-    >
-      <header className="tile-header">
-        <span className="tile-brand">porytools</span>
-        <nav className="tile-tabs" aria-label={`Tabs, ${theme}`}>
-          <span className="tab sh">Deck</span>
-          <span className="tab sh">Odds</span>
-          <span className="tab sh active">Replay</span>
-          <span className="tab sh">About</span>
+    // The tokens are light-dark() pairs, so the colour scheme alone picks the theme.
+    <section className="tile" aria-label={theme === 'light' ? 'Light' : 'Dark'} data-theme={theme}>
+      <header className="site-header tile-header">
+        <a href="/" className="brand">
+          porytools
+        </a>
+        <nav aria-label={`Tabs, ${theme}`}>
+          <a href="/deck">Deck</a>
+          <a href="/odds">Odds</a>
+          <a href="/replay" className="active">
+            Replay
+          </a>
+          <a href="/about">About</a>
         </nav>
       </header>
 
@@ -114,91 +64,92 @@ function Tile({ theme, pick }: { theme: Theme; pick: Choices }) {
 
       <h2>Controls</h2>
       <div className="tile-row">
-        <button type="button" className="sh">
-          Copy code
-        </button>
-        <button type="button" className="sh primary">
+        <button type="button">Copy code</button>
+        <button type="button" className="primary">
           Find odds
         </button>
-        <button type="button" className="sh" disabled>
+        <button type="button" disabled>
           Next
         </button>
-        <span className="sh sh-field">
-          <select aria-label={`Thinning, ${theme}`} defaultValue="none">
-            <option value="all">All thinning</option>
-            <option value="searches">No thinning searches</option>
-            <option value="none">No thinning</option>
-          </select>
-        </span>
-        <span className="sh sh-field">
-          <input aria-label={`Text box, ${theme}`} placeholder="Pokémon: 12" />
-        </span>
+        <select aria-label={`Thinning, ${theme}`} defaultValue="none">
+          <option value="all">All thinning</option>
+          <option value="searches">No thinning searches</option>
+          <option value="none">No thinning</option>
+        </select>
+        <input aria-label={`Text box, ${theme}`} placeholder="Pokémon: 12" />
       </div>
 
       <h2>Panel and goal card</h2>
       <div className="tile-cards">
-        <div className="panel sh">
-          <p className="panel-title">What was this prize?</p>
+        <div className="tile-panel cut">
+          <p className="tile-panel-title">What was this prize?</p>
           <p className="small">Pick the card you took, or Skip to fill in a valid one.</p>
-          <p className="status-row small">
-            <span className="good">Filled in</span> · <span className="bad">Taken</span> ·{' '}
-            <span className="warn">Unknown</span>
+          <p className="small">
+            <span className="ok">Filled in</span> · <span className="problem error">Taken</span> ·{' '}
+            <span className="problem warning">Unknown</span>
           </p>
         </div>
-        <article className="goal sh" aria-label={`Goal card, ${theme}`}>
-          <p className="goal-words">Dragapult ex in play</p>
+        <article className="tile-panel cut" aria-label={`Goal card, ${theme}`}>
+          <p className="tile-goal-words">Dragapult ex in play</p>
           <p className="muted small">This turn</p>
-          <p className="muted small goal-label">Best line porytools found</p>
-          <p className="goal-odds">63%</p>
-          <p className="goal-picked small">With your choices: 58%</p>
+          <p className="muted small tile-goal-label">Best line porytools found</p>
+          <p className="tile-goal-odds">63%</p>
+          <p className="tile-goal-picked small">With your choices: 58%</p>
           <p className="muted small">Outs (9, 1 unsupported)</p>
-          <div className="picker play">
-            <span className="picker-label small">Your play</span>
-            <span className="sh sh-field">
-              <select aria-label={`Your play, ${theme}`}>
-                <option>Play Rare Candy · 63%</option>
-                <option>Play Ultra Ball · 51%</option>
-              </select>
-            </span>
+          <div className="tile-picker choice">
+            <span className="small">Your play</span>
+            <select aria-label={`Your play, ${theme}`}>
+              <option>Play Rare Candy · 63%</option>
+              <option>Play Ultra Ball · 51%</option>
+            </select>
           </div>
-          <div className="picker draw">
-            <span className="picker-label small">If you draw</span>
-            <span className="sh sh-field">
-              <select aria-label={`If you draw, ${theme}`}>
-                <option>Dragapult ex · 22% · then 100%</option>
-                <option>No way to the goal · 31%</option>
-              </select>
-            </span>
+          <div className="tile-picker outcome">
+            <span className="small">If you draw</span>
+            <select aria-label={`If you draw, ${theme}`}>
+              <option>Dragapult ex · 22% · then 100%</option>
+              <option>No way to the goal · 31%</option>
+            </select>
           </div>
         </article>
       </div>
 
       <h2>Card backs</h2>
-      <BackSamples />
+      <div className="tile-backs">
+        {['small', 'large'].map((size) => (
+          <span key={size} className={`tile-back-pair ${size}`}>
+            <span className="tile-back side-a">
+              <CardBack />
+            </span>
+            <span className="tile-back side-b">
+              <CardBack />
+            </span>
+          </span>
+        ))}
+      </div>
 
       <h2>Board</h2>
       <div className="tile-board">
-        <div className="area opp">
-          <span className="seat seat-opp">Opponent</span>
-          <div className="row">
-            <CardBack label="Face-down card" />
-            <img className="rc" src={images.budew} alt="Budew" />
+        <div className="tile-area side-b">
+          <span className="tile-seat player-b">Opponent</span>
+          <div className="tile-cards-row">
+            <span className="tile-back">
+              <CardBack />
+            </span>
+            <img className="tile-card" src={images.budew} alt="Budew" />
           </div>
         </div>
-        <div className="caption sh">
-          <span className="seat-you-text">You</span> played Rare Candy
-        </div>
-        <div className="area you">
-          <span className="seat seat-you">You</span>
-          <div className="row">
-            <span className="hit" aria-label="Highlighted">
-              <img className="rc" src={images.dragapult} alt="Dragapult ex" />
+        <p className="caption-line cut tile-caption">
+          <span className="player player-a">You</span> played Rare Candy
+        </p>
+        <div className="tile-area side-a">
+          <span className="tile-seat player-a">You</span>
+          <div className="tile-cards-row">
+            <img className="tile-card hit" src={images.dragapult} alt="Dragapult ex, highlighted" />
+            <img className="tile-card" src={images.drakloak} alt="Drakloak" />
+            <img className="tile-card hit" src={images.dreepy} alt="Dreepy, highlighted" />
+            <span className="tile-back">
+              <CardBack />
             </span>
-            <img className="rc" src={images.drakloak} alt="Drakloak" />
-            <span className="hit" aria-label="Highlighted">
-              <img className="rc" src={images.dreepy} alt="Dreepy" />
-            </span>
-            <CardBack label="Face-down card" />
           </div>
         </div>
       </div>
@@ -229,44 +180,13 @@ const swatches: [string, string][] = [
 
 function Swatches() {
   return (
-    <ul className="swatches">
+    <ul className="tile-swatches">
       {swatches.map(([name, label]) => (
         <li key={name}>
-          <span className="chip" style={{ background: `var(${name})` }} />
+          <span className="tile-chip" style={{ background: `var(${name})` }} />
           <span className="small">{label}</span>
         </li>
       ))}
     </ul>
-  )
-}
-
-/** Your back and the opponent's, at sample size and large, so the p's detail shows. */
-function BackSamples() {
-  return (
-    <div className="back-samples">
-      {['small', 'large'].map((size) => (
-        <span key={size} className={`back-pair ${size}`}>
-          <span className="you">
-            <CardBack label={`Your card back, ${size}`} />
-          </span>
-          <span className="opp">
-            <CardBack label={`The opponent's card back, ${size}`} />
-          </span>
-        </span>
-      ))}
-    </div>
-  )
-}
-
-/**
- * Our own card back: the polygonal p from `assets/monogram.svg` (the owner's design on the
- * card's 63:88 canvas), inlined so its classes take the site's colours, on a field coloured
- * by the seat of the area it's in.
- */
-function CardBack({ label }: { label: string }) {
-  return (
-    <span className="cardback" aria-label={label}>
-      <span className="monogram" dangerouslySetInnerHTML={{ __html: monogram }} />
-    </span>
   )
 }

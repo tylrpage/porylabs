@@ -382,7 +382,7 @@ function ImportSession({
   const slow = useDelayed(job.busy, shown ? 300 : 0)
   return (
     <>
-      <output className="import-status">{slow ? 'Importing the game…' : ''}</output>
+      <output className="import-status cut floating">{slow ? 'Importing the game…' : ''}</output>
       {job.error && <p className="problem error">The import failed: {job.error}</p>}
       {shown && (
         <div className="import-steps" inert={job.busy}>
@@ -933,7 +933,7 @@ function Problems({ errors }: { errors: RecordError[] }) {
       <summary className="problem warning">
         ⚠ {errors.length} problem{errors.length === 1 ? '' : 's'}
       </summary>
-      <ul className="problems">
+      <ul className="problems cut floating">
         {errors.map((e, i) => (
           <li key={i} className="problem warning">
             {e.node !== null && `Action ${e.node + 1}: `}
@@ -1514,7 +1514,7 @@ function Viewer({
         </p>
       )}
       {lineShown && (
-        <div className="line-bar">
+        <div className="line-bar cut">
           <span>
             Line: <strong>{lineShown.label}</strong>
           </span>
@@ -1605,13 +1605,14 @@ function Viewer({
           </div>
         </div>
         {wide && (
-          <section className="replay-log" aria-label="Log and analysis">
+          <section className="replay-log cut" aria-label="Log and analysis">
             <div className="replay-tabs" role="tablist" aria-label="Log or analysis">
               {(['log', 'analysis'] as const).map((t) => (
                 <button
                   key={t}
                   type="button"
                   role="tab"
+                  className="tab"
                   id={`replay-tab-${t}`}
                   aria-selected={tab === t}
                   aria-controls="replay-tab-panel"
@@ -1739,13 +1740,13 @@ function Caption({ step, newGame }: { step: LogStep | null; newGame: boolean }) 
   const { db, show, focus } = useViewer()
   if (!step)
     return (
-      <p className="caption-line muted">
+      <p className="caption-line cut muted">
         {newGame ? 'New game from your decklist.' : 'Start of the game: both decks shuffled.'}
       </p>
     )
   return (
     <>
-      <p className="caption-line">
+      <p className="caption-line cut">
         {step.actor !== null && (
           <>
             <Player player={step.actor} />:{' '}

@@ -77,7 +77,7 @@ function DecklistZone({
   }
 
   return (
-    <section className="import-zone" aria-labelledby={`${id}-h`}>
+    <section className="import-zone cut" aria-labelledby={`${id}-h`}>
       <div className="zone-head">
         <h2 id={`${id}-h`}>New from a decklist</h2>
       </div>
@@ -145,7 +145,7 @@ function LiveZone({
   }
 
   return (
-    <section className="import-zone" aria-labelledby={`${id}-h`}>
+    <section className="import-zone cut" aria-labelledby={`${id}-h`}>
       <div className="zone-head">
         <h2 id={`${id}-h`}>PTCG Live log</h2>
         <SampleSelect
@@ -209,7 +209,7 @@ function StudyZone({ solver, onOpen }: { solver: Solver; onOpen(session: Session
   }
 
   return (
-    <section className="import-zone" aria-labelledby={`${id}-h`}>
+    <section className="import-zone cut" aria-labelledby={`${id}-h`}>
       <div className="zone-head">
         <h2 id={`${id}-h`}>Paste a Study</h2>
         <SampleSelect

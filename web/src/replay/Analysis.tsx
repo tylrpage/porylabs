@@ -547,7 +547,7 @@ function GoalCard({
   const status = run?.status ?? { kind: 'waiting' as const }
   if (editing)
     return (
-      <article className="goal-card" aria-label={words}>
+      <article className="goal-card cut" aria-label={words}>
         <GoalBuilder
           entries={entries}
           setup={setup}
@@ -558,7 +558,7 @@ function GoalCard({
       </article>
     )
   return (
-    <article className="goal-card" aria-label={words}>
+    <article className="goal-card cut" aria-label={words}>
       <p className="goal-words">{words}</p>
       <p className="muted small">{horizonWords(when)}</p>
       <HorizonLine when={when} />

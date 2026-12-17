@@ -1,5 +1,5 @@
-/* The replay viewer (pages/Replay.tsx, replay/). Our own plain look from the theme tokens:
-   no PTCG Live art, mat, badges, card back or Energy symbols. See docs/ux-guidelines.md. */
+/* The replay viewer (pages/Replay.tsx, replay/). Our own look from the theme tokens: no PTCG
+   Live art, mat, badges, card back or Energy symbols. See docs/ux-guidelines.md, "Look". */
 
 /* Card width on the board, fitted to the board's box. Registered so it resolves to a length
    on .board, not again inside each card (cards are size containers themselves). */
@@ -10,17 +10,6 @@
 }
 
 .replay-page {
-  /* Bottom ("a") and top ("b") player colours, for names, turn tints and markers. */
-  --pa: #2563eb;
-  --pb: #dc2626;
-  --pa-text: #1d4ed8;
-  --pb-text: #b91c1c;
-  --mat: color-mix(in srgb, var(--text) 3%, var(--bg));
-  /* Card back stripes: darker than the surface in both modes (more text colour in light mode,
-     less in dark mode, where the text colour is the light one). */
-  --back-a: color-mix(in srgb, var(--text) 38%, var(--surface));
-  --back-b: color-mix(in srgb, var(--text) 43%, var(--surface));
-  --hit: var(--accent);
   --e-grass: #3f9f4a;
   --e-fire: #e2552d;
   --e-water: #2f8fd8;
@@ -39,25 +28,15 @@
   gap: 0.4rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  .replay-page {
-    --pa: #60a5fa;
-    --pb: #f87171;
-    --pa-text: #93c5fd;
-    --pb-text: #fca5a5;
-    --back-a: color-mix(in srgb, var(--text) 23%, var(--surface));
-    --back-b: color-mix(in srgb, var(--text) 28%, var(--surface));
-  }
-}
-
 .player {
   font-weight: 600;
 }
+/* The bottom player ("a") is the viewpoint's, so you; the top player ("b") the opponent. */
 .player-a {
-  color: var(--pa-text);
+  color: var(--you-text);
 }
 .player-b {
-  color: var(--pb-text);
+  color: var(--opp-text);
 }
 
 /* Toolbar */
@@ -85,10 +64,6 @@
   max-width: min(30rem, 85vw);
   margin: 0.25rem 0 0;
   padding: 0.5rem 0.75rem 0.5rem 1.75rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 0.375rem;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
 }
 
 /* Body: the stage (board + timeline), and the log beside it in the horizontal view. */
@@ -115,9 +90,6 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  background: var(--surface);
 }
 
 /* Board */
@@ -150,7 +122,6 @@
   gap: var(--pad);
   padding: var(--pad);
   background: var(--mat);
-  border-radius: 0.5rem;
   overflow: hidden;
 }
 
@@ -170,7 +141,6 @@
   flex-direction: column;
   gap: calc(var(--cw) * 0.1);
   padding: calc(var(--cw) * 0.1);
-  border-radius: 0.5rem;
 }
 /* The player's name in the area's outer corner (top left of the top area, bottom left of the
    bottom one), over the board so it takes no height. The hand is centred and the prizes
@@ -183,6 +153,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-family: var(--display);
   font-size: 0.75rem;
   line-height: 1;
   pointer-events: none;
@@ -209,10 +180,10 @@
 /* Opaque tints (mixed with the board colour): Chrome draws low-alpha backgrounds unevenly
    across paint tiles, showing faint lighter blocks. */
 .area.side-a {
-  background: color-mix(in srgb, var(--pa) 5%, var(--mat));
+  background: color-mix(in srgb, var(--you) 7%, var(--mat));
 }
 .area.side-b {
-  background: color-mix(in srgb, var(--pb) 5%, var(--mat));
+  background: color-mix(in srgb, var(--opp) 7%, var(--mat));
 }
 
 /* Both mats use the same columns, so the two Active Spots line up. The pile column widens on
@@ -277,41 +248,6 @@
   background: var(--row-stripe);
 }
 
-.rc-back {
-  position: relative;
-  container-type: inline-size;
-  /* Placeholder back: wide, low-contrast stripes in % of the card, so every size of back
-     looks the same, and a lowercase "p" in the header logo's font (body font, bold). */
-  background: repeating-linear-gradient(135deg, var(--back-a) 0 8%, var(--back-b) 8% 16%);
-  border: 2px solid var(--surface);
-  box-shadow: 0 0 0 1px var(--border);
-}
-
-.rc-back::after {
-  content: 'p';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  font-size: 62cqi;
-  font-weight: 700;
-  line-height: 1;
-  text-align: center;
-  color: color-mix(in srgb, var(--surface) 85%, transparent);
-  /* The bowl of the "p", not the glyph box, sits at the card's centre. Trimming the line box
-     to x-height and baseline makes the box the bowl's height, so centring the box centres
-     the bowl in any font. Without text-box, an offset measured on Segoe UI bold (bowl centre
-     0.16em below the line box's centre). Both nudge 0.01em left: the bowl's centre is right
-     of the glyph's. */
-  translate: -0.01em calc(-50% - 0.16em);
-}
-@supports (text-box: trim-both ex alphabetic) {
-  .rc-back::after {
-    text-box: trim-both ex alphabetic;
-    translate: -0.01em -50%;
-  }
-}
-
 .rc-blank {
   display: flex;
   flex-direction: column;
@@ -350,20 +286,20 @@
   border-radius: 5% / 3.6%;
 }
 
-/* Highlight for what the current action moved or changed (also in the aria labels). One
-   style on every card: it goes on a card-sized box and takes the card's corner radius, which
-   the outline follows (growing by the offset, so it stays concentric). Reaches 4px past the
-   card: rows of cards that can light up together keep at least 8px between cards, and
-   clipping or scrolling rows have 4px of padding, so outlines never merge or get cut off.
+/* Highlight for what the current action moved or changed (also in the aria labels): the card
+   glows (docs/ux-guidelines.md, "Look"). One style on every card: it goes on a card-sized box
+   and takes the card's corner radius, which the ring follows. The 2px ring stays inside the
+   4px rows of cards keep between them and clipping or scrolling rows keep as padding, so
+   rings never merge or get cut off; only the soft glow past it may.
    .replay-page beats `.board button`'s radius. */
 .replay-page .hit,
-.replay-page .mon.hit .mon-card {
-  outline: 3px solid var(--hit);
-  outline-offset: 1px;
+.replay-page .mon.hit .mon-card,
+.option-cards .option.picked .rc {
+  box-shadow: var(--glow);
   border-radius: 5% / 3.6%;
 }
 .replay-page .mon.hit {
-  outline: none;
+  box-shadow: none;
 }
 
 .count {
@@ -504,7 +440,7 @@
     0 0 0 2px var(--surface);
 }
 .energy[data-type='unknown'] {
-  background: var(--back-b);
+  background: var(--muted);
 }
 
 /* Over the card, above the Energy, so a condition doesn't make the row taller. */
@@ -682,10 +618,8 @@
 .caption-line {
   margin: 0;
   max-width: 100%;
-  padding: 0.2rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
+  --cut: 0.4rem;
+  padding: 0.2rem 0.9rem;
   font-size: 0.9rem;
   line-height: 1.35;
   overflow-wrap: anywhere;
@@ -817,14 +751,13 @@
   position: relative;
   height: 1.5rem;
   border: 1px solid var(--border);
-  border-radius: 0.375rem;
   background: var(--surface);
   cursor: pointer;
   touch-action: none;
 }
 
 .timeline:has(.tl-input:focus-visible) {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
 
@@ -845,10 +778,10 @@
   box-shadow: inset 1px 0 var(--surface);
 }
 .tl-seg.turn-a {
-  background: color-mix(in srgb, var(--pa) 30%, var(--surface));
+  background: color-mix(in srgb, var(--you) 45%, var(--surface));
 }
 .tl-seg.turn-b {
-  background: color-mix(in srgb, var(--pb) 30%, var(--surface));
+  background: color-mix(in srgb, var(--opp) 45%, var(--surface));
 }
 .tl-seg.turn-none {
   background: var(--row-hover);
@@ -869,10 +802,10 @@
   border-radius: 50%;
 }
 .tl-mark.ko.side-a {
-  background: var(--pa);
+  background: var(--you-line);
 }
 .tl-mark.ko.side-b {
-  background: var(--pb);
+  background: var(--opp-line);
 }
 
 /* Branch: a diamond below the bar. */
@@ -891,7 +824,7 @@
   width: 0.55rem;
   height: 0.55rem;
   border: 2px solid var(--surface);
-  background: var(--accent);
+  background: var(--accent-line);
 }
 
 /* Goal: a ring above the bar, centred on its node; over a note's square when the node has
@@ -900,7 +833,7 @@
   top: -0.45rem;
   width: 0.55rem;
   height: 0.55rem;
-  border: 2px solid var(--accent);
+  border: 2px solid var(--accent-line);
   border-radius: 50%;
   background: var(--surface);
 }
@@ -924,14 +857,11 @@
   position: absolute;
   bottom: 100%;
   z-index: 5;
+  --cut: 0.3rem;
   padding: 0.15rem 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 0.375rem;
-  background: var(--surface);
   font-size: 0.8rem;
   white-space: nowrap;
   transform: translateX(-50%);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
   pointer-events: none;
 }
 
@@ -955,14 +885,11 @@
   bottom: calc(100% + 0.35rem);
   left: 50%;
   z-index: 10;
+  --cut: 0.3rem;
   padding: 0.2rem 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 0.375rem;
-  background: var(--surface);
   font-size: 0.8rem;
   white-space: nowrap;
   transform: translateX(-50%);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
   pointer-events: none;
 }
 
@@ -1027,10 +954,10 @@
   font-size: 0.8rem;
 }
 .log-turn.turn-a {
-  border-color: var(--pa);
+  border-color: var(--you-line);
 }
 .log-turn.turn-b {
-  border-color: var(--pb);
+  border-color: var(--opp-line);
 }
 
 .log-entry {
@@ -1044,7 +971,7 @@
 }
 
 .log-entry.current {
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .log-entry.later {
@@ -1075,7 +1002,7 @@
     background: var(--row-hover);
   }
   .log-entry.current:hover {
-    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    background: color-mix(in srgb, var(--accent) 40%, transparent);
   }
 }
 
@@ -1123,7 +1050,7 @@
   z-index: 1;
   display: inline-flex;
   gap: 0.2rem;
-  color: var(--accent);
+  color: var(--accent-text);
   pointer-events: none;
 }
 
@@ -1184,9 +1111,6 @@
   padding: 1rem;
   overflow: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  background: var(--surface);
   color: var(--text);
 }
 
@@ -1269,7 +1193,8 @@
   margin: 0;
   padding: 0.75rem;
   border: none;
-  border-radius: 0;
+  /* A sheet fills the screen: no cut corners. */
+  background: var(--surface);
 }
 
 .log-sheet[open] {
@@ -1308,9 +1233,6 @@
   flex-direction: column;
   gap: 0.5rem;
   padding: 1rem;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  background: var(--surface);
 }
 
 .import-zone p {
@@ -1350,9 +1272,8 @@
   align-items: center;
   gap: 0.4rem 0.6rem;
   padding: 0.4rem 0.6rem;
-  border: 1px solid var(--accent);
-  border-radius: 0.5rem;
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  --edge: var(--accent-line);
+  --fill: color-mix(in srgb, var(--accent) 15%, var(--surface));
   font-size: 0.9rem;
 }
 
@@ -1368,10 +1289,8 @@
   right: 0;
   z-index: 10;
   width: 16rem;
+  --cut: 0.3rem;
   padding: 0.35rem 0.55rem;
-  border: 1px solid var(--border);
-  border-radius: 0.375rem;
-  background: var(--surface);
   font-size: 0.8rem;
   line-height: 1.35;
 }
@@ -1423,7 +1342,7 @@
   padding: 0 0.35rem;
   border-radius: 0.25rem;
   background: var(--accent);
-  color: var(--bg);
+  color: var(--on-accent);
   font-size: 0.7rem;
   font-weight: 700;
   line-height: 1.4;
@@ -1434,17 +1353,12 @@
 .pick-tag:not(.picked) {
   background: var(--surface);
   color: var(--accent-text);
-  border: 1px solid var(--accent);
+  border: 1px solid var(--accent-line);
 }
 
 .hand-card,
 .option-cards .option {
   position: relative;
-}
-
-.option-cards .option.picked .rc {
-  outline: 3px solid var(--hit);
-  outline-offset: 2px;
 }
 
 /* A question answered off the board takes the board's place (same size, so nothing shifts
@@ -1455,9 +1369,6 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0 0.75rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  background: var(--surface);
 }
 
 .question-panel-bar {
@@ -1471,6 +1382,16 @@
   margin: 0 -0.75rem;
   padding: 0.6rem 0.75rem 0.4rem;
   background: var(--surface);
+  /* Opaque over the rows it scrolls past, so it cuts the panel's corner too: 1px further in,
+     where the panel's fill starts (0.59px is 1px across the diagonal less the bar's 1px
+     offset from the corner on each axis). */
+  clip-path: polygon(
+    calc(var(--cut) - 0.59px) 0,
+    100% 0,
+    100% 100%,
+    0 100%,
+    0 calc(var(--cut) - 0.59px)
+  );
 }
 
 .question-panel-bar h2 {
@@ -1600,12 +1521,9 @@
   left: 50%;
   transform: translateX(-50%);
   margin: 0;
+  --cut: 0.4rem;
   padding: 0.5rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
   color: var(--muted);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 15%, transparent);
 }
 
 .dialog output.problem:not(:empty) {
@@ -1656,22 +1574,13 @@
 
 .replay-tabs {
   display: flex;
+  gap: 0.3rem;
+  padding: 0.3rem;
   border-bottom: 1px solid var(--border);
 }
 
 .replay-tabs [role='tab'] {
   flex: 1;
-  border: none;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: none;
-  color: var(--muted);
-}
-
-.replay-tabs [role='tab'][aria-selected='true'] {
-  border-bottom-color: var(--accent);
-  color: var(--text);
-  font-weight: 600;
 }
 
 .replay-tab-panel {
@@ -1701,8 +1610,6 @@
 .goal-card {
   align-self: stretch;
   padding: 0.5rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
 }
 
 .goal-card p {
@@ -1714,6 +1621,7 @@
 }
 
 .goal-odds {
+  font-family: var(--display);
   font-size: 1.8rem;
   font-weight: 700;
   line-height: 1.1;
@@ -1800,7 +1708,7 @@
 }
 
 .line-row.shown {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-line);
   outline-offset: 1px;
 }
 
@@ -1846,16 +1754,14 @@
 .line-picker select {
   width: 100%;
   max-width: 100%;
-  padding: 0.3rem 0.4rem;
-  border-radius: 0.375rem;
-  font: inherit;
+  padding-block: 0.3rem;
 }
 
 /* A play choice and the plays made only because it is picked: one group, a light rule down
    its left, and a gap after it before the plays every option makes. */
 .line-tree .in-option {
   padding-left: 0.5rem;
-  border-left: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-left: 3px solid color-mix(in srgb, var(--accent-line) 45%, transparent);
 }
 
 .line-tree .in-option.line-picker {
@@ -1874,7 +1780,7 @@
 }
 
 .line-picker.choice select {
-  border: 2px solid var(--accent);
+  --edge: var(--accent-line);
   font-weight: 600;
 }
 
@@ -1883,9 +1789,19 @@
   color: var(--muted);
 }
 
+/* Dashed, so square: a dashed edge can't follow the cut. */
+.line-picker.outcome select:focus-visible {
+  border-color: var(--accent-text);
+}
+
 .line-picker.outcome select {
   border: 1px dashed var(--muted);
-  background: var(--row-hover);
+  background:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%) right 0.85rem center / 0.3rem 0.3rem
+      no-repeat,
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%) right 0.55rem center / 0.3rem 0.3rem
+      no-repeat,
+    color-mix(in srgb, var(--text) 6%, var(--surface));
   color: inherit;
 }
 
@@ -1893,7 +1809,7 @@
   padding: 0 0.3rem;
 }
 
-/* The cards of an example hand the group is named for: a muted orange. */
+/* The cards of an example hand the group is named for: a muted accent. */
 .line-example-out {
   color: color-mix(in srgb, var(--accent-text) 75%, var(--muted));
   font-weight: 600;
@@ -1912,8 +1828,6 @@
   gap: 0.5rem;
   margin: 0.3rem 0;
   padding: 0.3rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
 }
 
 .log .log-line {

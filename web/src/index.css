@@ -1,14 +1,43 @@
 :root {
-  --bg: #fafaf9;
-  --surface: #ffffff;
-  --text: #1c1917;
-  --muted: #57534e;
-  --border: #e7e5e4;
-  --accent: #c2410c;
-  --accent-text: #9a3412;
+  /* The site's colours (docs/ux-guidelines.md, "Look"): derived in src/dev/styleTokens.ts,
+     which StylePage.test.tsx keeps in step with this block. light-dark() follows the
+     element's colour scheme, so the style tile can show both themes side by side. */
+  --bg: light-dark(oklch(0.985 0.008 235), oklch(0.17 0.012 235));
+  --surface: light-dark(oklch(1 0 235), oklch(0.215 0.012 235));
+  --mat: light-dark(oklch(0.96 0.012 235), oklch(0.195 0.012 235));
+  --text: light-dark(oklch(0.2 0.012 235), oklch(0.95 0.012 235));
+  --muted: light-dark(oklch(0.48 0.012 235), oklch(0.72 0.012 235));
+  --border: light-dark(oklch(0.89 0.012 235), oklch(0.34 0.012 235));
+  --accent: light-dark(oklch(0.8 0.1 215), oklch(0.83 0.1 215));
+  --accent-line: light-dark(oklch(0.68 0.12 215), oklch(0.8 0.1 215));
+  --accent-text: light-dark(oklch(0.5 0.088 215), oklch(0.87 0.09 215));
+  --on-accent: oklch(0.2 0.012 235);
+  --tertiary: light-dark(oklch(0.8 0.1 5), oklch(0.83 0.099 5));
+  --tertiary-text: light-dark(oklch(0.5 0.12 5), oklch(0.87 0.073 5));
+  --you: light-dark(oklch(0.8 0.11 215), oklch(0.83 0.11 215));
+  --you-line: light-dark(oklch(0.68 0.12 215), oklch(0.8 0.11 215));
+  --you-text: light-dark(oklch(0.5 0.088 215), oklch(0.87 0.099 215));
+  --opp: light-dark(oklch(0.8 0.11 5), oklch(0.83 0.099 5));
+  --opp-line: light-dark(oklch(0.68 0.132 5), oklch(0.8 0.11 5));
+  --opp-text: light-dark(oklch(0.5 0.132 5), oklch(0.87 0.073 5));
+  --good: light-dark(oklch(0.5 0.088 215), oklch(0.87 0.104 215));
+  --bad: light-dark(oklch(0.5 0.201 5), oklch(0.87 0.073 5));
+  --warn: light-dark(oklch(0.5 0.104 80), oklch(0.87 0.124 80));
+  --back-you: oklch(0.33 0.035 255);
+  --back-you-edge: oklch(0.25 0.03 255);
+  --back-opp: oklch(0.33 0.035 5);
+  --back-opp-edge: oklch(0.25 0.03 5);
+  --back-light: oklch(0.99 0.006 235);
   /* Derived from the theme colours, so they work in light and dark mode unchanged. */
   --row-stripe: color-mix(in srgb, var(--text) 4%, transparent);
   --row-hover: color-mix(in srgb, var(--text) 9%, transparent);
+  /* The display font: headings, the wordmark and tabs. Body text keeps the system font. */
+  --display: 'Chakra Petch', system-ui, sans-serif;
+  /* A highlighted card: a ring in the accent line shade hugging the card's own corners, with
+     a soft glow of the same hue round it. */
+  --glow: 0 0 0 2px var(--accent-line), 0 0 0.7rem 0.15rem var(--accent);
+  /* How far a cut corner reaches along each edge (.cut and friends, below). */
+  --cut: 0.55rem;
 
   color-scheme: light dark;
   /* No text autosizing: iOS Safari otherwise enlarges some text blocks (the replay caption). */
@@ -23,18 +52,6 @@
   line-height: 1.55;
   color: var(--text);
   background: var(--bg);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #161412;
-    --surface: #1f1c1a;
-    --text: #f5f5f4;
-    --muted: #a8a29e;
-    --border: #3a3532;
-    --accent: #fb923c;
-    --accent-text: #fdba74;
-  }
 }
 
 * {
@@ -112,41 +129,65 @@ a {
 .site-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1.5rem;
-  padding: 1rem 0;
+  padding: 0.8rem 0;
   border-bottom: 1px solid var(--border);
 }
 
 /* The replay board wants every pixel of height: a thinner header there. */
 .shell.wide .site-header {
-  padding: 0.4rem 0;
+  padding: 0.3rem 0;
 }
 .shell.wide .brand {
-  font-size: 1.1rem;
+  font-size: 1.15rem;
 }
 
 .brand {
+  font-family: var(--display);
   font-weight: 700;
-  font-size: 1.25rem;
+  font-size: 1.4rem;
+  letter-spacing: 0.01em;
   color: var(--text);
   text-decoration: none;
 }
 
 .site-header nav {
   display: flex;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.3rem;
 }
 
 .site-header nav a {
-  color: var(--muted);
   text-decoration: none;
 }
 
-.site-header nav a.active {
+/* Tabs: the page links in the header and the replay's Log and Analysis. Bare until picked,
+   then a filled, cut shape in the accent. */
+.site-header nav a,
+.tab {
+  --cut: 0.4rem;
+  --edge: transparent;
+  --fill: transparent;
+  padding: 0.15rem 0.7rem;
+  font-family: var(--display);
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.site-header nav a:hover,
+.tab:hover {
+  --edge: var(--border);
+  color: var(--text);
+}
+
+.site-header nav a.active,
+.tab[aria-selected='true'] {
+  --edge: var(--accent-line);
+  --fill: color-mix(in oklch, var(--accent) 40%, var(--bg));
   color: var(--accent-text);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 main {
@@ -175,6 +216,63 @@ main {
   font-size: 0.85rem;
 }
 
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+}
+
+/* Cut corners (docs/ux-guidelines.md, "Look"): the top-left and bottom-right corners cut at
+   45°, on our own chrome only, never on a picture of a card. Drawn by two gradients rather
+   than a clip, so nothing inside is clipped and a plain `background` or `border: none` takes
+   the shape off again: the edge colour fills the border box but for the corners, and the
+   fill covers the padding box but for the corners and a border's width along each diagonal
+   (135deg runs from the top-left corner to the bottom-right one, and a point x + y from the
+   corner sits (x + y) / √2 along it). Each shape sets --edge and --fill; --cut sizes it.
+   Square corners underneath, or a rounded corner would cut into the border. No specificity
+   (:where), so any rule may set the variables or take the shape off. */
+:where(
+  button,
+  select,
+  textarea,
+  input:is(:not([type]), [type='text'], [type='search'], [type='number']),
+  .site-header nav a,
+  .cut
+) {
+  --edge: var(--border);
+  --fill: var(--surface);
+  --cut-d: calc(var(--cut) * 0.7071);
+  border: 1px solid transparent;
+  border-radius: 0;
+  background:
+    linear-gradient(
+        135deg,
+        transparent calc(var(--cut-d) + 0.5px),
+        var(--fill) calc(var(--cut-d) + 1.5px) calc(100% - var(--cut-d) - 1.5px),
+        transparent calc(100% - var(--cut-d) - 0.5px)
+      )
+      border-box padding-box,
+    linear-gradient(
+        135deg,
+        transparent calc(var(--cut-d) - 0.5px),
+        var(--edge) calc(var(--cut-d) + 0.5px) calc(100% - var(--cut-d) - 0.5px),
+        transparent calc(100% - var(--cut-d) + 0.5px)
+      )
+      border-box;
+}
+
+/* Focus shows as a stronger edge, which follows the cut where an outline wouldn't. */
+:is(button, select, textarea, input):focus-visible,
+.site-header nav a:focus-visible {
+  --edge: var(--accent-text);
+  outline: none;
+}
+
+/* A floating box (tooltips, the import's status): a shadow that follows the cut. */
+.cut.floating {
+  filter: drop-shadow(0 2px 5px rgb(0 0 0 / 0.18));
+}
+
 /*
  * Same vertical padding, border and line height as select/input, so buttons beside them line
  * up. Firefox forces `line-height: normal` on select and input, so buttons use it too.
@@ -182,29 +280,25 @@ main {
 button {
   font: inherit;
   line-height: normal;
-  padding: 0.2rem 0.7rem;
-  border: 1px solid var(--border);
-  border-radius: 0.375rem;
-  background: var(--surface);
+  padding: 0.2rem 0.8rem;
   color: var(--text);
   cursor: pointer;
 }
 
 button:hover {
-  border-color: var(--accent);
+  --edge: var(--accent-line);
 }
 
 /* The one action a screen is waiting for (Import, Confirm, Next once it can be pressed). */
 button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--bg);
+  --edge: var(--accent-line);
+  --fill: var(--accent);
+  color: var(--on-accent);
   font-weight: 600;
 }
 
 button.primary:hover {
-  background: var(--accent-text);
-  border-color: var(--accent-text);
+  --fill: var(--accent-line);
 }
 
 button:disabled {
@@ -213,7 +307,59 @@ button:disabled {
 }
 
 button:disabled:hover {
-  border-color: var(--border);
+  --edge: var(--border);
+}
+
+button.primary:disabled:hover {
+  --edge: var(--accent-line);
+  --fill: var(--accent);
+}
+
+select,
+textarea,
+input:is(:not([type]), [type='text'], [type='search'], [type='number']) {
+  font: inherit;
+  line-height: normal;
+  padding: 0.2rem 0.5rem;
+  color: var(--text);
+}
+
+select:hover,
+textarea:hover,
+input:is(:not([type]), [type='text'], [type='search'], [type='number']):hover {
+  --edge: color-mix(in oklch, var(--accent-line) 60%, var(--border));
+}
+
+/* Our own arrow, inset from the right edge like the text is from the left (the native one
+   sits nearly on the edge in Chrome). Two gradients draw the chevron in the muted colour,
+   over the cut shape's two. */
+select {
+  appearance: none;
+  padding-right: 1.7rem;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%) right 0.85rem center / 0.3rem 0.3rem
+      no-repeat,
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%) right 0.55rem center / 0.3rem 0.3rem
+      no-repeat,
+    linear-gradient(
+        135deg,
+        transparent calc(var(--cut-d) + 0.5px),
+        var(--fill) calc(var(--cut-d) + 1.5px) calc(100% - var(--cut-d) - 1.5px),
+        transparent calc(100% - var(--cut-d) - 0.5px)
+      )
+      border-box padding-box,
+    linear-gradient(
+        135deg,
+        transparent calc(var(--cut-d) - 0.5px),
+        var(--edge) calc(var(--cut-d) + 0.5px) calc(100% - var(--cut-d) - 0.5px),
+        transparent calc(100% - var(--cut-d) + 0.5px)
+      )
+      border-box;
+}
+
+select option {
+  background: var(--surface);
+  color: var(--text);
 }
 
 /* Deck page */
@@ -231,10 +377,6 @@ button:disabled:hover {
     Consolas,
     monospace;
   padding: 0.6rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 0.375rem;
-  background: var(--surface);
-  color: var(--text);
   resize: vertical;
 }
 
@@ -247,7 +389,7 @@ button:disabled:hover {
 }
 
 .ok {
-  color: #15803d;
+  color: var(--good);
 }
 
 .problems {
@@ -256,23 +398,11 @@ button:disabled:hover {
 }
 
 .problem.error {
-  color: #b91c1c;
+  color: var(--bad);
 }
 
 .problem.warning {
-  color: #a16207;
-}
-
-@media (prefers-color-scheme: dark) {
-  .ok {
-    color: #4ade80;
-  }
-  .problem.error {
-    color: #f87171;
-  }
-  .problem.warning {
-    color: #facc15;
-  }
+  color: var(--warn);
 }
 
 .deck-sections h2 {
@@ -564,15 +694,12 @@ section h2 {
   width: max-content;
   max-width: 16rem;
   margin-top: 0.25rem;
+  --cut: 0.4rem;
   padding: 0.4rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: 0.375rem;
-  background: var(--surface);
   color: var(--text);
   font-weight: normal;
   text-align: left;
   white-space: normal;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
 }
 
 /* Invisible bridge over the margin gap, so moving the pointer onto the tooltip keeps it open. */
@@ -612,32 +739,6 @@ section h2 {
 .group-editor legend {
   display: flex;
   gap: 0.5rem;
-}
-
-.group-editor input:not([type]),
-select {
-  font: inherit;
-  line-height: normal;
-  padding: 0.2rem 0.4rem;
-  border: 1px solid var(--border);
-  border-radius: 0.375rem;
-  background: var(--surface);
-  color: var(--text);
-}
-
-/* Our own arrow, inset from the right edge like the text is from the left (the native one
-   sits nearly on the edge in Chrome). Two gradients draw the chevron in the muted colour. */
-select {
-  appearance: none;
-  padding-right: 1.7rem;
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
-    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
-  background-position:
-    right 0.85rem center,
-    right 0.55rem center;
-  background-size: 0.3rem 0.3rem;
-  background-repeat: no-repeat;
 }
 
 .group-cards {

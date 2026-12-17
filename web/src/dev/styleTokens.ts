@@ -1,79 +1,16 @@
-// The style tile's candidate tokens (M6.1, /dev/style): every colour is derived in OKLCH
-// from two hues, cyan (you) and pink (the opponent), so the choices on the tile change a
-// few numbers rather than hand-picked hex values. Once the owner picks, the winners move to
-// `:root` in index.css and this file keeps only what the tile still needs to show them.
+// The site's colour tokens (M6.1), derived in OKLCH from two hues, cyan (you) and pink (the
+// opponent), never picked as hex. The values live in `:root` in index.css as light-dark()
+// pairs; StylePage.test.tsx checks they match what this file derives, so a change starts
+// here and is copied there (`tokensCss()` prints the block).
 
 export type Theme = 'light' | 'dark'
-
-export const choices = {
-  accent: ['cyan', 'pink'],
-  neutrals: ['cool', 'warm', 'grey'],
-  status: ['seat', 'classic'],
-  corners: ['round', 'cut', 'slant'],
-  font: ['chakra', 'oxanium', 'saira', 'grotesk', 'system'],
-  highlight: ['outline', 'glow', 'brackets'],
-} as const
-
-export type Choices = { [K in keyof typeof choices]: (typeof choices)[K][number] }
-
-export const defaults: Choices = {
-  accent: 'cyan',
-  neutrals: 'cool',
-  status: 'seat',
-  corners: 'cut',
-  font: 'chakra',
-  highlight: 'glow',
-}
-
-export const labels: { [K in keyof Choices]: string } = {
-  accent: 'Accent',
-  neutrals: 'Neutrals',
-  status: 'Status colours',
-  corners: 'Corners',
-  font: 'Display font',
-  highlight: 'Card highlight',
-}
-
-export const optionLabels: Record<string, string> = {
-  cyan: 'Cyan (pink tertiary)',
-  pink: 'Pink (cyan tertiary)',
-  cool: 'Cool grey',
-  warm: 'Warm grey',
-  grey: 'Plain grey',
-  seat: 'Seat hues (cyan good, pink bad)',
-  classic: 'Blue good, red bad',
-  round: 'Round (today)',
-  cut: 'Cut pair of corners',
-  slant: 'Slants on a few elements',
-  chakra: 'Chakra Petch',
-  oxanium: 'Oxanium',
-  saira: 'Saira Semi Condensed',
-  grotesk: 'Space Grotesk',
-  system: 'System font (today)',
-  outline: 'Outline',
-  glow: 'Glow',
-  brackets: 'Corner brackets',
-}
-
-export const fontFamilies: Record<Choices['font'], string> = {
-  chakra: "'Chakra Petch', system-ui, sans-serif",
-  oxanium: "'Oxanium Variable', system-ui, sans-serif",
-  saira: "'Saira Semi Condensed', system-ui, sans-serif",
-  grotesk: "'Space Grotesk Variable', system-ui, sans-serif",
-  system: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
-}
 
 // Porygon's own pair: a sky cyan and a salmon-leaning pink.
 const CYAN = 215
 const PINK = 5
-const BLUE = 250
-const RED = 25
-
-const neutralTint = {
-  cool: { h: 235, c: 0.012 },
-  warm: { h: 60, c: 0.008 },
-  grey: { h: 0, c: 0 },
-}
+const WARN = 80
+// Cool neutrals: a faint blue tint.
+const NEUTRAL = { h: 235, c: 0.012 }
 
 /** Linear sRGB of an OKLCH colour (Björn Ottosson's OKLab matrices). */
 function linearRgb(l: number, c: number, h: number): [number, number, number] {
@@ -108,13 +45,11 @@ export function oklch(l: number, c: number, h: number) {
   return `oklch(${l} ${Math.round(c * 1000) / 1000} ${h})`
 }
 
-/** The CSS custom properties for one theme under the given choices. */
-export function tokens(theme: Theme, pick: Choices): Record<string, string> {
+/** The colour tokens of one theme. */
+export function tokens(theme: Theme): Record<string, string> {
   const dark = theme === 'dark'
-  const n = neutralTint[pick.neutrals]
-  const neutral = (l: number) => oklch(l, n.c, n.h)
+  const neutral = (l: number) => oklch(l, NEUTRAL.c, NEUTRAL.h)
   const c = 0.1
-  const [main, other] = pick.accent === 'cyan' ? [CYAN, PINK] : [PINK, CYAN]
   // Pastel fills (bright, light), a line colour a step darker for outlines and borders that
   // must show on the background, and a text colour that reads on it.
   const strong = (h: number, chroma: number) =>
@@ -123,7 +58,6 @@ export function tokens(theme: Theme, pick: Choices): Record<string, string> {
     dark ? oklch(0.8, chroma, h) : oklch(0.68, chroma * 1.2, h)
   const text = (h: number, chroma: number) =>
     dark ? oklch(0.87, chroma * 0.9, h) : oklch(0.5, chroma * 1.2, h)
-  const [good, bad] = pick.status === 'seat' ? [CYAN, PINK] : [BLUE, RED]
   return {
     '--bg': neutral(dark ? 0.17 : 0.985),
     '--surface': neutral(dark ? 0.215 : 1),
@@ -131,23 +65,24 @@ export function tokens(theme: Theme, pick: Choices): Record<string, string> {
     '--text': neutral(dark ? 0.95 : 0.2),
     '--muted': neutral(dark ? 0.72 : 0.48),
     '--border': neutral(dark ? 0.34 : 0.89),
-    '--accent': strong(main, c),
-    '--accent-line': line(main, c),
-    '--accent-text': text(main, c),
+    '--accent': strong(CYAN, c),
+    '--accent-line': line(CYAN, c),
+    '--accent-text': text(CYAN, c),
     // Pastel fills are light in both themes, so the text on them is dark in both.
     '--on-accent': neutral(0.2),
-    '--tertiary': strong(other, c),
-    '--tertiary-text': text(other, c),
-    // Seats are a touch stronger than the accents: they.re for telling players apart.
+    '--tertiary': strong(PINK, c),
+    '--tertiary-text': text(PINK, c),
+    // Seats are a touch stronger than the accents: they're for telling players apart.
     '--you': strong(CYAN, 0.11),
     '--you-line': line(CYAN, 0.11),
     '--you-text': text(CYAN, 0.11),
     '--opp': strong(PINK, 0.11),
     '--opp-line': line(PINK, 0.11),
     '--opp-text': text(PINK, 0.11),
-    '--good': text(good, 0.14),
-    '--bad': text(bad, 0.17),
-    '--warn': text(80, 0.14),
+    // Status in the seat hues: good is cyan, bad is pink.
+    '--good': text(CYAN, 0.14),
+    '--bad': text(PINK, 0.17),
+    '--warn': text(WARN, 0.14),
     // Card backs, by seat and the same in both themes: slate blue for you, rose slate (the
     // same darkness and strength on the pink hue) for the opponent, each with a darker border.
     '--back-you': oklch(0.33, 0.035, 255),
@@ -155,6 +90,18 @@ export function tokens(theme: Theme, pick: Choices): Record<string, string> {
     '--back-opp': oklch(0.33, 0.035, 5),
     '--back-opp-edge': oklch(0.25, 0.03, 5),
     '--back-light': neutral(0.99),
-    '--display': fontFamilies[pick.font],
   }
+}
+
+/** The tokens as the `:root` declarations in index.css: light-dark() where the themes differ. */
+export function tokensCss(): string {
+  const light = tokens('light')
+  const dark = tokens('dark')
+  return Object.keys(light)
+    .map((name) =>
+      light[name] === dark[name]
+        ? `  ${name}: ${light[name]};`
+        : `  ${name}: light-dark(${light[name]}, ${dark[name]});`,
+    )
+    .join('\n')
 }

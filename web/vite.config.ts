@@ -40,5 +40,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
     testTimeout: 20000,
+    // index.css is read as text (?raw) by the style tile's test, which checks its tokens.
+    css: { include: [/index\.css/] },
   },
 })

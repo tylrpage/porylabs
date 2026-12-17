@@ -32,10 +32,10 @@ with none of Live's art, mat, badge shapes or colours.
   unless Viewpoint picks Player 2, which flips the board.
 - **Card faces:** the small image from `cards.json` (TCGdex / pokemontcg.io CDN, never
   hosted). No image: a drawn placeholder face with name, HP and type.
-- **Card backs:** our own CSS-drawn neutral back, never the official one: wide, faint
-  diagonal stripes and a bold lowercase "p" (the header logo's font), both scaled to the
-  card, the "p" placed so its bowl is at the card's centre. A placeholder. Used for the deck, prizes, the opponent's hand, unknown cards and
-  face-down Pokémon.
+- **Card backs:** our own back, never the official one: the porytools p on a field coloured
+  by seat (docs/ux-guidelines.md, "Look"; `CardBack` in `replay/CardFace.tsx`). Used for the
+  deck, prizes, the opponent's hand, unknown cards and face-down Pokémon. A back outside
+  either player's area (a dialog, the caption's strip) takes your colours.
 - **Pokémon in play:**
   - Damage as a badge with the damage amount (no remaining-HP figure).
   - Attached Energy as small coloured type circles drawn by us (not the official symbols).
@@ -68,7 +68,7 @@ with none of Live's art, mat, badge shapes or colours.
 - **Tapping** a pile or a hand opens a list of its cards (with known deck top / bottom).
   Tapping or clicking a card opens a close-up (the small image scaled up). No hover
   previews on the board: the cards are already pictures.
-- **The current action:** the cards it moved or changed get an outline (one style on every
+- **The current action:** the cards it moved or changed glow (one style on every
   card, following the card's rounded corners; prizes and the opponent's hand per card, not
   as a group), and a one-line
   caption of the action sits over the Stadium line (like Live's banner). Results show where

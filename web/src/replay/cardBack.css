@@ -1,0 +1,63 @@
+/* Our own card back (docs/ux-guidelines.md, "Look"): the porytools p on a field coloured by
+   the seat of the area it's in, with the real cards' shape (no cut corners) and one darker
+   border of the field's hue. Outside a seat's area it takes yours. */
+
+:root,
+.side-a {
+  --back: var(--back-you);
+  --back-edge: var(--back-you-edge);
+}
+.side-b {
+  --back: var(--back-opp);
+  --back-edge: var(--back-opp-edge);
+}
+
+/* .rc.rc-back: beats .rc's placeholder background in replay.css, which may load later. */
+.rc.rc-back {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 245 / 337;
+  overflow: hidden;
+  border-radius: 5% / 3.6%;
+  background: var(--back);
+  container-type: inline-size;
+  /* The p's colours, pulled a tenth of the way toward the field so it sits in the back rather
+     than popping off it. OKLab, not OKLCH: a straight mix keeps each hue, where OKLCH would
+     turn the pink lavender on a blue field. */
+  --p-mix: 10%;
+}
+
+/* The border, in the card's own size (its own container units). */
+.rc-back .monogram {
+  position: absolute;
+  inset: 0;
+  border: 5cqi solid var(--back-edge);
+  border-radius: inherit;
+}
+
+.rc-back svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.rc-back .mono-pink {
+  fill: color-mix(in oklab, var(--opp), var(--back) var(--p-mix));
+}
+.rc-back .mono-cyan {
+  fill: color-mix(in oklab, var(--you), var(--back) var(--p-mix));
+}
+.rc-back .mono-light {
+  fill: color-mix(in oklab, var(--back-light), var(--back) var(--p-mix));
+}
+
+/* An outline on every shape of the p, so it runs round the outside and also where the
+   colours meet, in the border colour. CSS beats the file's own stroke attributes. */
+.rc-back svg path {
+  stroke: var(--back-edge);
+  stroke-opacity: 1;
+  /* In the file's units, so the line scales with the card: 1.5px on a card 9rem wide. */
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+}

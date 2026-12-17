@@ -49,7 +49,7 @@ export function QuestionBanner({ step, view }: { step: BannerStep; view?: PanelT
   const last = step.index === step.count - 1
   const tip = useId()
   return (
-    <section className="question-banner" aria-label="Import question">
+    <section className="question-banner cut" aria-label="Import question">
       <button type="button" onClick={step.back} disabled={step.index === 0}>
         Back
       </button>
@@ -78,7 +78,7 @@ export function QuestionBanner({ step, view }: { step: BannerStep; view?: PanelT
           >
             {step.skipping ? 'Skipping…' : 'Skip'}
           </button>
-          <span role="tooltip" id={tip} className="banner-tip">
+          <span role="tooltip" id={tip} className="banner-tip cut floating">
             Picks the first options that make a valid game, and moves on. Use it if you don&apos;t
             care about recreating the game perfectly.
           </span>
@@ -117,7 +117,7 @@ export function QuestionPanel({
   children: ReactNode
 }) {
   return (
-    <section className="question-panel" aria-label={title}>
+    <section className="question-panel cut" aria-label={title}>
       <div className="question-panel-bar">
         {heading && <h2>{title}</h2>}
         {actions}

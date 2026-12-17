@@ -278,7 +278,8 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   shade. Pastel fills are light in both themes, so text on them is dark in both.
 - **The accent is cyan, pink the tertiary.** Status colours use the seat hues: good is cyan,
   bad is pink. Neutrals are a cool grey (a faint blue tint).
-- **Colours are derived, never picked as hex.** OKLCH from the two hues, with the chroma
+- **Colours are derived, never picked as hex.** `src/dev/styleTokens.ts` derives them and
+  `:root` holds them as `light-dark()` pairs (a test keeps the two in step), OKLCH from the two hues, with the chroma
   lowered as far as sRGB needs so the hue never shifts (cyan can't be strong at mid
   lightness). A difference that gamut fitting erases isn't a choice: accent muting was tried
   and dropped because it barely showed.
@@ -286,11 +287,16 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   mascot: the name already leans on a trademark, so the look stays clearly our own.
 - **A cut pair of corners on our own chrome; real card images keep theirs.** The top-left and
   bottom-right corners are cut at 45° (owner, 2026-12-16): buttons, fields, panels, tabs,
-  dialogs, goal cards, the caption pill and our own card backs. A picture of a card is never
-  clipped. The border follows the cut (drawn under a clip, not a CSS border), so focus shows
-  as a stronger edge rather than an outline, which the clip would hide.
+  dialogs, goal cards, the caption pill and floating tips (class `cut`; buttons, fields and
+  the header's tabs have it by default). A picture of a card is never clipped, and our card
+  backs keep the cards' shape. The shape is two background gradients, not a clip, so nothing
+  inside is cut off and `background: none; border: none` takes it away (bare buttons over
+  cards). Focus shows as a stronger edge, since a square outline wouldn't follow the cut; a
+  floating box's shadow is a `drop-shadow` filter for the same reason. A dashed edge can't
+  follow the cut, so a dashed field (the line tree's "If you draw") stays square.
 - **A highlighted card glows** (owner, 2026-12-16): a 2px ring in the accent line shade
-  hugging the card's own rounded corners, with a soft glow of the same colour around it.
+  hugging the card's own rounded corners, with a soft glow of the same colour around it
+  (`--glow`).
 - **Our own card back: the porytools p on a dark field, coloured by seat** (owner,
   2026-12-16). Your backs are slate blue, the opponent's rose slate (the same darkness and
   strength on the pink hue). The p is `web/src/assets/monogram.svg`, the owner's design:
@@ -303,6 +309,10 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   the area's name says whose cards they are.
 - **Chakra Petch for headings, the wordmark and tabs; the system font for body text.**
   Self-hosted under the OFL (Fontsource, bundled by Vite), never loaded from a font service.
+  `--display` in `:root`; `h1` to `h3` take it.
+- **Pastel fills, darker lines.** `--accent` (and `--you`, `--opp`) are fills; a border,
+  outline or small mark on the background uses the `-line` shade and text the `-text` shade,
+  or it vanishes in light mode. Text on a pastel fill is `--on-accent`, dark in both themes.
 
 ## General
 

@@ -122,7 +122,7 @@ Rules go in `docs/ux-guidelines.md`, "Look", as they're decided.
   neutrals, seat hues for status, a cut pair of corners, a glow highlight, Chakra Petch, our own card
   back (the p on slate blue for you, rose slate for the opponent);
   the rules are in `docs/ux-guidelines.md`, "Look"
-- ☐ Tokens in `:root`, then the header, footer, Replay and About moved onto them. The
+- ☑ Tokens in `:root`, then the header, footer, Replay and About moved onto them. The
   Analysis tab gets the look only, no layout change (M6c changes its results). Deck and Odds
   get the tokens through shared CSS, no page work (M6.4 removes them)
 

@@ -33,7 +33,7 @@ export default function ScrubButton({
       >
         {children}
       </button>
-      <span className="scrub-tip" aria-hidden="true">
+      <span className="scrub-tip cut floating" aria-hidden="true">
         {label}
         {keys && <span className="muted"> {keys}</span>}
       </span>
