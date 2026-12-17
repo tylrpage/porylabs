@@ -69,6 +69,7 @@ import ImportStart from '../replay/ImportStart.tsx'
 import Log from '../replay/Log.tsx'
 import PrizePanel from '../replay/PrizePanel.tsx'
 import {
+  ImportIntro,
   OptionsPanel,
   PrintsPanel,
   QuestionBanner,
@@ -364,9 +365,14 @@ function ImportSession({
     () => ({
       decklist,
       prizes,
-      played: stage === 'prints' ? played.slice(0, session.at) : played,
+      // The intro is the import before the first prints question.
+      played: stage === 'prints' || stage === 'intro' ? played.slice(0, session.at) : played,
       answers:
-        stage === 'prints' ? [] : stage === 'questions' ? answers.slice(0, session.at) : answers,
+        stage === 'prints' || stage === 'intro'
+          ? []
+          : stage === 'questions'
+            ? answers.slice(0, session.at)
+            : answers,
     }),
     [decklist, prizes, played, answers, stage, session.at],
   )
@@ -478,51 +484,59 @@ function ImportSteps({
   )
   const asksPrizes = taken < 6
 
-  // A stage with nothing (left) to ask moves on; answers past it no longer apply.
-  const moveOn: ImportState | null =
-    stage === 'prints' && !printsQuestion
-      ? { ...session, played: played.slice(0, at), stage: 'questions', at: 0 }
-      : stage === 'questions' && !question
-        ? { ...session, answers: answers.slice(0, at), stage: asksPrizes ? 'prizes' : 'done' }
-        : stage === 'prizes' && !asksPrizes
-          ? { ...session, stage: 'done' }
-          : null
-  useEffect(() => {
-    if (moveOn && !busy) onChange(moveOn)
-  })
-
   // The steps, as the banner counts them. Card questions a pending prints question covers
   // aren't counted: one print settles them.
   const covered = (key: ChoiceKey) =>
     result.prints.some((p) => p.covers.some((k) => sameKey(k, key)))
-  const printSteps = stage === 'prints' ? at + result.prints.length : played.length
-  const cardSteps =
-    stage === 'prints'
-      ? result.questions.filter((q) => !covered(q.key)).length
-      : stage === 'questions'
-        ? at + result.questions.length
-        : answers.length
+  const fromPrints = stage === 'prints' || stage === 'intro'
+  const printSteps = fromPrints ? at + result.prints.length : played.length
+  const cardSteps = fromPrints
+    ? result.questions.filter((q) => !covered(q.key)).length
+    : stage === 'questions'
+      ? at + result.questions.length
+      : answers.length
   const count = printSteps + cardSteps + (asksPrizes ? 1 : 0)
-  // Back from the first card question, or from the prize question.
+
+  // A stage with nothing (left) to ask moves on; answers past it no longer apply. The intro
+  // with no question at all goes straight on to the record.
+  const moveOn: ImportState | null =
+    stage === 'intro' && count === 0
+      ? { ...session, stage: 'prints', at: 0 }
+      : stage === 'prints' && !printsQuestion
+        ? { ...session, played: played.slice(0, at), stage: 'questions', at: 0 }
+        : stage === 'questions' && !question
+          ? { ...session, answers: answers.slice(0, at), stage: asksPrizes ? 'prizes' : 'done' }
+          : stage === 'prizes' && !asksPrizes
+            ? { ...session, stage: 'done' }
+            : null
+  useEffect(() => {
+    if (moveOn && !busy) onChange(moveOn)
+  })
+
+  // Back from the first card question, or from the prize question; null on the first step.
   const lastBefore = (from: 'questions' | 'prizes'): ImportState | null =>
     from === 'prizes' && answers.length > 0
       ? { ...session, stage: 'questions', at: answers.length - 1 }
       : played.length > 0
         ? { ...session, stage: 'prints', at: played.length - 1 }
         : null
+  // Back on the first question: the intro.
+  const intro: ImportState = { ...session, stage: 'intro', at: 0 }
   const go = (next: ImportState | null) => {
     setSkipping(null)
     if (next) onChange(next)
   }
 
   const where =
-    stage === 'prizes'
-      ? 'At the prize question'
-      : printsQuestion
-        ? `At question ${at + 1}: ${printsQuestion.prompt}`
-        : question
-          ? `At question ${printSteps + at + 1}: ${question.prompt} (line ${question.key.line}: "${question.text}")`
-          : 'After the import finished'
+    stage === 'intro'
+      ? 'At the intro'
+      : stage === 'prizes'
+        ? 'At the prize question'
+        : printsQuestion
+          ? `At question ${at + 1}: ${printsQuestion.prompt}`
+          : question
+            ? `At question ${printSteps + at + 1}: ${question.prompt} (line ${question.key.line}: "${question.text}")`
+            : 'After the import finished'
   const report = reporting && (
     <ReportDialog
       text={(note) => bugReportText(session, result, where, note)}
@@ -615,6 +629,19 @@ function ImportSteps({
 
   if (moveOn) return null
 
+  if (stage === 'intro')
+    return (
+      <>
+        <ImportIntro
+          count={count}
+          notes={stopNote}
+          onStart={() => go({ ...session, stage: 'prints', at: 0 })}
+          onStartOver={banner.startOver}
+        />
+        {report}
+      </>
+    )
+
   if (printsQuestion) {
     const saved = played[at] as PlayedPrints | undefined
     const picked =
@@ -627,7 +654,7 @@ function ImportSteps({
       index: at,
       count,
       ready: picked.length > 0 && picksFit,
-      back: () => go({ ...session, at: at - 1 }),
+      back: () => go(at === 0 ? intro : { ...session, at: at - 1 }),
       next: () => go({ ...session, at: at + 1 }),
       skip: () => {
         setSkipping(at)
@@ -695,7 +722,7 @@ function ImportSteps({
       index: printSteps + at,
       count,
       ready: picked !== null,
-      back: () => go(at === 0 ? lastBefore('questions') : { ...session, at: at - 1 }),
+      back: () => go(at === 0 ? (lastBefore('questions') ?? intro) : { ...session, at: at - 1 }),
       // After the last one, the prize question (moveOn).
       next: () => go({ ...session, at: at + 1 }),
       // The first option as the panel shows it: every option fits the game.
@@ -739,7 +766,7 @@ function ImportSteps({
       index: count - 1,
       count,
       ready: true,
-      back: () => go(lastBefore('prizes')),
+      back: () => go(lastBefore('prizes') ?? intro),
       // Finishing from here was warned about (the whole game is shown).
       next: () => go({ ...session, stage: 'done', held: loss ?? undefined }),
     }

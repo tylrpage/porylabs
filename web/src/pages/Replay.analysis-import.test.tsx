@@ -37,6 +37,10 @@ const pickSample = (zone: HTMLElement, name: RegExp) => {
 const banner = () => screen.getByRole('region', { name: 'Import question' })
 
 /** Festival Lead, as played: fill in the sixth prize as Switch. */
+/** Past the intro, to the first question. */
+const startQuestions = async () =>
+  fireEvent.click(await screen.findByRole('button', { name: 'Start' }))
+
 async function importFestivalLead() {
   render(
     <MemoryRouter initialEntries={['/replay']}>
@@ -46,6 +50,7 @@ async function importFestivalLead() {
   const live = await screen.findByRole('region', { name: 'PTCG Live log' })
   pickSample(live, /Festival Lead/)
   fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+  await startQuestions()
   await screen.findByRole('region', { name: 'Import question' })
   fireEvent.click(screen.getByRole('button', { name: 'Unknown prize. Fill it in' }))
   const choose = screen.getByRole('region', { name: 'What was this prize?' })
@@ -68,6 +73,7 @@ async function importMegaLucarioSkipped() {
   const live = await screen.findByRole('region', { name: 'PTCG Live log' })
   pickSample(live, /Mega Lucario/)
   fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+  await startQuestions()
   await screen.findByRole('region', { name: 'Import question' })
   const charcadet = 'Which Charcadet prints did the opponent play?'
   fireEvent.click(

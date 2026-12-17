@@ -130,7 +130,7 @@ Rules go in `docs/ux-guidelines.md`, "Look", as they're decided. Accepted by the
 ## M6.2 — Import & replay ☐
 Grilled with the owner (2026-12-17); the spec is `docs/live-import.md` (Question screen, "The
 intro"; Implementation, "No question whose answer changes nothing" and "Repeated triggers").
-- ☐ The import says why it asks: an intro step before the first question (what the log leaves
+- ☑ The import says why it asks: an intro step before the first question (what the log leaves
   out, how many questions, that every option fits the game, that the count may go down, that
   Skip picks one of those options)
 - ☐ No question whose answer changes nothing (#82, #218, #219): an effect's conditions and

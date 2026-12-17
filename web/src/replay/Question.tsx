@@ -50,7 +50,8 @@ export function QuestionBanner({ step, view }: { step: BannerStep; view?: PanelT
   const tip = useId()
   return (
     <section className="question-banner cut" aria-label="Import question">
-      <button type="button" onClick={step.back} disabled={step.index === 0}>
+      {/* On the first question, Back returns to the intro. */}
+      <button type="button" onClick={step.back}>
         Back
       </button>
       <div className="question-text">
@@ -99,6 +100,58 @@ export function QuestionBanner({ step, view }: { step: BannerStep; view?: PanelT
         Start over
       </button>
     </section>
+  )
+}
+
+/** Before the first question (docs/live-import.md, Question screen, "The intro"): what a log
+ *  leaves out and how many questions are left. Start over stays in the bar above it; there is
+ *  no Back. */
+export function ImportIntro({
+  count,
+  notes,
+  onStart,
+  onStartOver,
+}: {
+  /** Every question left, the prize question included. */
+  count: number
+  /** Problems with the import (where it stopped), as the questions show them. */
+  notes?: ReactNode
+  onStart(): void
+  onStartOver(): void
+}) {
+  const heading = useId()
+  return (
+    <>
+      <div className="intro-bar">
+        <button type="button" onClick={onStartOver}>
+          Start over
+        </button>
+      </div>
+      <section className="import-intro cut" aria-labelledby={heading}>
+        <h2 id={heading}>A few questions before the replay</h2>
+        <p>
+          A PTCG Live log leaves some details out, but we&apos;ve worked out as much about the game
+          as possible.{' '}
+          <strong>
+            {count} {count === 1 ? 'question is' : 'questions are'}
+          </strong>{' '}
+          left.
+        </p>
+        <ul>
+          <li>Every option shown fits the rest of the game.</li>
+          <li>An answer can settle other questions, so the count may go down.</li>
+          <li>
+            <strong>Skip</strong> picks one of those options for you.
+          </li>
+        </ul>
+        {notes}
+        <div className="zone-actions">
+          <button type="button" className="primary" onClick={onStart}>
+            Start
+          </button>
+        </div>
+      </section>
+    </>
   )
 }
 

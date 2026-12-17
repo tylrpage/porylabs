@@ -10,6 +10,8 @@ import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
 import venusaurLog from '../../../solver/tests/fixtures/live/venusaur-solar-transfer.txt?raw'
 import venusaurDeck from '../../../solver/tests/fixtures/live/venusaur-solar-transfer.deck.txt?raw'
+import rayquazaLog from '../../../solver/tests/fixtures/live/alakazam-mrayquaza.txt?raw'
+import rayquazaDeck from '../../../solver/tests/fixtures/live/alakazam-mrayquaza.deck.txt?raw'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -39,11 +41,16 @@ const pickSample = (zone: HTMLElement, name: RegExp) => {
 
 /** Festival Lead: the log shows you taking five prizes; fill in the sixth as Switch. Your
  *  first deck search is the Ultra Ball on your turn 1. */
+/** Past the intro, to the first question. */
+const startQuestions = async () =>
+  fireEvent.click(await screen.findByRole('button', { name: 'Start' }))
+
 async function importFestivalLead() {
   renderReplay()
   const live = await screen.findByRole('region', { name: 'PTCG Live log' })
   pickSample(live, /Festival Lead/)
   fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+  await startQuestions()
   const banner = await screen.findByRole('region', { name: 'Import question' })
   fireEvent.click(screen.getByRole('button', { name: 'Unknown prize. Fill it in' }))
   const choose = screen.getByRole('region', { name: 'What was this prize?' })
@@ -59,6 +66,7 @@ describe('Live log import', () => {
     const live = await screen.findByRole('region', { name: 'PTCG Live log' })
     pickSample(live, /Festival Lead/)
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+    await startQuestions()
 
     // The prize question: five taken face up, one unknown to fill in.
     const banner = await screen.findByRole('region', { name: 'Import question' })
@@ -101,6 +109,7 @@ describe('Live log import', () => {
     const live = await screen.findByRole('region', { name: 'PTCG Live log' })
     pickSample(live, /Festival Lead/)
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+    await startQuestions()
     await screen.findByRole('region', { name: 'Import question' })
 
     fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
@@ -118,6 +127,77 @@ describe('Live log import', () => {
     )
     expect(await screen.findByRole('region', { name: 'PTCG Live log' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Import question' })).toBeNull()
+  })
+
+  describe('The intro before the questions', () => {
+    const intro = () => screen.queryByRole('region', { name: 'A few questions before the replay' })
+
+    it('opens on the intro, counting every question, the prize question included', async () => {
+      renderReplay()
+      const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+      pickSample(live, /Mega Lucario/)
+      fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+
+      const shown = await screen.findByRole('region', { name: 'A few questions before the replay' })
+      expect(screen.queryByRole('region', { name: 'Import question' })).toBeNull()
+      expect(shown).toHaveTextContent(
+        "A PTCG Live log leaves some details out, but we've worked out as much about the game as possible.",
+      )
+      expect(shown).toHaveTextContent('Every option shown fits the rest of the game.')
+      expect(shown).toHaveTextContent(
+        'An answer can settle other questions, so the count may go down.',
+      )
+      expect(shown).toHaveTextContent('Skip picks one of those options for you.')
+      const count = Number(/(\d+) questions are left/.exec(shown.textContent!)![1])
+      // The Charcadet prints, the card questions, and your prizes last.
+      expect(count).toBeGreaterThan(2)
+      // No Back on the intro; Start over stays.
+      expect(within(shown).queryByRole('button', { name: 'Back' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Start over' })).toBeInTheDocument()
+
+      // Start: question 1 of the same count.
+      fireEvent.click(within(shown).getByRole('button', { name: 'Start' }))
+      const banner = () => screen.getByRole('region', { name: 'Import question' })
+      expect(banner()).toHaveTextContent('Which Charcadet prints did the opponent play?')
+      expect(banner()).toHaveTextContent(`1 of ${count}`)
+      expect(intro()).toBeNull()
+
+      // Back on the first question: the intro again; Start: the first question again.
+      fireEvent.click(within(banner()).getByRole('button', { name: 'Back' }))
+      expect(screen.queryByRole('region', { name: 'Import question' })).toBeNull()
+      fireEvent.click(within(intro()!).getByRole('button', { name: 'Start' }))
+      expect(banner()).toHaveTextContent('Which Charcadet prints did the opponent play?')
+    })
+
+    it('says "1 question" when only the prize question is left, and Back returns to it', async () => {
+      renderReplay()
+      const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+      pickSample(live, /Festival Lead/)
+      fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+      const shown = await screen.findByRole('region', { name: 'A few questions before the replay' })
+      expect(shown).toHaveTextContent('1 question is left.')
+      fireEvent.click(within(shown).getByRole('button', { name: 'Start' }))
+      const banner = screen.getByRole('region', { name: 'Import question' })
+      expect(banner).toHaveTextContent('What were your prize cards?')
+      fireEvent.click(within(banner).getByRole('button', { name: 'Back' }))
+      expect(intro()).toBeInTheDocument()
+    })
+
+    it('has no intro when there is no question: the record opens', async () => {
+      // You took all six prizes, and the log settles everything.
+      renderReplay()
+      const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+      fireEvent.change(within(live).getByLabelText('PTCG Live log'), {
+        target: { value: rayquazaLog },
+      })
+      fireEvent.change(within(live).getByLabelText('Your decklist'), {
+        target: { value: rayquazaDeck },
+      })
+      fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+      expect(await screen.findByRole('button', { name: 'Copy Study' })).toBeInTheDocument()
+      expect(intro()).toBeNull()
+      expect(screen.queryByRole('region', { name: 'Import question' })).toBeNull()
+    })
   })
 
   describe('Change answers keeps notes with their actions', () => {
@@ -221,6 +301,7 @@ describe('Live log import', () => {
       },
     })
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+    await startQuestions()
 
     // A print question: the banner, and the options in the board's place.
     // Each question remounts the viewer, so the banner is found again each time.
@@ -285,6 +366,7 @@ describe('Live log import', () => {
       target: { value: venusaurDeck },
     })
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+    await startQuestions()
 
     const prompt = 'Which Pokémon was Basic Grass Energy moved from?'
     await screen.findByRole('region', { name: 'Import question' })
@@ -321,6 +403,7 @@ describe('Live log import', () => {
     const live = await screen.findByRole('region', { name: 'PTCG Live log' })
     pickSample(live, /Mega Lucario/)
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+    await startQuestions()
 
     const prompt = 'Which Charcadet prints did the opponent play?'
     await screen.findByRole('region', { name: 'Import question' })
@@ -354,6 +437,7 @@ describe('Live log import', () => {
     const live = await screen.findByRole('region', { name: 'PTCG Live log' })
     pickSample(live, /dialogs/)
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+    await startQuestions()
 
     const prompt = 'Which Charcadet prints did the opponent play?'
     const banner = await screen.findByRole('region', { name: 'Import question' })
@@ -385,6 +469,7 @@ describe('Live log import', () => {
     const live = await screen.findByRole('region', { name: 'PTCG Live log' })
     pickSample(live, /dialogs/)
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+    await startQuestions()
     const prompt = 'Which Charcadet prints did the opponent play?'
     await screen.findByRole('region', { name: 'Import question' })
     const banner = () => screen.getByRole('region', { name: 'Import question' })
@@ -514,6 +599,7 @@ describe('Live log import', () => {
     const live = await screen.findByRole('region', { name: 'PTCG Live log' })
     pickSample(live, /Mega Lucario/)
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+    await startQuestions()
     await screen.findByRole('region', { name: 'Import question' })
     const banner = () => screen.getByRole('region', { name: 'Import question' })
     const charcadet = 'Which Charcadet prints did the opponent play?'

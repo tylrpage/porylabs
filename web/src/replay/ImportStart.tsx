@@ -139,7 +139,7 @@ function LiveZone({
         prizes: [],
         played: [],
         answers: [],
-        stage: 'prints',
+        stage: 'intro',
         at: 0,
       })
   }

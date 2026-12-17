@@ -21,8 +21,9 @@ export type Session =
       played: PlayedPrints[]
       /** One per card question, in the order asked. */
       answers: Answer[]
-      /** Where the import is: the opponent's prints questions, the card questions, the prize
-       *  question (last), or done (the record opens in the normal viewer). */
+      /** Where the import is: the intro (before the first question, skipped when there is
+       *  none), the opponent's prints questions, the card questions, the prize question
+       *  (last), or done (the record opens in the normal viewer). */
       stage: ImportStage
       /** The Study's notes, once the import is done. */
       notes?: StudyNote[]
@@ -38,7 +39,7 @@ export type Session =
       at: number
     }
 
-export type ImportStage = 'prints' | 'questions' | 'prizes' | 'done'
+export type ImportStage = 'intro' | 'prints' | 'questions' | 'prizes' | 'done'
 
 /** An import session as saved before the stages: the prize question came first. */
 interface OldImport {

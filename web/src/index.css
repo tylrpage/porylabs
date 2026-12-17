@@ -119,9 +119,10 @@ a {
   height: 100dvh;
 }
 
-/* With nothing open (the import zones) the page grows past the window instead, or the
-   stacked zones would run under the footer. */
-.shell.wide .screen:has(.import-start) {
+/* With nothing open (the import zones), or on the import's intro, the page grows past the
+   window instead, or the stacked zones (a long intro on a short window) would run under the
+   footer. */
+.shell.wide .screen:has(.import-start, .import-intro) {
   height: auto;
   min-height: 100vh;
   min-height: 100dvh;
