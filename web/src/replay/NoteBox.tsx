@@ -83,9 +83,14 @@ export function NoteBar({
   const box = useRef<HTMLTextAreaElement>(null)
   const strip = useRef<HTMLButtonElement>(null)
   const [reach, setReach] = useState<number | null>(null)
-  // Unfolded by a tap (or the log's Note button): ready to type in.
+  // Unfolded by a tap (or the log's Note button): ready to carry on writing, the cursor at the
+  // end and the end in view.
   useEffect(() => {
-    if (open) box.current?.focus()
+    const el = box.current
+    if (!open || !el) return
+    el.focus()
+    el.setSelectionRange(el.value.length, el.value.length)
+    el.scrollTop = el.scrollHeight
   }, [open])
   // How far down the box reaches: to the middle of the top player's Bench row, measured,
   // since the mat sits in whatever height is spare. Unmeasured (no layout), a fixed height.

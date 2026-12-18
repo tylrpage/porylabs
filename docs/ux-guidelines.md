@@ -206,7 +206,8 @@ Studies and notes".
 - **Reporting is one place** (owner, 2026-12-17): every report button opens the same Report
   dialog, preset for where it was pressed, and the dialog says what gets sent.
 - **A node's note is read and written on the board** (owner, 2026-12-17): the note bar at its
-  top, like a slide's speaker notes; the log only marks and jumps.
+  top, like a slide's speaker notes; the log only marks and jumps (a glimpse on hover, as on
+  the timeline).
 - **Answers are about where you are.** The Analysis tab shows the current node's goals;
   the rest of the Study is a short list of jump links, and markers on the timeline and in
   the log. Never a wall of every result.

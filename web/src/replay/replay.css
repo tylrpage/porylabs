@@ -1124,16 +1124,20 @@ input.study-title {
   transform: translateX(-50%) rotate(45deg);
 }
 
-/* Note: a small square above the bar, in the accent colour. */
+/* Note: the note icon above the bar, as in the log and the note bar. */
 .tl-mark.note {
-  top: -0.45rem;
-  width: 0.55rem;
-  height: 0.55rem;
-  border: 2px solid var(--surface);
-  background: var(--accent-line);
+  top: -0.6rem;
+  display: flex;
+  color: var(--mark);
 }
 
-/* Goal: a ring above the bar, centred on its node; over a note's square when the node has
+.tl-mark.note .icon {
+  width: 0.95rem;
+  height: 0.95rem;
+  filter: drop-shadow(0 0 1px var(--surface)) drop-shadow(0 0 1px var(--surface));
+}
+
+/* Goal: a ring above the bar, centred on its node; over a note's icon when the node has
    both, so both show without leaving the node. */
 .tl-mark.goal {
   top: -0.45rem;
@@ -1144,7 +1148,7 @@ input.study-title {
   background: var(--surface);
 }
 .tl-mark.goal.over-note {
-  top: -1.1rem;
+  top: -1.25rem;
 }
 
 .tl-handle {
@@ -1245,14 +1249,19 @@ input.study-title {
 .log {
   flex: 1;
   min-height: 0;
-  /* Reaches 0.75rem past its box on the left (into the gap beside the board, or the sheet's
-     padding), so the Note buttons there aren't clipped by the scrolling. */
-  margin: 0 0 0 -0.75rem;
-  padding: 0.25rem 0.25rem 0.25rem 1rem;
+  /* Reaches 1.2rem past its box on the left (across the gap beside the board, or the
+     sheet's padding), so the Note buttons there aren't clipped by the scrolling. */
+  margin: 0 0 0 -1.2rem;
+  padding: 0.25rem 0.25rem 0.25rem 1.45rem;
   list-style: none;
   overflow-y: auto;
   overscroll-behavior: contain;
   font-size: 0.88rem;
+}
+
+/* The sheet has only its 0.75rem padding to reach into: the entries sit a little further in. */
+.log-sheet .log {
+  margin-left: -0.75rem;
 }
 
 .log-turn {
@@ -1362,13 +1371,13 @@ input.study-title {
   pointer-events: none;
 }
 
-/* The Note button: a bigger note with a star cut out, at the entry's left edge, over the card
+/* The Note button: a bigger note icon, at the entry's left edge, over the card
    and the gap beside the log (owner, 2026-12-17). */
 .log .log-note {
   position: absolute;
   z-index: 2;
-  top: 0.6rem;
-  left: -0.95rem;
+  top: 0.49rem;
+  left: -1.4rem;
   display: inline-flex;
   padding: 0;
   border: none;
@@ -1376,9 +1385,27 @@ input.study-title {
   color: var(--mark);
 }
 
+/* The timeline's tip, above the icon, starting at its left edge. */
+.log-note-tip {
+  position: absolute;
+  bottom: calc(100% + 0.2rem);
+  left: 0;
+  --cut: 0.3rem;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.8rem;
+  color: var(--text);
+  white-space: nowrap;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.log .log-note:is(:hover, :focus-visible) .log-note-tip {
+  visibility: visible;
+}
+
 .log .log-note .icon {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.725rem;
+  height: 1.725rem;
   filter: drop-shadow(0 0 1px var(--surface));
 }
 

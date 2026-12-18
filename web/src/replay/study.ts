@@ -181,3 +181,14 @@ export function readNotes(value: unknown): StudyNote[] {
   }
   return notes
 }
+
+/** The most of a note a glimpse shows (the timeline's tip). */
+const GLIMPSE = 20
+
+/** A note on one line, capped at a word near `GLIMPSE` characters with "…" when longer. */
+export function noteGlimpse(text: string): string {
+  const one = text.trim().split(/\s+/).join(' ')
+  if (one.length <= GLIMPSE) return one
+  const space = one.slice(0, GLIMPSE + 1).lastIndexOf(' ')
+  return `${one.slice(0, space > 0 ? space : GLIMPSE)}…`
+}

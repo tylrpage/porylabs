@@ -8,7 +8,7 @@ import { useViewer } from './context.ts'
 import { cardName, partsText, type Described, type LogStep } from './steps.ts'
 import { Player, Text } from './Text.tsx'
 import Icon from './Icons.tsx'
-import type { NoteAt } from './study.ts'
+import { noteGlimpse, type NoteAt } from './study.ts'
 import UnsupportedMark from './UnsupportedMark.tsx'
 
 interface Entry {
@@ -92,7 +92,11 @@ export default function Log({
         {/* At the entry's left edge, over the card and the gap beside the log, to stand out. */}
         {note && onNote && (
           <button type="button" className="log-note" aria-label="Note" onClick={() => onNote(pos)}>
-            <Icon name="noteStar" />
+            <Icon name="note" />
+            {/* The timeline's tip, on hover or focus. */}
+            <span className="log-note-tip cut floating" aria-hidden="true">
+              Note: {noteGlimpse(noteNodes?.get(node) ?? '')}
+            </span>
           </button>
         )}
         {goalNodes?.has(node) && onGoals && (

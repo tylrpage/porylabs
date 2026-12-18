@@ -500,14 +500,16 @@ One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the
   The same on phones.
 - **A goal's note** is its own section at the bottom of the goal card: a divider, a small
   "Note" label, the text box, set apart from the result and the line tree.
-- **Markers:** the timeline gets a note marker and a goal marker where a node has them. A
-  log entry with a note shows a **Note** button (our note icon, bigger, with a star cut out,
+- **Markers:** the timeline gets a note marker (the note icon) and a goal marker where a node has them. A
+  log entry with a note shows a **Note** button (our note icon, a page with two lines of text, bigger,
   at the entry's left edge over its card and the gap beside the log), never the text: it jumps
-  there and unfolds the note bar. The goal icon jumps there and opens Analysis.
+  there and unfolds the note bar. Hovering the timeline's note marker or the Note button shows
+  the same tip: "Note: " and the note on one line, capped near 20 characters at a word with
+  "…" (owner, 2026-12-17). The goal icon jumps there and opens Analysis.
   Built (`web/src/replay/NoteBox.tsx`): folded, a button in the box's place (aria "Note:
   <first line>" or "Add a note"), kept hidden in place while unfolded so the board never
   moves; unfolded, the textarea grows from the same top edge, its height measured to the
-  middle of the top area's Bench row (10rem until measured), focused. Switching to another
+  middle of the top area's Bench row (10rem until measured), focused with the cursor at the end. Switching to another
   window doesn't fold it. A note with only spaces counts as empty. The log's Note button is "Note"; on a
   phone it closes the log sheet. A goal's note is a fieldset ("Note" legend under a divider)
   that also saves as you type.

@@ -354,6 +354,10 @@ describe('notes', () => {
     fireEvent.click(noteStrip())
     expect(noteBox()).toHaveValue('Should have gone second\nThe hand was weak')
     expect(noteBox()).toHaveFocus()
+    // The cursor at the end, to carry on writing.
+    const end = 'Should have gone second\nThe hand was weak'.length
+    const box = noteBox() as HTMLTextAreaElement
+    expect([box.selectionStart, box.selectionEnd]).toEqual([end, end])
     fireEvent.keyDown(noteBox()!, { key: 'Escape' })
     expect(noteBox()).toBeNull()
     expect(noteStrip()).toHaveFocus()
@@ -373,14 +377,17 @@ describe('notes', () => {
     expect(noteStrip()).toHaveAccessibleName('Add a note')
   })
 
-  it("shows no text in the log: an entry's Note button jumps there and unfolds the bar", async () => {
+  it("shows no text in the log but its Note button's tip; the button jumps there and unfolds the bar", async () => {
     await addNote('Should have gone second')
     fireEvent.keyDown(noteBox()!, { key: 'Escape' })
     fireEvent.keyDown(window, { key: 'End' })
     const log = openLog()
+    // Only the Note button's hover tip has a glimpse of it.
     expect(within(log).queryByText(/Should have gone second/)).toBeNull()
     expect(within(log).queryByRole('button', { name: 'Add note' })).toBeNull()
     const note = within(log).getByRole('button', { name: 'Note' })
+    // Its hover tip is the timeline's: the note in a glimpse.
+    expect(note).toHaveTextContent('Note: Should have gone…')
     fireEvent.click(note)
     // The log sheet closes to show the board.
     expect(screen.queryByRole('dialog', { name: 'Log' })).toBeNull()

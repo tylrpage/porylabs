@@ -2,8 +2,9 @@
 // markers and a draggable position line. It is a real slider for keyboard and screen readers.
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { useViewer } from './context.ts'
+import Icon from './Icons.tsx'
 import type { LogStep, TurnSpan } from './steps.ts'
-import type { NoteAt } from './study.ts'
+import { noteGlimpse, type NoteAt } from './study.ts'
 
 const LONG_PRESS = 450
 
@@ -48,7 +49,8 @@ export default function Timeline({
 
   const markers: { pos: number; text: string; kind: string; side?: string }[] = []
   const startNote = notes?.get(null)
-  if (startNote !== undefined) markers.push({ pos: 0, text: `Note: ${startNote}`, kind: 'note' })
+  if (startNote !== undefined)
+    markers.push({ pos: 0, text: `Note: ${noteGlimpse(startNote)}`, kind: 'note' })
   const startGoals = goals?.get(null)
   if (startGoals !== undefined)
     markers.push({
@@ -59,7 +61,8 @@ export default function Timeline({
   steps.forEach((s, i) => {
     if (s.ko) markers.push({ pos: i + 1, text: s.ko.text, kind: 'ko', side: v.side(s.ko.owner) })
     const note = notes?.get(s.node)
-    if (note !== undefined) markers.push({ pos: i + 1, text: `Note: ${note}`, kind: 'note' })
+    if (note !== undefined)
+      markers.push({ pos: i + 1, text: `Note: ${noteGlimpse(note)}`, kind: 'note' })
     const goal = goals?.get(s.node)
     if (goal !== undefined)
       markers.push({
@@ -138,7 +141,9 @@ export default function Timeline({
                 window.setTimeout(() => setTip(null), 1500)
               }, LONG_PRESS)
             }}
-          />
+          >
+            {m.kind === 'note' && <Icon name="note" />}
+          </span>
         ))}
         <span className="tl-handle" style={{ left: left(at) }} />
       </div>

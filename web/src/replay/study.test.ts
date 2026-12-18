@@ -1,7 +1,7 @@
 // A Study's goals and notes as a Study file stores them (studyFile.ts).
 import { describe, expect, it } from 'vitest'
 import type { GameRecord } from '../game/solver.ts'
-import { MAX_NOTE, type Study, type StudyGoal, thinningOf } from './study.ts'
+import { MAX_NOTE, noteGlimpse, type Study, type StudyGoal, thinningOf } from './study.ts'
 import { readStudyFile, writeStudyFile } from './studyFile.ts'
 
 const record = { format: 'porytools-game', version: 1, nodes: [] } as unknown as GameRecord
@@ -210,5 +210,18 @@ describe('goals and notes in a Study file', () => {
       'y'.repeat(MAX_NOTE),
       undefined,
     ])
+  })
+})
+
+describe('noteGlimpse', () => {
+  it('keeps a short note whole, on one line', () => {
+    expect(noteGlimpse('Went second\n  then')).toBe('Went second then')
+  })
+  it('caps a long note at a word, with an ellipsis', () => {
+    expect(noteGlimpse('Should have played Ultra Ball')).toBe('Should have played…')
+    expect(noteGlimpse('Should have gone second')).toBe('Should have gone…')
+  })
+  it('cuts a word longer than the cap', () => {
+    expect(noteGlimpse('x'.repeat(100))).toBe(`${'x'.repeat(20)}…`)
   })
 })
