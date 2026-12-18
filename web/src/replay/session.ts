@@ -76,6 +76,11 @@ export function migrate(session: Session): Session {
 
 /** The log with both usernames replaced (You → "Player", the opponent → "Opponent"). */
 export function anonymizeLog(log: string): string {
+  return anonymizer(log)(log)
+}
+
+/** Replaces the log's two usernames in any text from it (a line, a message about a line). */
+export function anonymizer(log: string): (text: string) => string {
   const lines = log.split(/\r?\n/)
   const names: [string, string][] = []
   lines.forEach((line, i) => {
@@ -87,5 +92,5 @@ export function anonymizeLog(log: string): string {
   })
   // Longest first, so a name inside the other one isn't replaced half-way.
   names.sort((a, b) => b[0].length - a[0].length)
-  return names.reduce((text, [name, as]) => text.split(name).join(as), log)
+  return (text) => names.reduce((t, [name, as]) => t.split(name).join(as), text)
 }

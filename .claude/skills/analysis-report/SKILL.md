@@ -1,16 +1,19 @@
 ---
 name: analysis-report
-description: Reproduce and fix a porytools Analysis report, the JSON a player copies with "Report issue" or "Copy error" (format porytools-feedback). Use when the owner pastes one, or a file holding one, to find what the solver did and fix it.
+description: Reproduce and fix a porytools report, the JSON file a player downloads from the Report dialog (format porytools-report), for a goal it carries. Use when the owner gives one (a file, or pasted) to find what the solver did and fix it.
 ---
 
-# Fixing an Analysis report
+# Fixing a report
 
-A report is the JSON the Analysis tab copies (`web/src/replay/feedback.ts`): "Report issue"
-(the answer and the player's text) or "Copy error" (an `"error"` field and no answer). Both
-carry the goal, the node and the Study (its Study file's JSON, `study`), so the game can be
-reproduced exactly. Version 1 reports (with a Study code) aren't read any more.
+A report is the JSON file the Report dialog downloads (`porytools-report-<date>.json`,
+`web/src/replay/report.ts`; format in `docs/solver.md`, "Missed lines"): the player's `text`,
+the `node` and `turn` they were on, the game (`record`), and `goals`, each goal they ticked
+with its result: `answer` (odds and line), or `error` and no answer for a failed run ("Report
+error"). An import's report also has `import` (where it was, where it stopped, the
+anonymized log, deck and answers): read that part by hand, as an import bug. Older reports
+(`porytools-feedback`, copied to the clipboard) aren't read any more.
 
-**Read its `"solver"` section first** (`docs/solver.md`, "The report's solver section"; older
+**Read a goal's `"solver"` section first** (`docs/solver.md`, "The report's solver section"; older
 reports lack it). An answer's has each draw on the tree: the line to it, its harmless cards
 and harmless stack, and every group (before the tree merges them) with its chance, odds,
 the cards it counts apart, its example hand and its `source` (the line rules that proposed
@@ -21,19 +24,18 @@ before anything is run. A big section is trimmed (40 draws, each draw's 20 likel
 
 ## 1. Reproduce it
 
-1. **Save the report** as a file in the scratchpad (`<slug>.json`), unless the owner gave a
-   path. A pasted report is usually still on the clipboard: save it with PowerShell
+1. **Use the report's file** where the owner put it. If they pasted it instead, it is
+   usually still on the clipboard: save it to the scratchpad (`<slug>.json`) with PowerShell
    (`Get-Clipboard -Raw | Out-File -Encoding utf8 -NoNewline <path>`) and check it's the same
-   report (its `node` and `feedback` match), rather than writing the long Study back out.
-   Only when the clipboard holds something else, write the file yourself, copying the `study`
-   object exactly: if the script says the Study doesn't read, the copy is off.
+   report (its `node` and `text` match), rather than writing the long record back out.
 2. **Make the job file.** From `web/`, with the WASM current (`npm run wasm` if Rust changed
    since it was built):
-   `node scripts/repro/repro.ts <report.json>`
-   It reads the Study, builds the job the Replay page sends the solver (the page's own code,
+   `node scripts/repro/repro.ts <report.json> [--goal <n>]`
+   It reads the report's game and its first goal (`--goal 2` for the second; it says when
+   there are more), builds the job the Replay page sends the solver (the page's own code,
    `src/replay/goalJob.ts`), writes `<slug>.job.json` beside the report, and reruns it in
-   WASM at the report's thinning level (its goal's `thinning`; a report from before the
-   option ran at "All thinning", `docs/solver.md`, "The thinning option"). It prints the
+   WASM at the goal's thinning level (its `thinning`, `docs/solver.md`, "The thinning
+   option"). It prints the
    report's result ("Then") and today's ("Now"), then the report's solver section and today's. "Same: no" on a fresh main means someone already fixed it: check the
    line before working on it.
 3. **Read the tree.** From `solver/`:
@@ -77,7 +79,7 @@ Tell the owner which kind it is, and the cause, before a fix that changes a rule
 
 ## 3. Fix it, test first
 
-Use the `tdd` skill. Expected values come from the player's feedback, card text, rulings and
+Use the `tdd` skill. Expected values come from the player's text, card text, rulings and
 closed forms, never from the code's output.
 
 - **The report as a regression test:** copy the report and its job into

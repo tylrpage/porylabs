@@ -1052,30 +1052,37 @@ again. The format is `solver::missed_lines` (`MissedLine`; a report's `source` i
 list, `or` goals too: the kept small boards' `or` comparison owns those entries.
 Stale games of the wide run (below) are skipped, and their entries kept as they are.
 
-**Feedback** (no backend yet): each goal's answer, and "Too big for now", has **Report issue** (was "Know a better line?", renamed by the owner 2026-12-04). It opens a box ("Please fill in what lines of play are missing, or what looks wrong") and a **Copy** button for
-versioned JSON the player sends the owner; a database can store it as-is later:
+**Reports** (M6.3 06): each goal's answer, and "Too big for now", has **Report issue** (was "Know a better line?", renamed by the owner 2026-12-04). It opens the one Report dialog (`docs/replay-viewer.md`, "Report (M6.3)") with that goal ticked; **Download report** saves the versioned JSON the player sends the owner (`web/src/replay/report.ts`):
 
 ```json
 {
-  "format": "porytools-feedback",
-  "version": 2,
+  "format": "porytools-report",
+  "version": 1,
+  "text": "their words",
   "node": 44,
-  "turn": "your turn 4",
-  "goal": { "...": "the Goal as the Study stores it" },
-  "goalText": "Solrock and Riolu in hand, this turn",
-  "answer": { "odds": 0.87, "line": ["Bench Meowth ex", "..."] },
-  "outs": ["Riolu", "Solrock", "Ultra Ball", "Poké Pad", "Fighting Gong"],
-  "notConsidered": ["Team Rocket's Petrel"],
-  "skipped": [{ "card": "Ultra Ball", "step": "its discard", "reason": "TooFewPicks" }],
-  "solver": { "draws": ["..."], "harmless": [] },
-  "cardSupport": "<version>",
-  "feedback": "their text",
-  "study": { "format": "porytools-study", "version": 2, "...": "the Study file's JSON" }
+  "turn": "Your turn 4",
+  "goals": [
+    {
+      "goal": { "...": "the Goal as the Study stores it, its thinning level always written" },
+      "goalText": "Solrock and Riolu in hand, this turn",
+      "answer": { "odds": 0.87, "line": ["Bench Meowth ex", "..."] },
+      "outs": ["Riolu", "Solrock", "Ultra Ball", "Poké Pad", "Fighting Gong"],
+      "notConsidered": ["Team Rocket's Petrel"],
+      "skipped": [{ "card": "Ultra Ball", "step": "its discard", "reason": "TooFewPicks" }],
+      "solver": { "draws": ["..."], "harmless": [] }
+    }
+  ],
+  "import": { "...": "an import's: where, stop, log (anonymized), deck, prizes, played, answers" },
+  "record": { "format": "porytools-game", "...": "the game the node is in" },
+  "site": "<commit>",
+  "cardSupport": "<version>"
 }
 ```
 
-A run that fails ("Couldn't find the odds: …") has **Copy error** instead: the same JSON with
-`"answer": null`, an `"error"` field after it holding the message, and empty `"feedback"`.
+`goals` holds the goals ticked in the dialog (none, one or all of the node's). A run that fails
+("Couldn't find the odds: …") has **Report error** instead, ticking its goal: its entry has
+`"answer": null` and an `"error"` field after it holding the message. Reports of before
+(`porytools-feedback`, copied to the clipboard) aren't read.
 
 ### The report's solver section
 
@@ -1110,7 +1117,7 @@ version stays 1, and older reports simply lack it):
 
 A big answer's full section runs to megabytes (Lucario node 26: 74 draws, 15,428 groups,
 3.6 MB), too much to paste, so the report carries the first 40 draws and each draw's 20
-likeliest groups (`reportedSolver` in `web/src/replay/feedback.ts`), with `groupsLeft` (their
+likeliest groups (`reportedSolver` in `web/src/replay/report.ts`), with `groupsLeft` (their
 count and chance) on a trimmed draw and `drawsLeft` after the last; `solver/tests/report.rs`
 prints the full section of today's run.
 

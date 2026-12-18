@@ -18,7 +18,7 @@ export type RunStatus =
   /** The line rules don't answer this goal yet. */
   | { kind: 'notAnsweredYet' }
   | { kind: 'cancelled' }
-  /** The run failed: why, and the solver section where it was raised (for Copy error). */
+  /** The run failed: why, and the solver section where it was raised (for Report error). */
   | { kind: 'failed'; message: string; solver?: SolverReport }
 
 /** What a run needs, worked out at the goal's node. */

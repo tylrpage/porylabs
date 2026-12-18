@@ -2,7 +2,7 @@
 // browser. A test seeds its Study or import here, opens the page here and reads back what the
 // page saved here, never through browser storage itself, so moving where Studies are kept
 // changes only this file.
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { expect, vi } from 'vitest'
 import App from '../App.tsx'
@@ -126,14 +126,14 @@ export interface Exported {
   text: string
 }
 
-/** File ▸ Export: the file it downloads. */
-export async function exportStudy(): Promise<Exported> {
+/** The file `act` downloads (File ▸ Export, Download report). */
+export async function captureDownload(act: () => void): Promise<Exported> {
   let blob: Blob | null = null
   let fileName = ''
   const had = { create: URL.createObjectURL, revoke: URL.revokeObjectURL }
   URL.createObjectURL = (b: Blob | MediaSource) => {
     blob = b as Blob
-    return 'blob:study'
+    return 'blob:download'
   }
   URL.revokeObjectURL = () => {}
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
@@ -142,14 +142,32 @@ export async function exportStudy(): Promise<Exported> {
     fileName = this.download
   })
   try {
-    pickMenuItem('File', 'Export')
+    act()
   } finally {
     click.mockRestore()
     URL.createObjectURL = had.create
     URL.revokeObjectURL = had.revoke
   }
-  if (!blob) throw new Error('Export downloaded nothing')
+  if (!blob) throw new Error('Nothing was downloaded')
   return { fileName, text: await (blob as Blob).text() }
+}
+
+/** File ▸ Export: the file it downloads. */
+export function exportStudy(): Promise<Exported> {
+  return captureDownload(() => pickMenuItem('File', 'Export'))
+}
+
+/** The open Report dialog. */
+export function reportDialog(): HTMLElement {
+  return screen.getByRole('dialog', { name: 'Report a problem' })
+}
+
+/** The Report dialog's Download report: the report's file name and JSON. */
+export async function downloadReport(): Promise<{ fileName: string; json: any }> {
+  const { fileName, text } = await captureDownload(() =>
+    fireEvent.click(within(reportDialog()).getByRole('button', { name: 'Download report' })),
+  )
+  return { fileName, json: JSON.parse(text) }
 }
 
 /** On Your Studies: Open a file, picking this file. */

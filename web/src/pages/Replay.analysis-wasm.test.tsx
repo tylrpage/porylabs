@@ -3,14 +3,14 @@
 // first deck search: the prizes known). The fixture, `solver-after-first-search.json`, is
 // written by the solver's tests (`line_rules.rs`, `no_draw_board`). A file of its own, since
 // the card data loads once per file.
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixtureFetch } from '../cards/fixture.ts'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import afterFirstSearch from '../../../solver/tests/fixtures/solver-after-first-search.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
-import { forgetSaved, openReplay, seedStudy } from './replayTestPage.tsx'
+import { downloadReport, forgetSaved, openReplay, seedStudy } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -87,12 +87,7 @@ describe('the Analysis tab through the WASM solver', () => {
     )
   }, 20_000)
 
-  it("copies the answer's line and outs as feedback", async () => {
-    const written: string[] = []
-    vi.stubGlobal('navigator', {
-      ...navigator,
-      clipboard: { writeText: (t: string) => (written.push(t), Promise.resolve()) },
-    })
+  it("reports the answer's line and outs", async () => {
     openReplay()
     await screen.findByRole('slider', { name: 'Action' })
     fireEvent.keyDown(window, { key: 'End' })
@@ -104,9 +99,7 @@ describe('the Analysis tab through the WASM solver', () => {
     const card = within(sheet).getAllByRole('article')[0]
     await within(card).findByText('100%', {}, slow)
     fireEvent.click(within(card).getByRole('button', { name: 'Report issue' }))
-    fireEvent.click(within(card).getByRole('button', { name: 'Copy' }))
-    await waitFor(() => expect(written).toHaveLength(1))
-    const json = JSON.parse(written[0])
+    const [json] = (await downloadReport()).json.goals
     expect(json.answer.odds).toBe(1)
     expect(json.answer.line.join(' ')).toMatch(/Ultra Ball/)
     expect(json.outs).toEqual(['Mega Lucario ex', 'Ultra Ball', 'Ultra Ball (in your hand)'])

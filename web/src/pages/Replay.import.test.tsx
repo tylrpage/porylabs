@@ -101,7 +101,7 @@ describe('Live log import', () => {
     // The menu bar's Report is always there.
     fireEvent.click(screen.getByRole('button', { name: 'Report' }))
     const report = screen.getByRole('dialog', { name: 'Report a problem' })
-    expect(within(report).getByRole('button', { name: 'Copy bug report' })).toBeInTheDocument()
+    expect(within(report).getByRole('button', { name: 'Download report' })).toBeInTheDocument()
     expect(within(report).queryByRole('link')).toBeNull()
     fireEvent.click(within(report).getByRole('button', { name: 'Close' }))
 

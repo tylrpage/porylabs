@@ -277,8 +277,8 @@ leaving it saves, Escape cancels, an empty name keeps the old one). File and Vie
 buttons (WAI-ARIA): Enter, Space or Down opens on the first item, Up on the last; the arrows,
 Home and End move and wrap; Escape closes back to the button; Tab or a click elsewhere
 closes. View's viewpoints are a choice of one, the current one marked. Report is a plain
-button (one action), shown where a report dialog exists today: an import, at its questions
-and finished; a goal card keeps its own Report issue. Change answers shows on a finished
+button (one action) on every Study and import, opening the Report dialog (below); a goal
+card keeps its own Report issue. Change answers shows on a finished
 import only. Export shows on every Study and import, at its questions too. The ☰ is a popup (not
 a menu: it holds links and a select), closed by Escape or a click elsewhere.
 
@@ -287,9 +287,21 @@ One dialog for every report: a "What went wrong?" box, then what it attaches, sa
 the node you're on, the import's log (anonymized), deck and answers when it's an import, and
 a checkbox per goal at this node. **Send report** posts it (below); **Download report**
 (`porytools-report-<date>.json`) is the smaller fallback, for offline or a failed send. A
-goal card's **Report issue** and **Copy error** open the same dialog with that goal ticked
-(Copy error's with its error). The dialog says what gets sent; About has a short privacy
-note.
+goal card's **Report issue** and **Report error** (a failed run's; was Copy error) open the
+same dialog with that goal ticked (Report error's with its error). The dialog says what gets
+sent; About has a short privacy note.
+
+Built (M6.3 06, `web/src/replay/ReportDialog.tsx`, the JSON in `web/src/replay/report.ts`;
+format in `docs/solver.md`, "Missed lines"): Download report only so far. It opens from the
+menu bar's Report (on every Study and import; no goal ticked), a goal card's Report issue and
+Report error (that goal ticked), and an import's "My card isn't here", "None of these" and
+the stop note's Report a problem. The list says: "The game and the node you're on (Your turn
+4)" where a board shows (not at an import's intro), "The import's log, with both usernames
+replaced" and "Your decklist and your answers so far" (", and where the import stopped") on
+an import, and "The site's version"; the goals at this node are checkboxes ("…, with its
+error" on a failed run). The file holds those and nothing else: no notes, no goals unticked.
+The usernames are also replaced in the import's question text and stop. The repro script
+and the `analysis-report` skill read a goal of it; an import's part is read by hand.
 
 Reports are kept in a free database: a Cloudflare Pages Function (`functions/`, deployed
 with the site) takes `POST /api/report` into D1, with a size cap (about 1 MB) and a rate
@@ -414,11 +426,12 @@ Top to bottom:
 6. An asterisk on the number after cheats (M9).
 7. The line tree, one line with pickers ("The line tree" below).
 8. **Report issue**, apart from the rest by a rule and space (an answer, "Already true here" and "Too big for now"; never "Not
-   available yet"): opens a box ("Please fill in what lines of play are missing, or what looks wrong") and **Copy**,
-   which puts the versioned feedback JSON on the clipboard (`docs/solver.md`, "Missed
-   lines"; `web/src/replay/feedback.ts`). Its `answer.line` is the likeliest line in log
-   sentences, `outs` the card names, `study` the whole Study as its Study file's JSON; `notConsidered` the
-   Not considered card names; `cardSupport` is the card-support data version.
+   available yet"): opens the Report dialog with this goal ticked ("Report (M6.3)";
+   `docs/solver.md`, "Missed lines"; `web/src/replay/report.ts`). The goal's entry in the
+   report: its `answer.line` is the likeliest line in log sentences, `outs` the card names,
+   `notConsidered` the Not considered card names; the report's `record` is the game and
+   `cardSupport` the card-support data version. A failed run's **Report error** does the
+   same.
 
 ### The line tree
 One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the rule is in

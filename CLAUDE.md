@@ -66,7 +66,7 @@ The main session can't change its own model; the owner switches it with `/model`
   commits `Fixes #N` in the queue worktree, and parks owner calls as `needs-owner`; the runner
   rebases the branch onto `main` and lands each built ticket (`queue.mjs land` retries).
   `/queue unblock` walks the owner through what's waiting. Unattended sessions follow `docs/queue-instructions.md`.
-- **Analysis reports** (the JSON from "Report issue" or "Copy error"): the
+- **Reports** (the `porytools-report` JSON the Report dialog downloads): the
   `analysis-report` skill. `web/scripts/repro/repro.ts` turns one into a job file and
   `solver/tests/report.rs` runs it and prints the line tree.
 - Before UI work, read `docs/ux-guidelines.md`. UX feedback that points at a pattern: fix

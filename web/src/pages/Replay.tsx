@@ -28,7 +28,6 @@ import { parseDecklist } from '../deck/parse.ts'
 import {
   importRunner,
   type GameRecord,
-  type ImportResult,
   type Knowledge,
   type RecordError,
   type Solver,
@@ -66,6 +65,8 @@ import Dialog from '../replay/Dialog.tsx'
 import Icon from '../replay/Icons.tsx'
 import ImportStart from '../replay/ImportStart.tsx'
 import MenuBar, { type StudyMenus } from '../replay/MenuBar.tsx'
+import type { ReportImport } from '../replay/report.ts'
+import ReportDialog, { type ReportPreset } from '../replay/ReportDialog.tsx'
 import SaveProblem from '../replay/SaveProblem.tsx'
 import { useOpenNew } from '../replay/useOpenNew.ts'
 import Log from '../replay/Log.tsx'
@@ -80,7 +81,7 @@ import {
 } from '../replay/Question.tsx'
 import { sortPrizeOptions } from '../replay/prizeOrder.ts'
 import ScrubButton from '../replay/ScrubButton.tsx'
-import { anonymizeLog, type Session } from '../replay/session.ts'
+import type { Session } from '../replay/session.ts'
 import {
   deleteStudy,
   getStudy,
@@ -91,7 +92,6 @@ import {
 } from '../replay/studies.ts'
 import YourStudies from '../replay/YourStudies.tsx'
 import { anchorItems, moveToRebuilt } from '../replay/reanchor.ts'
-import { studyFileValue } from '../replay/studyFile.ts'
 import {
   isAvailable,
   type NoteAt,
@@ -277,6 +277,14 @@ function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: So
 /** The menu bar, given what the open session adds to it. */
 type Bar = (more: Omit<StudyMenus, 'name' | 'onRename' | 'onDelete'>) => ReactNode
 
+/** The Report dialog over a board: its preset while open (null: closed), and an import's part. */
+interface ViewerReport {
+  preset: ReportPreset | null
+  onOpen(preset: ReportPreset): void
+  onClose(): void
+  import?: ReportImport
+}
+
 function StudySession({
   db,
   solver,
@@ -293,6 +301,7 @@ function StudySession({
   const parsed = useMemo(() => checkRecord(study.record, solver), [study, solver])
   // All-seeing records can be shown as either player saw them (View).
   const [view, setView] = useState<Seen>(study.record.viewpoint)
+  const [reporting, setReporting] = useState<ReportPreset | null>(null)
   const exportSession = (): Session => ({ kind: 'study', study })
   if ('error' in parsed)
     return (
@@ -303,6 +312,7 @@ function StudySession({
     )
   const tools = bar({
     exportSession,
+    report: () => setReporting({}),
     view: study.record.viewpoint === 'all' ? { value: view, onChange: setView } : undefined,
     extra: parsed.errors.length > 0 && <Problems errors={parsed.errors} />,
   })
@@ -315,6 +325,7 @@ function StudySession({
       tools={tools}
       studyNotes={{ notes: study.notes, onChange: (notes) => onChange({ ...study, notes }) }}
       studyGoals={{ goals: study.goals, onChange: (goals) => onChange({ ...study, goals }) }}
+      report={{ preset: reporting, onOpen: setReporting, onClose: () => setReporting(null) }}
     />
   )
 }
@@ -472,7 +483,7 @@ function ImportSteps({
 }) {
   const { prizes, played, answers, stage, at } = session
   const { result, prizeQuestion } = imported
-  const [reporting, setReporting] = useState(false)
+  const [reporting, setReporting] = useState<ReportPreset | null>(null)
   const prizeOptions = useMemo(() => {
     if (!prizeQuestion) return []
     let end: State | null = null
@@ -577,19 +588,31 @@ function ImportSteps({
           : question
             ? `At question ${printSteps + at + 1}: ${question.prompt} (line ${question.key.line}: "${question.text}")`
             : 'After the import finished'
-  const report = reporting && (
-    <ReportDialog
-      text={(note) => bugReportText(session, result, where, note)}
-      onClose={() => setReporting(false)}
-    />
-  )
+  const importPart: ReportImport = {
+    where,
+    stop: result.stop
+      ? { line: result.stop.line, text: result.stop.text, message: result.stop.message }
+      : null,
+    log: session.log,
+    deck: session.deck,
+    prizes: session.prizes,
+    played: session.played,
+    answers: session.answers,
+  }
+  const openReport = () => setReporting({})
+  const report: ViewerReport = {
+    preset: reporting,
+    onOpen: setReporting,
+    onClose: () => setReporting(null),
+    import: importPart,
+  }
   const importStop = result.stop && (
     <div className="import-note problem error">
       <p>
         The import stopped at line {result.stop.line} (&ldquo;{result.stop.text}&rdquo;):{' '}
         {result.stop.message} The replay shows the game up to there.
       </p>
-      <button type="button" onClick={() => setReporting(true)}>
+      <button type="button" onClick={() => openReport()}>
         Report a problem
       </button>
     </div>
@@ -634,7 +657,7 @@ function ImportSteps({
     })
   })
   const banner = {
-    report: () => setReporting(true),
+    report: openReport,
   }
 
   // Skip on a prints question: the first print shown, then the next ones until the game fits.
@@ -673,7 +696,7 @@ function ImportSteps({
   const menu =
     stage === 'done'
       ? bar({
-          report: () => setReporting(true),
+          report: openReport,
           exportSession: () => ({
             kind: 'study',
             study: {
@@ -693,7 +716,7 @@ function ImportSteps({
                 })
             : undefined,
         })
-      : bar({ report: () => setReporting(true), exportSession: () => session })
+      : bar({ report: openReport, exportSession: () => session })
 
   if (moveOn) return menu
 
@@ -706,7 +729,20 @@ function ImportSteps({
           notes={stopNote}
           onStart={() => go({ ...session, stage: 'prints', at: 0 })}
         />
-        {report}
+        {reporting && (
+          <ReportDialog
+            from={{
+              import: importPart,
+              goals: [],
+              going: null,
+              db: null,
+              solver,
+              cardSupport: String(SUPPORT_DATA_VERSION),
+            }}
+            preset={reporting}
+            onClose={() => setReporting(null)}
+          />
+        )}
       </>
     )
 
@@ -740,6 +776,7 @@ function ImportSteps({
           solver={solver}
           record={result.record}
           tools={menu}
+          report={report}
           step={step}
           stopAt={nodes.length > 0 ? Math.min(...nodes) : undefined}
           notes={stopNote}
@@ -758,12 +795,11 @@ function ImportSteps({
                   setSkipping(null)
                   setPrints(printsQuestion.name, prints)
                 }}
-                onReport={() => setReporting(true)}
+                onReport={openReport}
               />
             ),
           }}
         />
-        {report}
       </>
     )
   }
@@ -817,12 +853,12 @@ function ImportSteps({
           solver={solver}
           record={result.record}
           tools={menu}
+          report={report}
           step={step}
           asking={asking}
           stopAt={question.node}
           notes={stopNote}
         />
-        {report}
       </>
     )
   }
@@ -847,6 +883,7 @@ function ImportSteps({
           solver={solver}
           record={result.record}
           tools={menu}
+          report={report}
           step={step}
           openAtEnd
           notes={stopNote}
@@ -857,12 +894,11 @@ function ImportSteps({
                 question={{ ...prizeQuestion, options: prizeOptions }}
                 filled={prizes}
                 onChange={(p) => onChange({ ...session, prizes: p })}
-                onReport={() => setReporting(true)}
+                onReport={openReport}
               />
             ),
           }}
         />
-        {report}
       </>
     )
   }
@@ -885,6 +921,7 @@ function ImportSteps({
         solver={solver}
         record={result.record}
         tools={menu}
+        report={report}
         notes={notes}
         studyNotes={{
           notes: rebuilt ? rebuilt.notes.moved : (session.notes ?? []),
@@ -895,87 +932,7 @@ function ImportSteps({
           onChange: (g) => onChange({ ...session, goals: g }),
         }}
       />
-      {report}
     </>
-  )
-}
-
-/** Report a problem: what went wrong in your words, then a bug report to copy and send to
- *  the site owner. Reachable from every import step (docs/live-import.md). */
-function ReportDialog({ text, onClose }: { text(note: string): string; onClose(): void }) {
-  const [note, setNote] = useState('')
-  return (
-    <Dialog label="Report a problem" className="paste" onClose={onClose}>
-      <h2>Report a problem</h2>
-      <p className="muted small">
-        Say what went wrong (e.g. &ldquo;my prize was Switch, but it isn&apos;t offered&rdquo;). The
-        report adds your log with both usernames replaced, your decklist, your answers so far and
-        the site version. Copy it and send it to the site owner.
-      </p>
-      <textarea
-        className="decklist-input"
-        aria-label="What went wrong?"
-        placeholder="What went wrong?"
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        rows={5}
-      />
-      <div className="paste-actions">
-        <CopyButton label="Copy bug report" text={() => text(note)} />
-      </div>
-    </Dialog>
-  )
-}
-
-/** The bug report, as Markdown. */
-function bugReportText(
-  session: ImportState,
-  result: ImportResult,
-  where: string,
-  note: string,
-): string {
-  const fence = (lang: string, text: string) => `\`\`\`${lang}\n${text.trim()}\n\`\`\``
-  const stop = result.stop
-  return [
-    '## Live log import problem',
-    note.trim() || '(no description)',
-    `${where}. Site version: ${__COMMIT__}.`,
-    stop
-      ? `The import stopped at line ${stop.line}: \`${stop.text}\`\n\n${stop.message}`
-      : 'The import did not stop.',
-    '### Decklist',
-    fence('', session.deck),
-    "### The opponent's prints",
-    fence('json', JSON.stringify(session.played)),
-    '### Prizes filled in',
-    fence('json', JSON.stringify(session.prizes)),
-    '### Answers so far',
-    fence('json', JSON.stringify(session.answers)),
-    '### Live log (usernames replaced)',
-    fence('', anonymizeLog(session.log)),
-  ].join('\n\n')
-}
-
-/** Copies text to the clipboard and says so for a moment. */
-function CopyButton({ label, text }: { label: string; text: () => string }) {
-  const [copied, setCopied] = useState<'yes' | 'failed' | null>(null)
-  useEffect(() => {
-    if (!copied) return
-    const t = setTimeout(() => setCopied(null), 2000)
-    return () => clearTimeout(t)
-  }, [copied])
-  return (
-    <button
-      type="button"
-      onClick={() =>
-        navigator.clipboard.writeText(text()).then(
-          () => setCopied('yes'),
-          () => setCopied('failed'),
-        )
-      }
-    >
-      {copied === 'yes' ? 'Copied' : copied === 'failed' ? "Couldn't copy" : label}
-    </button>
   )
 }
 
@@ -1012,6 +969,7 @@ function Viewer({
   studyNotes,
   studyGoals,
   panel,
+  report,
 }: {
   db: CardDb
   solver: Solver
@@ -1039,6 +997,8 @@ function Viewer({
    *  outlines at the question: the copies of these prints the action in question moves, or
    *  your prizes. */
   panel?: QuestionPanelSpec
+  /** Report: the dialog's preset while it's open, and what an import adds to it. */
+  report: ViewerReport
 }) {
   const wide = useWide()
   // The line shown runs through `tip` (undefined: the main line); `pos` is how many of its
@@ -1067,7 +1027,7 @@ function Viewer({
   }
   const [analysisSheet, setAnalysisSheet] = useState(false)
   const analysisOpen = wide ? tab === 'analysis' : analysisSheet
-  const supportDb = useSupportDb(analysisOpen)
+  const supportDb = useSupportDb(analysisOpen || report.preset !== null)
   const [runner] = useState(analysisRunner)
   useEffect(() => () => runner.dispose(), [runner])
   const goals = useGoalRuns(runner)
@@ -1448,6 +1408,25 @@ function Viewer({
       }
     : null
 
+  const reportDialog = report.preset && (
+    <ReportDialog
+      from={{
+        at: {
+          node: nodeShown,
+          turn: mSteps.find((s) => s.node === nodeShown)?.turnText ?? 'Setup',
+          record,
+        },
+        import: report.import,
+        goals: goalViews,
+        going: setup?.going ?? null,
+        db: supportDb,
+        solver,
+        cardSupport: String(SUPPORT_DATA_VERSION),
+      }}
+      preset={report.preset}
+      onClose={report.onClose}
+    />
+  )
   const topBar = (
     <>
       {tools}
@@ -1474,6 +1453,7 @@ function Viewer({
         {topBar}
         {notes}
         <p className="problem error">{foldError}</p>
+        {reportDialog}
       </>
     )
 
@@ -1528,16 +1508,7 @@ function Viewer({
       onNote={noteGoal}
       onJump={jumpToGoal}
       lines={treeLines}
-      feedback={{
-        node: nodeShown,
-        turn: mSteps.find((s) => s.node === nodeShown)?.turnText ?? 'Setup',
-        cardSupport: String(SUPPORT_DATA_VERSION),
-        study: () =>
-          studyFileValue('', {
-            kind: 'study',
-            study: { record, notes: studyNotes?.notes ?? [], goals: allGoals },
-          }),
-      }}
+      onReport={(goal) => report.onOpen({ goal })}
       scroll={{
         top: () => analysisScroll.current,
         onScroll: (top) => {
@@ -1708,6 +1679,7 @@ function Viewer({
       {shownStack.map((s, i) => (
         <ShownDialog key={i} shown={s} onClose={() => setShownStack((st) => st.slice(0, i))} />
       ))}
+      {reportDialog}
     </ViewerContext.Provider>
   )
 }

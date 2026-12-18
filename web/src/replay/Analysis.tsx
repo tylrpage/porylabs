@@ -8,8 +8,6 @@ import type { CardOption } from '../components/cardOptions.ts'
 import type { NoWay } from '../game/types/NoWay'
 import type { Out } from '../game/types/Out'
 import type { Outs } from '../game/types/Outs'
-import type { Skip } from '../game/types/Skip'
-import type { SolverReport } from '../game/types/SolverReport'
 import type { Thinning } from '../game/types/Thinning'
 import { isUnsupported } from '../cards/support.ts'
 import type { DeckEntry } from '../deck/parse.ts'
@@ -24,6 +22,7 @@ import {
   resolvePart,
   studyGroups,
   type ResolvedPart,
+  horizonWords,
 } from './goals.ts'
 import GoalRows from './GoalRows.tsx'
 import { NoteEditor, NoteView } from './NoteBox.tsx'
@@ -42,8 +41,7 @@ import type { GoalRun, RunStatus } from './useGoalRuns.ts'
 import type { Solver } from '../game/solver.ts'
 import type { LineShown } from './lineTree.ts'
 import LineTreeView, { type TreePicks } from './LineTreeView.tsx'
-import { feedbackJson } from './feedback.ts'
-import { lineSentences, picksOdds } from './lineTree.ts'
+import { picksOdds } from './lineTree.ts'
 
 /** What the goal cards' line trees need: their picks (kept by the page, so a phone's sheet
  *  reopens where it was), and the line on the board. */
@@ -53,17 +51,6 @@ export interface TreeLines {
   pick(goal: number, key: string, value: number): void
   shown: LineShown | null
   onShow(line: LineShown): void
-}
-
-/** What "Report issue" needs of the node shown. */
-export interface FeedbackContext {
-  node: StudyGoal['node']
-  /** The player's turn as the UI says it ("Your turn 4"). */
-  turn: string
-  /** The card-support data version. */
-  cardSupport: string
-  /** The Study file's JSON, worked out when the player copies. */
-  study(): object
 }
 
 /** A goal's horizon and, for a setup goal at node 0, going first or second; from the
@@ -121,7 +108,7 @@ export default function Analysis({
   onNote,
   onJump,
   lines,
-  feedback,
+  onReport,
   scroll,
 }: {
   place: AnalysisPlace
@@ -141,7 +128,8 @@ export default function Analysis({
   onNote(id: number, text: string | null): void
   onJump(node: StudyGoal['node']): void
   lines: TreeLines
-  feedback: FeedbackContext
+  /** Opens the Report dialog with this goal ticked (Report issue, Report error). */
+  onReport(id: number): void
   /** Where the tab was scrolled to, kept by the page (a phone's sheet reopens there). */
   scroll?: { top(): number; onScroll(top: number): void }
 }) {
@@ -210,7 +198,7 @@ export default function Analysis({
             editing={editing === id}
             noting={noting === id}
             lines={lines}
-            feedback={feedback}
+            onReport={() => onReport(id)}
             onCancel={() => onCancel(id)}
             onRerun={() => onRerun(id)}
             onEdit={() => setEditing(id)}
@@ -405,20 +393,6 @@ function HorizonLine({ when }: { when: GoalWhen }) {
   return <p className="muted small">If your opponent does nothing on their turn</p>
 }
 
-/** A goal's horizon in words: "Next turn", "By your turn 2, going second". */
-function horizonWords({ horizon, going }: GoalWhen): string {
-  switch (horizon) {
-    case 'thisTurn':
-      return 'This turn'
-    case 'nextTurn':
-      return 'Next turn'
-    default: {
-      const by = horizon === 'yourTurn1' ? 'By your turn 1' : 'By your turn 2'
-      return going ? `${by}, going ${going}` : by
-    }
-  }
-}
-
 /** The time now, ticking once a second. */
 function useNow(): number {
   const [now, setNow] = useState(() => Date.now())
@@ -513,7 +487,7 @@ function GoalCard({
   editing,
   noting,
   lines,
-  feedback,
+  onReport,
   onCancel,
   onRerun,
   onEdit,
@@ -531,7 +505,7 @@ function GoalCard({
   editing: boolean
   noting: boolean
   lines: TreeLines
-  feedback: FeedbackContext
+  onReport(): void
   onCancel(): void
   onRerun(): void
   onEdit(): void
@@ -589,21 +563,9 @@ function GoalCard({
         <>
           <p className="goal-status problem error">Couldn&apos;t find the odds: {status.message}</p>
           <p>
-            <CopyButton
-              label="Copy error"
-              className="link"
-              text={() =>
-                goalFeedback({
-                  goal,
-                  words: `${words}, ${lowerFirst(horizonWords(when))}`,
-                  run,
-                  feedback,
-                  lines,
-                  supportDb,
-                  text: '',
-                })
-              }
-            />
+            <button type="button" className="link" onClick={onReport}>
+              Report error
+            </button>
           </p>
         </>
       )}
@@ -646,14 +608,11 @@ function GoalCard({
         </>
       )}
       {(status.kind === 'tooBig' || (status.kind === 'done' && run)) && (
-        <KnowBetterLine
-          goal={goal}
-          words={`${words}, ${lowerFirst(horizonWords(when))}`}
-          run={run}
-          feedback={feedback}
-          lines={lines}
-          supportDb={supportDb}
-        />
+        <p className="report-issue">
+          <button type="button" className="link" onClick={onReport}>
+            Report issue
+          </button>
+        </p>
       )}
       {noting ? (
         <NoteEditor initial={goal.note ?? ''} onSave={onNote} onCancel={() => onNoting(false)} />
@@ -674,155 +633,6 @@ function GoalCard({
         )}
       </div>
     </article>
-  )
-}
-
-const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
-
-/** **Report issue** (docs/solver.md, "Missed lines"): a box for the player's line and a
- *  Copy button for the feedback JSON they send the owner. */
-function KnowBetterLine({
-  goal,
-  words,
-  run,
-  feedback,
-  lines,
-  supportDb,
-}: {
-  goal: StudyGoal
-  /** The goal and its horizon in words. */
-  words: string
-  run: GoalRun | undefined
-  feedback: FeedbackContext
-  lines: TreeLines
-  supportDb: CardDb | null
-}) {
-  const [open, setOpen] = useState(false)
-  const [text, setText] = useState('')
-  if (!open)
-    return (
-      <p className="report-issue">
-        <button type="button" className="link" onClick={() => setOpen(true)}>
-          Report issue
-        </button>
-      </p>
-    )
-  return (
-    <div className="report-issue know-better">
-      <label>
-        <span className="small">
-          Please fill in what lines of play are missing, or what looks wrong
-        </span>
-        <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} />
-      </label>
-      <div className="goal-actions">
-        <button type="button" onClick={() => setOpen(false)}>
-          Close
-        </button>
-        <CopyButton
-          label="Copy"
-          className="primary"
-          text={() => goalFeedback({ goal, words, run, feedback, lines, supportDb, text })}
-        />
-      </div>
-    </div>
-  )
-}
-
-/** The feedback JSON for a goal card: Report issue's, and Copy error's (with the error and
- *  no text of the player's). */
-function goalFeedback({
-  goal,
-  words,
-  run,
-  feedback,
-  lines,
-  supportDb,
-  text,
-}: {
-  goal: StudyGoal
-  words: string
-  run: GoalRun | undefined
-  feedback: FeedbackContext
-  lines: TreeLines
-  supportDb: CardDb | null
-  text: string
-}): string {
-  const status = run?.status
-  let answer: { odds: number; line: string[] } | null = null
-  let outs: string[] = []
-  let notConsidered: string[] = []
-  let skipped: Skip[] = []
-  let solver: SolverReport | undefined
-  if (status?.kind === 'failed' || status?.kind === 'tooBig') solver = status.solver
-  if (status?.kind === 'done') {
-    const a = status.answer
-    if (a.kind === 'alreadyTrue') answer = { odds: 1, line: [] }
-    else {
-      answer = {
-        odds: a.odds,
-        line: supportDb && 'tree' in a ? lineSentences(supportDb, lines.solver, a.tree) : [],
-      }
-      const named = (prints: string[]) =>
-        prints.flatMap((print) => {
-          const card = run?.cards.find((c) => c.prints.includes(print))
-          return card ? [card.name] : []
-        })
-      outs = (a.outs?.outs ?? []).flatMap((out) => {
-        const card = run?.cards.find((c) => c.prints.includes(out.print))
-        return card ? [outWords(out, card)] : []
-      })
-      notConsidered = named(a.notConsidered ?? [])
-      skipped = a.skipped ?? []
-      solver = a.solver
-    }
-  }
-  return feedbackJson({
-    node: feedback.node,
-    turn: feedback.turn,
-    goal,
-    goalText: words,
-    answer,
-    error: status?.kind === 'failed' ? status.message : undefined,
-    outs,
-    notConsidered,
-    skipped,
-    solver,
-    cardSupport: feedback.cardSupport,
-    text,
-    study: feedback.study(),
-  })
-}
-
-/** A button that copies text worked out on click, and says for a moment whether it could. */
-function CopyButton({
-  label,
-  className,
-  text,
-}: {
-  label: string
-  className?: string
-  text(): string
-}) {
-  const [copied, setCopied] = useState<'yes' | 'failed' | null>(null)
-  useEffect(() => {
-    if (!copied) return
-    const t = setTimeout(() => setCopied(null), 2000)
-    return () => clearTimeout(t)
-  }, [copied])
-  return (
-    <button
-      type="button"
-      className={className}
-      onClick={() =>
-        navigator.clipboard.writeText(text()).then(
-          () => setCopied('yes'),
-          () => setCopied('failed'),
-        )
-      }
-    >
-      {copied === 'yes' ? 'Copied' : copied === 'failed' ? "Couldn't copy" : label}
-    </button>
   )
 }
 
@@ -870,15 +680,8 @@ function OutsLine({ outs, cards }: { outs: Outs | undefined; cards: Card[] }) {
   )
 }
 
-/** An out as the feedback names it: the card's name, an Ability in play with its Pokémon, and
- *  where it is when not in the deck ("Ultra Ball (in your hand)"). */
-function outWords(out: Out, card: Card): string {
-  if (out.ability) return `${out.ability} (${card.name})`
-  return out.place === 'hand' ? `${card.name} (in your hand)` : card.name
-}
-
 /** The quiet note under the odds when lines were skipped (ADR 0007): no details on the page,
- *  they go in "Report issue". */
+ *  they go in a report. */
 function SkippedLine({ count }: { count: number }) {
   if (count === 0) return null
   return (

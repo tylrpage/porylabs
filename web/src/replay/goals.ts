@@ -4,7 +4,14 @@ import type { CardDb } from '../cards/db.ts'
 import type { Card } from '../cards/types.ts'
 import { cardOptions, type CardOption } from '../components/cardOptions.ts'
 import { BUILT_IN_GROUPS, builtInGroups, copiesIn, type NamedGroup } from '../odds/groups.ts'
-import type { GoalPart, InPlayWhere, StudyGroup } from './study.ts'
+import type {
+  GoalGoing,
+  GoalHorizon,
+  GoalPart,
+  InPlayWhere,
+  StudyGoal,
+  StudyGroup,
+} from './study.ts'
 import type { DeckEntry } from '../deck/parse.ts'
 import { sortEntries } from '../deck/order.ts'
 import type { GameRecord, State } from '../game/solver.ts'
@@ -266,4 +273,31 @@ export function storedWords(
       }),
     ),
   )
+}
+
+/** A goal's horizon in words: "Next turn", "By your turn 2, going second". */
+export function horizonWords({
+  horizon,
+  going,
+}: {
+  horizon: GoalHorizon
+  going?: GoalGoing
+}): string {
+  switch (horizon) {
+    case 'thisTurn':
+      return 'This turn'
+    case 'nextTurn':
+      return 'Next turn'
+    default: {
+      const by = horizon === 'yourTurn1' ? 'By your turn 1' : 'By your turn 2'
+      return going ? `${by}, going ${going}` : by
+    }
+  }
+}
+
+/** A goal and its horizon in words, as a report names it ("Riolu in hand, this turn");
+ *  `going` is the setup node's, for a goal stored without its own. */
+export function goalText(goal: StudyGoal, words: string, going: GoalGoing | null): string {
+  const horizon = horizonWords({ horizon: goal.horizon, going: goal.going ?? going ?? undefined })
+  return `${words}, ${horizon.charAt(0).toLowerCase()}${horizon.slice(1)}`
 }

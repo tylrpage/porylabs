@@ -1,12 +1,14 @@
-// Reproduces an Analysis report: the JSON a player copies with "Report issue" or "Copy error"
-// (format `porytools-feedback`, web/src/replay/feedback.ts). It reads the report's Study,
-// builds the job the Replay page sends the solver for the report's goal (with the page's own
-// code, `src/replay/goalJob.ts`), writes it as a job file, and reruns it in WASM to compare
-// with what the report says. The Rust side reads the job file (`solver/tests/report.rs`).
+// Reproduces a goal of a report: the file a player downloads from the Report dialog (format
+// `porytools-report`, web/src/replay/report.ts). It reads the report's game, builds the job the
+// Replay page sends the solver for one of its ticked goals (with the page's own code,
+// `src/replay/goalJob.ts`), writes it as a job file, and reruns it in WASM to compare with
+// what the report says. The Rust side reads the job file (`solver/tests/report.rs`).
 //
-//   node scripts/repro/repro.ts <report.json> [<job.json>]
+//   node scripts/repro/repro.ts <report.json> [<job.json>] [--goal <n>]
 //
-// The job file defaults to the report's path with `.job.json` in place of `.json`.
+// `--goal` picks the report's nth goal (from 1; the first by default). The job file defaults
+// to the report's path with `.job.json` in place of `.json`. An import's part (log, deck,
+// answers) is read by hand.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -14,31 +16,32 @@ import { CardDb } from '../../src/cards/db.ts'
 import type { CardData } from '../../src/cards/types.ts'
 import { analysisCards, type OddsJob } from '../../src/game/analysis.ts'
 import { lineThrough } from '../../src/game/replay.ts'
-import { loadSolver, type State } from '../../src/game/solver.ts'
+import { loadSolver, type GameRecord, type State } from '../../src/game/solver.ts'
 import type { Attempt } from '../../src/game/types/Attempt'
 import type { GroupCards } from '../../src/game/types/GroupCards'
 import type { SolverReport } from '../../src/game/types/SolverReport'
 import * as wasm from '../../src/game/wasm/porytools_solver.js'
 import { analysisEntries, analysisFrom, goalRunSpec } from '../../src/replay/goalJob.ts'
-import type { ReportedSolver } from '../../src/replay/feedback.ts'
+import type { ReportedSolver } from '../../src/replay/report.ts'
 import type { StudyGoal } from '../../src/replay/study.ts'
-import { readStudyFile } from '../../src/replay/studyFile.ts'
 
-/** A report, as `feedbackJson` writes it. */
+/** A report, as `reportJson` writes it (the parts this script reads). */
 interface Report {
   format: string
   version: number
-  node: number | null
-  turn: string
-  goal: Omit<StudyGoal, 'id' | 'note'>
-  goalText: string
-  answer: { odds: number; line: string[] } | null
-  error?: string
-  /** The solver section (docs/solver.md, "The report's solver section"); older reports lack it. */
-  solver?: ReportedSolver
-  feedback: string
-  /** The Study file's JSON (src/replay/studyFile.ts). */
-  study: unknown
+  text: string
+  node?: number | null
+  turn?: string
+  goals: {
+    goal: Omit<StudyGoal, 'id' | 'note'>
+    goalText: string
+    answer: { odds: number; line: string[] } | null
+    error?: string
+    /** The solver section (docs/solver.md, "The report's solver section"). */
+    solver?: ReportedSolver
+  }[]
+  /** The game, where the report was made on a board. */
+  record?: GameRecord
 }
 
 /** What `solver/tests/report.rs` reads: the page's job, and what the report says. */
@@ -110,20 +113,24 @@ function fail(message: string): never {
   process.exit(1)
 }
 
-const [reportPath, outPath = reportPath?.replace(/\.json$/, '') + '.job.json'] =
-  process.argv.slice(2)
-if (!reportPath) fail('Usage: node scripts/repro/repro.ts <report.json> [<job.json>]')
+const args = process.argv.slice(2)
+const goalFlag = args.indexOf('--goal')
+const goalNumber = goalFlag < 0 ? 1 : Number(args[goalFlag + 1])
+if (goalFlag >= 0) args.splice(goalFlag, 2)
+const [reportPath, outPath = reportPath?.replace(/\.json$/, '') + '.job.json'] = args
+if (!reportPath) fail('Usage: node scripts/repro/repro.ts <report.json> [<job.json>] [--goal <n>]')
 
 // A file PowerShell wrote starts with a byte order mark, which JSON.parse refuses.
-const report = JSON.parse(readFileSync(reportPath, 'utf8').replace(/^﻿/, '')) as Report
-if (report.format !== 'porytools-feedback')
-  fail(`Not a porytools-feedback report: ${report.format}`)
-if (report.version !== 2) fail(`Report version ${report.version}: this script reads version 2`)
-
-const read = readStudyFile(JSON.stringify(report.study))
-if ('error' in read) fail(`The report's Study doesn't read: ${read.error}`)
-if (read.session.kind !== 'study') fail("The report's Study is an import at its questions")
-const { record } = read.session.study
+const report = JSON.parse(readFileSync(reportPath, 'utf8').replace(/^\uFEFF/, '')) as Report
+if (report.format !== 'porytools-report') fail(`Not a porytools report: ${report.format}`)
+if (report.version !== 1) fail(`Report version ${report.version}: this script reads version 1`)
+const reported = report.goals[goalNumber - 1]
+if (!reported) fail(`The report has ${report.goals.length} goals: no goal ${goalNumber}`)
+const { record } = report
+if (!record || report.turn === undefined)
+  fail('The report has no game (made at an import intro): read its import part by hand')
+if (report.goals.length > 1)
+  console.log(`Goal ${goalNumber} of ${report.goals.length} (--goal picks another)`)
 
 const wasmBytes = readFileSync(join(web, 'src/game/wasm/porytools_solver_bg.wasm'))
 const solver = await loadSolver(wasmBytes)
@@ -136,8 +143,7 @@ const line = lineThrough(record)
 const states: State[] = [solver.fold({ ...record, nodes: [] })]
 for (const node of line) states.push(solver.fold(record, node))
 
-// A report from before the thinning option ran at "All thinning".
-const goal: StudyGoal = { ...report.goal, id: 0, thinning: report.goal.thinning ?? 'all' }
+const goal: StudyGoal = { ...reported.goal, id: 0 }
 const from = analysisFrom(record, line, states, goal.node)
 const entries = analysisEntries(db, record, from.state, from.analyst)
 const spec = goalRunSpec(db, solver, record, from, entries, goal, analysisCards(db, record))
@@ -149,10 +155,10 @@ const file: JobFile = {
   job: spec.job,
   report: {
     turn: report.turn,
-    goalText: report.goalText,
-    answer: report.answer,
-    error: report.error ?? null,
-    feedback: report.feedback,
+    goalText: reported.goalText,
+    answer: reported.answer,
+    error: reported.error ?? null,
+    feedback: report.text,
   },
 }
 writeFileSync(outPath, JSON.stringify(file, null, 2) + '\n')
@@ -188,22 +194,22 @@ try {
   now = `error: ${(e as Error).message}`
 }
 const then =
-  report.error !== undefined
-    ? `error: ${report.error}`
-    : report.answer
-      ? `odds ${report.answer.odds}`
+  reported.error !== undefined
+    ? `error: ${reported.error}`
+    : reported.answer
+      ? `odds ${reported.answer.odds}`
       : 'too big for now'
 
-console.log(`Report: ${report.goalText} (${report.turn}, node ${goal.node})`)
+console.log(`Report: ${reported.goalText} (${report.turn}, node ${goal.node})`)
 console.log(
   `Job:    node ${job.node ?? 'start'}, ${job.horizon}, thinning ${job.thinning}, goal ${job.goal}`,
 )
 console.log(`Then:   ${then}`)
 console.log(`Now:    ${now}`)
 console.log(`Same:   ${then === now ? 'yes' : 'no'}`)
-if (report.feedback) console.log(`Player: ${report.feedback}`)
+if (report.text) console.log(`Player: ${report.text}`)
 for (const [label, section] of [
-  ['Then', report.solver],
+  ['Then', reported.solver],
   ['Now', nowSolver],
 ] as const) {
   if (!section) continue

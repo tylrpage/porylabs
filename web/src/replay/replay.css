@@ -2103,3 +2103,20 @@ input.study-title {
   width: 100%;
   box-sizing: border-box;
 }
+
+/* Report (docs/replay-viewer.md, "Report (M6.3)"): what it attaches, a checkbox per goal. */
+.report-attaches {
+  margin: 0.25rem 0 0.5rem;
+  padding-left: 1.25rem;
+}
+
+.report-goals {
+  margin: 0 0 0.5rem;
+  border: 1px solid var(--border, currentColor);
+  border-radius: 4px;
+}
+
+.report-goals label {
+  display: block;
+  margin: 0.2rem 0;
+}

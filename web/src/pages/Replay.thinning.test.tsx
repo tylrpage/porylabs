@@ -9,11 +9,16 @@ import { answer, FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
 import type { GoalOdds } from '../game/types/GoalOdds.ts'
 import type { StudyGoal } from '../replay/study.ts'
-import { readStudyFile } from '../replay/studyFile.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
-import { forgetSaved, openReplay, savedSession, seedStudy } from './replayTestPage.tsx'
+import {
+  downloadReport,
+  forgetSaved,
+  openReplay,
+  savedSession,
+  seedStudy,
+} from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -24,22 +29,10 @@ beforeAll(async () => {
 
 const seed = (goals: StudyGoal[]) => seedStudy({ record: JSON.parse(tinyDeck), notes: [], goals })
 
-const written: string[] = []
-
 beforeEach(() => {
   FakeWorker.all = []
-  written.length = 0
   forgetSaved()
   vi.stubGlobal('Worker', FakeWorker)
-  vi.stubGlobal('navigator', {
-    ...navigator,
-    clipboard: {
-      writeText: (text: string) => {
-        written.push(text)
-        return Promise.resolve()
-      },
-    },
-  })
   vi.stubGlobal(
     'fetch',
     vi.fn(
@@ -146,7 +139,7 @@ describe('The thinning option', () => {
     expect(running().map((r) => r.job.thinning)).toEqual(['all'])
   })
 
-  it('"Report issue" carries the level, in the goal and in its Study', async () => {
+  it('"Report issue" carries the level the goal ran at', async () => {
     seed([inHand])
     const sheet = await open()
     answer({ kind: 'odds', odds: 0.5 } as GoalOdds)
@@ -155,14 +148,8 @@ describe('The thinning option', () => {
     })
     answer({ kind: 'odds', odds: 0.4 } as GoalOdds)
     fireEvent.click(within(sheet).getByRole('button', { name: 'Report issue' }))
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Copy' }))
-    await waitFor(() => expect(written).toHaveLength(1))
-    const json = JSON.parse(written[0])
-    expect(json.goal.thinning).toBe('none')
-    const read = readStudyFile(JSON.stringify(json.study))
-    expect(
-      'session' in read && read.session.kind === 'study' && read.session.study.goals[0].thinning,
-    ).toBe('none')
+    const { json } = await downloadReport()
+    expect(json.goals[0].goal.thinning).toBe('none')
   })
 
   it('a report on a goal stored without a level names the default it ran at', async () => {
@@ -170,8 +157,7 @@ describe('The thinning option', () => {
     const sheet = await open()
     answer({ kind: 'odds', odds: 0.5 } as GoalOdds)
     fireEvent.click(within(sheet).getByRole('button', { name: 'Report issue' }))
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Copy' }))
-    await waitFor(() => expect(written).toHaveLength(1))
-    expect(JSON.parse(written[0]).goal.thinning).toBe('noSearches')
+    const { json } = await downloadReport()
+    expect(json.goals[0].goal.thinning).toBe('noSearches')
   })
 })

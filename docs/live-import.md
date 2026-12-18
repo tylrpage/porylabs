@@ -248,13 +248,13 @@ note, as CLAUDE.md requires for unmodeled cards.
 Reporting a bug is always one tap away during an import (owner, 2026-11-26): **Report a
 problem** is the menu bar's **Report** on every step (the question banner's button went with
 the menu bar, M6.3), and sits in the stop note, and the choice lists have "None of these" / "My card isn't here". It
-opens a dialog: a "What went wrong?" box and **Copy bug report**. For now users send the
-copied report to the owner directly (no GitHub issue link, owner 2026-11-26). The report is
-Markdown: your note, where you were (the prize
-question, question N with its line, or finished), the site version (commit), the line where
-the import stopped and why, your decklist, prizes filled in, answers so far, and the Live
-log with both usernames replaced. M6.3 replaces it with the menu bar's **Report**, sent to a
-database (`docs/replay-viewer.md`, "Report"; owner, 2026-12-17).
+opens the one Report dialog (`docs/replay-viewer.md`, "Report (M6.3)"; owner, 2026-12-17):
+a "What went wrong?" box and **Download report**, a JSON file users send the owner directly
+(no GitHub issue link, owner 2026-11-26). Its `import` part: where you were (`where`: the
+intro, the prize question, question N with its line, or finished), the line where the import
+stopped and why (`stop`), your decklist, prizes filled in, the prints and answers so far, and
+the Live log, with both usernames replaced in all of them; the board's node and game where
+one shows, and the site version. The Markdown report it replaced is gone.
 
 ## Tests
 
@@ -492,4 +492,4 @@ real logs happen to hit them:
 
 - Several saved sessions to switch between.
 - A fuller record capture (the M12 recorder), which fills in what a Live log can't (prizes).
-- Share links (M12); a site feedback feature in place of copying a bug report.
+- Share links (M12); sending a report to the reports database in place of downloading it (M6.3).

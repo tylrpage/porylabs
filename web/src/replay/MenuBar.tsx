@@ -16,6 +16,7 @@ import SiteNav from '../components/SiteNav.tsx'
 import ThemeSelect from '../components/ThemeSelect.tsx'
 import type { Viewer as Seen } from '../game/types/Viewer'
 import Dialog from './Dialog.tsx'
+import { downloadJson } from './download.ts'
 import type { Session } from './session.ts'
 import { exportFileName, writeStudyFile } from './studyFile.ts'
 
@@ -39,17 +40,6 @@ export interface StudyMenus {
   extra?: ReactNode
 }
 
-/** Downloads the Study file of this name and session. */
-function download(name: string, session: Session) {
-  const blob = new Blob([writeStudyFile(name, session)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = exportFileName(name)
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 0)
-}
-
 export default function MenuBar({ study }: { study?: StudyMenus }) {
   const [renaming, setRenaming] = useState(false)
   const [newOpen, setNewOpen] = useState(false)
@@ -62,7 +52,11 @@ export default function MenuBar({ study }: { study?: StudyMenus }) {
           ? [
               {
                 label: 'Export',
-                onSelect: () => download(study.name, study.exportSession!()),
+                onSelect: () =>
+                  downloadJson(
+                    exportFileName(study.name),
+                    writeStudyFile(study.name, study.exportSession!()),
+                  ),
               },
             ]
           : []),
