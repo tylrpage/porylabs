@@ -6,6 +6,7 @@ tabletop were the references; we borrow their layout ideas, never their art or l
 Terms follow `GLOSSARY.md` (action, change, log, viewpoint, branch).
 
 ## Page
+
 - Full width, filling the window height under the menu bar (an open Study's, in place of
   the site header), so the board never scrolls the page. The disclaimer footer stays below it.
 - **The menu bar** ("The menu bar (M6.3)" below) on top: View holds the **Viewpoint** (Both
@@ -21,6 +22,7 @@ Terms follow `GLOSSARY.md` (action, change, log, viewpoint, branch).
     to that action and closes the sheet.
 
 ## Board
+
 Laid out like the official playmat: prizes left, deck and discard right, the Active Spot in
 the centre with the Bench behind it, the Stadium on the middle line. The top player is
 mirrored top to bottom only (Active nearest the middle line), so both players' prizes are on
@@ -102,6 +104,7 @@ with none of Live's art, mat, badge shapes or colours.
   Energy, Asleep"). This replaces the old text board.
 
 ## Log
+
 - Oldest first, under turn headers ("Setup", "Your turn 2", "Opponent's turn 2"),
   auto-scrolled to keep the current action in view. Actions after the current one are
   dimmed; tapping any entry jumps there.
@@ -115,6 +118,7 @@ with none of Live's art, mat, badge shapes or colours.
 - UI text says "action", never "event".
 
 ## Timeline and controls
+
 - **Timeline** in place of the slider: a horizontal bar split into turn segments, each
   tinted with that turn's player colour (Setup neutral). **KO markers** coloured by whose
   Pokémon was Knocked Out; **branch markers** where a branch leaves the line shown. Hover
@@ -130,6 +134,7 @@ with none of Live's art, mat, badge shapes or colours.
 - **Keys:** ← / → step, Shift+← / → jump turns, Home / End.
 
 ## Knowledge (M5)
+
 Settled with the owner on 2026-11-30 (`/grilling`). The board shows only what could be known
 at the node, by the viewpoint's player or players, during either player's turn
 (ADR 0003). Numbers are what's certain, never a likely guess.
@@ -193,21 +198,27 @@ at the node, by the viewpoint's player or players, during either player's turn
   not in the Analysis tab. Its design is the next section.
 
 ## Analysis, Studies and notes (M6)
+
 Settled with the owner on 2026-11-30 (`/grilling`). The solver's side is `docs/solver.md`;
 terms (Study, Note, Goal, Line, Line tree) are in `GLOSSARY.md`. Whatever is open in
 `/replay` is a **Study**: a record, the goals set at its nodes and notes. (Not
 "questions": those are the import's.)
 
 ### Getting in and out (M6.3)
+
 Grilled with the owner on 2026-12-17; replaces M6's start screen, Copy Study, Paste a Study
 and Start over.
+
 - **Your Studies** is the home page for now, crude (M6.4 polishes it and removes Deck and
   Odds): one row per Saved Study, with its name, when it was last opened and **Delete**
   (asks first, in the page). **Sort**, a dropdown right of the bar's buttons, orders the
   rows: **Last opened** (the default) or **Created**, newest first; **Title**, A to Z; or
   **Matchup**, by your deck's main Pokémon then the opponent's (the two pictured), A to Z,
   a side with none last. Ties go most recently opened first; a Study saved before its
-  making was kept counts as the oldest made. The choice is kept in this browser. An import still at its questions is listed too,
+  making was kept counts as the oldest made. The choice is kept in this browser.
+  **Favorites:** a star, left of the pictures on each row and left of the Study's name
+  on the menu bar, marks a favorite; favorites are always listed first, and each group goes in
+  the Sort order (owner, 2026-12-18). An import still at its questions is listed too,
   marked "Importing" with where it is ("question 4 of 9"); opening it continues the
   questions. Above the rows: **New** and **Open a file** (Study files dropped on the list
   open too), and one quiet line, "Kept in this browser only. Export a Study to keep a copy."
@@ -311,9 +322,11 @@ and Start over.
   and says why ("Couldn't save <name>: this browser's storage for porytools is full…").
 
 ### The menu bar (M6.3)
+
 On `/replay/<id>` one bar replaces the site header, like Google Docs': the **logo** (home,
 the list), the **Study's name** (click to rename in place, in the same field as a list row's Rename),
 then menus:
+
 - **File:** **New** (the New dialog), **Rename**, **Export**, **Change answers** (imports
   only), **Delete** (asks first, then the list).
 - **View** (all-seeing records only): Viewpoint.
@@ -333,6 +346,7 @@ import only. Export shows on every Study and import, at its questions too. The �
 a menu: it holds links and a select), closed by Escape or a click elsewhere.
 
 ### Report (M6.3)
+
 One dialog for every report: a "What kind?" dropdown (**Bug**, the default, **Suggestion**,
 **Other**; owner, 2026-12-17), a "What went wrong?" box, then what it attaches, said in words:
 the node you're on (and the import's question, when it's at one), the import's log (anonymized), deck and answers when it's an import, and
@@ -395,16 +409,19 @@ the dashboard; the build's Node version is `web/.node-version`). Locally,
 reads.
 
 ### Hidden for now (M6.3)
+
 The nav is **Studies** (home, the list) and **About**. `/deck` and `/odds` work only by typed
 address until M6.4 removes them; "Odds from here" goes.
 
 ### The node 0 board
+
 A new game from a decklist alone: your 60-card deck on its pile, empty mats, and the
 opponent's area only their name ("Opponent"), since the passive opponent's cards are
 unknown. The log has one entry, "New game from your decklist", under Setup; the timeline is
 a single point and the scrub buttons are disabled.
 
 ### The Analysis tab
+
 - **This node's goals**, each a card: the goal in words, the horizon, the thinning option
   (a dropdown that reruns the goal, `docs/solver.md`, "The thinning option"), the result and
   its line tree (folded). Under them **Add a goal**. With no goals here, the tab
@@ -429,6 +446,7 @@ a single point and the scrub buttons are disabled.
   analysis" or "called".
 
 ### The goal builder
+
 - The odds page's form: rows of conditions, "or" within a group, "and" between groups
   (`(A or B) and C`). Each row starts with a **part**, and the rest of the row follows it:
   - **In hand**: at least N of a card or group (`CardSelect`).
@@ -457,6 +475,7 @@ a single point and the scrub buttons are disabled.
 - **Find odds** runs it.
 
 ### Running
+
 - A goal runs when set (Find odds). Opening a Study reruns its goals only when
   you reach their node; results are kept until you leave the page, never saved.
 - **One search a goal**, in one Web Worker (`docs/solver.md`, "Running it"); no split across
@@ -482,7 +501,9 @@ a single point and the scrub buttons are disabled.
 - A goal that already holds at the node: "Already true here", no number, no line tree.
 
 ### A result
+
 Top to bottom:
+
 1. The goal in words and its horizon ("This turn"; "Next turn" with "If your opponent does
    nothing on their turn"; at node 0 "By your turn 2, going second").
 2. "Best line porytools found" over the number: **64%**. A 0% answer because a piece of a
@@ -517,8 +538,10 @@ Top to bottom:
    `cardSupport` the card-support data version. A failed run's entry carries its error.
 
 ### The line tree
+
 One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the rule is in
 `docs/ux-guidelines.md`):
+
 - Rows run top to bottom. An **action row** is one action, in its log sentence with its
   thumbnail ("Played Ultra Ball, discarding Drakloak and Iono; put Dreepy into your hand"): a
   card's play and its choices are one row, never a row per engine command. Every action of
@@ -562,6 +585,7 @@ One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the
   where it was.
 
 ### Goals and notes
+
 - A goal card has **Edit** (reopens the builder with its goal and horizon; Find odds
   replaces it in place and reruns, keeping its note) and **Delete** (at once; asks first
   only if it has a note). More goals at a node: Add a goal again.
@@ -594,6 +618,7 @@ One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the
   that also saves as you type.
 
 ## Built (choices made while building)
+
 - Player colours go by seat, not by player number: the bottom player is blue, the top one
   red (both modes), so "you" keep one colour when Viewpoint flips the board.
 - The Stadium sits near the left of the middle line (half a card in from the edge; in the
@@ -641,6 +666,7 @@ One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the
   (`StudyGoal.groups`), and Edit reopens them.
 
 ## Later
+
 - Sharper close-ups would need a second, large image URL per card (CLAUDE.md allows one
   today). Check on real phones whether the scaled small image is good enough.
 - Animation of moves.

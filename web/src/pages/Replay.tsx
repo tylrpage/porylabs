@@ -243,7 +243,7 @@ function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: So
         <YourStudies />
       </>
     )
-  const { session, name } = opened.saved
+  const { session, name, favorite } = opened.saved
   // The bar over this Study, with what the session adds to its menus.
   const bar: Bar = (more) => (
     <>
@@ -251,6 +251,8 @@ function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: So
         study={{
           name,
           onRename: (renamed) => latest.current && save({ ...latest.current, name: renamed }),
+          favorite: !!favorite,
+          onFavorite: (on) => latest.current && save({ ...latest.current, favorite: on }),
           onDelete: () => void deleteStudy(id).then(() => navigate('/')),
           ...more,
         }}
@@ -284,7 +286,9 @@ function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: So
 }
 
 /** The menu bar, given what the open session adds to it. */
-type Bar = (more: Omit<StudyMenus, 'name' | 'onRename' | 'onDelete'>) => ReactNode
+type Bar = (
+  more: Omit<StudyMenus, 'name' | 'onRename' | 'favorite' | 'onFavorite' | 'onDelete'>,
+) => ReactNode
 
 /** The Report dialog over a board: whether it's open, and an import's part. */
 interface ViewerReport {

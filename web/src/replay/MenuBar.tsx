@@ -1,5 +1,5 @@
 // The menu bar over an open Study (docs/replay-viewer.md, "The menu bar (M6.3)"), in place of
-// the site header: the logo (home), the Study's name (renames in place), File, View (all-seeing
+// the site header: the logo (home), the Study's favorite star and name (renames in place), File, View (all-seeing
 // records only), Report, and a ☰ with the site's nav and the theme picker.
 import {
   lazy,
@@ -18,6 +18,7 @@ import type { GameRecord } from '../game/solver.ts'
 import type { Viewer as Seen } from '../game/types/Viewer'
 import Dialog from './Dialog.tsx'
 import NameField from './NameField.tsx'
+import FavoriteStar from './FavoriteStar.tsx'
 import { downloadJson } from './download.ts'
 import type { Session } from './session.ts'
 import { exportFileName, writeStudyFile } from './studyFile.ts'
@@ -29,6 +30,8 @@ const NewDialog = lazy(() => import('./NewDialog.tsx'))
 export interface StudyMenus {
   name: string
   onRename(name: string): void
+  favorite: boolean
+  onFavorite(favorite: boolean): void
   onDelete(): void
   /** A finished import: back to its questions. */
   changeAnswers?: () => void
@@ -92,6 +95,7 @@ export default function MenuBar({ study }: { study?: StudyMenus }) {
       </Link>
       {study && (
         <>
+          <FavoriteStar favorite={study.favorite} onChange={study.onFavorite} />
           <StudyName
             name={study.name}
             editing={renaming}

@@ -56,6 +56,13 @@
   font-size: 1.15rem;
 }
 
+/* The favorite star, bigger than the bar's text and close to the name (whose button pads its
+   text). */
+.menu-bar .favorite-star {
+  font-size: 1.4rem;
+  margin-right: -0.7rem;
+}
+
 .study-title {
   --edge: transparent;
   --fill: transparent;

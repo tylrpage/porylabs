@@ -17,6 +17,8 @@ export interface SavedStudy {
   /** Where an import at its questions is, for the list: question 0 is the intro. */
   progress?: ImportProgress
   pictures?: StudyPictures
+  /** Starred: listed before the rest in Your Studies. */
+  favorite?: boolean
 }
 
 /** The cards pictured on a Saved Study's tile: each side's main Pokémon, the same ones its

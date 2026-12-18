@@ -1,6 +1,6 @@
-// Your Studies (docs/replay-viewer.md, "Getting in and out (M6.3)"): every Saved Study, in
-// the order picked in Sort (most recently opened first until one is picked), each a cut tile
-// that opens it, with New and Open a file above them. A Study file dropped on the list opens
+// Your Studies (docs/replay-viewer.md, "Getting in and out (M6.3)"): every Saved Study,
+// favorites first, each group in the order picked in Sort (most recently opened first until
+// one is picked), each a cut tile that opens it, with a favorite star left of its pictures, with New and Open a file above them. A Study file dropped on the list opens
 // too.
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type DragEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -14,6 +14,7 @@ import {
   type SavedStudy,
 } from './studies.ts'
 import NameField from './NameField.tsx'
+import FavoriteStar from './FavoriteStar.tsx'
 import CardFace, { CardBack } from './CardFace.tsx'
 import { useCardDb } from '../cards/useCardDb.ts'
 import type { CardDb } from '../cards/db.ts'
@@ -143,7 +144,7 @@ function byDeck(a: string | null, b: string | null): number {
   return byText(a, b)
 }
 
-/** The list in this order. Created and Last opened are newest first; Title is A to Z;
+/** The list in this order, favorites first and each group ordered alike. Created and Last opened are newest first; Title is A to Z;
  *  Matchup is by your deck's main Pokémon, then the opponent's, A to Z, a side with none
  *  last. Ties go most recently opened first; a Study saved before its making was kept counts
  *  as the oldest made. */
@@ -157,7 +158,9 @@ function sorted(list: readonly SavedStudy[], sort: Sort, db: CardDb | null): Sav
       byDeck(deckName(a.pictures?.yours, db), deckName(b.pictures?.yours, db)) ||
       byDeck(deckName(a.pictures?.theirs, db), deckName(b.pictures?.theirs, db)),
   }
-  return list.toSorted((a, b) => order[sort](a, b) || recent(a, b))
+  const favoriteFirst = (a: SavedStudy, b: SavedStudy) =>
+    Number(!!b.favorite) - Number(!!a.favorite)
+  return list.toSorted((a, b) => favoriteFirst(a, b) || order[sort](a, b) || recent(a, b))
 }
 
 export default function YourStudies() {
@@ -188,8 +191,8 @@ export default function YourStudies() {
     setList((l) => l && l.filter((s) => s.id !== id))
     void deleteStudy(id)
   }
-  const rename = (saved: SavedStudy, name: string) => {
-    const next = { ...saved, name }
+  const change = (saved: SavedStudy, change: Partial<SavedStudy>) => {
+    const next = { ...saved, ...change }
     setList((l) => l && l.map((s) => (s.id === saved.id ? next : s)))
     void saveStudy(next)
   }
@@ -277,13 +280,17 @@ export default function YourStudies() {
             const importing = importWhere(s)
             return (
               <li key={s.id} className="study-row cut" aria-label={s.name}>
+                <FavoriteStar
+                  favorite={!!s.favorite}
+                  onChange={(favorite) => change(s, { favorite })}
+                />
                 <Pictures saved={s} db={db} />
                 <div className="study-main">
                   {renaming === s.id ? (
                     <NameField
                       name={s.name}
                       className="study-rename"
-                      onRename={(name) => rename(s, name)}
+                      onRename={(name) => change(s, { name })}
                       onDone={() => {
                         setRenaming(null)
                         // Back on the row's Rename, as after any popup closes.

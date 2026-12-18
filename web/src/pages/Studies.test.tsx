@@ -185,6 +185,47 @@ describe('Your Studies', () => {
     expect(within((await rows())[0]).getByRole('link')).toHaveTextContent(`Alakazam - ${today}`)
   })
 
+  it('a star favorites a Study, in the list and on its menu bar; favorites list first, each group in the sort', async () => {
+    const session = {
+      kind: 'study' as const,
+      study: { record: JSON.parse(tinyDeck), notes: [], goals: [] },
+    }
+    const day = (d: number) => new Date(2026, 11, d)
+    await seedSaved(session, 'Alpha', day(1))
+    await seedSaved(session, 'beta', day(2))
+    await seedSaved(session, 'gamma', day(3))
+    await seedSaved(session, 'delta', day(4))
+    openReplay('/')
+    const names = async () => (await rows()).map((row) => rowLink(row).textContent)
+    const star = (name: string) =>
+      within(screen.getByRole('listitem', { name })).getByRole('button', { name: 'Favorite' })
+    expect(await names()).toEqual(['delta', 'gamma', 'beta', 'Alpha'])
+    expect(star('beta')).toHaveAttribute('aria-pressed', 'false')
+
+    fireEvent.click(star('beta'))
+    fireEvent.click(star('Alpha'))
+    expect(star('beta')).toHaveAttribute('aria-pressed', 'true')
+    expect(await names()).toEqual(['beta', 'Alpha', 'delta', 'gamma'])
+    const sort = screen.getByRole('combobox', { name: 'Sort' })
+    fireEvent.change(sort, { target: { value: 'title' } })
+    expect(await names()).toEqual(['Alpha', 'beta', 'delta', 'gamma'])
+    fireEvent.change(sort, { target: { value: 'opened' } })
+
+    // The menu bar's star, left of the name, says and changes the same.
+    fireEvent.click(rowLink(screen.getByRole('listitem', { name: 'beta' })))
+    const barStar = await screen.findByRole('button', { name: 'Favorite' })
+    expect(barStar).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(barStar)
+    expect(barStar).toHaveAttribute('aria-pressed', 'false')
+
+    // Kept after a reload; beta, opened last, leads the rest.
+    cleanup()
+    openReplay('/')
+    expect(await names()).toEqual(['Alpha', 'beta', 'delta', 'gamma'])
+    expect(star('Alpha')).toHaveAttribute('aria-pressed', 'true')
+    expect(star('beta')).toHaveAttribute('aria-pressed', 'false')
+  })
+
   it('Rename edits the name in place, as the menu bar does, and it stays after a reload', async () => {
     const id = tiny('named')
     openReplay('/')

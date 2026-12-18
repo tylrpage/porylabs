@@ -958,3 +958,49 @@ section h2 {
   float: left;
   padding: 0;
 }
+
+/* The favorite star left of a tile's pictures, and left of the Study's name on the menu bar:
+   a bare star, no button shape, its corners slightly round. A grey outline until pressed;
+   hovering fills it washed out; pressed, it fills. In light mode a filled star keeps the grey
+   outline, where the pale yellow is faint on white; in dark mode the outline takes the fill's
+   colour, so the star is the same size either way. Its yellow is dark mode's --warn in both
+   themes (owner, 2026-12-18). */
+.favorite-star {
+  --star: oklch(0.87 0.124 80);
+  --star-fill: transparent;
+  --star-line: var(--muted);
+  /* Over a tile's link, which covers the whole tile. */
+  position: relative;
+  z-index: 1;
+  flex: none;
+  padding: 0 0.15rem;
+  border: none;
+  background: none;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.favorite-star svg {
+  display: block;
+  width: 1em;
+  height: 1em;
+  fill: var(--star-fill);
+  stroke: var(--star-line);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.favorite-star:hover {
+  --star-fill: color-mix(in oklch, var(--star) 45%, transparent);
+  --star-line: light-dark(var(--muted), var(--star-fill));
+}
+
+.favorite-star.on {
+  --star-fill: var(--star);
+  --star-line: light-dark(var(--muted), var(--star));
+}
+
+.favorite-star:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 1px;
+}
