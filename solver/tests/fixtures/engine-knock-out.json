@@ -483,6 +483,31 @@
         "type": "takePrizes"
       },
       "called": true
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              9
+            ],
+            "to": {
+              "zone": "active"
+            },
+            "type": "move"
+          }
+        ],
+        "player": 1,
+        "pokemon": 9,
+        "type": "promote"
+      }
+    },
+    {
+      "action": {
+        "changes": [],
+        "player": 0,
+        "type": "endTurn"
+      }
     }
   ],
   "players": [

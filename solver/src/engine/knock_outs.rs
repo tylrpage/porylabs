@@ -386,6 +386,7 @@ fn writes_the_knock_out_sample_for_the_replay_page() {
     let mut s = before_mega_brave();
     s.submit(Command::Attack { attack: MEGA_BRAVE }).unwrap();
     s.call(Outcome::Cards(prints(&[HARIYAMA, RIOLU]))).unwrap();
+    answer_only_choices(&mut s); // Their promote: their one Benched Pokémon.
     assert_checks(&s);
     let json = serde_json::to_string_pretty(
         &serde_json::from_str::<serde_json::Value>(&s.record().to_json()).unwrap(),
