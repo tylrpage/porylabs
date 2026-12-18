@@ -15,6 +15,7 @@ import {
   newSavedStudy,
   plainName,
   saveStudy,
+  type StudyPictures,
 } from '../replay/studies.ts'
 import type { Study, StudyGoal, StudyNote } from '../replay/study.ts'
 
@@ -65,9 +66,16 @@ export function seedImport(session: Extract<Session, { kind: 'import' }>): strin
 }
 
 /** Saves this session as a Saved Study with this name, last opened at `opened`, without
- *  making it the one `openReplay()` opens. Resolves once it's saved. */
-export async function seedSaved(session: Session, name: string, opened: Date) {
-  await saveStudy(newSavedStudy(session, name, opened))
+ *  making it the one `openReplay()` opens. Resolves once it's saved. `made` changes when it
+ *  was made (else when it was opened) and its tile's pictures. */
+export async function seedSaved(
+  session: Session,
+  name: string,
+  opened: Date,
+  made: { created?: Date; pictures?: StudyPictures } = {},
+) {
+  const saved = newSavedStudy(session, name, made.created ?? opened)
+  await saveStudy({ ...saved, opened: opened.getTime(), pictures: made.pictures })
 }
 
 /** Saves this session where the site kept its one session before Your Studies. */

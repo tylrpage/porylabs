@@ -202,8 +202,12 @@ terms (Study, Note, Goal, Line, Line tree) are in `GLOSSARY.md`. Whatever is ope
 Grilled with the owner on 2026-12-17; replaces M6's start screen, Copy Study, Paste a Study
 and Start over.
 - **Your Studies** is the home page for now, crude (M6.4 polishes it and removes Deck and
-  Odds): one row per Saved Study, most recent first, with its name, when it was last opened
-  and **Delete** (asks first, in the page). An import still at its questions is listed too,
+  Odds): one row per Saved Study, with its name, when it was last opened and **Delete**
+  (asks first, in the page). **Sort**, a dropdown right of the bar's buttons, orders the
+  rows: **Last opened** (the default) or **Created**, newest first; **Title**, A to Z; or
+  **Matchup**, by your deck's main Pokémon then the opponent's (the two pictured), A to Z,
+  a side with none last. Ties go most recently opened first; a Study saved before its
+  making was kept counts as the oldest made. The choice is kept in this browser. An import still at its questions is listed too,
   marked "Importing" with where it is ("question 4 of 9"); opening it continues the
   questions. Above the rows: **New** and **Open a file** (Study files dropped on the list
   open too), and one quiet line, "Kept in this browser only. Export a Study to keep a copy."

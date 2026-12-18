@@ -20,6 +20,7 @@ import {
   openFile,
   openReplay,
   seedOldSession,
+  seedSaved,
   seedStudy,
   turnOffStorage,
   writeNote,
@@ -102,6 +103,40 @@ describe('Your Studies', () => {
     const [top, next] = await rows()
     expect(rowLink(top)).toHaveAttribute('href', `/replay/${first}`)
     expect(rowLink(next)).toHaveAttribute('href', `/replay/${second}`)
+  })
+
+  it('Sort orders the list by last opened, made, title or matchup, and the choice stays', async () => {
+    const session = {
+      kind: 'study' as const,
+      study: { record: JSON.parse(tinyDeck), notes: [], goals: [] },
+    }
+    const day = (d: number) => new Date(2026, 11, d)
+    // Dragapult ex, Alakazam and Pikachu ex.
+    const [dragapult, alakazam, pikachu] = ['TWM-130', 'MEG-56', 'SSP-57']
+    await seedSaved(session, 'beta', day(5), {
+      created: day(1),
+      pictures: { yours: dragapult, theirs: pikachu },
+    })
+    await seedSaved(session, 'Alpha', day(2), { pictures: { yours: dragapult, theirs: alakazam } })
+    await seedSaved(session, 'gamma', day(3), { pictures: { yours: alakazam, theirs: null } })
+    await seedSaved(session, 'delta', day(4))
+    openReplay('/')
+    const names = async () => (await rows()).map((row) => rowLink(row).textContent)
+    const sort = await screen.findByRole('combobox', { name: 'Sort' })
+    expect(sort).toHaveDisplayValue('Last opened')
+    expect(await names()).toEqual(['beta', 'delta', 'gamma', 'Alpha'])
+    fireEvent.change(sort, { target: { value: 'created' } })
+    expect(await names()).toEqual(['delta', 'gamma', 'Alpha', 'beta'])
+    fireEvent.change(sort, { target: { value: 'title' } })
+    expect(await names()).toEqual(['Alpha', 'beta', 'delta', 'gamma'])
+    // Your deck, then theirs; a side with no Pokémon last.
+    fireEvent.change(sort, { target: { value: 'matchup' } })
+    await vi.waitFor(async () => expect(await names()).toEqual(['gamma', 'Alpha', 'beta', 'delta']))
+
+    cleanup()
+    openReplay('/')
+    expect(await screen.findByRole('combobox', { name: 'Sort' })).toHaveDisplayValue('Matchup')
+    await vi.waitFor(async () => expect(await names()).toEqual(['gamma', 'Alpha', 'beta', 'delta']))
   })
 
   it("pictures each side's main Pokémon once the Study has opened; card backs before", async () => {

@@ -10,6 +10,8 @@ export interface SavedStudy {
   name: string
   /** When it was last opened (ms since the epoch). */
   opened: number
+  /** When it was made (ms since the epoch); none on Studies saved before this was kept. */
+  created?: number
   /** The Study, or an import (at its questions, or done). */
   session: Session
   /** Where an import at its questions is, for the list: question 0 is the intro. */
@@ -168,7 +170,7 @@ export function plainName(date: Date): string {
 /** A new Saved Study for this session with this name (studyName.ts), opened now (not saved
  *  yet). */
 export function newSavedStudy(session: Session, name: string, now = new Date()): SavedStudy {
-  return { id: newId(), name, opened: now.getTime(), session }
+  return { id: newId(), name, opened: now.getTime(), created: now.getTime(), session }
 }
 
 /** Saves (or replaces) a Saved Study. A Study kept unsaved stays in memory, updated,

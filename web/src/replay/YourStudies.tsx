@@ -1,6 +1,7 @@
-// Your Studies (docs/replay-viewer.md, "Getting in and out (M6.3)"): every Saved Study, most
-// recently opened first, each a cut tile that opens it, with New and Open a file above them.
-// A Study file dropped on the list opens too.
+// Your Studies (docs/replay-viewer.md, "Getting in and out (M6.3)"): every Saved Study, in
+// the order picked in Sort (most recently opened first until one is picked), each a cut tile
+// that opens it, with New and Open a file above them. A Study file dropped on the list opens
+// too.
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type DragEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import {
@@ -100,11 +101,71 @@ function Pictures({ saved, db }: { saved: SavedStudy; db: CardDb | null }) {
 
 const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes('Files')
 
+const SORTS = {
+  opened: 'Last opened',
+  created: 'Created',
+  title: 'Title',
+  matchup: 'Matchup',
+} as const
+type Sort = keyof typeof SORTS
+
+const SORT_KEY = 'porytools.studies.sort'
+
+function keptSort(): Sort {
+  try {
+    const value = localStorage.getItem(SORT_KEY)
+    return value !== null && value in SORTS ? (value as Sort) : 'opened'
+  } catch {
+    return 'opened'
+  }
+}
+
+function keepSort(sort: Sort) {
+  try {
+    localStorage.setItem(SORT_KEY, sort)
+  } catch {
+    // Storage blocked: the choice holds for this page only.
+  }
+}
+
+const byText = (a: string, b: string) =>
+  a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true })
+
+/** The name of a side's pictured main Pokémon, or null where there is none (or no card data
+ *  yet). */
+function deckName(print: string | null | undefined, db: CardDb | null): string | null {
+  return (print && db?.cardOfPrint(print)?.name) || null
+}
+
+/** Names before none, then by name. */
+function byDeck(a: string | null, b: string | null): number {
+  if (a === null || b === null) return (a === null ? 1 : 0) - (b === null ? 1 : 0)
+  return byText(a, b)
+}
+
+/** The list in this order. Created and Last opened are newest first; Title is A to Z;
+ *  Matchup is by your deck's main Pokémon, then the opponent's, A to Z, a side with none
+ *  last. Ties go most recently opened first; a Study saved before its making was kept counts
+ *  as the oldest made. */
+function sorted(list: readonly SavedStudy[], sort: Sort, db: CardDb | null): SavedStudy[] {
+  const recent = (a: SavedStudy, b: SavedStudy) => b.opened - a.opened
+  const order: Record<Sort, (a: SavedStudy, b: SavedStudy) => number> = {
+    opened: recent,
+    created: (a, b) => (b.created ?? 0) - (a.created ?? 0),
+    title: (a, b) => byText(a.name, b.name),
+    matchup: (a, b) =>
+      byDeck(deckName(a.pictures?.yours, db), deckName(b.pictures?.yours, db)) ||
+      byDeck(deckName(a.pictures?.theirs, db), deckName(b.pictures?.theirs, db)),
+  }
+  return list.toSorted((a, b) => order[sort](a, b) || recent(a, b))
+}
+
 export default function YourStudies() {
   const cards = useCardDb()
   const db = cards.status === 'ready' ? cards.db : null
   const [newOpen, setNewOpen] = useState(false)
   const [list, setList] = useState<SavedStudy[] | null>(null)
+  const [sort, setSort] = useState(keptSort)
   // Several files opened at once: listed first, most recent first.
   const file = useOpenFiles((saved) => setList((l) => [...saved.toReversed(), ...(l ?? [])]))
   const picker = useRef<HTMLInputElement>(null)
@@ -178,6 +239,22 @@ export default function YourStudies() {
             if (picked.length > 0) void file.open(picked)
           }}
         />
+        <select
+          className="your-studies-sort"
+          aria-label="Sort"
+          value={sort}
+          onChange={(e) => {
+            const next = e.target.value as Sort
+            setSort(next)
+            keepSort(next)
+          }}
+        >
+          {Object.entries(SORTS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
       </div>
       {file.problem && (
         <p className="problem error" role="alert">
@@ -196,7 +273,7 @@ export default function YourStudies() {
         <p className="muted">No Studies yet.</p>
       ) : (
         <ul className="study-rows">
-          {list.map((s) => {
+          {sorted(list, sort, db).map((s) => {
             const importing = importWhere(s)
             return (
               <li key={s.id} className="study-row cut" aria-label={s.name}>
