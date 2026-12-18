@@ -303,10 +303,14 @@ error" on a failed run). The file holds those and nothing else: no notes, no goa
 The usernames are also replaced in the import's question text and stop. The repro script
 and the `analysis-report` skill read a goal of it; an import's part is read by hand.
 
-Reports are kept in a free database: a Cloudflare Pages Function (`functions/`, deployed
+Reports are kept in a free database: a Cloudflare Pages Function (`web/functions/`, the Pages root's, deployed
 with the site) takes `POST /api/report` into D1, with a size cap (about 1 MB) and a rate
-limit per visitor (Turnstile only if spam appears). The owner creates and binds the D1
-database once. `npm run reports` pulls new reports into files the `analysis-report` skill
+limit per visitor (Turnstile only if spam appears). The D1 database is
+`porytools-reports`, bound as `REPORTS` for production and preview in `web/wrangler.toml`,
+which Pages reads the project's bindings from (so new bindings and variables go there, not
+the dashboard; the build's Node version is `web/.node-version`). Locally,
+`npx wrangler d1 execute porytools-reports --local` and `wrangler pages dev` use a copy under
+`web/.wrangler/`. `npm run reports` pulls new reports into files the `analysis-report` skill
 reads.
 
 ### Hidden for now (M6.3)

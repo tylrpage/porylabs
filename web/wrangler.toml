@@ -1,0 +1,13 @@
+# Cloudflare Pages config for the porytools project. Pages reads the project's bindings
+# from this file, not the dashboard. The Node version for the build is in .node-version.
+name = "porytools"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-11-23"
+
+# The reports database (docs/replay-viewer.md, "Report (M6.3)"), bound to production
+# and preview alike. Local dev (`wrangler pages dev`, `wrangler d1 execute --local`) keeps
+# its own copy under .wrangler/.
+[[d1_databases]]
+binding = "REPORTS"
+database_name = "porytools-reports"
+database_id = "715c7105-ce8a-4fe5-ad02-e38d4fe94550"
