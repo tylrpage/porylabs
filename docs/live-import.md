@@ -419,6 +419,10 @@ real logs happen to hit them:
     counters on the Pokémon just benched, so it has one target (#218); Lucky Helmet triggers
     only for the Active damaged by an attack, so only the Active's Helmet fits (#82). A card
     with no card file keeps asking as now.
+    The engine is there only to cut questions, never to check the log (owner, 2026-12-17):
+    a play the importer doesn't need to ask about isn't sent to the engine to be validated
+    (an attack: the Active is the only candidate), and a play is checked only when a question
+    could come up. Other importer decisions follow the same approach.
     Built (#222), the importer's first use of the engine (`Builder::engine`: a
     `Session::on_table` on the table built so far, `docs/engine.md`):
     - "X was activated." for a card attached to a Pokémon: a copy whose card file gives it a
