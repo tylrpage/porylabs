@@ -114,10 +114,12 @@ function die(msg) {
 
 const issueFields = 'number,title,body,labels,author,state,comments'
 
+// The label is filtered here, not by `gh --label`: GitHub's label filter sometimes returns
+// nothing while the issues still carry the label.
 function listIssues(label, state = 'open') {
   const args = ['issue', 'list', '--state', state, '--limit', '500', '--json', issueFields]
-  if (label) args.push('--label', label)
-  return JSON.parse(gh(args))
+  const issues = JSON.parse(gh(args))
+  return label ? issues.filter((i) => hasLabel(i, label)) : issues
 }
 
 function viewIssue(n) {
