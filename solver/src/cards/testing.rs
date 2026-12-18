@@ -214,6 +214,14 @@ pub const HAND_RESET_SEARCH_ITEM: &str = "TEST-53";
 /// choice a later step reads on another kind of effect (ticket M6c 41).
 pub const DISCARD_DRAW_ITEM: &str = "TEST-54";
 
+/// A test-only Basic Pokémon whose free attacks leave effects that last past the attack
+/// (`test_only/lasting_test_pokemon.rs`, M8 14): Protect and Lucky Protect (heads) prevent all
+/// damage done to it by attacks during the opponent's next turn; Tangle adds {C} to the
+/// Defending Pokémon's Retreat Cost then; Mark makes the Defending Pokémon take 30 more damage
+/// during your next turn; Jab does 10; Silence removes the Defending Pokémon's Abilities during
+/// the opponent's next turn.
+pub const LASTING_POKEMON: &str = "TEST-56";
+
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
 /// card, once one gets a card file.
@@ -359,7 +367,16 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "trainer", "name": "Discard Draw Item", "trainer": "Item", "id": "TEST-54",
      "rules": ["Discard up to 2 Pokémon from your hand, and draw 2 cards for each card you discarded in this way."]},
     {"kind": "trainer", "name": "Knock Out Stamp Item", "trainer": "Item", "id": "TEST-55",
-     "rules": ["You can use this card only if any of your Pokémon were Knocked Out during your opponent's last turn.", "Each player shuffles their hand into their deck. Then, you draw 5 cards, and your opponent draws 2 cards."]}
+     "rules": ["You can use this card only if any of your Pokémon were Knocked Out during your opponent's last turn.", "Each player shuffles their hand into their deck. Then, you draw 5 cards, and your opponent draws 2 cards."]},
+    {"kind": "pokemon", "name": "Lasting Test Pokémon", "stage": "Basic", "hp": 100, "types": ["Colorless"], "tags": [],
+     "abilities": [], "attacks": [
+        {"name": "Protect", "cost": [], "damage": "", "text": "During your opponent's next turn, prevent all damage done to this Pokémon by attacks."},
+        {"name": "Lucky Protect", "cost": [], "damage": "", "text": "Flip a coin. If heads, during your opponent's next turn, prevent all damage done to this Pokémon by attacks."},
+        {"name": "Tangle", "cost": [], "damage": "", "text": "During your opponent's next turn, the Defending Pokémon's Retreat Cost is {C} more."},
+        {"name": "Mark", "cost": [], "damage": "", "text": "During your next turn, the Defending Pokémon takes 30 more damage from attacks (after applying Weakness and Resistance)."},
+        {"name": "Jab", "cost": [], "damage": "10", "text": ""},
+        {"name": "Silence", "cost": [], "damage": "", "text": "During your opponent's next turn, the Defending Pokémon has no Abilities."}],
+     "retreat": 1, "rules": [], "id": "TEST-56"}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

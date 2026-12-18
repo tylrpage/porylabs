@@ -186,20 +186,40 @@ impl Script {
     /// inside a mode, a coin flip's heads or a condition, in script order. A `duringThisTurn`
     /// mark names one by its place in this list.
     pub fn during_this_turn(&self) -> Vec<&crate::engine::ContinuousEffect> {
-        fn walk<'e>(steps: &'e [Effect], out: &mut Vec<&'e crate::engine::ContinuousEffect>) {
-            for step in steps {
-                match step {
-                    Effect::ThisTurn(effect) => out.push(effect),
-                    Effect::When { then, .. } => walk(std::slice::from_ref(then), out),
-                    Effect::FlipCoin { heads: Some(heads) } => walk(std::slice::from_ref(heads), out),
-                    Effect::Modes(modes) => modes.iter().for_each(|mode| walk(mode, out)),
-                    _ => {}
-                }
-            }
-        }
         let mut out = Vec::new();
-        walk(&self.steps, &mut out);
+        walk(&self.steps, &mut |step| {
+            if let Effect::ThisTurn(effect) = step {
+                out.push(&**effect);
+            }
+        });
         out
+    }
+
+    /// Its lasting effects ("During your opponent's next turn, …", `during_opponents_next_turn`),
+    /// wherever they sit, as `during_this_turn` lists. A `duringNextTurn` mark names one by its
+    /// place in this list.
+    pub(crate) fn lasting(&self) -> Vec<&crate::engine::continuous::Lasting> {
+        let mut out = Vec::new();
+        walk(&self.steps, &mut |step| {
+            if let Effect::Lasting(lasting) = step {
+                out.push(&**lasting);
+            }
+        });
+        out
+    }
+}
+
+/// Each step, and the steps inside a condition, a coin flip's heads and each mode, in script
+/// order.
+fn walk<'e>(steps: &'e [Effect], visit: &mut impl FnMut(&'e Effect)) {
+    for step in steps {
+        visit(step);
+        match step {
+            Effect::When { then, .. } => walk(std::slice::from_ref(then), visit),
+            Effect::FlipCoin { heads: Some(heads) } => walk(std::slice::from_ref(heads), visit),
+            Effect::Modes(modes) => modes.iter().for_each(|mode| walk(mode, visit)),
+            _ => {}
+        }
     }
 }
 
@@ -464,6 +484,53 @@ pub fn during_this_turn(effect: ContinuousEffect) -> Effect {
         source: Source::ThisTurn,
         ..effect
     }))
+}
+
+/// "During your opponent's next turn, …" in an attack, followed by a continuous effect held by
+/// this Pokémon (the attacker): `during_opponents_next_turn(prevent_all_damage_from_attacks())`
+/// is "During your opponent's next turn, prevent all damage done to this Pokémon by attacks".
+/// `.on_the_defending_pokemon()` makes the Defending Pokémon its holder ("…, the Defending
+/// Pokémon's Retreat Cost is {C} more"). Its target is relative to the holder and its owner, as
+/// a Tool attached to it (`holder()` by default). In force during that turn once its step runs,
+/// wherever the step sits (always, a coin flip's heads, a mode, a condition as checked), while
+/// the holder stays in the Active Spot: it ends when the Pokémon leaves play, moves to the
+/// Bench, evolves or devolves (`continuous::left_by_attacks`). On the Defending Pokémon it
+/// doesn't start when the effects of attacks done to it are prevented then (Mist Energy). No
+/// choice; it writes a `duringNextTurn` mark. Added for M8 14 (test-only Lasting Test Pokémon).
+pub fn during_opponents_next_turn(effect: ContinuousEffect) -> Effect {
+    lasting(effect, crate::engine::continuous::NextTurn::Opponents)
+}
+
+/// "During your next turn, …" in an attack: as `during_opponents_next_turn`, in force during
+/// the attacking player's next turn ("During your next turn, the Defending Pokémon takes 30
+/// more damage from attacks": `during_your_next_turn(damage_taken(30)).on_the_defending_pokemon()`).
+pub fn during_your_next_turn(effect: ContinuousEffect) -> Effect {
+    lasting(effect, crate::engine::continuous::NextTurn::Yours)
+}
+
+fn lasting(effect: ContinuousEffect, during: crate::engine::continuous::NextTurn) -> Effect {
+    Effect::Lasting(Box::new(crate::engine::continuous::Lasting {
+        effect: ContinuousEffect {
+            source: Source::LeftByAttack,
+            ..effect
+        },
+        held_by: crate::engine::continuous::HeldBy::ThisPokemon,
+        during,
+    }))
+}
+
+impl Effect {
+    /// A lasting effect (`during_opponents_next_turn`, `during_your_next_turn`) held by the
+    /// Defending Pokémon, not this Pokémon.
+    pub fn on_the_defending_pokemon(self) -> Effect {
+        match self {
+            Effect::Lasting(mut lasting) => {
+                lasting.held_by = crate::engine::continuous::HeldBy::DefendingPokemon;
+                Effect::Lasting(lasting)
+            }
+            other => panic!("only a lasting effect has a holder, not {other:?}"),
+        }
+    }
 }
 
 /// "Switch in 1 of your opponent's Benched Pokémon to the Active Spot": the player chooses

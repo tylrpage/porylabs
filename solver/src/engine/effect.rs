@@ -151,6 +151,12 @@ pub enum Effect {
     /// turn (`Source::ThisTurn`, `continuous::this_turn`: a step a played Trainer always runs).
     /// Nothing happens as it runs.
     ThisTurn(Box<super::ContinuousEffect>),
+    /// "During your opponent's next turn, …" / "During your next turn, …" in an attack: a
+    /// continuous effect held by this Pokémon or the Defending Pokémon for that turn
+    /// (`Source::LeftByAttack`, `continuous::left_by_attacks`). As it runs it marks itself in
+    /// force (a `duringNextTurn` change); on the Defending Pokémon, not when the effects of
+    /// attacks done to it are prevented then (Mist Energy).
+    Lasting(Box<super::continuous::Lasting>),
     /// "This Pokémon also does `amount` damage to itself": an attack's self-damage, after its
     /// damage to the opponent (`damage::self_damage`).
     SelfDamage {
@@ -1017,6 +1023,7 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
         Effect::Modes(modes) => modes.iter().all(|mode| mode_does_nothing(s, player, card, mode)),
         Effect::MoreDamageThisTurn { .. }
         | Effect::ThisTurn(_)
+        | Effect::Lasting(_)
         | Effect::Lockout(_)
         | Effect::SelfDamage { .. }
         | Effect::AttackDamage { .. }
@@ -1095,6 +1102,29 @@ fn this_turn_place(s: &Session, effect: &super::ContinuousEffect) -> Option<usiz
     };
     let script = s.card(*card).and_then(|c| cards::of(&c.id)?.effect.script())?;
     script.during_this_turn().iter().position(|e| **e == *effect)
+}
+
+/// The place of a lasting effect that runs now among those of the script of the attack being
+/// used (`Script::lasting`), from the attacking Pokémon's card file. None outside an attack.
+fn lasting_place(s: &Session, lasting: &super::continuous::Lasting) -> Option<usize> {
+    let Some(&ActionKind::Attack {
+        player,
+        pokemon,
+        attack,
+        from,
+    }) = s.building.as_ref().map(|b| &b.action.kind)
+    else {
+        return None;
+    };
+    let source = match from {
+        Some(tool) => tool,
+        None => {
+            let active = s.state.players[player as usize].active.as_ref()?;
+            *active.stack.last().filter(|_| active.stack[0] == pokemon)?
+        }
+    };
+    let script = cards::attack_script(s.card(source)?, attack as usize)?;
+    script.lasting().iter().position(|l| **l == *lasting)
 }
 
 /// A mode's steps, next in the queue.
@@ -1808,6 +1838,31 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 }
                 Ok(None)
             }
+            Effect::Lasting(ref lasting) => {
+                // Marks it in force: `continuous::left_by_attacks` reads the mark (M8 14).
+                let Some(at) = lasting_place(s, lasting) else {
+                    return Err(EngineError::Unsupported(
+                        "a lasting effect outside an attack's card file",
+                    ));
+                };
+                let prevented = match lasting.held_by {
+                    super::continuous::HeldBy::ThisPokemon => false,
+                    super::continuous::HeldBy::DefendingPokemon => {
+                        let opponent = 1 - player;
+                        match s.state.players[opponent as usize].active.as_ref() {
+                            Some(pk) => super::continuous::attack_effects_prevented(s, opponent, pk.stack[0]),
+                            None => true,
+                        }
+                    }
+                };
+                if !prevented {
+                    s.change(ChangeKind::Choose {
+                        what: super::continuous::DURING_NEXT_TURN.into(),
+                        value: at.to_string(),
+                    })?;
+                }
+                Ok(None)
+            }
             Effect::MoreDamageThisTurn { .. } | Effect::Lockout(_) | Effect::Unclassified => Ok(None),
             Effect::Modes(ref modes) => match s.listing(|| offered_modes(s, player, modes))[..] {
                 [] => Ok(None),
@@ -2228,6 +2283,7 @@ fn unsupported(effect: &Effect) -> &'static str {
         | Effect::MoreDamageThisTurn { .. }
         | Effect::Modes(_)
         | Effect::ThisTurn(_)
+        | Effect::Lasting(_)
         | Effect::Lockout(_)
         | Effect::SelfDamage { .. }
         | Effect::AttackDamage { .. }
@@ -2452,6 +2508,7 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         | Effect::OpponentDraws { .. }
         | Effect::MoreDamageThisTurn { .. }
         | Effect::ThisTurn(_)
+        | Effect::Lasting(_)
         | Effect::Lockout(_)
         | Effect::SelfDamage { .. }
         | Effect::AttackDamage { .. }

@@ -6,7 +6,8 @@
 //! A key covers everything that can change what follows: the whole table (each deck's known
 //! top and bottom, its pool's count and contents), the facts the rules read from the history
 //! (what each player did this turn, when each Pokémon in play came into play, last
-//! evolved and whether it devolved this turn, which used its Ability, the lockouts in force,
+//! evolved and whether it devolved this turn, which used its Ability, the lockouts and the
+//! lasting effects of attacks in force,
 //! who has looked at their deck, whose Pokémon were Knocked Out in their opponent's last
 //! turn), and, before the player's
 //! first deck search, what they knew of their deck (draws and searches are chances from it).
@@ -404,6 +405,7 @@ impl<'a> Keys<'a> {
         let state = s.state();
         let used = abilities_used_this_turn(state);
         let locks = [s.lockouts(0), s.lockouts(1)];
+        let held = crate::engine::continuous::lasting_held(s);
         let describe = |pk: &Pokemon| {
             let mut key: Key = pk.stack.iter().map(|&id| self.print(state, id)).collect();
             key.push(END);
@@ -446,6 +448,14 @@ impl<'a> Keys<'a> {
                 .collect();
             key.push(locked.len() as u32);
             key.extend(locked);
+            // The rules read the lasting effects of attacks it holds as any effect on it.
+            let lasting: Vec<u32> = held
+                .iter()
+                .filter(|h| h.holder == bottom)
+                .flat_map(|h| [h.attack as u32, h.place as u32])
+                .collect();
+            key.push(lasting.len() as u32);
+            key.extend(lasting);
             Described {
                 stack: pk.stack.clone(),
                 attached: pk.attached.clone(),

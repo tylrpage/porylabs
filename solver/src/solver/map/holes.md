@@ -20,7 +20,7 @@ Each row is a value of the word's fields (none when it has one), and its sort:
 Where a word is played from is its source's: an attack ends the turn and a damaged trigger
 fires during the opponent's turn, so the holes in them name nothing for a decklist.
 
-Today: 161 words: 48 with a hole, 64 read, 49 nothing the map needs.
+Today: 164 words: 48 with a hole, 64 read, 52 nothing the map needs.
 
 <details>
 <summary><b>The card (<code>card!</code>)</b> (20 words: 1 with a hole, 9 read, 10 nothing the map needs)</summary>
@@ -793,7 +793,7 @@ Which cards a step takes or a piece counts.
 </details>
 
 <details>
-<summary><b>Damage, Special Conditions and the next turn</b> (21 words: 13 with a hole, 0 read, 8 nothing the map needs)</summary>
+<summary><b>Damage, Special Conditions and the next turn</b> (24 words: 13 with a hole, 0 read, 11 nothing the map needs)</summary>
 
 What an attack or an effect does to Pokémon rather than to where cards are.
 
@@ -847,6 +847,20 @@ What an attack or an effect does to Pokémon rather than to where cards are.
 </details>
 
 <details>
+<summary><code>during_opponents_next_turn</code>: nothing the map needs</summary>
+
+- nothing the map needs: in force during a later turn, not this one: an attack ends the turn
+
+</details>
+
+<details>
+<summary><code>during_your_next_turn</code>: nothing the map needs</summary>
+
+- nothing the map needs: in force during a later turn, not this one: an attack ends the turn
+
+</details>
+
+<details>
 <summary><code>from_1_pokemon</code>: not read yet</summary>
 
 - **not read yet** (named for the decklist): a Knock Out it brings: Prize cards taken into the hand and the Pokémon with its cards to a discard pile, rules of the game the map doesn't read yet
@@ -892,6 +906,13 @@ What an attack or an effect does to Pokémon rather than to where cards are.
 <summary><code>on_that_pokemon</code>: not read yet</summary>
 
 - **not read yet** (named for the decklist): a Knock Out it brings: Prize cards taken into the hand and the Pokémon with its cards to a discard pile, rules of the game the map doesn't read yet
+
+</details>
+
+<details>
+<summary><code>on_the_defending_pokemon</code>: nothing the map needs</summary>
+
+- nothing the map needs: in force during a later turn, not this one: an attack ends the turn
 
 </details>
 

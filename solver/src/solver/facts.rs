@@ -277,6 +277,7 @@ impl Effect {
             | Effect::SpecialCondition { .. }
             | Effect::MoreDamageThisTurn { .. }
             | Effect::ThisTurn(_)
+            | Effect::Lasting(_)
             | Effect::Modes(_)
             | Effect::Lockout(_)
             | Effect::SelfDamage { .. }

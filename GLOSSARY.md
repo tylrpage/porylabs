@@ -216,6 +216,13 @@ next turn, this Pokémon can't use Mega Brave", "can't attack during your oppone
 turn"). On a Pokémon it ends when that Pokémon moves to the Bench, evolves or devolves.
 _Avoid_: cooldown, attack lock
 
+**Lasting effect**:
+A continuous effect an attack leaves on a Pokémon for a later turn ("during your opponent's
+next turn, prevent all damage done to this Pokémon by attacks", "during your next turn, the
+Defending Pokémon takes 30 more damage"). Held by that Pokémon like a Tool attached to it; it
+ends with its turn, or when the Pokémon leaves play, moves to the Bench or evolves.
+_Avoid_: buff, debuff, shield
+
 **Provides**:
 What an attached Energy card counts as for costs: one or more units, each paying a symbol of
 the types it allows (Basic Fighting Energy provides one Fighting; Mist Energy one Colorless).

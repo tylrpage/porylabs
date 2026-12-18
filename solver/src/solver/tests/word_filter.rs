@@ -100,7 +100,7 @@ fn places(def: &CardDef, active: Id, benched: Id) -> Vec<Put> {
                 add(Put::Evolved(benched));
             }
             Source::Stadium => add(Put::Stadium),
-            Source::Attack(_) | Source::ThisTurn => {}
+            Source::Attack(_) | Source::ThisTurn | Source::LeftByAttack => {}
         }
     }
     out

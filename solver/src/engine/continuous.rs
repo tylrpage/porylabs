@@ -83,6 +83,37 @@ pub enum Source {
     /// force for the player until the turn ends, with no holder (`this_turn`). Only a step the
     /// card always runs (not under a condition, a coin flip or a mode).
     ThisTurn,
+    /// An earlier attack's effect left on a Pokémon ("During your opponent's next turn, …",
+    /// `Effect::Lasting`, `left_by_attacks`): held by that Pokémon until its turn ends, as a
+    /// Tool attached to it is.
+    LeftByAttack,
+}
+
+/// An attack's effect that lasts past the attack (`Effect::Lasting`): a continuous effect, the
+/// Pokémon that holds it, and the turn it is in force.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Lasting {
+    pub effect: ContinuousEffect,
+    pub held_by: HeldBy,
+    pub during: NextTurn,
+}
+
+/// The Pokémon that holds a lasting effect of an attack.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HeldBy {
+    /// "this Pokémon": the Pokémon that attacked.
+    ThisPokemon,
+    /// "the Defending Pokémon": the opponent's Active as the attack was used.
+    DefendingPokemon,
+}
+
+/// The turn a lasting effect is in force, from the attacking player's side.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NextTurn {
+    /// "During your opponent's next turn": the turn right after the attack's.
+    Opponents,
+    /// "During your next turn": the attacking player's next turn.
+    Yours,
 }
 
 /// Whom a continuous effect applies to: Pokémon (or a player) by role, relative to the
@@ -281,6 +312,125 @@ fn placed(s: &Session) -> Vec<Placed<'static>> {
         }
     }
     out.extend(this_turn(s));
+    out.extend(left_by_attacks(s));
+    out
+}
+
+/// The `what` of the `choose` change that marks an attack's lasting effect in force: its
+/// `value` is the effect's place in the attack's `Script::lasting`.
+pub(crate) const DURING_NEXT_TURN: &str = "duringNextTurn";
+
+/// The lasting effects of attacks in force now (`Source::LeftByAttack`): each effect an attack
+/// in the history marks in force (a `duringNextTurn` change, written as its step ran), when
+/// this turn is the one it names (the turn after the attack's, or two after for "your next
+/// turn") and its holder has stayed in the Active Spot since the attack (no switch of its
+/// owner's Active, no card put onto it or moved from it: so leaving play, moving to the Bench,
+/// evolving and devolving end it). "This Pokémon" is the Pokémon that attacked; "the Defending
+/// Pokémon" is its opponent's Active now, if that has stayed Active since the attack. The
+/// holder owns it, as a Tool attached to it. The same for every card.
+fn left_by_attacks(s: &Session) -> Vec<Placed<'static>> {
+    lasting_held(s)
+        .into_iter()
+        .map(|held| Placed {
+            effect: &held.lasting.effect,
+            owner: held.owner,
+            holder: Some(held.holder),
+        })
+        .collect()
+}
+
+/// A lasting effect of an attack in force (`lasting_held`).
+pub(crate) struct Held {
+    pub lasting: &'static Lasting,
+    pub owner: Player,
+    /// The Pokémon that holds it, by its bottom card.
+    pub holder: Id,
+    /// The attack's place in the history, and the effect's in its `Script::lasting`: what
+    /// the position key names it by.
+    pub attack: usize,
+    pub place: usize,
+}
+
+/// The lasting effects of attacks in force now, as `left_by_attacks` reads them.
+pub(crate) fn lasting_held(s: &Session) -> Vec<Held> {
+    use crate::game::action::{ActionKind, ChangeKind};
+    use crate::game::queries::{stack_before, stayed_active_since};
+    let state = &s.state;
+    let mut out = Vec::new();
+    for (index, step) in state.history.iter().enumerate().rev() {
+        let back = state.turn.checked_sub(step.turn);
+        if back.is_none_or(|b| b > 2) {
+            break;
+        }
+        let ActionKind::Attack {
+            player: by,
+            pokemon,
+            attack,
+            from,
+        } = step.action.kind
+        else {
+            continue;
+        };
+        let marked = |c: &crate::game::action::Change| matches!(&c.kind, ChangeKind::Choose { what, .. } if what == DURING_NEXT_TURN);
+        if !step.action.changes.iter().any(marked) {
+            continue;
+        }
+        let source = match from {
+            Some(tool) => tool,
+            None => match stack_before(state, pokemon, index).last() {
+                Some(&top) => top,
+                None => continue,
+            },
+        };
+        let Some(std::borrow::Cow::Borrowed(script)) = s
+            .card(source)
+            .and_then(|card| cards::attack_script(card, attack as usize))
+        else {
+            continue;
+        };
+        let lasting = script.lasting();
+        for change in &step.action.changes {
+            let ChangeKind::Choose { what, value } = &change.kind else {
+                continue;
+            };
+            if what != DURING_NEXT_TURN {
+                continue;
+            }
+            let Some((place, &l)) = value
+                .parse::<usize>()
+                .ok()
+                .and_then(|at| Some((at, lasting.get(at)?)))
+            else {
+                continue;
+            };
+            let wanted = match l.during {
+                NextTurn::Opponents => 1,
+                NextTurn::Yours => 2,
+            };
+            if back != Some(wanted) {
+                continue;
+            }
+            let (owner, holder) = match l.held_by {
+                HeldBy::ThisPokemon => (by, Some(pokemon)),
+                HeldBy::DefendingPokemon => (
+                    1 - by,
+                    state.players[1 - by as usize]
+                        .active
+                        .as_ref()
+                        .map(|pk| pk.stack[0]),
+                ),
+            };
+            if let Some(holder) = holder.filter(|&h| stayed_active_since(state, h, index)) {
+                out.push(Held {
+                    lasting: l,
+                    owner,
+                    holder,
+                    attack: index,
+                    place,
+                });
+            }
+        }
+    }
     out
 }
 
@@ -441,12 +591,9 @@ pub struct RemovalCycle;
 
 /// The restriction of a placed effect that removes Abilities, if it is one.
 fn remover(placed: &Placed) -> Option<Restriction> {
-    match (placed.effect.source, &placed.effect.kind) {
-        (
-            Source::Ability,
-            ContinuousKind::Restriction(
-                r @ (Restriction::NoAbilities { .. } | Restriction::NoKnockOutItselfAbilities),
-            ),
+    match &placed.effect.kind {
+        ContinuousKind::Restriction(
+            r @ (Restriction::NoAbilities { .. } | Restriction::NoKnockOutItselfAbilities),
         ) => Some(*r),
         _ => None,
     }
@@ -477,8 +624,9 @@ fn would_remove(s: &Session, placed: &Placed, whose: Player, target: Id) -> Opti
 }
 
 /// Ability removal, worked out first (`docs/engine.md`, "Restrictions"): an Ability that
-/// removes Abilities works unless removed by another that works. Removers whose working
-/// depends on each other in a cycle are a `RemovalCycle`.
+/// removes Abilities works unless removed by another that works; a remover that isn't an
+/// Ability's (an attack's lasting effect) always works. Removers whose working depends on
+/// each other in a cycle are a `RemovalCycle`.
 fn removal(s: &Session, all: &[Placed]) -> Result<Removed, RemovalCycle> {
     let removers: Vec<&Placed> = all.iter().filter(|p| remover(p).is_some()).collect();
     if removers.is_empty() {
@@ -489,6 +637,11 @@ fn removal(s: &Session, all: &[Placed]) -> Result<Removed, RemovalCycle> {
     let attackers: Vec<Vec<usize>> = removers
         .iter()
         .map(|r| {
+            // One that isn't an Ability's (an attack's lasting effect, a Tool, the Stadium)
+            // has no Ability to lose: nothing removes it, so it works.
+            if r.effect.source != Source::Ability {
+                return Vec::new();
+            }
             let holder = r.holder.expect("an Ability's effect has a holder");
             let whose = owner_of(holder).expect("in play");
             (0..removers.len())

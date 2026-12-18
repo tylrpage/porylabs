@@ -651,6 +651,23 @@ fn words() -> Vec<Word> {
             one(effect(opponent_cant_play_items_next_turn())),
         ),
         word(
+            "during_opponents_next_turn",
+            damage,
+            one(effect(during_opponents_next_turn(damage_taken(-30)))),
+        ),
+        word(
+            "during_your_next_turn",
+            damage,
+            one(effect(during_your_next_turn(damage_done(30)))),
+        ),
+        word(
+            "on_the_defending_pokemon",
+            damage,
+            one(effect(
+                during_opponents_next_turn(retreat_cost(more(&[Colorless]))).on_the_defending_pokemon(),
+            )),
+        ),
+        word(
             "opponents_active_is_now",
             damage,
             CONDITION_KINDS

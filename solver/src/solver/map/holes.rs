@@ -290,6 +290,7 @@ pub(crate) fn effect(effect: &Effect) -> Sort {
         ),
         Effect::MoreDamageThisTurn { amount: _ } => Nothing(DAMAGE),
         Effect::Lockout(l) => lockout(*l),
+        Effect::Lasting(_) => Nothing("in force during a later turn, not this one: an attack ends the turn"),
         Effect::DrawFor { count: _, each: e } => each(*e),
         Effect::Attach {
             from,
@@ -359,6 +360,7 @@ fn inner(effect: &Effect) -> Vec<&Effect> {
         | Effect::DrawUntil { .. }
         | Effect::MoreDamageThisTurn { .. }
         | Effect::Lockout(_)
+        | Effect::Lasting(_)
         | Effect::DrawFor { .. }
         | Effect::Attach { .. }
         | Effect::MoveAttached { .. }
@@ -661,6 +663,7 @@ fn fields(e: &Effect, out: &mut Vec<Sort>) {
             on: _,
         } => out.extend(c.map(damage_count)),
         Effect::ThisTurn(c) => continuous_fields(c, out),
+        Effect::Lasting(l) => continuous_fields(&l.effect, out),
         Effect::ShuffleDeck
         | Effect::ShuffleHandIntoDeck { .. }
         | Effect::EvolveSkippingStage1
@@ -799,6 +802,9 @@ fn continuous(effect: &ContinuousEffect) -> Sort {
         From::ThisTurn => true,
         From::Attached | From::Ability | From::Stadium => false,
         From::Attack(_) => return Nothing("its attack's own cost: no piece is about attacks"),
+        From::LeftByAttack => {
+            return Nothing("in force during a later turn, not this one: an attack ends the turn");
+        }
     };
     let opponents = match target.role {
         Role::OpponentsActive | Role::Opponent => true,

@@ -256,6 +256,7 @@ card that added it. Read the doc comment before using a word.
 | `this_pokemon_cant_attack_next_turn()` | "During your next turn, this Pokémon can't attack." | Latias ex |
 | `defending_cant_attack_next_turn()` | "During your opponent's next turn, the Defending Pokémon can't attack." | M6b 05 (test-only Clinging Test Pokémon) |
 | `defending_cant_retreat_next_turn()` | "During your opponent's next turn, the Defending Pokémon can't retreat." | test-only Clinging Test Pokémon |
+| `during_opponents_next_turn(effect)`, `during_your_next_turn(effect)`, `.on_the_defending_pokemon()` | An attack's "During your opponent's next turn, …" / "During your next turn, …" + any continuous effect (a modifier or restriction, target relative to the holder): held by this Pokémon, or the Defending Pokémon with `.on_the_defending_pokemon()`; in force on that turn when its step ran (heads, a mode, a condition as checked), ending when the holder leaves the Active Spot or evolves. `during_opponents_next_turn(damage_taken(-30))`, `during_opponents_next_turn(damage_done(-30)).on_the_defending_pokemon()` | test-only Lasting Test Pokémon |
 | `opponent_cant_play_items_next_turn()` | "During your opponent's next turn, they can't play any Item cards from their hand." | test-only Clinging Test Pokémon |
 
 **Filters** (every property must hold; build a `Filter` only with these words, never by its fields)

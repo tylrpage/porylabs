@@ -111,7 +111,8 @@ pub struct Part<'c> {
 /// effect, then each continuous effect its card file declares, then each "During this turn"
 /// effect in its scripts (`during_this_turn`): a Trainer's applied as its kind is, wherever it
 /// sits in the script (a step, a mode, a coin flip's heads, a condition: in force when it ran,
-/// `continuous::this_turn`), never one in a Pokémon's script.
+/// `continuous::this_turn`), never one in a Pokémon's script; and each lasting effect of an
+/// attack (`during_opponents_next_turn`), applied as its kind is.
 pub fn parts(card: &Card) -> Vec<Part<'_>> {
     let file = of(&card.id);
     let mut out = Vec::new();
@@ -185,6 +186,20 @@ pub fn parts(card: &Card) -> Vec<Part<'_>> {
                 name,
                 affects: Affects::Script(When::Turn),
                 applied: in_force(e),
+            },
+        }));
+        // An attack's lasting effects (`Script::lasting`), applied as their kind is
+        // (`continuous::left_by_attacks`, M8 14).
+        out.extend(script.lasting().into_iter().map(|l| match &l.effect.kind {
+            ContinuousKind::Modifier(kind) => Part {
+                name,
+                affects: Affects::Value(kind.value()),
+                applied: kind.value().applied(),
+            },
+            ContinuousKind::Restriction(_) => Part {
+                name,
+                affects: Affects::Script(When::Turn),
+                applied: true,
             },
         }));
     }
@@ -288,6 +303,20 @@ mod tests {
         // its second mode.
         assert_eq!(
             status_against(card("PRE-113"), &WITH_DAMAGE),
+            Status::Supported(Review::Draft)
+        );
+    }
+
+    #[test]
+    fn an_attacks_lasting_effect_is_a_part_applied_as_its_kind_is() {
+        let lasting = card(crate::cards::testing::LASTING_POKEMON);
+        assert!(parts(lasting).contains(&Part {
+            name: Some("Protect"),
+            affects: Affects::Value(ValueKind::Prevent),
+            applied: true,
+        }));
+        assert_eq!(
+            status_against(lasting, &WITH_DAMAGE),
             Status::Supported(Review::Draft)
         );
     }

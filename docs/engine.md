@@ -507,8 +507,8 @@ damage counters placed by an effect (M8 06); "is damaged by an attack" triggers 
   2023-08-31: an earlier attack's +90 on the Defending Pokémon doesn't count;
   [2214](https://compendium.pokegym.net/ruling/2214/), 2025-09-25: an effect on the attacker
   still does; [874](https://compendium.pokegym.net/ruling/874/): Weakness isn't such an
-  effect. Built in M8 13 as "the Pokémon holds the effect"; the engine has no lasting attack
-  effect on a Pokémon yet). Cosmic Beam's "Lunatone on your
+  effect. Built in M8 13 as "the Pokémon holds the effect"; an earlier attack's lasting effect
+  is held by its Pokémon from M8 14, so it is left out too). Cosmic Beam's "Lunatone on your
   Bench" is `in_play_named("Lunatone").on_bench()`. Built (M8 05): the rules sit on the
   attack's script; "does nothing" is checked as the attack resolves, after Confusion's flip,
   and the attack is legal either way (a Can attack part reads only that).
@@ -708,6 +708,32 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
   lockout. The solver's Can attack reads it (`attack_ready`), and the position key holds the
   lockouts in force. Card files: Riolu ASC-112, Mega Lucario ex ASC-113 (Mega Brave; Aura Jab
   a gap), test-only Clinging Test Pokémon (the opponent's three).
+- **Lasting effects of attacks** (M8 14): "During your opponent's next turn, prevent all
+  damage done to this Pokémon by attacks", "… this Pokémon takes 30 less damage", "during your
+  next turn, the Defending Pokémon takes 30 more damage", and any other continuous effect an
+  attack leaves for a later turn. The card file wraps a continuous effect it already has
+  (a modifier or a restriction, its target relative to the holder as a Tool's is) and names
+  its holder and turn: `during_opponents_next_turn(effect)` or `during_your_next_turn(effect)`,
+  held by this Pokémon, or with `.on_the_defending_pokemon()` by the Defending Pokémon
+  (`Effect::Lasting`, `Source::LeftByAttack`). As its step runs it writes a `choose` change
+  into the attack, `what: "duringNextTurn"`, `value` its place among the attack's lasting
+  effects (script order, modes, heads and conditions included), so it is in force only when
+  its step ran: a coin flip's heads, the mode chosen, a condition as checked. On the
+  Defending Pokémon the step writes nothing when the effects of attacks done to it are
+  prevented then (Mist Energy). `continuous::left_by_attacks` is one more source in
+  `placed()`, beside `this_turn()`: from each attack one or two global turns back, each
+  marked effect whose turn is now (the opponent's next turn: one back; your next turn: two
+  back) and whose holder has stayed in the Active Spot since the attack (as lockouts: leaving
+  play, moving to the Bench, evolving or devolving end it). "This Pokémon" is the Pokémon
+  that attacked; "the Defending Pokémon" its opponent's Active now, if that has stayed Active
+  since. The holder owns it, as a Tool attached to it, so every query reads it as an effect
+  on that Pokémon: the damage order, costs, HP, restrictions, and an attack "not affected by
+  any effects on your opponent's Active Pokémon" leaves it out (compendium 2095, 1877). A
+  remover of Abilities that isn't an Ability's (a lasting "has no Abilities") always works:
+  nothing can remove it. A record without the mark (a Live import) has none in force. The
+  position key holds the lasting effects each Pokémon holds (a switch can end one during the
+  turn). Test-only Lasting Test Pokémon. Lockouts stay their own kind: "can't" effects that
+  are no continuous effect.
 - **The opponent's board.** From a replay node, restrictions and modifiers come from the
   opponent's real public board (their Active, Tools, Stadium, last attack); their unknown hand
   is never read. From a decklist or the setup horizons the placeholder has no effects.

@@ -36,6 +36,7 @@ pub mod item_recovery_pokemon;
 pub mod item_search_item;
 pub mod knock_out_draw_pokemon;
 pub mod knock_out_stamp_item;
+pub mod lasting_test_pokemon;
 pub mod light_test_stadium;
 pub mod lucky_damage_item;
 pub mod makuhita_draw_pokemon;
@@ -90,6 +91,7 @@ pub const ALL: &[fn() -> CardDef] = &[
     item_search_item::def,
     knock_out_draw_pokemon::def,
     knock_out_stamp_item::def,
+    lasting_test_pokemon::def,
     light_test_stadium::def,
     lucky_damage_item::def,
     makuhita_draw_pokemon::def,
