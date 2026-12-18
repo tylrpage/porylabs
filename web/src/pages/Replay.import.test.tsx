@@ -526,6 +526,34 @@ describe('Live log import', () => {
     expect(document.querySelector('.caption')!.textContent).toMatch(/Game over/)
   })
 
+  it("shows a question's log line with You and Opponent, never a username", async () => {
+    renderReplay()
+    const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
+    pickSample(live, /Festival Lead/)
+    const box = (label: string) => within(live).getByLabelText(label) as HTMLTextAreaElement
+    fireEvent.change(box('PTCG Live log'), {
+      target: {
+        value: box('PTCG Live log')
+          .value.replaceAll('Opponent', 'MistyW')
+          .replaceAll('Player', 'AshK'),
+      },
+    })
+    fireEvent.change(box('Your decklist'), {
+      target: {
+        value: box('Your decklist').value.replace(
+          '4 Applin PRE 9',
+          '3 Applin PRE 9\n1 Applin TWM 126',
+        ),
+      },
+    })
+    fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+    await startQuestions()
+    const banner = await screen.findByRole('region', { name: 'Import question' })
+    const line = banner.querySelector('.question-line')!.textContent!
+    expect(line).not.toMatch(/AshK|MistyW/)
+    expect(line).toMatch(/\b(You|Opponent)\b/)
+  })
+
   it('asks whose Energy moved on the board: only the Pokémon it could have come from', async () => {
     renderReplay()
     const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })

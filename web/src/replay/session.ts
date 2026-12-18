@@ -79,8 +79,14 @@ export function anonymizeLog(log: string): string {
   return anonymizer(log)(log)
 }
 
-/** Replaces the log's two usernames in any text from it (a line, a message about a line). */
-export function anonymizer(log: string): (text: string) => string {
+/** Replaces the log's two usernames in any text from it (a line, a message about a line):
+ *  yours with `you`, the opponent's with `opponent`. Files and reports use the defaults; the
+ *  UI says You / Opponent. */
+export function anonymizer(
+  log: string,
+  you = 'Player',
+  opponent = 'Opponent',
+): (text: string) => string {
   const lines = log.split(/\r?\n/)
   const names: [string, string][] = []
   lines.forEach((line, i) => {
@@ -88,7 +94,7 @@ export function anonymizer(log: string): (text: string) => string {
     if (!m) return
     // Your opening hand is listed ("• …" two lines on); the opponent's isn't.
     const yours = lines[i + 2]?.trim().startsWith('•') ?? false
-    names.push([m[1], yours ? 'Player' : 'Opponent'])
+    names.push([m[1], yours ? you : opponent])
   })
   // Longest first, so a name inside the other one isn't replaced half-way.
   names.sort((a, b) => b[0].length - a[0].length)

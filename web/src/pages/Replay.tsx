@@ -83,7 +83,7 @@ import {
 } from '../replay/Question.tsx'
 import { sortPrizeOptions } from '../replay/prizeOrder.ts'
 import ScrubButton from '../replay/ScrubButton.tsx'
-import type { Session } from '../replay/session.ts'
+import { anonymizer, type Session } from '../replay/session.ts'
 import {
   deleteStudy,
   getStudy,
@@ -496,6 +496,8 @@ function ImportSteps({
   const { prizes, played, answers, stage, at } = session
   const { result, prizeQuestion } = imported
   const [reporting, setReporting] = useState(false)
+  // Text from the log on screen says You / Opponent, never a username.
+  const named = useMemo(() => anonymizer(session.log, 'You', 'Opponent'), [session.log])
   const prizeOptions = useMemo(() => {
     if (!prizeQuestion) return []
     let end: State | null = null
@@ -629,8 +631,8 @@ function ImportSteps({
   const importStop = result.stop && (
     <div className="import-note problem error">
       <p>
-        The import stopped at line {result.stop.line} (&ldquo;{result.stop.text}&rdquo;):{' '}
-        {result.stop.message} The replay shows the game up to there.
+        The import stopped at line {result.stop.line} (&ldquo;{named(result.stop.text)}&rdquo;):{' '}
+        {named(result.stop.message)} The replay shows the game up to there.
       </p>
       <button type="button" onClick={() => openReport()}>
         Report a problem
@@ -829,7 +831,7 @@ function ImportSteps({
     }
     const step: BannerStep = {
       prompt: question.prompt,
-      line: question.text,
+      line: named(question.text),
       index: printSteps + at,
       count,
       ready: picked !== null,
