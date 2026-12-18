@@ -597,7 +597,7 @@ function GoalCard({
       {/* The goal's note: its own section, set apart from the result and the line tree. */}
       <fieldset className="goal-note">
         <legend className="goal-note-label muted small">Note</legend>
-        <NoteText initial={goal.note ?? ''} onChange={onNote} rows={2} />
+        <NoteText initial={goal.note ?? ''} onChange={onNote} rows={4} />
       </fieldset>
     </article>
   )
