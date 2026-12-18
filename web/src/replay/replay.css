@@ -43,7 +43,7 @@
 
 .menu-bar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.3rem 0.6rem;
   padding: 0.3rem 0;
@@ -52,13 +52,17 @@
 }
 
 .menu-bar .brand {
+  flex: none;
   font-size: 1.15rem;
 }
 
 .study-title {
   --edge: transparent;
   --fill: transparent;
-  max-width: min(28rem, 60vw);
+  /* The one part of the bar that gives way: the bar stays on one row (docs/ux-guidelines.md). */
+  flex: 0 1 auto;
+  min-width: 3rem;
+  max-width: 28rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -73,12 +77,14 @@ button.study-title:hover {
 input.study-title {
   --edge: var(--border);
   --fill: var(--surface);
-  width: min(28rem, 60vw);
+  flex: 1 1 28rem;
+  width: auto;
 }
 
 .menu-bar-menus {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.2rem;
 }
@@ -99,6 +105,7 @@ input.study-title {
 }
 
 .site-menu {
+  flex: none;
   margin-left: auto;
 }
 

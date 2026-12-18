@@ -188,7 +188,7 @@ export default function YourStudies() {
                     }}
                   />
                 ) : (
-                  <Link to={`/replay/${s.id}`} className="study-name">
+                  <Link to={`/replay/${s.id}`} className="study-name" title={s.name}>
                     {s.name}
                   </Link>
                 )}

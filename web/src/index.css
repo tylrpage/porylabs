@@ -832,23 +832,33 @@ section h2 {
 
 .study-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.25rem 1rem;
   padding: 0.5rem 0.25rem;
+}
+
+/* One row each (docs/ux-guidelines.md, "A bar stays on one row"): the name is the one part
+   that shrinks, cut with "…". */
+.study-row > * {
+  flex: none;
+  white-space: nowrap;
 }
 
 .study-row:nth-child(odd) {
   background: var(--row-stripe);
 }
 
-.study-name {
-  flex: 1 1 12rem;
+.study-row > .study-name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: 600;
 }
 
-.study-rename {
-  flex: 1 1 12rem;
+.study-row > .study-rename {
+  flex: 1 1 0;
   min-width: 0;
   font-weight: 600;
 }

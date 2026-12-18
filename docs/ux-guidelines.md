@@ -375,6 +375,11 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   spaces at either end are trimmed, and an empty name keeps the old one. No Save or Cancel
   buttons. Every place uses the one field (`replay/NameField.tsx`: the menu bar's Study
   name, a Your Studies row's Rename), so the places can't drift apart.
+- **A bar or a list row stays on one row; long text in it is cut with "…"** (owner,
+  2026-12-18): the menu bar and a Your Studies row (name, when it was opened, Rename,
+  Delete) never wrap at any width. Their free text (the Study's name) is the one part that
+  shrinks, cut short with "…"; the full text shows on hover and when it's edited, and isn't
+  shortened anywhere it's stored. A name is never capped in length.
 - **Labels start with a capital letter**, including short status labels under a card
   ("Taken", "Filled in", "Unknown"). Running text after a "·" is still a label.
 - **Dropdowns have room round their arrow:** our own arrow, inset from the right edge as far

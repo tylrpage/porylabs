@@ -165,7 +165,7 @@ function StudyName({
       ref={button}
       type="button"
       className="study-title"
-      title="Rename"
+      title={`${name} (click to rename)`}
       onClick={() => onEdit(true)}
     >
       {name}
