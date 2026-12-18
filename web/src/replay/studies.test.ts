@@ -62,7 +62,7 @@ describe('Saved Studies', () => {
     const list = await studies.listStudies()
     expect(list).toHaveLength(1)
     expect(list[0].session).toEqual({ kind: 'study', study: { record, notes: [], goals: [] } })
-    expect(list[0].name).toMatch(/^Study · /)
+    expect(list[0].name).toMatch(/^Study - /)
     // Moved, not copied: the next visit doesn't add it again.
     expect(localStorage.getItem('porytools.replay.session')).toBeNull()
     vi.resetModules()

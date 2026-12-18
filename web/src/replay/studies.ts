@@ -151,9 +151,9 @@ function newId(): string {
 }
 
 /** The name of a Study with none from its decks (the session kept before Your Studies):
- *  "Study · Dec 17". */
+ *  "Study - Dec 17". */
 export function plainName(date: Date): string {
-  return `Study · ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
+  return `Study - ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
 }
 
 /** A new Saved Study for this session with this name (studyName.ts), opened now (not saved

@@ -40,7 +40,7 @@ afterEach(() => {
 
 const opened = () => screen.findByRole('slider', { name: 'Action' })
 /** The Study's name in the bar (a button that renames it). */
-const title = () => screen.getByRole('button', { name: /·/ })
+const title = () => screen.getByRole('button', { name: / - / })
 /** Your Studies' rows, once the list is shown in place of the Study. */
 const rows = async () => {
   await waitFor(() => expect(document.querySelector('.study-rows')).not.toBeNull())
@@ -60,7 +60,7 @@ describe('The menu bar', () => {
     const bar = screen.getByRole('banner')
     expect(bar).toHaveClass('menu-bar')
     expect(within(bar).getByRole('link', { name: 'porytools' })).toHaveAttribute('href', '/')
-    expect(within(bar).getByText(/^Study · /)).toBeInTheDocument()
+    expect(within(bar).getByText(/^Study - /)).toBeInTheDocument()
     expect(within(bar).getByRole('button', { name: 'File' })).toBeInTheDocument()
     // The nav and the theme only under the ☰; no stand-in link, no Copy Study button.
     expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull()
@@ -164,12 +164,12 @@ describe('The menu bar', () => {
 
       fireEvent.click(title())
       field = screen.getByRole('textbox', { name: 'Study name' })
-      fireEvent.change(field, { target: { value: 'My opening · test' } })
+      fireEvent.change(field, { target: { value: 'My opening - test' } })
       fireEvent.keyDown(field, { key: 'Enter' })
-      expect(title()).toHaveTextContent('My opening · test')
+      expect(title()).toHaveTextContent('My opening - test')
       fireEvent.click(screen.getByRole('link', { name: 'porytools' }))
       const [row] = await rows()
-      expect(within(row).getByRole('link')).toHaveTextContent('My opening · test')
+      expect(within(row).getByRole('link')).toHaveTextContent('My opening - test')
     })
 
     it('Delete asks first; Cancel keeps the Study, Delete goes to the list without it', async () => {

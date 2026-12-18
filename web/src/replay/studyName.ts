@@ -1,6 +1,6 @@
 // A Saved Study's name, made once when the Study is made (docs/replay-viewer.md, "Getting in
-// and out (M6.3)", Names): your deck's main Pokémon, "vs" the opponent's when the record shows
-// any, and the date. After that only Rename changes it.
+// and out (M6.3)", Names): your deck's main Pokémon at its highest evolution, "vs" the
+// opponent's when the record shows any, and the date. After that only Rename changes it.
 import type { CardDb } from '../cards/db.ts'
 import type { PokemonCard, Stage } from '../cards/types.ts'
 import { parseDecklist } from '../deck/parse.ts'
@@ -17,6 +17,8 @@ interface Candidate {
   copies: number
   attacks: number
   stage: number
+  /** The name it evolves from (the card data's "evolves from"), if any. */
+  from?: string
   /** Where it is listed: lower first. */
   order: number
 }
@@ -28,7 +30,27 @@ function mainPokemon(candidates: Candidate[]): string | null {
     (a, b) =>
       b.copies - a.copies || b.attacks - a.attacks || b.stage - a.stage || a.order - b.order,
   )[0]
-  return best?.name ?? null
+  return best ? highestEvolution(best.name, candidates) : null
+}
+
+/** What the name shows for this main Pokémon: the highest-stage candidate that evolves from
+ *  it, directly or through other candidates, by the card data's "evolves from"; where the
+ *  line branches, then most copies, then listed first. The Pokémon itself when none does. */
+function highestEvolution(main: string, candidates: Candidate[]): string {
+  const byName = new Map(candidates.map((c) => [c.name, c]))
+  const evolvesFromMain = (c: Candidate) => {
+    const walked = new Set<string>()
+    for (let from = c.from; from !== undefined && !walked.has(from);) {
+      if (from === main) return true
+      walked.add(from)
+      from = byName.get(from)?.from
+    }
+    return false
+  }
+  const best = candidates
+    .filter(evolvesFromMain)
+    .sort((a, b) => b.stage - a.stage || b.copies - a.copies || a.order - b.order)[0]
+  return best?.name ?? main
 }
 
 /** Per Pokémon name, its copies over these prints (in the given order) and its highest
@@ -39,7 +61,8 @@ function byName(db: CardDb, prints: Decklist, attacks: Map<string, number>): Can
     const card = db.cardOfPrint(print)
     if (card?.kind !== 'pokemon') continue
     const seen = out.get(card.name)
-    const stage = STAGE_RANK[(card as PokemonCard).stage]
+    const { stage: printed, evolvesFrom } = card as PokemonCard
+    const stage = STAGE_RANK[printed]
     if (seen) {
       seen.copies += count
       seen.stage = Math.max(seen.stage, stage)
@@ -49,6 +72,7 @@ function byName(db: CardDb, prints: Decklist, attacks: Map<string, number>): Can
         copies: count,
         attacks: attacks.get(card.name) ?? 0,
         stage,
+        from: evolvesFrom,
         order: out.size,
       })
   }
@@ -95,8 +119,9 @@ export function shortDate(date: Date): string {
 
 /**
  * The name of a Study made now from this record, with your decklist: "Dragapult ex vs
- * Gardevoir ex · Dec 17", or "Dragapult ex · Dec 17" when the record shows none of the
- * opponent's Pokémon. You are the record's viewpoint (Player 1 in an all-seeing record). Your
+ * Gardevoir ex - Dec 17", or "Dragapult ex - Dec 17" when the record shows none of the
+ * opponent's Pokémon. Each side's main Pokémon shows at its highest evolution among your
+ * decklist's Pokémon, or among the opponent's seen in the record. You are the record's viewpoint (Player 1 in an all-seeing record). Your
  * copies are your decklist's; the opponent's, the most of each print seen at one node of the
  * main line (replay knowledge, Seen this game).
  */
@@ -130,7 +155,7 @@ export function studyName(
   )
 
   const pokemon = [yours, theirs].filter((n) => n !== null).join(' vs ')
-  return pokemon ? `${pokemon} · ${shortDate(date)}` : `Study · ${shortDate(date)}`
+  return `${pokemon || 'Study'} - ${shortDate(date)}`
 }
 
 /** Your decklist as the record has it: your player's decklist, or your deck's contents at the
@@ -159,6 +184,6 @@ export function sessionName(solver: Solver, db: CardDb, session: Session, date: 
     return studyName(solver, db, record, decklist, date)
   } catch {
     const yours = mainPokemon(byName(db, decklist, new Map()))
-    return `${yours ?? 'Study'} · ${shortDate(date)}`
+    return `${yours ?? 'Study'} - ${shortDate(date)}`
   }
 }

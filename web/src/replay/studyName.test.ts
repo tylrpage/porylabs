@@ -45,10 +45,12 @@ const newGame = (deck: string): Session => {
 describe("A Study's name", () => {
   it('breaks a tie in copies by attacks made: Abra attacked twice, Kadabra never', () => {
     // Yours: 4 Abra and 4 Kadabra; Abra used Teleportation Attack twice, Kadabra attacked
-    // never. Theirs: Snover three times at the end (one Knocked Out, the Active, one played
-    // to the Bench), Mega Abomasnow ex twice (the mulligan), Kyogre once.
+    // never. Abra's highest evolution in the decklist: Alakazam (Stage 2, from Kadabra).
+    // Theirs: Snover three times at the end (one Knocked Out, the Active, one played to the
+    // Bench), Mega Abomasnow ex twice (the mulligan), Kyogre once. Snover's highest seen
+    // evolution: Mega Abomasnow ex (Stage 1, from Snover).
     expect(sessionName(solver, db, imported(mabomasnowLog, mabomasnowDeck), dec17)).toBe(
-      'Abra vs Snover · Dec 17',
+      'Alakazam vs Mega Abomasnow ex - Dec 17',
     )
   })
 
@@ -57,25 +59,66 @@ describe("A Study's name", () => {
     // Beam twice and Mega Lucario ex Mega Brave twice; Mega Lucario ex is a Stage 1.
     // Theirs: Charcadet four times at the end (two in the discard under Knocked Out Ceruledge
     // ex, one under the Ceruledge ex on the Bench, one found with Ultra Ball), Ceruledge ex
-    // three.
+    // three. Nothing in your decklist evolves from Mega Lucario ex; Ceruledge ex evolves from
+    // Charcadet.
     expect(sessionName(solver, db, imported(lucarioLog, lucarioDeck), dec17)).toBe(
-      'Mega Lucario ex vs Charcadet · Dec 17',
+      'Mega Lucario ex vs Ceruledge ex - Dec 17',
     )
   })
 
   it('names a new game from your decklist alone: no opponent Pokémon is seen', () => {
     // 4 Kadabra and 4 Abra, no attacks: the Stage 1 wins.
     expect(sessionName(solver, db, newGame('4 Abra MEG 54\n4 Kadabra MEG 55'), dec17)).toBe(
-      'Kadabra · Dec 17',
+      'Kadabra - Dec 17',
     )
+  })
+
+  it("shows a new game's main Pokémon at its highest evolution in the decklist", () => {
+    // The Alakazam deck: 4 Kadabra and 4 Abra tie, no attacks, the Stage 1 wins; Alakazam
+    // evolves from Kadabra.
+    expect(sessionName(solver, db, newGame(mabomasnowDeck), dec17)).toBe('Alakazam - Dec 17')
+  })
+
+  it('takes the highest stage where the line branches, then most copies, then list order', () => {
+    // Applin to Flapple (Stage 1, 3 copies) or Dipplin (Stage 1) to Hydrapple ex (Stage 2, 1
+    // copy): the Stage 2.
+    expect(
+      sessionName(
+        solver,
+        db,
+        newGame('4 Applin TWM 17\n3 Flapple SSP 139\n1 Dipplin TWM 18\n1 Hydrapple ex SCR 14'),
+        dec17,
+      ),
+    ).toBe('Hydrapple ex - Dec 17')
+    // Charcadet to Armarouge or Ceruledge ex, both Stage 1.
+    expect(
+      sessionName(
+        solver,
+        db,
+        newGame('4 Charcadet SSP 32\n1 Armarouge SSP 34\n2 Ceruledge ex SSP 36'),
+        dec17,
+      ),
+    ).toBe('Ceruledge ex - Dec 17')
+    expect(
+      sessionName(
+        solver,
+        db,
+        newGame('4 Charcadet SSP 32\n2 Armarouge SSP 34\n2 Ceruledge ex SSP 36'),
+        dec17,
+      ),
+    ).toBe('Armarouge - Dec 17')
+  })
+
+  it('names a record with no Pokémon either side "Study"', () => {
+    expect(sessionName(solver, db, newGame('4 Ultra Ball MEG 131'), dec17)).toBe('Study - Dec 17')
   })
 
   it('breaks a tie in copies, attacks and stage by list order', () => {
     expect(sessionName(solver, db, newGame('4 Dunsparce JTG 120\n4 Abra MEG 54'), dec17)).toBe(
-      'Dunsparce · Dec 17',
+      'Dunsparce - Dec 17',
     )
     expect(sessionName(solver, db, newGame('4 Abra MEG 54\n4 Dunsparce JTG 120'), dec17)).toBe(
-      'Abra · Dec 17',
+      'Abra - Dec 17',
     )
   })
 
@@ -88,6 +131,6 @@ describe("A Study's name", () => {
         newGame('3 Abra MEG 54\n2 Dunsparce JTG 120\n2 Dunsparce TEF 128'),
         dec17,
       ),
-    ).toBe('Dunsparce · Dec 17')
+    ).toBe('Dunsparce - Dec 17')
   })
 })

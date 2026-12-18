@@ -257,7 +257,7 @@ describe('replay page', () => {
     renderReplay()
     await openSample(/PTCG Live game/)
     await screen.findByRole('slider', { name: 'Action' })
-    const name = screen.getByRole('button', { name: /^Study · / }).textContent!
+    const name = screen.getByRole('button', { name: /^Study - / }).textContent!
     const first = caption()
     const file = await exportStudy()
     expect(file.fileName).toBe(`${name}.porytools.json`)
@@ -283,7 +283,7 @@ describe('replay page', () => {
     await screen.findByRole('slider', { name: 'Action' })
     // Your Studies lists it; its row opens it again.
     goHome()
-    const row = await screen.findByRole('listitem', { name: /^Study · / })
+    const row = await screen.findByRole('listitem', { name: /^Study - / })
     expect(screen.queryByRole('slider', { name: 'Action' })).toBeNull()
     fireEvent.click(within(row).getByRole('link'))
     await screen.findByRole('slider', { name: 'Action' })

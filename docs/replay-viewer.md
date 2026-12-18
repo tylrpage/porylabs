@@ -251,19 +251,26 @@ and Start over.
   ordinary Saved Study. A later save that fails on a Study that was saved says so as above.
   No cap on how many, no automatic clean-up. The one session `localStorage` kept before
   becomes the first Saved Study.
-- **Names:** made once, when the Study is made: your deck's main Pokémon, "vs" the
-  opponent's when the record shows any, and the date ("Dragapult ex vs Gardevoir ex ·
-  Dec 17"; a new game, "Dragapult ex · Dec 17"). The main Pokémon: most copies (in your
-  decklist; for the opponent, seen in the record), then most attacks made in the record,
-  then the highest stage, then the one listed first. After that only Rename changes it.
+- **Names:** made once, when the Study is made: your deck's main Pokémon at its highest
+  evolution, "vs" the opponent's when the record shows any, then " - " and the date
+  ("Alakazam vs Snover - Dec 17"; a new game, "Dragapult ex - Dec 17"). The main Pokémon:
+  most copies (in your decklist; for the opponent, seen in the record), then most attacks
+  made in the record, then the highest stage, then the one listed first. The name shows
+  the highest-stage Pokémon that evolves from it, directly or through others, by the card
+  data's "evolves from": for you, among the Pokémon in your decklist; for the opponent,
+  among those seen in the record. With none, the Pokémon itself. Where its line branches,
+  the highest stage wins, then most copies, then the one listed first. After that only
+  Rename changes it; names made before stay as they are.
   Built (`web/src/replay/studyName.ts`): copies are counted per Pokémon name over its
   prints; the opponent's are the most of each print seen at one node of the main line
   (Seen this game, from the end of the main line). Attacks are counted on the main line, by
-  the attacking Pokémon's top card in the folded state just before. "Listed first" for the
+  the attacking Pokémon's top card in the folded state just before. The highest evolution
+  is reached only through names on the same side's list (an Alakazam with no Kadabra listed
+  or seen doesn't count for Abra). "Listed first" for the
   opponent is the first put into play. "You" is the record's viewpoint (Player 1 in an
   all-seeing record). An import is named from what its log imports with no answers yet; a
   record with no Pokémon either side, and the session kept before Your Studies, are
-  "Study · Dec 17". **Rename** on a list row edits the name in place exactly as the menu
+  "Study - Dec 17". **Rename** on a list row edits the name in place exactly as the menu
   bar's name does, through the same field (`replay/NameField.tsx`): Enter or clicking away
   saves, Escape cancels, spaces at either end are trimmed, and an empty name keeps the old
   one. No Save or Cancel buttons.

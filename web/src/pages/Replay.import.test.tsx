@@ -122,8 +122,9 @@ describe('Live log import', () => {
     const prompt = banner.querySelector('.question-text strong')!.textContent!
 
     goHome()
-    // Named from the decks: 4 Applin, the most of your Pokémon.
-    const row = await screen.findByRole('listitem', { name: /^Applin vs .+ · / })
+    // Named from the decks: 4 Applin, the most of your Pokémon, at its highest evolution in
+    // the decklist, Dipplin.
+    const row = await screen.findByRole('listitem', { name: /^Dipplin vs .+ - / })
     expect(row).toHaveTextContent(`Importing, question 1 of ${count}`)
     fireEvent.click(within(row).getByRole('link'))
     const again = await screen.findByRole('region', { name: 'Import question' })
@@ -165,7 +166,7 @@ describe('Live log import', () => {
     const at = /\d+ of \d+/.exec(banner().textContent!)![0]
     expect(at).toMatch(/^2 of/)
     const prompt = banner().querySelector('.question-text strong')!.textContent!
-    const name = screen.getByRole('button', { name: /·/ }).textContent!
+    const name = screen.getByRole('button', { name: / - / }).textContent!
 
     const file = await exportStudy()
     expect(file.fileName).toBe(`${name}.porytools.json`)

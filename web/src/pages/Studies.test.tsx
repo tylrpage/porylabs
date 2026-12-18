@@ -74,7 +74,7 @@ describe('Your Studies', () => {
       await screen.findByText('Kept in this browser only. Export a Study to keep a copy.'),
     ).toBeInTheDocument()
     const [row] = await rows()
-    expect(row).toHaveTextContent(/^Study · /)
+    expect(row).toHaveTextContent(/^Study - /)
     expect(row).toHaveTextContent(/Opened /)
     fireEvent.click(rowLink(row))
 
@@ -129,9 +129,9 @@ describe('Your Studies', () => {
     fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
     await screen.findByRole('slider', { name: 'Action' })
     goBack()
-    // 4 Abra and 4 Kadabra, no attacks yet: the Stage 1.
+    // 4 Abra and 4 Kadabra, no attacks yet: the Stage 1, at its highest evolution, Alakazam.
     const today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-    expect(within((await rows())[0]).getByRole('link')).toHaveTextContent(`Kadabra · ${today}`)
+    expect(within((await rows())[0]).getByRole('link')).toHaveTextContent(`Alakazam - ${today}`)
   })
 
   it('Rename edits the name in place, as the menu bar does, and it stays after a reload', async () => {
@@ -147,7 +147,7 @@ describe('Your Studies', () => {
     }
     await rows()
     const old = name().textContent!
-    expect(old).toMatch(/^Study · /)
+    expect(old).toMatch(/^Study - /)
 
     // The field has no buttons of its own.
     let field = rename()
@@ -278,7 +278,7 @@ describe('A new Study the storage refuses', () => {
 
       const file = await exportStudy()
       const today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-      expect(file.fileName).toBe(`Kadabra · ${today}.porytools.json`)
+      expect(file.fileName).toBe(`Alakazam - ${today}.porytools.json`)
       expect(JSON.parse(file.text)).toMatchObject({ format: 'porytools-study' })
       await noStudies()
     })
