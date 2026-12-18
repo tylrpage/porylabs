@@ -74,6 +74,9 @@ Where each is built is in brackets; the spec there has the detail.
 - Switching by an effect isn't the turn's retreat. An effect putting a Pokémon onto the
   Bench (Precious Trolley) never fires "when you play this Pokémon from your hand onto your
   Bench".
+- A Stadium's trigger for a Pokémon put onto a Bench is controlled by the player whose Bench
+  it is, and orders with that player's triggers (Risky Ruins). The compendium's Risky Ruins
+  rulings don't say. (2026-12-17) [`docs/engine.md`, Triggers]
 
 ### Attacks
 - Coin flips in an attack: a flip that changes the attack's damage ("If heads, this attack
