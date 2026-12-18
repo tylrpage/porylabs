@@ -25,25 +25,31 @@ interface Candidate {
 
 /** The main Pokémon: most copies, then most attacks made, then highest stage, then listed
  *  first. Null when there is none. */
-function mainPokemon(candidates: Candidate[]): string | null {
+function mainPokemon(candidates: Candidate[], db: CardDb): string | null {
   const best = [...candidates].sort(
     (a, b) =>
       b.copies - a.copies || b.attacks - a.attacks || b.stage - a.stage || a.order - b.order,
   )[0]
-  return best ? highestEvolution(best.name, candidates) : null
+  return best ? highestEvolution(best.name, candidates, db) : null
 }
 
 /** What the name shows for this main Pokémon: the highest-stage candidate that evolves from
- *  it, directly or through other candidates, by the card data's "evolves from"; where the
- *  line branches, then most copies, then listed first. The Pokémon itself when none does. */
-function highestEvolution(main: string, candidates: Candidate[]): string {
+ *  it, directly or through any Pokémon in the card data (so a stage skipped by Rare Candy,
+ *  not in the list, still counts), by the card data's "evolves from"; where the line
+ *  branches, then most copies, then listed first. The Pokémon itself when none does. */
+function highestEvolution(main: string, candidates: Candidate[], db: CardDb): string {
   const byName = new Map(candidates.map((c) => [c.name, c]))
+  const fromInData = (name: string) =>
+    db
+      .cardsByName(name)
+      .map((card) => (card.kind === 'pokemon' ? (card as PokemonCard).evolvesFrom : undefined))
+      .find((from) => from !== undefined)
   const evolvesFromMain = (c: Candidate) => {
     const walked = new Set<string>()
     for (let from = c.from; from !== undefined && !walked.has(from);) {
       if (from === main) return true
       walked.add(from)
-      from = byName.get(from)?.from
+      from = byName.get(from)?.from ?? fromInData(from)
     }
     return false
   }
@@ -137,7 +143,7 @@ export function studyName(
   const opponent = 1 - you
   const line = lineThrough(seenBy)
   const attacks = attacksMade(solver, db, seenBy, line)
-  const yours = mainPokemon(byName(db, decklist, attacks[you]))
+  const yours = mainPokemon(byName(db, decklist, attacks[you]), db)
 
   const knowledge = solver.knowledge(seenBy, line[line.length - 1], you)
   const seen = knowledge.players[opponent].opponentDeck?.seenThisGame ?? []
@@ -152,6 +158,7 @@ export function studyName(
       [...seen].sort((a, b) => rank(a[0]) - rank(b[0])),
       attacks[opponent],
     ),
+    db,
   )
 
   const pokemon = [yours, theirs].filter((n) => n !== null).join(' vs ')
@@ -183,7 +190,7 @@ export function sessionName(solver: Solver, db: CardDb, session: Session, date: 
     })
     return studyName(solver, db, record, decklist, date)
   } catch {
-    const yours = mainPokemon(byName(db, decklist, new Map()))
+    const yours = mainPokemon(byName(db, decklist, new Map()), db)
     return `${yours ?? 'Study'} - ${shortDate(date)}`
   }
 }

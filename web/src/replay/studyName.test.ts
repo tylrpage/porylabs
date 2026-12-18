@@ -79,6 +79,19 @@ describe("A Study's name", () => {
     expect(sessionName(solver, db, newGame(mabomasnowDeck), dec17)).toBe('Alakazam - Dec 17')
   })
 
+  it('follows "evolves from" through the card data, so a skipped middle stage still counts', () => {
+    // Abra to Alakazam by Rare Candy, no Kadabra listed: Alakazam evolves from Kadabra, and
+    // Kadabra (not in the decklist) from Abra.
+    expect(
+      sessionName(
+        solver,
+        db,
+        newGame('4 Abra MEG 54\n3 Alakazam MEG 56\n4 Rare Candy MEG 125'),
+        dec17,
+      ),
+    ).toBe('Alakazam - Dec 17')
+  })
+
   it('takes the highest stage where the line branches, then most copies, then list order', () => {
     // Applin to Flapple (Stage 1, 3 copies) or Dipplin (Stage 1) to Hydrapple ex (Stage 2, 1
     // copy): the Stage 2.

@@ -258,7 +258,9 @@ and Start over.
   made in the record, then the highest stage, then the one listed first. The name shows
   the highest-stage Pokémon that evolves from it, directly or through others, by the card
   data's "evolves from": for you, among the Pokémon in your decklist; for the opponent,
-  among those seen in the record. With none, the Pokémon itself. Where its line branches,
+  among those seen in the record. The chain may pass through Pokémon in neither (a middle
+  stage Rare Candy skips: Abra and Alakazam with no Kadabra name Alakazam; owner,
+  2026-12-18, #242). With none, the Pokémon itself. Where its line branches,
   the highest stage wins, then most copies, then the one listed first. After that only
   Rename changes it; names made before stay as they are.
   Built (`web/src/replay/studyName.ts`): copies are counted per Pokémon name over its
