@@ -104,6 +104,18 @@ function findOdds(sheet: HTMLElement, card: string) {
 }
 
 describe('the Analysis tab on an import', () => {
+  it('takes no goals while the import is still at its questions', async () => {
+    openReplay()
+    const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
+    pickSample(live, /Festival Lead/)
+    fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+    await startQuestions()
+    await screen.findByRole('region', { name: 'Import question' })
+    const sheet = openAnalysis()
+    expect(sheet).toHaveTextContent('Analysis opens once the import is finished')
+    expect(within(sheet).queryByRole('button', { name: 'Find odds' })).toBeNull()
+  })
+
   it("says it runs on your turns at the opponent's, with a button to your nearest turn", async () => {
     await importFestivalLead()
     goTo((c) => c.startsWith('Opponent') && c.includes('Start turn'))

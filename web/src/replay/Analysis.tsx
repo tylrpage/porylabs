@@ -79,6 +79,8 @@ export type AnalysisPlace =
     }
   | { kind: 'notYourTurn'; jump: { label: string; go(): void } | null }
   | { kind: 'notMainLine' }
+  /** An import still at its questions. */
+  | { kind: 'importing' }
 
 /** A goal at the node shown, with its words and its run (none until the node is reached
  *  with the goal runnable). */
@@ -156,6 +158,12 @@ export default function Analysis({
       </ul>
     </section>
   )
+  if (place.kind === 'importing')
+    return (
+      <div className="analysis">
+        <p>Analysis opens once the import is finished.</p>
+      </div>
+    )
   if (place.kind === 'notMainLine')
     return (
       <div className="analysis">

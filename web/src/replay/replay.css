@@ -1151,6 +1151,19 @@ input.study-title {
   filter: drop-shadow(0 0 1px var(--surface)) drop-shadow(0 0 1px var(--surface));
 }
 
+/* An import question: a question mark above the bar, where the board stops for it. */
+.tl-mark.question {
+  top: -0.7rem;
+  display: flex;
+  color: var(--accent-line);
+}
+
+.tl-mark.question .icon {
+  width: 1rem;
+  height: 1rem;
+  filter: drop-shadow(0 0 1px var(--surface)) drop-shadow(0 0 1px var(--surface));
+}
+
 /* Goal: a ring above the bar, centred on its node; over a note's icon when the node has
    both, so both show without leaving the node. */
 .tl-mark.goal {

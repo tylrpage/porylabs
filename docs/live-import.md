@@ -73,15 +73,17 @@ count.
   to the intro; the intro has no Back (the menu bar above it leads home).
 - A **question banner** sits at the top, under the menu bar,
   in one style for every kind of question: Back, the question ("Which N's Zorua evolved?")
-  with its Live log line in smaller text, the count ("2 of 5"), **Show board** / **Show
-  question** (panel questions only), **Skip** (card and prints questions), and Next. Skip picks the first option as the panel shows it and moves on; on a
+  with its Live log line in smaller text, the count ("2 of 5"), **Go to question** (back to
+  the question's place after scrubbing; disabled there, so the banner never shifts; owner,
+  2026-12-18), **Show board** / **Show question** (panel questions only), **Skip** (card and prints questions), and Next. Skip picks the first option as the panel shows it and moves on; on a
   prints question, the first print and then the next ones until the game fits. Its
   explanation shows on hover or keyboard focus: for players who don't care about recreating
   the game exactly (owner, 2026-11-30). A skipped pick is the player's answer like any
   other, so the record still holds no guess the player didn't make. The samples return when the import is
   started over. The caption row above the board keeps captioning actions.
 - The board shows the game just before the action in question. You can scrub back, never
-  past the question (later picks may still change). The Log column / Log sheet works as
+  past the question (later picks may still change). The timeline marks the question's
+  place with a question mark (its tooltip is the question). The Log column / Log sheet works as
   usual, up to the question.
 - **Which card on the board:** the options get the usual highlight outline plus a "Pick"
   label. Tapping one opens its close-up, which has **Confirm** (only for options; the

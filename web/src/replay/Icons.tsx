@@ -11,6 +11,13 @@ const paths = {
   note: 'M3 2h10v8.5L9.5 14H3zM9 14v-4h4zM5 4.8v1.3h6V4.8zM5 7.8v1.3h4.2V7.8z',
   goal: 'M3 2h1.5v12H3zM5 2.5h8l-2 3 2 3H5z',
   nextTurn: 'M11.5 3h2v10h-2zM2.5 3v10L7 8zM7 3v10l4.5-5z',
+  // A question mark: the dot here, the hook stroked (below). An import question's place.
+  question: 'M6.8 13.2a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0z',
+}
+
+/** Icons drawn partly as a stroke, over their filled path. */
+const strokes: Partial<Record<keyof typeof paths, string>> = {
+  question: 'M5.2 5.6a2.8 2.8 0 1 1 3.9 2.6c-.7.3-1.1.9-1.1 1.6v.4',
 }
 
 export type IconName = keyof typeof paths
@@ -27,6 +34,15 @@ export default function Icon({ name, label }: { name: IconName; label?: string }
       focusable="false"
     >
       <path d={paths[name]} fill="currentColor" />
+      {strokes[name] && (
+        <path
+          d={strokes[name]}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2.2}
+          strokeLinecap="round"
+        />
+      )}
     </svg>
   )
 }

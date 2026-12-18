@@ -43,7 +43,22 @@ export interface PanelToggle {
   toggle(): void
 }
 
-export function QuestionBanner({ step, view }: { step: BannerStep; view?: PanelToggle }) {
+/** Back to the question's place on the board, from wherever the timeline was moved. */
+export interface ToQuestion {
+  /** The board is at the question already. */
+  here: boolean
+  go(): void
+}
+
+export function QuestionBanner({
+  step,
+  view,
+  toQuestion,
+}: {
+  step: BannerStep
+  view?: PanelToggle
+  toQuestion?: ToQuestion
+}) {
   const last = step.index === step.count - 1
   const tip = useId()
   return (
@@ -59,6 +74,12 @@ export function QuestionBanner({ step, view }: { step: BannerStep; view?: PanelT
       <span className="question-count">
         {step.index + 1} of {step.count}
       </span>
+      {/* Always there, disabled at the question, so the banner never shifts. */}
+      {toQuestion && (
+        <button type="button" disabled={toQuestion.here} onClick={toQuestion.go}>
+          Go to question
+        </button>
+      )}
       {view && (
         <button type="button" aria-pressed={view.board} onClick={view.toggle}>
           {view.board ? 'Show question' : 'Show board'}

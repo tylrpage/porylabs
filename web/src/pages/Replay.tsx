@@ -960,6 +960,8 @@ function Problems({ errors }: { errors: RecordError[] }) {
   )
 }
 
+const noGoals = { goals: [] as StudyGoal[], onChange: () => {} }
+
 function Viewer({
   db,
   solver,
@@ -1014,9 +1016,9 @@ function Viewer({
   const [shownStack, setShownStack] = useState<Shown[]>([])
   const [logOpen, setLogOpen] = useState(false)
   // Analysis: a tab beside the log in the wide view, a sheet like the log's on a phone.
-  // The goals: the Study's, or (an import still going) kept while the page is open.
-  const [localGoals, setLocalGoals] = useState<StudyGoal[]>([])
-  const goalBook = studyGoals ?? { goals: localGoals, onChange: setLocalGoals }
+  // The goals: the Study's. An import still at its questions takes none (its record can
+  // still change).
+  const goalBook = studyGoals ?? noGoals
   // Which tab first: Analysis for a new game or a Study with goals at its first node, else
   // Log; after that the user's pick.
   const [tab, setTabState] = useState<Tab>(
@@ -1280,17 +1282,19 @@ function Viewer({
     (best, s) => (best === null || distance(s) < distance(best) ? s : best),
     null,
   )
-  const place: AnalysisPlace = !onMainLine
-    ? { kind: 'notMainLine' }
-    : canRun
-      ? { kind: 'turn', entries, setup, onFind: addGoal }
-      : {
-          kind: 'notYourTurn',
-          jump: nearest && {
-            label: `Go to ${nearest.text.replace(/^Your/, 'your')}`,
-            go: () => setPos(nearest.from),
-          },
-        }
+  const place: AnalysisPlace = step
+    ? { kind: 'importing' }
+    : !onMainLine
+      ? { kind: 'notMainLine' }
+      : canRun
+        ? { kind: 'turn', entries, setup, onFind: addGoal }
+        : {
+            kind: 'notYourTurn',
+            jump: nearest && {
+              label: `Go to ${nearest.text.replace(/^Your/, 'your')}`,
+              go: () => setPos(nearest.from),
+            },
+          }
 
   const onKey = (e: KeyboardEvent | globalThis.KeyboardEvent) => {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
@@ -1445,6 +1449,13 @@ function Viewer({
       {step && (
         <QuestionBanner
           step={step}
+          toQuestion={{
+            here: !lineView && mAt === mStates.length - 1,
+            go: () => {
+              setLineShown(null)
+              setPos(mStates.length - 1)
+            },
+          }}
           view={
             questionPanel && {
               board: boardShown,
@@ -1587,6 +1598,11 @@ function Viewer({
               notes={lineView ? undefined : noteMarks}
               goals={lineView ? undefined : goalNodes}
               lineStart={lineStart}
+              question={
+                step && !lineView
+                  ? { pos: mStates.length - 1, text: `Question: ${step.prompt}` }
+                  : undefined
+              }
             />
             <div className="replay-buttons">
               <ScrubButton

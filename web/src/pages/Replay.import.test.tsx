@@ -435,6 +435,27 @@ describe('Live log import', () => {
     expect(value('Your decklist')).toMatch(/Grookey TWM 14/)
   })
 
+  it('marks the question on the timeline, and Go to question returns to its node', async () => {
+    renderReplay()
+    const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
+    pickSample(live, /Festival Lead/)
+    fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+    await startQuestions()
+    const banner = await screen.findByRole('region', { name: 'Import question' })
+    const slider = screen.getByRole('slider', { name: 'Action' }) as HTMLInputElement
+    const there = slider.value
+    expect(document.querySelectorAll('.tl-mark.question')).toHaveLength(1)
+    const back = within(banner).getByRole('button', { name: 'Go to question' })
+    expect(back).toBeDisabled()
+    fireEvent.keyDown(window, { key: 'Home' })
+    expect(slider.value).toBe('0')
+    expect(back).toBeEnabled()
+    fireEvent.click(back)
+    expect(slider.value).toBe(there)
+    expect(there).not.toBe('0')
+    expect(back).toBeDisabled()
+  })
+
   it('asks each question, then opens the record', async () => {
     renderReplay()
     const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })

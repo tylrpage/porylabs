@@ -438,7 +438,8 @@ a single point and the scrub buttons are disabled.
   all-seeing record either player's turns can be analysed). On an imported Live record, a
   node in the opponent's turn shows "Analysis runs on your turns" and a button to your
   nearest turn. Setup nodes of an import use the node 0 form (below), with who goes first
-  fixed by the record.
+  fixed by the record. While an import is still at its questions, the tab takes no goals
+  and says "Analysis opens once the import is finished." (owner, 2026-12-18).
 - **Support marks** (the unsupported badge, "unsupported" in labels, the close-up's
   "Unsupported: …") show while the Analysis tab or sheet is open, and only then. The support
   data loads the first time it opens.

@@ -18,6 +18,7 @@ export default function Timeline({
   notes,
   goals,
   lineStart,
+  question,
 }: {
   steps: LogStep[]
   spans: TurnSpan[]
@@ -32,6 +33,8 @@ export default function Timeline({
   goals?: Map<NoteAt, string>
   /** A line of a goal's tree shown: where it leaves the record, and its label. */
   lineStart?: { pos: number; label: string }
+  /** An import question: where the board stops for it, and what it asks. */
+  question?: { pos: number; text: string }
 }) {
   const v = useViewer()
   const bar = useRef<HTMLDivElement>(null)
@@ -75,6 +78,8 @@ export default function Timeline({
     if (s.branches.length)
       markers.push({ pos: i + 1, text: s.branches.map((b) => b.label).join(', '), kind: 'branch' })
   })
+
+  if (question) markers.push({ pos: question.pos, text: question.text, kind: 'question' })
 
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
     dragging.current = true
@@ -143,6 +148,7 @@ export default function Timeline({
             }}
           >
             {m.kind === 'note' && <Icon name="note" />}
+            {m.kind === 'question' && <Icon name="question" />}
           </span>
         ))}
         <span className="tl-handle" style={{ left: left(at) }} />
