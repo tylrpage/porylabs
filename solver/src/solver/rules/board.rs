@@ -1093,13 +1093,10 @@ impl Rules<'_, '_> {
         let state = s.state();
         let player = self.search.player;
         let cards = self.search.cards;
-        if supporter_played_this_turn(state, cards, player) {
-            return false;
-        }
         let shuffles = state.players[player as usize].hand.iter().any(|&id| {
             state
                 .print_of(id)
-                .is_some_and(|print| super::super::thin::draw_range(cards, state, player, print).is_some())
+                .is_some_and(|print| super::super::thin::shuffle_draw_left(cards, state, player, print))
         });
         if !shuffles {
             return false;

@@ -820,3 +820,31 @@ fn alakazam_mirror_node_14_answers_within_the_tests_cap_at_the_default_thinning_
     );
     assert!(positions <= TEST_CAP);
 }
+
+/// Node 44 measured with Unfair Stamp playable (#138: a Pokémon of yours was Knocked Out on
+/// the opponent's last turn), as an Item the shuffle-and-draw rules play beside Lillie's
+/// Determination. Unfair Stamp's file isn't registered yet (owner call): register it
+/// (`cards/twm/mod.rs`), then run by hand: `STAMP_CAP=<positions> cargo test --release --test
+/// solver_line_rules node_44_measured -- --ignored --nocapture`.
+#[test]
+#[ignore = "run by hand: measures node 44 past the tests' cap"]
+fn node_44_measured_with_unfair_stamp_playable() {
+    let cards = cards();
+    let record = import_log(&cards, GAME);
+    let cap: u64 = std::env::var("STAMP_CAP").map_or(2_000_000, |v| v.parse().unwrap());
+    for (what, record) in [
+        ("node 44", record.clone()),
+        ("with the Energy in hand", with_the_energy_in_hand(&record)),
+    ] {
+        let goal = in_hand_all(&["Solrock", "Riolu"]);
+        let started = Instant::now();
+        let attempt = rules_attempt(&question(&cards, &record, &goal), cap).unwrap();
+        match attempt {
+            Attempt::Answer {
+                answer: GoalAnswer::Odds { odds, .. },
+                positions,
+            } => eprintln!("{what}: {odds} in {positions} positions, {:?}", started.elapsed()),
+            other => eprintln!("{what}: {other:?} after {:?}", started.elapsed()),
+        }
+    }
+}

@@ -19,7 +19,7 @@ items, `` - `read` (count): reason ``. The test checks every summary's counts ag
 reads under it, so they can't drift.
 
 <details>
-<summary><b>A limit of the game</b> (133 places, 172 reads)</summary>
+<summary><b>A limit of the game</b> (131 places, 170 reads)</summary>
 
 Reads that are a limit or a fact of the game (the turn's Supporter, attachment and Stadium play, Bench spots, Tool slots, a card's printed stage), the goal's own words, the card file's shape, or proposals the engine decides.
 
@@ -56,7 +56,7 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>inert.rs</code> (8 places, 10 reads)</summary>
+<summary><code>inert.rs</code> (5 places, 7 reads)</summary>
 
 <details>
 <summary><code>of</code> (6 reads)</summary>
@@ -69,24 +69,9 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>supporter_spent</code> (1 read)</summary>
-
-- `is_supporter` (1): One Supporter a turn: the turn's Supporter is played or being played.
-
-</details>
-
-<details>
 <summary><code>supporter_spent_or_playing</code> (1 read)</summary>
 
 - `is_supporter` (1): One Supporter a turn: the turn's Supporter is played or being played.
-
-</details>
-
-<details>
-<summary><code>uses</code> (2 reads)</summary>
-
-- `CardEffect::Stadium` (1): The card file's shape: a Tool's or Stadium's file holds no script, only continuous effects. A Stadium or Tool with a script would change the variant, and the compiler finds this match.
-- `CardEffect::Tool` (1): The card file's shape: a Tool's or Stadium's file holds no script, only continuous effects. A Stadium or Tool with a script would change the variant, and the compiler finds this match.
 
 </details>
 
@@ -231,7 +216,7 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>usable_script</code> (2 reads)</summary>
+<summary><code>usable_script_any_turn</code> (2 reads)</summary>
 
 - `CardEffect::Stadium` (1): The card file's shape: a Tool's or Stadium's file holds no script, only continuous effects. A Stadium or Tool with a script would change the variant, and the compiler finds this match.
 - `CardEffect::Tool` (1): The card file's shape: a Tool's or Stadium's file holds no script, only continuous effects. A Stadium or Tool with a script would change the variant, and the compiler finds this match.
@@ -253,7 +238,7 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>reach.rs</code> (14 places, 20 reads)</summary>
+<summary><code>reach.rs</code> (12 places, 18 reads)</summary>
 
 <details>
 <summary><code>can_bring</code> (9 reads)</summary>
@@ -263,14 +248,6 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 - `CardEffect::Stadium` (3): The card file's shape: a Tool's or Stadium's file holds no script, only continuous effects. A Stadium or Tool with a script would change the variant, and the compiler finds this match.
 - `CardEffect::Supporter(_)` (1): The card file's shape: in play, only a Pokémon has an Ability to use; an Item, Supporter or Energy's script runs from the hand.
 - `CardEffect::Tool` (3): The card file's shape: a Tool's or Stadium's file holds no script, only continuous effects. A Stadium or Tool with a script would change the variant, and the compiler finds this match.
-
-</details>
-
-<details>
-<summary><code>hand_shufflers</code> (2 reads)</summary>
-
-- `CardEffect::Stadium` (1): The card file's shape: a Tool's or Stadium's file holds no script, only continuous effects. A Stadium or Tool with a script would change the variant, and the compiler finds this match.
-- `CardEffect::Tool` (1): The card file's shape: a Tool's or Stadium's file holds no script, only continuous effects. A Stadium or Tool with a script would change the variant, and the compiler finds this match.
 
 </details>
 
@@ -600,12 +577,19 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>thin.rs</code> (14 places, 17 reads)</summary>
+<summary><code>thin.rs</code> (15 places, 18 reads)</summary>
 
 <details>
 <summary><code>another_stadium_way</code> (1 read)</summary>
 
 - `is_stadium` (1): The turn's one Stadium play, and a Stadium of another name replaces the one in play.
+
+</details>
+
+<details>
+<summary><code>one_a_turn</code> (1 read)</summary>
+
+- `is_supporter` (1): One Supporter a turn: of two shuffle-and-draw Supporters only one can be played this turn, where an Item can be played beside the other (#138).
 
 </details>
 
@@ -655,6 +639,19 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 <summary><code>tool_slots_kept</code> (2 reads)</summary>
 
 - `is_tool` (2): The Tool slots: a Pokémon holds as many Tools as its tool limit.
+
+</details>
+
+</details>
+
+<details>
+<summary><code>usable.rs</code> (2 places, 2 reads)</summary>
+
+<details>
+<summary><code>uses</code> (2 reads)</summary>
+
+- `CardEffect::Stadium` (1): The card file's shape: a Tool's or Stadium's file holds no script, only continuous effects. A Stadium or Tool with a script would change the variant, and the compiler finds this match.
+- `CardEffect::Tool` (1): The card file's shape: a Tool's or Stadium's file holds no script, only continuous effects. A Stadium or Tool with a script would change the variant, and the compiler finds this match.
 
 </details>
 

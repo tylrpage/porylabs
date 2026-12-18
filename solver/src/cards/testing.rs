@@ -69,6 +69,9 @@ pub const DEVOLVE_ITEM: &str = "TEST-18";
 /// Your opponent shuffles their hand and puts it on the bottom of their deck. If they put any
 /// cards on the bottom of their deck in this way, they draw 3 cards."
 pub const HAND_BOTTOM_ITEM: &str = "TEST-19";
+/// An Item: Unfair Stamp's text (`test_only/knock_out_stamp_item.rs`), for the solver's tests
+/// while Unfair Stamp's own file waits to be registered (#138).
+pub const KNOCK_OUT_STAMP_ITEM: &str = "TEST-55";
 /// A test-only Special Energy that provides {C}{C} (`test_only/double_colorless_energy.rs`).
 pub const DOUBLE_COLORLESS_ENERGY: &str = "TEST-20";
 /// A test-only Special Energy that provides {C}, or {F} while attached to a Basic Pokémon
@@ -354,7 +357,9 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "trainer", "name": "Hand Reset Search Item", "trainer": "Item", "id": "TEST-53",
      "rules": ["Discard your hand. Then, search your deck for a Basic Pokémon, reveal it, and put it into your hand. Then, shuffle your deck."]},
     {"kind": "trainer", "name": "Discard Draw Item", "trainer": "Item", "id": "TEST-54",
-     "rules": ["Discard up to 2 Pokémon from your hand, and draw 2 cards for each card you discarded in this way."]}
+     "rules": ["Discard up to 2 Pokémon from your hand, and draw 2 cards for each card you discarded in this way."]},
+    {"kind": "trainer", "name": "Knock Out Stamp Item", "trainer": "Item", "id": "TEST-55",
+     "rules": ["You can use this card only if any of your Pokémon were Knocked Out during your opponent's last turn.", "Each player shuffles their hand into their deck. Then, you draw 5 cards, and your opponent draws 2 cards."]}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

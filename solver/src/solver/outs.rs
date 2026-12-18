@@ -250,7 +250,7 @@ pub(super) fn outs_and_kinds(
     };
     let scripts: Vec<Option<&Script>> = all
         .iter()
-        .map(|(_, card, _)| usable_script(card, supporter_played, &given))
+        .map(|(_, card, _)| usable_script(card, supporter_played, &given, state, player))
         .collect();
 
     // What kind of out each print of the decklist would be, wherever its copies are: the
@@ -472,7 +472,7 @@ pub(super) fn listed_outs(
         if hand.iter().any(|(o, _)| o.print == print) {
             continue;
         }
-        let script = usable_script(card, supporter_played, &given);
+        let script = usable_script(card, supporter_played, &given, state, player);
         let usable = match kind_of(print) {
             None | Some(OutKind::Requirement) => false,
             Some(OutKind::Named) => true,
@@ -498,7 +498,7 @@ pub(super) fn listed_outs(
         .outs
         .iter()
         .filter(|o| o.kind != OutKind::Requirement)
-        .filter_map(|o| usable_script(cards.of_print(&o.print)?, supporter_played, &given))
+        .filter_map(|o| usable_script(cards.of_print(&o.print)?, supporter_played, &given, state, player))
         .collect();
     let hand_scripts: Vec<&Script> = hand.iter().filter_map(|(_, s)| *s).collect();
     let required_by =
@@ -668,7 +668,7 @@ pub(super) fn required<'c>(
     let to_play = !needs.only_the_hand();
     let any_use: Vec<Option<&Script>> = all
         .iter()
-        .map(|(_, card, _)| usable_script(card, false, &[]))
+        .map(|(_, card, _)| usable_script(card, false, &[], state, player))
         .collect();
     let mut kinds: Vec<Option<OutKind>> = {
         profile!("outs: needs.out");
@@ -732,7 +732,7 @@ pub(super) fn required<'c>(
         if !kind.is_some_and(|k| k != OutKind::Requirement) {
             continue;
         }
-        let Some(script) = usable_script(card, supporter_spent, &given) else {
+        let Some(script) = usable_script(card, supporter_spent, &given, state, player) else {
             continue;
         };
         let gone = count(&me.discard, print)
@@ -793,7 +793,7 @@ pub(super) fn named_requirements(
         .hand
         .iter()
         .filter_map(|&id| cards.of_print(state.print_of(id)?))
-        .filter_map(|card| usable_script(card, supporter_spent, &given));
+        .filter_map(|card| usable_script(card, supporter_spent, &given, state, player));
     let in_play = names_in_play(cards, state, player);
     let mut found: Vec<(&'static str, Vec<&'static crate::engine::Filter>)> = Vec::new();
     for script in usable_in_play(cards, state, player).into_iter().chain(in_hand) {
@@ -852,7 +852,7 @@ pub(super) fn hand_covers(
         .outs
         .iter()
         .filter(|o| o.kind != OutKind::Requirement)
-        .filter_map(|o| usable_script(cards.of_print(&o.print)?, supporter_played, &given))
+        .filter_map(|o| usable_script(cards.of_print(&o.print)?, supporter_played, &given, state, player))
         .any(|script| requires(script, card, &in_play));
     if required_by_an_out {
         return false;
@@ -890,8 +890,22 @@ pub(super) fn hand_covers(
 /// draw, a draw out; Telepathic Psychic Energy's search, a search out). The attach trigger is
 /// listed even once the turn's attachment is used, or when no Pokémon its `onto` needs is in
 /// play: an out that can't help only costs speed.
-pub(super) fn usable_script(card: &Card, supporter_played: bool, given: &[&str]) -> Option<&'static Script> {
+///
+/// Never a script blocked for the turn (`usable.rs`, "Blocked for the turn": a condition fixed
+/// for the turn that doesn't hold for `player` in `state`): the card is then a blank one.
+pub(super) fn usable_script(
+    card: &Card,
+    supporter_played: bool,
+    given: &[&str],
+    state: &State,
+    player: Player,
+) -> Option<&'static Script> {
     profile!("outs: usable_script");
+    let script = usable_script_any_turn(card, supporter_played, given)?;
+    (!super::usable::blocked_for_the_turn(script, state, player)).then_some(script)
+}
+
+fn usable_script_any_turn(card: &Card, supporter_played: bool, given: &[&str]) -> Option<&'static Script> {
     match &cards::of(&card.id)?.effect {
         CardEffect::Item(script) => Some(script),
         CardEffect::Supporter(script) => (!supporter_played).then_some(script),

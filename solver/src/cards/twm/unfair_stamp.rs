@@ -46,10 +46,23 @@ mod tests {
         s.submit(Command::EndTurn).unwrap();
         s.roll().unwrap(); // their draw
         s.submit(Command::Attack { attack: 0 }).unwrap();
-        while s.pause() != &Pause::Commands(0) {
-            s.roll().unwrap(); // prizes, your draw
-        }
+        to_your_commands(&mut s); // prizes, the promote, your draw
         s
+    }
+
+    /// Rolls each chance and answers each choice (the promote) with its first options, back
+    /// to your commands.
+    fn to_your_commands(s: &mut Session) {
+        loop {
+            match s.pause().clone() {
+                Pause::Commands(0) => return,
+                Pause::Choice(choice) => {
+                    let picks: Vec<_> = choice.options.iter().take(choice.min as usize).cloned().collect();
+                    s.answer(&picks).unwrap();
+                }
+                _ => s.roll().unwrap(),
+            }
+        }
     }
 
     fn knocked_out(s: &Session) -> bool {
@@ -79,9 +92,7 @@ mod tests {
         assert!(knocked_out(&s));
         let card = in_hand(&s, STAMP)[0];
         s.submit(Command::PlayCard { card }).unwrap();
-        while s.pause() != &Pause::Commands(0) {
-            s.roll().unwrap();
-        }
+        to_your_commands(&mut s);
         assert_eq!(s.state().players[0].hand.len(), 5);
         assert_eq!(s.state().players[1].hand.len(), 2);
         assert!(s.state().players[0].discard.contains(&card));

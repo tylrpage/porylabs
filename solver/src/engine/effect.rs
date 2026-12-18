@@ -435,6 +435,38 @@ impl Condition {
         }
     }
 
+    /// Whether the condition reads only facts that can't change for the rest of the turn
+    /// (`docs/game-format.md`, "State and query registry", the Fixed for the turn column).
+    /// Nothing during a turn writes an earlier turn's history, so a query of only that is fixed.
+    pub fn is_fixed_for_the_turn(self) -> bool {
+        match self {
+            Condition::KnockedOutLastTurn => true,
+            // Prizes are taken during a turn (a Knock Out by an Ability or an attack); the
+            // others read the table, or what an earlier step of the effect did.
+            Condition::PrizesRemaining { .. }
+            | Condition::PrizesAtMost { .. }
+            | Condition::DrewCards
+            | Condition::InPlayNamed { .. }
+            | Condition::StadiumInPlay(_)
+            | Condition::PutAnyInDeck
+            | Condition::ThisPokemonActive
+            | Condition::ThisPokemonHasEnergy(_)
+            | Condition::Switched => false,
+        }
+    }
+
+    /// Whether the condition, for `player`'s card, holds now, when it is fixed for the turn
+    /// (`is_fixed_for_the_turn`); `None` when it may change during the turn.
+    pub fn fixed_for_the_turn(self, state: &crate::game::State, player: Player) -> Option<bool> {
+        match self {
+            Condition::KnockedOutLastTurn => Some(crate::game::queries::knocked_out_last_turn(state, player)),
+            _ => {
+                debug_assert!(!self.is_fixed_for_the_turn(), "{self:?}");
+                None
+            }
+        }
+    }
+
     /// Whether what both players can see shows the condition can't hold when its step runs.
     fn cannot_hold(self, s: &Session, player: Player) -> bool {
         match self {

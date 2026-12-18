@@ -233,6 +233,7 @@ fn answer(
     let map = match Map::build_by(
         q.cards,
         &decklist(&s, player),
+        Some((s.state(), player)),
         goal,
         started.map(|(at, cap)| at + cap),
     ) {

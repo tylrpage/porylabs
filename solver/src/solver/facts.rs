@@ -13,8 +13,8 @@
 //! inside it, so readers never recurse themselves: each mode reads as its own effects.
 //!
 //! Readers that match a whole script's shape keep their own match, as the facts can't say it:
-//! - `thin::shuffle_then_draw`: a Supporter that is exactly "shuffle your hand into your deck,
-//!   then draw n" (its count and condition).
+//! - `thin::shuffle_then_draw`: an Item or Supporter that is exactly "shuffle your hand into
+//!   your deck, then draw n", then perhaps "your opponent draws m" (its count and condition).
 //! - `rules::plain_draw`: an Energy's attach trigger whose every step is a plain draw.
 //! - `sure_outs::sure_search`: an Item that is exactly "discard n, search your deck for up to
 //!   1 card, then shuffle".
@@ -395,9 +395,10 @@ impl Effect {
                 fills_deck: *whose == Whose::Yours,
                 ..q
             },
+            // The opponent's cards: read by no rule (`Search::opponents_unread`). The
+            // shuffle-and-draw rule plays a card that ends with it (`thin::shuffle_then_draw`).
             Effect::OpponentDraws { .. } => EffectFacts {
                 harmless: false,
-                classified: false,
                 touches_opponents_hand: true,
                 ..q
             },

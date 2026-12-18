@@ -3,9 +3,9 @@
 //! horizon's turn.
 //!
 //! **Thin before the shuffle** (`SpeedUps::thin_before_shuffle`). While a harmless play of a
-//! card in the hand is left, a Supporter whose effect is "shuffle your hand into your deck,
-//! then draw n" isn't tried yet: the line that makes the play first, then plays the Supporter,
-//! is at least as good.
+//! card in the hand is left, a Supporter or an Item whose effect is "shuffle your hand into
+//! your deck, then draw n" (`draw_range`) isn't tried yet: the line that makes the play first,
+//! then plays the card, is at least as good.
 //!
 //! Why it's exact: compare the two lines at the Supporter. Without the play, the card x goes
 //! into the deck and the draw is from a deck one card bigger. Couple the two draws: draw from
@@ -42,7 +42,8 @@
 //! (#118: benching it does nothing an attack could change this turn). The reference search still holds the Supporter back for
 //! one (`Thin::harmless_play`): treated as blank, the coupling holds.
 //!
-//! **More draws dominate** (`SpeedUps::more_draws`). Between two Supporters of that shape,
+//! **More draws dominate** (`SpeedUps::more_draws`). Between two Supporters of that shape (only
+//! Supporters, `one_a_turn`: an Item of that shape can be played beside the other, #138),
 //! neither named by the goal, the one that draws fewer (its count worked out now: Lillie's
 //! Determination 8 with 6 Prize cards left) isn't played while the other can be, and isn't
 //! taken by a search while the other could be taken in its place. Why it's exact: the
@@ -105,23 +106,26 @@ impl Thin {
         })
     }
 
-    /// Whether the command plays a Supporter whose effect is "shuffle your hand into your
-    /// deck, then draw n".
-    pub(super) fn shuffles_and_draws(&self, cards: &Cards, state: &State, command: &Command) -> bool {
+    /// Whether the command plays a card whose effect is "shuffle your hand into your deck,
+    /// then draw n" (`draw_range`).
+    pub(super) fn shuffles_and_draws(
+        &self,
+        cards: &Cards,
+        state: &State,
+        player: Player,
+        command: &Command,
+    ) -> bool {
         let Command::PlayCard { card } = *command else {
             return false;
         };
-        let Some(data) = state.print_of(card).and_then(|p| cards.of_print(p)) else {
-            return false;
-        };
-        matches!(
-            cards::of(&data.id).map(|def| &def.effect),
-            Some(CardEffect::Supporter(script)) if shuffle_then_draw(script).is_some()
-        )
+        state
+            .print_of(card)
+            .is_some_and(|print| draw_range(cards, state, player, print).is_some())
     }
 
     /// The fewest and most cards the print draws if it is a Supporter that shuffles the hand
-    /// in and draws, not named by the goal, worked out now.
+    /// in and draws, not named by the goal, worked out now. Only Supporters: of two, only one
+    /// can be played this turn ("More draws dominate"); an Item can be played beside another.
     pub(super) fn draws(
         &self,
         cards: &Cards,
@@ -131,7 +135,7 @@ impl Thin {
         print: &str,
     ) -> Option<(u32, u32)> {
         let data = cards.of_print(print)?;
-        if needs.names(print, data) {
+        if needs.names(print, data) || !one_a_turn(data) {
             return None;
         }
         draw_range(cards, state, player, print)
@@ -675,13 +679,19 @@ pub(super) fn known(card: &Card) -> bool {
             })
 }
 
-/// The fewest and most cards the print draws, worked out now, if it is a Supporter whose
-/// effect is "shuffle your hand into your deck, then draw n".
+/// The fewest and most cards the print draws, worked out now, if it is an Item or a Supporter
+/// whose effect is "shuffle your hand into your deck, then draw n" (`shuffle_then_draw`) and
+/// isn't blocked for the turn (`usable.rs`). An Item may be played beside the turn's
+/// Supporter and once per copy: whether it can be played now is the engine's to say.
 pub(super) fn draw_range(cards: &Cards, state: &State, player: Player, print: &str) -> Option<(u32, u32)> {
     let data = cards.of_print(print)?;
-    let Some(CardEffect::Supporter(script)) = cards::of(&data.id).map(|def| &def.effect) else {
-        return None;
+    let script = match cards::of(&data.id).map(|def| &def.effect)? {
+        CardEffect::Supporter(script) | CardEffect::Item(script) => script,
+        _ => return None,
     };
+    if super::usable::blocked_for_the_turn(script, state, player) {
+        return None;
+    }
     let (count, instead) = shuffle_then_draw(script)?;
     Some(match instead {
         None => (count, count),
@@ -700,18 +710,38 @@ pub(super) fn draw_range(cards: &Cards, state: &State, player: Player, print: &s
 }
 
 /// The draw of a script that is "shuffle your hand into your deck, then draw n": its count
-/// and the count instead while a condition holds.
+/// and the count instead while a condition holds. Its conditions may only read facts fixed for
+/// the turn (Unfair Stamp's Knock Out last turn: blocked or not for the whole turn,
+/// `draw_range`), and after the draw it may only make the opponent draw, which nothing in the
+/// search reads (`Search::opponents_unread`).
 pub(super) fn shuffle_then_draw(script: &Script) -> Option<(u32, Option<(Condition, u32)>)> {
-    if !script.conditions.is_empty() || !script.costs.is_empty() {
+    if !script.conditions.iter().all(|c| c.is_fixed_for_the_turn()) || !script.costs.is_empty() {
         return None;
     }
     match script.steps.as_slice() {
         [
             Effect::ShuffleHandIntoDeck { .. },
             Effect::Draw { count, instead, .. },
-        ] => Some((*count, *instead)),
+            rest @ ..,
+        ] if rest.iter().all(|e| matches!(e, Effect::OpponentDraws { .. })) => Some((*count, *instead)),
         _ => None,
     }
+}
+
+/// Whether the card shares the turn's one Supporter play: of two such cards only one can be
+/// played this turn.
+pub(super) fn one_a_turn(card: &Card) -> bool {
+    card.is_supporter()
+}
+
+/// Whether the print shuffles the hand in and draws (`draw_range`) and its kind's turn limit
+/// still lets it be played: an Item, or a Supporter while the turn's Supporter isn't played or
+/// being played.
+pub(super) fn shuffle_draw_left(cards: &Cards, state: &State, player: Player, print: &str) -> bool {
+    draw_range(cards, state, player, print).is_some()
+        && cards.of_print(print).is_some_and(|card| {
+            !one_a_turn(card) || !super::inert::supporter_spent_or_playing(state, cards, player)
+        })
 }
 
 /// Whether the effect reads the hand's or the deck's size.

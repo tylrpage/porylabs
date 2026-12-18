@@ -32,7 +32,7 @@ use super::reach::names;
 use super::report::{
     Annex, DrawReport, GroupReport, GroupSource, LineRule, NotExact, SolverReport, TooBigReport, WidestDraw,
 };
-use super::thin::{BoardWays, ThinPlay, WaysLeft, draw_range, shuffle_then_draw};
+use super::thin::{BoardWays, ThinPlay, WaysLeft, draw_range};
 use super::trace::{Scope, trace, trace_at, trace_step};
 use super::{
     Attempt, CardGroup, Goal, GoalAnswer, Horizon, LineStep, LineTree, Opened, Question, Search, SolveError,
@@ -2923,12 +2923,8 @@ impl Rules<'_, '_> {
                 let Some(card) = self.search.cards.of_print(print) else {
                     return false;
                 };
-                let shuffles = cards::of(&card.id).is_some_and(|def| {
-                    matches!(&def.effect, CardEffect::Supporter(script) if shuffle_then_draw(script).is_some())
-                });
-                !shuffles
-                    && !self.search.needs.names(print, card)
-                    && outs.kind_of(print).is_none()
+                let shuffles = draw_range(self.search.cards, state, self.search.player, print).is_some();
+                !shuffles && !self.search.needs.names(print, card) && outs.kind_of(print).is_none()
             })
             .collect()
     }
@@ -3168,7 +3164,7 @@ impl Rules<'_, '_> {
             let Some(def) = cards::of(&card.id) else { continue };
             match &def.effect {
                 CardEffect::Item(_) | CardEffect::Supporter(_) => {
-                    if let Some(script) = usable_script(card, supporter_played, &[]) {
+                    if let Some(script) = usable_script(card, supporter_played, &[], state, player) {
                         candidates.push((Command::PlayCard { card: id }, script, id));
                     }
                 }
@@ -3310,7 +3306,7 @@ impl Rules<'_, '_> {
                 let card = self.search.cards.of_print(state.print_of(id)?)?;
                 let script = match &cards::of(&card.id)?.effect {
                     CardEffect::Item(_) | CardEffect::Supporter(_) => {
-                        usable_script(card, supporter_played, &[])?
+                        usable_script(card, supporter_played, &[], state, player)?
                     }
                     CardEffect::Pokemon(pokemon) => {
                         let ability = pokemon.ability.as_ref()?;
@@ -3482,7 +3478,7 @@ impl Rules<'_, '_> {
             let recovers = state
                 .print_of(w)
                 .and_then(|p| self.search.cards.of_print(p))
-                .and_then(|other| usable_script(other, supporter_played, &[]))
+                .and_then(|other| usable_script(other, supporter_played, &[], state, self.search.player))
                 .is_some_and(|script| {
                     script.steps.iter().any(|e| {
                         e.facts().search.is_some_and(|f| {

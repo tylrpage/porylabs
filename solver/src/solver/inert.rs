@@ -45,11 +45,24 @@
 //! again this turn, so it tells nothing apart. A card may still be used while a copy is
 //! being played (its effect may still run), or, for an Item, a Supporter while the turn's
 //! Supporter isn't played, and a Pokémon's Ability, while a copy may still reach the hand
-//! (in the hand, the deck or the prizes, or the discard pile when the decklist takes cards
-//! back from it); an activated Ability also from play while that Pokémon hasn't used it this
-//! turn, and a triggered one from play when the decklist can put a Pokémon back into the
-//! deck. Attacks never: the search doesn't attack before the goal is checked. All of these
-//! only end during the turn, so the classes only merge further.
+//! (in the hand, the deck or the prizes, or the discard pile when a decklist effect can take
+//! it back from there); an activated Ability also from play while that Pokémon hasn't used it
+//! this turn, and a triggered one from play when the decklist can put a Pokémon back into the
+//! deck (`usable.rs`, "May still be used"). Attacks never: the search doesn't attack before
+//! the goal is checked. All of these only end during the turn, so the classes only merge
+//! further.
+//!
+//! **Live shufflers** (#138, `usable::Shufflers`): "nothing the player may still use can
+//! shuffle their hand into the deck" is judged the same way, card by card: a card whose
+//! effect shuffles the hand in (or reads its size) counts only while a copy may still be used,
+//! or while one being played has such a step ahead. So an Item counts per copy left, and a
+//! Supporter only until the turn's Supporter is played.
+//!
+//! **Blocked for the turn** (#138): a card whose every script the player could use is blocked
+//! for the turn (`usable.rs`: a condition fixed for the turn that doesn't hold) can't be
+//! played at any position of the turn: it is no shuffler, and an inert card of its kind as if
+//! it had no card file (`InertAs::Blocked`). Positions of one turn agree on it (the key holds
+//! the facts it reads), so the class is exact for the same reason as a blank card's.
 //!
 //! **Harmless Items and Stadiums** (M6 23, with live filters; by effect since M6 33): an Item
 //! whose effects are all harmless (`harmless_effect`: none can move a card between zones, so
@@ -67,15 +80,16 @@
 //! dominance argument above holds for them too.
 
 use crate::card_data::{Card, Cards, Kind};
-use crate::cards::{self, CardEffect};
+use crate::cards::{self, CardEffect, Script};
 use crate::engine::{Effect, Filter, Session};
-use crate::game::queries::{abilities_used_this_turn, supporter_played_this_turn};
+use crate::game::queries::supporter_played_this_turn;
 use crate::game::record::Contents;
 use crate::game::{Player, Print, State};
 
 use super::facts::EffectFacts;
 use super::pieces::Needs;
-use super::reach::{Shufflers, hand_shufflers, names_read_in_play, shuffles_hand_effect};
+use super::reach::names_read_in_play;
+use super::usable::{Shufflers, Use, blockable, blocked_for_the_turn, uses};
 
 /// More distinct search filters than this in a decklist: no inert cards.
 const MAX_FILTERS: usize = 16;
@@ -88,12 +102,11 @@ pub(super) struct Inert {
     /// With live filters (`SpeedUps::out_classes`): for each filter, the cards that carry
     /// it; without, none.
     carriers: Option<Vec<Vec<Carrier>>>,
-    /// The decklist's prints and copies.
-    list: Contents,
+    /// The decklist's prints that can be blocked for a turn (`InertAs::Blocked`), at most
+    /// 32: a bit each in `blocked`.
+    blockable: Vec<(Print, Vec<&'static Script>)>,
     /// An effect in the decklist takes cards back from the discard pile.
     recovers: bool,
-    /// An effect in the decklist puts a Pokémon in play back into the deck.
-    returns_pokemon: bool,
     /// `names_read_in_play` of the decklist.
     read_in_play: Vec<String>,
     /// Whether a Pokémon can be inert: no effect in the decklist puts one into play or
@@ -108,21 +121,6 @@ struct Carrier {
     by: Use,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Use {
-    Item,
-    Supporter,
-    /// A Special Energy's attach trigger (attached from the hand).
-    Attach,
-    /// A Pokémon's Ability: triggered (by benching it from the hand), or activated, and
-    /// whether once per turn.
-    Ability {
-        triggered: bool,
-        once_per_turn: bool,
-    },
-    Attack,
-}
-
 /// What a print can be inert as.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum InertAs {
@@ -131,6 +129,15 @@ pub(super) enum InertAs {
     Always(u32),
     /// A Supporter: inert once the turn's Supporter is played.
     OnceSupporterPlayed(u32),
+    /// A card whose every script the player could use may be blocked for the turn (`usable.rs`,
+    /// "Blocked for the turn"), and inert as a card of its kind with no card file: inert while
+    /// bit `bit` of `Inert::blocked` is set, or for a Supporter also once the turn's Supporter
+    /// is played.
+    Blocked {
+        signature: u32,
+        bit: u32,
+        supporter: bool,
+    },
 }
 
 impl Inert {
@@ -150,7 +157,8 @@ impl Inert {
         let mut filters: Vec<Filter> = Vec::new();
         let mut carriers: Vec<Vec<Carrier>> = Vec::new();
         let mut pokemon = true;
-        let (mut recovers, mut returns_pokemon) = (false, false);
+        let mut recovers = false;
+        let mut blockable_prints: Vec<(Print, Vec<&'static Script>)> = Vec::new();
         for (print, _) in list {
             let Some(card) = cards.of_print(print) else {
                 continue;
@@ -158,6 +166,14 @@ impl Inert {
             let Some(def) = cards::of(&card.id) else {
                 continue;
             };
+            let usable: Vec<&'static Script> = uses(&def.effect)
+                .into_iter()
+                .filter(|(_, by)| *by != Use::Attack)
+                .map(|(script, _)| script)
+                .collect();
+            if !usable.is_empty() && usable.iter().all(|script| blockable(script)) {
+                blockable_prints.push((print.clone(), usable));
+            }
             for (script, by) in uses(&def.effect) {
                 for effect in script.costs.iter().chain(&script.steps) {
                     let mut read_here = Vec::new();
@@ -168,7 +184,6 @@ impl Inert {
                         }
                         read(&f, &mut filters, &mut read_here, &mut pokemon);
                         recovers |= f.from_discard.is_some();
-                        returns_pokemon |= f.takes_from_play;
                     }
                     carriers.resize_with(filters.len(), Vec::new);
                     for i in read_here {
@@ -185,13 +200,13 @@ impl Inert {
         if filters.len() > MAX_FILTERS {
             return None;
         }
+        blockable_prints.truncate(32);
         Some(Inert {
-            shufflers: hand_shufflers(cards, list),
+            shufflers: Shufflers::of(cards, list),
             filters,
             carriers: live_filters.then_some(carriers),
-            list: list.clone(),
+            blockable: blockable_prints,
             recovers,
-            returns_pokemon,
             pokemon,
             read_in_play: names_read_in_play(cards, list),
         })
@@ -206,40 +221,15 @@ impl Inert {
         let state = s.state();
         let me = &state.players[player as usize];
         let supporter_spent = supporter_spent_or_playing(state, cards, player);
-        let mut used: Option<Vec<crate::game::Id>> = None;
+        let usable = self.shufflers.usable();
+        let mut used = None;
         let mut mask = 0u32;
         for (i, of) in carriers.iter().enumerate() {
             let live = of.iter().any(|c| {
-                if me
-                    .pending
+                me.pending
                     .iter()
                     .any(|&id| state.print_of(id) == Some(c.print.as_str()))
-                {
-                    return true;
-                }
-                match c.by {
-                    Use::Attack => false,
-                    Use::Supporter if supporter_spent => false,
-                    Use::Item | Use::Supporter | Use::Attach => self.may_reach_hand(state, player, &c.print),
-                    Use::Ability {
-                        triggered,
-                        once_per_turn,
-                    } => {
-                        if self.may_reach_hand(state, player, &c.print) {
-                            return true;
-                        }
-                        let in_play = me.active.iter().chain(&me.bench).filter(|pk| {
-                            pk.stack.last().and_then(|&id| state.print_of(id)) == Some(c.print.as_str())
-                        });
-                        if triggered {
-                            return self.returns_pokemon && in_play.count() > 0;
-                        }
-                        let used = used.get_or_insert_with(|| abilities_used_this_turn(state));
-                        in_play
-                            .into_iter()
-                            .any(|pk| !once_per_turn || !used.contains(&pk.stack[0]))
-                    }
-                }
+                    || usable.may_use(state, player, &c.print, c.by, supporter_spent, &mut used)
             });
             if live {
                 mask |= 1 << i;
@@ -248,25 +238,17 @@ impl Inert {
         mask
     }
 
-    /// Whether a copy of the print may still reach the player's hand this turn: one isn't in
-    /// play, the Lost Zone, a prize they know, or the discard pile (unless the decklist takes
-    /// cards back from it).
-    fn may_reach_hand(&self, state: &State, player: Player, print: &str) -> bool {
-        let me = &state.players[player as usize];
-        let copies = self.list.iter().find(|(p, _)| p == print).map_or(0, |(_, n)| *n) as usize;
-        let count = |ids: &[crate::game::Id]| {
-            ids.iter()
-                .filter(|&&id| state.print_of(id) == Some(print))
-                .count()
-        };
-        let mut gone = count(&me.lost_zone) + count(&me.prizes);
-        if !self.recovers {
-            gone += count(&me.discard);
-        }
-        for pk in me.active.iter().chain(&me.bench) {
-            gone += count(&pk.stack) + count(&pk.attached);
-        }
-        copies > gone
+    /// The blockable prints (`InertAs::Blocked`) blocked for the turn now, a bit each.
+    pub(super) fn blocked(&self, state: &State, player: Player) -> u32 {
+        self.blockable
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, scripts))| {
+                scripts
+                    .iter()
+                    .all(|script| blocked_for_the_turn(script, state, player))
+            })
+            .fold(0, |mask, (i, _)| mask | (1 << i))
     }
 
     /// Whether an Item's effects can't touch a goal in the hand ("Harmless Items"): every one
@@ -276,13 +258,9 @@ impl Inert {
     }
 
     /// Whether nothing the player may still use this turn can shuffle their hand into the
-    /// deck: no Item or Pokémon of theirs can, and no Supporter can or theirs is spent (played,
-    /// or being played with no shuffle left in its effect).
+    /// deck (`Shufflers::live`).
     pub(super) fn settled(&self, s: &Session, cards: &Cards, player: Player) -> bool {
-        if self.shufflers.item || self.shufflers.pokemon {
-            return false;
-        }
-        !self.shufflers.supporter || supporter_spent(s, cards, player)
+        !self.shufflers.live(s, cards, player)
     }
 
     /// What a card of the player's can be inert as, for the goal.
@@ -296,11 +274,29 @@ impl Inert {
             .enumerate()
             .filter(|(_, f)| f.passes(card))
             .fold(0u32, |sig, (i, _)| sig | (1 << i));
-        let effect = cards::of(&card.id).map(|def| &def.effect);
+        // A card blocked for the turn is read as one of its kind with no card file.
+        let blockable = self
+            .blockable
+            .iter()
+            .position(|(p, _)| p == print)
+            .map(|bit| bit as u32);
+        let effect = match blockable {
+            Some(_) => None,
+            None => cards::of(&card.id).map(|def| &def.effect),
+        };
         let inert = match card.kind {
             // Attaching one with an attach trigger runs its effect.
-            Kind::Energy => cards::attach_script(card).is_none(),
-            Kind::Trainer if card.is_supporter() => return InertAs::OnceSupporterPlayed(signature),
+            Kind::Energy => blockable.is_some() || cards::attach_script(card).is_none(),
+            Kind::Trainer if card.is_supporter() => {
+                return match blockable {
+                    Some(bit) => InertAs::Blocked {
+                        signature,
+                        bit,
+                        supporter: true,
+                    },
+                    None => InertAs::OnceSupporterPlayed(signature),
+                };
+            }
             Kind::Trainer if card.is_stadium() => self.carriers.is_some() && !self.recovers,
             Kind::Trainer => {
                 (card.trainer.as_deref() == Some("Item") || card.is_tool())
@@ -320,10 +316,14 @@ impl Inert {
                     }
             }
         };
-        if inert {
-            InertAs::Always(signature)
-        } else {
-            InertAs::Never
+        match (inert, blockable) {
+            (false, _) => InertAs::Never,
+            (true, None) => InertAs::Always(signature),
+            (true, Some(bit)) => InertAs::Blocked {
+                signature,
+                bit,
+                supporter: false,
+            },
         }
     }
 }
@@ -348,44 +348,6 @@ pub(super) fn supporter_spent_or_playing(state: &State, cards: &Cards, player: P
                 .and_then(|print| cards.of_print(print))
                 .is_some_and(|card| card.is_supporter())
         })
-}
-
-/// A card file's scripts with how the player would use each.
-fn uses(effect: &'static CardEffect) -> Vec<(&'static crate::cards::Script, Use)> {
-    match effect {
-        CardEffect::Item(script) => vec![(script, Use::Item)],
-        CardEffect::Supporter(script) => vec![(script, Use::Supporter)],
-        CardEffect::Energy(e) => e.on_attach.iter().map(|t| (&t.script, Use::Attach)).collect(),
-        CardEffect::Tool | CardEffect::Stadium => Vec::new(),
-        CardEffect::Pokemon(p) => p
-            .ability
-            .iter()
-            .map(|a| {
-                let by = Use::Ability {
-                    triggered: a.trigger.is_some(),
-                    once_per_turn: a.once_per_turn,
-                };
-                (&a.script, by)
-            })
-            .chain(p.attacks.iter().map(|(_, script)| (script, Use::Attack)))
-            .collect(),
-    }
-}
-
-/// The player's Supporter for the turn is played, or is being played with no shuffle of the
-/// hand left in its effect.
-fn supporter_spent(s: &Session, cards: &Cards, player: Player) -> bool {
-    let state = s.state();
-    if supporter_played_this_turn(state, cards, player) {
-        return true;
-    }
-    let playing = state.players[player as usize].pending.iter().any(|&id| {
-        state
-            .print_of(id)
-            .and_then(|print| cards.of_print(print))
-            .is_some_and(|card| card.is_supporter())
-    });
-    playing && !s.effects_ahead().any(shuffles_hand_effect)
 }
 
 /// Notes what an effect means for inert cards: its search, attach and discard filters (each

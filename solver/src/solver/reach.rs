@@ -37,7 +37,7 @@
 //! since it doesn't name the card and reads nothing but the hand. Only shuffling the hand into
 //! the deck, or an effect that reads the hand's size ("draw until you have 6 cards"), would
 //! tell the two apart, which is why the rule waits until nothing can (`shuffles_hand_effect`
-//! counts both). Some
+//! counts both; card by card, while a copy may still be used: `usable::Shufflers`). Some
 //! line that never plays such a card is as good as any other, so the best line is among the
 //! others.
 //!
@@ -57,13 +57,14 @@ use std::collections::HashMap;
 
 use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, CardEffect, Script};
-use crate::engine::{Command, Condition, Effect};
+use crate::engine::{Command, Condition, Effect, Session};
 use crate::game::action::Zone;
 use crate::game::queries::{energy_attached_this_turn, supporter_played_this_turn};
 use crate::game::record::Contents;
 use crate::game::{Id, Player, State};
 
 use super::facts;
+use super::usable::Shufflers;
 use super::{CardGroup, Goal};
 
 impl Goal {
@@ -154,9 +155,8 @@ pub(super) struct Reacher<'a> {
     pub(super) player: Player,
     /// The player's decklist, when the record knows it.
     pub(super) decklist: Option<Contents>,
-    /// Which kinds of the player's cards can shuffle their hand into the deck, or (Pokémon)
-    /// have a trigger other than being benched from the hand (`None`: the decklist isn't
-    /// known, so always assume one can).
+    /// The player's cards that can shuffle their hand into the deck (`None`: the decklist
+    /// isn't known, so always assume one can).
     shufflers: Option<Shufflers>,
     /// Where the decklist's effects can take cards back from (`None`: anywhere).
     pub(super) returns: Returns,
@@ -212,46 +212,9 @@ impl Returns {
     }
 }
 
-/// Kinds of the player's cards whose effects shuffle the hand into the deck (Pokémon: or
-/// have a trigger other than being benched from the hand).
-#[derive(Clone, Copy, Default)]
-pub(super) struct Shufflers {
-    pub(super) item: bool,
-    pub(super) supporter: bool,
-    pub(super) pokemon: bool,
-}
-
-/// Which kinds of the decklist's cards can shuffle the hand into the deck.
-pub(super) fn hand_shufflers(cards: &Cards, list: &Contents) -> Shufflers {
-    let mut found = Shufflers::default();
-    for (print, _) in list {
-        let Some(card) = cards.of_print(print) else {
-            continue;
-        };
-        match cards::of(&card.id).map(|def| &def.effect) {
-            None | Some(CardEffect::Tool | CardEffect::Stadium) => {}
-            // An attach trigger is used from the hand as an Item is.
-            Some(CardEffect::Energy(e)) => {
-                found.item |= e.on_attach.as_ref().is_some_and(|t| shuffles_hand(&t.script))
-            }
-            Some(CardEffect::Item(script)) => found.item |= shuffles_hand(script),
-            Some(CardEffect::Supporter(script)) => found.supporter |= shuffles_hand(script),
-            Some(CardEffect::Pokemon(pokemon)) => {
-                found.pokemon |= pokemon.ability.as_ref().is_some_and(|a| {
-                    // A trigger other than being benched from the hand might fire on a
-                    // card moving from the hand: then the rule doesn't hold.
-                    let other_trigger = a.trigger.as_ref().is_some_and(|t| !t.only_benched_from_hand());
-                    other_trigger || shuffles_hand(&a.script)
-                })
-            }
-        }
-    }
-    found
-}
-
 impl<'a> Reacher<'a> {
     pub(super) fn new(cards: &'a Cards, player: Player, decklist: Option<Contents>) -> Reacher<'a> {
-        let shufflers = decklist.as_ref().map(|list| hand_shufflers(cards, list));
+        let shufflers = decklist.as_ref().map(|list| Shufflers::of(cards, list));
         let returns = decklist.as_ref().map_or(
             Returns {
                 discard: true,
@@ -320,19 +283,17 @@ impl<'a> Reacher<'a> {
 
     /// Whether the command can't do better than the player's other commands here (see
     /// "Dominance pruning"): it only moves a card the goal doesn't name from the hand.
-    pub(super) fn dominated(&self, goal: &Goal, state: &State, command: &Command) -> bool {
+    pub(super) fn dominated(&self, goal: &Goal, s: &Session, command: &Command) -> bool {
         if !reads_only_the_hand(goal) {
             return false;
         }
-        let Some(shufflers) = self.shufflers else {
+        let Some(shufflers) = &self.shufflers else {
             return false;
         };
-        if shufflers.item
-            || shufflers.pokemon
-            || (shufflers.supporter && !supporter_played_this_turn(state, self.cards, self.player))
-        {
+        if shufflers.live(s, self.cards, self.player) {
             return false;
         }
+        let state = s.state();
         let card = match *command {
             Command::PlayCard { card } | Command::PlayBasic { card } | Command::Evolve { card, .. } => card,
             Command::AttachEnergy { card, .. } => card,

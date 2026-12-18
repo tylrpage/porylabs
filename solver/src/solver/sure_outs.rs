@@ -390,7 +390,7 @@ impl Search<'_> {
         );
         let spent = supporter_spent_or_playing(state, self.cards, self.player);
         let given = given_in_play(self.cards, state, self.player, decklist);
-        let usable = |card: &Card| usable_script(card, spent, &given);
+        let usable = |card: &Card| usable_script(card, spent, &given, state, self.player);
         let required = self.required(s);
         // Read by a way: the goal names it, the ways on the board track it, or an out not spent
         // requires it.
@@ -981,10 +981,12 @@ impl Search<'_> {
         // hand doesn't: an option of its own for the tree (owner, 2026-12-04).
         let touches_the_opponent = matches!(
             crate::cards::of(&card.id).map(|def| &def.effect),
-            Some(crate::cards::CardEffect::Supporter(script))
+            Some(crate::cards::CardEffect::Supporter(script) | crate::cards::CardEffect::Item(script))
                 if script.steps.iter().any(|e| e.facts().touches_opponents_hand)
         );
-        if touches_the_opponent {
+        // Only between two that share the turn's one Supporter play: an Item can be played
+        // beside the other, so its draw comes as well as the other's, not instead.
+        if touches_the_opponent || !super::thin::one_a_turn(card) {
             return false;
         }
         let Some((_, most)) = draw_range(self.cards, state, self.player, print) else {
@@ -993,6 +995,7 @@ impl Search<'_> {
         state.players[self.player as usize].hand.iter().any(|&id| {
             state
                 .print_of(id)
+                .filter(|p| self.cards.of_print(p).is_some_and(super::thin::one_a_turn))
                 .and_then(|p| draw_range(self.cards, state, self.player, p))
                 .is_some_and(|(fewest, _)| fewest >= most)
         })
@@ -1014,11 +1017,8 @@ impl Search<'_> {
             return None;
         }
         let state = s.state();
-        if supporter_spent_or_playing(state, self.cards, self.player) {
-            return None;
-        }
         let me = &state.players[self.player as usize];
-        let shuffles = |print: &str| super::thin::draw_range(self.cards, state, self.player, print).is_some();
+        let shuffles = |print: &str| super::thin::shuffle_draw_left(self.cards, state, self.player, print);
         let in_hand: Vec<(&str, &Card)> = me
             .hand
             .iter()

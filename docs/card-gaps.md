@@ -41,8 +41,10 @@ Active Spot, Abilities or lockouts; pure damage, prevention and prize cards wait
   condition), Lillie's Clefairy ex ASC-76 (Fairy Zone is Weakness), Hariyama MEG-73 (Wild
   Press self-damage; Heave-Ho Catcher uses existing words), Rellor TEF-23 (self-damage).
 - **Knock Out queries and prizes**: Unfair Stamp TWM-165 (its card file is written in
-  `solver/src/cards/twm/`, not registered: registered, the search tells it apart from the
-  blank Items and the Lucario node-26 report goes past its positions cap; owner call).
+  `solver/src/cards/twm/`, not registered; owner call, #138). The solver handles it
+  (blocked for the turn without a Knock Out, an Item that shuffles the hand in and draws;
+  tested through the test-only Knock Out Stamp Item TEST-55), but registered, Lucario node 44
+  (playable there) goes past the tests' positions cap.
 - **Damaged-by-an-attack triggers** (built, M8 08: Spiky Energy, Lucky Helmet, Punk Helmet):
   Handheld Fan TWM-150 still needs a word that moves an Energy from the Attacking Pokémon to
   1 of the opponent's Benched Pokémon.

@@ -4062,8 +4062,41 @@ Speed-ups II (M6 11), each with its reason in the code (`solver/key.rs`, `solver
   line never plays one, and without those plays the engine reads them only by count and
   through search filters. A command that puts one into play still names its print. Never a
   Stadium, an Item with a card file, a Pokémon with an Ability, or a card the goal names.
+  **Live shufflers** (#138, `solver/usable.rs`): "may still shuffle the hand" is judged per
+  card, never by the decklist: a card that shuffles the hand in (or reads its size) counts
+  only while a copy may still be used this turn, by the same test as live filters (a copy
+  may still reach the hand; a Supporter only while the turn's Supporter isn't played; an
+  Ability also from play while it may still be used), or while one being played has such a
+  step still ahead. An Item counts once per copy, not once per turn: two Unfair Stamps keep
+  the hand unsettled until the second is played or can't reach the hand. A copy in the
+  discard pile may reach the hand only when a decklist effect's discard-pile filter passes
+  it. **Blocked for the turn**: a card whose every script the player could use has a
+  condition that reads only facts fixed for the turn (the registry's Fixed for the turn
+  column, `docs/game-format.md`) and doesn't hold can't be played all turn: it is no
+  shuffler, no out (`outs::usable_script`), and an inert card of its kind as if it had no
+  card file (Unfair Stamp with no Knock Out on the opponent's last turn is a blank Item).
+  The engine refuses it at every position of the turn, so nothing tells it apart from a
+  blank card but its print, which the key drops with the class. Lucario node 26 with Unfair
+  Stamp's card file registered (blocked there): 62.52% in 409,091 positions (398,966 without
+  its file, when it is a blank Item the search can play as a thin before Lillie's shuffle,
+  which the real card can't do without a Knock Out; 500,001, Too big, with the
+  decklist-wide test). Unfair Stamp's registration waits on the owner (#138,
+  `docs/card-gaps.md`).
+  **Shuffle-and-draw Items** (#138): the line rules and draw groups for "shuffle your hand
+  into your deck, then draw n" read an Item as they read a Supporter (`thin::draw_range`): its
+  conditions may only read facts fixed for the turn, and after the draw it may only make the
+  opponent draw. Whether it can be played now is the engine's to say; an Item may be played
+  beside the turn's Supporter and once per copy, so "More draws dominate" and the sure-out
+  groups' "draws no more" compare only two Supporters (`thin::one_a_turn`), and the rules
+  before a shuffle apply while a Supporter of that shape is left or an Item is
+  (`thin::shuffle_draw_left`). **The opponent's draw is one outcome** (with alike cards,
+  `Search::opponents_unread`): nothing in the search reads which cards the opponent holds or
+  has in their deck, only how many, so every outcome of their draw is worth the same. In a
+  record from the player's view their deck is unknown and the engine already deals unknown
+  cards; with a known deck the draw was every hand.
 - **Dominance pruning**: in the horizon's turn, for a goal that reads only the hand, while
-  no card the player may still use can shuffle the hand into the deck, a command that only
+  no card the player may still use can shuffle the hand into the deck (live shufflers, as
+  above), a command that only
   moves a card the goal doesn't name out of the hand with no effect of its own (a blank Item
   or Tool, a Basic or evolution without an Ability, an Energy) is skipped: leaving it out of
   any line ends with the same goal check. Benching a Basic stays in while a card of the

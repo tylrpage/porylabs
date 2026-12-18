@@ -48,6 +48,7 @@ mod table;
 mod tests;
 mod thin;
 mod trace;
+mod usable;
 
 use key::{Key, Keys};
 pub use line::{
@@ -1174,6 +1175,9 @@ impl<'a> Search<'a> {
     /// cards merge them), without listing them: for a draw from a deck whose contents the
     /// player doesn't know, or the opening hand, at most that many.
     fn outcome_count(&self, s: &Session, chance: &Chance) -> f64 {
+        if self.opponents_unread(chance) {
+            return 1.0;
+        }
         let count = match chance.kind {
             ChanceKind::Cards { count, .. }
             | ChanceKind::Prizes { count, .. }
@@ -1301,7 +1305,35 @@ impl<'a> Search<'a> {
             && state.players[self.player as usize].active.is_none()
     }
 
+    /// Whether the chance is a draw of the opponent's cards, which the search searches in one
+    /// outcome (with alike cards on). **Why that's exact:** nothing in the search reads which
+    /// of their cards the opponent holds or has in their deck, only how many: the goal reads
+    /// only the player's cards and board; the effects that touch the opponent's hand or deck
+    /// move it as a whole (shuffled in, put on the bottom, drawn from: `Effect::OpponentDraws`,
+    /// `ShuffleHandIntoDeck`, `HandToDeckBottom`), and no engine effect looks at or picks a
+    /// card of their hand or deck; the passive opponent only draws and ends their turn, and
+    /// their choices (answered as chances, `their_answers`) are about their board. So every
+    /// outcome leads to positions worth the same, and the one searched carries the chance of
+    /// all. An effect that reads the opponent's hand or deck by card must end this.
+    fn opponents_unread(&self, chance: &Chance) -> bool {
+        self.speed_ups.alike_cards
+            && chance.unknown.is_none()
+            && matches!(chance.kind, ChanceKind::Cards { player, .. } if player != self.player)
+    }
+
     fn all_outcomes(&self, s: &Session, chance: &Chance) -> Vec<(Outcome, f64)> {
+        if self.opponents_unread(chance)
+            && let ChanceKind::Cards { count, .. } = chance.kind
+        {
+            // Any `count` cards of the pool: the first ones, in pool order.
+            let prints: Vec<Print> = chance
+                .pool
+                .iter()
+                .flat_map(|(print, n)| std::iter::repeat_n(print.clone(), *n as usize))
+                .take(count as usize)
+                .collect();
+            return vec![(Outcome::Cards(prints), 1.0)];
+        }
         let mine = match chance.kind {
             ChanceKind::Cards { player, .. } | ChanceKind::Prizes { player, .. } => player == self.player,
             ChanceKind::CoinFlip | ChanceKind::TakePrizes { .. } => false,
@@ -1487,7 +1519,7 @@ impl<'a> Search<'a> {
             if let Some(thin) = thin
                 && let Command::PlayCard { card } = command
                 && let Some(print) = state.print_of(card)
-                && ((thin_first && thin.shuffles_and_draws(self.cards, state, &command))
+                && ((thin_first && thin.shuffles_and_draws(self.cards, state, self.player, &command))
                     || thin.draws_fewer(
                         self.cards,
                         &self.needs,
@@ -1502,7 +1534,7 @@ impl<'a> Search<'a> {
             // With no card file in the deck, in every turn of a setup search (`reach.rs`):
             // nothing there damages your Pokémon, so a Benched one never keeps the game going.
             let dominance = last || (self.setup && self.reacher.blank_deck());
-            if self.speed_ups.dominance && dominance && self.reacher.dominated(self.goal, state, &command) {
+            if self.speed_ups.dominance && dominance && self.reacher.dominated(self.goal, s, &command) {
                 continue;
             }
             let mut next = s.clone();

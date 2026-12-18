@@ -7,7 +7,8 @@
 //! top and bottom, its pool's count and contents), the facts the rules read from the history
 //! (what each player did this turn, when each Pokémon in play came into play, last
 //! evolved and whether it devolved this turn, which used its Ability, the lockouts in force,
-//! who has looked at their deck), and, before the player's
+//! who has looked at their deck, whose Pokémon were Knocked Out in their opponent's last
+//! turn), and, before the player's
 //! first deck search, what they knew of their deck (draws and searches are chances from it).
 //! The history before the node the search starts from is the same for every position of the
 //! search, so its other facts are left out.
@@ -60,8 +61,8 @@ use crate::game::action::ConditionKind;
 use crate::game::knowledge::own_deck_with_weights;
 use crate::game::queries::{
     abilities_used_this_turn, ability_uses_this_turn, devolved_this_turn, energy_attached_this_turn,
-    has_seen_deck, paralysis_ends, play_turns, retreated_this_turn, stadium_played_this_turn,
-    stadium_used_this_turn, supporter_played_this_turn,
+    has_seen_deck, knocked_out_last_turn, paralysis_ends, play_turns, retreated_this_turn,
+    stadium_played_this_turn, stadium_used_this_turn, supporter_played_this_turn,
 };
 use crate::game::state::{Phase, Pokemon};
 use crate::game::{Id, Player, State};
@@ -100,6 +101,8 @@ pub(super) enum Mode {
         inert: bool,
         /// The signature bits that still split inert cards (`Inert::live`).
         live: u32,
+        /// The cards blocked for the turn (`Inert::blocked`).
+        blocked: u32,
     },
 }
 
@@ -233,6 +236,7 @@ impl<'a> Keys<'a> {
             supporters: self.supporters_dead(state, player),
             inert: settled.is_some(),
             live: settled.map_or(0, |inert| inert.live(s, self.cards, player)),
+            blocked: settled.map_or(0, |inert| inert.blocked(state, player)),
         }
     }
 
@@ -274,6 +278,7 @@ impl<'a> Keys<'a> {
             supporters: dead,
             inert,
             live,
+            blocked,
         } = mode
         else {
             return print;
@@ -321,6 +326,11 @@ impl<'a> Keys<'a> {
             match inert_as {
                 InertAs::Always(sig) => return INERT - (sig & live),
                 InertAs::OnceSupporterPlayed(sig) if dead => return INERT - (sig & live),
+                InertAs::Blocked {
+                    signature,
+                    bit,
+                    supporter,
+                } if blocked & (1 << bit) != 0 || (supporter && dead) => return INERT - (signature & live),
                 _ => {}
             }
         }
@@ -527,6 +537,7 @@ impl<'a> Keys<'a> {
                     .last()
                     .is_some_and(|&c| stadium_used_this_turn(state, p, c)) as u32,
                 retreated_this_turn(state, p) as u32,
+                knocked_out_last_turn(state, p) as u32,
                 table.items_locked[p as usize] as u32,
             ]);
             for (place, d) in &table.pokemon[p as usize] {

@@ -35,6 +35,7 @@ mod judged_thins;
 pub(crate) mod keys;
 mod line_rules;
 mod line_tree;
+mod live_shufflers;
 mod map_abilities;
 mod map_active;
 mod map_choices;

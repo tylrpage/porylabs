@@ -9,7 +9,7 @@
 use crate::card_data::Cards;
 use crate::cards::{self, CardEffect, Script};
 use crate::engine::{Effect, Filter};
-use crate::game::Print;
+use crate::game::{Player, Print, State};
 use crate::solver::facts::{ANY, Spot};
 
 use super::graph::{At, Group, Piece};
@@ -118,7 +118,8 @@ pub(crate) struct Catalogue {
 impl Catalogue {
     /// The catalogue of a decklist (its prints, once each): the actions of the game first,
     /// then each card's effects in the list's order.
-    pub(crate) fn of(cards: &Cards, prints: &[Print]) -> Catalogue {
+    /// `turn`: the state and player of the turn the map is for, when known.
+    pub(crate) fn of(cards: &Cards, prints: &[Print], turn: Option<(&State, Player)>) -> Catalogue {
         let mut entries = actions();
         let mut unread = Vec::new();
         for print in prints {
@@ -139,6 +140,14 @@ impl Catalogue {
             let Some(def) = cards::of(&card.id) else {
                 continue;
             };
+            // A card the player can use none of this turn (`usable.rs`, "Blocked for the
+            // turn": a condition fixed for the turn that doesn't hold, so the engine refuses it
+            // at every position of the turn) is as one with no card file: never a way, no hole.
+            if turn.is_some_and(|(state, player)| {
+                super::super::usable::card_blocked_for_the_turn(&def.effect, state, player)
+            }) {
+                continue;
+            }
             for what in super::holes::holes_of(def) {
                 not_read(what);
             }
@@ -399,7 +408,7 @@ mod tests {
 
     #[test]
     fn switch_kierans_switch_mode_and_the_retreat_are_entries_of_one_shape() {
-        let catalogue = Catalogue::of(cards(), &[SWITCH.into(), KIERAN.into()]);
+        let catalogue = Catalogue::of(cards(), &[SWITCH.into(), KIERAN.into()], None);
         let sources: Vec<(&Source, &[u32])> = catalogue
             .entries
             .iter()

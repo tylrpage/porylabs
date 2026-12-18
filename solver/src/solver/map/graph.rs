@@ -662,7 +662,7 @@ impl Map {
     /// As `build_by`, with no deadline.
     #[cfg(test)]
     pub(crate) fn build(cards: &Cards, prints: &[Print], goal: Piece) -> Map {
-        Map::build_by(cards, prints, goal, None).expect("no deadline")
+        Map::build_by(cards, prints, None, goal, None).expect("no deadline")
     }
 
     /// The map of `goal` over the catalogue of `prints`. A way is followed from a piece unless
@@ -674,11 +674,12 @@ impl Map {
     pub(crate) fn build_by(
         cards: &Cards,
         prints: &[Print],
+        turn: Option<(&crate::game::State, crate::game::Player)>,
         goal: Piece,
         deadline: Option<std::time::Instant>,
     ) -> Result<Map, (usize, usize)> {
         let mut map = Map {
-            catalogue: Catalogue::of(cards, prints),
+            catalogue: Catalogue::of(cards, prints, turn),
             pieces: Vec::new(),
             ways: Vec::new(),
             ways_to: Vec::new(),

@@ -166,7 +166,7 @@ impl Rules<'_, '_> {
         let player = self.search.player;
         let played = supporter_played_this_turn(state, self.search.cards, player);
         let takes_back = |card: &Card, back: &[(&str, &Card)]| -> Vec<usize> {
-            usable_script(card, played, &[]).map_or_else(Vec::new, |script| {
+            usable_script(card, played, &[], state, player).map_or_else(Vec::new, |script| {
                 (0..back.len())
                     .filter(|&i| {
                         script.steps.iter().any(|e| {
