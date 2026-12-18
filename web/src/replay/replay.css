@@ -2103,6 +2103,11 @@ input.study-title {
   letter-spacing: 0.02em;
 }
 
+/* Under the floated legend: a flex box beside a float shrinks into the space left of it. */
+.goal-note .note-text {
+  clear: both;
+}
+
 .goal-note textarea {
   resize: vertical;
 }
