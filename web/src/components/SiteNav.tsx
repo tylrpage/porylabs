@@ -5,11 +5,8 @@ export default function SiteNav() {
   return (
     <nav aria-label="Main" className="site-nav">
       <NavLink to="/" end>
-        Home
+        Studies
       </NavLink>
-      <NavLink to="/deck">Deck</NavLink>
-      <NavLink to="/odds">Odds</NavLink>
-      <NavLink to="/replay">Replay</NavLink>
       <NavLink to="/about">About</NavLink>
     </nav>
   )

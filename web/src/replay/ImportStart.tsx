@@ -1,7 +1,7 @@
 // The New options: a PTCG Live log (with your decklist) to import, a new game from a
 // decklist, or a sample to open, side by side
 // (docs/live-import.md, The flow; docs/replay-viewer.md, Getting in and out).
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import type { CardDb } from '../cards/db.ts'
 import Problems from '../components/Problems.tsx'
 import { parseDecklist, type Problem } from '../deck/parse.ts'
@@ -17,18 +17,15 @@ export default function ImportStart({
   db,
   solver,
   onOpen,
-  fromOdds = false,
 }: {
   db: CardDb
   solver: Solver
   onOpen(session: Session): void
-  /** Came from the odds page's Odds from here: New from a decklist is the one to use. */
-  fromOdds?: boolean
 }) {
   return (
     <div className="import-start">
       <LiveZone db={db} solver={solver} onOpen={onOpen} />
-      <DecklistZone db={db} solver={solver} onOpen={onOpen} focus={fromOdds} />
+      <DecklistZone db={db} solver={solver} onOpen={onOpen} />
       <SampleZone onOpen={onOpen} />
     </div>
   )
@@ -39,22 +36,15 @@ function DecklistZone({
   db,
   solver,
   onOpen,
-  focus,
 }: {
   db: CardDb
   solver: Solver
   onOpen(session: Session): void
-  focus: boolean
 }) {
   // The deck last typed on the deck or odds page.
   const [deck, setDeck] = useState(loadSaved)
   const [problems, setProblems] = useState<Problem[]>([])
   const id = useId()
-  const open = useRef<HTMLButtonElement>(null)
-  // From the odds page, Open is the next step: in view and ready to press.
-  useEffect(() => {
-    if (focus) open.current?.focus()
-  }, [focus])
 
   const start = () => {
     const parsed = parseDecklist(deck, db)
@@ -97,7 +87,7 @@ function DecklistZone({
       />
       <Problems problems={problems} />
       <div className="zone-actions">
-        <button type="button" className="primary" ref={open} onClick={start}>
+        <button type="button" className="primary" onClick={start}>
           Open
         </button>
       </div>

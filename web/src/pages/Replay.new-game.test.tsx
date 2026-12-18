@@ -1,21 +1,14 @@
-// New from a decklist on /replay (node 0 of a new game) and the odds page's Odds from here,
+// New from a decklist on /replay/new (node 0 of a new game),
 // with the real card data and a real tournament decklist (internal test set; nothing from
 // it is published). A file of its own, since the card data loads once per file.
-import { cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixtureFetch } from '../cards/fixture.ts'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
 import testDecklists from '../../../data/test-decklists.json?raw'
-import {
-  exportStudy,
-  forgetSaved,
-  goHome,
-  openFile,
-  openReplay,
-  savedStudy,
-} from './replayTestPage.tsx'
+import { exportStudy, forgetSaved, goHome, openFile, openReplay } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -52,14 +45,14 @@ async function openNewGame() {
 describe('New from a decklist', () => {
   it('fills the box with the deck last typed on the deck or odds page', async () => {
     localStorage.setItem('porytools.decklist', LIST)
-    renderAt('/replay')
+    renderAt('/replay/new')
     const zone = await screen.findByRole('region', { name: 'New game from a decklist' })
     expect(within(zone).getByLabelText('Decklist')).toHaveValue(LIST)
   })
 
   it('opens a real decklist at node 0: your deck, empty mats, the opponent only named', async () => {
     localStorage.setItem('porytools.decklist', LIST)
-    renderAt('/replay')
+    renderAt('/replay/new')
     const slider = await openNewGame()
 
     // The timeline is a single point, and the scrub buttons are disabled.
@@ -92,7 +85,7 @@ describe('New from a decklist', () => {
 
   it('takes a note at node 0, and Export then Open a file gives the node 0 Study back', async () => {
     localStorage.setItem('porytools.decklist', LIST)
-    renderAt('/replay')
+    renderAt('/replay/new')
     await openNewGame()
     let log = openLog()
     fireEvent.click(within(log).getByRole('button', { name: 'Add note' }))
@@ -117,7 +110,7 @@ describe('New from a decklist', () => {
   })
 
   it("says why when the parser can't read the list, and opens nothing", async () => {
-    renderAt('/replay')
+    renderAt('/replay/new')
     const zone = await screen.findByRole('region', { name: 'New game from a decklist' })
     fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
     expect(within(zone).getByText('Paste a decklist first.')).toBeInTheDocument()
@@ -128,34 +121,5 @@ describe('New from a decklist', () => {
     fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
     expect(within(zone).getByText(/Couldn't read "four Dreepy please"/)).toBeInTheDocument()
     expect(screen.queryByRole('slider', { name: 'Action' })).toBeNull()
-  })
-})
-
-describe('Odds from here', () => {
-  it('opens New from a decklist with the odds page deck filled in', async () => {
-    localStorage.setItem('porytools.decklist', LIST)
-    renderAt('/odds')
-    fireEvent.click(await screen.findByRole('link', { name: /Odds from here/ }))
-    const zone = await screen.findByRole('region', { name: 'New game from a decklist' })
-    expect(within(zone).getByLabelText('Decklist')).toHaveValue(LIST)
-  })
-
-  it('opens New from a decklist and leaves the open Study saved', async () => {
-    localStorage.setItem('porytools.decklist', LIST)
-    renderAt('/replay')
-    await openNewGame()
-    const log = openLog()
-    fireEvent.click(within(log).getByRole('button', { name: 'Add note' }))
-    fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Keep me' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save note' }))
-    cleanup()
-
-    renderAt('/odds')
-    fireEvent.click(await screen.findByRole('link', { name: /Odds from here/ }))
-    const zone = await screen.findByRole('region', { name: 'New game from a decklist' })
-    expect(within(zone).getByLabelText('Decklist')).toHaveValue(LIST)
-    expect(screen.queryByRole('dialog')).toBeNull()
-    const notes = (await savedStudy()).notes
-    expect(notes).toEqual([{ node: null, text: 'Keep me' }])
   })
 })

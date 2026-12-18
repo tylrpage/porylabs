@@ -81,7 +81,7 @@ export async function savedStudy(): Promise<Study> {
 
 /** Opens the app at this path, as a visit would: by default the Study seeded last, or the
  *  start options when none is. */
-export function openReplay(path = seeded ? `/replay/${seeded}` : '/replay') {
+export function openReplay(path = seeded ? `/replay/${seeded}` : '/replay/new') {
   router = createMemoryRouter([{ path: '*', element: <App /> }], { initialEntries: [path] })
   return render(<RouterProvider router={router} />)
 }

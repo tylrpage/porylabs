@@ -87,7 +87,7 @@ describe('The menu bar', () => {
     const nav = screen.getByRole('navigation', { name: 'Main' })
     expect(within(nav).getByRole('link', { name: 'About' })).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Theme' })).toBeInTheDocument()
-    expect(within(nav).getByRole('link', { name: 'Home' })).toHaveFocus()
+    expect(within(nav).getByRole('link', { name: 'Studies' })).toHaveFocus()
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull()
     expect(burger).toHaveFocus()

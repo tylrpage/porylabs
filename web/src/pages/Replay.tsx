@@ -11,7 +11,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { loadCardDbWithSupport, SUPPORT_DATA_VERSION, type CardDb } from '../cards/db.ts'
 import { useCardDb } from '../cards/useCardDb.ts'
 import { analysisCards, analysisRunner } from '../game/analysis.ts'
@@ -160,13 +160,11 @@ function Loader({ db, solver }: { db: CardDb; solver: Solver }) {
 /** The start options: anything made or opened becomes a new Saved Study, opened at its own
  *  address in this one's place, so Back returns to the list. */
 function NewStudy({ db, solver }: { db: CardDb; solver: Solver }) {
-  // The odds page's Odds from here (`?new`): New from a decklist is the one to use.
-  const [params] = useSearchParams()
   const { open, failed } = useOpenNew(db, solver, true)
   return (
     <>
       {failed && <SaveProblem result={failed} />}
-      <ImportStart db={db} solver={solver} onOpen={open} fromOdds={params.has('new')} />
+      <ImportStart db={db} solver={solver} onOpen={open} />
     </>
   )
 }

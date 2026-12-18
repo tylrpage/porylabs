@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Route, Routes } from 'react-router'
+import { Navigate, Route, Routes } from 'react-router'
 import Layout from './components/Layout.tsx'
 import About from './pages/About.tsx'
 import Deck from './pages/Deck.tsx'
@@ -22,8 +22,10 @@ export default function App() {
         <Route index element={<Home />} />
         <Route path="deck" element={<Deck />} />
         <Route path="odds" element={<Odds />} />
-        {/* The start options (`/replay/new`; `/replay` until it goes home), and a Saved Study. */}
-        {['replay', 'replay/new', 'replay/:id'].map((path) => (
+        {/* `/replay` alone goes home, to the list of Studies. */}
+        <Route path="replay" element={<Navigate to="/" replace />} />
+        {/* The start options (`/replay/new`), and a Saved Study. */}
+        {['replay/new', 'replay/:id'].map((path) => (
           <Route
             key={path}
             path={path}

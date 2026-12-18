@@ -45,11 +45,14 @@ describe('deck page', () => {
       target: { value: '4 Dreepy TWM 128' },
     })
     fireEvent.click(screen.getByRole('link', { name: 'About' }))
-    fireEvent.click(await screen.findByRole('link', { name: 'Odds' }))
+    await screen.findByRole('heading', { level: 1, name: 'About' })
+    view.unmount()
+    // The odds page isn't in the nav (M6.3): opened by address.
+    const odds = renderAt('/odds')
     expect((await screen.findByLabelText<HTMLTextAreaElement>('Decklist')).value).toBe(
       '4 Dreepy TWM 128',
     )
-    view.unmount()
+    odds.unmount()
 
     // A fresh visit (reload) restores it too.
     renderAt('/deck')

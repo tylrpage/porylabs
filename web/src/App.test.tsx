@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { fixtureFetch } from './cards/fixture.ts'
 import App from './App.tsx'
 
 function renderAt(path: string) {
@@ -23,6 +24,28 @@ describe('site shell', () => {
   it('renders the about page', () => {
     renderAt('/about')
     expect(screen.getByRole('heading', { level: 1, name: 'About' })).toBeInTheDocument()
+  })
+
+  it('has Studies and About in the nav, and nothing else', () => {
+    renderAt('/about')
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((a) => a.textContent),
+    ).toEqual(['Studies', 'About'])
+  })
+
+  it('sends /replay home, and still opens /deck and /odds by address', async () => {
+    vi.stubGlobal('fetch', vi.fn(fixtureFetch()))
+    const replay = renderAt('/replay')
+    expect(await screen.findByRole('heading', { name: 'Your Studies' })).toBeInTheDocument()
+    replay.unmount()
+    const deck = renderAt('/deck')
+    expect(await screen.findByLabelText('Decklist')).toBeInTheDocument()
+    deck.unmount()
+    renderAt('/odds')
+    expect(await screen.findByLabelText('Decklist')).toBeInTheDocument()
   })
 
   it('renders a 404 for unknown routes', () => {
