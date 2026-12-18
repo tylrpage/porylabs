@@ -329,11 +329,11 @@ describe('Live log import', () => {
     expect(runs()).toHaveLength(2)
     fireEvent.click(runs()[0])
     expect(
-      within(openLog()).getByText('Protected: Genesect, Dunsparce, Alakazam, Dudunsparce'),
+      within(openLog()).getByText('Affected: Genesect, Dunsparce, Alakazam, Dudunsparce'),
     ).toBeInTheDocument()
     fireEvent.click(runs()[1])
     expect(
-      within(openLog()).getByText('Protected: Genesect, Dudunsparce, Dudunsparce'),
+      within(openLog()).getByText('Affected: Genesect, Dudunsparce, Dudunsparce'),
     ).toBeInTheDocument()
   })
 

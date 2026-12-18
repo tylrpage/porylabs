@@ -85,7 +85,7 @@ mod tests {
                     == ActionKind::Trigger {
                         player: 0,
                         card,
-                        unaffected: vec![],
+                        affected: vec![],
                     }
             })
             .expect("the helmet's trigger");
@@ -107,7 +107,7 @@ mod tests {
                 *k == ActionKind::Trigger {
                     player: 0,
                     card,
-                    unaffected: vec![],
+                    affected: vec![],
                 }
             })
             .expect("the helmet's trigger");

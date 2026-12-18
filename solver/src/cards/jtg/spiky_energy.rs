@@ -111,7 +111,7 @@ mod tests {
         let trigger = ActionKind::Trigger {
             player: 0,
             card,
-            unaffected: vec![],
+            affected: vec![],
         };
         assert_eq!(actions[1], trigger);
         assert_eq!(
@@ -137,7 +137,7 @@ mod tests {
             ActionKind::Trigger {
                 player: 0,
                 card,
-                unaffected: vec![]
+                affected: vec![]
             }
         );
         assert!(matches!(actions[2], ActionKind::KnockOut { .. }), "{actions:?}");

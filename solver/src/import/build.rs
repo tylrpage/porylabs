@@ -1884,7 +1884,7 @@ impl<'a> Builder<'a> {
     /// Repeated triggers (`docs/live-import.md`): an activation that changes nothing (its
     /// lines write no change and the table after them is the table before) right after
     /// another of the same card that changed nothing, with no question between, joins that
-    /// one's Trigger action. The Pokémon its lines name go in the action's `unaffected`.
+    /// one's Trigger action. The Pokémon its lines name go in the action's `affected`.
     fn activated(&mut self, i: usize, e: &Entry, card: &str) -> R<()> {
         let mut ids: Vec<Id> = self
             .state
@@ -1945,7 +1945,7 @@ impl<'a> Builder<'a> {
             .find(|(_, pk)| pk.attached.contains(&id))
             .map(|(_, pk)| pk.stack[0]);
         self.used.insert(card.to_string());
-        let unaffected: Vec<String> = e
+        let affected: Vec<String> = e
             .subs
             .iter()
             .filter_map(|s| match &s.event {
@@ -1959,7 +1959,7 @@ impl<'a> Builder<'a> {
             ActionKind::Trigger {
                 player: owner,
                 card: id,
-                unaffected: unaffected.clone(),
+                affected: affected.clone(),
             },
             false,
         )?;
@@ -1988,8 +1988,8 @@ impl<'a> Builder<'a> {
         self.user = None;
         self.fixed = Fixed::default();
         let at = self.actions.len() - 1;
-        if let ActionKind::Trigger { unaffected: list, .. } = &mut self.actions[at].kind {
-            list.extend(unaffected);
+        if let ActionKind::Trigger { affected: list, .. } = &mut self.actions[at].kind {
+            list.extend(affected);
         }
         let step = self
             .state

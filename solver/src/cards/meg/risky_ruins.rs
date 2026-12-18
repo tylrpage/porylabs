@@ -64,7 +64,7 @@ mod tests {
         ActionKind::Trigger {
             player,
             card,
-            unaffected: vec![],
+            affected: vec![],
         }
     }
 

@@ -115,10 +115,10 @@ fn battle_cage_triggers(r: &ImportResult) -> Vec<Vec<String>> {
         .iter()
         .enumerate()
         .filter_map(|(at, n)| match &n.action.kind {
-            ActionKind::Trigger { card, unaffected, .. } => {
+            ActionKind::Trigger { card, affected, .. } => {
                 let table = game::fold(&r.record, Some(at)).unwrap();
                 let print = table.cards[card].card.as_deref()?;
-                (cards.of_print(print)?.name == "Battle Cage").then(|| unaffected.clone())
+                (cards.of_print(print)?.name == "Battle Cage").then(|| affected.clone())
             }
             _ => None,
         })
@@ -151,9 +151,7 @@ fn the_run_lists_the_pokemon_it_protected() {
         .record
         .nodes
         .iter()
-        .position(
-            |n| matches!(&n.action.kind, ActionKind::Trigger { unaffected, .. } if !unaffected.is_empty()),
-        )
+        .position(|n| matches!(&n.action.kind, ActionKind::Trigger { affected, .. } if !affected.is_empty()))
         .unwrap();
     assert!(
         matches!(r.record.nodes[at + 1].action.kind, ActionKind::KnockOut { .. }),

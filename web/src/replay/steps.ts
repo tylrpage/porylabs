@@ -92,8 +92,8 @@ export function buildSteps(
           text: d.change(c),
         })),
         // A run of one card's triggers that changed nothing, as one entry (a Live import).
-        ...(action.type === 'trigger' && action.unaffected?.length
-          ? [{ text: [`Protected: ${action.unaffected.join(', ')}`] }]
+        ...(action.type === 'trigger' && action.affected?.length
+          ? [{ text: [`Affected: ${action.affected.join(', ')}`] }]
           : []),
       ],
       main: d.mainCard(action),

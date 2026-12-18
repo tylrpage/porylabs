@@ -465,7 +465,7 @@ real logs happen to hit them:
   no change and leaves the table as it was; it joins the Trigger action of the activation of
   the same card on the line just before, if that one changed nothing too and no question
   came between. The names its lines give ("Damage to X was prevented.", "Effects of … did
-  not affect X.") go in the action's `unaffected`, and the Log lists them as "Protected:".
+  not affect X.") go in the action's `affected`, and the Log lists them as "Affected:".
   Quiet triggers between a Knock Out and its prize card are still dropped by the prize rule
   (`take_prizes`), which finds them by their lines' wording.
 - Copies of one name that arrive together (an opening hand, a draw of 8, a mulligan

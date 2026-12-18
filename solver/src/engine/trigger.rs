@@ -482,7 +482,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             s.begin(ActionKind::Trigger {
                 player,
                 card,
-                unaffected: Vec::new(),
+                affected: Vec::new(),
             })?;
             Ok(None)
         }
