@@ -9,11 +9,11 @@
 
 use std::time::Instant;
 
-use porytools_solver::card_data::Cards;
-use porytools_solver::engine::{Pause, Session};
-use porytools_solver::game::state::Phase;
-use porytools_solver::game::{self, Record};
-use porytools_solver::solver::{
+use porylabs_solver::card_data::Cards;
+use porylabs_solver::engine::{Pause, Session};
+use porylabs_solver::game::state::Phase;
+use porylabs_solver::game::{self, Record};
+use porylabs_solver::solver::{
     Attempt, CardGroup, Expand, Goal, GoalAnswer, Horizon, Question, SolveError, SpeedUps, Thinning,
     rules_attempt,
 };

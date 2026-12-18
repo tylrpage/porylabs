@@ -2,8 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use porytools_solver::game::{self, ActionKind, ChangeKind, action::EndReason};
-use porytools_solver::import::{self, Answer, ImportInput, Pick, PlayedPrints};
+use porylabs_solver::game::{self, ActionKind, ChangeKind, action::EndReason};
+use porylabs_solver::import::{self, Answer, ImportInput, Pick, PlayedPrints};
 
 mod common;
 use common::{answer_all, cards, decklist, line_of, read};
@@ -199,7 +199,7 @@ fn the_log_must_fit_your_decklist() {
 fn recognizes_live_logs() {
     assert!(import::log::looks_like_live_log(&read(LOG)));
     assert!(!import::log::looks_like_live_log(
-        "{\"format\": \"porytools-game\"}"
+        "{\"format\": \"porylabs-game\"}"
     ));
 }
 

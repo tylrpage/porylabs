@@ -1,8 +1,8 @@
 //! Setup goals on an import (ticket M6 15): an import's setup nodes take the same setup
 //! horizons, with who goes first fixed by the record, even at nodes before the choice.
 
-use porytools_solver::game::{self, ActionKind};
-use porytools_solver::solver::{
+use porylabs_solver::game::{self, ActionKind};
+use porylabs_solver::solver::{
     CardGroup, Goal, GoalOdds, Going, Horizon, SolveError, SpeedUps, odds_going_with,
 };
 

@@ -9,7 +9,11 @@ import type { Anchor } from './reanchor.ts'
 import { anonymizeLog, type ImportStage, type Session } from './session.ts'
 import { readGoals, readNotes, type StudyGoal } from './study.ts'
 
-const FORMAT = 'porytools-study'
+const FORMAT = 'porylabs-study'
+/** Files from before the rename to porylabs. */
+const LEGACY_FORMAT = 'porytools-study'
+const isRecordFormat = (format: unknown) =>
+  format === 'porylabs-game' || format === 'porytools-game'
 /** Version 1 was the Study code's JSON; files start at 2. */
 const VERSION = 2
 
@@ -58,15 +62,15 @@ export function studyFileValue(name: string, session: Session, made?: GameRecord
   }
 }
 
-/** `<Study name>.porytools.json`, without the characters a file name can't hold. */
+/** `<Study name>.porylabs.json`, without the characters a file name can't hold. */
 export function exportFileName(name: string): string {
-  return `${name.replace(/[\\/:*?"<>|]/g, '-')}.porytools.json`
+  return `${name.replace(/[\\/:*?"<>|]/g, '-')}.porylabs.json`
 }
 
-const NOT_FILE: ReadFile = { error: 'This isn’t a porytools Study file.' }
+const NOT_FILE: ReadFile = { error: 'This isn’t a porylabs Study file.' }
 const damaged = (why: string) => `This Study file is damaged: ${why}`
 const UNREADABLE_GOALS = {
-  error: 'This Study has goals this version of porytools can’t read, so it can’t be opened here.',
+  error: 'This Study has goals this version of porylabs can’t read, so it can’t be opened here.',
 }
 
 /** A Study file's text read back, or why it can't be opened. */
@@ -78,20 +82,24 @@ export function readStudyFile(text: string): ReadFile {
     return NOT_FILE
   }
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return NOT_FILE
-  if (value.format === 'porytools-game')
+  if (isRecordFormat(value.format))
     return {
       name: null,
       session: { kind: 'study', study: { record: value as GameRecord, notes: [], goals: [] } },
     }
-  if (value.format !== FORMAT || typeof value.version !== 'number') return NOT_FILE
+  if (
+    (value.format !== FORMAT && value.format !== LEGACY_FORMAT) ||
+    typeof value.version !== 'number'
+  )
+    return NOT_FILE
   if (value.version > VERSION)
     return {
-      error: 'This Study file is from a newer version of porytools and can’t be opened here.',
+      error: 'This Study file is from a newer version of porylabs and can’t be opened here.',
     }
   if (value.version !== VERSION) return NOT_FILE
   const name = typeof value.name === 'string' && value.name.trim() ? value.name.trim() : null
   const record = value.record as GameRecord | undefined
-  const hasRecord = record?.format === 'porytools-game'
+  const hasRecord = isRecordFormat(record?.format)
   if (value.import !== undefined) {
     const session = readImport(value.import)
     if (typeof session === 'string') return { error: session }

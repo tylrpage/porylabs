@@ -4,10 +4,10 @@
 
 use std::time::Instant;
 
-use porytools_solver::card_data::Cards;
-use porytools_solver::engine::{Pause, Session};
-use porytools_solver::game::{self, Record};
-use porytools_solver::solver::{GoalOdds, Horizon, SolveError, SpeedUps, odds_within};
+use porylabs_solver::card_data::Cards;
+use porylabs_solver::engine::{Pause, Session};
+use porylabs_solver::game::{self, Record};
+use porylabs_solver::solver::{GoalOdds, Horizon, SolveError, SpeedUps, odds_within};
 
 mod common;
 use common::cards;

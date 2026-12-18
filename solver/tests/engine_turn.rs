@@ -5,12 +5,12 @@
 
 mod common;
 
-use porytools_solver::card_data::Cards;
-use porytools_solver::engine::{ChanceKind, Command, Opponent, Outcome, Pause, Pick, Reason, Session};
-use porytools_solver::game::action::{ActionKind, ChangeKind, Coin, EndReason};
-use porytools_solver::game::queries::energy_attached_this_turn;
-use porytools_solver::game::record::Contents;
-use porytools_solver::game::{self, Id, Player, Record};
+use porylabs_solver::card_data::Cards;
+use porylabs_solver::engine::{ChanceKind, Command, Opponent, Outcome, Pause, Pick, Reason, Session};
+use porylabs_solver::game::action::{ActionKind, ChangeKind, Coin, EndReason};
+use porylabs_solver::game::queries::energy_attached_this_turn;
+use porylabs_solver::game::record::Contents;
+use porylabs_solver::game::{self, Id, Player, Record};
 
 const SPRIGATITO_EX: &str = "PR-SV-87";
 const MAKUHITA: &str = "MEG-72";
@@ -95,7 +95,7 @@ fn going_first_you_draw_for_your_first_turn() {
     let mut s = first_draw(&cards, &HAND, 0);
     assert_eq!(
         s.pause(),
-        &Pause::Chance(porytools_solver::engine::Chance {
+        &Pause::Chance(porylabs_solver::engine::Chance {
             kind: ChanceKind::Cards { player: 0, count: 1 },
             pool: s.state().players[0].deck.contents.clone().unwrap(),
             unknown: None,

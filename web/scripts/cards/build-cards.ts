@@ -32,7 +32,7 @@ const OUT_FILE = join(WEB_DIR, 'public', 'data', 'cards.json')
 
 async function latestCommit(): Promise<string> {
   const res = await fetch(`https://api.github.com/repos/${REPO}/commits/master`, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'porytools-card-build' },
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'porylabs-card-build' },
   })
   if (!res.ok) throw new Error(`GitHub API: ${res.status} ${res.statusText}`)
   return ((await res.json()) as { sha: string }).sha

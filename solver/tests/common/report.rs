@@ -5,10 +5,10 @@
 
 use std::fmt::Write;
 
-use porytools_solver::card_data::Cards;
-use porytools_solver::engine::{Command, Outcome, Pick, Session};
-use porytools_solver::game::Record;
-use porytools_solver::solver::{
+use porylabs_solver::card_data::Cards;
+use porylabs_solver::engine::{Command, Outcome, Pick, Session};
+use porylabs_solver::game::Record;
+use porylabs_solver::solver::{
     Attempt, Expand, Goal, Going, GroupCards, GroupSource, Horizon, LineStep, LineTree, Question, SolveError,
     SolverReport, SpeedUps, Thinning, reported_attempt, rules_attempt,
 };
@@ -80,7 +80,7 @@ impl Report {
         let file: JobFile = serde_json::from_str(&text).unwrap();
         assert_eq!(
             (file.format.as_str(), file.version),
-            ("porytools-report-job", 1),
+            ("porylabs-report-job", 1),
             "not a report job file"
         );
         Report {
@@ -260,7 +260,7 @@ fn group_words(cards: &Cards, name: &[GroupCards]) -> String {
         .join(", ")
 }
 
-fn name(s: &Session, id: porytools_solver::game::Id) -> String {
+fn name(s: &Session, id: porylabs_solver::game::Id) -> String {
     s.card(id).map_or_else(|| format!("#{id}"), |c| c.name.clone())
 }
 

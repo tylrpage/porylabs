@@ -1,7 +1,7 @@
-# porytools
+# porylabs
 
-A free, non-commercial suite of Pokémon TCG deck-analysis tools at **porytools.com**
-(GitHub: `tylrpage/porytools`, public). Scope is tools that need **no strong TCG-playing
+A free, non-commercial suite of Pokémon TCG deck-analysis tools at **porylabs.com**
+(GitHub: `tylrpage/porylabs`, public). Scope is tools that need **no strong TCG-playing
 bot**.
 
 **Mission:** help players review their own games. At any node of a replay (imported from
@@ -51,7 +51,7 @@ The main session can't change its own model; the owner switches it with `/model`
 - Commit to `main` at coherent checkpoints (checks passing); the owner decides when to
   push, since pushing deploys.
 - `/code-review` only after the owner accepts a milestone, not per change.
-- **Shared language:** `GLOSSARY.md` defines porytools' terms. Use them in code, docs and
+- **Shared language:** `GLOSSARY.md` defines porylabs' terms. Use them in code, docs and
   UI text; avoid the words under _Avoid_. Design is settled with `/grill-me` or
   `/grill-with-docs` (which also updates the glossary and `docs/adr/`).
 - **Tickets and TDD:** tickets are GitHub issues; the owner runs `/to-tickets` to write them
@@ -66,14 +66,14 @@ The main session can't change its own model; the owner switches it with `/model`
   commits `Fixes #N` in the queue worktree, and parks owner calls as `needs-owner`; the runner
   rebases the branch onto `main` and lands each built ticket (`queue.mjs land` retries).
   `/queue unblock` walks the owner through what's waiting. Unattended sessions follow `docs/queue-instructions.md`.
-- **Reports** (the `porytools-report` JSON the Report dialog downloads): the
+- **Reports** (the `porylabs-report` JSON the Report dialog downloads): the
   `analysis-report` skill. `web/scripts/repro/repro.ts` turns one into a job file and
   `solver/tests/report.rs` runs it and prints the line tree.
 - Before UI work, read `docs/ux-guidelines.md`. UX feedback that points at a pattern: fix
   it everywhere and add a rule there.
 
 ## Parallel sessions
-Before the first file edit of a task, run `git status` and ListAgents. If another porytools
+Before the first file edit of a task, run `git status` and ListAgents. If another porylabs
 session is busy, or the tree has changes this session didn't make, work in a git worktree;
 otherwise on `main` in the main folder. The work queue doesn't count: it builds in its own
 worktree (`../porytools-queue`, branch `queue`) and lands on `main` between tickets, so owner

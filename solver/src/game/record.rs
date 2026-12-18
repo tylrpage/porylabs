@@ -29,7 +29,9 @@ pub type Print = String;
 /// `[print, count]` pairs, as in a decklist.
 pub type Contents = Vec<(Print, u32)>;
 
-pub const FORMAT: &str = "porytools-game";
+pub const FORMAT: &str = "porylabs-game";
+/// The format's name before the project was renamed porylabs: still read.
+pub const LEGACY_FORMAT: &str = "porytools-game";
 /// The placeholder Pokémon's print: the passive opponent's Active, a made-up Basic shown as
 /// "Opponent's Pokémon". The one card not from the card data.
 pub const PLACEHOLDER: &str = "placeholder";
@@ -218,7 +220,7 @@ impl Record {
     }
 
     pub fn validate(&self) -> Result<(), RecordError> {
-        if self.format != FORMAT {
+        if self.format != FORMAT && self.format != LEGACY_FORMAT {
             return Err(RecordError::record(format!("not a {FORMAT} record")));
         }
         if self.version > VERSION {

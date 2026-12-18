@@ -27,7 +27,7 @@ const goal: StudyGoal = {
   note: 'my note',
 }
 
-const record = { format: 'porytools-game', nodes: [] } as unknown as GameRecord
+const record = { format: 'porylabs-game', nodes: [] } as unknown as GameRecord
 
 const answered: ReportGoal = {
   goal,
@@ -102,7 +102,7 @@ const parse = (input: ReportInput) => JSON.parse(reportJson(input))
 describe('the report JSON', () => {
   it('from a Study with goals at several nodes: the kind, the text, the node, every goal, the open one and the game', () => {
     expect(parse(study)).toEqual({
-      format: 'porytools-report',
+      format: 'porylabs-report',
       version: 2,
       kind: 'bug',
       text: 'I would play Poké Pad first',
@@ -214,8 +214,8 @@ describe('the report JSON', () => {
     )
   })
 
-  it('is downloaded as porytools-report-<date>.json', () => {
-    expect(reportFileName(new Date(2026, 11, 7))).toBe('porytools-report-2026-12-07.json')
+  it('is downloaded as porylabs-report-<date>.json', () => {
+    expect(reportFileName(new Date(2026, 11, 7))).toBe('porylabs-report-2026-12-07.json')
   })
 
   it('carries the skipped lines: card, step and reason', () => {

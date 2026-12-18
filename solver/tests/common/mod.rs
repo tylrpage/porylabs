@@ -5,8 +5,8 @@ pub mod engine;
 pub mod solver;
 pub mod wide_run;
 
-use porytools_solver::card_data::Cards;
-use porytools_solver::import::{Answer, ImportResult, Question};
+use porylabs_solver::card_data::Cards;
+use porylabs_solver::import::{Answer, ImportResult, Question};
 
 pub fn read(path: &str) -> String {
     let path = format!("{}/{path}", env!("CARGO_MANIFEST_DIR"));

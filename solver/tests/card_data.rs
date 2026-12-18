@@ -1,6 +1,6 @@
 //! Card data over the real `cards.json`: a print → the card's fields.
 
-use porytools_solver::card_data::{Cards, Damage, Kind, RuleBox};
+use porylabs_solver::card_data::{Cards, Damage, Kind, RuleBox};
 
 fn cards() -> Cards {
     let path = format!("{}/../web/public/data/cards.json", env!("CARGO_MANIFEST_DIR"));

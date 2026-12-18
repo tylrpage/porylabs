@@ -7,7 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { answer, FakeWorker, running, share } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
 import type { CardSupportData } from '../game/types/CardSupportData.ts'
-import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
+import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
 import { forgetSaved, openReplay, seedStudy } from './replayTestPage.tsx'
@@ -277,6 +277,6 @@ describe('the wide view', () => {
     expect(panel).toHaveTextContent('Ask how likely you were to reach a goal from here, and how.')
     expect(panel).toHaveTextContent("doesn't find every line, and many cards aren't supported yet")
     // The pick is remembered.
-    expect(localStorage.getItem('porytools.replay.tab')).toBe('analysis')
+    expect(localStorage.getItem('porylabs.replay.tab')).toBe('analysis')
   })
 })

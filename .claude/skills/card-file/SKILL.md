@@ -1,6 +1,6 @@
 ---
 name: card-file
-description: Write a porytools card file (a card's effect in the `card!` DSL plus its tests, under solver/src/cards/<set>/), and add a DSL word or engine Effect when a card needs one. Use when supporting a card, picking the next card to support, or fixing a card's effect.
+description: Write a porylabs card file (a card's effect in the `card!` DSL plus its tests, under solver/src/cards/<set>/), and add a DSL word or engine Effect when a card needs one. Use when supporting a card, picking the next card to support, or fixing a card's effect.
 ---
 
 # Writing a card file

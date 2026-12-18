@@ -230,7 +230,7 @@ Studies and notes".
 - **The answer is the best line found, said once** (owner, 2026-12-03, M6a; 2026-12-04: the
   label above the number, and "With your choices: n%" under it, the odds of playing the
   options picked in the line tree, every draw weighted by its chance; looking at another draw
-  group never changes it). A plain percentage labelled "Best line porytools found", never "At least" or "About"; then
+  group never changes it). A plain percentage labelled "Best line porylabs found", never "At least" or "About"; then
   a muted "1 line couldn't be checked: the odds may be low" when lines were skipped (M6a 18:
   no details on the page, they go in the report), the outs and "Not considered" (cards no
   rule plays). "Too big for now" is that
@@ -340,7 +340,7 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   the colour of whoever's turn it is. The glow is never cut off: a row that clips or
   scrolls pads `--glow-room` and takes it back with a negative margin, so the glow spills
   over its neighbours rather than stopping at a box edge.
-- **Our own card back: the porytools p on a dark field, coloured by seat** (owner,
+- **Our own card back: the porylabs p on a dark field, coloured by seat** (owner,
   2026-12-16). Your backs are slate blue, the opponent's rose slate (the same darkness and
   strength on the pink hue). The p is `web/src/assets/monogram.svg`, the owner's design:
   pink stem and top, cyan bowl, a white counter, recoloured by the site through its classes

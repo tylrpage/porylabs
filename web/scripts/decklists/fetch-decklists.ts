@@ -43,7 +43,7 @@ async function page(path: string): Promise<string> {
   const wait = lastRequest + DELAY_MS - Date.now()
   if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
   lastRequest = Date.now()
-  const res = await fetch(`${SITE}${path}`, { headers: { 'User-Agent': 'porytools-tests' } })
+  const res = await fetch(`${SITE}${path}`, { headers: { 'User-Agent': 'porylabs-tests' } })
   if (!res.ok) throw new Error(`${path}: ${res.status} ${res.statusText}`)
   const html = await res.text()
   await mkdir(dirname(cached), { recursive: true })

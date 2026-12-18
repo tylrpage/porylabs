@@ -2,8 +2,8 @@
 //! (`docs/live-import.md`, Implementation, "No question whose answer changes nothing", third
 //! rule; #225, #219).
 
-use porytools_solver::card_data::Cards;
-use porytools_solver::import::{self, ImportInput, ImportResult};
+use porylabs_solver::card_data::Cards;
+use porylabs_solver::import::{self, ImportInput, ImportResult};
 
 mod common;
 use common::{cards, decklist, line_of, read};

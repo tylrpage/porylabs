@@ -15,7 +15,7 @@ import { anonymizer, type Session } from './session.ts'
 import { thinningOf, type StudyGoal } from './study.ts'
 import type { GoalRun, RunStatus } from './useGoalRuns.ts'
 
-export const REPORT_FORMAT = 'porytools-report'
+export const REPORT_FORMAT = 'porylabs-report'
 export const REPORT_VERSION = 2
 
 /** What a report is about, picked in the dialog ("What kind?"). */
@@ -139,7 +139,7 @@ function goalJson(part: ReportGoal) {
   }
 }
 
-/** `porytools-report-<date>.json`, the date local (2026-12-17). */
+/** `porylabs-report-<date>.json`, the date local (2026-12-17). */
 /** How a send went: stored, refused (too big, too many a minute, other), or never reached. */
 export type SendResult = 'sent' | 'tooBig' | 'tooMany' | 'failed' | 'offline'
 
@@ -163,7 +163,7 @@ export async function sendReport(json: string): Promise<SendResult> {
 
 export function reportFileName(now: Date): string {
   const two = (n: number) => String(n).padStart(2, '0')
-  return `porytools-report-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}.json`
+  return `porylabs-report-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}.json`
 }
 
 /** A goal card's part of a report, from its run as the card shows it. `db` (with support)

@@ -1,5 +1,5 @@
 // Reproduces a goal of a report: the file a player downloads from the Report dialog (format
-// `porytools-report`, web/src/replay/report.ts). It reads the report's game, builds the job the
+// `porylabs-report`, web/src/replay/report.ts). It reads the report's game, builds the job the
 // Replay page sends the solver for one of its goals (with the page's own code,
 // `src/replay/goalJob.ts`; `reportJob.ts`), writes it as a job file, and reruns it in WASM to
 // compare with what the report says. The Rust side reads the job file (`solver/tests/report.rs`).
@@ -19,13 +19,13 @@ import { loadSolver } from '../../src/game/solver.ts'
 import type { Attempt } from '../../src/game/types/Attempt'
 import type { GroupCards } from '../../src/game/types/GroupCards'
 import type { SolverReport } from '../../src/game/types/SolverReport'
-import * as wasm from '../../src/game/wasm/porytools_solver.js'
+import * as wasm from '../../src/game/wasm/porylabs_solver.js'
 import type { ReportedSolver } from '../../src/replay/report.ts'
 import { pickGoal, reportJob, type Report } from './reportJob.ts'
 
 /** What `solver/tests/report.rs` reads: the page's job, and what the report says. */
 interface JobFile {
-  format: 'porytools-report-job'
+  format: 'porylabs-report-job'
   version: 1
   job: OddsJob
   /** The report's own fields, for the test's expected values and the reader. */
@@ -110,7 +110,7 @@ if (report.goals.length > 1)
   )
 if (report.kind) console.log(`Kind:   ${report.kind}`)
 
-const wasmBytes = readFileSync(join(web, 'src/game/wasm/porytools_solver_bg.wasm'))
+const wasmBytes = readFileSync(join(web, 'src/game/wasm/porylabs_solver_bg.wasm'))
 const solver = await loadSolver(wasmBytes)
 const db = new CardDb(
   JSON.parse(readFileSync(join(web, 'public/data/cards.json'), 'utf8')) as CardData,
@@ -120,7 +120,7 @@ if (typeof job === 'string') fail(job)
 const goal = reported.goal
 
 const file: JobFile = {
-  format: 'porytools-report-job',
+  format: 'porylabs-report-job',
   version: 1,
   job,
   report: {

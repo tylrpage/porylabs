@@ -22,7 +22,7 @@ use std::cell::Cell;
 use std::sync::Mutex;
 use std::time::Instant;
 
-use porytools_solver::solver::{
+use porylabs_solver::solver::{
     Attempt, Expand, GoalAnswer, Horizon, Question, SpeedUps, Thinning, reported_attempt_sharing,
 };
 
@@ -151,7 +151,7 @@ fn estimate(shares: &[(f64, f64)], took: f64) -> String {
 fn profile(took: f64) -> String {
     #[cfg(feature = "profile")]
     {
-        let (parts, wholes) = porytools_solver::profile::take();
+        let (parts, wholes) = porylabs_solver::profile::take();
         let timed: f64 = parts.iter().map(|p| p.1).sum();
         let mut out = String::new();
         let mut row = |part: &str, time: f64, n: Option<u64>| {

@@ -1,18 +1,18 @@
 ---
 name: analysis-report
-description: Reproduce and fix a porytools report, the JSON file a player downloads from the Report dialog (format porytools-report), for a goal it carries. Use when the owner gives one (a file, or pasted) to find what the solver did and fix it.
+description: Reproduce and fix a porylabs report, the JSON file a player downloads from the Report dialog (format porylabs-report), for a goal it carries. Use when the owner gives one (a file, or pasted) to find what the solver did and fix it.
 ---
 
 # Fixing a report
 
-A report is the JSON file the Report dialog downloads (`porytools-report-<date>.json`,
+A report is the JSON file the Report dialog downloads (`porylabs-report-<date>.json`,
 `web/src/replay/report.ts`; format in `docs/solver.md`, "Missed lines"): the player's `text`,
 its `kind` (`bug`, `suggestion` or `other`), the `node` and `turn` they were on, the game
 (`record`), `goals`, every goal in the Study (at any node) with its `run` (`notRun`: not
 reached on that visit) and result, and `open`, the index of the goal they had open (or null): `answer` (odds and line), or `error` and no answer for a failed run ("Report
 error"). An import's report also has `import` (where it was, where it stopped, the
 anonymized log, deck and answers): read that part by hand, as an import bug. Older reports
-(`porytools-feedback`, copied to the clipboard) aren't read any more.
+(`porylabs-feedback`, copied to the clipboard) aren't read any more.
 
 **Read a goal's `"solver"` section first** (`docs/solver.md`, "The report's solver section"; older
 reports lack it). An answer's has each draw on the tree: the line to it, its harmless cards

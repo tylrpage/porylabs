@@ -1,11 +1,11 @@
-# Contributing to porytools
+# Contributing to porylabs
 
 Ideas, bug reports and pull requests are welcome. Open an issue first for anything bigger
 than a small fix, so we can agree on the approach before you build it.
 
 ## Licensing of contributions
 
-porytools is licensed under the [GNU AGPL v3.0 or later](LICENSE). By submitting a
+porylabs is licensed under the [GNU AGPL v3.0 or later](LICENSE). By submitting a
 contribution (code, card files, docs or data) you agree that:
 
 1. It is your own work, or you have the right to submit it.

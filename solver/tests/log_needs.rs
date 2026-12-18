@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use porytools_solver::import;
+use porylabs_solver::import;
 
 mod common;
 use common::{cards, decklist, read};

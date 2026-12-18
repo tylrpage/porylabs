@@ -28,7 +28,7 @@ tickets.
 
 Each ticket is a **tracer bullet**:
 
-- It cuts a narrow but complete path through every layer it needs. In porytools the layers
+- It cuts a narrow but complete path through every layer it needs. In porylabs the layers
   are typically: card data (`cards.json`) → Rust (engine, rules, card files, solver) → the
   record and fold → WASM → the page that shows it (replay viewer, odds, deck). Vertical, not
   one layer at a time: "setup through a first attack with a vanilla Pokémon, shown in the

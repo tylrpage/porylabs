@@ -4,8 +4,8 @@
 //! (issue #45), until the next shuffle.
 //! Each log is cut just after the card's entry and the deck read at the end of what's left.
 
-use porytools_solver::game::{self, Record, State};
-use porytools_solver::import::{self, ImportInput};
+use porylabs_solver::game::{self, Record, State};
+use porylabs_solver::import::{self, ImportInput};
 
 mod common;
 use common::{cards, decklist, line_of, read};

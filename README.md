@@ -1,6 +1,6 @@
-# porytools
+# porylabs
 
-Free, non-commercial Pokémon TCG deck-analysis tools at **[porytools.com](https://porytools.com)**:
+Free, non-commercial Pokémon TCG deck-analysis tools at **[porylabs.com](https://porylabs.com)**:
 probability calculators, solo setup simulation, and a solver that finds the lines that reach a
 chosen goal by turn 1–2. Everything runs in the browser.
 
@@ -37,7 +37,7 @@ cargo clippy --all-targets
 
 ## Disclaimer
 
-porytools is a free, non-commercial fan project. It is not affiliated with, endorsed,
+porylabs is a free, non-commercial fan project. It is not affiliated with, endorsed,
 sponsored, or approved by Nintendo, The Pokémon Company, Creatures Inc., or GAME FREAK inc.
 Pokémon and Pokémon character names are trademarks of Nintendo. This site hosts no card
 images.

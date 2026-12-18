@@ -3,7 +3,7 @@ export default function About() {
     <>
       <h1>About</h1>
       <p>
-        porytools is a free suite of Pokémon TCG deck-analysis tools. Everything runs in your
+        porylabs is a free suite of Pokémon TCG deck-analysis tools. Everything runs in your
         browser: there are no accounts, and your Studies stay in your browser until you save them as
         a file.
       </p>
@@ -12,7 +12,7 @@ export default function About() {
         Nothing you do here leaves your browser unless you press Send report in the Report dialog. A
         report holds what you write and what the dialog lists (the game, its goals and the
         site&apos;s version; for an import, its log with both usernames replaced, your decklist and
-        your answers), and it is kept in porytools&apos; reports database so the site&apos;s owner
+        your answers), and it is kept in porylabs&apos; reports database so the site&apos;s owner
         can fix the problem. No account, name or IP address is kept with a report: your IP address
         is used, scrambled, only to limit reports to a few a minute, and forgotten after that
         minute. The site counts visits with Cloudflare Web Analytics, which uses no cookies.
@@ -31,7 +31,7 @@ export default function About() {
       </ul>
       <h2>Source</h2>
       <p>
-        The project is open source on <a href="https://github.com/tylrpage/porytools">GitHub</a>,
+        The project is open source on <a href="https://github.com/tylrpage/porylabs">GitHub</a>,
         under the GNU AGPL v3.0. Ideas and contributions are welcome. This site hosts card text
         only, never card images.
       </p>

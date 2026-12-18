@@ -2,7 +2,7 @@
 //! `solver/tests/fixtures/missed-lines.json` for the owner's review. The tests compare the
 //! line rules with the reference search's kept odds and own the entries they find; the owner
 //! adds reports from feedback by hand and sets each entry's state. A rewrite
-//! (`PORYTOOLS_REWRITE=1`) keeps every entry a test doesn't own, and the owner's fields of the
+//! (`PORYLABS_REWRITE=1`) keeps every entry a test doesn't own, and the owner's fields of the
 //! ones it does.
 
 use serde::{Deserialize, Serialize};
@@ -135,14 +135,14 @@ fn goal_text(m: &MissedLine) -> String {
 }
 
 /// Checks the list at `path` as `check` does, and fails naming what's out of date, or with
-/// `PORYTOOLS_REWRITE` set, writes it.
+/// `PORYLABS_REWRITE` set, writes it.
 pub fn check_file(path: &str, owns: impl Fn(&MissedLine) -> bool, found: &[MissedLine]) {
     let list: Vec<MissedLine> = match std::fs::read_to_string(path) {
         Ok(json) => serde_json::from_str(&json).unwrap_or_else(|e| panic!("{path}: {e}")),
         Err(_) => Vec::new(),
     };
     let (problems, rewritten) = check(&list, owns, found);
-    if std::env::var_os("PORYTOOLS_REWRITE").is_some() {
+    if std::env::var_os("PORYLABS_REWRITE").is_some() {
         if rewritten != list {
             std::fs::write(path, serde_json::to_string_pretty(&rewritten).unwrap() + "\n").unwrap();
         }
@@ -150,7 +150,7 @@ pub fn check_file(path: &str, owns: impl Fn(&MissedLine) -> bool, found: &[Misse
     }
     assert!(
         problems.is_empty(),
-        "{path} is out of date (review, then rerun with PORYTOOLS_REWRITE=1):\n{}",
+        "{path} is out of date (review, then rerun with PORYLABS_REWRITE=1):\n{}",
         problems.join("\n")
     );
 }

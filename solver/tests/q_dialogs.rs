@@ -2,8 +2,8 @@
 //! aren't all cards on the board (prints, the opponent's prints up front, copies in your
 //! hand).
 
-use porytools_solver::game;
-use porytools_solver::import::{self, ImportInput, ImportResult};
+use porylabs_solver::game;
+use porylabs_solver::import::{self, ImportInput, ImportResult};
 
 mod common;
 use common::{answer_all, cards, decklist, line_of, read};

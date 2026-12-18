@@ -5,7 +5,7 @@ description: How to work a GitHub issue ticket in an interactive session - read 
 
 # Ticket
 
-This skill is part of the work queue system and belongs to `tools/queue/`, not to porytools.
+This skill is part of the work queue system and belongs to `tools/queue/`, not to porylabs.
 It lives in `.claude/skills/` only so Claude Code finds it. **If the queue is ever packaged as
 a plugin, bundle this skill with it** (together with `/queue`).
 

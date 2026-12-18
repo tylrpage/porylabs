@@ -7,7 +7,7 @@ import { answer, fail, FakeWorker, tooBig } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
 import type { GoalOdds } from '../game/types/GoalOdds.ts'
 import type { StudyGoal } from '../replay/study.ts'
-import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
+import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import fleadLog from '../../../solver/tests/fixtures/live/flead-nszoro.txt?raw'
 import fleadDeck from '../../../solver/tests/fixtures/live/flead-nszoro.deck.txt?raw'
@@ -88,7 +88,7 @@ describe('Report on a Study', () => {
       target: { value: 'The board looks wrong' },
     })
     const { fileName, json } = await downloadReport()
-    expect(fileName).toMatch(/^porytools-report-\d{4}-\d{2}-\d{2}\.json$/)
+    expect(fileName).toMatch(/^porylabs-report-\d{4}-\d{2}-\d{2}\.json$/)
     // What the dialog said, and nothing else: no notes, no import.
     expect(Object.keys(json)).toEqual([
       'format',
@@ -104,7 +104,7 @@ describe('Report on a Study', () => {
       'cardSupport',
     ])
     expect(json).toMatchObject({
-      format: 'porytools-report',
+      format: 'porylabs-report',
       version: 2,
       kind: 'bug',
       text: 'The board looks wrong',
@@ -258,7 +258,7 @@ describe('Send report', () => {
     await open()
     fireEvent.click(screen.getByRole('button', { name: 'Report' }))
     expect(reportDialog()).toHaveTextContent(
-      "Send report sends what you write and these to porytools' reports database, kept so the site's owner can fix the problem:",
+      "Send report sends what you write and these to porylabs' reports database, kept so the site's owner can fix the problem:",
     )
     expect(reportDialog()).toHaveTextContent('Nothing else is sent.')
   })
@@ -296,7 +296,7 @@ describe('Send report', () => {
     const alert = await within(reportDialog()).findByRole('alert')
     expect(alert).toHaveTextContent(why)
     expect(alert).toHaveTextContent('Download it instead and send the file to the site owner.')
-    expect((await downloadReport()).json.format).toBe('porytools-report')
+    expect((await downloadReport()).json.format).toBe('porylabs-report')
   })
 
   it('offline: the send fails and offers Download report', async () => {
@@ -308,8 +308,8 @@ describe('Send report', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Report' }))
     fireEvent.click(sendButton())
     const alert = await within(reportDialog()).findByRole('alert')
-    expect(alert).toHaveTextContent("Couldn't reach porytools: you may be offline.")
-    expect((await downloadReport()).json.format).toBe('porytools-report')
+    expect(alert).toHaveTextContent("Couldn't reach porylabs: you may be offline.")
+    expect((await downloadReport()).json.format).toBe('porylabs-report')
   })
 })
 
@@ -344,7 +344,7 @@ describe('Report on an import', () => {
       /The game and the node you're on \([^)]*\), and the question you're on \(the prize question\)/,
     )
     const { json, fileName } = await downloadReport()
-    expect(fileName).toMatch(/^porytools-report-/)
+    expect(fileName).toMatch(/^porylabs-report-/)
     expect(json.import).toEqual({
       where: 'At the prize question',
       stop: null,
@@ -356,7 +356,7 @@ describe('Report on an import', () => {
     })
     expect(JSON.stringify(json)).not.toMatch(/Zed9000|Quill77/)
     expect(json).toMatchObject({ kind: 'bug', goals: [], open: null })
-    expect(json.record.format).toBe('porytools-game')
+    expect(json.record.format).toBe('porylabs-game')
   })
 
   it("the stop note's Report a problem: where the import stopped", async () => {

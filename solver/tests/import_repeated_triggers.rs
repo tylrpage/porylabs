@@ -3,8 +3,8 @@
 //! activations whose lines change nothing on the table is one Trigger action, the Pokémon
 //! its lines name listed under it. The questions and the tables don't change.
 
-use porytools_solver::game::{self, ActionKind, State};
-use porytools_solver::import::{self, ImportInput, ImportResult};
+use porylabs_solver::game::{self, ActionKind, State};
+use porylabs_solver::import::{self, ImportInput, ImportResult};
 
 mod common;
 use common::{cards, decklist, line_of, read};

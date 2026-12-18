@@ -34,7 +34,8 @@ export interface Report {
 
 /** The goal to reproduce, from 1: `--goal`'s, else the open one, else the only one. */
 export function pickGoal(report: Report, goalFlag: number | undefined): number | string {
-  if (report.format !== 'porytools-report') return `Not a porytools report: ${report.format}`
+  if (report.format !== 'porylabs-report' && report.format !== 'porytools-report')
+    return `Not a porylabs report: ${report.format}`
   if (report.version !== 1 && report.version !== 2)
     return `Report version ${report.version}: this script reads versions 1 and 2`
   const count = report.goals.length

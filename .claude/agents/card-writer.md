@@ -1,11 +1,11 @@
 ---
 name: card-writer
-description: Writes porytools card files on Sonnet, using only the existing card! DSL and engine. Give it one card or a batch (names or prints, or "the next N by the ranking"). It skips any card that needs a new DSL word, engine Effect, query or ruling question, and reports it back for the main session.
+description: Writes porylabs card files on Sonnet, using only the existing card! DSL and engine. Give it one card or a batch (names or prints, or "the next N by the ranking"). It skips any card that needs a new DSL word, engine Effect, query or ruling question, and reports it back for the main session.
 model: sonnet
 tools: Read, Edit, Write, Bash, PowerShell, Grep, Glob
 ---
 
-You write card files for porytools. Before anything else, read
+You write card files for porylabs. Before anything else, read
 `.claude/skills/card-file/SKILL.md` and `.claude/skills/tdd/SKILL.md`, then follow them
 exactly: pick, read the card, write the file at `solver/src/cards/<set>/`, tests red first,
 then green, then finish and commit.

@@ -1,15 +1,15 @@
-# porytools roadmap
+# porylabs roadmap
 
 High-level planning: the milestones, what each delivers, and where it stands. No deadlines;
-ordered by dependency. Each milestone ends with something shippable on porytools.com.
+ordered by dependency. Each milestone ends with something shippable on porylabs.com.
 Status: ☐ todo · ◐ in progress · ☑ done.
 
 Tickets are GitHub issues, grouped by milestone (`<milestone> <NN>: <title>`); ideas carry
 the `idea` label. This file changes when a milestone's status or plan does, not per ticket.
 Finished tickets' notes are in git history (the roadmap and `docs/tickets/` before 2026-12-07).
 
-Issues: [all open](https://github.com/tylrpage/porytools/issues) ·
-[ideas](https://github.com/tylrpage/porytools/issues?q=is%3Aopen+label%3Aidea)
+Issues: [all open](https://github.com/tylrpage/porylabs/issues) ·
+[ideas](https://github.com/tylrpage/porylabs/issues?q=is%3Aopen+label%3Aidea)
 
 ---
 
@@ -81,7 +81,7 @@ Spec: `docs/solver.md`, "Line rules and draw groups" and "The line tree";
 checks every step, draw groups value each chance step by the closed form. A line's odds are
 exact and never over-claimed; a line no rule proposes is a missed line, found by feedback
 and the tests. In hand goals, this turn. Reviewed and accepted by the owner (M6a 10, with M5,
-2026-12-07); its code review and the wide run's reruns wait for M6b's. [Tickets](https://github.com/tylrpage/porytools/issues?q=milestone%3AM6a)
+2026-12-07); its code review and the wide run's reruns wait for M6b's. [Tickets](https://github.com/tylrpage/porylabs/issues?q=milestone%3AM6a)
 
 ## M6b — Can attack goal ☐
 Spec: `docs/solver.md`, "Can attack goal (M6b)"; `docs/engine.md`, "Continuous effects,
@@ -90,7 +90,7 @@ Provides, restrictions, lockouts (M6b)"; [ADR 0005](docs/adr/0005-outs-are-ways-
 01–07 (engine and DSL) go before the M6a review; 08–12 build on M6a's line rules and wait for
 it (owner, 2026-12-05). Takes from M8 the cost and provision halves of continuous effects and
 Special Energy; damage, HP, Weakness, prevention and prize kinds are declared from here and
-applied in M8. [Tickets](https://github.com/tylrpage/porytools/issues?q=milestone%3AM6b)
+applied in M8. [Tickets](https://github.com/tylrpage/porylabs/issues?q=milestone%3AM6b)
 
 Before its review, the two sets of line rules (In hand's and the pieces') become one model
 ([ADR 0008](docs/adr/0008-goal-parts-declare-pieces.md); `docs/solver.md`, "One model"; owner,
@@ -153,7 +153,7 @@ out", "The menu bar", "Report", "Hidden for now" and "Goals and notes".
 - ☐ Report: one dialog for every report, sent to a free database (Pages Function + D1), with a
   download as the fallback
 - ☐ Deck and Odds hidden: the nav is Studies and About (reachable by typed address until M6.4)
-[Tickets](https://github.com/tylrpage/porytools/issues?q=milestone%3AM6.3)
+[Tickets](https://github.com/tylrpage/porylabs/issues?q=milestone%3AM6.3)
 
 ## M6.4 — Studies home ☐
 - ☐ Your Studies, the home page since M6.3, gets its real design; the Deck and Odds pages go
@@ -175,13 +175,13 @@ In order: the by-kind count; the core with no draws, for the goal "X is Active";
 range, with a dev-only page; the owner's go-ahead on the trial's numbers; the other goals as
 roots; free, costly and never for every play, with the thinning levels as a filter; the site
 runs the map; the takeover check; the old line rules removed; the review.
-[Tickets](https://github.com/tylrpage/porytools/issues?q=milestone%3AM6c)
+[Tickets](https://github.com/tylrpage/porylabs/issues?q=milestone%3AM6c)
 
 ## Work queue (tooling) ◐
 The owner's batch workflow: tickets are GitHub issues, queued issues are built one at a time by
 `tools/queue/queue.mjs`, and owner calls are parked and answered in `/queue unblock`
 (`tools/queue/README.md`). Dev tooling, not part of the site. Next: the runner builds in its
-own worktree. [Tickets](https://github.com/tylrpage/porytools/issues?q=milestone%3AQueue)
+own worktree. [Tickets](https://github.com/tylrpage/porylabs/issues?q=milestone%3AQueue)
 
 ## M7 — Your play vs. best play ☐
 - ☐ For each decision the player made in a turn: the odds after their play beside the best
@@ -207,7 +207,7 @@ later; no card file needs them. Design settled in the M8 grill (2026-12-10): `do
 Before the card run: the check ladder after every action, the damage order complete, Knock
 Out queries and Prize-card modifiers, non-flat damage, an attack's own rules, damage counters
 by effects, a second attack, damaged-by-an-attack triggers.
-[Tickets](https://github.com/tylrpage/porytools/issues?q=milestone%3AM8)
+[Tickets](https://github.com/tylrpage/porylabs/issues?q=milestone%3AM8)
 
 Later:
 - ☐ Win and lose beyond prizes and no Pokémon (deck-out, Sudden Death)

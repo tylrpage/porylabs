@@ -9,13 +9,13 @@
 // cap: positions (default 1,000,000); thinning: all | noSearches | none (default noSearches,
 // the page's).
 import { readFileSync } from 'node:fs'
-import { initSync, line_tree } from '../../src/game/wasm/porytools_solver.js'
+import { initSync, line_tree } from '../../src/game/wasm/porylabs_solver.js'
 
 const [file, capArg, thinning = 'noSearches'] = process.argv.slice(2)
 if (!file) throw new Error('usage: measure-memory.ts <job.json> [cap] [thinning]')
 const cap = Number((capArg ?? '1000000').replace(/[_,]/g, ''))
 const wasm = initSync({
-  module: readFileSync(new URL('../../src/game/wasm/porytools_solver_bg.wasm', import.meta.url)),
+  module: readFileSync(new URL('../../src/game/wasm/porylabs_solver_bg.wasm', import.meta.url)),
 })
 const { job } = JSON.parse(readFileSync(file, 'utf8')) as {
   job: {

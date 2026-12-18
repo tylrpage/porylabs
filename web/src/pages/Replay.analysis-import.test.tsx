@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { fixtureFetch } from '../cards/fixture.ts'
 import { answer, FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver, type GameRecord } from '../game/solver.ts'
-import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
+import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
 import { finished, forgetSaved, openReplay } from './replayTestPage.tsx'
 

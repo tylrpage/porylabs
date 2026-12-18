@@ -11,7 +11,7 @@ import type { Going } from './types/Going'
 import type { Horizon } from './types/Horizon'
 import type { SolverReport } from './types/SolverReport'
 import type { Thinning } from './types/Thinning'
-import * as wasm from './wasm/porytools_solver.js'
+import * as wasm from './wasm/porylabs_solver.js'
 
 /** One run's arguments, as the WASM `line_tree` takes them. */
 export interface OddsJob {

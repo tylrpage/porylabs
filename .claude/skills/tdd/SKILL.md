@@ -1,6 +1,6 @@
 ---
 name: tdd
-description: Test-driven development (red → green) at agreed seams. Use when building a ticket, an engine rule, a card file, or fixing a bug in porytools, in Rust (solver/) or TypeScript (web/).
+description: Test-driven development (red → green) at agreed seams. Use when building a ticket, an engine rule, a card file, or fixing a bug in porylabs, in Rust (solver/) or TypeScript (web/).
 ---
 
 # Test-Driven Development

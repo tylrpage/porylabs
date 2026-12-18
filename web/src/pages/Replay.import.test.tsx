@@ -4,7 +4,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixtureFetch } from '../cards/fixture.ts'
 import { loadSolver } from '../game/solver.ts'
-import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
+import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
 import venusaurLog from '../../../solver/tests/fixtures/live/venusaur-solar-transfer.txt?raw'
 import venusaurDeck from '../../../solver/tests/fixtures/live/venusaur-solar-transfer.deck.txt?raw'
@@ -169,7 +169,7 @@ describe('Live log import', () => {
     const name = screen.getByRole('button', { name: / - / }).textContent!
 
     const file = await exportStudy()
-    expect(file.fileName).toBe(`${name}.porytools.json`)
+    expect(file.fileName).toBe(`${name}.porylabs.json`)
     expect(file.text).not.toMatch(/AshK|MistyW/)
     const stored = (await savedSession()) as { answers: unknown[]; played: unknown[] }
 
@@ -246,7 +246,7 @@ describe('Live log import', () => {
       expect(count).toBeGreaterThan(2)
       // No Back on the intro; the menu bar's way home stays.
       expect(within(shown).queryByRole('button', { name: 'Back' })).toBeNull()
-      expect(screen.getByRole('link', { name: 'porytools' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'porylabs' })).toBeInTheDocument()
 
       // Start: question 1 of the same count.
       fireEvent.click(within(shown).getByRole('button', { name: 'Start' }))

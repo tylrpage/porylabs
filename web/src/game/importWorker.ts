@@ -2,7 +2,7 @@
 // log needs of a decklist) can take a while on a long log, so it runs here and the page stays
 // usable. Loads its own copy of the WASM solver. Messages: `ImportJob` in, `ImportReply` out;
 // arguments and results cross as the JSON the WASM functions take and give.
-import init, * as wasm from './wasm/porytools_solver.js'
+import init, * as wasm from './wasm/porylabs_solver.js'
 
 export interface ImportJob {
   id: number

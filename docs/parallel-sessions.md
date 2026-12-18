@@ -5,7 +5,7 @@ trip over each other: the stop hook type-checks the other session's half-done fi
 commits can sweep them in. So parallel work that edits files goes in a git worktree.
 
 - **Deciding (before the first file edit of a task):** run `git status` and ListAgents.
-  Use a worktree (EnterWorktree, or start with `claude -w <name>`) if another porytools
+  Use a worktree (EnterWorktree, or start with `claude -w <name>`) if another porylabs
   session is busy (not idle), or if the tree has uncommitted changes this session didn't
   make. Otherwise work in the main folder on `main`. A queue run doesn't count: it has its
   own worktree and lands on `main` itself (`tools/queue/README.md`); while one is going

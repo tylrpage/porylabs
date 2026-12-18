@@ -69,9 +69,17 @@ describe('Study files', () => {
 
   it('is plain, versioned JSON', () => {
     const value = JSON.parse(writeStudyFile('A', study))
-    expect(value).toMatchObject({ format: 'porytools-study', version: 2, name: 'A' })
+    expect(value).toMatchObject({ format: 'porylabs-study', version: 2, name: 'A' })
     // Goal ids are the page's own numbering: the file doesn't keep them.
     expect(value.goals[0].id).toBeUndefined()
+  })
+
+  it('opens a file saved before the rename to porylabs', () => {
+    const value = JSON.parse(writeStudyFile('Old', study))
+    value.format = 'porytools-study'
+    value.record.format = 'porytools-game'
+    const read = readStudyFile(JSON.stringify(value))
+    expect(read).toMatchObject({ name: 'Old', session: { kind: 'study' } })
   })
 
   it('reads back an import at its questions: the anonymized log, the deck and the answers', () => {
@@ -137,27 +145,27 @@ describe('Study files', () => {
   it('refuses a file from a newer version, saying so', () => {
     const value = { ...JSON.parse(writeStudyFile('A', study)), version: 3 }
     expect(readStudyFile(JSON.stringify(value))).toEqual({
-      error: 'This Study file is from a newer version of porytools and can’t be opened here.',
+      error: 'This Study file is from a newer version of porylabs and can’t be opened here.',
     })
   })
 
   it('refuses a file that is not a Study file, saying so', () => {
-    const not = { error: 'This isn’t a porytools Study file.' }
+    const not = { error: 'This isn’t a porylabs Study file.' }
     expect(readStudyFile('hello')).toEqual(not)
-    expect(readStudyFile('{"format":"porytools-feedback","version":1}')).toEqual(not)
+    expect(readStudyFile('{"format":"porylabs-feedback","version":1}')).toEqual(not)
     expect(readStudyFile('[]')).toEqual(not)
     expect(readStudyFile('')).toEqual(not)
   })
 
   it('no longer reads the old Study codes', () => {
     const code = LZString.compressToEncodedURIComponent(
-      JSON.stringify({ format: 'porytools-study', version: 1, record, notes: [], goals: [] }),
+      JSON.stringify({ format: 'porylabs-study', version: 1, record, notes: [], goals: [] }),
     )
-    expect(readStudyFile(code)).toEqual({ error: 'This isn’t a porytools Study file.' })
+    expect(readStudyFile(code)).toEqual({ error: 'This isn’t a porylabs Study file.' })
     // Nor the code's JSON written out.
-    expect(
-      readStudyFile(JSON.stringify({ format: 'porytools-study', version: 1, record })),
-    ).toEqual({ error: 'This isn’t a porytools Study file.' })
+    expect(readStudyFile(JSON.stringify({ format: 'porylabs-study', version: 1, record }))).toEqual(
+      { error: 'This isn’t a porylabs Study file.' },
+    )
   })
 
   it('refuses a Study file whose goals this version can’t read', () => {
@@ -165,7 +173,7 @@ describe('Study files', () => {
     value.goals[0].horizon = 'nextYear'
     expect(readStudyFile(JSON.stringify(value))).toEqual({
       error:
-        'This Study has goals this version of porytools can’t read, so it can’t be opened here.',
+        'This Study has goals this version of porylabs can’t read, so it can’t be opened here.',
     })
   })
 
@@ -184,8 +192,8 @@ describe('Study files', () => {
 
   it('names the file after the Study, without characters a file name can’t hold', () => {
     expect(exportFileName('Dragapult ex vs Gardevoir ex · Dec 17')).toBe(
-      'Dragapult ex vs Gardevoir ex · Dec 17.porytools.json',
+      'Dragapult ex vs Gardevoir ex · Dec 17.porylabs.json',
     )
-    expect(exportFileName('a/b: c?')).toBe('a-b- c-.porytools.json')
+    expect(exportFileName('a/b: c?')).toBe('a-b- c-.porylabs.json')
   })
 })

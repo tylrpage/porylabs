@@ -1,7 +1,7 @@
 # Analysis, not Explore
 
 The plan was **Explore**: playing on freely from any node of a record with only legal
-commands, calling draws and flips, with a cheats toolbox. porytools' purpose is to help a
+commands, calling draws and flips, with a cheats toolbox. porylabs' purpose is to help a
 player review their own games: at any node of a replay, show everything they could have known
 (the public board, what can be inferred) and the odds and lines toward goals they choose. So
 Explore is dropped as a mode. The replay view answers questions from the node you're on

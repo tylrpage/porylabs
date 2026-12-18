@@ -97,7 +97,7 @@ export class CardDb {
   }
 
   /**
-   * Whether porytools models the card's effect, and if so whether the owner has reviewed it
+   * Whether porylabs models the card's effect, and if so whether the owner has reviewed it
    * (docs/engine.md, "Status: support and review"). Undefined when the support data doesn't
    * list the card.
    */

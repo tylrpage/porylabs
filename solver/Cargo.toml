@@ -1,10 +1,10 @@
 [package]
-name = "porytools-solver"
+name = "porylabs-solver"
 version = "0.1.0"
 edition = "2024"
-description = "porytools solver core: game records, fold, projection (native + WASM)"
+description = "porylabs solver core: game records, fold, projection (native + WASM)"
 license = "AGPL-3.0-or-later"
-repository = "https://github.com/tylrpage/porytools"
+repository = "https://github.com/tylrpage/porylabs"
 publish = false
 
 [dependencies]

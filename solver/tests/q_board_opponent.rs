@@ -2,8 +2,8 @@
 //! (`docs/live-import.md`, Tests): three N's Darumaka on the Bench that come to differ by
 //! their Energy, so which got an Energy, which evolved and which was switched in are asked.
 
-use porytools_solver::game;
-use porytools_solver::import::{self, ImportInput};
+use porylabs_solver::game;
+use porylabs_solver::import::{self, ImportInput};
 
 mod common;
 use common::{answer_all, cards, decklist, line_of, read};

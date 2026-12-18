@@ -5,7 +5,7 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeWorker } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
-import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
+import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import type { StudyGoal } from '../replay/study.ts'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
@@ -329,7 +329,7 @@ describe('Your Studies', () => {
     fillStorage()
     writeNote('')
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      "Couldn't save: this browser's storage for porytools is full. Delete a Study you don't need.",
+      "Couldn't save: this browser's storage for porylabs is full. Delete a Study you don't need.",
     )
   })
 })
@@ -340,13 +340,13 @@ describe('A new Study the storage refuses', () => {
       storage: 'full',
       refuse: fillStorage,
       message:
-        "This Study isn't saved: this browser's storage for porytools is full. Leaving or reloading loses it. Export it to keep a copy, or delete a Study you don't need.",
+        "This Study isn't saved: this browser's storage for porylabs is full. Leaving or reloading loses it. Export it to keep a copy, or delete a Study you don't need.",
     },
     {
       storage: 'turned off',
       refuse: turnOffStorage,
       message:
-        "This Study isn't saved: this browser isn't keeping data for porytools (a private window, or site data blocked). Leaving or reloading loses it. Export it to keep a copy.",
+        "This Study isn't saved: this browser isn't keeping data for porylabs (a private window, or site data blocked). Leaving or reloading loses it. Export it to keep a copy.",
     },
   ]
 
@@ -370,8 +370,8 @@ describe('A new Study the storage refuses', () => {
 
       const file = await exportStudy()
       const today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-      expect(file.fileName).toBe(`Alakazam - ${today}.porytools.json`)
-      expect(JSON.parse(file.text)).toMatchObject({ format: 'porytools-study' })
+      expect(file.fileName).toBe(`Alakazam - ${today}.porylabs.json`)
+      expect(JSON.parse(file.text)).toMatchObject({ format: 'porylabs-study' })
       await noStudies()
     })
 

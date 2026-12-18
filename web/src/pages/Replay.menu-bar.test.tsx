@@ -6,7 +6,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixtureFetch } from '../cards/fixture.ts'
 import { loadSolver } from '../game/solver.ts'
-import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
+import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import liveGame from '../../../solver/tests/fixtures/ptcgl-game.json?raw'
 import alakazamDeck from '../../../solver/tests/fixtures/live/alakazam-mabomasnow.deck.txt?raw'
@@ -59,7 +59,7 @@ describe('The menu bar', () => {
     await opened()
     const bar = screen.getByRole('banner')
     expect(bar).toHaveClass('menu-bar')
-    expect(within(bar).getByRole('link', { name: 'porytools' })).toHaveAttribute('href', '/')
+    expect(within(bar).getByRole('link', { name: 'porylabs' })).toHaveAttribute('href', '/')
     expect(within(bar).getByText(/^Study - /)).toBeInTheDocument()
     expect(within(bar).getByRole('button', { name: 'File' })).toBeInTheDocument()
     // The nav and the theme only under the ☰; no stand-in link, no Copy Study button.
@@ -98,7 +98,7 @@ describe('The menu bar', () => {
     allSeeing()
     openReplay()
     await opened()
-    fireEvent.click(screen.getByRole('link', { name: 'porytools' }))
+    fireEvent.click(screen.getByRole('link', { name: 'porylabs' }))
     expect(await rows()).toHaveLength(1)
   })
 
@@ -139,7 +139,7 @@ describe('The menu bar', () => {
       await waitFor(() => expect(title().textContent).not.toBe(old))
       goBack()
       await waitFor(() => expect(title().textContent).toBe(old))
-      fireEvent.click(screen.getByRole('link', { name: 'porytools' }))
+      fireEvent.click(screen.getByRole('link', { name: 'porylabs' }))
       expect(await rows()).toHaveLength(2)
     })
 
@@ -167,7 +167,7 @@ describe('The menu bar', () => {
       fireEvent.change(field, { target: { value: 'My opening - test' } })
       fireEvent.keyDown(field, { key: 'Enter' })
       expect(title()).toHaveTextContent('My opening - test')
-      fireEvent.click(screen.getByRole('link', { name: 'porytools' }))
+      fireEvent.click(screen.getByRole('link', { name: 'porylabs' }))
       const [row] = await rows()
       expect(within(row).getByRole('link')).toHaveTextContent('My opening - test')
     })
@@ -271,7 +271,7 @@ describe('The menu bar', () => {
     openReplay()
     const banner = await screen.findByRole('region', { name: 'Import question' })
     expect(within(banner).queryByRole('button', { name: 'Report a problem' })).toBeNull()
-    expect(screen.getByRole('link', { name: 'porytools' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'porylabs' })).toBeInTheDocument()
     // No Change answers while answering; Export, of the import as it stands.
     const items = within(openMenu('File'))
       .getAllByRole('menuitem')

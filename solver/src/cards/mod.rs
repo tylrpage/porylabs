@@ -310,7 +310,7 @@ pub enum Review {
     Draft,
 }
 
-/// Whether porytools models the card's effect (support), and if so whether that's been
+/// Whether porylabs models the card's effect (support), and if so whether that's been
 /// checked (review): `docs/engine.md`, "Status: support and review".
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {

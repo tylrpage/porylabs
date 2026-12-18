@@ -76,9 +76,9 @@ function useOpenFiles(onSaved: (saved: SavedStudy[]) => void) {
 }
 
 const NOT_KEPT = {
-  full: 'this browser’s storage for porytools is full. Delete a Study you don’t need.',
+  full: 'this browser’s storage for porylabs is full. Delete a Study you don’t need.',
   unavailable:
-    'this browser isn’t keeping data for porytools (a private window, or site data blocked).',
+    'this browser isn’t keeping data for porylabs (a private window, or site data blocked).',
 }
 
 /** Each side's main Pokémon, yours then the opponent's, in its seat's colour; a card back
@@ -110,7 +110,7 @@ const SORTS = {
 } as const
 type Sort = keyof typeof SORTS
 
-const SORT_KEY = 'porytools.studies.sort'
+const SORT_KEY = 'porylabs.studies.sort'
 
 function keptSort(): Sort {
   try {

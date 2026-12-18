@@ -1,9 +1,9 @@
 //! Replay knowledge (`docs/replay-viewer.md`, "Knowledge"): record + node + viewer → what
 //! that player knew, on real Live imports and hand-written all-seeing records.
 
-use porytools_solver::card_data::Cards;
-use porytools_solver::game::{self, ActionKind, ChangeKind, Knowledge, Record};
-use porytools_solver::import::{self, ImportInput};
+use porylabs_solver::card_data::Cards;
+use porylabs_solver::game::{self, ActionKind, ChangeKind, Knowledge, Record};
+use porylabs_solver::import::{self, ImportInput};
 use serde_json::{Value, json};
 
 mod common;
@@ -173,7 +173,7 @@ fn all_seeing(more: Value) -> Record {
     ];
     nodes.extend(more.as_array().unwrap().iter().cloned());
     let record = json!({
-        "format": "porytools-game", "version": 1, "viewpoint": "all", "source": "handwritten",
+        "format": "porylabs-game", "version": 1, "viewpoint": "all", "source": "handwritten",
         "players": [{}, {}],
         "start": { "players": [
             { "deck": { "count": 10, "contents": [["PRE-9", 4], ["PRE-10", 2], ["MEE-1", 4]] } },

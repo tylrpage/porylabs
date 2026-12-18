@@ -12,10 +12,10 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use porytools_solver::card_data::Cards;
-use porytools_solver::solver::missed_lines::{self, MissedLine, Source};
-use porytools_solver::solver::positions::{self, Positions};
-use porytools_solver::solver::{
+use porylabs_solver::card_data::Cards;
+use porylabs_solver::solver::missed_lines::{self, MissedLine, Source};
+use porylabs_solver::solver::positions::{self, Positions};
+use porylabs_solver::solver::{
     Attempt, Expand, GoalAnswer, Horizon, Question, SpeedUps, Thinning, rules_attempt,
 };
 
@@ -214,7 +214,7 @@ fn no_small_kept_real_node_answers_worse_than_at_the_positions_baseline() {
 #[ignore = "slow (under a minute on 20 cores since M6b 39): every kept real node within the tests' cap; run it at the end of each step of the one model's build"]
 fn no_kept_real_node_answers_worse_than_at_the_positions_baseline() {
     // `cargo test --test solver_missed_lines -- --ignored --nocapture`; with
-    // `PORYTOOLS_REWRITE_POSITIONS=1` it records the real nodes' baseline again.
+    // `PORYLABS_REWRITE_POSITIONS=1` it records the real nodes' baseline again.
     let visited = runs_on_the_kept_nodes(|_, _| true);
     let path = format!("{}/{}", env!("CARGO_MANIFEST_DIR"), positions::PATH);
     positions::check_file(&path, |p| matches!(p.source, Source::RealNode { .. }), &visited);

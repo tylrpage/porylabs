@@ -566,7 +566,7 @@ function GoalCard({
       )}
       {status.kind === 'done' && status.answer.kind === 'odds' && run && (
         <>
-          <p className="goal-odds-label muted small">Best line porytools found</p>
+          <p className="goal-odds-label muted small">Best line porylabs found</p>
           <p className="goal-odds">{wholePercent(status.answer.odds)}</p>
           {'tree' in status.answer && (
             <p className="goal-picked small">
@@ -694,7 +694,7 @@ function NotConsideredLine({ prints, cards }: { prints: string[] | undefined; ca
     <details className="goal-more small">
       <summary>Not considered ({shown.length})</summary>
       <p>
-        Cards porytools never plays here:{' '}
+        Cards porylabs never plays here:{' '}
         {shown.map((card, i) => (
           <span key={card.id}>
             {i > 0 && ', '}

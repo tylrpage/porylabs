@@ -5,7 +5,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadSolver } from '../game/solver.ts'
-import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
+import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
 import type { CardSupportData } from '../game/types/CardSupportData.ts'
 import { forgetSaved, openReplay, openSample } from './replayTestPage.tsx'

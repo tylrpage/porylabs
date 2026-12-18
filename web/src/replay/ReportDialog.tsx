@@ -51,7 +51,7 @@ const FAILED: Record<Exclude<SendResult, 'sent'>, string> = {
   tooBig: 'This report is too big to send.',
   tooMany: 'Too many reports from you in the last minute.',
   failed: "The report couldn't be sent.",
-  offline: "Couldn't reach porytools: you may be offline.",
+  offline: "Couldn't reach porylabs: you may be offline.",
 }
 
 type Sending = 'idle' | 'sending' | SendResult
@@ -109,7 +109,7 @@ export default function ReportDialog({ from, onClose }: { from: ReportFrom; onCl
         rows={5}
       />
       <p className="small">
-        Send report sends what you write and these to porytools&apos; reports database, kept so the
+        Send report sends what you write and these to porylabs&apos; reports database, kept so the
         site&apos;s owner can fix the problem:
       </p>
       <ul className="report-attaches small">

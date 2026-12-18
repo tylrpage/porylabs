@@ -5,7 +5,7 @@
 //! (Too big) fails, and so do odds below the baseline's (no kept odds fall without the owner's
 //! say); the rest is printed (the positions then and now, the biggest rises, the odds that
 //! rose), to show where the time goes. The baseline stays as it was recorded;
-//! `PORYTOOLS_REWRITE_POSITIONS=1` records it again, on purpose.
+//! `PORYLABS_REWRITE_POSITIONS=1` records it again, on purpose.
 //!
 //! It needs no reference search, so it also covers the real nodes of a stale game of the
 //! wide run, which the comparison with the kept odds skips.
@@ -147,13 +147,13 @@ pub fn load(path: &str) -> Vec<Positions> {
     }
 }
 
-/// Whether the tests are recording the baseline again (`PORYTOOLS_REWRITE_POSITIONS`).
+/// Whether the tests are recording the baseline again (`PORYLABS_REWRITE_POSITIONS`).
 pub fn recording() -> bool {
-    std::env::var_os("PORYTOOLS_REWRITE_POSITIONS").is_some()
+    std::env::var_os("PORYLABS_REWRITE_POSITIONS").is_some()
 }
 
 /// Checks the baseline at `path` as `check` does: prints the summary and fails naming the
-/// problems, or with `PORYTOOLS_REWRITE_POSITIONS` set, records the test's entries again.
+/// problems, or with `PORYLABS_REWRITE_POSITIONS` set, records the test's entries again.
 pub fn check_file(path: &str, owns: impl Fn(&Positions) -> bool, found: &[Positions]) {
     let list = load(path);
     let compared = check(&list, owns, found);
@@ -173,7 +173,7 @@ pub fn check_file(path: &str, owns: impl Fn(&Positions) -> bool, found: &[Positi
         compared.problems.is_empty(),
         "{path} (a node that answered must still answer, with odds no lower; for a kept node \
          added or removed, or a fall the owner accepts, rerun with \
-         PORYTOOLS_REWRITE_POSITIONS=1):\n{}",
+         PORYLABS_REWRITE_POSITIONS=1):\n{}",
         compared.problems.join("\n")
     );
 }

@@ -8,9 +8,9 @@
 
 use std::time::Instant;
 
-use porytools_solver::card_data::Cards;
-use porytools_solver::engine::Session;
-use porytools_solver::solver::{Going, Horizon, SpeedUps, odds_going_within};
+use porylabs_solver::card_data::Cards;
+use porylabs_solver::engine::Session;
+use porylabs_solver::solver::{Going, Horizon, SpeedUps, odds_going_within};
 
 mod common;
 use common::solver::in_hand_all;
@@ -30,7 +30,7 @@ fn blanked(cards: &Cards) -> Cards {
         .iter()
         .cloned()
         .map(|mut card| {
-            if porytools_solver::cards::of(&card.id).is_some() {
+            if porylabs_solver::cards::of(&card.id).is_some() {
                 card.id = format!("BLANK-{}", card.id);
                 card.prints = card.prints.iter().map(|p| format!("BLANK-{p}")).collect();
             }

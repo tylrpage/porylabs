@@ -6,7 +6,7 @@ itself when one of them answers it, and parks the issue for the owner only when 
 
 ## Where to look, in order
 
-1. **Owner rulings** (below): binding for porytools. They fill gaps the official sources
+1. **Owner rulings** (below): binding for porylabs. They fill gaps the official sources
    leave.
 2. **The rulebook**: the latest official one,
    [the DLR rulebook](https://www.pokemon.com/static-assets/content-assets/cms2/pdf/trading-card-game/rulebook/dlr_rulebook_en.pdf).

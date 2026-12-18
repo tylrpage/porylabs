@@ -10,7 +10,7 @@ import type { GoalAnswer } from '../game/types/GoalAnswer.ts'
 import { loadSolver } from '../game/solver.ts'
 import type { GoalOdds } from '../game/types/GoalOdds.ts'
 import type { StudyGoal } from '../replay/study.ts'
-import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
+import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
 import { forgetSaved, openReplay, seedStudy } from './replayTestPage.tsx'
@@ -142,7 +142,7 @@ describe('a goal this version can not answer', () => {
 })
 
 describe("the line rules' answer", () => {
-  it('shows the number with "Best line porytools found", the outs and Not considered', async () => {
+  it('shows the number with "Best line porylabs found", the outs and Not considered', async () => {
     seed([inHand])
     const sheet = await open()
     answer({
@@ -152,7 +152,7 @@ describe("the line rules' answer", () => {
       notConsidered: ['MEG-131'],
     } as unknown as GoalAnswer)
     expect(sheet.querySelector('.goal-odds')).toHaveTextContent(/^100%$/)
-    expect(sheet).toHaveTextContent('Best line porytools found')
+    expect(sheet).toHaveTextContent('Best line porylabs found')
     // Each a collapsed line of its own.
     const details = [...sheet.querySelectorAll('details.goal-more')]
     expect(details.map((d) => d.querySelector('summary')!.textContent)).toEqual([
@@ -161,6 +161,6 @@ describe("the line rules' answer", () => {
     ])
     expect(details.every((d) => !(d as HTMLDetailsElement).open)).toBe(true)
     expect(details[0]).toHaveTextContent('Poké Pad')
-    expect(details[1]).toHaveTextContent('Cards porytools never plays here: Ultra Ball')
+    expect(details[1]).toHaveTextContent('Cards porylabs never plays here: Ultra Ball')
   })
 })

@@ -16,7 +16,7 @@ export default function Layout() {
         {header && (
           <header className="site-header">
             <Link to="/" className="brand">
-              porytools
+              porylabs
             </Link>
             <SiteNav />
             <ThemeSelect />
@@ -29,7 +29,7 @@ export default function Layout() {
       <footer className="site-footer">
         <Disclaimer />
         <p className="disclaimer">
-          <a href="https://github.com/tylrpage/porytools">Source code</a> under the GNU AGPL v3.0.
+          <a href="https://github.com/tylrpage/porylabs">Source code</a> under the GNU AGPL v3.0.
         </p>
       </footer>
     </div>

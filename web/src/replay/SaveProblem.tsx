@@ -17,7 +17,7 @@ export default function SaveProblem({
           : UNSAVED_UNAVAILABLE
         : result === 'full'
           ? STORAGE_FULL
-          : "Couldn't save: this browser isn't keeping data for porytools (a private window, or site data blocked)."}
+          : "Couldn't save: this browser isn't keeping data for porylabs (a private window, or site data blocked)."}
     </p>
   )
 }

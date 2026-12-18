@@ -1,5 +1,5 @@
 // The review sheet: every card whose effect is still a draft, its printed text beside what
-// porytools does with it (the card file's comment and `card!` block, or the template its
+// porylabs does with it (the card file's comment and `card!` block, or the template its
 // text matched) and the tests it passes, for the owner to review in batches.
 
 import type { Card } from '../../src/cards/types.ts'
@@ -87,7 +87,7 @@ export function sheet(drafts: string[], cards: Card[], files: CardFile[]): strin
 <div>
 <h2>${escape(name)} <small>${escape(print)}</small></h2>
 <h3>Printed</h3><ul>${text}</ul>
-<h3>What porytools does</h3>${how}
+<h3>What porylabs does</h3>${how}
 <h3>Tested</h3>${tests}
 </div>
 </section>`
@@ -96,7 +96,7 @@ export function sheet(drafts: string[], cards: Card[], files: CardFile[]): strin
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>porytools review sheet: ${drafts.length} draft cards</title>
+<title>porylabs review sheet: ${drafts.length} draft cards</title>
 <style>
 body { font: 15px/1.5 system-ui, sans-serif; max-width: 980px; margin: 2rem auto; padding: 0 1rem; color: #222; }
 section { display: grid; grid-template-columns: 200px 1fr; gap: 1.5rem; border-top: 1px solid #ccc; padding: 1.5rem 0; }
@@ -109,7 +109,7 @@ footer { color: #777; font-size: .85rem; border-top: 1px solid #ccc; padding-top
 </head>
 <body>
 <h1>Review sheet: ${drafts.length} draft cards</h1>
-<p>Each card's printed text beside what porytools does with it. Tell Claude which are right (they become Verified) and what's wrong with the others.</p>
+<p>Each card's printed text beside what porylabs does with it. Tell Claude which are right (they become Verified) and what's wrong with the others.</p>
 ${entries.join('\n')}
 <footer>Not affiliated with Nintendo, The Pokémon Company, Creatures or GAME FREAK. Card images link to TCGdex.</footer>
 </body>

@@ -1,7 +1,7 @@
 //! A logged play's candidates are the copies the engine allows (`docs/live-import.md`,
 //! Implementation, "No question whose answer changes nothing", second rule).
 
-use porytools_solver::import::{self, ImportInput, ImportResult, PlayedPrints};
+use porylabs_solver::import::{self, ImportInput, ImportResult, PlayedPrints};
 
 mod common;
 use common::{cards, decklist, line_of, read};

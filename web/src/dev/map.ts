@@ -4,7 +4,7 @@
 // Workers (tests under jsdom), on the main thread.
 import type { OddsJob } from '../game/analysis.ts'
 import type { MapResult } from '../game/types/MapResult.ts'
-import * as wasm from '../game/wasm/porytools_solver.js'
+import * as wasm from '../game/wasm/porylabs_solver.js'
 
 /** The map's answer, as `wasm::map_answer` writes it (`MapResult` in the solver; the
  *  `answer` case is its `MapAnswer`). */

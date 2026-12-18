@@ -5,7 +5,7 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { answer, FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
-import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
+import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import type { StudyGoal } from '../replay/study.ts'
 import { readStudyFile, writeStudyFile } from '../replay/studyFile.ts'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
@@ -237,7 +237,7 @@ describe('the first tab (wide view)', () => {
 
   it('then follows the remembered pick', async () => {
     seed([goalAt(0, null)])
-    localStorage.setItem('porytools.replay.tab', 'log')
+    localStorage.setItem('porylabs.replay.tab', 'log')
     await renderReplay()
     expect(selected()).toBe('replay-tab-log')
   })
@@ -247,6 +247,6 @@ describe('the first tab (wide view)', () => {
     await renderReplay('Home')
     fireEvent.click(screen.getByRole('button', { name: /^Has a goal/ }))
     expect(selected()).toBe('replay-tab-analysis')
-    expect(localStorage.getItem('porytools.replay.tab')).toBeNull()
+    expect(localStorage.getItem('porylabs.replay.tab')).toBeNull()
   })
 })

@@ -4,9 +4,9 @@
 
 use std::collections::BTreeMap;
 
-use porytools_solver::card_data::Cards;
-use porytools_solver::game::{self, ActionKind, Knowledge, Record};
-use porytools_solver::import::{self, ImportInput};
+use porylabs_solver::card_data::Cards;
+use porylabs_solver::game::{self, ActionKind, Knowledge, Record};
+use porylabs_solver::import::{self, ImportInput};
 use serde_json::{Value, json};
 
 mod common;
@@ -238,7 +238,7 @@ fn all_seeing(prizes: [&str; 2], more: Value) -> Record {
     nodes.extend(more.as_array().unwrap().iter().cloned());
     let deck = json!({ "count": 10, "contents": [["PRE-9", 4], ["PAL-172", 2], ["MEE-1", 4]] });
     let record = json!({
-        "format": "porytools-game", "version": 1, "viewpoint": "all", "source": "handwritten",
+        "format": "porylabs-game", "version": 1, "viewpoint": "all", "source": "handwritten",
         "players": [{}, {}],
         "start": { "players": [{ "deck": deck }, { "deck": deck }] },
         "nodes": nodes.into_iter().map(|a| json!({ "action": a })).collect::<Vec<_>>(),
@@ -338,7 +338,7 @@ fn cards_put_back_before_the_prizes_are_set_could_be_prizes() {
     // A mulligan's hand shuffled back before the prizes are set out isn't known in the deck.
     let record = Record::from_json(
         &json!({
-            "format": "porytools-game", "version": 1, "viewpoint": "all", "source": "handwritten",
+            "format": "porylabs-game", "version": 1, "viewpoint": "all", "source": "handwritten",
             "players": [{}, {}],
             "start": { "players": [
                 { "deck": { "count": 10, "contents": [["PRE-9", 4], [BOSS, 2], ["MEE-1", 4]] } },

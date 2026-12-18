@@ -5,13 +5,13 @@
 
 mod common;
 
-use porytools_solver::card_data::Cards;
-use porytools_solver::engine::{Chance, ChanceKind};
-use porytools_solver::engine::{Command, Opponent, Outcome, Pause, Pick, Reason, Session};
-use porytools_solver::game::action::{ActionKind, Change, ChangeKind, Coin, ConditionKind, Note};
-use porytools_solver::game::queries::paralysis_ends;
-use porytools_solver::game::state::Conditions;
-use porytools_solver::game::{self, Id, Player};
+use porylabs_solver::card_data::Cards;
+use porylabs_solver::engine::{Chance, ChanceKind};
+use porylabs_solver::engine::{Command, Opponent, Outcome, Pause, Pick, Reason, Session};
+use porylabs_solver::game::action::{ActionKind, Change, ChangeKind, Coin, ConditionKind, Note};
+use porylabs_solver::game::queries::paralysis_ends;
+use porylabs_solver::game::state::Conditions;
+use porylabs_solver::game::{self, Id, Player};
 
 /// Hypnosis {C}: "Your opponent's Active Pokémon is now Asleep."
 const EXEGGCUTE: &str = "30C-1";

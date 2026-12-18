@@ -9,16 +9,16 @@
 //! searches) they're face down, so draws and the search's Prizes chance come from Not seen
 //! yet; on the record as imported, a search's chance is over the prizes it doesn't name.
 
-use porytools_solver::engine::{ChanceKind, Command, Outcome, Pause, Session};
-use porytools_solver::game::{self, ActionKind, Record};
-use porytools_solver::import::{self, ImportInput};
+use porylabs_solver::engine::{ChanceKind, Command, Outcome, Pause, Session};
+use porylabs_solver::game::{self, ActionKind, Record};
+use porylabs_solver::import::{self, ImportInput};
 
 mod common;
 use common::{answer_all, cards, decklist, read};
 
 /// mlucario-ceruledge imported with the prize question skipped: the log names the 4 prizes
 /// you took, never the other 2.
-fn import_skipping_prizes(cards: &porytools_solver::card_data::Cards) -> Record {
+fn import_skipping_prizes(cards: &porylabs_solver::card_data::Cards) -> Record {
     let name = "mlucario-ceruledge";
     let log = read(&format!("tests/fixtures/live/{name}.txt"));
     let mut input = ImportInput {
@@ -76,7 +76,7 @@ fn after_the_first_search_with_unnamed_prizes_the_draw_is_from_the_decklist_less
 /// The node before you first play `first_search` in a real game (your first deck search),
 /// and the command that plays `play` from your hand there.
 fn before_first_search(
-    cards: &porytools_solver::card_data::Cards,
+    cards: &porylabs_solver::card_data::Cards,
     game_name: &str,
     first_search: &str,
     play: &str,

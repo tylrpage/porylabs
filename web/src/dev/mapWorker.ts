@@ -1,6 +1,6 @@
 // A Web Worker for one map run of the map page (`runMap` in map.ts), with its own
 // copy of the WASM solver.
-import init from '../game/wasm/porytools_solver.js'
+import init from '../game/wasm/porylabs_solver.js'
 import { answerMapMessage, type MapMessage, type MapReply } from './map.ts'
 
 // The DOM types describe `self` as a window; a worker's is a smaller thing.

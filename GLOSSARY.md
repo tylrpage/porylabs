@@ -1,8 +1,8 @@
-# porytools
+# porylabs
 
-The shared language for porytools, the Pokémon TCG deck-analysis tools. Code, specs, UI text
+The shared language for porylabs, the Pokémon TCG deck-analysis tools. Code, specs, UI text
 and conversations use these words. Game terms follow the official rules and PTCG Live wording;
-this file covers the words porytools adds on top.
+this file covers the words porylabs adds on top.
 
 ## Game records
 
@@ -110,7 +110,7 @@ questions included.
 _Avoid_: save, library
 
 **Study file**:
-A Study exported from the browser: plain versioned JSON, `<name>.porytools.json`. How a Study
+A Study exported from the browser: plain versioned JSON, `<name>.porylabs.json`. How a Study
 is kept elsewhere or shared; replaced the copy-and-paste code.
 _Avoid_: code, save
 
@@ -596,7 +596,7 @@ Reprints with identical game text collapse to one card.
 _Avoid_: card ID (in UI text), version
 
 **Support**:
-Whether porytools models a card's effect: supported, or unsupported (treated as blank: it can
+Whether porylabs models a card's effect: supported, or unsupported (treated as blank: it can
 be played but does nothing). Shown to users. A card is supported when every part an offered
 analysis could read has its effect ([ADR 0006](docs/adr/0006-support-relative-to-offered-analyses.md));
 a Pokémon with such a part missing (its Ability, an attack) is unsupported, only those parts
@@ -611,7 +611,7 @@ engine rejects it (`AttackUnsupported`).
 _Avoid_: plain, simple (for these)
 
 **Template**:
-A card text, word for word, whose effect porytools knows, so every card printing exactly
+A card text, word for word, whose effect porylabs knows, so every card printing exactly
 that text is supported and verified with no card file of its own (Special Condition:
 "Your opponent's Active Pokémon is now Poisoned."). The owner approves each template; near
 misses ("… is now Burned and Confused.") don't match.

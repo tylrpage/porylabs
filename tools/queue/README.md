@@ -5,8 +5,8 @@ queues them and answers what's waiting; then steps away while the queue builds t
 issues one at a time, each in a fresh headless Claude session. A session that hits a call
 only the owner can make parks the issue with a question and the queue moves on.
 
-Generic: nothing here is porytools-specific. A repo uses it with a `queue.config.json` at its
-root and a project instructions file (porytools: `docs/queue-instructions.md`).
+Generic: nothing here is porylabs-specific. A repo uses it with a `queue.config.json` at its
+root and a project instructions file (porylabs: `docs/queue-instructions.md`).
 
 ## States (labels)
 
@@ -37,7 +37,7 @@ Repository admin role) so only the owner can push.
 ## Commands
 
 **Identity** (`identity` in `queue.config.json`):
-- `"owner"` (porytools today, while its bot account is under GitHub review): GitHub calls use
+- `"owner"` (porylabs today, while its bot account is under GitHub review): GitHub calls use
   the owner's own `gh` login.
 - `"bot"`: calls use a separate account's token from the env var `botTokenEnv` names
   (`QUEUE_GH_TOKEN`), never the owner's own login.

@@ -26,14 +26,14 @@ Terms follow `GLOSSARY.md` (action, change, log, viewpoint, branch).
 Laid out like the official playmat: prizes left, deck and discard right, the Active Spot in
 the centre with the Bench behind it, the Stadium on the middle line. The top player is
 mirrored top to bottom only (Active nearest the middle line), so both players' prizes are on
-the left and both Active Spots line up. Drawn in porytools' own plain style from the theme tokens (light and dark mode),
+the left and both Active Spots line up. Drawn in porylabs' own plain style from the theme tokens (light and dark mode),
 with none of Live's art, mat, badge shapes or colours.
 
 - **Who's at the bottom:** the record's viewpoint player. For all-seeing records Player 1,
   unless Viewpoint picks Player 2, which flips the board.
 - **Card faces:** the small image from `cards.json` (TCGdex / pokemontcg.io CDN, never
   hosted). No image: a drawn placeholder face with name, HP and type.
-- **Card backs:** our own back, never the official one: the porytools p on a field coloured
+- **Card backs:** our own back, never the official one: the porylabs p on a field coloured
   by seat (docs/ux-guidelines.md, "Look"; `CardBack` in `replay/CardFace.tsx`). Used for the
   deck, prizes, the opponent's hand, unknown cards and face-down Pokémon. A back outside
   either player's area (a dialog, the caption's strip) takes your colours.
@@ -254,12 +254,12 @@ and Start over.
   Odds from here) until those go.
 - **Saved in IndexedDB** after every change; the site asks the browser to keep its storage
   (`navigator.storage.persist()`). Storage that's full says so ("Couldn't save: this
-  browser's storage for porytools is full. Delete a Study you don't need."), never silently.
+  browser's storage for porylabs is full. Delete a Study you don't need."), never silently.
   A **new** Study (New, Open a file) the storage refuses still opens, unsaved, at
   its own address, and says why and what it means: full, "This Study isn't saved: this
-  browser's storage for porytools is full. Leaving or reloading loses it. Export it to keep a
+  browser's storage for porylabs is full. Leaving or reloading loses it. Export it to keep a
   copy, or delete a Study you don't need."; turned off, "This Study isn't saved: this browser
-  isn't keeping data for porytools (a private window, or site data blocked). Leaving or
+  isn't keeping data for porylabs (a private window, or site data blocked). Leaving or
   reloading loses it. Export it to keep a copy." Your Studies doesn't list it; Export works
   as on any Study. Built (`web/src/replay/studies.ts`, `saveNewStudy`): it is kept in the
   page's memory only, and each change tries to save it again; once a save works it is an
@@ -297,14 +297,14 @@ and Start over.
   bar's name does, through the same field (`replay/NameField.tsx`): Enter or clicking away
   saves, Escape cancels, spaces at either end are trimmed, and an empty name keeps the old
   one. No Save or Cancel buttons.
-- **Study files, not codes:** **Export** downloads `<Study name>.porytools.json`, plain
+- **Study files, not codes:** **Export** downloads `<Study name>.porylabs.json`, plain
   versioned JSON with the name, the record, goals and notes; an import still at its
   questions exports its log (anonymized, as stored), deck and answers, and opening the file
   continues the questions. A finished import's file also carries its log (anonymized, as
   stored), deck and answers, so the Study opened from it still offers Change answers; one
   made before that has none and opens as a plain Study. Copy Study, Paste a Study and the old codes' reader go (no
   outside users). Decklist links in the URL stay.
-  Built (`web/src/replay/studyFile.ts`): `{format: "porytools-study", version: 2, name, …}`
+  Built (`web/src/replay/studyFile.ts`): `{format: "porylabs-study", version: 2, name, …}`
   (version 1 was the code's JSON, not read) with `record`, `notes` and `goals` (goals as
   stored, without their page numbering), or `import` holding the log (anonymized when
   written), deck, prizes, played prints, answers, stage and question, plus the notes, goals
@@ -313,13 +313,13 @@ and Start over.
   (log, deck, prizes, played prints, answers); read back, it is the finished import again,
   with those notes and goals. A bare game record file opens too, as a Study with nothing else,
   named "Study · Dec 17". Refused with a message: not JSON or not a Study file ("This isn't a
-  porytools Study file."), a newer version, goals this version can't read, a damaged record or
+  porylabs Study file."), a newer version, goals this version can't read, a damaged record or
   import. **Open a file** and a drop on the list take any number of files. One file opens at
   once as a new Saved Study under the file's name. Several are each saved as a new Saved
   Study and the list stays, showing them first; a file that can't be read is named in the
-  message with its reason ("Couldn't open notes.txt. This isn't a porytools Study file."), and
+  message with its reason ("Couldn't open notes.txt. This isn't a porylabs Study file."), and
   the others still open. One of several the storage refuses isn't kept: the message names it
-  and says why ("Couldn't save <name>: this browser's storage for porytools is full…").
+  and says why ("Couldn't save <name>: this browser's storage for porylabs is full…").
 
 ### The menu bar (M6.3)
 
@@ -353,7 +353,7 @@ the node you're on (and the import's question, when it's at one), the import's l
 every goal in the Study, each with its run (and its error when it failed), plus which goal you
 have open ("Every goal in this Study, and the one you have open"). No goal checkboxes (owner,
 2026-12-17, #233). **Send report** posts it (below); **Download report**
-(`porytools-report-<date>.json`) is the smaller fallback, for offline or a failed send. A
+(`porylabs-report-<date>.json`) is the smaller fallback, for offline or a failed send. A
 Report is only the menu bar's (owner, 2026-12-17): no goal card, question panel or prize panel
 has a report button, since the report attaches every goal's run, and its error when it
 failed. The import's stop note keeps its **Report a problem**. The dialog says what gets
@@ -383,17 +383,17 @@ limit per visitor (Turnstile only if spam appears).
 
 Built (M6.3 08, `web/functions/api/report.ts`): the function stores the body as sent, with
 when it came in, in `reports`. It refuses a body over 1,000,000 bytes (413), anything whose
-`format` isn't `porytools-report` (400), and a fourth send within a minute from one visitor
+`format` isn't `porylabs-report` (400), and a fourth send within a minute from one visitor
 (429). A visitor is a SHA-256 hash of the IP address, kept only in `sends` and deleted once
 older than the minute; a report keeps no visitor. The tables are in `web/migrations/`; a new
 one is applied with `npx wrangler d1 migrations apply porytools-reports --remote` before the
 deploy that uses it (`--local` for the dev copy). The dialog's **Send report** (primary) posts
 the same JSON Download report saves; sent, it says "Report sent. Thank you!" and the button
 goes. A refused or failed send says why ("This report is too big to send.", "Too many reports
-from you in the last minute.", "The report couldn't be sent.", or "Couldn't reach porytools:
+from you in the last minute.", "The report couldn't be sent.", or "Couldn't reach porylabs:
 you may be offline.") and "Download it instead and send the file to the site owner."
 Download report is always there, the plain button beside it. The list is introduced as "Send
-report sends what you write and these to porytools' reports database, kept so the site's
+report sends what you write and these to porylabs' reports database, kept so the site's
 owner can fix the problem:", then "Nothing else is sent." About's **Privacy** note: nothing
 leaves the browser unless you press Send report; what a report holds and why it's kept; no
 account, name or IP address kept with it, the IP used scrambled for the rate limit only.
@@ -507,7 +507,7 @@ Top to bottom:
 
 1. The goal in words and its horizon ("This turn"; "Next turn" with "If your opponent does
    nothing on their turn"; at node 0 "By your turn 2, going second").
-2. "Best line porytools found" over the number: **64%**. A 0% answer because a piece of a
+2. "Best line porylabs found" over the number: **64%**. A 0% answer because a piece of a
    Can attack or In play goal has no way left this turn (`docs/solver.md`, "Pieces and ways")
    says which under the number, in one line: "No way to get 2 more Energy onto Mega Lucario
    ex this turn", "No way to get Mega Lucario ex into the Active Spot this turn", "No way to

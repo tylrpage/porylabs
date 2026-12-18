@@ -1,9 +1,9 @@
 //! Capped chance groups (ticket M6 23) on a real node: node 26 of the Lucario sample, where
 //! Fighting Gong is the player's first look at their deck.
 
-use porytools_solver::engine::{ChanceKind, Command, Pause, Session};
-use porytools_solver::game;
-use porytools_solver::solver::{Expand, Horizon, Move, line_tree_from};
+use porylabs_solver::engine::{ChanceKind, Command, Pause, Session};
+use porylabs_solver::game;
+use porylabs_solver::solver::{Expand, Horizon, Move, line_tree_from};
 
 mod common;
 use common::cards;

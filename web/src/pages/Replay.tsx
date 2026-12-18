@@ -1767,7 +1767,7 @@ function foldLine(
 }
 
 type Tab = 'log' | 'analysis'
-const TAB_KEY = 'porytools.replay.tab'
+const TAB_KEY = 'porylabs.replay.tab'
 
 /** The wide view's last tab pick (a convenience: storage can be unavailable). */
 function savedTab(): Tab | null {

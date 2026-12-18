@@ -2,8 +2,8 @@
 //! with the list played: 4 Telepathic + 2 Basic Psychic Energy, or from 11/14 on 3 + 3.
 //! Every open question is answered with the record's current pick.
 
-use porytools_solver::game::{self, action::EndReason};
-use porytools_solver::import::{self, ImportInput, PlayedPrints};
+use porylabs_solver::game::{self, action::EndReason};
+use porylabs_solver::import::{self, ImportInput, PlayedPrints};
 
 mod common;
 use common::{answer_all, cards, decklist, read};

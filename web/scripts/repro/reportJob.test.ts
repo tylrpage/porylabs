@@ -15,7 +15,7 @@ const record = JSON.parse(
 ) as GameRecord
 let solver: Solver
 beforeAll(async () => {
-  solver = await loadSolver(read('../../src/game/wasm/porytools_solver_bg.wasm'))
+  solver = await loadSolver(read('../../src/game/wasm/porylabs_solver_bg.wasm'))
 })
 
 const goal = (key: string): Report['goals'][number] => ({
@@ -32,7 +32,7 @@ const goal = (key: string): Report['goals'][number] => ({
 
 /** A version 2 report at node 9 with two goals there, the second open. */
 const report: Report = {
-  format: 'porytools-report',
+  format: 'porylabs-report',
   version: 2,
   kind: 'bug',
   text: '',
@@ -69,7 +69,7 @@ describe('the repro script on a report', () => {
 
   it('refuses another format, version or a goal it lacks', () => {
     expect(pickGoal({ ...report, version: 3 }, undefined)).toMatch(/version 3/)
-    expect(pickGoal({ ...report, format: 'x' }, undefined)).toMatch(/Not a porytools report/)
+    expect(pickGoal({ ...report, format: 'x' }, undefined)).toMatch(/Not a porylabs report/)
     expect(pickGoal(report, 3)).toMatch(/no goal 3/)
   })
 })

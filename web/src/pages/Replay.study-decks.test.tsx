@@ -9,7 +9,7 @@ import { fixtureFetch } from '../cards/fixture.ts'
 import type { CardData } from '../cards/types.ts'
 import { parseDecklist } from '../deck/parse.ts'
 import { loadSolver, type Solver } from '../game/solver.ts'
-import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
+import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import type { Session } from '../replay/session.ts'
 import cardsJson from '../../public/data/cards.json?raw'
 import fleadLog from '../../../solver/tests/fixtures/live/flead-nszoro.txt?raw'
@@ -115,7 +115,7 @@ describe('Import from PTCG Live: Use a deck from your Studies', () => {
 
 describe('New game from a decklist: Use a deck from your Studies', () => {
   it('lists every saved deck, most recent first, and nothing fills from the Deck page', async () => {
-    localStorage.setItem('porytools.decklist', fleadDeck)
+    localStorage.setItem('porylabs.decklist', fleadDeck)
     await seedFour()
     // A new game's Study: its deck is the record's, written as PTCG Live writes a list.
     const db = new CardDb(JSON.parse(cardsJson) as CardData)

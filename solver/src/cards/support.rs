@@ -38,7 +38,7 @@ pub const OFFERED: Offered = Offered {
 pub enum Affects {
     /// A value a continuous effect changes.
     Value(ValueKind),
-    /// Anything: a script, or text porytools doesn't model.
+    /// Anything: a script, or text porylabs doesn't model.
     Script(When),
 }
 
@@ -99,7 +99,7 @@ impl Offered {
 }
 
 /// A part of a card: its name (a Pokémon's Ability or attack; none for a whole Trainer or
-/// Energy), what it can affect, and whether porytools applies its effect.
+/// Energy), what it can affect, and whether porylabs applies its effect.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Part<'c> {
     pub name: Option<&'c str>,

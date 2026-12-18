@@ -18,12 +18,12 @@
 
 use std::time::{Duration, Instant};
 
-use porytools_solver::card_data::Cards;
-use porytools_solver::engine::Session;
-use porytools_solver::game::Record;
-use porytools_solver::solver::map::{FloorAt, Limits, Stop, WIDTH, map_answer_timed};
-use porytools_solver::solver::reported_attempt;
-use porytools_solver::solver::{
+use porylabs_solver::card_data::Cards;
+use porylabs_solver::engine::Session;
+use porylabs_solver::game::Record;
+use porylabs_solver::solver::map::{FloorAt, Limits, Stop, WIDTH, map_answer_timed};
+use porylabs_solver::solver::reported_attempt;
+use porylabs_solver::solver::{
     Attempt, CardGroup, Expand, Goal, GoalAnswer, Horizon, Place, Question, SpeedUps, Thinning,
 };
 
@@ -105,7 +105,7 @@ fn the_map_beside_the_site_on_one_node() {
         (Err(_), Err(_)) => sample().into_iter().map(|(g, n)| (g.to_string(), n)).collect(),
         _ => panic!("set GAME and NODE, or neither for the sample"),
     };
-    porytools_solver::solver::map::report_progress(true);
+    porylabs_solver::solver::map::report_progress(true);
     let cap: u64 = std::env::var("CAP").ok().map_or(u64::MAX, |c| c.parse().unwrap());
     let cards = cards();
     println!(

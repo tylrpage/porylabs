@@ -91,7 +91,7 @@ export default function MenuBar({ study }: { study?: StudyMenus }) {
   return (
     <header className="menu-bar">
       <Link to="/" className="brand">
-        porytools
+        porylabs
       </Link>
       {study && (
         <>

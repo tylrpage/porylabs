@@ -1,6 +1,6 @@
 # What to fake
 
-porytools has almost no system boundaries: no backend, no network at runtime. So:
+porylabs has almost no system boundaries: no backend, no network at runtime. So:
 
 **Don't mock** the engine, fold, queries, card files or any other code in the repo. Build
 real boards and records instead (builders, fixtures under `solver/tests/fixtures/`).

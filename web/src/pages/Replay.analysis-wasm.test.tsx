@@ -7,7 +7,7 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixtureFetch } from '../cards/fixture.ts'
 import { loadSolver } from '../game/solver.ts'
-import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
+import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import afterFirstSearch from '../../../solver/tests/fixtures/solver-after-first-search.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
 import { downloadReport, forgetSaved, openReplay, seedStudy } from './replayTestPage.tsx'
@@ -52,7 +52,7 @@ describe('the Analysis tab through the WASM solver', () => {
     findOdds(sheet, 'Makuhita', 1)
     const cards = () => within(sheet).getAllByRole('article')
     expect(await within(cards()[0]).findByText('100%', {}, slow)).toBeVisible()
-    expect(cards()[0]).toHaveTextContent('Best line porytools found')
+    expect(cards()[0]).toHaveTextContent('Best line porylabs found')
 
     // One Makuhita left in the deck: never two.
     fireEvent.click(within(sheet).getByRole('button', { name: 'Add a goal' }))

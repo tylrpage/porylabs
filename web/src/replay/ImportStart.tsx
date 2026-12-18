@@ -11,7 +11,7 @@ import { importRunner, type LogNeed, type Solver } from '../game/solver.ts'
 import type { Session } from './session.ts'
 import { fitsLog, useStudyDecks, type StudyDeck } from './studyDecks.ts'
 
-const isRecordText = (text: string) => /"format"\s*:\s*"porytools-game"/.test(text)
+const isRecordText = (text: string) => /"format"\s*:\s*"pory(labs|tools)-game"/.test(text)
 
 export default function ImportStart({
   db,

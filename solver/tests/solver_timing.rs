@@ -8,8 +8,8 @@
 
 use std::time::Instant;
 
-use porytools_solver::game::{self, ActionKind};
-use porytools_solver::solver::{Horizon, SpeedUps, odds_within};
+use porylabs_solver::game::{self, ActionKind};
+use porylabs_solver::solver::{Horizon, SpeedUps, odds_within};
 
 mod common;
 use common::cards;

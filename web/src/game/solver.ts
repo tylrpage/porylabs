@@ -3,7 +3,7 @@
 import type { CardDb } from '../cards/db.ts'
 import type { Card } from '../cards/types.ts'
 import type { ImportJob, ImportReply } from './importWorker.ts'
-import init, * as wasm from './wasm/porytools_solver.js'
+import init, * as wasm from './wasm/porylabs_solver.js'
 import type { ImportInput } from './types/ImportInput'
 import type { ImportResult } from './types/ImportResult'
 import type { Knowledge } from './types/Knowledge'

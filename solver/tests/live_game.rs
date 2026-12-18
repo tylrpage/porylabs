@@ -2,8 +2,8 @@
 //! `fixtures/live/ptcgl-game.txt`, so it can't drift from the importer. Regenerate it with
 //! `UPDATE_FIXTURES=1 cargo test --test live_game`.
 
-use porytools_solver::game::{self, ChangeKind, Record};
-use porytools_solver::import::{self, ImportInput};
+use porylabs_solver::game::{self, ChangeKind, Record};
+use porylabs_solver::import::{self, ImportInput};
 use serde_json::Value;
 
 mod common;

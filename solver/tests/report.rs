@@ -6,9 +6,9 @@
 
 mod common;
 use common::report::{Report, TEST_CAP, board, dump, hand, solver_section};
-use porytools_solver::solver::missed_lines::Source;
-use porytools_solver::solver::positions::{self, Positions};
-use porytools_solver::solver::{Attempt, GoalAnswer, Thinning, rules_attempt};
+use porylabs_solver::solver::missed_lines::Source;
+use porylabs_solver::solver::positions::{self, Positions};
+use porylabs_solver::solver::{Attempt, GoalAnswer, Thinning, rules_attempt};
 
 #[test]
 #[ignore = "run by hand on a report's job file"]
@@ -202,7 +202,7 @@ fn lucario_node_23_riolu_and_makuhita_is_no_longer_not_exact() {
     // Air Balloon apart: `NotExact`, within seconds at "No thinning searches". The limits err
     // high now: at the tests' cap it is Too big (Fighting Gong's `Prizes` chance has tens of
     // thousands of groups), never `NotExact`.
-    use porytools_solver::solver::Thinning;
+    use porylabs_solver::solver::Thinning;
     let mut report = Report::load("tests/fixtures/reports/lucario-node-23-riolu-and-makuhita.job.json");
     report.thinning = Thinning::NoSearches;
     let attempt = report.attempt();
@@ -271,14 +271,14 @@ fn no_report_fixture_answers_worse_than_at_the_positions_baseline() {
 fn a_report_job_runs_at_its_thinning_level_and_one_from_before_the_option_at_all() {
     // The thinning option (#103): the page's job carries its level, and the reproduced run uses
     // it. The kept fixtures are from before the option, so they run at "All thinning".
-    use porytools_solver::solver::Thinning;
+    use porylabs_solver::solver::Thinning;
     let path = "tests/fixtures/reports/lucario-node-67-air-balloon.job.json";
     let old = Report::load(path);
     assert_eq!(old.thinning, Thinning::All);
     let full = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
     let mut file: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(full).unwrap()).unwrap();
     file["job"]["thinning"] = "none".into();
-    let copy = std::env::temp_dir().join("porytools-report-thinning-none.job.json");
+    let copy = std::env::temp_dir().join("porylabs-report-thinning-none.job.json");
     std::fs::write(&copy, file.to_string()).unwrap();
     let report = Report::load(copy.to_str().unwrap());
     assert_eq!(report.thinning, Thinning::None);

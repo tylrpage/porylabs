@@ -46,10 +46,10 @@ afterEach(async () => {
 })
 
 const report = (text = 'Riolu was in the deck') =>
-  JSON.stringify({ format: 'porytools-report', version: 3, kind: 'bug', text })
+  JSON.stringify({ format: 'porylabs-report', version: 3, kind: 'bug', text })
 
 function post(body: string, ip = '203.0.113.7', now = Date.now()) {
-  const request = new Request('https://porytools.com/api/report', {
+  const request = new Request('https://porylabs.com/api/report', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
     body,

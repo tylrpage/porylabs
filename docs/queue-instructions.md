@@ -1,4 +1,4 @@
-# porytools: instructions for a queued issue
+# porylabs: instructions for a queued issue
 
 Read by every unattended session the work queue starts (`tools/queue/`, config in
 `queue.config.json`), after the generic rules in `tools/queue/queue-session-rules.md` and `tools/queue/ticket-rules.md`. `CLAUDE.md`

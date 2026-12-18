@@ -73,11 +73,11 @@ Only offer to create an ADR when all three are true:
 
 If any of the three is missing, skip the ADR. Use the format in [ADR-FORMAT.md](./ADR-FORMAT.md).
 
-## porytools notes
+## porylabs notes
 
 - One context: `GLOSSARY.md` at the repo root. Specs (`docs/game-format.md`) use its terms; when a spec and the glossary disagree, raise it.
 - Many past decisions already live in `CLAUDE.md` (one-line rules) and the Decisions table of `docs/game-format.md`. Don't copy those into ADRs. An ADR is for a new decision whose *why* is too long for a one-line rule; `CLAUDE.md` can link to it.
 - Game terms follow the official rulebook and PTCG Live wording (Active Spot, Bench, Prize cards, Supporter). The owner decides when the game's own word and ours differ.
 
-<!-- Adapted from mattpocock/skills (MIT, see ../LICENSE-mattpocock-skills): porytools notes added. -->
+<!-- Adapted from mattpocock/skills (MIT, see ../LICENSE-mattpocock-skills): porylabs notes added. -->
 

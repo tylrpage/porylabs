@@ -3,7 +3,7 @@
 // since app code is type-checked without Node's types.
 import { describe, expect, it } from 'vitest'
 import { cardDataFor, loadSolver, type GameRecord } from './solver'
-import wasmDataUrl from './wasm/porytools_solver_bg.wasm?inline'
+import wasmDataUrl from './wasm/porylabs_solver_bg.wasm?inline'
 import liveGame from '../../../solver/tests/fixtures/ptcgl-game.json?raw'
 import solverOpening from '../../../solver/tests/fixtures/solver-opening.json?raw'
 import liveLog from '../../../solver/tests/fixtures/live/flead-nszoro.txt?raw'

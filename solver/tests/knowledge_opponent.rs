@@ -4,10 +4,10 @@
 
 use std::collections::BTreeMap;
 
-use porytools_solver::card_data::Cards;
-use porytools_solver::game::knowledge::{OpponentDeck, opponent_deck};
-use porytools_solver::game::{self, ActionKind, ChangeKind, Record, Zone};
-use porytools_solver::import::{self, ImportInput};
+use porylabs_solver::card_data::Cards;
+use porylabs_solver::game::knowledge::{OpponentDeck, opponent_deck};
+use porylabs_solver::game::{self, ActionKind, ChangeKind, Record, Zone};
+use porylabs_solver::import::{self, ImportInput};
 use serde_json::{Value, json};
 
 mod common;
@@ -261,7 +261,7 @@ fn all_seeing_with(contents: Value, more: Value) -> Record {
     ];
     nodes.extend(more.as_array().unwrap().iter().cloned());
     let record = json!({
-        "format": "porytools-game", "version": 1, "viewpoint": "all", "source": "handwritten",
+        "format": "porylabs-game", "version": 1, "viewpoint": "all", "source": "handwritten",
         "players": [{}, {}],
         "start": { "players": [
             { "deck": { "count": 10, "contents": contents.clone() } },

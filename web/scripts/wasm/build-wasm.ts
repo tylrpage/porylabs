@@ -43,7 +43,7 @@ function sh(script: string): void {
 // newer than the built WASM, e.g. after the work queue lands a ticket or a pull. Git gives the
 // files it changes a fresh mtime, so mtimes are enough.
 if (process.argv.includes('--if-stale')) {
-  const built = path.join(web, 'src', 'game', 'wasm', 'porytools_solver_bg.wasm')
+  const built = path.join(web, 'src', 'game', 'wasm', 'porylabs_solver_bg.wasm')
   const builtAt = existsSync(built) ? statSync(built).mtimeMs : 0
   const sources = ['src', '.cargo', 'Cargo.toml', 'Cargo.lock'].map((p) => path.join(solver, p))
   const newest = (p: string): number => {

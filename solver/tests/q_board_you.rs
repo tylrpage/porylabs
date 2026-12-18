@@ -3,8 +3,8 @@
 //! dependent pair. Which Lunatone used Lunar Cycle isn't asked: its limit is on the
 //! player, so nothing reads which one used it.
 
-use porytools_solver::game::{self, ActionKind};
-use porytools_solver::import::{self, Answer, ImportInput, ImportResult};
+use porylabs_solver::game::{self, ActionKind};
+use porylabs_solver::import::{self, Answer, ImportInput, ImportResult};
 
 mod common;
 use common::{answer_all, cards, decklist, line_of, read};

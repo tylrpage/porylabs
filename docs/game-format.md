@@ -27,7 +27,7 @@ the owner in the M3 design session (2026-11-24); this file is the spec. The Rust
 
 ```jsonc
 {
-  "format": "porytools-game",
+  "format": "porylabs-game",
   "version": 1,
   "viewpoint": 0,                 // 0 | 1 | "all"
   "source": "ptcgl-import",       // "solver" | "manual" | "ptcgl-import" | "handwritten"
@@ -368,7 +368,7 @@ are the truth.
 Going first with a single Basic in hand; prizes known because the record is all-seeing.
 
 ```jsonc
-{ "format": "porytools-game", "version": 1, "viewpoint": "all", "source": "solver",
+{ "format": "porylabs-game", "version": 1, "viewpoint": "all", "source": "solver",
   "players": [{ "decklist": [["PRE-9", 4], /* … 60 cards */] }, {}],
   "start": { "players": [{ "deck": { "count": 60, "contents": [/* the decklist */] } },
                          { "deck": { "count": 0 } }] },

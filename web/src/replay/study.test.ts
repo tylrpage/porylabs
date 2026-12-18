@@ -4,7 +4,7 @@ import type { GameRecord } from '../game/solver.ts'
 import { MAX_NOTE, noteGlimpse, type Study, type StudyGoal, thinningOf } from './study.ts'
 import { readStudyFile, writeStudyFile } from './studyFile.ts'
 
-const record = { format: 'porytools-game', version: 1, nodes: [] } as unknown as GameRecord
+const record = { format: 'porylabs-game', version: 1, nodes: [] } as unknown as GameRecord
 const study: Study = { record, notes: [], goals: [] }
 
 const goal = (id: number, node: number | null, note?: string): StudyGoal => ({
@@ -25,12 +25,12 @@ function decodeStudy(text: string): { study: Study } | { error: string } {
 }
 /** A Study file written by hand. */
 const codeOf = (body: object) =>
-  JSON.stringify({ format: 'porytools-study', version: 2, name: 'A Study', record, ...body })
+  JSON.stringify({ format: 'porylabs-study', version: 2, name: 'A Study', record, ...body })
 
 describe('goals and notes in a Study file', () => {
   it('refuses a newer version without reading any of it', () => {
     const future = JSON.stringify({
-      format: 'porytools-study',
+      format: 'porylabs-study',
       version: 99,
       record,
       goals: [{ new: 'shape' }],

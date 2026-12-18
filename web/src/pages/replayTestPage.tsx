@@ -80,7 +80,7 @@ export async function seedSaved(
 
 /** Saves this session where the site kept its one session before Your Studies. */
 export function seedOldSession(session: unknown) {
-  localStorage.setItem('porytools.replay.session', JSON.stringify(session))
+  localStorage.setItem('porylabs.replay.session', JSON.stringify(session))
 }
 
 /** Makes every save fail as a full storage does. */
@@ -153,7 +153,7 @@ export function pickMenuItem(menu: string, item: string) {
 
 /** The menu bar's logo: home, the list. */
 export function goHome() {
-  fireEvent.click(screen.getByRole('link', { name: 'porytools' }))
+  fireEvent.click(screen.getByRole('link', { name: 'porylabs' }))
 }
 
 /** A Study file, as Export downloads it. */

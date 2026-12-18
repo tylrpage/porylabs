@@ -5,13 +5,13 @@
 
 mod common;
 
-use porytools_solver::card_data::Cards;
-use porytools_solver::engine::{
+use porylabs_solver::card_data::Cards;
+use porylabs_solver::engine::{
     ChanceKind, ChoiceKind, Command, EngineError, Opponent, Outcome, Pause, Pick, Reason, Session,
 };
-use porytools_solver::game::action::{ActionKind, Coin};
-use porytools_solver::game::record::{Contents, PLACEHOLDER};
-use porytools_solver::game::{self, Record, State};
+use porylabs_solver::game::action::{ActionKind, Coin};
+use porylabs_solver::game::record::{Contents, PLACEHOLDER};
+use porylabs_solver::game::{self, Record, State};
 
 /// Mega Lucario ex (a real list): Basics are Meowth ex, Solrock, Makuhita, Lunatone, Riolu.
 const DECK: &str = "solver/tests/fixtures/live/mlucario-ceruledge.deck.txt";

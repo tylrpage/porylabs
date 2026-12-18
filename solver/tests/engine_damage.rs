@@ -7,11 +7,11 @@
 
 mod common;
 
-use porytools_solver::card_data::Cards;
-use porytools_solver::engine::{Command, Opponent, Outcome, Pause, Pick, Session};
-use porytools_solver::game::action::{ChangeKind, Coin, ConditionKind};
-use porytools_solver::game::record::Contents;
-use porytools_solver::game::{self, Id, Player};
+use porylabs_solver::card_data::Cards;
+use porylabs_solver::engine::{Command, Opponent, Outcome, Pause, Pick, Session};
+use porylabs_solver::game::action::{ChangeKind, Coin, ConditionKind};
+use porylabs_solver::game::record::Contents;
+use porylabs_solver::game::{self, Id, Player};
 
 /// Psychic, Weakness Darkness, Resistance Fighting, 130 HP.
 const MEWTWO: &str = "SCR-59";

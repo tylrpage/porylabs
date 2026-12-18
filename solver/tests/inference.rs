@@ -2,8 +2,8 @@
 //! log in two versions. In one the clue settles the choice (no question); in its twin the
 //! clue is missing or blocked, so the question is still asked.
 
-use porytools_solver::game;
-use porytools_solver::import::{self, ImportInput, ImportResult, Pick};
+use porylabs_solver::game;
+use porylabs_solver::import::{self, ImportInput, ImportResult, Pick};
 
 mod common;
 use common::{asked_at, cards};

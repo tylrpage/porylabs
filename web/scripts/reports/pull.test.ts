@@ -21,7 +21,7 @@ const wrangler = (...args: string[]) =>
 let db: string
 let out: string
 const report = (text: string) =>
-  JSON.stringify({ format: 'porytools-report', version: 3, kind: 'bug', text }, null, 2)
+  JSON.stringify({ format: 'porylabs-report', version: 3, kind: 'bug', text }, null, 2)
 const insert = (received: string, body: string) =>
   wrangler(
     'd1',
@@ -32,8 +32,8 @@ const insert = (received: string, body: string) =>
   )
 
 beforeAll(() => {
-  db = mkdtempSync(join(tmpdir(), 'porytools-reports-db-'))
-  out = mkdtempSync(join(tmpdir(), 'porytools-reports-out-'))
+  db = mkdtempSync(join(tmpdir(), 'porylabs-reports-db-'))
+  out = mkdtempSync(join(tmpdir(), 'porylabs-reports-out-'))
   wrangler('d1', 'migrations', 'apply', 'porytools-reports')
 }, 60000)
 

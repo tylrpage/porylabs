@@ -35,7 +35,7 @@ function Tile({ theme }: { theme: Theme }) {
     <section className="tile" aria-label={theme === 'light' ? 'Light' : 'Dark'} data-theme={theme}>
       <header className="site-header tile-header">
         <a href="/" className="brand">
-          porytools
+          porylabs
         </a>
         <nav aria-label={`Tabs, ${theme}`}>
           <a href="/deck">Deck</a>
@@ -92,7 +92,7 @@ function Tile({ theme }: { theme: Theme }) {
         <article className="tile-panel cut" aria-label={`Goal card, ${theme}`}>
           <p className="tile-goal-words">Dragapult ex in play</p>
           <p className="muted small">This turn</p>
-          <p className="muted small tile-goal-label">Best line porytools found</p>
+          <p className="muted small tile-goal-label">Best line porylabs found</p>
           <p className="tile-goal-odds">63%</p>
           <p className="tile-goal-picked small">With your choices: 58%</p>
           <p className="muted small">Outs (9, 1 unsupported)</p>

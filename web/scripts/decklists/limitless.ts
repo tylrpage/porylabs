@@ -42,7 +42,7 @@ export function parseListIds(html: string): number[] {
 
 /**
  * limitlesstcg.com/decks/list/<id>: the decklist, in PTCG Live export format with section
- * headers, so porytools' own parser reads it.
+ * headers, so porylabs' own parser reads it.
  */
 export function parseDecklistPage(html: string): string[] {
   const sections: Record<string, string[]> = { pokemon: [], trainer: [], energy: [] }

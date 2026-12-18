@@ -2,8 +2,8 @@
 //! real node, through the solver's seam: goal + record + node → the outs and the cards they
 //! require. Expected values from the cards' text.
 
-use porytools_solver::card_data::Cards;
-use porytools_solver::solver::{OutKind, OutPlace, Outs, outs};
+use porylabs_solver::card_data::Cards;
+use porylabs_solver::solver::{OutKind, OutPlace, Outs, outs};
 
 mod common;
 use common::cards;

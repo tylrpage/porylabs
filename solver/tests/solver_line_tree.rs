@@ -5,12 +5,12 @@
 
 use std::time::Instant;
 
-use porytools_solver::card_data::Cards;
-use porytools_solver::engine::{Chance, ChanceKind, Command, Outcome, Pause, Session};
-use porytools_solver::game::action::Coin;
-use porytools_solver::game::record::{Contents, Node};
-use porytools_solver::game::{self, Print, Record, State};
-use porytools_solver::solver::{
+use porylabs_solver::card_data::Cards;
+use porylabs_solver::engine::{Chance, ChanceKind, Command, Outcome, Pause, Session};
+use porylabs_solver::game::action::Coin;
+use porylabs_solver::game::record::{Contents, Node};
+use porylabs_solver::game::{self, Print, Record, State};
+use porylabs_solver::solver::{
     Expand, GoalAnswer, GoalOdds, Horizon, LineStep, LineTree, SpeedUps, line_tree_with, odds_with,
 };
 

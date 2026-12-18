@@ -1,7 +1,7 @@
 //! A small scripted driver for engine tests and the engine Sample (ticket M4 03).
 
-use porytools_solver::engine::{ChoiceKind, Command, Pause, Pick, Session};
-use porytools_solver::game::action::Coin;
+use porylabs_solver::engine::{ChoiceKind, Command, Pause, Pick, Session};
+use porylabs_solver::game::action::Coin;
 
 /// Plays on until `stop` holds or the game is over, with a fixed script: call heads, the
 /// coin flip's winner goes first, every chance rolled, every extra draw and "may" taken; the first

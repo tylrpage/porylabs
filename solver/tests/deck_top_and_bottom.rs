@@ -2,13 +2,13 @@
 //! cards first, then the pool, and only when the pool has run out the known bottom cards, from
 //! the top down. A shuffle returns them all to the pool.
 
-use porytools_solver::game::{self, Record, State};
+use porylabs_solver::game::{self, Record, State};
 use serde_json::{Value, json};
 
 /// A record from a small known deck (4 Fan Rotom, 4 Basic Grass Energy) and its actions.
 fn small(actions: Value) -> Record {
     let record = json!({
-        "format": "porytools-game", "version": 1, "viewpoint": "all", "source": "handwritten",
+        "format": "porylabs-game", "version": 1, "viewpoint": "all", "source": "handwritten",
         "players": [{}, {}],
         "start": { "players": [
             { "deck": { "count": 8, "contents": [["PRE-9", 4], ["MEE-1", 4]] } },

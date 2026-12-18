@@ -8,7 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { answer, FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
 import type { GoalAnswer } from '../game/types/GoalAnswer.ts'
-import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
+import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import board from '../../../solver/tests/fixtures/solver-options-board.json?raw'
 import optionsAnswer from '../../../solver/tests/fixtures/solver-options-answer.json?raw'
 import meowthBoard from '../../../solver/tests/fixtures/solver-meowth-board.json?raw'
@@ -201,10 +201,10 @@ describe('the line tree', () => {
   it('shows the best line odds, and the odds with the options picked', async () => {
     const sheet = await withTree()
     const card = within(sheet).getByRole('article', { name: /Makuhita/ })
-    expect(card).toHaveTextContent(/Best line porytools found\s*98%/)
+    expect(card).toHaveTextContent(/Best line porylabs found\s*98%/)
     expect(card).toHaveTextContent('With your choices: 98%')
     pick(picker(sheet, 'Your play'), 'Play Judge · 75%')
-    expect(card).toHaveTextContent(/Best line porytools found\s*98%/)
+    expect(card).toHaveTextContent(/Best line porylabs found\s*98%/)
     expect(card).toHaveTextContent('With your choices: 75%')
     // Looking at another group changes nothing about how you play.
     pick(picker(sheet, 'If you draw'), 'No way to the goal · 25%')

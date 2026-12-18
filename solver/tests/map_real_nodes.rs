@@ -28,11 +28,11 @@
 
 use std::time::Duration;
 
-use porytools_solver::card_data::Cards;
-use porytools_solver::engine::Session;
-use porytools_solver::game::Record;
-use porytools_solver::solver::map::{Limits, Stop, WIDTH, map_answer_timed};
-use porytools_solver::solver::{
+use porylabs_solver::card_data::Cards;
+use porylabs_solver::engine::Session;
+use porylabs_solver::game::Record;
+use porylabs_solver::solver::map::{Limits, Stop, WIDTH, map_answer_timed};
+use porylabs_solver::solver::{
     CardGroup, Expand, Goal, GoalOdds, Horizon, Place, Question, SolveError, SpeedUps, Thinning, odds_within,
 };
 
@@ -107,7 +107,7 @@ enum Kind {
 fn on_a_sample_of_real_nodes_the_range_holds_the_reference_for_x_is_active() {
     // Every put the DSL-word filter skips is tried on the copy too (#183): one the engine
     // finds nearer panics with its card, place and piece.
-    porytools_solver::solver::map::check_the_word_filter(true);
+    porylabs_solver::solver::map::check_the_word_filter(true);
     let cards = cards();
     let kept = kept();
     let mut failures = Vec::new();

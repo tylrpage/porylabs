@@ -1,9 +1,9 @@
 //! Helpers for the solver's tests on real records.
 
-use porytools_solver::card_data::Cards;
-use porytools_solver::game::Record;
-use porytools_solver::import::{self, ImportInput};
-use porytools_solver::solver::{CardGroup, Goal, Going, Horizon};
+use porylabs_solver::card_data::Cards;
+use porylabs_solver::game::Record;
+use porylabs_solver::import::{self, ImportInput};
+use porylabs_solver::solver::{CardGroup, Goal, Going, Horizon};
 
 use super::{answer_all, decklist, read};
 

@@ -2,7 +2,7 @@
 // (docs/replay-viewer.md, "Report (M6.3)"). A Cloudflare Pages Function, deployed with the site;
 // the database is bound as REPORTS in wrangler.toml, its tables are in migrations/.
 //
-// Refused: a body over MAX_REPORT_BYTES (413), anything but a porytools report (400), and a
+// Refused: a body over MAX_REPORT_BYTES (413), anything but a porylabs report (400), and a
 // visitor's send past RATE_LIMIT within RATE_WINDOW_MS (429). A visitor is a hash of their IP
 // address, kept only in `sends` and only for the window; the report itself is stored as sent.
 
@@ -31,7 +31,9 @@ export const RATE_LIMIT = 3
 export const RATE_WINDOW_MS = 60_000
 
 /** Must match REPORT_FORMAT in src/replay/report.ts (not imported: it would bundle the app). */
-const REPORT_FORMAT = 'porytools-report'
+const REPORT_FORMAT = 'porylabs-report'
+/** Pages still open from before the rename to porylabs send this. */
+const LEGACY_REPORT_FORMAT = 'porytools-report'
 
 const json = (status: number, body: object, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), {
@@ -53,7 +55,9 @@ function isReport(text: string): boolean {
     return (
       typeof value === 'object' &&
       value !== null &&
-      (value as { format?: unknown }).format === REPORT_FORMAT
+      [REPORT_FORMAT, LEGACY_REPORT_FORMAT].includes(
+        (value as { format?: unknown }).format as string,
+      )
     )
   } catch {
     return false

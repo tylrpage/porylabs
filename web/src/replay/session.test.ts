@@ -29,13 +29,13 @@ describe('migrate', () => {
   })
 
   it('opens a record saved before Studies as a Study', () => {
-    const record = { format: 'porytools-game', version: 1, nodes: [] }
+    const record = { format: 'porylabs-game', version: 1, nodes: [] }
     const saved = { kind: 'record', json: JSON.stringify(record) } as unknown as Session
     expect(migrate(saved)).toEqual({ kind: 'study', study: { record, notes: [], goals: [] } })
   })
 
   it('gives a Study saved before notes an empty list', () => {
-    const record = { format: 'porytools-game', version: 1, nodes: [] }
+    const record = { format: 'porylabs-game', version: 1, nodes: [] }
     const saved = { kind: 'study', study: { record } } as unknown as Session
     expect(migrate(saved)).toEqual({ kind: 'study', study: { record, notes: [], goals: [] } })
   })

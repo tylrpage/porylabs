@@ -56,7 +56,7 @@ describe('Saved Studies', () => {
   it('makes the one session localStorage kept before the first Saved Study', async () => {
     // As saved before Your Studies, from before notes and goals.
     localStorage.setItem(
-      'porytools.replay.session',
+      'porylabs.replay.session',
       JSON.stringify({ kind: 'study', study: { record } }),
     )
     const list = await studies.listStudies()
@@ -64,7 +64,7 @@ describe('Saved Studies', () => {
     expect(list[0].session).toEqual({ kind: 'study', study: { record, notes: [], goals: [] } })
     expect(list[0].name).toMatch(/^Study - /)
     // Moved, not copied: the next visit doesn't add it again.
-    expect(localStorage.getItem('porytools.replay.session')).toBeNull()
+    expect(localStorage.getItem('porylabs.replay.session')).toBeNull()
     vi.resetModules()
     const again = await import('./studies.ts')
     expect(await again.listStudies()).toHaveLength(1)
@@ -76,7 +76,7 @@ describe('Saved Studies', () => {
     })
     expect(await studies.saveStudy(studies.newSavedStudy(study('big'), 'big'))).toBe('full')
     expect(studies.STORAGE_FULL).toBe(
-      "Couldn't save: this browser's storage for porytools is full. Delete a Study you don't need.",
+      "Couldn't save: this browser's storage for porylabs is full. Delete a Study you don't need.",
     )
   })
 

@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use porytools_solver::game::Record;
+use porylabs_solver::game::Record;
 
 use super::read;
 

@@ -1043,7 +1043,7 @@ and the 812 real-node comparisons, In hand goals): **above** the kept odds is a 
 breaks soundness); **below** is a missed line, listed for the owner's review. Both run in
 the default `cargo test` (the real nodes in about 1.5 s) and fail when the list is out of
 date: a new missed line, changed odds, or one that's gone because a rule now finds the line
-(the test board the ticket asks for is the kept comparison itself). `PORYTOOLS_REWRITE=1`
+(the test board the ticket asks for is the kept comparison itself). `PORYLABS_REWRITE=1`
 rewrites the list, keeping every report added by hand and the owner's fields (`state`:
 `known`, `fixedBy` a rule, or `accepted`; `betterLine`; `note`) of the entries it finds
 again. The format is `solver::missed_lines` (`MissedLine`; a report's `source` is
@@ -1056,7 +1056,7 @@ Stale games of the wide run (below) are skipped, and their entries kept as they 
 
 ```json
 {
-  "format": "porytools-report",
+  "format": "porylabs-report",
   "version": 2,
   "kind": "bug",
   "text": "their words",
@@ -1076,7 +1076,7 @@ Stale games of the wide run (below) are skipped, and their entries kept as they 
   ],
   "open": 0,
   "import": { "...": "an import's: where, stop, log (anonymized), deck, prizes, played, answers" },
-  "record": { "format": "porytools-game", "...": "the game the node is in" },
+  "record": { "format": "porylabs-game", "...": "the game the node is in" },
   "site": "<commit>",
   "cardSupport": "<version>"
 }
@@ -1090,7 +1090,7 @@ wasn't run since the page opened (`answer` null). A run that fails ("Couldn't fi
 …") has `"answer": null` and an `"error"` field after it holding the message. Version 1 had no
 `kind`, `open` or `run`, and held only the goals ticked in the dialog; the repro script still
 reads it (its first goal by default). Reports of before
-(`porytools-feedback`, copied to the clipboard) aren't read.
+(`porylabs-feedback`, copied to the clipboard) aren't read.
 
 ### The report's solver section
 
@@ -2838,7 +2838,7 @@ games of the wide run. The default run takes the real nodes that answered within
 positions at the baseline (743 of them, a few seconds); all 812 are
 `cargo test --test solver_missed_lines -- --ignored --nocapture` (under a minute on 20 cores since M6b 39; its nodes run on every core and it prints the slowest), run at the
 end of each step of the build. The baseline stays as recorded;
-`PORYTOOLS_REWRITE_POSITIONS=1` records it again, on purpose (a kept node added or removed, or
+`PORYLABS_REWRITE_POSITIONS=1` records it again, on purpose (a kept node added or removed, or
 a fall the owner accepts). **A card that changes moves the tests that hold it** (owner,
 2026-12-11): when a card file is added or changed and a kept node's positions or odds move
 because of what the card now does, record the baseline again and update the tests (a node
@@ -3976,7 +3976,7 @@ runs on request.
 ## Reporting
 
 - The headline is a plain percentage (whole percents, "<1%" and ">99%", 0% and 100% only when
-  exact), with "Best line porytools found" under it, then the outs and **Not considered**
+  exact), with "Best line porylabs found" under it, then the outs and **Not considered**
   (cards no line rule classifies, and unsupported cards, treated as blank), marked inside the
   line tree too, and how many cards aren't reviewed yet (draft). The plain replay board shows
   no marks.

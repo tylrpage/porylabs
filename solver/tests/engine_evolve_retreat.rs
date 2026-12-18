@@ -4,14 +4,12 @@
 
 mod common;
 
-use porytools_solver::card_data::Cards;
-use porytools_solver::engine::{
-    Choice, ChoiceKind, Command, Opponent, Outcome, Pause, Pick, Reason, Session,
-};
-use porytools_solver::game::action::{ActionKind, Change, ChangeKind, Coin, ConditionKind, Loc, Note, Zone};
-use porytools_solver::game::queries::{entered_play_turn, last_evolved_turn, retreated_this_turn};
-use porytools_solver::game::record::Contents;
-use porytools_solver::game::{self, Id, Player, Record};
+use porylabs_solver::card_data::Cards;
+use porylabs_solver::engine::{Choice, ChoiceKind, Command, Opponent, Outcome, Pause, Pick, Reason, Session};
+use porylabs_solver::game::action::{ActionKind, Change, ChangeKind, Coin, ConditionKind, Loc, Note, Zone};
+use porylabs_solver::game::queries::{entered_play_turn, last_evolved_turn, retreated_this_turn};
+use porylabs_solver::game::record::Contents;
+use porylabs_solver::game::{self, Id, Player, Record};
 
 const MAKUHITA: &str = "MEG-72";
 const HARIYAMA: &str = "MEG-73";

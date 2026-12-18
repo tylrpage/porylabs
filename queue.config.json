@@ -1,5 +1,5 @@
 {
-  "repo": "tylrpage/porytools",
+  "repo": "tylrpage/porylabs",
   "branch": "main",
   "worktree": { "dir": "../porytools-queue", "branch": "queue" },
   "owners": ["tylrpage"],

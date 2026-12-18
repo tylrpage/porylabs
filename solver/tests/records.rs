@@ -2,7 +2,7 @@
 //! game) parse, fold, project, and round-trip; and the fold's bookkeeping and consistency
 //! errors on small hand-written records.
 
-use porytools_solver::game::{self, Record, State};
+use porylabs_solver::game::{self, Record, State};
 use serde_json::{Value, json};
 
 fn fixture(name: &str) -> String {
@@ -164,7 +164,7 @@ fn projecting_a_player_record() {
 /// A record from a goldfish start (player 0: 10 known cards) and a list of actions.
 fn small(actions: Value) -> Record {
     let record = json!({
-        "format": "porytools-game", "version": 1, "viewpoint": "all", "source": "handwritten",
+        "format": "porylabs-game", "version": 1, "viewpoint": "all", "source": "handwritten",
         "players": [{}, {}],
         "start": { "players": [
             { "deck": { "count": 10, "contents": [["PRE-9", 4], ["PRE-10", 2], ["MEE-1", 4]] } },
@@ -368,6 +368,13 @@ fn bad_records_are_rejected() {
     assert!(Record::from_json(&v.to_string()).is_ok());
     v["format"] = json!("something-else");
     assert!(Record::from_json(&v.to_string()).is_err());
+}
+
+#[test]
+fn records_from_before_the_rename_to_porylabs_still_read() {
+    let mut v: Value = serde_json::from_str(&fixture("solver-opening.json")).unwrap();
+    v["format"] = json!("porytools-game");
+    assert!(Record::from_json(&v.to_string()).is_ok());
 }
 
 #[test]

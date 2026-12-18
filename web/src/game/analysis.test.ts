@@ -17,10 +17,10 @@ import {
   type WorkerLike,
 } from './analysis.ts'
 import { cardDataFor, loadSolver } from './solver.ts'
-import { ran_out_of_memory as wasmRanOut } from './wasm/porytools_solver.js'
+import { ran_out_of_memory as wasmRanOut } from './wasm/porylabs_solver.js'
 import type { GoalAnswer } from './types/GoalAnswer'
 import type { SolverReport } from './types/SolverReport'
-import wasmDataUrl from './wasm/porytools_solver_bg.wasm?inline'
+import wasmDataUrl from './wasm/porylabs_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
 import afterFirstSearch from '../../../solver/tests/fixtures/solver-after-first-search.json?raw'
 

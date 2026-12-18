@@ -1,8 +1,8 @@
 //! Card files in a real game (ticket M6 21): at a node of an imported Live log, the engine
 //! offers the commands the card files make legal.
 
-use porytools_solver::engine::{ChoiceKind, Command, Pause, Pick, Session};
-use porytools_solver::game;
+use porylabs_solver::engine::{ChoiceKind, Command, Pause, Pick, Session};
+use porylabs_solver::game;
 
 mod common;
 use common::cards;

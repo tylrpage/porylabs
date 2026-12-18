@@ -86,7 +86,7 @@ export function useDeckText(db: CardDb): DeckText {
 // browser restarts. It stays on this device and is never sent anywhere. Storage can be
 // unavailable (private mode, blocked site data), so every access is guarded and the
 // pages simply start empty then.
-const STORAGE_KEY = 'porytools.decklist'
+const STORAGE_KEY = 'porylabs.decklist'
 
 /** The decklist last typed on the deck or odds page, or ''. */
 function loadSaved(): string {

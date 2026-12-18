@@ -1,5 +1,5 @@
-# Cloudflare Pages config for the porytools project. Pages reads the project's bindings
-# from this file, not the dashboard. The Node version for the build is in .node-version.
+# Cloudflare Pages config for porylabs (the Pages project keeps its old name, porytools).
+# Pages reads the project's bindings from this file, not the dashboard. The Node version for the build is in .node-version.
 name = "porytools"
 pages_build_output_dir = "./dist"
 compatibility_date = "2026-11-23"

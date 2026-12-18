@@ -6,11 +6,11 @@
 
 use std::time::Instant;
 
-use porytools_solver::card_data::Cards;
-use porytools_solver::engine::{ChanceKind, Command, Pause, Session};
-use porytools_solver::game;
-use porytools_solver::game::Record;
-use porytools_solver::solver::{
+use porylabs_solver::card_data::Cards;
+use porylabs_solver::engine::{ChanceKind, Command, Pause, Session};
+use porylabs_solver::game;
+use porylabs_solver::game::Record;
+use porylabs_solver::solver::{
     Attempt, ChanceStep, Expand, Goal, GoalAnswer, GroupCards, Horizon, LineOption, LineStep, LineTree,
     OptionPlay, Question, SpeedUps, Thinning, rules_attempt, rules_table,
 };
@@ -551,7 +551,7 @@ fn node_67_lillies_groups_with_the_same_outs_are_told_apart_by_their_thinning_ca
     let LineStep::Chance { outcomes, .. } = step else {
         panic!("{step:?}");
     };
-    let energy = |o: &&porytools_solver::solver::ChanceBranch| {
+    let energy = |o: &&porylabs_solver::solver::ChanceBranch| {
         o.group.as_ref().is_some_and(|g| {
             g.len() == 1
                 && cards
@@ -775,7 +775,7 @@ fn node_147_hilda_takes_nothing_with_its_first_search_so_its_energy_search_takes
                 }
                 LineStep::Choice { picks, next, .. } => {
                     for pick in picks {
-                        if let porytools_solver::engine::Pick::Print(p) = pick {
+                        if let porylabs_solver::engine::Pick::Print(p) = pick {
                             took.push(cards.of_print(p).unwrap().name.clone());
                         }
                     }

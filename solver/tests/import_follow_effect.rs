@@ -2,8 +2,8 @@
 //! Implementation, "No question whose answer changes nothing", second rule): the importer
 //! follows the effect the engine runs, and a target the card's text fixes isn't asked.
 
-use porytools_solver::game::{self, ActionKind, Id, Player, State};
-use porytools_solver::import::{self, ImportInput, ImportResult};
+use porylabs_solver::game::{self, ActionKind, Id, Player, State};
+use porylabs_solver::import::{self, ImportInput, ImportResult};
 
 mod common;
 use common::{cards, decklist, line_of, read};

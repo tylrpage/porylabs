@@ -369,10 +369,10 @@ fn past_the_position_cap_it_is_too_big() {
 }
 
 /// A committed fixture for the web's tests: checked against `json`, or written when
-/// `PORYTOOLS_REWRITE` is set.
+/// `PORYLABS_REWRITE` is set.
 pub(super) fn fixture(name: &str, json: String) {
     let path = format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
-    if std::env::var_os("PORYTOOLS_REWRITE").is_some() {
+    if std::env::var_os("PORYLABS_REWRITE").is_some() {
         std::fs::write(&path, json + "\n").unwrap();
         return;
     }
@@ -380,7 +380,7 @@ pub(super) fn fixture(name: &str, json: String) {
     assert_eq!(
         kept.trim_end(),
         json,
-        "{name} is out of date: rerun with PORYTOOLS_REWRITE=1"
+        "{name} is out of date: rerun with PORYLABS_REWRITE=1"
     );
 }
 
