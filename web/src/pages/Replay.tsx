@@ -653,10 +653,6 @@ function ImportSteps({
       held: undefined,
     })
   })
-  const banner = {
-    report: openReport,
-  }
-
   // Skip on a prints question: the first print shown, then the next ones until the game fits.
   // `skipping` is the step it was pressed on; any other change of step or picks clears it.
   const [skipping, setSkipping] = useState<number | null>(null)
@@ -750,7 +746,6 @@ function ImportSteps({
         ? saved.prints.filter((p) => printsQuestion.options.includes(p))
         : []
     const step: BannerStep = {
-      ...banner,
       prompt: printsQuestion.prompt,
       index: at,
       count,
@@ -792,7 +787,6 @@ function ImportSteps({
                   setSkipping(null)
                   setPrints(printsQuestion.name, prints)
                 }}
-                onReport={openReport}
               />
             ),
           }}
@@ -817,7 +811,6 @@ function ImportSteps({
         }),
     }
     const step: BannerStep = {
-      ...banner,
       prompt: question.prompt,
       line: question.text,
       index: printSteps + at,
@@ -862,7 +855,6 @@ function ImportSteps({
 
   if (stage === 'prizes' && prizeQuestion) {
     const step: BannerStep = {
-      ...banner,
       prompt: 'What were your prize cards?',
       index: count - 1,
       count,
@@ -891,7 +883,6 @@ function ImportSteps({
                 question={{ ...prizeQuestion, options: prizeOptions }}
                 filled={prizes}
                 onChange={(p) => onChange({ ...session, prizes: p })}
-                onReport={openReport}
               />
             ),
           }}
@@ -1334,7 +1325,6 @@ function Viewer({
           content: (
             <OptionsPanel
               asking={{ ...asking, confirm }}
-              onReport={step?.report ?? (() => {})}
               printOf={(pick) =>
                 typeof pick === 'string' ? pick : (state.cards[pick]?.card ?? null)
               }
@@ -1516,7 +1506,6 @@ function Viewer({
       onNote={noteGoal}
       onJump={jumpToGoal}
       lines={treeLines}
-      onReport={(goal) => report.onOpen({ goal })}
       scroll={{
         top: () => analysisScroll.current,
         onScroll: (top) => {

@@ -2,10 +2,11 @@
 // browser. A test seeds its Study or import here, opens the page here and reads back what the
 // page saved here, never through browser storage itself, so moving where Studies are kept
 // changes only this file.
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { expect, vi } from 'vitest'
 import App from '../App.tsx'
+import { SAMPLES } from '../game/samples.ts'
 import type { GameRecord } from '../game/solver.ts'
 import type { Session } from '../replay/session.ts'
 import {
@@ -45,6 +46,16 @@ function seed(session: Session): string {
 /** Saves this Study as a Saved Study, the one the next `openReplay()` opens; returns its id. */
 export function seedStudy(study: SeedStudy): string {
   return seed({ kind: 'study', study: study as Study })
+}
+
+/** Opens one of the sample records (game/samples.ts) as a Saved Study, from a fresh visit. */
+export async function openSample(name: RegExp) {
+  const sample = SAMPLES.find((x) => name.test(x.name))
+  if (!sample) throw new Error(`No sample matches ${name}`)
+  cleanup()
+  seedStudy({ record: JSON.parse(sample.json) })
+  openReplay()
+  await screen.findByRole('slider', { name: 'Action' })
 }
 
 /** Saves this import (as the page saved it, or a changed copy) as a Saved Study, the one the

@@ -27,7 +27,6 @@ export interface BannerStep {
   skip?(): void
   /** A skip is still finding options that fit. */
   skipping?: boolean
-  report(): void
 }
 
 /** A card question: what it asks and the pick so far. */
@@ -152,15 +151,17 @@ export function QuestionPanel({
 }: {
   title: string
   heading?: boolean
-  actions: ReactNode
+  actions?: ReactNode
   children: ReactNode
 }) {
   return (
     <section className="question-panel cut" aria-label={title}>
-      <div className="question-panel-bar">
-        {heading && <h2>{title}</h2>}
-        {actions}
-      </div>
+      {(heading || actions) && (
+        <div className="question-panel-bar">
+          {heading && <h2>{title}</h2>}
+          {actions}
+        </div>
+      )}
       {children}
     </section>
   )
@@ -170,26 +171,16 @@ export function QuestionPanel({
 export function OptionsPanel({
   asking,
   printOf,
-  onReport,
 }: {
   asking: Asking
   /** The card an option shows. */
   printOf(pick: Pick): string | null
-  /** None of the options is right: report it. */
-  onReport(): void
 }) {
   const v = useViewer()
   const { question: q, picked } = asking
   const grid = useBalancedGrid<HTMLUListElement>(q.options.length)
   return (
-    <QuestionPanel
-      title={q.prompt}
-      actions={
-        <button type="button" onClick={onReport}>
-          None of these: report a problem
-        </button>
-      }
-    >
+    <QuestionPanel title={q.prompt}>
       <p className="muted small question-line">{q.text}</p>
       <ul ref={grid.ref} style={grid.listStyle} className="list-cards option-cards">
         {/* Prints newest first; copies (instances) keep the importer's order. */}
@@ -236,27 +227,17 @@ export function PrintsPanel({
   picked,
   problem,
   onChange,
-  onReport,
 }: {
   question: PrintsQuestion
   picked: string[]
   /** The picks don't fit the whole game (checked as you pick). */
   problem: string | null
   onChange(picked: string[]): void
-  /** None of the options is right: report it. */
-  onReport(): void
 }) {
   const v = useViewer()
   const grid = useBalancedGrid<HTMLUListElement>(q.options.length)
   return (
-    <QuestionPanel
-      title={q.prompt}
-      actions={
-        <button type="button" onClick={onReport}>
-          My card isn&apos;t here: report a problem
-        </button>
-      }
-    >
+    <QuestionPanel title={q.prompt}>
       <p className="muted small">Pick every one you saw your opponent play.</p>
       <output className="problem error">{problem}</output>
       <ul ref={grid.ref} style={grid.listStyle} className="list-cards option-cards">

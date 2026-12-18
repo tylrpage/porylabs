@@ -121,13 +121,13 @@ describe('Report on a Study', () => {
     expect(json.goals[0].answer).toEqual({ odds: 0.5, line: [] })
   })
 
-  it("a goal card's Report issue: that goal ticked, with its answer", async () => {
+  it("a goal card has no report button: the menu bar's Report, with the goal ticked, carries its answer", async () => {
     seed([inHand])
     const sheet = await open()
-    expect(within(sheet).queryByRole('button', { name: 'Report issue' })).toBeNull()
     answer({ kind: 'odds', odds: 0.4567, notConsidered: ['MEG-131'] } as GoalOdds)
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Report issue' }))
-    expect(goalBox()).toBeChecked()
+    expect(within(sheet).queryByRole('button', { name: /^Report/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Report' }))
+    fireEvent.click(goalBox())
     fireEvent.change(within(reportDialog()).getByRole('textbox', { name: 'What went wrong?' }), {
       target: { value: 'Poké Pad first' },
     })
@@ -151,12 +151,13 @@ describe('Report on a Study', () => {
     const skip = { card: 'Ultra Ball', step: 'its discard', reason: 'TooFewPicks' }
     answer({ kind: 'odds', odds: 0.5, skipped: [skip] } as GoalOdds)
     expect(sheet).toHaveTextContent("1 line couldn't be checked: the odds may be low")
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Report issue' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Report' }))
+    fireEvent.click(goalBox())
     const { json } = await downloadReport()
     expect(json.goals[0].skipped).toEqual([skip])
   })
 
-  it('Report issue on "Too big for now": no answer, the widest draw in its solver section', async () => {
+  it('Report on "Too big for now": no answer, the widest draw in its solver section', async () => {
     seed([inHand])
     const sheet = await open()
     const tooBigReport = {
@@ -165,29 +166,34 @@ describe('Report on a Study', () => {
       positions: 12,
     }
     tooBig({ draws: [], harmless: [], tooBig: tooBigReport })
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Report issue' }))
+    expect(within(sheet).queryByRole('button', { name: /^Report/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Report' }))
+    fireEvent.click(goalBox())
     const { json } = await downloadReport()
     expect(json.goals[0].answer).toBeNull()
     expect(json.goals[0].solver.tooBig).toEqual(tooBigReport)
   })
 
-  it('Report issue on "Already true here"', async () => {
+  it('Report on "Already true here"', async () => {
     seed([inHand])
     const sheet = await open()
     answer({ kind: 'alreadyTrue' } as GoalOdds)
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Report issue' }))
+    expect(within(sheet).queryByRole('button', { name: /^Report/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Report' }))
+    fireEvent.click(goalBox())
     const { json } = await downloadReport()
     expect(json.goals[0].answer).toEqual({ odds: 1, line: [] })
   })
 
-  it("a failed run's Report error: that goal ticked, with its error", async () => {
+  it("a failed run has no report button: the menu bar's Report ticks its error", async () => {
     seed([inHand])
     const sheet = await open()
     fail('the engine refused a step of the line')
     expect(sheet).toHaveTextContent("Couldn't find the odds: the engine refused a step of the line")
     expect(within(sheet).queryByRole('button', { name: 'Copy error' })).toBeNull()
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Report error' }))
-    expect(goalBox()).toBeChecked()
+    expect(within(sheet).queryByRole('button', { name: /^Report/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Report' }))
+    fireEvent.click(goalBox())
     expect(goalBox().closest('label')).toHaveTextContent('this turn, with its error')
     const { json } = await downloadReport()
     expect(json.node).toBe(9)
@@ -198,11 +204,11 @@ describe('Report on a Study', () => {
     })
   })
 
-  it('never offers Report issue on "Not available yet"', async () => {
+  it('never offers a report button on "Not available yet"', async () => {
     seed([{ ...inHand, horizon: 'nextTurn' }])
     const sheet = await open()
     expect(sheet).toHaveTextContent('Not available yet')
-    expect(within(sheet).queryByRole('button', { name: 'Report issue' })).toBeNull()
+    expect(within(sheet).queryByRole('button', { name: /^Report/ })).toBeNull()
   })
 })
 
@@ -222,12 +228,14 @@ describe('Report on an import', () => {
       at: 0,
     })
 
-  it('"My card isn\'t here": the node, the log anonymized, the deck and answers', async () => {
+  it("the prize panels have no report button; the menu bar's Report carries the node, the log anonymized, the deck and answers", async () => {
     atPrizes(named(fleadLog))
     openReplay()
     const prizes = await screen.findByRole('region', { name: 'Your prize cards' })
+    expect(within(prizes).queryByRole('button', { name: /report a problem/i })).toBeNull()
     fireEvent.click(within(prizes).getAllByRole('button', { name: 'Unknown prize. Fill it in' })[0])
-    fireEvent.click(screen.getByRole('button', { name: "My card isn't here: report a problem" }))
+    expect(screen.queryByRole('button', { name: /report a problem/i })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Report' }))
     const dialog = reportDialog()
     expect(dialog).toHaveTextContent("The import's log, with both usernames replaced")
     expect(dialog).toHaveTextContent('Your decklist and your answers so far')

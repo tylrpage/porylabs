@@ -209,7 +209,7 @@ and Start over.
   opens too), and one quiet line, "Kept in this browser only. Export a Study to keep a copy."
   With no Saved Studies yet, the New options show on the page.
 - **New** (a dialog, the same from the list and from the menu bar's File): **Import from
-  PTCG Live**, **New game from a decklist**, **Open a sample**. Making or opening anything
+  PTCG Live** and **New game from a decklist** (no sample for now). Making or opening anything
   leaves the Study that was open saved.
 - **New game from a decklist:** a decklist box and **Open**, with **Use a deck from your
   Studies** (every Saved Study's deck); nothing is filled in from the Deck page. It makes a
@@ -240,7 +240,7 @@ and Start over.
 - **Saved in IndexedDB** after every change; the site asks the browser to keep its storage
   (`navigator.storage.persist()`). Storage that's full says so ("Couldn't save: this
   browser's storage for porytools is full. Delete a Study you don't need."), never silently.
-  A **new** Study (New, a sample, Open a file) the storage refuses still opens, unsaved, at
+  A **new** Study (New, Open a file) the storage refuses still opens, unsaved, at
   its own address, and says why and what it means: full, "This Study isn't saved: this
   browser's storage for porytools is full. Leaving or reloading loses it. Export it to keep a
   copy, or delete a Study you don't need."; turned off, "This Study isn't saved: this browser
@@ -281,8 +281,7 @@ and Start over.
   named "Study · Dec 17". Refused with a message: not JSON or not a Study file ("This isn't a
   porytools Study file."), a newer version, goals this version can't read, a damaged record or
   import. **Open a file** and a drop on the list take the first file; it opens at once as a
-  new Saved Study under the file's name. The New dialog's third option is **Open a sample**
-  (a dropdown of the sample records and Open).
+  new Saved Study under the file's name.
 
 ### The menu bar (M6.3)
 On `/replay/<id>` one bar replaces the site header, like Google Docs': the **logo** (home,
@@ -302,8 +301,7 @@ leaving it saves, Escape cancels, an empty name keeps the old one). File and Vie
 buttons (WAI-ARIA): Enter, Space or Down opens on the first item, Up on the last; the arrows,
 Home and End move and wrap; Escape closes back to the button; Tab or a click elsewhere
 closes. View's viewpoints are a choice of one, the current one marked. Report is a plain
-button (one action) on every Study and import, opening the Report dialog (below); a goal
-card keeps its own Report issue. Change answers shows on a finished
+button (one action) on every Study and import, opening the Report dialog (below). Change answers shows on a finished
 import only. Export shows on every Study and import, at its questions too. The ☰ is a popup (not
 a menu: it holds links and a select), closed by Escape or a click elsewhere.
 
@@ -312,15 +310,15 @@ One dialog for every report: a "What went wrong?" box, then what it attaches, sa
 the node you're on, the import's log (anonymized), deck and answers when it's an import, and
 a checkbox per goal at this node. **Send report** posts it (below); **Download report**
 (`porytools-report-<date>.json`) is the smaller fallback, for offline or a failed send. A
-goal card's **Report issue** and **Report error** (a failed run's; was Copy error) open the
-same dialog with that goal ticked (Report error's with its error). The dialog says what gets
+Report is only the menu bar's (owner, 2026-12-17): no goal card, question panel or prize panel
+has a report button, since the dialog's checkbox per goal attaches a goal's run, and its error
+when it failed. The import's stop note keeps its **Report a problem**. The dialog says what gets
 sent; About has a short privacy note.
 
 Built (M6.3 06, `web/src/replay/ReportDialog.tsx`, the JSON in `web/src/replay/report.ts`;
 format in `docs/solver.md`, "Missed lines"): Download report only so far. It opens from the
-menu bar's Report (on every Study and import; no goal ticked), a goal card's Report issue and
-Report error (that goal ticked), and an import's "My card isn't here", "None of these" and
-the stop note's Report a problem. The list says: "The game and the node you're on (Your turn
+menu bar's Report (on every Study and import; no goal ticked) and the import's stop note's
+Report a problem. The list says: "The game and the node you're on (Your turn
 4)" where a board shows (not at an import's intro), "The import's log, with both usernames
 replaced" and "Your decklist and your answers so far" (", and where the import stopped") on
 an import, and "The site's version"; the goals at this node are checkboxes ("…, with its
@@ -420,7 +418,7 @@ a single point and the scrub buttons are disabled.
   goal: By your turn 1 / 2, owner 2026-12-04, until the line rules cover the opening hand and
   the opponent's turn) says **"Not available yet"** and runs nothing. The builder still offers
   the setup horizons. A goal of this turn always runs; when the line rules don't answer its
-  parts yet, the run ends in **"Not available yet"** too (M6b 12), with no Report issue.
+  parts yet, the run ends in **"Not available yet"** too (M6b 12), with no report entry.
 - A node before the player's first deck search answers like any other (M6a 09): the first
   search's prizes are a chance step.
 - A goal that already holds at the node: "Already true here", no number, no line tree.
@@ -454,13 +452,11 @@ Top to bottom:
    unknown deck).
 6. An asterisk on the number after cheats (M9).
 7. The line tree, one line with pickers ("The line tree" below).
-8. **Report issue**, apart from the rest by a rule and space (an answer, "Already true here" and "Too big for now"; never "Not
-   available yet"): opens the Report dialog with this goal ticked ("Report (M6.3)";
-   `docs/solver.md`, "Missed lines"; `web/src/replay/report.ts`). The goal's entry in the
+8. No report button (owner, 2026-12-17): the menu bar's Report, with this goal ticked ("Report
+   (M6.3)"; `docs/solver.md`, "Missed lines"; `web/src/replay/report.ts`). The goal's entry in the
    report: its `answer.line` is the likeliest line in log sentences, `outs` the card names,
    `notConsidered` the Not considered card names; the report's `record` is the game and
-   `cardSupport` the card-support data version. A failed run's **Report error** does the
-   same.
+   `cardSupport` the card-support data version. A failed run's entry carries its error.
 
 ### The line tree
 One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the rule is in

@@ -129,10 +129,10 @@ contain` (`-x` for rows that only scroll sideways, so a vertical wheel over a wi
   or **Remove**, picked options show "Picked" in the grid, and Next enables once at least
   one is picked. Say what to pick in the player's terms, whose cards included ("Pick every
   one you saw your opponent play"), not how the importer uses the picks.
-- **Reporting a problem is always one tap away while the site asks you something.** Every
-  import step has **Report a problem** in the banner, and option lists have "None of these:
-  report a problem", since a missing option is the moment you notice a bug. The site
-  never lets you override its options instead; a wrong option list is a bug to report.
+- **Reporting a problem is always one tap away while the site asks you something:** the
+  menu bar's **Report** is on every import step, since a missing option is the moment you
+  notice a bug. The site never lets you override its options instead; a wrong option list is
+  a bug to report.
 - **The centre shows a card only when the board can't.** A card the action moved is
   highlighted where it went (Ultra Ball's find in the hand, Poffin's on the Bench); only
   cards that can't be highlighted (put into a deck, looked at and put back) go in the
@@ -140,7 +140,7 @@ contain` (`-x` for rows that only scroll sideways, so a vertical wheel over a wi
 - **The caption sits on an opaque pill** over the meeting of the two areas. The middle line
   gets just enough height (`--mid-h`) that the pill only grazes the Active cards' edges, not
   their tops: the rest of the height goes to the cards.
-- **Question panels keep their actions at the top** (Report a problem, Back to your
+- **Question panels keep their actions at the top** (Back to your
   prizes), sticky, so they're in reach without scrolling past the options. The panel
   doesn't repeat the banner's question as a heading (it costs lines on a phone), only a
   step within it ("What was this prize?").
@@ -203,8 +203,10 @@ Studies and notes".
   board; the bar gives the board its height back. Its menus work by keyboard like any
   popup: they open from the keyboard on their first item, the arrows move, Escape closes
   back to the button that opened them, and a click elsewhere closes them.
-- **Reporting is one place** (owner, 2026-12-17): every report button opens the same Report
-  dialog, preset for where it was pressed, and the dialog says what gets sent.
+- **Reporting is one place** (owner, 2026-12-17): the menu bar's Report opens the Report
+  dialog, and it says what gets sent. No question panel, prize panel or goal card has its own
+  report button; the dialog's checkbox per goal attaches a goal's run, and its error when it
+  failed. The one exception is the import's stop note, which says what stopped the import.
 - **A node's note is read and written on the board** (owner, 2026-12-17): the note bar at its
   top, like a slide's speaker notes; the log only marks and jumps (a glimpse on hover, as on
   the timeline).
@@ -232,9 +234,8 @@ Studies and notes".
   a muted "1 line couldn't be checked: the odds may be low" when lines were skipped (M6a 18:
   no details on the page, they go in the report), the outs and "Not considered" (cards no
   rule plays). "Too big for now" is that
-  alone: the widest draw is in the report only (owner, 2026-12-10). Every answer, and "Too big for now",
-  has **Report issue** (owner, 2026-12-04; set apart by a rule and space): a box ("Please
-  fill in what lines of play are missing, or what looks wrong") and text to copy and send. Words:
+  alone: the widest draw is in the report only (owner, 2026-12-10). Reporting an
+  answer is the menu bar's Report (the goal ticked there; "Reporting is one place"). Words:
   goal, line, odds; never solver, rule, sample(d) or called.
 - **A number from fewer lines says so** (#103): the thinning option ("All thinning", "No
   thinning searches", "No thinning") is a dropdown in the goal builder, above Find odds and
@@ -247,7 +248,7 @@ Studies and notes".
   with no such fact gets no line, never a guessed one.
 - **What this version can't answer is "Not available yet", never an error** (M6b 12): the
   builder offers every part, and a goal the analysis doesn't cover yet says so in muted text,
-  with no Report issue, rather than a red "Couldn't find the odds".
+  with no report entry, rather than a red "Couldn't find the odds".
 - **Long running work never blocks the page.** It runs in workers, queues ("Waiting"),
   survives moving to another node, and can be cancelled. Saved work (a Study) reruns only
   what you look at.

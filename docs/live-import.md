@@ -91,8 +91,7 @@ count.
   from?"), never a panel of identical attached cards.
 - **Anything else** (a print, a prize): a panel in the board's place (owner, round 6),
   with the options as card images in a balanced grid, so the banner, the scrub buttons and
-  the Log column stay in reach. Its sticky top bar holds its actions (Report a problem,
-  Back to your prizes). The banner's **Show board** switches to the board, with the card in
+  the Log column stay in reach. Its sticky top bar holds its actions (Back to your prizes). The banner's **Show board** switches to the board, with the card in
   question outlined at the question when the board can show it (where it is just before the
   action, or its deck if the action draws or searches it; your prizes for the prize
   question); **Show question** switches back, selection kept. Each question opens on its
@@ -149,7 +148,7 @@ last step). Change answers reopens the questions at the first one, not the intro
 - **Only what fits is offered** (owner, 2026-11-26): a card is an option, with "up to N",
   only if the whole game still fits with it (and N copies) among your prizes, so the counts
   come out exact. No override for "I'm sure it was X": a card you remember that isn't
-  offered means an importer bug, and the list has **My card isn't here: report a problem**.
+  offered means an importer bug, and a report goes through the menu bar's Report.
 - Not yet: prizes the log proves without you taking them ("From the log"); rare, since the
   log doesn't show what your searches saw.
 - Implementation: `import::prize_question` (WASM `prize_question`) returns the prizes you

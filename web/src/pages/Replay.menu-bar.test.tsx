@@ -9,6 +9,7 @@ import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import liveGame from '../../../solver/tests/fixtures/ptcgl-game.json?raw'
+import alakazamDeck from '../../../solver/tests/fixtures/live/alakazam-mabomasnow.deck.txt?raw'
 import fleadLog from '../../../solver/tests/fixtures/live/flead-nszoro.txt?raw'
 import fleadDeck from '../../../solver/tests/fixtures/live/flead-nszoro.deck.txt?raw'
 import cardsJson from '../../public/data/cards.json?raw'
@@ -128,10 +129,11 @@ describe('The menu bar', () => {
         await within(dialog).findByRole('region', { name: 'Import from PTCG Live' }),
       ).toBeVisible()
       expect(within(dialog).getByRole('region', { name: 'New game from a decklist' })).toBeVisible()
-      const zone = within(dialog).getByRole('region', { name: 'Open a sample' })
-      const select = within(zone).getByRole('combobox', { name: 'Sample' }) as HTMLSelectElement
-      const option = within(select).getByRole('option', { name: /PTCG Live game/ })
-      fireEvent.change(select, { target: { value: (option as HTMLOptionElement).value } })
+      expect(within(dialog).getAllByRole('region')).toHaveLength(2)
+      const zone = within(dialog).getByRole('region', { name: 'New game from a decklist' })
+      fireEvent.change(within(zone).getByRole('textbox', { name: 'Decklist' }), {
+        target: { value: alakazamDeck },
+      })
       fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
       // The new Study, at its own address: Back returns to the one that was open.
       await waitFor(() => expect(title().textContent).not.toBe(old))
@@ -290,10 +292,10 @@ describe('The menu bar', () => {
       await within(dialog).findByRole('region', { name: 'Import from PTCG Live' }),
     ).toBeVisible()
     expect(within(dialog).getByRole('region', { name: 'New game from a decklist' })).toBeVisible()
-    const zone = within(dialog).getByRole('region', { name: 'Open a sample' })
-    const select = within(zone).getByRole('combobox', { name: 'Sample' }) as HTMLSelectElement
-    const option = within(select).getByRole('option', { name: /PTCG Live game/ })
-    fireEvent.change(select, { target: { value: (option as HTMLOptionElement).value } })
+    const zone = within(dialog).getByRole('region', { name: 'New game from a decklist' })
+    fireEvent.change(within(zone).getByRole('textbox', { name: 'Decklist' }), {
+      target: { value: alakazamDeck },
+    })
     fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
     await opened()
     goBack()

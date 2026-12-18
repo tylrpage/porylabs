@@ -1052,7 +1052,7 @@ again. The format is `solver::missed_lines` (`MissedLine`; a report's `source` i
 list, `or` goals too: the kept small boards' `or` comparison owns those entries.
 Stale games of the wide run (below) are skipped, and their entries kept as they are.
 
-**Reports** (M6.3 06): each goal's answer, and "Too big for now", has **Report issue** (was "Know a better line?", renamed by the owner 2026-12-04). It opens the one Report dialog (`docs/replay-viewer.md`, "Report (M6.3)") with that goal ticked; **Download report** saves the versioned JSON the player sends the owner (`web/src/replay/report.ts`):
+**Reports** (M6.3 06): each goal's answer, and "Too big for now", is reported through the menu bar's **Report** (the card's own Report issue went, owner 2026-12-17; was "Know a better line?"): the one Report dialog (`docs/replay-viewer.md`, "Report (M6.3)") has a checkbox per goal; **Download report** saves the versioned JSON the player sends the owner (`web/src/replay/report.ts`):
 
 ```json
 {
@@ -1080,7 +1080,7 @@ Stale games of the wide run (below) are skipped, and their entries kept as they 
 ```
 
 `goals` holds the goals ticked in the dialog (none, one or all of the node's). A run that fails
-("Couldn't find the odds: …") has **Report error** instead, ticking its goal: its entry has
+("Couldn't find the odds: …") has no button: ticked in the menu bar's Report, its entry has
 `"answer": null` and an `"error"` field after it holding the message. Reports of before
 (`porytools-feedback`, copied to the clipboard) aren't read.
 

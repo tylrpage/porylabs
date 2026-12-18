@@ -98,7 +98,10 @@ describe('the Analysis tab through the WASM solver', () => {
     findOdds(sheet, 'Mega Lucario ex', 1)
     const card = within(sheet).getAllByRole('article')[0]
     await within(card).findByText('100%', {}, slow)
-    fireEvent.click(within(card).getByRole('button', { name: 'Report issue' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Report' }))
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Report a problem' })).getAllByRole('checkbox')[0],
+    )
     const [json] = (await downloadReport()).json.goals
     expect(json.answer.odds).toBe(1)
     expect(json.answer.line.join(' ')).toMatch(/Ultra Ball/)

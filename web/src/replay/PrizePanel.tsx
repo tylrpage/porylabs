@@ -12,14 +12,11 @@ export default function PrizePanel({
   question,
   filled,
   onChange,
-  onReport,
 }: {
   question: PrizeQuestion
   /** The prizes you filled in so far. */
   filled: string[]
   onChange(filled: string[]): void
-  /** The card you remember isn't offered: report it (offering only what fits is the rule). */
-  onReport(): void
 }) {
   const v = useViewer()
   const [choosing, setChoosing] = useState(false)
@@ -37,9 +34,6 @@ export default function PrizePanel({
           <>
             <button type="button" onClick={() => setChoosing(false)}>
               Back to your prizes
-            </button>
-            <button type="button" onClick={onReport}>
-              My card isn&apos;t here: report a problem
             </button>
           </>
         }
@@ -83,14 +77,7 @@ export default function PrizePanel({
     )
 
   return (
-    <QuestionPanel
-      title="Your prize cards"
-      actions={
-        <button type="button" onClick={onReport}>
-          Report a problem
-        </button>
-      }
-    >
+    <QuestionPanel title="Your prize cards">
       <p className="muted small">
         Optional. Fill in any you know: it narrows later questions and makes analysis more accurate.
         Leave the rest face down.

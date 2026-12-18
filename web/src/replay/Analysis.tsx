@@ -108,7 +108,6 @@ export default function Analysis({
   onNote,
   onJump,
   lines,
-  onReport,
   scroll,
 }: {
   place: AnalysisPlace
@@ -128,8 +127,6 @@ export default function Analysis({
   onNote(id: number, text: string | null): void
   onJump(node: StudyGoal['node']): void
   lines: TreeLines
-  /** Opens the Report dialog with this goal ticked (Report issue, Report error). */
-  onReport(id: number): void
   /** Where the tab was scrolled to, kept by the page (a phone's sheet reopens there). */
   scroll?: { top(): number; onScroll(top: number): void }
 }) {
@@ -196,7 +193,6 @@ export default function Analysis({
             setup={place.setup}
             editing={editing === id}
             lines={lines}
-            onReport={() => onReport(id)}
             onCancel={() => onCancel(id)}
             onRerun={() => onRerun(id)}
             onEdit={() => setEditing(id)}
@@ -480,7 +476,6 @@ function GoalCard({
   setup,
   editing,
   lines,
-  onReport,
   onCancel,
   onRerun,
   onEdit,
@@ -496,7 +491,6 @@ function GoalCard({
   setup: SetupPlace | null
   editing: boolean
   lines: TreeLines
-  onReport(): void
   onCancel(): void
   onRerun(): void
   onEdit(): void
@@ -552,11 +546,6 @@ function GoalCard({
       {status.kind === 'failed' && (
         <>
           <p className="goal-status problem error">Couldn&apos;t find the odds: {status.message}</p>
-          <p>
-            <button type="button" className="link" onClick={onReport}>
-              Report error
-            </button>
-          </p>
         </>
       )}
       {status.kind === 'done' && status.answer.kind === 'alreadyTrue' && (
@@ -596,13 +585,6 @@ function GoalCard({
             />
           )}
         </>
-      )}
-      {(status.kind === 'tooBig' || (status.kind === 'done' && run)) && (
-        <p className="report-issue">
-          <button type="button" className="link" onClick={onReport}>
-            Report issue
-          </button>
-        </p>
       )}
       <div className="goal-actions">
         <button type="button" onClick={onEdit}>

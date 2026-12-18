@@ -480,7 +480,7 @@ group's value wouldn't be exact (`NotExact`). Reports carry it for each draw and
 _Avoid_: harmless list, inert stack
 
 **Solver section**:
-The part of a report's goal ("Report issue", "Report error") that says how the solver got
+The part of a report's goal (ticked in the Report dialog) that says how the solver got
 its answer: each draw's groups and the source of each (the line rules behind its line), or
 for an error the harmless stack where it was raised.
 _Avoid_: debug info, trace (the trace is the `trace` feature's printout, not in reports)

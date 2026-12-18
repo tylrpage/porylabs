@@ -15,6 +15,7 @@ import {
   openFile,
   openMenu,
   openReplay,
+  openSample,
   pickMenuItem,
   reloadReplay,
   savedSession,
@@ -38,15 +39,6 @@ beforeEach(() => {
 const renderReplay = () => openReplay()
 
 const caption = () => document.querySelector('.caption')!.textContent
-
-/** From the empty state: fills the Game record box with a sample and opens it. */
-async function openSample(name: RegExp) {
-  const zone = await screen.findByRole('region', { name: 'Open a sample' })
-  const select = within(zone).getByRole('combobox', { name: 'Sample' }) as HTMLSelectElement
-  const option = within(select).getByRole('option', { name }) as HTMLOptionElement
-  fireEvent.change(select, { target: { value: option.value } })
-  fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
-}
 
 describe('replay page', () => {
   it('plays an engine record with a Knock Out', async () => {
@@ -283,10 +275,8 @@ describe('replay page', () => {
   })
 
   it('keeps the open Study across visits, and reopens it from Your Studies', async () => {
-    const { unmount } = renderReplay()
     await openSample(/PTCG Live game/)
-    await screen.findByRole('slider', { name: 'Action' })
-    unmount()
+    cleanup()
 
     // A reload of its page reopens it.
     await reloadReplay()

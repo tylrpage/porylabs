@@ -8,7 +8,7 @@ import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
 import type { CardSupportData } from '../game/types/CardSupportData.ts'
-import { forgetSaved, openReplay } from './replayTestPage.tsx'
+import { forgetSaved, openReplay, openSample } from './replayTestPage.tsx'
 
 /** The cards these tests look at, by display print. */
 const support: CardSupportData = {
@@ -41,15 +41,6 @@ beforeEach(() => {
 })
 
 const renderReplay = () => openReplay()
-
-async function openSample(name: RegExp) {
-  const zone = await screen.findByRole('region', { name: 'Open a sample' })
-  const select = within(zone).getByRole('combobox', { name: 'Sample' }) as HTMLSelectElement
-  const option = within(select).getByRole('option', { name }) as HTMLOptionElement
-  fireEvent.change(select, { target: { value: option.value } })
-  fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
-  await screen.findByRole('slider', { name: 'Action' })
-}
 
 /** Opens the Analysis sheet and waits for the support data to reach the board. */
 async function openAnalysis() {

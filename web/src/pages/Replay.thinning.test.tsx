@@ -139,7 +139,7 @@ describe('The thinning option', () => {
     expect(running().map((r) => r.job.thinning)).toEqual(['all'])
   })
 
-  it('"Report issue" carries the level the goal ran at', async () => {
+  it('The report carries the level the goal ran at', async () => {
     seed([inHand])
     const sheet = await open()
     answer({ kind: 'odds', odds: 0.5 } as GoalOdds)
@@ -147,16 +147,26 @@ describe('The thinning option', () => {
       target: { value: 'none' },
     })
     answer({ kind: 'odds', odds: 0.4 } as GoalOdds)
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Report issue' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Report' }))
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Report a problem' })).getByRole('checkbox', {
+        name: /in hand, this turn/,
+      }),
+    )
     const { json } = await downloadReport()
     expect(json.goals[0].goal.thinning).toBe('none')
   })
 
   it('a report on a goal stored without a level names the default it ran at', async () => {
     seed([inHand])
-    const sheet = await open()
+    await open()
     answer({ kind: 'odds', odds: 0.5 } as GoalOdds)
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Report issue' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Report' }))
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Report a problem' })).getByRole('checkbox', {
+        name: /in hand, this turn/,
+      }),
+    )
     const { json } = await downloadReport()
     expect(json.goals[0].goal.thinning).toBe('noSearches')
   })

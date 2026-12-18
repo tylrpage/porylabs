@@ -108,10 +108,10 @@ describe('Your Studies', () => {
     tiny('kept')
     openReplay('/')
     fireEvent.click(await screen.findByRole('button', { name: 'New' }))
-    const zone = await screen.findByRole('region', { name: 'Open a sample' })
-    const select = within(zone).getByRole('combobox', { name: 'Sample' }) as HTMLSelectElement
-    const option = within(select).getByRole('option', { name: /PTCG Live game/ })
-    fireEvent.change(select, { target: { value: (option as HTMLOptionElement).value } })
+    const zone = await screen.findByRole('region', { name: 'New game from a decklist' })
+    fireEvent.change(within(zone).getByRole('textbox', { name: 'Decklist' }), {
+      target: { value: alakazamDeck },
+    })
     fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
     await screen.findByRole('slider', { name: 'Action' })
     // Back: the list, now with both.
@@ -283,12 +283,12 @@ describe('A new Study the storage refuses', () => {
       await noStudies()
     })
 
-    it(`opens a sample unsaved when the storage is ${storage}`, async () => {
+    it(`opens a new game unsaved when the storage is ${storage}`, async () => {
       openReplay('/replay/new')
-      const zone = await screen.findByRole('region', { name: 'Open a sample' })
-      const select = within(zone).getByRole('combobox', { name: 'Sample' }) as HTMLSelectElement
-      const option = within(select).getByRole('option', { name: /PTCG Live game/ })
-      fireEvent.change(select, { target: { value: (option as HTMLOptionElement).value } })
+      const zone = await screen.findByRole('region', { name: 'New game from a decklist' })
+      fireEvent.change(within(zone).getByRole('textbox', { name: 'Decklist' }), {
+        target: { value: alakazamDeck },
+      })
       refuse()
       fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
       await screen.findByRole('slider', { name: 'Action' })

@@ -2266,13 +2266,6 @@ input.study-title {
   font-weight: 600;
 }
 
-/* Report issue: apart from the answer above it. */
-.goal-card .report-issue {
-  margin-top: 1rem;
-  padding-top: 0.6rem;
-  border-top: 1px solid var(--border);
-}
-
 .know-better {
   display: grid;
   gap: 0.3rem;

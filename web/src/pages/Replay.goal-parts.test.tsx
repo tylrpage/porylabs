@@ -183,7 +183,7 @@ describe('a stored Energy attached goal', () => {
     expect(last(form, 'Pokémon').selectedOptions[0].textContent).toBe('Riolu')
   })
 
-  it("says Not available yet when the line rules don't answer it, with no Report issue", async () => {
+  it("says Not available yet when the line rules don't answer it, with no report button", async () => {
     seed({
       rows: [[{ part: 'energyAttached', pokemon: 'Riolu', energy: 'Fighting', atLeast: 2 }]],
       horizon: 'thisTurn',
@@ -192,7 +192,7 @@ describe('a stored Energy attached goal', () => {
     const sheet = openAnalysis()
     notAnsweredYet()
     expect(goalCards(sheet)[0]).toHaveTextContent('Not available yet')
-    expect(within(goalCards(sheet)[0]).queryByRole('button', { name: 'Report issue' })).toBeNull()
+    expect(within(goalCards(sheet)[0]).queryByRole('button', { name: /^Report/ })).toBeNull()
   })
 })
 

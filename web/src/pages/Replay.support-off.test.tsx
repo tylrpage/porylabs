@@ -8,7 +8,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
-import { forgetSaved, openReplay } from './replayTestPage.tsx'
+import { forgetSaved, openReplay, openSample } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -30,15 +30,6 @@ beforeEach(() => {
 })
 
 const renderReplay = () => openReplay()
-
-async function openSample(name: RegExp) {
-  const zone = await screen.findByRole('region', { name: 'Open a sample' })
-  const select = within(zone).getByRole('combobox', { name: 'Sample' }) as HTMLSelectElement
-  const option = within(select).getByRole('option', { name }) as HTMLOptionElement
-  fireEvent.change(select, { target: { value: option.value } })
-  fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
-  await screen.findByRole('slider', { name: 'Action' })
-}
 
 /** Opens a card's close-up from its button and returns the dialog's text, then closes it. */
 function closeUpText(button: HTMLElement, name: string): string {

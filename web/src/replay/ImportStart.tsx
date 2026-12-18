@@ -1,13 +1,13 @@
 // The New options: a PTCG Live log (with your decklist) to import, a new game from a
-// decklist, or a sample to open, side by side
+// decklist, side by side
 // (docs/live-import.md, The flow; docs/replay-viewer.md, Getting in and out).
 import { useEffect, useId, useMemo, useState } from 'react'
 import type { CardDb } from '../cards/db.ts'
 import Problems from '../components/Problems.tsx'
 import { parseDecklist, type Problem } from '../deck/parse.ts'
 import { DECK_SIZE, validateDeck } from '../deck/validate.ts'
-import { LIVE_SAMPLES, SAMPLES } from '../game/samples.ts'
-import { importRunner, type GameRecord, type LogNeed, type Solver } from '../game/solver.ts'
+import { LIVE_SAMPLES } from '../game/samples.ts'
+import { importRunner, type LogNeed, type Solver } from '../game/solver.ts'
 import type { Session } from './session.ts'
 import { fitsLog, useStudyDecks, type StudyDeck } from './studyDecks.ts'
 
@@ -27,7 +27,6 @@ export default function ImportStart({
     <div className="import-start">
       <LiveZone db={db} solver={solver} decks={decks} onOpen={onOpen} />
       <DecklistZone db={db} solver={solver} decks={decks} onOpen={onOpen} />
-      <SampleZone onOpen={onOpen} />
     </div>
   )
 }
@@ -204,44 +203,6 @@ function LiveZone({
       <div className="zone-actions">
         <button type="button" className="primary" onClick={start}>
           Import
-        </button>
-      </div>
-    </section>
-  )
-}
-
-/** Open a sample: one of the sample records, as a new Study. */
-function SampleZone({ onOpen }: { onOpen(session: Session): void }) {
-  const [picked, setPicked] = useState(0)
-  const id = useId()
-  const open = () => {
-    const sample = SAMPLES[picked]
-    const record = JSON.parse(sample.json) as GameRecord
-    onOpen({ kind: 'study', study: { record, notes: [], goals: [] } })
-  }
-
-  return (
-    <section className="import-zone cut" aria-labelledby={`${id}-h`}>
-      <div className="zone-head">
-        <h2 id={`${id}-h`}>Open a sample</h2>
-      </div>
-      <p className="muted small">
-        A game to look around in: a PTCG Live game, or one of porytools&apos; own records.
-      </p>
-      <select
-        aria-label="Sample"
-        value={picked}
-        onChange={(e) => setPicked(Number(e.target.value))}
-      >
-        {SAMPLES.map((s, i) => (
-          <option key={s.name} value={i}>
-            {s.name}
-          </option>
-        ))}
-      </select>
-      <div className="zone-actions">
-        <button type="button" className="primary" onClick={open}>
-          Open
         </button>
       </div>
     </section>
