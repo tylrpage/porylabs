@@ -25,7 +25,7 @@ export default function Timeline({
   label: string
   onSeek: (pos: number) => void
   onKey: (e: KeyboardEvent) => void
-  /** The start (null) and main-line nodes that have a note, with its text. */
+  /** The start (null) and the nodes that have a note, with its text. */
   notes?: Map<NoteAt, string>
   /** The start (null) and main-line nodes that have goals, with the goals in words. */
   goals?: Map<NoteAt, string>

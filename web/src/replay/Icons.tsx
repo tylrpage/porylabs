@@ -7,6 +7,9 @@ const paths = {
   prev: 'M11 3v10L5 8z',
   next: 'M5 3v10l6-5z',
   note: 'M3 2h10v8.5L9.5 14H3zM9 14v-4h4z',
+  // The note with a star cut out (wound the other way, so it's a hole): the log's Note button.
+  noteStar:
+    'M3 2h10v8.5L9.5 14H3zM9 14v-4h4zM8 3.3L7.27 5.29L5.15 5.37L6.81 6.69L6.24 8.73L8 7.55L9.76 8.73L9.19 6.69L10.85 5.37L8.73 5.29z',
   goal: 'M3 2h1.5v12H3zM5 2.5h8l-2 3 2 3H5z',
   nextTurn: 'M11.5 3h2v10h-2zM2.5 3v10L7 8zM7 3v10l4.5-5z',
 }

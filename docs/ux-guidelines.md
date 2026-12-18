@@ -106,7 +106,7 @@ with the reason.
   has no sideways wheel, so otherwise the row can only be dragged by its scroll bar.
 - **Scrolling inside a scroll view never scrolls anything else** (owner, 2026-11-30): at
   its end the wheel or swipe stops there instead of moving the page. Every box that scrolls
-  on its own (hand, log, question panel, dialogs, card strips) has `overscroll-behavior:
+  on its own (hand, log, question panel, dialogs, card strips, note boxes) has `overscroll-behavior:
 contain` (`-x` for rows that only scroll sideways, so a vertical wheel over a wide table
   still scrolls the page), and the hand's wheel handler swallows the wheel at either end.
   A box whose content fits isn't a scroll view: the page scrolls as usual over it.
@@ -187,6 +187,9 @@ contain` (`-x` for rows that only scroll sideways, so a vertical wheel over a wi
 - **A log entry jumps to its node from anywhere in it** (owner, 2026-12-17): its text,
   changes and icons let the click through; only their own buttons (card names, the Note
   button, the chevron) take it. Anything new added inside an entry follows suit.
+- **Something that folds on a click outside highlights only while the pointer is over it**
+  (owner, 2026-12-17; the note bar): open means focused, so no focus edge; a plain edge when
+  the pointer leaves says a click there would fold it.
 
 ## Analysis and Studies
 

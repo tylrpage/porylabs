@@ -8,19 +8,11 @@ import { useViewer } from './context.ts'
 import { cardName, partsText, type Described, type LogStep } from './steps.ts'
 import { Player, Text } from './Text.tsx'
 import Icon from './Icons.tsx'
-import { NoteEditor, NoteView } from './NoteBox.tsx'
-import type { NoteAt, StudyNote } from './study.ts'
+import type { NoteAt } from './study.ts'
 import UnsupportedMark from './UnsupportedMark.tsx'
 
-export interface NoteBook {
-  notes: StudyNote[]
-  /** Nodes of the record's main line. */
-  mainLine: Set<number>
-  onChange(notes: StudyNote[]): void
-}
-
 interface Entry {
-  /** The note's place: the node, or null for the start. */
+  /** The entry's node, or null for the start. */
   node: NoteAt
   /** Its position: 0 is the start, k is after steps[k - 1]. */
   pos: number
@@ -28,7 +20,6 @@ interface Entry {
   thumb: ReactNode
   text: ReactNode
   changes: Described[]
-  canNote: boolean
 }
 
 export default function Log({
@@ -37,7 +28,8 @@ export default function Log({
   start,
   onJump,
   onBranch,
-  noteBook,
+  noteNodes,
+  onNote,
   goalNodes,
   onGoals,
   lineStart,
@@ -49,9 +41,12 @@ export default function Log({
   start: string
   onJump: (pos: number) => void
   onBranch: (node: number) => void
-  /** The Study's notes: the start and main-line entries can take one (branches never do). */
-  noteBook?: NoteBook
-  /** The start and main-line nodes that have goals, with the goals in words. */
+  /** The nodes that have a note. The log never shows a note's text: it is read and written
+   *  in the note bar. */
+  noteNodes?: Map<NoteAt, string>
+  /** The Note button: jump to the entry and unfold the note bar. */
+  onNote?: (pos: number) => void
+  /** The nodes that have goals, with the goals in words. */
   goalNodes?: Map<NoteAt, string>
   /** The goal icon: jump to the node and open Analysis. */
   onGoals?: (node: NoteAt) => void
@@ -61,15 +56,6 @@ export default function Log({
   const v = useViewer()
   // Entries opened or closed by hand; the rest follow "open when current".
   const [toggled, setToggled] = useState<Map<NoteAt, boolean>>(new Map())
-  // The entry whose note is being written (undefined: none).
-  const [writing, setWriting] = useState<NoteAt | undefined>(undefined)
-  const noteOf = (node: NoteAt) => noteBook?.notes.find((n) => n.node === node)
-  const setNote = (node: NoteAt, text: string | null) => {
-    if (!noteBook) return
-    const rest = noteBook.notes.filter((n) => n.node !== node)
-    noteBook.onChange(text === null ? rest : [...rest, { node, text }])
-    setWriting(undefined)
-  }
 
   // Keep the current action in view (scrolling the log, not the page).
   const list = useRef<HTMLOListElement>(null)
@@ -83,12 +69,12 @@ export default function Log({
     else if (r.bottom > b.bottom) box.scrollTop += Math.min(r.bottom - b.bottom, r.top - b.top)
   }, [at, steps])
 
-  /** One entry: the jump button over it all, the thumbnail and text, then the chevron with
-   *  the changes and the note inside. */
-  const entry = ({ node, pos, jumpLabel, thumb, text, changes, canNote }: Entry) => {
+  /** One entry: the jump button over it all, the thumbnail and text, its Note and goal
+   *  buttons, then the chevron with the changes inside. */
+  const entry = ({ node, pos, jumpLabel, thumb, text, changes }: Entry) => {
     const current = pos === at
     const open = toggled.get(node) ?? current
-    const note = noteOf(node)
+    const note = noteNodes?.has(node) ?? false
     return (
       <div
         className={`log-entry${current ? ' current' : ''}${pos > at ? ' later' : ''}`}
@@ -103,22 +89,25 @@ export default function Log({
         />
         {thumb}
         <span className="log-text">{text}</span>
-        {(note || goalNodes?.has(node)) && (
+        {/* At the entry's left edge, over the card and the gap beside the log, to stand out. */}
+        {note && onNote && (
+          <button type="button" className="log-note" aria-label="Note" onClick={() => onNote(pos)}>
+            <Icon name="noteStar" />
+          </button>
+        )}
+        {goalNodes?.has(node) && onGoals && (
           <span className="log-note-icon">
-            {note && <Icon name="note" label="Has a note" />}
-            {goalNodes?.has(node) && onGoals && (
-              <button
-                type="button"
-                className="log-goal-icon"
-                aria-label={`Has a goal: ${goalNodes.get(node)}. Show it`}
-                onClick={() => onGoals(node)}
-              >
-                <Icon name="goal" />
-              </button>
-            )}
+            <button
+              type="button"
+              className="log-icon-button"
+              aria-label={`Has a goal: ${goalNodes.get(node)}. Show it`}
+              onClick={() => onGoals(node)}
+            >
+              <Icon name="goal" />
+            </button>
           </span>
         )}
-        {(changes.length > 0 || canNote) && (
+        {changes.length > 0 && (
           <button
             type="button"
             className="log-chevron"
@@ -138,25 +127,6 @@ export default function Log({
             ))}
           </ul>
         )}
-        {open && canNote && !note && writing !== node && (
-          <button type="button" className="log-add-note" onClick={() => setWriting(node)}>
-            Add note
-          </button>
-        )}
-        {writing === node && (
-          <NoteEditor
-            initial={note?.text ?? ''}
-            onSave={(t) => setNote(node, t)}
-            onCancel={() => setWriting(undefined)}
-          />
-        )}
-        {note && writing !== node && (
-          <NoteView
-            text={note.text}
-            onEdit={() => setWriting(node)}
-            onDelete={() => setNote(node, null)}
-          />
-        )}
       </div>
     )
   }
@@ -173,7 +143,6 @@ export default function Log({
           thumb: <span className="log-thumb none" />,
           text: start,
           changes: [],
-          canNote: noteBook !== undefined,
         })}
       </li>
       {steps.map((s, i) => {
@@ -222,7 +191,6 @@ export default function Log({
                 </>
               ),
               changes: s.changes,
-              canNote: noteBook?.mainLine.has(s.node) ?? false,
             })}
           </li>
         )

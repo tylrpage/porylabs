@@ -193,3 +193,18 @@ export async function finished() {
     expect(screen.getByRole('slider', { name: 'Action' })).toBeInTheDocument()
   })
 }
+
+/** The note bar at the top of the board. */
+export const noteBar = () => screen.getByRole('region', { name: 'Note' })
+
+/** The note bar's strip: folds and unfolds it. */
+export const noteStrip = () => noteBar().querySelector<HTMLButtonElement>('.note-strip')!
+
+/** The note bar's text box, or null while it's folded. */
+export const noteBox = () => within(noteBar()).queryByRole('textbox', { name: 'Note' })
+
+/** Writes this as the node's note in the note bar, unfolding it first. */
+export function writeNote(text: string) {
+  if (!noteBox()) fireEvent.click(noteStrip())
+  fireEvent.change(noteBox()!, { target: { value: text } })
+}

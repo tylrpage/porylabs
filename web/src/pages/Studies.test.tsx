@@ -15,9 +15,11 @@ import {
   forgetSaved,
   goBack,
   goHome,
+  noteStrip,
   openReplay,
   seedOldSession,
   seedStudy,
+  writeNote,
 } from './replayTestPage.tsx'
 
 beforeAll(async () => {
@@ -58,10 +60,6 @@ const rows = async () => {
   return within(list).getAllByRole('listitem')
 }
 const rowLink = (row: HTMLElement) => within(row).getByRole('link')
-const openLog = () => {
-  fireEvent.click(screen.getByRole('button', { name: 'Log' }))
-  return screen.getByRole('dialog', { name: 'Log' })
-}
 const toEnd = async () =>
   fireEvent.keyDown(await screen.findByRole('slider', { name: 'Action' }), { key: 'End' })
 
@@ -79,18 +77,13 @@ describe('Your Studies', () => {
 
     // A note added here is kept too.
     await toEnd()
-    let log = openLog()
-    fireEvent.click(within(log).getByRole('button', { name: 'Edit note' }))
-    fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Changed note' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save note' }))
-    fireEvent.click(within(log).getByRole('button', { name: 'Close' }))
+    expect(noteStrip()).toHaveAccessibleName('Note: First note')
+    writeNote('Changed note')
 
     goBack()
     fireEvent.click(rowLink((await rows())[0]))
     await toEnd()
-    log = openLog()
-    expect(within(log).getByText('Changed note')).toBeInTheDocument()
-    fireEvent.click(within(log).getByRole('button', { name: 'Close' }))
+    expect(noteStrip()).toHaveAccessibleName('Note: Changed note')
     fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
     const sheet = screen.getByRole('dialog', { name: 'Analysis' })
     expect(within(sheet).getAllByRole('article')).toHaveLength(1)
@@ -213,8 +206,7 @@ describe('Your Studies', () => {
     openReplay()
     await toEnd()
     fillStorage()
-    const log = openLog()
-    fireEvent.click(within(log).getByRole('button', { name: 'Delete note' }))
+    writeNote('')
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "Couldn't save: this browser's storage for porytools is full. Delete a Study you don't need.",
     )

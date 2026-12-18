@@ -3,11 +3,11 @@
 import type { GameRecord } from '../game/solver.ts'
 import type { Thinning } from '../game/types/Thinning'
 
-/** Where a note sits: a main-line node (the record's node number), or null for the start
- *  (node 0 of a new game). */
+/** Where a note sits: a node of the record (its node number, branches included), or null for
+ *  the start (node 0 of a new game). */
 export type NoteAt = number | null
 
-/** A player's text on the start or a main-line node; never in the record. */
+/** A player's text on the start or a node of the record; never in the record. */
 export interface StudyNote {
   node: NoteAt
   text: string
@@ -90,8 +90,8 @@ export interface Study {
   goals: StudyGoal[]
 }
 
-/** About 500 characters (docs/replay-viewer.md, Goals and notes). */
-export const MAX_NOTE = 500
+/** A note's limit, a node's or a goal's (docs/replay-viewer.md, Goals and notes). */
+export const MAX_NOTE = 2000
 
 function readPart(value: unknown): GoalPart | null {
   const p = value as Record<string, unknown> | null

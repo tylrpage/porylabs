@@ -487,19 +487,30 @@ One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the
   replaces it in place and reruns, keeping its note) and **Delete** (at once; asks first
   only if it has a note). More goals at a node: Add a goal again.
 - **Notes** (M6.3, owner 2026-12-17; like a slide's speaker notes): plain text, up to 2,000
-  characters, with a count near the limit. Any node of the record takes one (node 0 of a
+  characters, the count against the limit always shown under the text (owner, 2026-12-17). Any node of the record takes one (node 0 of a
   new game and branches included); the temporary lines from the line tree don't.
-- **The note bar** is the only place a node's note is read or written. Folded, it is a
-  one-line strip at the top of the board, under the menu bar: a note icon and the note's
-  first line, or a muted "Add a note". A tap unfolds it down over the opponent's area to
-  about the middle of their Bench (their Active, the caption and your side stay in view): a
-  plain text box, saved as you type; emptied, the note is gone. It stays unfolded as you
-  move between nodes, until its chevron or Esc folds it. The same on phones.
+- **The note bar** is the only place a node's note is read or written: one plain text box
+  at the top of the board, under the menu bar, with a note icon at its left and a chevron at
+  its right (▾ folded, ▴ unfolded). Folded, it is one line: the
+  note's first line (an ellipsis when there's more), or a muted "Add a note". A tap unfolds
+  the same box down over the opponent's area to about the middle of their Bench (their
+  Active, the caption and your side stay in view), saved as you type; emptied, the note is
+  gone. It folds when it loses focus (a click anywhere else; owner, 2026-12-17), on its ▴,
+  or on Esc.
+  The same on phones.
 - **A goal's note** is its own section at the bottom of the goal card: a divider, a small
   "Note" label, the text box, set apart from the result and the line tree.
 - **Markers:** the timeline gets a note marker and a goal marker where a node has them. A
-  log entry with a note shows a **Note** button (our note icon), never the text: it jumps
+  log entry with a note shows a **Note** button (our note icon, bigger, with a star cut out,
+  at the entry's left edge over its card and the gap beside the log), never the text: it jumps
   there and unfolds the note bar. The goal icon jumps there and opens Analysis.
+  Built (`web/src/replay/NoteBox.tsx`): folded, a button in the box's place (aria "Note:
+  <first line>" or "Add a note"), kept hidden in place while unfolded so the board never
+  moves; unfolded, the textarea grows from the same top edge, its height measured to the
+  middle of the top area's Bench row (10rem until measured), focused. Switching to another
+  window doesn't fold it. A note with only spaces counts as empty. The log's Note button is "Note"; on a
+  phone it closes the log sheet. A goal's note is a fieldset ("Note" legend under a divider)
+  that also saves as you type.
 
 ## Built (choices made while building)
 - Player colours go by seat, not by player number: the bottom player is blue, the top one

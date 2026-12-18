@@ -8,7 +8,15 @@ import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
 import testDecklists from '../../../data/test-decklists.json?raw'
-import { exportStudy, forgetSaved, goHome, openFile, openReplay } from './replayTestPage.tsx'
+import {
+  exportStudy,
+  forgetSaved,
+  goHome,
+  noteStrip,
+  openFile,
+  openReplay,
+  writeNote,
+} from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -87,12 +95,9 @@ describe('New from a decklist', () => {
     localStorage.setItem('porytools.decklist', LIST)
     renderAt('/replay/new')
     await openNewGame()
-    let log = openLog()
-    fireEvent.click(within(log).getByRole('button', { name: 'Add note' }))
-    fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Mulligans hurt' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save note' }))
-    expect(within(log).getByText('Mulligans hurt')).toBeInTheDocument()
-    expect(within(log).getByRole('img', { name: 'Has a note' })).toBeInTheDocument()
+    writeNote('Mulligans hurt')
+    const log = openLog()
+    expect(within(log).getByRole('button', { name: 'Note' })).toBeInTheDocument()
     expect(document.querySelectorAll('.tl-mark.note')).toHaveLength(1)
     fireEvent.click(within(log).getByRole('button', { name: 'Close' }))
 
@@ -105,8 +110,7 @@ describe('New from a decklist', () => {
     const slider = await screen.findByRole('slider', { name: 'Action' })
     expect(slider).toHaveAttribute('max', '0')
     expect(caption()).toMatch(/New game from your decklist/)
-    log = openLog()
-    expect(within(log).getByText('Mulligans hurt')).toBeInTheDocument()
+    expect(noteStrip()).toHaveAccessibleName('Note: Mulligans hurt')
   })
 
   it("says why when the parser can't read the list, and opens nothing", async () => {

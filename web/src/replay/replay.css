@@ -195,6 +195,128 @@ input.study-title {
 
 /* Board */
 
+/* The note bar's strip, then the board; the unfolded note hangs over the board's top. */
+.board-wrap {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+/* The note bar (docs/replay-viewer.md, "Goals and notes"): one text box. Folded, its first
+   line (a button in the box's place, with the same padding and type, so the board never
+   changes size); unfolded, the box itself grows down over the board from the same top edge. */
+.note-bar {
+  position: relative;
+  z-index: 5;
+  flex: none;
+  --note-pad: 0.3rem 1.9rem;
+  --note-font: 0.9rem;
+  --note-line: 1.35;
+}
+
+/* The note icon sits in the box's left padding, folded or not. */
+.note-bar > .icon {
+  position: absolute;
+  z-index: 1;
+  top: calc(0.3rem + 1px + var(--note-font) * (var(--note-line) - 1.15) / 2);
+  font-size: var(--note-font);
+  left: 0.6rem;
+  color: var(--mark);
+  pointer-events: none;
+}
+
+.note-strip {
+  display: block;
+  width: 100%;
+  padding: var(--note-pad);
+  font-size: var(--note-font);
+  line-height: var(--note-line);
+  text-align: left;
+}
+
+/* The chevron in the box's right padding: ▾ in the folded line, ▴ (a button) unfolded. */
+.note-strip {
+  position: relative;
+}
+
+.note-chevron {
+  position: absolute;
+  top: calc(0.3rem + 1px);
+  right: 0.6rem;
+  font-size: var(--note-font);
+  line-height: var(--note-line);
+  color: var(--muted);
+}
+
+.note-panel button.note-chevron {
+  --edge: transparent;
+  --fill: transparent;
+  z-index: 1;
+  padding: 0 0.2rem;
+  right: 0.4rem;
+}
+
+.note-bar.open .note-strip {
+  visibility: hidden;
+}
+
+.note-first {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Unfolded: down over the opponent's area to the middle of their Bench (measured; a fixed
+   height until it is). The panel is the box (the cut shape, `.cut`), the text and the count
+   inside it with no edge between them. */
+.note-panel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 10rem;
+  min-height: 5rem;
+  filter: drop-shadow(0 0.3rem 0.6rem color-mix(in srgb, var(--text) 18%, transparent));
+}
+
+.note-panel .note-text {
+  height: 100%;
+  gap: 0;
+}
+
+.note-panel textarea {
+  flex: 1;
+  min-height: 0;
+  padding: var(--note-pad);
+  font-size: var(--note-font);
+  line-height: var(--note-line);
+  resize: none;
+  /* The panel's edge is the box's; the text lines up with the folded line all the same. */
+  border: none;
+}
+
+.note-panel textarea,
+.note-panel textarea:hover,
+.note-panel textarea:focus-visible {
+  --edge: transparent;
+  --fill: transparent;
+}
+
+/* Unfolded means focused, so no focus edge: the box is highlighted only while the pointer is
+   over it, and a plain edge says a click there would fold it (docs/ux-guidelines.md). */
+.note-panel:hover {
+  --edge: var(--accent-text);
+}
+
+/* The count has its own margin under the text, never over it. */
+.note-panel .note-count {
+  padding: 0 0.6rem 0.25rem;
+  text-align: right;
+}
+
 .board-box {
   flex: 1;
   min-height: 14rem;
@@ -1123,8 +1245,10 @@ input.study-title {
 .log {
   flex: 1;
   min-height: 0;
-  margin: 0;
-  padding: 0.25rem;
+  /* Reaches 0.75rem past its box on the left (into the gap beside the board, or the sheet's
+     padding), so the Note buttons there aren't clipped by the scrolling. */
+  margin: 0 0 0 -0.75rem;
+  padding: 0.25rem 0.25rem 0.25rem 1rem;
   list-style: none;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1238,7 +1362,27 @@ input.study-title {
   pointer-events: none;
 }
 
-.log .log-goal-icon {
+/* The Note button: a bigger note with a star cut out, at the entry's left edge, over the card
+   and the gap beside the log (owner, 2026-12-17). */
+.log .log-note {
+  position: absolute;
+  z-index: 2;
+  top: 0.6rem;
+  left: -0.95rem;
+  display: inline-flex;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--mark);
+}
+
+.log .log-note .icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  filter: drop-shadow(0 0 1px var(--surface));
+}
+
+.log .log-icon-button {
   display: inline-flex;
   padding: 0;
   border: none;
@@ -1247,47 +1391,24 @@ input.study-title {
   pointer-events: auto;
 }
 
-.log-add-note,
-.note,
-.note-edit {
-  position: relative;
-  z-index: 1;
-  grid-column: 2 / -1;
+/* A note's text box (the note bar's and a goal card's): the count under it, at the right. */
+.note-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
 }
 
-/* A log entry's note lets clicks through to the jump button; only its buttons take them. */
-.log .note {
-  pointer-events: none;
-}
-
-.log .note button {
-  pointer-events: auto;
-}
-
-.log .log-add-note {
-  justify-self: start;
-  font-size: 0.82rem;
-}
-
-.note p {
-  margin: 0.1rem 0;
-  font-size: 0.88rem;
-  line-height: 1.35;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.note-edit textarea {
+.note-text textarea {
+  /* Scrolling a long note stops at its ends, as in the log (docs/ux-guidelines.md). */
+  overscroll-behavior: contain;
   width: 100%;
   box-sizing: border-box;
+  font-size: 0.9rem;
+  line-height: 1.35;
 }
 
-.note-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.4rem;
-  font-size: 0.82rem;
+.note-count {
+  align-self: flex-end;
 }
 
 .log .log-branch {
@@ -1911,9 +2032,28 @@ input.study-title {
   gap: 0.3rem;
 }
 
-.goal-card .note,
-.goal-card .note-edit {
-  grid-column: auto;
+/* A goal's note: its own section at the bottom of the card, past a divider. */
+.goal-note {
+  min-width: 0;
+  margin: 0.5rem 0 0;
+  padding: 0.4rem 0 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+/* Floated, so the legend sits under the divider instead of on it. */
+.goal-note-label {
+  float: left;
+  width: 100%;
+  margin-bottom: 0.2rem;
+  padding: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.goal-note textarea {
+  resize: vertical;
 }
 
 .more-goals ul {

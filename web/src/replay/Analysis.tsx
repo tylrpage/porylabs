@@ -25,7 +25,7 @@ import {
   horizonWords,
 } from './goals.ts'
 import GoalRows from './GoalRows.tsx'
-import { NoteEditor, NoteView } from './NoteBox.tsx'
+import { NoteText } from './NoteBox.tsx'
 import {
   BUILDER_THINNING,
   thinningOf,
@@ -141,7 +141,6 @@ export default function Analysis({
   }, [])
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<number | null>(null)
-  const [noting, setNoting] = useState<number | null>(null)
   const [deleting, setDeleting] = useState<GoalView | null>(null)
   const moreGoals = others.length > 0 && (
     <section className="more-goals" aria-label="More goals in this Study">
@@ -196,7 +195,6 @@ export default function Analysis({
             entries={place.entries}
             setup={place.setup}
             editing={editing === id}
-            noting={noting === id}
             lines={lines}
             onReport={() => onReport(id)}
             onCancel={() => onCancel(id)}
@@ -209,11 +207,7 @@ export default function Analysis({
             onEditCancel={() => setEditing(null)}
             onThinning={(thinning) => onThinning(id, thinning)}
             onDelete={() => (view.goal.note ? setDeleting(view) : onDelete(id))}
-            onNoting={(on) => setNoting(on ? id : null)}
-            onNote={(text) => {
-              setNoting(null)
-              onNote(id, text)
-            }}
+            onNote={(text) => onNote(id, text)}
           />
         )
       })}
@@ -485,7 +479,6 @@ function GoalCard({
   entries,
   setup,
   editing,
-  noting,
   lines,
   onReport,
   onCancel,
@@ -495,7 +488,6 @@ function GoalCard({
   onEditCancel,
   onThinning,
   onDelete,
-  onNoting,
   onNote,
 }: {
   view: GoalView
@@ -503,7 +495,6 @@ function GoalCard({
   entries: DeckEntry[]
   setup: SetupPlace | null
   editing: boolean
-  noting: boolean
   lines: TreeLines
   onReport(): void
   onCancel(): void
@@ -513,7 +504,6 @@ function GoalCard({
   onEditCancel(): void
   onThinning(thinning: Thinning): void
   onDelete(): void
-  onNoting(on: boolean): void
   onNote(text: string | null): void
 }) {
   const { goal, words, run, available } = view
@@ -614,11 +604,6 @@ function GoalCard({
           </button>
         </p>
       )}
-      {noting ? (
-        <NoteEditor initial={goal.note ?? ''} onSave={onNote} onCancel={() => onNoting(false)} />
-      ) : goal.note ? (
-        <NoteView text={goal.note} onEdit={() => onNoting(true)} onDelete={() => onNote(null)} />
-      ) : null}
       <div className="goal-actions">
         <button type="button" onClick={onEdit}>
           Edit
@@ -626,12 +611,12 @@ function GoalCard({
         <button type="button" onClick={onDelete}>
           Delete
         </button>
-        {!goal.note && !noting && (
-          <button type="button" onClick={() => onNoting(true)}>
-            Add note
-          </button>
-        )}
       </div>
+      {/* The goal's note: its own section, set apart from the result and the line tree. */}
+      <fieldset className="goal-note">
+        <legend className="goal-note-label muted small">Note</legend>
+        <NoteText initial={goal.note ?? ''} onChange={onNote} rows={2} />
+      </fieldset>
     </article>
   )
 }

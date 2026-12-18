@@ -22,6 +22,7 @@ import {
   pickMenuItem,
   savedSession,
   seedImport,
+  writeNote,
 } from './replayTestPage.tsx'
 
 beforeAll(async () => {
@@ -285,20 +286,11 @@ describe('Live log import', () => {
 
   describe('Change answers keeps notes with their actions', () => {
     const saved = savedSession
-    const openLog = () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Log' }))
-      return screen.getByRole('dialog', { name: 'Log' })
-    }
     /** Finishes the import, takes a note at the end of the game, and presses Change answers. */
     async function noteThenChange() {
       await importFestivalLead()
       fireEvent.keyDown(window, { key: 'End' })
-      fireEvent.click(within(openLog()).getByRole('button', { name: 'Add note' }))
-      fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Last prize' } })
-      fireEvent.click(screen.getByRole('button', { name: 'Save note' }))
-      fireEvent.click(
-        within(screen.getByRole('dialog', { name: 'Log' })).getByRole('button', { name: 'Close' }),
-      )
+      writeNote('Last prize')
       const last = (await saved()).notes[0].node as number
       pickMenuItem('File', 'Change answers')
       await screen.findByRole('region', { name: 'Import question' })

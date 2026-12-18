@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixtureFetch } from '../cards/fixture.ts'
+import { lineThrough } from '../game/replay.ts'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import {
@@ -8,12 +9,17 @@ import {
   exportStudy,
   forgetSaved,
   goHome,
+  noteBar,
+  noteBox,
+  noteStrip,
   openFile,
   openMenu,
   openReplay,
   pickMenuItem,
   reloadReplay,
   savedSession,
+  savedStudy,
+  writeNote,
 } from './replayTestPage.tsx'
 
 // The page loads the solver without bytes; loading it here first makes that a cache hit.
@@ -304,88 +310,138 @@ describe('notes', () => {
     fireEvent.click(
       within(screen.getByRole('dialog', { name: 'Log' })).getByRole('button', { name: 'Close' }),
     )
+  const marks = () => document.querySelectorAll('.tl-mark.note').length
 
-  /** Opens the Live sample at action 1 and writes a note there, leaving the log open. */
+  /** Opens the Live sample at action 1 and writes a note there in the note bar. */
   async function addNote(text: string) {
     renderReplay()
     await openSample(/PTCG Live game/)
     await screen.findByRole('slider', { name: 'Action' })
     fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
-    openLog()
-    fireEvent.click(screen.getByRole('button', { name: 'Add note' }))
-    fireEvent.change(screen.getByLabelText('Note'), { target: { value: text } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save note' }))
+    writeNote(text)
   }
 
-  it('adds a note under its log entry, edits it and deletes it', async () => {
-    await addNote('Should have gone second')
-    const log = screen.getByRole('dialog', { name: 'Log' })
-    expect(within(log).getByText('Should have gone second')).toBeInTheDocument()
-    expect(within(log).getByRole('img', { name: 'Has a note' })).toBeInTheDocument()
-    expect(document.querySelectorAll('.tl-mark.note')).toHaveLength(1)
-
-    // Always visible, even when the entry is not the current one.
-    fireEvent.keyDown(window, { key: 'Home' })
-    expect(within(log).getByText('Should have gone second')).toBeInTheDocument()
-
-    fireEvent.click(within(log).getByRole('button', { name: 'Edit note' }))
-    fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Fine to go first' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save note' }))
-    expect(within(log).queryByText('Should have gone second')).toBeNull()
-    expect(within(log).getByText('Fine to go first')).toBeInTheDocument()
-
-    fireEvent.click(within(log).getByRole('button', { name: 'Delete note' }))
-    expect(within(log).queryByText('Fine to go first')).toBeNull()
-    expect(document.querySelectorAll('.tl-mark.note')).toHaveLength(0)
-    expect(within(log).queryByRole('img', { name: 'Has a note' })).toBeNull()
-  })
-
-  it('takes no more than the limit and shows the count near it', async () => {
+  it('is one box: written unfolded, folded when the focus leaves, read folded', async () => {
     renderReplay()
     await openSample(/PTCG Live game/)
     await screen.findByRole('slider', { name: 'Action' })
+    // Folded, with nothing written: a muted "Add a note".
+    expect(noteStrip()).toHaveAccessibleName('Add a note')
+    expect(noteStrip()).toHaveAttribute('aria-expanded', 'false')
+    expect(noteBox()).toBeNull()
+
     fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
-    openLog()
-    fireEvent.click(screen.getByRole('button', { name: 'Add note' }))
-    const box = screen.getByLabelText('Note')
-    expect(box).toHaveAttribute('maxlength', '500')
-    expect(screen.queryByText(/\/500/)).toBeNull()
-    fireEvent.change(box, { target: { value: 'x'.repeat(460) } })
-    expect(screen.getByText('460/500')).toBeInTheDocument()
+    writeNote('Should have gone second\nThe hand was weak')
+    expect(marks()).toBe(1)
+    expect((await savedStudy()).notes).toEqual([
+      expect.objectContaining({ text: 'Should have gone second\nThe hand was weak' }),
+    ])
+
+    // Unfolded, its box has the focus; clicking anything else folds it, and folded it shows
+    // the first line (with "…" for the rest).
+    expect(noteBox()).toHaveFocus()
+    const next = screen.getByRole('button', { name: 'Next action' })
+    act(() => next.focus())
+    fireEvent.click(next)
+    expect(noteBox()).toBeNull()
+    expect(noteStrip()).toHaveAccessibleName('Add a note')
+    fireEvent.click(screen.getByRole('button', { name: 'Previous action' }))
+    expect(noteStrip()).toHaveAccessibleName('Note: Should have gone second')
+    expect(noteStrip()).toHaveTextContent('Should have gone second…')
+    expect(noteStrip()).toHaveAttribute('aria-expanded', 'false')
+
+    // A tap unfolds the same text; Esc folds it and leaves the focus on the strip.
+    fireEvent.click(noteStrip())
+    expect(noteBox()).toHaveValue('Should have gone second\nThe hand was weak')
+    expect(noteBox()).toHaveFocus()
+    fireEvent.keyDown(noteBox()!, { key: 'Escape' })
+    expect(noteBox()).toBeNull()
+    expect(noteStrip()).toHaveFocus()
+    // The ▴ folds it too.
+    fireEvent.click(noteStrip())
+    fireEvent.click(screen.getByRole('button', { name: 'Fold the note' }))
+    expect(noteBox()).toBeNull()
+    expect(noteStrip()).toHaveFocus()
+  })
+
+  it('removes the note and its marker when emptied', async () => {
+    await addNote('Should have gone second')
+    expect(marks()).toBe(1)
+    fireEvent.change(noteBox()!, { target: { value: '  ' } })
+    expect(marks()).toBe(0)
+    expect((await savedStudy()).notes).toEqual([])
+    expect(noteStrip()).toHaveAccessibleName('Add a note')
+  })
+
+  it("shows no text in the log: an entry's Note button jumps there and unfolds the bar", async () => {
+    await addNote('Should have gone second')
+    fireEvent.keyDown(noteBox()!, { key: 'Escape' })
+    fireEvent.keyDown(window, { key: 'End' })
+    const log = openLog()
+    expect(within(log).queryByText(/Should have gone second/)).toBeNull()
+    expect(within(log).queryByRole('button', { name: 'Add note' })).toBeNull()
+    const note = within(log).getByRole('button', { name: 'Note' })
+    fireEvent.click(note)
+    // The log sheet closes to show the board.
+    expect(screen.queryByRole('dialog', { name: 'Log' })).toBeNull()
+    expect(screen.getByRole('slider', { name: 'Action' })).toHaveAttribute(
+      'aria-valuetext',
+      expect.stringMatching(/^Action 1 of/),
+    )
+    expect(noteBox()).toHaveValue('Should have gone second')
+  })
+
+  it('takes up to 2,000 characters and always shows the count against the limit', async () => {
+    await addNote('x')
+    const box = noteBox()!
+    expect(box).toHaveAttribute('maxlength', '2000')
+    expect(within(noteBar()).getByText('1/2000')).toBeInTheDocument()
+    fireEvent.change(box, { target: { value: 'x'.repeat(1850) } })
+    expect(screen.getByText('1850/2000')).toBeInTheDocument()
   })
 
   it('survives Export then a drop on the list, and a reload', async () => {
     await addNote('Keep this')
-    closeLog()
     const file = await exportStudy()
 
     // A reload keeps it.
     cleanup()
     await reloadReplay()
     await screen.findByRole('slider', { name: 'Action' })
-    openLog()
-    expect(screen.getByText('Keep this')).toBeInTheDocument()
-    closeLog()
+    fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
+    expect(noteStrip()).toHaveAccessibleName('Note: Keep this')
 
     // Dropped on the list: a new Study.
     goHome()
     await screen.findByRole('button', { name: 'Open a file' })
     dropFile(file)
     await screen.findByRole('slider', { name: 'Action' })
-    openLog()
-    expect(screen.getByText('Keep this')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
+    expect(noteStrip()).toHaveAccessibleName('Note: Keep this')
   })
 
-  it('offers no Add note on a branch', async () => {
+  it('takes a note on a branch node, kept in the saved Study', async () => {
     renderReplay()
     await openSample(/Solver turn 1/)
-    fireEvent.click(await screen.findByRole('button', { name: 'Log' }))
-    const log = screen.getByRole('dialog', { name: 'Log' })
+    await screen.findByRole('slider', { name: 'Action' })
+    const log = openLog()
     fireEvent.click(within(log).getByRole('button', { name: /Lillie/ }))
-    // Every entry after the branch point is off the main line; none can take a note.
-    const entries = Array.from(log.querySelectorAll('.log-entry'))
-    const onBranch = entries.filter((e) => e.closest('li')?.querySelector('.log-branch'))
-    expect(onBranch.length).toBeGreaterThan(0)
-    for (const e of onBranch) expect(within(e as HTMLElement).queryByText('Add note')).toBeNull()
+    closeLog()
+    fireEvent.keyDown(window, { key: 'End' })
+    writeNote('Off the main line')
+    const [note] = (await savedStudy()).notes
+    expect(note.text).toBe('Off the main line')
+    const record = (await savedStudy()).record
+    expect(lineThrough(record)).not.toContain(note.node)
+    expect(marks()).toBe(1)
+
+    // A reload keeps it at its branch node.
+    cleanup()
+    await reloadReplay()
+    await screen.findByRole('slider', { name: 'Action' })
+    fireEvent.click(within(openLog()).getByRole('button', { name: /Lillie/ }))
+    closeLog()
+    fireEvent.keyDown(window, { key: 'End' })
+    expect(noteStrip()).toHaveAccessibleName('Note: Off the main line')
   })
 })

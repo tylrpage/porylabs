@@ -14,7 +14,7 @@ import optionsAnswer from '../../../solver/tests/fixtures/solver-options-answer.
 import meowthBoard from '../../../solver/tests/fixtures/solver-meowth-board.json?raw'
 import meowthAnswer from '../../../solver/tests/fixtures/solver-meowth-answer.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
-import { forgetSaved, openReplay, savedSession, seedStudy } from './replayTestPage.tsx'
+import { forgetSaved, noteBar, openReplay, savedSession, seedStudy } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -154,6 +154,7 @@ describe('the line tree', () => {
     const study = await savedSession()
     const before = slider().getAttribute('aria-valuetext')
     pick(picker(sheet, 'If you draw'), 'A search for Makuhita · 7% → 100%')
+    expect(noteBar()).toBeInTheDocument()
     const pad = within(tree(sheet)).getByRole('button', { name: /Poké Pad.*Show it$/ })
     fireEvent.click(pad)
     // On a phone the sheet closes to show the board there.
@@ -163,6 +164,8 @@ describe('the line tree', () => {
     )
     expect(slider().getAttribute('aria-valuetext')).not.toBe(before)
     expect(document.querySelector('.tl-mark.branch')).not.toBeNull()
+    // A temporary line takes no note.
+    expect(screen.queryByRole('region', { name: 'Note' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Log' }))
     const log = screen.getByRole('dialog', { name: 'Log' })
     expect(log).toHaveTextContent(/↳ .*if you draw a search for Makuhita \(7%\)/)

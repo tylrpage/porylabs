@@ -152,18 +152,16 @@ describe('Edit and Delete', () => {
     expect((await saved()).goals).toEqual([])
   })
 
-  it('writes and deletes a goal note on its card', async () => {
+  it("writes a goal note in its card's Note section, and emptying it removes it", async () => {
     seed([goalAt(0, 9)])
     await renderReplay()
     const sheet = openAnalysis()
-    click(cards(sheet)[0], 'Add note')
-    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Note' }), {
-      target: { value: 'Needs a Ball' },
-    })
-    click(sheet, 'Save note')
-    expect(cards(sheet)[0]).toHaveTextContent('Needs a Ball')
+    const section = within(cards(sheet)[0]).getByRole('group', { name: 'Note' })
+    const box = within(section).getByRole('textbox', { name: 'Note' })
+    expect(box).toHaveAttribute('maxlength', '2000')
+    fireEvent.change(box, { target: { value: 'Needs a Ball' } })
     expect((await saved()).goals[0].note).toBe('Needs a Ball')
-    click(cards(sheet)[0], 'Delete note')
+    fireEvent.change(box, { target: { value: '' } })
     expect((await saved()).goals[0].note).toBeUndefined()
   })
 

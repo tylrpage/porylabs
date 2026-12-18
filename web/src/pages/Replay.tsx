@@ -70,6 +70,7 @@ import ReportDialog, { type ReportPreset } from '../replay/ReportDialog.tsx'
 import SaveProblem from '../replay/SaveProblem.tsx'
 import { useOpenNew } from '../replay/useOpenNew.ts'
 import Log from '../replay/Log.tsx'
+import { NoteBar } from '../replay/NoteBox.tsx'
 import PrizePanel from '../replay/PrizePanel.tsx'
 import {
   ImportIntro,
@@ -986,7 +987,7 @@ function Viewer({
   openAtEnd?: boolean
   /** Shown above the board. */
   notes?: ReactNode
-  /** The Study's notes (Study.notes), written in the log; none without this. */
+  /** The Study's notes (Study.notes), written in the note bar; none without this. */
   studyNotes?: { notes: StudyNote[]; onChange(notes: StudyNote[]): void }
   /** The Study's goals (Study.goals); without this they last only while the page is open. */
   studyGoals?: { goals: StudyGoal[]; onChange(goals: StudyGoal[]): void }
@@ -1077,17 +1078,14 @@ function Viewer({
   const { states, foldError } = lineFolds ?? mainFolds
   const mStates = mainFolds.states
 
-  // Notes sit on the start and the record's main line only.
   const mainLine = useMemo(() => new Set(lineThrough(record)), [record])
+  // Any node of the record takes a note, branches included; a line's never do.
   const noteMarks = useMemo(
-    () =>
-      new Map<NoteAt, string>(
-        (studyNotes?.notes ?? [])
-          .filter((n) => n.node === null || mainLine.has(n.node))
-          .map((n) => [n.node, n.text]),
-      ),
-    [studyNotes?.notes, mainLine],
+    () => new Map<NoteAt, string>((studyNotes?.notes ?? []).map((n) => [n.node, n.text])),
+    [studyNotes?.notes],
   )
+  // The note bar: unfolded while its box has the focus.
+  const [noteOpen, setNoteOpen] = useState(false)
   // Node 0 of a new game from your decklist (docs/replay-viewer.md, The node 0 board).
   const newGame = isNewGameFromYourDecklist(record)
   const start = newGame ? 'New game from your decklist' : 'Start of the game'
@@ -1461,13 +1459,27 @@ function Viewer({
   const result =
     state.result && (state.result.winner === null ? 'Tie' : `${name(state.result.winner)} won`)
 
-  // Lines take no notes.
-  const noteBook = !lineView &&
-    studyNotes && {
-      notes: studyNotes.notes,
-      mainLine,
-      onChange: studyNotes.onChange,
-    }
+  /** The log's Note button: there, with the note bar unfolded (on a phone the log closes to
+   *  show it). */
+  const openNote = (p: number) => {
+    seek(p)
+    setNoteOpen(true)
+    setLogOpen(false)
+  }
+  // The note bar, at the node shown; a line from the line tree takes no note.
+  const noteBar = !lineView && studyNotes && (
+    <NoteBar
+      node={String(nodeShown)}
+      text={noteMarks.get(nodeShown) ?? null}
+      open={noteOpen}
+      onOpen={setNoteOpen}
+      onChange={(text) => {
+        const rest = studyNotes.notes.filter((n) => n.node !== nodeShown)
+        studyNotes.onChange(text === null ? rest : [...rest, { node: nodeShown, text }])
+      }}
+    />
+  )
+  const logNotes = lineView || !studyNotes ? {} : { noteNodes: noteMarks, onNote: openNote }
   const lineStart =
     lineView && lineShown ? { pos: lineView.from + 1, label: lineShown.label } : undefined
   const log = (
@@ -1477,7 +1489,7 @@ function Viewer({
       start={start}
       onJump={seek}
       onBranch={goToNode}
-      noteBook={noteBook || undefined}
+      {...logNotes}
       goalNodes={lineView ? undefined : goalNodes}
       onGoals={openGoals}
       lineStart={lineStart}
@@ -1540,11 +1552,14 @@ function Viewer({
           {questionPanel && !boardShown ? (
             questionPanel.content
           ) : (
-            <Board
-              bottom={bottom}
-              onlyNamed={onlyNamed}
-              caption={<Caption step={current} newGame={newGame} />}
-            />
+            <div className="board-wrap">
+              {noteBar}
+              <Board
+                bottom={bottom}
+                onlyNamed={onlyNamed}
+                caption={<Caption step={current} newGame={newGame} />}
+              />
+            </div>
           )}
           <div className="replay-controls">
             <Timeline
@@ -1657,7 +1672,7 @@ function Viewer({
               setLogOpen(false)
             }}
             onBranch={goToNode}
-            noteBook={noteBook || undefined}
+            {...logNotes}
             goalNodes={lineView ? undefined : goalNodes}
             onGoals={openGoals}
             lineStart={lineStart}
