@@ -53,6 +53,12 @@ export function seedImport(session: Extract<Session, { kind: 'import' }>): strin
   return seed(session)
 }
 
+/** Saves this session as a Saved Study with this name, last opened at `opened`, without
+ *  making it the one `openReplay()` opens. Resolves once it's saved. */
+export async function seedSaved(session: Session, name: string, opened: Date) {
+  await saveStudy(newSavedStudy(session, name, opened))
+}
+
 /** Saves this session where the site kept its one session before Your Studies. */
 export function seedOldSession(session: unknown) {
   localStorage.setItem('porytools.replay.session', JSON.stringify(session))

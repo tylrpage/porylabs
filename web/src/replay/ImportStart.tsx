@@ -1,15 +1,15 @@
 // The New options: a PTCG Live log (with your decklist) to import, a new game from a
 // decklist, or a sample to open, side by side
 // (docs/live-import.md, The flow; docs/replay-viewer.md, Getting in and out).
-import { useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import type { CardDb } from '../cards/db.ts'
 import Problems from '../components/Problems.tsx'
 import { parseDecklist, type Problem } from '../deck/parse.ts'
-import { loadSaved } from '../deck/useDeckText.ts'
 import { DECK_SIZE, validateDeck } from '../deck/validate.ts'
 import { LIVE_SAMPLES, SAMPLES } from '../game/samples.ts'
-import type { GameRecord, Solver } from '../game/solver.ts'
+import { importRunner, type GameRecord, type LogNeed, type Solver } from '../game/solver.ts'
 import type { Session } from './session.ts'
+import { fitsLog, useStudyDecks, type StudyDeck } from './studyDecks.ts'
 
 const isRecordText = (text: string) => /"format"\s*:\s*"porytools-game"/.test(text)
 
@@ -22,27 +22,30 @@ export default function ImportStart({
   solver: Solver
   onOpen(session: Session): void
 }) {
+  const decks = useStudyDecks(db)
   return (
     <div className="import-start">
-      <LiveZone db={db} solver={solver} onOpen={onOpen} />
-      <DecklistZone db={db} solver={solver} onOpen={onOpen} />
+      <LiveZone db={db} solver={solver} decks={decks} onOpen={onOpen} />
+      <DecklistZone db={db} solver={solver} decks={decks} onOpen={onOpen} />
       <SampleZone onOpen={onOpen} />
     </div>
   )
 }
 
-/** New from a decklist: a Study whose record is node 0 of a new game (setup odds start here). */
+/** New from a decklist: a Study whose record is node 0 of a new game (setup odds start here).
+ *  Every Saved Study's deck can fill the box. */
 function DecklistZone({
   db,
   solver,
+  decks,
   onOpen,
 }: {
   db: CardDb
   solver: Solver
+  decks: StudyDeck[]
   onOpen(session: Session): void
 }) {
-  // The deck last typed on the deck or odds page.
-  const [deck, setDeck] = useState(loadSaved)
+  const [deck, setDeck] = useState('')
   const [problems, setProblems] = useState<Problem[]>([])
   const id = useId()
 
@@ -69,6 +72,13 @@ function DecklistZone({
     <section className="import-zone cut" aria-labelledby={`${id}-h`}>
       <div className="zone-head">
         <h2 id={`${id}-h`}>New game from a decklist</h2>
+        <StudyDeckSelect
+          decks={decks}
+          onPick={(d) => {
+            setDeck(d.text)
+            setProblems([])
+          }}
+        />
       </div>
       <p className="muted small">
         A new game from your decklist, before the opening hand: ask how likely your setup is.
@@ -98,16 +108,24 @@ function DecklistZone({
 function LiveZone({
   db,
   solver,
+  decks,
   onOpen,
 }: {
   db: CardDb
   solver: Solver
+  decks: StudyDeck[]
   onOpen(session: Session): void
 }) {
   const [log, setLog] = useState('')
   const [deck, setDeck] = useState('')
   const [problems, setProblems] = useState<Problem[]>([])
   const id = useId()
+  const needs = useLogNeeds(log, db, solver)
+  // Only the Saved Studies' decks that fit the log.
+  const fitting = useMemo(
+    () => (needs ? decks.filter((d) => fitsLog(needs, d.decklist, db)) : []),
+    [needs, decks, db],
+  )
 
   const start = () => {
     const found: Problem[] = []
@@ -159,9 +177,18 @@ function LiveZone({
         rows={10}
         spellCheck={false}
       />
-      <label className="zone-label" htmlFor={`${id}-deck`}>
-        Your decklist
-      </label>
+      <div className="zone-label-row">
+        <label className="zone-label" htmlFor={`${id}-deck`}>
+          Your decklist
+        </label>
+        <StudyDeckSelect
+          decks={fitting}
+          onPick={(d) => {
+            setDeck(d.text)
+            setProblems([])
+          }}
+        />
+      </div>
       <textarea
         id={`${id}-deck`}
         className="decklist-input"
@@ -218,6 +245,53 @@ function SampleZone({ onOpen }: { onOpen(session: Session): void }) {
         </button>
       </div>
     </section>
+  )
+}
+
+/** What a decklist needs to fit this log (`Solver.logNeeds`), read off the main thread; null
+ *  until it's read, or when the text isn't a PTCG Live log. */
+function useLogNeeds(log: string, db: CardDb, solver: Solver): LogNeed[] | null {
+  const runner = useMemo(() => importRunner(solver), [solver])
+  const isLog = useMemo(() => solver.isLiveLog(log), [solver, log])
+  const [read, setRead] = useState<{ log: string; needs: LogNeed[] } | null>(null)
+  useEffect(() => {
+    if (!isLog) return
+    let live = true
+    runner.logNeeds(log, db).then(
+      (needs) => live && setRead({ log, needs }),
+      () => live && setRead({ log, needs: [] }),
+    )
+    return () => {
+      live = false
+    }
+  }, [runner, log, isLog, db])
+  return isLog && read?.log === log ? read.needs : null
+}
+
+/** Use a deck from your Studies: a dropdown of Saved Studies' decks, by Study name, most
+ *  recent first. Picking one fills the decklist box (still editable), and the dropdown goes
+ *  back to its label. Not shown with no decks to offer. */
+function StudyDeckSelect({ decks, onPick }: { decks: StudyDeck[]; onPick(deck: StudyDeck): void }) {
+  if (decks.length === 0) return null
+  return (
+    <select
+      aria-label="Use a deck from your Studies"
+      className="study-deck-select"
+      value=""
+      onChange={(e) => {
+        const deck = decks.find((d) => d.id === e.target.value)
+        if (deck) onPick(deck)
+      }}
+    >
+      <option value="" disabled>
+        Use a deck from your Studies…
+      </option>
+      {decks.map((d) => (
+        <option key={d.id} value={d.id}>
+          {d.name}
+        </option>
+      ))}
+    </select>
   )
 }
 

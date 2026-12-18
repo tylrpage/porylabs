@@ -107,6 +107,9 @@ pub struct Input<'a> {
     /// The prints you said the opponent played, by name: their copies of that name are
     /// only ever these.
     pub played: &'a BTreeMap<String, Vec<Print>>,
+    /// Your deck's size when the decklist isn't your deck, only the prints your cards can be
+    /// (`log_needs`): the deck's contents are then unknown.
+    pub deck_size: Option<u32>,
 }
 
 pub struct Run {
@@ -119,6 +122,9 @@ pub struct Run {
     pub used: BTreeSet<String>,
     /// The prizes you took, in order (the log names them).
     pub taken: Vec<Print>,
+    /// Per name of yours the log names, the most copies of it known at once: the fewest your
+    /// decklist can have (`log_needs`).
+    pub needs: BTreeMap<String, u32>,
 }
 
 pub fn run(input: &Input, decisions: &[usize]) -> Run {
@@ -195,6 +201,7 @@ impl<'a> Search<'a> {
             kept_closed: false,
             looked: 0,
             most: [BTreeMap::new(), BTreeMap::new()],
+            needs: BTreeMap::new(),
             blame: None,
             quiet_trigger: None,
         };
@@ -328,6 +335,7 @@ impl<'a> Search<'a> {
             failed: self.failed.clone(),
             used: self.last.used.clone(),
             taken: self.last.taken.clone(),
+            needs: self.last.needs.clone(),
         }
     }
 }
@@ -393,6 +401,8 @@ struct Builder<'a> {
     /// Per player, the most of their cards of each game text (by its card id) known at once
     /// so far: the fewest copies of it their deck can have had (`check_copies`).
     most: [BTreeMap<Print, u32>; 2],
+    /// Per name of yours, the most copies of it known at once so far (`Run::needs`).
+    needs: BTreeMap<String, u32>,
     /// The card name of a pass that ended with more than 4 of it (`check_copies`): only a
     /// choice about that name can fix it.
     blame: Option<String>,
@@ -419,8 +429,8 @@ fn start_players(input: &Input) -> [StartPlayer; 2] {
     [
         StartPlayer {
             deck: StartDeck {
-                count: total,
-                contents: Some(input.decklist.clone()),
+                count: input.deck_size.unwrap_or(total),
+                contents: input.deck_size.is_none().then(|| input.decklist.clone()),
             },
         },
         StartPlayer {
@@ -1152,6 +1162,9 @@ impl<'a> Builder<'a> {
                 seen + 1
             ));
         }
+        let at_once = 1 + in_state.iter().map(|(print, _)| known(print)).sum::<u32>();
+        let need = self.needs.entry(name.to_string()).or_default();
+        *need = (*need).max(at_once);
         let picks = options.iter().map(|p| Pick::Print(p.clone())).collect();
         let i = self.choose(format!("Which {name} was it?"), picks);
         Ok(options[i].clone())

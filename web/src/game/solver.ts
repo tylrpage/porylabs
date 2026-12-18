@@ -7,12 +7,22 @@ import init, * as wasm from './wasm/porytools_solver.js'
 import type { ImportInput } from './types/ImportInput'
 import type { ImportResult } from './types/ImportResult'
 import type { Knowledge } from './types/Knowledge'
+import type { LogNeed } from './types/LogNeed'
 import type { PrizeQuestion } from './types/PrizeQuestion'
 import type { Record as GameRecord } from './types/Record'
 import type { RecordError } from './types/RecordError'
 import type { State } from './types/State'
 
-export type { GameRecord, ImportInput, ImportResult, Knowledge, PrizeQuestion, RecordError, State }
+export type {
+  GameRecord,
+  ImportInput,
+  ImportResult,
+  Knowledge,
+  LogNeed,
+  PrizeQuestion,
+  RecordError,
+  State,
+}
 
 export interface Solver {
   /** The state at `node` (default: the end of the main line). Throws on a bad record. */
@@ -37,6 +47,10 @@ export interface Solver {
   importLive(log: string, db: CardDb, input: ImportInput): ImportResult
   /** Your prizes for an import: the ones taken, and what each unknown one could be. */
   prizeQuestion(log: string, db: CardDb, input: ImportInput): PrizeQuestion
+  /** What your decklist needs to fit a PTCG Live log: every card of yours the log names,
+   *  with the most copies of it the log shows at once (docs/replay-viewer.md, Getting in and
+   *  out). */
+  logNeeds(log: string, db: CardDb): LogNeed[]
 }
 
 /** The card data the importer needs, as JSON: every card named in the log or the decklist.
@@ -96,6 +110,8 @@ const solver: Solver = {
     JSON.parse(
       wasm.prize_question(log, importCards(log, db, input), JSON.stringify(input)),
     ) as PrizeQuestion,
+  logNeeds: (log, db) =>
+    JSON.parse(wasm.log_needs(log, JSON.stringify(cardDataFor(db, [], log)))) as LogNeed[],
 }
 
 /**
@@ -107,7 +123,8 @@ const solver: Solver = {
 export interface ImportRunner {
   importLive(log: string, db: CardDb, input: ImportInput): Promise<ImportResult>
   prizeQuestion(log: string, db: CardDb, input: ImportInput): Promise<PrizeQuestion>
-  sync?: Pick<Solver, 'importLive' | 'prizeQuestion'>
+  logNeeds(log: string, db: CardDb): Promise<LogNeed[]>
+  sync?: Pick<Solver, 'importLive' | 'prizeQuestion' | 'logNeeds'>
 }
 
 let runner: ImportRunner | undefined
@@ -119,6 +136,7 @@ export function importRunner(solver: Solver): ImportRunner {
     runner = {
       importLive: async (log, db, input) => solver.importLive(log, db, input),
       prizeQuestion: async (log, db, input) => solver.prizeQuestion(log, db, input),
+      logNeeds: async (log, db) => solver.logNeeds(log, db),
       sync: solver,
     }
     return runner
@@ -136,7 +154,7 @@ export function importRunner(solver: Solver): ImportRunner {
     for (const job of waiting.values()) job.reject(new Error(e.message || 'The import failed'))
     waiting.clear()
   }
-  const call = (fn: ImportJob['fn'], log: string, db: CardDb, input: ImportInput) =>
+  const call = (fn: ImportJob['fn'], log: string, db: CardDb, input?: ImportInput) =>
     new Promise<string>((resolve, reject) => {
       const id = next++
       waiting.set(id, { resolve, reject })
@@ -144,8 +162,8 @@ export function importRunner(solver: Solver): ImportRunner {
         id,
         fn,
         log,
-        cards: importCards(log, db, input),
-        input: JSON.stringify(input),
+        cards: input ? importCards(log, db, input) : JSON.stringify(cardDataFor(db, [], log)),
+        input: input ? JSON.stringify(input) : '',
       }
       worker.postMessage(job)
     })
@@ -154,6 +172,7 @@ export function importRunner(solver: Solver): ImportRunner {
       JSON.parse(await call('importLive', log, db, input)) as ImportResult,
     prizeQuestion: async (log, db, input) =>
       JSON.parse(await call('prizeQuestion', log, db, input)) as PrizeQuestion,
+    logNeeds: async (log, db) => JSON.parse(await call('logNeeds', log, db)) as LogNeed[],
   }
   return runner
 }

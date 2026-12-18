@@ -135,7 +135,7 @@ export function studyName(
 
 /** Your decklist as the record has it: your player's decklist, or your deck's contents at the
  *  start. */
-function recordDecklist(record: GameRecord): Decklist {
+export function recordDecklist(record: GameRecord): Decklist {
   const you = record.viewpoint === 'all' ? 0 : record.viewpoint
   return record.players[you]?.decklist ?? record.start.players[you]?.deck.contents ?? []
 }

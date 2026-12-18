@@ -89,7 +89,7 @@ export function useDeckText(db: CardDb): DeckText {
 const STORAGE_KEY = 'porytools.decklist'
 
 /** The decklist last typed on the deck or odds page, or ''. */
-export function loadSaved(): string {
+function loadSaved(): string {
   try {
     return localStorage.getItem(STORAGE_KEY) ?? ''
   } catch {

@@ -44,22 +44,16 @@ const openLog = () => {
   return screen.getByRole('dialog', { name: 'Log' })
 }
 
+/** Pastes the decklist and opens the new game. */
 async function openNewGame() {
   const zone = await screen.findByRole('region', { name: 'New game from a decklist' })
+  fireEvent.change(within(zone).getByLabelText('Decklist'), { target: { value: LIST } })
   fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
   return screen.findByRole('slider', { name: 'Action' })
 }
 
 describe('New from a decklist', () => {
-  it('fills the box with the deck last typed on the deck or odds page', async () => {
-    localStorage.setItem('porytools.decklist', LIST)
-    renderAt('/replay/new')
-    const zone = await screen.findByRole('region', { name: 'New game from a decklist' })
-    expect(within(zone).getByLabelText('Decklist')).toHaveValue(LIST)
-  })
-
   it('opens a real decklist at node 0: your deck, empty mats, the opponent only named', async () => {
-    localStorage.setItem('porytools.decklist', LIST)
     renderAt('/replay/new')
     const slider = await openNewGame()
 
@@ -92,7 +86,6 @@ describe('New from a decklist', () => {
   })
 
   it('takes a note at node 0, and Export then Open a file gives the node 0 Study back', async () => {
-    localStorage.setItem('porytools.decklist', LIST)
     renderAt('/replay/new')
     await openNewGame()
     writeNote('Mulligans hurt')

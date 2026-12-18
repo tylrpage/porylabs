@@ -159,6 +159,7 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
                 filled_from: 0,
                 answers: &answers,
                 played: &played,
+                deck_size: None,
             };
             let stop = Stop {
                 line: u.line,
@@ -180,6 +181,7 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
             filled_from: 0,
             answers: &answers,
             played: &played,
+            deck_size: None,
         };
         let stop = Stop {
             line: 0,
@@ -201,6 +203,7 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
         filled_from,
         answers: &answers,
         played: &played,
+        deck_size: None,
     };
     let unreadable = read.unreadable.clone().map(|u| Stop {
         line: u.line,
@@ -358,6 +361,90 @@ fn prints_question(
     }
 }
 
+/// How many copies of a card a decklist needs to fit a log: `copies` of `name`, over all
+/// its prints.
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct LogNeed {
+    pub name: String,
+    pub copies: u32,
+}
+
+/// Copies of each card in the decklist `log_needs` imports with: more than any log shows.
+const PLENTY: u32 = 60;
+
+/// A PTCG Live deck's size.
+const DECK_SIZE: u32 = 60;
+
+/// What your decklist needs to fit a log (`docs/replay-viewer.md`, "Getting in and out
+/// (M6.3)"): every card of yours the log names, with the most copies of it the log shows at
+/// once (the same count the import checks your decklist against). Read from an import of a
+/// 60-card deck whose cards can be any card in `cards` the log's text names, so the log
+/// alone decides; by name, in name order. One game text per name (the one whose attacks and
+/// Abilities the log shows used most): trying every text of a name makes the search too
+/// slow. A log the import can't follow to its end gives what it showed up to where it
+/// stopped; one it can't read, nothing.
+pub fn log_needs(log_text: &str, cards: &Cards) -> Vec<LogNeed> {
+    let Ok(read) = log::read(log_text) else {
+        return Vec::new();
+    };
+    // One game text per name: the one with the most of the attacks and Abilities the log
+    // shows your Pokémon of that name using, the first in the card data on a tie.
+    let used: BTreeSet<(&str, &str)> = read
+        .entries
+        .iter()
+        .filter_map(|e| match &e.event {
+            log::Event::Used(u) if u.who == log::YOU => Some((u.pokemon.as_str(), u.what.as_str())),
+            _ => None,
+        })
+        .collect();
+    let shown = |c: &crate::card_data::Card| {
+        let names = c
+            .attacks
+            .iter()
+            .map(|a| &a.name)
+            .chain(c.abilities.iter().map(|a| &a.name));
+        names
+            .filter(|n| used.contains(&(c.name.as_str(), n.as_str())))
+            .count()
+    };
+    let mut texts: BTreeMap<&str, (&crate::card_data::Card, usize)> = BTreeMap::new();
+    for card in cards.iter().filter(|c| log_text.contains(c.name.as_str())) {
+        let score = shown(card);
+        match texts.get(card.name.as_str()) {
+            Some((_, best)) if *best >= score => {}
+            _ => {
+                texts.insert(&card.name, (card, score));
+            }
+        }
+    }
+    let decklist: Contents = texts
+        .values()
+        .filter_map(|(c, _)| Some((c.prints.first()?.clone(), PLENTY)))
+        .collect();
+    let (answers, played) = (BTreeMap::new(), BTreeMap::new());
+    let inp = Input {
+        log: &read,
+        cards,
+        decklist: &decklist,
+        prizes: &[],
+        filled_from: 0,
+        answers: &answers,
+        played: &played,
+        deck_size: Some(DECK_SIZE),
+    };
+    let mut passes = 0;
+    let needs = match first_fit(&mut Search::new(&inp), &[], &mut passes) {
+        Ok(run) => run.needs,
+        Err(unfit) => unfit.furthest.needs,
+    };
+    needs
+        .into_iter()
+        .map(|(name, copies)| LogNeed { name, copies })
+        .collect()
+}
+
 /// The prizes the log shows you taking, from a pass with none filled in (which prizes you
 /// took doesn't depend on the others).
 fn taken_prizes(
@@ -376,6 +463,7 @@ fn taken_prizes(
         filled_from: 0,
         answers,
         played,
+        deck_size: None,
     };
     match first_fit(&mut Search::new(&inp), &[], passes) {
         Ok(run) => run.taken,
@@ -452,6 +540,7 @@ pub fn prize_question(log_text: &str, cards: &Cards, input: &ImportInput) -> Pri
             filled_from,
             answers: &answers,
             played: &played,
+            deck_size: None,
         };
         Some(match first_fit(&mut Search::new(&inp), &[], passes) {
             Ok(_) => None,
@@ -726,6 +815,7 @@ mod tests {
             filled_from: 0,
             answers: &answers,
             played: &played,
+            deck_size: None,
         };
         let mut passes = MAX_PASSES;
         let Err(unfit) = first_fit(&mut Search::new(&inp), &[], &mut passes) else {

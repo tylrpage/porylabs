@@ -219,6 +219,19 @@ and Start over.
   decks that fit the log: every card of yours the log names is in the deck, at least as many
   copies as the log shows. Most recent first; with none that fit, it doesn't show. Picking
   one fills the box, still editable.
+  Built (`web/src/replay/studyDecks.ts`, the picker in `ImportStart.tsx`): a dropdown by
+  Study name, beside the box's label (New game: in the zone's heading); a deck two Studies
+  share is listed once, under the more recent. A Study's deck is an import's decklist as
+  typed, else its record's (your player's decklist or your deck's contents at the start),
+  written as PTCG Live exports a list. "The copies the log shows" is the importer's own
+  count (`import::log_needs`, off the main thread): the most copies of each of your cards
+  known at once, the count it checks your decklist against ("Your log shows 3 Rabsca at
+  once…"). It imports the log once with a 60-card deck whose cards can be any card the log
+  names, so the log alone decides; one game text per name (the one whose attacks and
+  Abilities the log shows your Pokémon of that name using most), since trying every text
+  of a name made the search take seconds. A log it can't follow to the end gives what it
+  showed up to there. A deck fits when, per card name, its copies over all prints are at
+  least that count.
 - **An open Study is at `/replay/<id>`** (its id in this browser), so Back returns to the
   list and a reload reopens it. An id this browser doesn't have shows "This Study isn't
   saved in this browser" and the list. `/replay` alone redirects home.

@@ -37,7 +37,8 @@ Settle, Session).
 3. **Decklist.** A "Your decklist" box, empty (not the Deck page's saved list, which may
    not be the list you played; owner, 2026-11-27). The log is checked against it first: every card you were
    seen with must fit the list's counts, else the import stops with e.g. "Your log shows 3
-   Rabsca but your list has 2".
+   Rabsca but your list has 2". Beside it, **Use a deck from your Studies** fills it with a
+   Saved Study's deck that fits the pasted log (`docs/replay-viewer.md`, Getting in and out).
 4. **Questions** (below): first the opponent's prints questions, then the card questions in
    game order, then your prizes last (owner, 2026-11-27). Skipped if there are none.
 5. **Done.** The record opens in the normal viewer, with **Copy record**. If any card the log

@@ -284,6 +284,14 @@ pub fn import_live(log: &str, cards: &str, input: &str) -> Result<String, JsErro
     ))?)
 }
 
+/// What your decklist needs to fit a PTCG Live log (`import::log_needs`). `cards`: the card
+/// data for every name in the log. Returns `LogNeed[]` as JSON.
+#[wasm_bindgen]
+pub fn log_needs(log: &str, cards: &str) -> Result<String, JsError> {
+    let cards = crate::card_data::Cards::from_json(cards).map_err(|e| JsError::new(&e))?;
+    Ok(serde_json::to_string(&crate::import::log_needs(log, &cards))?)
+}
+
 /// The prize question for a Live log import: same arguments as `import_live`. Returns a
 /// `PrizeQuestion` as JSON.
 #[wasm_bindgen]

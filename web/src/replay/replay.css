@@ -1630,6 +1630,23 @@ input.study-title {
   font-size: 0.9rem;
 }
 
+/* A box's label with a dropdown that fills the box (Use a deck from your Studies). */
+.zone-label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.zone-label-row .zone-label {
+  margin-right: auto;
+}
+
+.study-deck-select {
+  max-width: 100%;
+}
+
 .zone-actions {
   display: flex;
   justify-content: flex-end;
