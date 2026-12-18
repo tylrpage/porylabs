@@ -266,7 +266,9 @@ describe('the wide view', () => {
     await renderReplay()
     const column = screen.getByRole('region', { name: 'Log and analysis' })
     const tabs = within(column).getAllByRole('tab')
-    expect(tabs.map((t) => t.textContent)).toEqual(['Log', 'Analysis'])
+    expect(tabs[0]).toHaveAccessibleName('Log')
+    expect(tabs[1]).toHaveAccessibleName('Analysis')
+    expect(tabs[1]).toHaveTextContent('Beta')
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
     expect(screen.queryByRole('button', { name: 'Analysis' })).toBeNull()
 

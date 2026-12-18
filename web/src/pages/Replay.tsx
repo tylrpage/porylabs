@@ -1639,7 +1639,7 @@ function Viewer({
                     Log
                   </button>
                   <button type="button" onClick={() => setAnalysisSheet(true)}>
-                    Analysis
+                    Analysis <BetaTag />
                   </button>
                 </span>
               )}
@@ -1660,7 +1660,13 @@ function Viewer({
                   aria-controls="replay-tab-panel"
                   onClick={() => setTab(t)}
                 >
-                  {t === 'log' ? 'Log' : 'Analysis'}
+                  {t === 'log' ? (
+                    'Log'
+                  ) : (
+                    <>
+                      Analysis <BetaTag />
+                    </>
+                  )}
                 </button>
               ))}
             </div>
@@ -1709,6 +1715,15 @@ function Viewer({
       ))}
       {reportDialog}
     </ViewerContext.Provider>
+  )
+}
+
+/** Marks analysis as in beta. Seen, not read out: the tab and button keep the name "Analysis". */
+function BetaTag() {
+  return (
+    <span className="beta-tag" aria-hidden="true">
+      Beta
+    </span>
   )
 }
 
