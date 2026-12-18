@@ -93,9 +93,9 @@ export function tokens(theme: Theme): Record<string, string> {
     '--good': text(CYAN, 0.14),
     '--bad': text(PINK, 0.17),
     '--warn': text(WARN, 0.14),
-    // The log's note and goal icons. Lighter than a text shade in light mode, which turns gold
-    // brown; an icon needs less contrast than text.
-    '--mark': dark ? text(GOLD, 0.14) : oklch(0.64, 0.2, GOLD),
+    // The note and goal icons. A bright yellow in light mode, far lighter than a text shade,
+    // which turns gold brown; an icon needs less contrast than text.
+    '--mark': dark ? text(GOLD, 0.14) : oklch(0.8, 0.14, GOLD),
     // Card backs, by seat: slate blue for you, rose slate (the same darkness and strength on
     // the pink hue) for the opponent. The edge outlines the p; the rim, lighter than the
     // field, is the card's border, so its edge shows on the mat. A shade lighter in light
