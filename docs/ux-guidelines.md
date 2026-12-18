@@ -313,8 +313,9 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   `color-mix()` in OKLCH keeps the other colour's hue (a grey at hue 0 turned cyan mixes
   purple).
 - **Light and dark follow the device unless the player picks one.** The header's theme
-  control (System, Light, Dark) pins a scheme with `data-theme` on `<html>`, kept in
-  localStorage and applied in `index.html` before the first paint. Every colour is a
+  control (Light, Dark) shows the device's scheme until the player picks one; a pick pins
+  it with `data-theme` on `<html>`, kept in localStorage and applied in `index.html` before
+  the first paint, and there is no way back to following the device. Every colour is a
   `light-dark()` token, so a pinned scheme needs no other CSS.
 - **Colours are derived, never picked as hex.** `src/dev/styleTokens.ts` derives them and
   `:root` holds them as `light-dark()` pairs (a test keeps the two in step), OKLCH from the two hues, with the chroma
