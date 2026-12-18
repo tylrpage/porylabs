@@ -11,14 +11,17 @@ import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
 import alakazamDeck from '../../../solver/tests/fixtures/live/alakazam-mabomasnow.deck.txt?raw'
 import {
+  exportStudy,
   fillStorage,
   forgetSaved,
   goBack,
   goHome,
   noteStrip,
+  openFile,
   openReplay,
   seedOldSession,
   seedStudy,
+  turnOffStorage,
   writeNote,
 } from './replayTestPage.tsx'
 
@@ -211,4 +214,75 @@ describe('Your Studies', () => {
       "Couldn't save: this browser's storage for porytools is full. Delete a Study you don't need.",
     )
   })
+})
+
+describe('A new Study the storage refuses', () => {
+  const cases = [
+    {
+      storage: 'full',
+      refuse: fillStorage,
+      message:
+        "This Study isn't saved: this browser's storage for porytools is full. Leaving or reloading loses it. Export it to keep a copy, or delete a Study you don't need.",
+    },
+    {
+      storage: 'turned off',
+      refuse: turnOffStorage,
+      message:
+        "This Study isn't saved: this browser isn't keeping data for porytools (a private window, or site data blocked). Leaving or reloading loses it. Export it to keep a copy.",
+    },
+  ]
+
+  const noStudies = async () => {
+    goHome()
+    expect(await screen.findByText('No Studies yet.')).toBeInTheDocument()
+  }
+
+  for (const { storage, refuse, message } of cases) {
+    it(`opens a new game from a decklist unsaved when the storage is ${storage}, and Export keeps it`, async () => {
+      openReplay('/')
+      fireEvent.click(await screen.findByRole('button', { name: 'New' }))
+      const zone = await screen.findByRole('region', { name: 'New game from a decklist' })
+      fireEvent.change(within(zone).getByRole('textbox', { name: 'Decklist' }), {
+        target: { value: alakazamDeck },
+      })
+      refuse()
+      fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
+      await screen.findByRole('slider', { name: 'Action' })
+      expect(await screen.findByRole('alert')).toHaveTextContent(message)
+
+      const file = await exportStudy()
+      const today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+      expect(file.fileName).toBe(`Kadabra · ${today}.porytools.json`)
+      expect(JSON.parse(file.text)).toMatchObject({ format: 'porytools-study' })
+      await noStudies()
+    })
+
+    it(`opens a sample unsaved when the storage is ${storage}`, async () => {
+      openReplay('/replay/new')
+      const zone = await screen.findByRole('region', { name: 'Open a sample' })
+      const select = within(zone).getByRole('combobox', { name: 'Sample' }) as HTMLSelectElement
+      const option = within(select).getByRole('option', { name: /PTCG Live game/ })
+      fireEvent.change(select, { target: { value: (option as HTMLOptionElement).value } })
+      refuse()
+      fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
+      await screen.findByRole('slider', { name: 'Action' })
+      expect(await screen.findByRole('alert')).toHaveTextContent(message)
+      await noStudies()
+    })
+
+    it(`opens a file unsaved when the storage is ${storage}, and Export keeps it`, async () => {
+      openReplay('/')
+      await screen.findByText('No Studies yet.')
+      refuse()
+      openFile({ fileName: 'tiny.json', text: tinyDeck })
+      await screen.findByRole('slider', { name: 'Action' })
+      expect(await screen.findByRole('alert')).toHaveTextContent(message)
+      // A change made here is in the export.
+      await toEnd()
+      writeNote('Kept by Export')
+      const file = await exportStudy()
+      expect(JSON.parse(file.text).notes).toEqual([{ node: 9, text: 'Kept by Export' }])
+      await noStudies()
+    })
+  }
 })

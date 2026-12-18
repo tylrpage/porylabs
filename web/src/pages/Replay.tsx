@@ -87,6 +87,7 @@ import {
   deleteStudy,
   getStudy,
   saveStudy,
+  unsavedStudy,
   type ImportProgress,
   type SaveResult,
   type SavedStudy,
@@ -161,23 +162,19 @@ function Loader({ db, solver }: { db: CardDb; solver: Solver }) {
 /** The start options: anything made or opened becomes a new Saved Study, opened at its own
  *  address in this one's place, so Back returns to the list. */
 function NewStudy({ db, solver }: { db: CardDb; solver: Solver }) {
-  const { open, failed } = useOpenNew(db, solver, true)
-  return (
-    <>
-      {failed && <SaveProblem result={failed} />}
-      <ImportStart db={db} solver={solver} onOpen={open} />
-    </>
-  )
+  const open = useOpenNew(db, solver, true)
+  return <ImportStart db={db} solver={solver} onOpen={open} />
 }
 
 type Opened = { status: 'loading' } | { status: 'missing' } | { status: 'ready'; saved: SavedStudy }
 
 /** The Saved Study at `/replay/<id>`, saved after every change; an id this browser doesn't
- *  have says so and shows the list. */
+ *  have says so and shows the list. A new Study the storage refused opens unsaved, saying
+ *  so until a save works. */
 function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: Solver }) {
   const navigate = useNavigate()
   const [opened, setOpened] = useState<Opened>({ status: 'loading' })
-  const [failed, setFailed] = useState<SaveResult | null>(null)
+  const [failed, setFailed] = useState<Exclude<SaveResult, 'saved'> | null>(null)
   const latest = useRef<SavedStudy | null>(null)
   const save = useCallback((saved: SavedStudy) => {
     latest.current = saved
@@ -186,11 +183,12 @@ function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: So
   }, [])
   useEffect(() => {
     let live = true
-    void getStudy(id).then((saved) => {
+    void (async () => {
+      const saved = unsavedStudy(id)?.saved ?? (await getStudy(id))
       if (!live) return
       if (!saved) return setOpened({ status: 'missing' })
       save({ ...saved, opened: Date.now() })
-    })
+    })()
     return () => {
       live = false
     }
@@ -245,7 +243,7 @@ function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: So
           ...more,
         }}
       />
-      {failed && <SaveProblem result={failed} />}
+      {failed && <SaveProblem result={failed} unsaved={unsavedStudy(id) !== null} />}
     </>
   )
   if (session.kind === 'study')

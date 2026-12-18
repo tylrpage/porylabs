@@ -3,15 +3,14 @@
 // file dropped on the list opens too.
 import { lazy, Suspense, useEffect, useRef, useState, type DragEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import SaveProblem from './SaveProblem.tsx'
 import {
   deleteStudy,
   listStudies,
   newSavedStudy,
   plainName,
+  saveNewStudy,
   saveStudy,
   type SavedStudy,
-  type SaveResult,
 } from './studies.ts'
 import { readStudyFile } from './studyFile.ts'
 
@@ -36,23 +35,21 @@ const when = (ms: number) =>
     minute: '2-digit',
   })
 
-/** Opens a Study file as a new Saved Study at its own address; says why when it can't. */
+/** Opens a Study file as a new Saved Study at its own address (unsaved when the storage
+ *  refuses it); says why when the file can't be read. */
 function useOpenFile() {
   const navigate = useNavigate()
   const [problem, setProblem] = useState<string | null>(null)
-  const [failed, setFailed] = useState<SaveResult | null>(null)
   const open = async (file: File) => {
     setProblem(null)
-    setFailed(null)
     const read = readStudyFile(await file.text())
     if ('error' in read) return setProblem(`Couldn’t open ${file.name}. ${read.error}`)
     // A bare game record has no name of its own.
     const saved = newSavedStudy(read.session, read.name ?? plainName(new Date()))
-    const result = await saveStudy(saved)
-    if (result === 'saved') void navigate(`/replay/${saved.id}`)
-    else setFailed(result)
+    await saveNewStudy(saved)
+    void navigate(`/replay/${saved.id}`)
   }
-  return { open, problem, failed }
+  return { open, problem }
 }
 
 const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes('Files')
@@ -136,7 +133,6 @@ export default function YourStudies() {
           {file.problem}
         </p>
       )}
-      {file.failed && <SaveProblem result={file.failed} />}
       {newOpen && (
         <Suspense fallback={null}>
           <NewDialog onClose={() => setNewOpen(false)} />

@@ -71,6 +71,17 @@ export function fillStorage() {
   })
 }
 
+/** Makes every save fail as a browser that keeps no data for the site does (a private
+ *  window, blocked site data). */
+export function turnOffStorage() {
+  return vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+    throw new DOMException(
+      'The operation failed for reasons unrelated to the database.',
+      'UnknownError',
+    )
+  })
+}
+
 /** What the page saved last opened (the most recent Saved Study), as saved, or null when
  *  nothing is saved. */
 export async function savedSession(): Promise<any> {

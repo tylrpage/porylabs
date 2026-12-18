@@ -28,6 +28,16 @@ export type SaveResult = 'saved' | 'full' | 'unavailable'
 export const STORAGE_FULL =
   "Couldn't save: this browser's storage for porytools is full. Delete a Study you don't need."
 
+/** Why a new Study opened unsaved: what it means, and what keeps a copy. */
+export const UNSAVED_FULL =
+  "This Study isn't saved: this browser's storage for porytools is full. Leaving or reloading loses it. Export it to keep a copy, or delete a Study you don't need."
+export const UNSAVED_UNAVAILABLE =
+  "This Study isn't saved: this browser isn't keeping data for porytools (a private window, or site data blocked). Leaving or reloading loses it. Export it to keep a copy."
+
+/** New Studies the storage refused, kept in this page's memory only: opened at their own
+ *  address all the same, and gone when the page is left or reloaded. */
+const unsaved = new Map<string, { saved: SavedStudy; result: Exclude<SaveResult, 'saved'> }>()
+
 const DB_NAME = 'porytools'
 const STORE = 'studies'
 /** Where the one session was kept before Your Studies. */
@@ -152,16 +162,35 @@ export function newSavedStudy(session: Session, name: string, now = new Date()):
   return { id: newId(), name, opened: now.getTime(), session }
 }
 
-/** Saves (or replaces) a Saved Study. */
+/** Saves (or replaces) a Saved Study. A Study kept unsaved stays in memory, updated,
+ *  until a save works. */
 export async function saveStudy(saved: SavedStudy): Promise<SaveResult> {
   askToPersist()
-  let db: IDBDatabase
+  const held = unsaved.get(saved.id)
+  if (held) held.saved = saved
+  let result: SaveResult
   try {
-    db = await ready()
+    result = await put(await ready(), saved)
   } catch {
-    return 'unavailable'
+    result = 'unavailable'
   }
-  return put(db, saved)
+  if (result === 'saved') unsaved.delete(saved.id)
+  return result
+}
+
+/** Saves a new Study; when the storage refuses, keeps it in memory instead, so it opens
+ *  unsaved at its own address. */
+export async function saveNewStudy(saved: SavedStudy): Promise<SaveResult> {
+  const result = await saveStudy(saved)
+  if (result !== 'saved') unsaved.set(saved.id, { saved, result })
+  return result
+}
+
+/** The new Study with this id that the storage refused, and why, or null. */
+export function unsavedStudy(
+  id: string,
+): { saved: SavedStudy; result: Exclude<SaveResult, 'saved'> } | null {
+  return unsaved.get(id) ?? null
 }
 
 /** Every Saved Study, most recently opened first. */
@@ -193,6 +222,7 @@ export async function getStudy(id: string): Promise<SavedStudy | null> {
 }
 
 export async function deleteStudy(id: string): Promise<void> {
+  unsaved.delete(id)
   try {
     const db = await ready()
     const tx = db.transaction(STORE, 'readwrite')
@@ -205,6 +235,7 @@ export async function deleteStudy(id: string): Promise<void> {
 
 /** Forgets every Saved Study (tests start from an empty browser with it). */
 export async function deleteAllStudies(): Promise<void> {
+  unsaved.clear()
   try {
     const db = await ready()
     const tx = db.transaction(STORE, 'readwrite')

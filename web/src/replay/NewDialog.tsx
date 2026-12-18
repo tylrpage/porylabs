@@ -6,7 +6,6 @@ import { useCardDb } from '../cards/useCardDb.ts'
 import type { Solver } from '../game/solver.ts'
 import Dialog from './Dialog.tsx'
 import ImportStart from './ImportStart.tsx'
-import SaveProblem from './SaveProblem.tsx'
 import { useOpenNew } from './useOpenNew.ts'
 import { useSolver } from './useSolver.ts'
 import './replay.css'
@@ -30,11 +29,6 @@ export default function NewDialog({ onClose }: { onClose(): void }) {
 }
 
 function NewOptions({ db, solver }: { db: CardDb; solver: Solver }) {
-  const { open, failed } = useOpenNew(db, solver)
-  return (
-    <>
-      {failed && <SaveProblem result={failed} />}
-      <ImportStart db={db} solver={solver} onOpen={open} />
-    </>
-  )
+  const open = useOpenNew(db, solver)
+  return <ImportStart db={db} solver={solver} onOpen={open} />
 }

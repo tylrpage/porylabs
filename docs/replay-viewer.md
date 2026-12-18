@@ -240,6 +240,15 @@ and Start over.
 - **Saved in IndexedDB** after every change; the site asks the browser to keep its storage
   (`navigator.storage.persist()`). Storage that's full says so ("Couldn't save: this
   browser's storage for porytools is full. Delete a Study you don't need."), never silently.
+  A **new** Study (New, a sample, Open a file) the storage refuses still opens, unsaved, at
+  its own address, and says why and what it means: full, "This Study isn't saved: this
+  browser's storage for porytools is full. Leaving or reloading loses it. Export it to keep a
+  copy, or delete a Study you don't need."; turned off, "This Study isn't saved: this browser
+  isn't keeping data for porytools (a private window, or site data blocked). Leaving or
+  reloading loses it. Export it to keep a copy." Your Studies doesn't list it; Export works
+  as on any Study. Built (`web/src/replay/studies.ts`, `saveNewStudy`): it is kept in the
+  page's memory only, and each change tries to save it again; once a save works it is an
+  ordinary Saved Study. A later save that fails on a Study that was saved says so as above.
   No cap on how many, no automatic clean-up. The one session `localStorage` kept before
   becomes the first Saved Study.
 - **Names:** made once, when the Study is made: your deck's main Pokémon, "vs" the
