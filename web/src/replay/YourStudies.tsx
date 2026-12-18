@@ -1,6 +1,6 @@
-// Your Studies, crude for now (docs/replay-viewer.md, "Getting in and out (M6.3)"): every
-// Saved Study, most recently opened first, with New and Open a file above the rows. A Study
-// file dropped on the list opens too.
+// Your Studies (docs/replay-viewer.md, "Getting in and out (M6.3)"): every Saved Study, most
+// recently opened first, each a cut tile that opens it, with New and Open a file above them.
+// A Study file dropped on the list opens too.
 import { lazy, Suspense, useEffect, useRef, useState, type DragEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import {
@@ -175,25 +175,29 @@ export default function YourStudies() {
           {list.map((s) => {
             const importing = importWhere(s)
             return (
-              <li key={s.id} className="study-row" aria-label={s.name}>
-                {renaming === s.id ? (
-                  <NameField
-                    name={s.name}
-                    className="study-rename"
-                    onRename={(name) => rename(s, name)}
-                    onDone={() => {
-                      setRenaming(null)
-                      // Back on the row's Rename, as after any popup closes.
-                      setTimeout(() => renameButton.current?.focus())
-                    }}
-                  />
-                ) : (
-                  <Link to={`/replay/${s.id}`} className="study-name" title={s.name}>
-                    {s.name}
-                  </Link>
-                )}
-                {importing && <span className="study-importing">{importing}</span>}
-                <span className="muted small">Opened {when(s.opened)}</span>
+              <li key={s.id} className="study-row cut" aria-label={s.name}>
+                <div className="study-main">
+                  {renaming === s.id ? (
+                    <NameField
+                      name={s.name}
+                      className="study-rename"
+                      onRename={(name) => rename(s, name)}
+                      onDone={() => {
+                        setRenaming(null)
+                        // Back on the row's Rename, as after any popup closes.
+                        setTimeout(() => renameButton.current?.focus())
+                      }}
+                    />
+                  ) : (
+                    <Link to={`/replay/${s.id}`} className="study-name" title={s.name}>
+                      {s.name}
+                    </Link>
+                  )}
+                  <span className="study-meta">
+                    {importing && <span className="study-importing">{importing}</span>}
+                    <span className="muted small">Opened {when(s.opened)}</span>
+                  </span>
+                </div>
                 {renaming === s.id ? null : deleting === s.id ? (
                   <fieldset className="study-delete">
                     <legend>Delete this Study?</legend>

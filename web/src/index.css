@@ -812,7 +812,9 @@ section h2 {
   font-variant-numeric: tabular-nums;
 }
 
-/* Your Studies (replay/YourStudies.tsx): crude until M6.4. */
+/* Your Studies (replay/YourStudies.tsx): each Study a cut tile, like a big button. The name's
+   link stretches over the whole tile, so a click anywhere opens it; Rename and Delete sit
+   above the stretch. */
 .your-studies.dropping {
   outline: 2px dashed var(--accent-line);
   outline-offset: 0.25rem;
@@ -826,41 +828,77 @@ section h2 {
 
 .study-rows {
   list-style: none;
-  margin: 0;
+  margin: 0.75rem 0 0;
   padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
 }
 
 .study-row {
+  --cut: 0.9rem;
+  position: relative;
   display: flex;
-  flex-wrap: nowrap;
   align-items: center;
-  gap: 0.25rem 1rem;
-  padding: 0.5rem 0.25rem;
+  gap: 0.5rem 1rem;
+  min-height: 4.5rem;
+  padding: 0.75rem 1.1rem;
 }
 
-/* One row each (docs/ux-guidelines.md, "A bar stays on one row"): the name is the one part
-   that shrinks, cut with "…". */
-.study-row > * {
-  flex: none;
+.study-row:hover {
+  --edge: var(--accent-line);
+  --fill: color-mix(in oklch, var(--text) 3%, var(--surface));
+}
+
+.study-row:has(.study-name:focus-visible) {
+  --edge: var(--accent-text);
+}
+
+/* The name over its line of details. One line each (docs/ux-guidelines.md, "A bar stays on
+   one row"): the name is the one part that shrinks, cut with "…". */
+.study-main {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.study-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+  outline: none;
+}
+
+.study-name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.study-rename {
+  font-family: var(--display);
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.study-meta {
+  display: flex;
+  gap: 1rem;
   white-space: nowrap;
 }
 
-.study-row:nth-child(odd) {
-  background: var(--row-stripe);
-}
-
-.study-row > .study-name {
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: 600;
-}
-
-.study-row > .study-rename {
-  flex: 1 1 0;
-  min-width: 0;
-  font-weight: 600;
+.study-row > button,
+.study-row > .study-delete {
+  position: relative;
+  flex: none;
+  white-space: nowrap;
 }
 
 .study-delete {

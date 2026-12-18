@@ -326,7 +326,7 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   mascot: the name already leans on a trademark, so the look stays clearly our own.
 - **A cut pair of corners on our own chrome; real card images keep theirs.** The top-left and
   bottom-right corners are cut at 45° (owner, 2026-12-16): buttons, fields, panels, tabs,
-  dialogs, goal cards, the caption pill and floating tips (class `cut`; buttons, fields and
+  dialogs, goal cards, Study tiles, the caption pill and floating tips (class `cut`; buttons, fields and
   the header's tabs have it by default). A picture of a card is never clipped, and our card
   backs keep the cards' shape. The shape is two background gradients, not a clip, so nothing
   inside is cut off and `background: none; border: none` takes it away (bare buttons over
