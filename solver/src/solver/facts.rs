@@ -275,7 +275,6 @@ impl Effect {
             },
             Effect::ShuffleDeck
             | Effect::SpecialCondition { .. }
-            | Effect::MoreDamageThisTurn { .. }
             | Effect::ThisTurn(_)
             | Effect::Lasting(_)
             | Effect::Modes(_)

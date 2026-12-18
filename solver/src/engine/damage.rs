@@ -80,8 +80,7 @@ pub fn order(base: u32, steps: &Steps) -> u32 {
 }
 
 /// The steps for an attack by `player`'s Active `attacker`, using the attack named `attack`,
-/// on the opponent's Active `defender`. `this_turn` is step 2's boost from this turn's played
-/// cards (`more_damage_this_turn`). Weakness and Resistance read the attacker's top card's
+/// on the opponent's Active `defender`. Weakness and Resistance read the attacker's top card's
 /// types against the defender's Weakness and Resistance after their modifiers. With the
 /// attack rule "isn't affected by any effects on your opponent's Active Pokémon" (`rules`),
 /// steps 5 and 6 leave out every effect on the defender itself (its Ability, its attached
@@ -93,14 +92,10 @@ pub(crate) fn steps(
     attacker: Id,
     attack: &str,
     defender: Id,
-    this_turn: u32,
     rules: &AttackRules,
 ) -> Steps {
     use super::continuous as c;
-    let mut on_attacker = c::damage_done(s, player, attacker, attack, Some(defender));
-    if this_turn > 0 {
-        on_attacker.push(Amount::By(this_turn as i32));
-    }
+    let on_attacker = c::damage_done(s, player, attacker, attack, Some(defender));
     let types: Vec<String> = top(s, player, attacker)
         .map(|c| c.types.clone())
         .unwrap_or_default();

@@ -469,7 +469,7 @@ pub(super) fn place_attack_damage(s: &mut Session, player: Player, worked: u32) 
 
 /// The damage an attack by the player's Active does to the opponent's Active, in the
 /// rulebook's order (`docs/engine.md`, Modifiers; `damage`): 1. base damage, 2. effects on
-/// the attacker (the modifiers in force and this turn's boosts, `more_damage_this_turn`),
+/// the attacker (the modifiers in force, this turn's "During this turn" boosts among them),
 /// 3. Weakness (×2), 4. Resistance (−30), 5. effects on the Defending Pokémon, 6. prevention;
 /// never below 0, less the steps the attack's own rules skip (`Steps::under`). Only an attack
 /// that does damage: a base of 0 stays 0.
@@ -493,39 +493,8 @@ fn attack_damage(s: &Session, player: Player, attack: u8, base: u32) -> u32 {
     let rules = attack_script(s, player, attack)
         .map(|sc| sc.rules.clone())
         .unwrap_or_default();
-    let steps = super::damage::steps(
-        s,
-        player,
-        attacker,
-        name,
-        defender,
-        more_damage_this_turn(s, player),
-        &rules,
-    );
+    let steps = super::damage::steps(s, player, attacker, name, defender, &rules);
     super::damage::order(base, &steps)
-}
-
-/// The extra damage the player's attacks do this turn: each `playCard` of theirs this turn
-/// whose card file has a "during this turn, your Pokémon's attacks do N more damage" step
-/// adds its N (they stack). Only a step the card always runs (not under a condition or a
-/// coin flip).
-fn more_damage_this_turn(s: &Session, player: Player) -> u32 {
-    s.state
-        .history
-        .iter()
-        .rev()
-        .take_while(|step| step.turn == s.state.turn)
-        .filter_map(|step| match step.action.kind {
-            ActionKind::PlayCard { player: p, card } if p == player => s.card(card),
-            _ => None,
-        })
-        .filter_map(|card| cards::of(&card.id)?.effect.script())
-        .flat_map(|script| &script.steps)
-        .map(|step| match step {
-            Effect::MoreDamageThisTurn { amount } => *amount,
-            _ => 0,
-        })
-        .sum()
 }
 
 /// The effect of the Active's attack at `position`, if the engine can run it

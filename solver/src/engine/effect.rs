@@ -96,12 +96,6 @@ pub enum Effect {
     DrawUntil {
         hand_size: u32,
     },
-    /// "During this turn, your Pokémon's attacks do `amount` more damage to your opponent's
-    /// Active Pokémon": nothing happens as it runs; an attack's damage reads it from this
-    /// turn's actions (`more_damage_this_turn`).
-    MoreDamageThisTurn {
-        amount: u32,
-    },
     /// A lasting "can't" effect of an attack (`lockout::Lockout`): nothing happens as it
     /// runs; the Lockouts query reads it from the attack in the history.
     Lockout(super::Lockout),
@@ -1021,8 +1015,7 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
         Effect::OpponentDraws { .. } => opponent.deck.size() == 0,
         Effect::DiscardTools { .. } => tools_in_play(s, player).is_empty(),
         Effect::Modes(modes) => modes.iter().all(|mode| mode_does_nothing(s, player, card, mode)),
-        Effect::MoreDamageThisTurn { .. }
-        | Effect::ThisTurn(_)
+        Effect::ThisTurn(_)
         | Effect::Lasting(_)
         | Effect::Lockout(_)
         | Effect::SelfDamage { .. }
@@ -1863,7 +1856,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 }
                 Ok(None)
             }
-            Effect::MoreDamageThisTurn { .. } | Effect::Lockout(_) | Effect::Unclassified => Ok(None),
+            Effect::Lockout(_) | Effect::Unclassified => Ok(None),
             Effect::Modes(ref modes) => match s.listing(|| offered_modes(s, player, modes))[..] {
                 [] => Ok(None),
                 ref offered => {
@@ -2280,7 +2273,6 @@ fn unsupported(effect: &Effect) -> &'static str {
         | Effect::HandToDeckBottom { .. }
         | Effect::OpponentDraws { .. }
         | Effect::DiscardTools { .. }
-        | Effect::MoreDamageThisTurn { .. }
         | Effect::Modes(_)
         | Effect::ThisTurn(_)
         | Effect::Lasting(_)
@@ -2506,7 +2498,6 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         | Effect::DrawFor { .. }
         | Effect::HandToDeckBottom { .. }
         | Effect::OpponentDraws { .. }
-        | Effect::MoreDamageThisTurn { .. }
         | Effect::ThisTurn(_)
         | Effect::Lasting(_)
         | Effect::Lockout(_)

@@ -540,11 +540,6 @@ fn words() -> Vec<Word> {
             one(h::condition(knocked_out_during_opponents_last_turn())),
         ),
         // ---- damage, Special Conditions, the next turn ----
-        word(
-            "more_damage_this_turn",
-            damage,
-            one(effect(more_damage_this_turn(30))),
-        ),
         word("self_damage", damage, one(effect(self_damage(30)))),
         word(
             "damage_counters",

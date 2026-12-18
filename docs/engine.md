@@ -586,7 +586,7 @@ given up, turn limits, and where a moved card goes. Each modifier either **chang
 - **Damage**, in the rulebook's order (Live matches it):
   1. Base damage, with the attack's own text ("+30 for each…").
   2. Effects on the attacking Pokémon ("during your next turn, this Pokémon's attacks do 40
-     more damage"): sets, then reductions, then boosts; not below 0.
+     more damage"; this turn's "During this turn" boosts of played cards): sets, then reductions, then boosts; not below 0.
   3. Weakness (×2), then 4. Resistance (−30). Attack effects can ignore either.
   5. Effects on the Defending Pokémon ("takes 30 less damage"): boosts, then reductions,
      then sets. "This attack's damage isn't affected by any effects on your opponent's
@@ -761,7 +761,10 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
   or off). As the step runs it writes a `choose` change, `what: "duringThisTurn"`, `value`
   its place among the card file's "During this turn" effects (script order, modes, heads and
   conditions included); `continuous::this_turn` reads those marks from this turn's `playCard`
-  actions, the same for every card (M8 12). So every Trainer's "During this turn" effect
+  actions, the same for every card (M8 12). It is the one rule for these effects: "During
+  this turn, your Pokémon's attacks do 30 more damage to your opponent's Active Pokémon" (the
+  test-only Damage Item, Premium Power Pro's shape) is `during_this_turn(damage_done(30)
+  .to(opponents_active()))`, damage step 2 like any damage done (M8 15). So every Trainer's "During this turn" effect
   counts as applied for support as its kind is; one in a Pokémon's script (an attack or
   Ability) isn't read yet. A record without the mark (a Live import) has none in force.
 

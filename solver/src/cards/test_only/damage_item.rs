@@ -1,12 +1,13 @@
 // Damage Item (TEST-6), test-only: "During this turn, your Pokémon's attacks do 30 more damage
 // to your opponent's Active Pokémon (before applying Weakness and Resistance)." An Item whose
-// only effect changes damage (Premium Power Pro's shape, without its type).
+// only effect changes damage (Premium Power Pro's shape, without its type). The +30 is damage
+// done (damage step 2), in force for the rest of the turn (M8 12, read from the record).
 
 card! {
     name: "Damage Item",
     print: "TEST-6",
     review: Draft,
-    item: more_damage_this_turn(30),
+    item: during_this_turn(damage_done(30).to(opponents_active())),
 }
 
 #[cfg(test)]

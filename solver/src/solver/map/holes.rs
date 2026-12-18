@@ -288,7 +288,6 @@ pub(crate) fn effect(effect: &Effect) -> Sort {
             "an amount that reads the hand's size (`draw_until`): a play that changes it for a \
              bigger draw serves no way (#160)",
         ),
-        Effect::MoreDamageThisTurn { amount: _ } => Nothing(DAMAGE),
         Effect::Lockout(l) => lockout(*l),
         Effect::Lasting(_) => Nothing("in force during a later turn, not this one: an attack ends the turn"),
         Effect::DrawFor { count: _, each: e } => each(*e),
@@ -358,7 +357,6 @@ fn inner(effect: &Effect) -> Vec<&Effect> {
         | Effect::ShuffleThisPokemonIntoDeck
         | Effect::SpecialCondition { .. }
         | Effect::DrawUntil { .. }
-        | Effect::MoreDamageThisTurn { .. }
         | Effect::Lockout(_)
         | Effect::Lasting(_)
         | Effect::DrawFor { .. }
@@ -671,7 +669,6 @@ fn fields(e: &Effect, out: &mut Vec<Sort>) {
         | Effect::SpecialCondition { .. }
         | Effect::FlipCoin { .. }
         | Effect::DrawUntil { .. }
-        | Effect::MoreDamageThisTurn { .. }
         | Effect::Lockout(_)
         | Effect::DrawFor { .. }
         | Effect::HandToDeckBottom { .. }

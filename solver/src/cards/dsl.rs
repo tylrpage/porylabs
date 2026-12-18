@@ -473,7 +473,8 @@ pub fn choose_one<M: Into<Script>>(modes: impl IntoIterator<Item = M>) -> Effect
 /// "During this turn, …" followed by a continuous effect (a modifier or a restriction):
 /// `during_this_turn(damage_done(30).to(opponents_active().that(pokemon().ex())))` is "During
 /// this turn, attacks used by your Pokémon do 30 more damage to your opponent's Active Pokémon
-/// ex". In force for the player for the rest of the turn (`Source::ThisTurn`,
+/// ex"; without `.that(...)` it is every "During this turn, your Pokémon's attacks do N more
+/// damage to your opponent's Active Pokémon" (the one way to say it). In force for the player for the rest of the turn (`Source::ThisTurn`,
 /// `continuous::this_turn`), read by its kind's queries like any continuous effect, when it is
 /// a step a played Trainer always runs. Inside a mode, a condition or a coin flip it isn't
 /// applied yet (`cards::support`): an offered goal that reads its value leaves the card
@@ -724,16 +725,6 @@ pub fn devolve(filter: Filter) -> Effect {
 /// hand's size.
 pub fn draw_until(n: u32) -> Effect {
     Effect::DrawUntil { hand_size: n }
-}
-
-/// "During this turn, your Pokémon's attacks do `n` more damage to your opponent's Active
-/// Pokémon (before applying Weakness and Resistance)." Premium Power Pro's shape without its
-/// type. Nothing happens as it runs and it never does nothing. Step 2 of the damage order
-/// adds `n` for each `playCard` this turn by the player whose card file has the step,
-/// before Weakness and Resistance, only to an attack that does damage; several stack. Added
-/// for the test-only kit (M6 35, owner 2026-12-03).
-pub fn more_damage_this_turn(n: u32) -> Effect {
-    Effect::MoreDamageThisTurn { amount: n }
 }
 
 /// "This Pokémon also does `n` damage to itself." Self-damage (`docs/engine.md`, "Knock Outs,
