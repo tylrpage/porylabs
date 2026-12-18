@@ -137,6 +137,27 @@ function goalJson(part: ReportGoal) {
 }
 
 /** `porytools-report-<date>.json`, the date local (2026-12-17). */
+/** How a send went: stored, refused (too big, too many a minute, other), or never reached. */
+export type SendResult = 'sent' | 'tooBig' | 'tooMany' | 'failed' | 'offline'
+
+/** Posts a report (reportJson's text) to the reports database (functions/api/report.ts). */
+export async function sendReport(json: string): Promise<SendResult> {
+  let response: Response
+  try {
+    response = await fetch('/api/report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: json,
+    })
+  } catch {
+    return 'offline'
+  }
+  if (response.ok) return 'sent'
+  if (response.status === 413) return 'tooBig'
+  if (response.status === 429) return 'tooMany'
+  return 'failed'
+}
+
 export function reportFileName(now: Date): string {
   const two = (n: number) => String(n).padStart(2, '0')
   return `porytools-report-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}.json`

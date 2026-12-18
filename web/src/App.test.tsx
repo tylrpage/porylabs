@@ -26,6 +26,15 @@ describe('site shell', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'About' })).toBeInTheDocument()
   })
 
+  it("About's privacy note: only a report you send leaves your browser, and what it keeps", () => {
+    renderAt('/about')
+    const privacy = screen.getByRole('heading', { level: 2, name: 'Privacy' }).nextElementSibling
+    expect(privacy).toHaveTextContent(
+      'Nothing you do here leaves your browser unless you press Send report',
+    )
+    expect(privacy).toHaveTextContent('No account, name or IP address is kept with a report')
+  })
+
   it('has Studies and About in the nav, and nothing else', () => {
     renderAt('/about')
     const nav = screen.getByRole('navigation', { name: 'Main' })

@@ -19,6 +19,7 @@
     "cards": "node scripts/cards/build-cards.ts",
     "fetch-decklists": "node scripts/decklists/fetch-decklists.ts",
     "review-sheet": "node scripts/review/review-sheet.ts",
+    "reports": "node scripts/reports/pull.ts",
     "wasm": "node scripts/wasm/build-wasm.ts",
     "wasm:dev": "node scripts/wasm/build-wasm.ts --dev"
   },
@@ -38,6 +39,7 @@
     "@vitejs/plugin-react": "^6.1.2",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.0.1",
+    "miniflare": "^5.20261216.0",
     "oxlint": "^1.90.0",
     "prettier": "^3.10.1",
     "typescript": "~7.0.2",

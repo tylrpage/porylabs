@@ -351,7 +351,28 @@ read by hand.
 
 Reports are kept in a free database: a Cloudflare Pages Function (`web/functions/`, the Pages root's, deployed
 with the site) takes `POST /api/report` into D1, with a size cap (about 1 MB) and a rate
-limit per visitor (Turnstile only if spam appears). The D1 database is
+limit per visitor (Turnstile only if spam appears).
+
+Built (M6.3 08, `web/functions/api/report.ts`): the function stores the body as sent, with
+when it came in, in `reports`. It refuses a body over 1,000,000 bytes (413), anything whose
+`format` isn't `porytools-report` (400), and a fourth send within a minute from one visitor
+(429). A visitor is a SHA-256 hash of the IP address, kept only in `sends` and deleted once
+older than the minute; a report keeps no visitor. The tables are in `web/migrations/`; a new
+one is applied with `npx wrangler d1 migrations apply porytools-reports --remote` before the
+deploy that uses it (`--local` for the dev copy). The dialog's **Send report** (primary) posts
+the same JSON Download report saves; sent, it says "Report sent. Thank you!" and the button
+goes. A refused or failed send says why ("This report is too big to send.", "Too many reports
+from you in the last minute.", "The report couldn't be sent.", or "Couldn't reach porytools:
+you may be offline.") and "Download it instead and send the file to the site owner."
+Download report is always there, the plain button beside it. The list is introduced as "Send
+report sends what you write and these to porytools' reports database, kept so the site's
+owner can fix the problem:", then "Nothing else is sent." About's **Privacy** note: nothing
+leaves the browser unless you press Send report; what a report holds and why it's kept; no
+account, name or IP address kept with it, the IP used scrambled for the rate limit only.
+`npm run reports` (`web/scripts/reports/pull.ts`; `--local [--persist-to <dir>]` for a dev
+copy) writes each report with an id above the highest already there to
+`reports/report-<id>-<date>.json` at the repo root (ignored by git: players' games never get
+committed). The D1 database is
 `porytools-reports`, bound as `REPORTS` for production and preview in `web/wrangler.toml`,
 which Pages reads the project's bindings from (so new bindings and variables go there, not
 the dashboard; the build's Node version is `web/.node-version`). Locally,

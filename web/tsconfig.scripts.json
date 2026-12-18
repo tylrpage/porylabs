@@ -19,6 +19,6 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["scripts"],
+  "include": ["scripts", "functions"],
   "exclude": ["scripts/repro"]
 }

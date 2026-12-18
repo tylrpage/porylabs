@@ -4,7 +4,18 @@ export default function About() {
       <h1>About</h1>
       <p>
         porytools is a free suite of Pokémon TCG deck-analysis tools. Everything runs in your
-        browser: there are no accounts and no server, and decklists are shared through the URL.
+        browser: there are no accounts, and your Studies stay in your browser until you save them as
+        a file.
+      </p>
+      <h2>Privacy</h2>
+      <p>
+        Nothing you do here leaves your browser unless you press Send report in the Report dialog. A
+        report holds what you write and what the dialog lists (the game, its goals and the
+        site&apos;s version; for an import, its log with both usernames replaced, your decklist and
+        your answers), and it is kept in porytools&apos; reports database so the site&apos;s owner
+        can fix the problem. No account, name or IP address is kept with a report: your IP address
+        is used, scrambled, only to limit reports to a few a minute, and forgotten after that
+        minute. The site counts visits with Cloudflare Web Analytics, which uses no cookies.
       </p>
       <h2>What's planned</h2>
       <ul>

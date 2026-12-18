@@ -1,6 +1,7 @@
 // Report (docs/replay-viewer.md, "Report (M6.3)"; docs/ux-guidelines.md, "Reporting is one
 // place"): the one dialog every report button opens. A "What kind?" dropdown and a "What went
-// wrong?" box, then what the report attaches, said in words, and Download report.
+// wrong?" box, then what the report sends, said in words, then Send report, with Download
+// report as the smaller fallback for offline or a failed send.
 import { useState } from 'react'
 import type { CardDb } from '../cards/db.ts'
 import type { Solver } from '../game/solver.ts'
@@ -14,6 +15,8 @@ import {
   type ReportImport,
   type ReportInput,
   type ReportKind,
+  sendReport,
+  type SendResult,
 } from './report.ts'
 import type { GoalGoing, StudyGoal } from './study.ts'
 import type { GoalRun } from './useGoalRuns.ts'
@@ -43,10 +46,21 @@ const KINDS: { value: ReportKind; label: string }[] = [
   { value: 'other', label: 'Other' },
 ]
 
+/** Why a send failed, said to the player; Download report is the way out. */
+const FAILED: Record<Exclude<SendResult, 'sent'>, string> = {
+  tooBig: 'This report is too big to send.',
+  tooMany: 'Too many reports from you in the last minute.',
+  failed: "The report couldn't be sent.",
+  offline: "Couldn't reach porytools: you may be offline.",
+}
+
+type Sending = 'idle' | 'sending' | SendResult
+
 export default function ReportDialog({ from, onClose }: { from: ReportFrom; onClose(): void }) {
   const [kind, setKind] = useState<ReportKind>('bug')
   const [text, setText] = useState('')
-  const download = () => {
+  const [sending, setSending] = useState<Sending>('idle')
+  const json = () => {
     const goals = from.goals.map(({ goal, words, run }) =>
       goalReport({
         goal,
@@ -57,19 +71,21 @@ export default function ReportDialog({ from, onClose }: { from: ReportFrom; onCl
       }),
     )
     const open = from.goals.findIndex((g) => g.goal.id === from.open)
-    downloadJson(
-      reportFileName(new Date()),
-      reportJson({
-        kind,
-        text,
-        at: from.at,
-        import: from.import,
-        goals,
-        open: open < 0 ? null : open,
-        site: __COMMIT__,
-        cardSupport: from.cardSupport,
-      }),
-    )
+    return reportJson({
+      kind,
+      text,
+      at: from.at,
+      import: from.import,
+      goals,
+      open: open < 0 ? null : open,
+      site: __COMMIT__,
+      cardSupport: from.cardSupport,
+    })
+  }
+  const download = () => downloadJson(reportFileName(new Date()), json())
+  const send = async () => {
+    setSending('sending')
+    setSending(await sendReport(json()))
   }
   return (
     <Dialog label="Report a problem" className="paste report" onClose={onClose}>
@@ -92,7 +108,10 @@ export default function ReportDialog({ from, onClose }: { from: ReportFrom; onCl
         onChange={(e) => setText(e.target.value)}
         rows={5}
       />
-      <p className="small">The report attaches:</p>
+      <p className="small">
+        Send report sends what you write and these to porytools&apos; reports database, kept so the
+        site&apos;s owner can fix the problem:
+      </p>
       <ul className="report-attaches small">
         {from.at && <li>The game and the node you&apos;re on ({from.at.turn})</li>}
         {from.import && <li>The import&apos;s log, with both usernames replaced</li>}
@@ -105,11 +124,27 @@ export default function ReportDialog({ from, onClose }: { from: ReportFrom; onCl
         {from.goals.length > 0 && <li>Every goal in this Study, and the one you have open</li>}
         <li>The site&apos;s version</li>
       </ul>
-      <p className="muted small">Nothing else is attached. Send the file to the site owner.</p>
+      <p className="muted small">Nothing else is sent.</p>
+      {sending === 'sent' && <output className="ok small">Report sent. Thank you!</output>}
+      {sending !== 'idle' && sending !== 'sending' && sending !== 'sent' && (
+        <p className="problem error small" role="alert">
+          {FAILED[sending]} Download it instead and send the file to the site owner.
+        </p>
+      )}
       <div className="paste-actions">
-        <button type="button" className="primary" onClick={download}>
+        <button type="button" onClick={download}>
           Download report
         </button>
+        {sending !== 'sent' && (
+          <button
+            type="button"
+            className="primary"
+            onClick={() => void send()}
+            disabled={sending === 'sending'}
+          >
+            {sending === 'sending' ? 'Sending…' : 'Send report'}
+          </button>
+        )}
       </div>
     </Dialog>
   )

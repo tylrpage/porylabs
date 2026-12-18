@@ -10,3 +10,5 @@ pkg/
 .claude/worktrees/
 review-sheet.html
 .queue/
+# Reports pulled by `npm run reports` (players' games and notes: never commit)
+/reports/

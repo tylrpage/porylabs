@@ -25,7 +25,8 @@ before anything is run. A big section is trimmed (40 draws, each draw's 20 likel
 
 ## 1. Reproduce it
 
-1. **Use the report's file** where the owner put it. If they pasted it instead, it is
+1. **Use the report's file** where the owner put it. A report sent from the site is pulled
+   with `npm run reports` (from `web/`) into `reports/report-<id>-<date>.json` at the repo root. If they pasted it instead, it is
    usually still on the clipboard: save it to the scratchpad (`<slug>.json`) with PowerShell
    (`Get-Clipboard -Raw | Out-File -Encoding utf8 -NoNewline <path>`) and check it's the same
    report (its `node` and `text` match), rather than writing the long record back out.

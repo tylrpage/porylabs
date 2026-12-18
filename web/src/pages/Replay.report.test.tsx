@@ -226,6 +226,93 @@ describe('Report on a Study', () => {
   })
 })
 
+/** fetch with the site's data, and POST /api/report answered by `send` (its body recorded). */
+function stubSend(send: () => Promise<Response>) {
+  const sent: { url: string; method?: string; body: string }[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/report') {
+        sent.push({ url, method: init?.method, body: String(init?.body) })
+        return send()
+      }
+      return new Response(
+        url.endsWith('card-support.json') ? '{"version":1,"cards":{}}' : cardsJson,
+      )
+    }),
+  )
+  return sent
+}
+
+const sendButton = () => within(reportDialog()).getByRole('button', { name: 'Send report' })
+
+describe('Send report', () => {
+  beforeEach(() => {
+    FakeWorker.all = []
+    vi.stubGlobal('Worker', FakeWorker)
+  })
+
+  it('says what gets sent and where it is kept', async () => {
+    stubSend(async () => new Response('{"id":1}', { status: 201 }))
+    seed([inHand])
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Report' }))
+    expect(reportDialog()).toHaveTextContent(
+      "Send report sends what you write and these to porytools' reports database, kept so the site's owner can fix the problem:",
+    )
+    expect(reportDialog()).toHaveTextContent('Nothing else is sent.')
+  })
+
+  it('posts the report, the same JSON Download report saves, and says it was sent', async () => {
+    const sent = stubSend(async () => new Response('{"id":7}', { status: 201 }))
+    seed([inHand])
+    await open()
+    answer({ kind: 'odds', odds: 0.5 } as GoalOdds)
+    fireEvent.click(screen.getByRole('button', { name: 'Report' }))
+    fireEvent.change(within(reportDialog()).getByRole('textbox', { name: 'What went wrong?' }), {
+      target: { value: 'Riolu was in the deck' },
+    })
+    fireEvent.click(sendButton())
+    expect(await within(reportDialog()).findByText('Report sent. Thank you!')).toBeInTheDocument()
+    expect(sent).toHaveLength(1)
+    expect(sent[0].method).toBe('POST')
+    const { json } = await downloadReport()
+    expect(JSON.parse(sent[0].body)).toEqual(json)
+    expect(json.text).toBe('Riolu was in the deck')
+    // Sent once: the button can't send it again.
+    expect(within(reportDialog()).queryByRole('button', { name: 'Send report' })).toBeNull()
+  })
+
+  it.each([
+    [413, 'This report is too big to send.'],
+    [429, 'Too many reports from you in the last minute.'],
+    [500, "The report couldn't be sent."],
+  ])('a send refused with %i says why and offers Download report', async (status, why) => {
+    stubSend(async () => new Response('{}', { status }))
+    seed([inHand])
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Report' }))
+    fireEvent.click(sendButton())
+    const alert = await within(reportDialog()).findByRole('alert')
+    expect(alert).toHaveTextContent(why)
+    expect(alert).toHaveTextContent('Download it instead and send the file to the site owner.')
+    expect((await downloadReport()).json.format).toBe('porytools-report')
+  })
+
+  it('offline: the send fails and offers Download report', async () => {
+    stubSend(async () => {
+      throw new TypeError('Failed to fetch')
+    })
+    seed([inHand])
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Report' }))
+    fireEvent.click(sendButton())
+    const alert = await within(reportDialog()).findByRole('alert')
+    expect(alert).toHaveTextContent("Couldn't reach porytools: you may be offline.")
+    expect((await downloadReport()).json.format).toBe('porytools-report')
+  })
+})
+
 // The log with usernames, as pasted from PTCG Live (the fixture's are replaced already).
 const named = (log: string) => log.replaceAll('Player', 'Zed9000').replaceAll('Opponent', 'Quill77')
 
