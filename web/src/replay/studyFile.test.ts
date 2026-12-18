@@ -98,6 +98,35 @@ describe('Study files', () => {
     })
   })
 
+  it('reads back a finished import: the Study it made, and its log, deck and answers', () => {
+    const done: Session = {
+      ...importing,
+      stage: 'done',
+      at: 0,
+      notes: study.study.notes,
+      goals,
+    }
+    const text = writeStudyFile('Finished', done, record)
+    expect(text).not.toMatch(/AshK|MistyW/)
+    // The Study it made, as any Study file holds it.
+    expect(JSON.parse(text)).toMatchObject({
+      record,
+      notes: study.study.notes,
+      goals: goals.map(({ id: _id, ...g }) => g),
+    })
+    expect(readStudyFile(text)).toEqual({
+      name: 'Finished',
+      session: { ...done, log: anonymizeLog(pasted) },
+    })
+  })
+
+  it('opens a finished import made before files kept its log as a plain Study', () => {
+    // Before, a finished import was written as the Study it made, with no import.
+    const value = JSON.parse(writeStudyFile('Before', study))
+    expect(value.import).toBeUndefined()
+    expect(readStudyFile(JSON.stringify(value))).toEqual({ name: 'Before', session: study })
+  })
+
   it('opens a bare game record as a Study with nothing else, and no name', () => {
     expect(readStudyFile(solverOpening)).toEqual({
       name: null,

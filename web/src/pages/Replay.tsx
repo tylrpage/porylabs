@@ -299,7 +299,7 @@ function StudySession({
   // All-seeing records can be shown as either player saw them (View).
   const [view, setView] = useState<Seen>(study.record.viewpoint)
   const [reporting, setReporting] = useState<ReportPreset | null>(null)
-  const exportSession = (): Session => ({ kind: 'study', study })
+  const exportSession = (): { session: Session } => ({ session: { kind: 'study', study } })
   if ('error' in parsed)
     return (
       <>
@@ -419,7 +419,7 @@ function ImportSession({
   const slow = useDelayed(job.busy, shown ? 300 : 0)
   return (
     <>
-      {!shown && bar({ exportSession: () => session })}
+      {!shown && bar({ exportSession: () => ({ session }) })}
       <output className="import-status cut floating">{slow ? 'Importing the game…' : ''}</output>
       {job.error && <p className="problem error">The import failed: {job.error}</p>}
       {shown && (
@@ -681,7 +681,8 @@ function ImportSteps({
 
   // The bar: Report on every step; on the finished record, Change answers (from the first
   // question; a stage with nothing to ask moves on). Export on every step: at the questions
-  // the import as it stands, finished the Study it made.
+  // the import as it stands, finished the Study it made and the import (so the file's Study
+  // still offers Change answers).
   const change: ImportState | null =
     asksPrizes || answers.length > 0 || played.length > 0
       ? { ...session, stage: 'prints', at: 0 }
@@ -690,14 +691,7 @@ function ImportSteps({
     stage === 'done'
       ? bar({
           report: openReport,
-          exportSession: () => ({
-            kind: 'study',
-            study: {
-              record: result.record,
-              notes: session.notes ?? [],
-              goals: session.goals ?? [],
-            },
-          }),
+          exportSession: () => ({ session, made: result.record }),
           changeAnswers: change
             ? () =>
                 go({
@@ -709,7 +703,7 @@ function ImportSteps({
                 })
             : undefined,
         })
-      : bar({ report: openReport, exportSession: () => session })
+      : bar({ report: openReport, exportSession: () => ({ session }) })
 
   if (moveOn) return menu
 

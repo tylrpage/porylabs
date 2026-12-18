@@ -190,6 +190,38 @@ describe('Live log import', () => {
     expect(await screen.findAllByRole('listitem', { name })).toHaveLength(2)
   })
 
+  it('exports a finished import, and the file opens with Change answers and the same answers', async () => {
+    await importFestivalLead()
+    fireEvent.keyDown(window, { key: 'End' })
+    writeNote('Last prize')
+    const stored = await savedSession()
+    const name = screen.getByRole('button', { name: / - / }).textContent!
+    const caption = document.querySelector('.caption')!.textContent
+
+    const file = await exportStudy()
+    goHome()
+    await screen.findByRole('button', { name: 'Open a file' })
+    openFile(file)
+    await finished()
+    fireEvent.keyDown(window, { key: 'End' })
+    expect(document.querySelector('.caption')!.textContent).toBe(caption)
+    const opened = await savedSession()
+    expect(opened.kind).toBe('import')
+    expect(opened.stage).toBe('done')
+    expect(opened.prizes).toEqual(stored.prizes)
+    expect(opened.answers).toEqual(stored.answers)
+    expect(opened.played).toEqual(stored.played)
+    expect(opened.notes).toEqual(stored.notes)
+
+    // Change answers: the prize question, with Switch still filled in.
+    pickMenuItem('File', 'Change answers')
+    await screen.findByRole('region', { name: 'Import question' })
+    const prizes = screen.getByRole('region', { name: 'Your prize cards' })
+    expect(within(prizes).getByRole('button', { name: /^Switch.*filled in$/ })).toBeInTheDocument()
+    goHome()
+    expect(await screen.findAllByRole('listitem', { name })).toHaveLength(2)
+  })
+
   describe('The intro before the questions', () => {
     const intro = () => screen.queryByRole('region', { name: 'A few questions before the replay' })
 

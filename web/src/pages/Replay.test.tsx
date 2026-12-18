@@ -274,6 +274,52 @@ describe('replay page', () => {
     expect(await screen.findAllByRole('listitem', { name })).toHaveLength(2)
   })
 
+  describe('several files at once', () => {
+    /** The sample's Study exported, as files of these names. */
+    async function exportedAs(...names: string[]) {
+      await openSample(/PTCG Live game/)
+      await screen.findByRole('slider', { name: 'Action' })
+      const file = await exportStudy()
+      goHome()
+      await screen.findByRole('button', { name: 'Open a file' })
+      return names.map((name) => ({
+        fileName: `${name}.porytools.json`,
+        text: JSON.stringify({ ...JSON.parse(file.text), name }),
+      }))
+    }
+
+    it('saves each file dropped on the list as a new Saved Study, and the list stays', async () => {
+      const files = await exportedAs('First', 'Second', 'Third')
+      dropFile(...files)
+      for (const name of ['First', 'Second', 'Third'])
+        expect(await screen.findByRole('listitem', { name })).toBeInTheDocument()
+      // The list stays: the sample's own row and the three.
+      expect(screen.getByRole('region', { name: 'Your Studies' })).toBeInTheDocument()
+      expect(screen.queryByRole('slider', { name: 'Action' })).toBeNull()
+      expect(screen.getAllByRole('listitem')).toHaveLength(4)
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    it('saves several files picked with Open a file the same way', async () => {
+      const files = await exportedAs('First', 'Second')
+      openFile(...files)
+      expect(await screen.findByRole('listitem', { name: 'Second' })).toBeInTheDocument()
+      expect(screen.getByRole('listitem', { name: 'First' })).toBeInTheDocument()
+      expect(screen.queryByRole('slider', { name: 'Action' })).toBeNull()
+    })
+
+    it('names a file in the batch that can’t be read, with its reason; the others are saved', async () => {
+      const [first, third] = await exportedAs('First', 'Third')
+      dropFile(first, { fileName: 'notes.txt', text: 'hello' }, third)
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Couldn’t open notes.txt. This isn’t a porytools Study file.',
+      )
+      expect(await screen.findByRole('listitem', { name: 'Third' })).toBeInTheDocument()
+      expect(screen.getByRole('listitem', { name: 'First' })).toBeInTheDocument()
+      expect(screen.getAllByRole('listitem')).toHaveLength(3)
+    })
+  })
+
   it('keeps the open Study across visits, and reopens it from Your Studies', async () => {
     await openSample(/PTCG Live game/)
     cleanup()

@@ -36,31 +36,55 @@ const when = (ms: number) =>
     minute: '2-digit',
   })
 
-/** Opens a Study file as a new Saved Study at its own address (unsaved when the storage
- *  refuses it); says why when the file can't be read. */
-function useOpenFile() {
+/** Opens Study files: one opens as a new Saved Study at its own address (unsaved when the
+ *  storage refuses it); several are each saved as a new Saved Study and the list stays,
+ *  showing them. A file that can't be read is named with why; the others still open. */
+function useOpenFiles(onSaved: (saved: SavedStudy[]) => void) {
   const navigate = useNavigate()
   const [problem, setProblem] = useState<string | null>(null)
-  const open = async (file: File) => {
+  const open = async (files: File[]) => {
     setProblem(null)
-    const read = readStudyFile(await file.text())
-    if ('error' in read) return setProblem(`Couldn’t open ${file.name}. ${read.error}`)
-    // A bare game record has no name of its own.
-    const saved = newSavedStudy(read.session, read.name ?? plainName(new Date()))
-    await saveNewStudy(saved)
-    void navigate(`/replay/${saved.id}`)
+    const problems: string[] = []
+    const read: SavedStudy[] = []
+    for (const file of files) {
+      const opened = readStudyFile(await file.text())
+      if ('error' in opened) problems.push(`Couldn’t open ${file.name}. ${opened.error}`)
+      // A bare game record has no name of its own.
+      else read.push(newSavedStudy(opened.session, opened.name ?? plainName(new Date())))
+    }
+    if (problems.length > 0) setProblem(problems.join(' '))
+    if (files.length === 1 && read.length === 1) {
+      await saveNewStudy(read[0])
+      return void navigate(`/replay/${read[0].id}`)
+    }
+    // Several: each saved, none opened. One the storage refuses isn't kept anywhere.
+    const saved: SavedStudy[] = []
+    for (const study of read) {
+      const result = await saveStudy(study)
+      if (result === 'saved') saved.push(study)
+      else problems.push(`Couldn’t save ${study.name}: ${NOT_KEPT[result]}`)
+    }
+    if (problems.length > 0) setProblem(problems.join(' '))
+    onSaved(saved)
   }
   return { open, problem }
+}
+
+const NOT_KEPT = {
+  full: 'this browser’s storage for porytools is full. Delete a Study you don’t need.',
+  unavailable:
+    'this browser isn’t keeping data for porytools (a private window, or site data blocked).',
 }
 
 const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes('Files')
 
 export default function YourStudies() {
   const [newOpen, setNewOpen] = useState(false)
-  const file = useOpenFile()
+  const [list, setList] = useState<SavedStudy[] | null>(null)
+  // Several files opened at once: listed first, most recent first.
+  const file = useOpenFiles((saved) => setList((l) => [...saved.toReversed(), ...(l ?? [])]))
   const picker = useRef<HTMLInputElement>(null)
   const [dropping, setDropping] = useState(false)
-  const [list, setList] = useState<SavedStudy[] | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
   // The row whose name is in its field, and the last row renamed (focus goes back to its
   // Rename when the field closes).
@@ -102,8 +126,8 @@ export default function YourStudies() {
         if (!hasFiles(e)) return
         e.preventDefault()
         setDropping(false)
-        const dropped = e.dataTransfer.files[0]
-        if (dropped) void file.open(dropped)
+        const dropped = [...e.dataTransfer.files]
+        if (dropped.length > 0) void file.open(dropped)
       }}
     >
       <div className="your-studies-bar">
@@ -122,11 +146,12 @@ export default function YourStudies() {
           type="file"
           accept=".json,application/json"
           aria-label="Study file"
+          multiple
           hidden
           onChange={(e) => {
-            const picked = e.target.files?.[0]
+            const picked = [...(e.target.files ?? [])]
             e.target.value = ''
-            if (picked) void file.open(picked)
+            if (picked.length > 0) void file.open(picked)
           }}
         />
       </div>

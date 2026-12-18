@@ -198,15 +198,18 @@ export async function downloadReport(): Promise<{ fileName: string; json: any }>
   return { fileName, json: JSON.parse(text) }
 }
 
-/** On Your Studies: Open a file, picking this file. */
-export function openFile({ fileName, text }: Exported) {
+const asFiles = (exported: Exported[]) =>
+  exported.map(({ fileName, text }) => new File([text], fileName))
+
+/** On Your Studies: Open a file, picking these files. */
+export function openFile(...exported: Exported[]) {
   const input = screen.getByLabelText('Study file')
-  fireEvent.change(input, { target: { files: [new File([text], fileName)] } })
+  fireEvent.change(input, { target: { files: asFiles(exported) } })
 }
 
-/** On Your Studies: this file dropped on the list. */
-export function dropFile({ fileName, text }: Exported) {
-  const files = [new File([text], fileName)]
+/** On Your Studies: these files dropped on the list together. */
+export function dropFile(...exported: Exported[]) {
+  const files = asFiles(exported)
   const dataTransfer = { files, types: ['Files'], dropEffect: 'none' }
   const list = screen.getByRole('region', { name: 'Your Studies' })
   fireEvent.dragOver(list, { dataTransfer })

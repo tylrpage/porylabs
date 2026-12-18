@@ -1,8 +1,9 @@
 // Study files (docs/replay-viewer.md, "Getting in and out (M6.3)"): File ▸ Export writes one,
 // Open a file (or a drop on Your Studies) reads it back as a new Saved Study. Plain versioned
 // JSON: the name and the Study (record, goals, notes), or an import still at its questions
-// (its log anonymized, deck and answers). A bare game record opens too, as a Study with nothing
-// else. The Study codes of before (lz-string) aren't read.
+// (its log anonymized, deck and answers). A finished import's file is the Study it made plus
+// its import, so the Study opened from it still offers Change answers. A bare game record
+// opens too, as a Study with nothing else. The Study codes of before (lz-string) aren't read.
 import type { GameRecord } from '../game/solver.ts'
 import type { Anchor } from './reanchor.ts'
 import { anonymizeLog, type ImportStage, type Session } from './session.ts'
@@ -18,20 +19,28 @@ type Import = Extract<Session, { kind: 'import' }>
 
 const storedGoals = (goals: StudyGoal[]) => goals.map(({ id: _id, ...goal }) => goal)
 
-/** The Study file for this Saved Study's name and session, as text. A finished import is
- *  passed as the Study it made. */
-export function writeStudyFile(name: string, session: Session): string {
-  return JSON.stringify(studyFileValue(name, session), null, 1)
+/** The Study file for this Saved Study's name and session, as text. A finished import
+ *  passes the record it made too: the file holds that Study and the import. */
+export function writeStudyFile(name: string, session: Session, made?: GameRecord): string {
+  return JSON.stringify(studyFileValue(name, session, made), null, 1)
 }
 
-/** The Study file's JSON value (a report carries it). */
-export function studyFileValue(name: string, session: Session): object {
+/** The Study file's JSON value. */
+export function studyFileValue(name: string, session: Session, made?: GameRecord): object {
   const head = { format: FORMAT, version: VERSION, name }
   if (session.kind === 'study') {
     const { record, notes, goals } = session.study
     return { ...head, record, notes, goals: storedGoals(goals) }
   }
   const { log, deck, prizes, played, answers, stage, at, notes, goals, anchors } = session
+  if (stage === 'done' && made)
+    return {
+      ...head,
+      record: made,
+      notes: notes ?? [],
+      goals: storedGoals(goals ?? []),
+      import: { log: anonymizeLog(log), deck, prizes, played, answers, stage, at },
+    }
   return {
     ...head,
     import: {
@@ -81,12 +90,20 @@ export function readStudyFile(text: string): ReadFile {
     }
   if (value.version !== VERSION) return NOT_FILE
   const name = typeof value.name === 'string' && value.name.trim() ? value.name.trim() : null
+  const record = value.record as GameRecord | undefined
+  const hasRecord = record?.format === 'porytools-game'
   if (value.import !== undefined) {
     const session = readImport(value.import)
-    return typeof session === 'string' ? { error: session } : { name, session }
+    if (typeof session === 'string') return { error: session }
+    // A finished import: its notes and goals are the Study's, beside the record it made.
+    if (session.stage === 'done' && hasRecord) {
+      const goals = readGoals(value.goals)
+      if (goals === null) return UNREADABLE_GOALS
+      return { name, session: { ...session, notes: readNotes(value.notes), goals } }
+    }
+    return { name, session }
   }
-  const record = value.record as GameRecord | undefined
-  if (record?.format !== 'porytools-game') return { error: damaged('it holds no game record.') }
+  if (!hasRecord) return { error: damaged('it holds no game record.') }
   const goals = readGoals(value.goals)
   if (goals === null) return UNREADABLE_GOALS
   return {

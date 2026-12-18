@@ -205,8 +205,8 @@ and Start over.
   Odds): one row per Saved Study, most recent first, with its name, when it was last opened
   and **Delete** (asks first, in the page). An import still at its questions is listed too,
   marked "Importing" with where it is ("question 4 of 9"); opening it continues the
-  questions. Above the rows: **New** and **Open a file** (a Study file dropped on the list
-  opens too), and one quiet line, "Kept in this browser only. Export a Study to keep a copy."
+  questions. Above the rows: **New** and **Open a file** (Study files dropped on the list
+  open too), and one quiet line, "Kept in this browser only. Export a Study to keep a copy."
   With no Saved Studies yet, the New options show on the page.
 - **New** (a dialog, the same from the list and from the menu bar's File): **Import from
   PTCG Live** and **New game from a decklist** (no sample for now). Making or opening anything
@@ -277,18 +277,26 @@ and Start over.
 - **Study files, not codes:** **Export** downloads `<Study name>.porytools.json`, plain
   versioned JSON with the name, the record, goals and notes; an import still at its
   questions exports its log (anonymized, as stored), deck and answers, and opening the file
-  continues the questions. Copy Study, Paste a Study and the old codes' reader go (no
+  continues the questions. A finished import's file also carries its log (anonymized, as
+  stored), deck and answers, so the Study opened from it still offers Change answers; one
+  made before that has none and opens as a plain Study. Copy Study, Paste a Study and the old codes' reader go (no
   outside users). Decklist links in the URL stay.
   Built (`web/src/replay/studyFile.ts`): `{format: "porytools-study", version: 2, name, …}`
   (version 1 was the code's JSON, not read) with `record`, `notes` and `goals` (goals as
   stored, without their page numbering), or `import` holding the log (anonymized when
   written), deck, prizes, played prints, answers, stage and question, plus the notes, goals
   and anchors an import carries back to its questions after Change answers. A finished import
-  exports the Study it made. A bare game record file opens too, as a Study with nothing else,
+  writes the Study it made (`record`, `notes`, `goals`) and `import` with `stage: "done"`
+  (log, deck, prizes, played prints, answers); read back, it is the finished import again,
+  with those notes and goals. A bare game record file opens too, as a Study with nothing else,
   named "Study · Dec 17". Refused with a message: not JSON or not a Study file ("This isn't a
   porytools Study file."), a newer version, goals this version can't read, a damaged record or
-  import. **Open a file** and a drop on the list take the first file; it opens at once as a
-  new Saved Study under the file's name.
+  import. **Open a file** and a drop on the list take any number of files. One file opens at
+  once as a new Saved Study under the file's name. Several are each saved as a new Saved
+  Study and the list stays, showing them first; a file that can't be read is named in the
+  message with its reason ("Couldn't open notes.txt. This isn't a porytools Study file."), and
+  the others still open. One of several the storage refuses isn't kept: the message names it
+  and says why ("Couldn't save <name>: this browser's storage for porytools is full…").
 
 ### The menu bar (M6.3)
 On `/replay/<id>` one bar replaces the site header, like Google Docs': the **logo** (home,

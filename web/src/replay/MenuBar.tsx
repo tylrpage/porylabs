@@ -14,6 +14,7 @@ import {
 import { Link } from 'react-router'
 import SiteNav from '../components/SiteNav.tsx'
 import ThemeSelect from '../components/ThemeSelect.tsx'
+import type { GameRecord } from '../game/solver.ts'
 import type { Viewer as Seen } from '../game/types/Viewer'
 import Dialog from './Dialog.tsx'
 import NameField from './NameField.tsx'
@@ -31,8 +32,8 @@ export interface StudyMenus {
   onDelete(): void
   /** A finished import: back to its questions. */
   changeAnswers?: () => void
-  /** What File ▸ Export writes (a finished import as the Study it made). */
-  exportSession?: () => Session
+  /** What File ▸ Export writes: the session, and for a finished import the record it made. */
+  exportSession?: () => { session: Session; made?: GameRecord }
   /** An all-seeing record: whose view the board shows. */
   view?: { value: Seen; onChange(view: Seen): void }
   /** Opens the report dialog for what's open. */
@@ -53,11 +54,13 @@ export default function MenuBar({ study }: { study?: StudyMenus }) {
           ? [
               {
                 label: 'Export',
-                onSelect: () =>
+                onSelect: () => {
+                  const { session, made } = study.exportSession!()
                   downloadJson(
                     exportFileName(study.name),
-                    writeStudyFile(study.name, study.exportSession!()),
-                  ),
+                    writeStudyFile(study.name, session, made),
+                  )
+                },
               },
             ]
           : []),
