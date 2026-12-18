@@ -1,6 +1,6 @@
 // The Live log import flow on /replay, with the real card data (the importer needs every
 // card the sample log names). A file of its own, since the card data loads once per file.
-import { cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixtureFetch } from '../cards/fixture.ts'
 import { loadSolver } from '../game/solver.ts'
@@ -13,9 +13,11 @@ import rayquazaDeck from '../../../solver/tests/fixtures/live/alakazam-mrayquaza
 import golisopodLog from '../../../solver/tests/fixtures/live/alakazam-mgolisopod.txt?raw'
 import golisopodDeck from '../../../solver/tests/fixtures/live/alakazam-mgolisopod.deck.txt?raw'
 import {
+  exportStudy,
   finished,
   forgetSaved,
   goHome,
+  openFile,
   openReplay,
   pickMenuItem,
   savedSession,
@@ -126,6 +128,64 @@ describe('Live log import', () => {
     const again = await screen.findByRole('region', { name: 'Import question' })
     expect(again).toHaveTextContent(prompt)
     expect(again).toHaveTextContent(`1 of ${count}`)
+  })
+
+  it('exports an import at its questions, anonymized, and the file opens at the same question', async () => {
+    renderReplay()
+    const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
+    pickSample(live, /Festival Lead/)
+    const box = (label: string) => within(live).getByLabelText(label) as HTMLTextAreaElement
+    // The log as pasted from PTCG Live, with both usernames; one Applin with different text,
+    // so there are print questions.
+    fireEvent.change(box('PTCG Live log'), {
+      target: {
+        value: box('PTCG Live log')
+          .value.replaceAll('Opponent', 'MistyW')
+          .replaceAll('Player', 'AshK'),
+      },
+    })
+    fireEvent.change(box('Your decklist'), {
+      target: {
+        value: box('Your decklist').value.replace(
+          '4 Applin PRE 9',
+          '3 Applin PRE 9\n1 Applin TWM 126',
+        ),
+      },
+    })
+    fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+    await startQuestions()
+    await screen.findByRole('region', { name: 'Import question' })
+    const banner = () => screen.getByRole('region', { name: 'Import question' })
+    const panel = () => screen.getByRole('region', { name: 'Which Applin was it?' })
+    // The first question answered with the second Applin offered; on to the second.
+    fireEvent.click(within(panel()).getAllByRole('button', { name: /^Applin/ })[1])
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    fireEvent.click(within(banner()).getByRole('button', { name: 'Next' }))
+    const at = /\d+ of \d+/.exec(banner().textContent!)![0]
+    expect(at).toMatch(/^2 of/)
+    const prompt = banner().querySelector('.question-text strong')!.textContent!
+    const name = screen.getByRole('button', { name: /·/ }).textContent!
+
+    const file = await exportStudy()
+    expect(file.fileName).toBe(`${name}.porytools.json`)
+    expect(file.text).not.toMatch(/AshK|MistyW/)
+    const stored = (await savedSession()) as { answers: unknown[]; played: unknown[] }
+
+    // Opened: a new Saved Study at the same question, with the same answers.
+    goHome()
+    await screen.findByRole('button', { name: 'Open a file' })
+    openFile(file)
+    await waitFor(() => expect(screen.queryAllByRole('listitem')).toHaveLength(0))
+    const again = await screen.findByRole('region', { name: 'Import question' })
+    expect(again).toHaveTextContent(prompt)
+    expect(again).toHaveTextContent(at)
+    expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    const opened = await savedSession()
+    expect(opened.answers).toEqual(stored.answers)
+    expect(opened.played).toEqual(stored.played)
+    expect(opened.log).not.toMatch(/AshK|MistyW/)
+    goHome()
+    expect(await screen.findAllByRole('listitem', { name })).toHaveLength(2)
   })
 
   describe('The intro before the questions', () => {
@@ -413,7 +473,7 @@ describe('Live log import', () => {
     expect(document.querySelector('.caption')!.textContent).toMatch(/Game over/)
     fireEvent.click(within(banner()).getByRole('button', { name: 'Finish' }))
 
-    // Finished: the normal viewer, with Copy Study.
+    // Finished: the normal viewer.
     expect(screen.queryByRole('region', { name: 'Import question' })).not.toBeInTheDocument()
     await finished()
     fireEvent.keyDown(window, { key: 'End' })

@@ -1,5 +1,5 @@
-// The replay page with nothing open: a PTCG Live log (with your decklist) to import, a new
-// game from a decklist, or a Study (or game record) to open, side by side
+// The New options: a PTCG Live log (with your decklist) to import, a new game from a
+// decklist, or a sample to open, side by side
 // (docs/live-import.md, The flow; docs/replay-viewer.md, Getting in and out).
 import { useEffect, useId, useRef, useState } from 'react'
 import type { CardDb } from '../cards/db.ts'
@@ -8,9 +8,8 @@ import { parseDecklist, type Problem } from '../deck/parse.ts'
 import { loadSaved } from '../deck/useDeckText.ts'
 import { DECK_SIZE, validateDeck } from '../deck/validate.ts'
 import { LIVE_SAMPLES, SAMPLES } from '../game/samples.ts'
-import type { Solver } from '../game/solver.ts'
+import type { GameRecord, Solver } from '../game/solver.ts'
 import type { Session } from './session.ts'
-import { decodeStudy } from './study.ts'
 
 const isRecordText = (text: string) => /"format"\s*:\s*"porytools-game"/.test(text)
 
@@ -30,7 +29,7 @@ export default function ImportStart({
     <div className="import-start">
       <LiveZone db={db} solver={solver} onOpen={onOpen} />
       <DecklistZone db={db} solver={solver} onOpen={onOpen} focus={fromOdds} />
-      <StudyZone solver={solver} onOpen={onOpen} />
+      <SampleZone onOpen={onOpen} />
     </div>
   )
 }
@@ -124,7 +123,7 @@ function LiveZone({
     const found: Problem[] = []
     if (log.trim() === '') found.push(error('Paste a PTCG Live log first.'))
     else if (isRecordText(log))
-      found.push(error('This is a game record: paste it under Paste a Study.'))
+      found.push(error('This is a game record: open it with Open a file on Your Studies.'))
     else if (!solver.isLiveLog(log)) found.push(error("This doesn't look like a PTCG Live log."))
     const parsed = parseDecklist(deck, db)
     found.push(...parsed.problems.filter((p) => p.severity === 'error'))
@@ -194,48 +193,35 @@ function LiveZone({
   )
 }
 
-function StudyZone({ solver, onOpen }: { solver: Solver; onOpen(session: Session): void }) {
-  const [text, setText] = useState('')
-  const [problem, setProblem] = useState<string | null>(null)
+/** Open a sample: one of the sample records, as a new Study. */
+function SampleZone({ onOpen }: { onOpen(session: Session): void }) {
+  const [picked, setPicked] = useState(0)
   const id = useId()
-
   const open = () => {
-    if (!isRecordText(text) && text.trim() !== '' && solver.isLiveLog(text))
-      return setProblem('This is a PTCG Live log: paste it under Import from PTCG Live.')
-    const decoded = decodeStudy(text)
-    // The viewer reports anything wrong past this (a newer record version, broken actions).
-    if ('error' in decoded) return setProblem(decoded.error)
-    onOpen({ kind: 'study', study: decoded.study })
+    const sample = SAMPLES[picked]
+    const record = JSON.parse(sample.json) as GameRecord
+    onOpen({ kind: 'study', study: { record, notes: [], goals: [] } })
   }
 
   return (
     <section className="import-zone cut" aria-labelledby={`${id}-h`}>
       <div className="zone-head">
-        <h2 id={`${id}-h`}>Paste a Study</h2>
-        <SampleSelect
-          samples={SAMPLES}
-          onPick={(s) => {
-            setText(s.json)
-            setProblem(null)
-          }}
-        />
+        <h2 id={`${id}-h`}>Open a sample</h2>
       </div>
       <p className="muted small">
-        A Study code you copied earlier with Copy Study, or a porytools game record (JSON).
+        A game to look around in: a PTCG Live game, or one of porytools&apos; own records.
       </p>
-      <textarea
-        className="decklist-input"
-        aria-label="Study"
-        placeholder="Paste a Study code"
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value)
-          setProblem(null)
-        }}
-        rows={10}
-        spellCheck={false}
-      />
-      {problem && <p className="problem error">{problem}</p>}
+      <select
+        aria-label="Sample"
+        value={picked}
+        onChange={(e) => setPicked(Number(e.target.value))}
+      >
+        {SAMPLES.map((s, i) => (
+          <option key={s.name} value={i}>
+            {s.name}
+          </option>
+        ))}
+      </select>
       <div className="zone-actions">
         <button type="button" className="primary" onClick={open}>
           Open

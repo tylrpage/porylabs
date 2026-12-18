@@ -112,7 +112,7 @@ describe('Your Studies', () => {
     tiny('kept')
     openReplay('/')
     fireEvent.click(await screen.findByRole('button', { name: 'New' }))
-    const zone = await screen.findByRole('region', { name: 'Paste a Study' })
+    const zone = await screen.findByRole('region', { name: 'Open a sample' })
     const select = within(zone).getByRole('combobox', { name: 'Sample' }) as HTMLSelectElement
     const option = within(select).getByRole('option', { name: /PTCG Live game/ })
     fireEvent.change(select, { target: { value: (option as HTMLOptionElement).value } })

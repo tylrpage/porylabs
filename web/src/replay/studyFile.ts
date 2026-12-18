@@ -1,0 +1,161 @@
+// Study files (docs/replay-viewer.md, "Getting in and out (M6.3)"): File ▸ Export writes one,
+// Open a file (or a drop on Your Studies) reads it back as a new Saved Study. Plain versioned
+// JSON: the name and the Study (record, goals, notes), or an import still at its questions
+// (its log anonymized, deck and answers). A bare game record opens too, as a Study with nothing
+// else. The Study codes of before (lz-string) aren't read.
+import type { GameRecord } from '../game/solver.ts'
+import type { Anchor } from './reanchor.ts'
+import { anonymizeLog, type ImportStage, type Session } from './session.ts'
+import { readGoals, readNotes, type StudyGoal } from './study.ts'
+
+const FORMAT = 'porytools-study'
+/** Version 1 was the Study code's JSON; files start at 2. */
+const VERSION = 2
+
+export type ReadFile = { name: string | null; session: Session } | { error: string }
+
+type Import = Extract<Session, { kind: 'import' }>
+
+const storedGoals = (goals: StudyGoal[]) => goals.map(({ id: _id, ...goal }) => goal)
+
+/** The Study file for this Saved Study's name and session, as text. A finished import is
+ *  passed as the Study it made. */
+export function writeStudyFile(name: string, session: Session): string {
+  return JSON.stringify(studyFileValue(name, session), null, 1)
+}
+
+/** The Study file's JSON value (a report carries it). */
+export function studyFileValue(name: string, session: Session): object {
+  const head = { format: FORMAT, version: VERSION, name }
+  if (session.kind === 'study') {
+    const { record, notes, goals } = session.study
+    return { ...head, record, notes, goals: storedGoals(goals) }
+  }
+  const { log, deck, prizes, played, answers, stage, at, notes, goals, anchors } = session
+  return {
+    ...head,
+    import: {
+      log: anonymizeLog(log),
+      deck,
+      prizes,
+      played,
+      answers,
+      stage,
+      at,
+      ...(notes && { notes }),
+      ...(goals && { goals: storedGoals(goals) }),
+      ...(anchors && { anchors }),
+    },
+  }
+}
+
+/** `<Study name>.porytools.json`, without the characters a file name can't hold. */
+export function exportFileName(name: string): string {
+  return `${name.replace(/[\\/:*?"<>|]/g, '-')}.porytools.json`
+}
+
+const NOT_FILE: ReadFile = { error: 'This isn’t a porytools Study file.' }
+const damaged = (why: string) => `This Study file is damaged: ${why}`
+const UNREADABLE_GOALS = {
+  error: 'This Study has goals this version of porytools can’t read, so it can’t be opened here.',
+}
+
+/** A Study file's text read back, or why it can't be opened. */
+export function readStudyFile(text: string): ReadFile {
+  let value: Record<string, unknown> | null
+  try {
+    value = JSON.parse(text.replace(/^﻿/, ''))
+  } catch {
+    return NOT_FILE
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return NOT_FILE
+  if (value.format === 'porytools-game')
+    return {
+      name: null,
+      session: { kind: 'study', study: { record: value as GameRecord, notes: [], goals: [] } },
+    }
+  if (value.format !== FORMAT || typeof value.version !== 'number') return NOT_FILE
+  if (value.version > VERSION)
+    return {
+      error: 'This Study file is from a newer version of porytools and can’t be opened here.',
+    }
+  if (value.version !== VERSION) return NOT_FILE
+  const name = typeof value.name === 'string' && value.name.trim() ? value.name.trim() : null
+  if (value.import !== undefined) {
+    const session = readImport(value.import)
+    return typeof session === 'string' ? { error: session } : { name, session }
+  }
+  const record = value.record as GameRecord | undefined
+  if (record?.format !== 'porytools-game') return { error: damaged('it holds no game record.') }
+  const goals = readGoals(value.goals)
+  if (goals === null) return UNREADABLE_GOALS
+  return {
+    name,
+    session: { kind: 'study', study: { record, notes: readNotes(value.notes), goals } },
+  }
+}
+
+const STAGES: readonly ImportStage[] = ['intro', 'prints', 'questions', 'prizes', 'done']
+const isText = (v: unknown): v is string => typeof v === 'string'
+const isList = (v: unknown): v is unknown[] => Array.isArray(v)
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** An import at its questions, or why it can't be read. The answers are checked for their
+ *  shape only: the importer says what it can't use, as it does for an import saved here. */
+function readImport(value: unknown): Import | string {
+  const broken = damaged('its import can’t be read.')
+  if (!isObject(value)) return broken
+  const { log, deck, prizes, played, answers, stage, at } = value
+  if (!isText(log) || !isText(deck) || !isList(prizes) || !prizes.every(isText)) return broken
+  if (!isList(played) || !played.every((p) => isObject(p) && isText(p.name) && isList(p.prints)))
+    return broken
+  if (!isList(answers) || !answers.every((a) => isObject(a) && 'key' in a && 'pick' in a))
+    return broken
+  if (!STAGES.includes(stage as ImportStage)) return broken
+  if (!Number.isInteger(at) || (at as number) < 0) return broken
+  const session: Import = {
+    kind: 'import',
+    log,
+    deck,
+    prizes,
+    played: played as Import['played'],
+    answers: answers as Import['answers'],
+    stage: stage as ImportStage,
+    at: at as number,
+  }
+  if (value.notes !== undefined) session.notes = readNotes(value.notes)
+  if (value.goals !== undefined) {
+    const goals = readGoals(value.goals)
+    if (goals === null) return UNREADABLE_GOALS.error
+    session.goals = goals
+  }
+  if (value.anchors !== undefined) {
+    const anchors = readAnchors(value.anchors)
+    if (!anchors) return broken
+    session.anchors = anchors
+  }
+  return session
+}
+
+function readAnchors(value: unknown): Import['anchors'] | null {
+  if (!isObject(value)) return null
+  const list = (v: unknown): (Anchor | null)[] | null => {
+    if (!isList(v)) return null
+    const read = v.map((a) =>
+      a === null
+        ? null
+        : isObject(a) &&
+            Number.isInteger(a.turn) &&
+            isText(a.sig) &&
+            Number.isInteger(a.nth) &&
+            Number.isInteger(a.same)
+          ? ({ turn: a.turn, sig: a.sig, nth: a.nth, same: a.same } as Anchor)
+          : undefined,
+    )
+    return read.includes(undefined) ? null : (read as (Anchor | null)[])
+  }
+  const notes = list(value.notes)
+  const goals = list(value.goals)
+  return notes && goals ? { notes, goals } : null
+}

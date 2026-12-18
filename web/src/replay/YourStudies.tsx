@@ -1,8 +1,19 @@
 // Your Studies, crude for now (docs/replay-viewer.md, "Getting in and out (M6.3)"): every
-// Saved Study, most recently opened first, with New above the rows.
-import { lazy, Suspense, useEffect, useState } from 'react'
-import { Link } from 'react-router'
-import { deleteStudy, listStudies, saveStudy, type SavedStudy } from './studies.ts'
+// Saved Study, most recently opened first, with New and Open a file above the rows. A Study
+// file dropped on the list opens too.
+import { lazy, Suspense, useEffect, useRef, useState, type DragEvent } from 'react'
+import { Link, useNavigate } from 'react-router'
+import SaveProblem from './SaveProblem.tsx'
+import {
+  deleteStudy,
+  listStudies,
+  newSavedStudy,
+  plainName,
+  saveStudy,
+  type SavedStudy,
+  type SaveResult,
+} from './studies.ts'
+import { readStudyFile } from './studyFile.ts'
 
 // Split off, so the home page downloads the solver only when New opens.
 const NewDialog = lazy(() => import('./NewDialog.tsx'))
@@ -25,8 +36,32 @@ const when = (ms: number) =>
     minute: '2-digit',
   })
 
+/** Opens a Study file as a new Saved Study at its own address; says why when it can't. */
+function useOpenFile() {
+  const navigate = useNavigate()
+  const [problem, setProblem] = useState<string | null>(null)
+  const [failed, setFailed] = useState<SaveResult | null>(null)
+  const open = async (file: File) => {
+    setProblem(null)
+    setFailed(null)
+    const read = readStudyFile(await file.text())
+    if ('error' in read) return setProblem(`Couldn’t open ${file.name}. ${read.error}`)
+    // A bare game record has no name of its own.
+    const saved = newSavedStudy(read.session, read.name ?? plainName(new Date()))
+    const result = await saveStudy(saved)
+    if (result === 'saved') void navigate(`/replay/${saved.id}`)
+    else setFailed(result)
+  }
+  return { open, problem, failed }
+}
+
+const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes('Files')
+
 export default function YourStudies() {
   const [newOpen, setNewOpen] = useState(false)
+  const file = useOpenFile()
+  const picker = useRef<HTMLInputElement>(null)
+  const [dropping, setDropping] = useState(false)
   const [list, setList] = useState<SavedStudy[] | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null)
@@ -51,7 +86,27 @@ export default function YourStudies() {
     void saveStudy(renamed)
   }
   return (
-    <section className="your-studies" aria-label="Your Studies">
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- a dropped file is a shortcut for Open a file
+    <section
+      className={dropping ? 'your-studies dropping' : 'your-studies'}
+      aria-label="Your Studies"
+      onDragOver={(e) => {
+        if (!hasFiles(e)) return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'copy'
+        setDropping(true)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false)
+      }}
+      onDrop={(e) => {
+        if (!hasFiles(e)) return
+        e.preventDefault()
+        setDropping(false)
+        const dropped = e.dataTransfer.files[0]
+        if (dropped) void file.open(dropped)
+      }}
+    >
       <div className="your-studies-bar">
         <button
           type="button"
@@ -60,7 +115,28 @@ export default function YourStudies() {
         >
           New
         </button>
+        <button type="button" onClick={() => picker.current?.click()}>
+          Open a file
+        </button>
+        <input
+          ref={picker}
+          type="file"
+          accept=".json,application/json"
+          aria-label="Study file"
+          hidden
+          onChange={(e) => {
+            const picked = e.target.files?.[0]
+            e.target.value = ''
+            if (picked) void file.open(picked)
+          }}
+        />
       </div>
+      {file.problem && (
+        <p className="problem error" role="alert">
+          {file.problem}
+        </p>
+      )}
+      {file.failed && <SaveProblem result={file.failed} />}
       {newOpen && (
         <Suspense fallback={null}>
           <NewDialog onClose={() => setNewOpen(false)} />

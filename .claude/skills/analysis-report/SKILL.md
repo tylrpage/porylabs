@@ -7,7 +7,8 @@ description: Reproduce and fix a porytools Analysis report, the JSON a player co
 
 A report is the JSON the Analysis tab copies (`web/src/replay/feedback.ts`): "Report issue"
 (the answer and the player's text) or "Copy error" (an `"error"` field and no answer). Both
-carry the goal, the node and the Study code, so the game can be reproduced exactly.
+carry the goal, the node and the Study (its Study file's JSON, `study`), so the game can be
+reproduced exactly. Version 1 reports (with a Study code) aren't read any more.
 
 **Read its `"solver"` section first** (`docs/solver.md`, "The report's solver section"; older
 reports lack it). An answer's has each draw on the tree: the line to it, its harmless cards
@@ -23,13 +24,13 @@ before anything is run. A big section is trimmed (40 draws, each draw's 20 likel
 1. **Save the report** as a file in the scratchpad (`<slug>.json`), unless the owner gave a
    path. A pasted report is usually still on the clipboard: save it with PowerShell
    (`Get-Clipboard -Raw | Out-File -Encoding utf8 -NoNewline <path>`) and check it's the same
-   report (its `node` and `feedback` match), rather than writing the long Study code back out.
+   report (its `node` and `feedback` match), rather than writing the long Study back out.
    Only when the clipboard holds something else, write the file yourself, copying the `study`
-   string exactly: if the script says the Study doesn't decode, the copy is off.
+   object exactly: if the script says the Study doesn't read, the copy is off.
 2. **Make the job file.** From `web/`, with the WASM current (`npm run wasm` if Rust changed
    since it was built):
    `node scripts/repro/repro.ts <report.json>`
-   It decodes the Study, builds the job the Replay page sends the solver (the page's own code,
+   It reads the Study, builds the job the Replay page sends the solver (the page's own code,
    `src/replay/goalJob.ts`), writes `<slug>.job.json` beside the report, and reruns it in
    WASM at the report's thinning level (its goal's `thinning`; a report from before the
    option ran at "All thinning", `docs/solver.md`, "The thinning option"). It prints the

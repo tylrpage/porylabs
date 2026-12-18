@@ -16,6 +16,8 @@ import SiteNav from '../components/SiteNav.tsx'
 import ThemeSelect from '../components/ThemeSelect.tsx'
 import type { Viewer as Seen } from '../game/types/Viewer'
 import Dialog from './Dialog.tsx'
+import type { Session } from './session.ts'
+import { exportFileName, writeStudyFile } from './studyFile.ts'
 
 // Split off with the import zones it shows.
 const NewDialog = lazy(() => import('./NewDialog.tsx'))
@@ -27,8 +29,8 @@ export interface StudyMenus {
   onDelete(): void
   /** A finished import: back to its questions. */
   changeAnswers?: () => void
-  /** The Study as a code to copy, until Study files replace codes. */
-  copyStudy?: () => string
+  /** What File ▸ Export writes (a finished import as the Study it made). */
+  exportSession?: () => Session
   /** An all-seeing record: whose view the board shows. */
   view?: { value: Seen; onChange(view: Seen): void }
   /** Opens the report dialog for what's open. */
@@ -37,32 +39,30 @@ export interface StudyMenus {
   extra?: ReactNode
 }
 
+/** Downloads the Study file of this name and session. */
+function download(name: string, session: Session) {
+  const blob = new Blob([writeStudyFile(name, session)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = exportFileName(name)
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 0)
+}
+
 export default function MenuBar({ study }: { study?: StudyMenus }) {
   const [renaming, setRenaming] = useState(false)
   const [newOpen, setNewOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [copied, setCopied] = useState<string | null>(null)
-  useEffect(() => {
-    if (!copied) return
-    const t = setTimeout(() => setCopied(null), 2000)
-    return () => clearTimeout(t)
-  }, [copied])
-
   const file: MenuItem[] = study
     ? [
         { label: 'New…', onSelect: () => setNewOpen(true) },
         { label: 'Rename', onSelect: () => setRenaming(true) },
-        ...(study.copyStudy
+        ...(study.exportSession
           ? [
               {
-                label: 'Copy Study',
-                onSelect: () => {
-                  const text = study.copyStudy!()
-                  navigator.clipboard.writeText(text).then(
-                    () => setCopied('Study copied'),
-                    () => setCopied("Couldn't copy"),
-                  )
-                },
+                label: 'Export',
+                onSelect: () => download(study.name, study.exportSession!()),
               },
             ]
           : []),
@@ -110,7 +110,6 @@ export default function MenuBar({ study }: { study?: StudyMenus }) {
             )}
             {study.extra}
           </div>
-          <output className="menu-bar-status muted small">{copied ?? ''}</output>
         </>
       )}
       <SiteMenu />

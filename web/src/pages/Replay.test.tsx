@@ -1,13 +1,14 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react'
-import LZString from 'lz-string'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixtureFetch } from '../cards/fixture.ts'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import {
-  copyStudy,
+  dropFile,
+  exportStudy,
   forgetSaved,
   goHome,
+  openFile,
   openMenu,
   openReplay,
   pickMenuItem,
@@ -34,7 +35,7 @@ const caption = () => document.querySelector('.caption')!.textContent
 
 /** From the empty state: fills the Game record box with a sample and opens it. */
 async function openSample(name: RegExp) {
-  const zone = await screen.findByRole('region', { name: 'Paste a Study' })
+  const zone = await screen.findByRole('region', { name: 'Open a sample' })
   const select = within(zone).getByRole('combobox', { name: 'Sample' }) as HTMLSelectElement
   const option = within(select).getByRole('option', { name }) as HTMLOptionElement
   fireEvent.change(select, { target: { value: option.value } })
@@ -222,64 +223,57 @@ describe('replay page', () => {
     ).toBeInTheDocument()
   })
 
-  it('reports pasted text that is not a Study, and a log in the wrong box', async () => {
-    renderReplay()
-    const zone = await screen.findByRole('region', { name: 'Paste a Study' })
-    fireEvent.change(within(zone).getByLabelText('Study'), { target: { value: '{' } })
-    fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
-    expect(within(zone).getByText(/Not a Study/)).toBeInTheDocument()
-
-    const live = screen.getByRole('region', { name: 'Import from PTCG Live' })
-    fireEvent.change(within(live).getByLabelText('PTCG Live log'), {
-      target: { value: '{"format": "porytools-game"}' },
-    })
-    fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
-    expect(within(live).getByText(/paste it under Paste a Study/)).toBeInTheDocument()
+  it('refuses a file that is not a Study file, saying why, and opens nothing', async () => {
+    openReplay('/')
+    await screen.findByRole('button', { name: 'Open a file' })
+    openFile({ fileName: 'notes.txt', text: 'hello' })
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Couldn’t open notes.txt. This isn’t a porytools Study file.',
+    )
+    expect(await savedSession()).toBeNull()
   })
 
-  it('refuses a Study code of a version it does not know, and opens nothing', async () => {
-    renderReplay()
-    const zone = await screen.findByRole('region', { name: 'Paste a Study' })
-    const code = LZString.compressToEncodedURIComponent(
-      JSON.stringify({ format: 'porytools-study', version: 99, record: {} }),
+  it('refuses a dropped Study file from a newer version, and opens nothing', async () => {
+    openReplay('/')
+    await screen.findByRole('button', { name: 'Open a file' })
+    const text = JSON.stringify({ format: 'porytools-study', version: 99, name: 'Later' })
+    dropFile({ fileName: 'Later.porytools.json', text })
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This Study file is from a newer version of porytools and can’t be opened here.',
     )
-    fireEvent.change(within(zone).getByLabelText('Study'), { target: { value: code } })
-    fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
-    expect(within(zone).getByText(/newer version/)).toBeInTheDocument()
     expect(screen.queryByRole('slider', { name: 'Action' })).toBeNull()
     expect(await savedSession()).toBeNull()
   })
 
-  it('copies the Study and gets the same Study back by pasting it into a new one', async () => {
-    let copied = ''
-    vi.stubGlobal('navigator', {
-      clipboard: {
-        writeText: (t: string) => {
-          copied = t
-          return Promise.resolve()
-        },
-      },
+  it('says a game record pasted as a log opens with Open a file', async () => {
+    renderReplay()
+    const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
+    fireEvent.change(within(live).getByLabelText('PTCG Live log'), {
+      target: { value: '{"format": "porytools-game"}' },
     })
+    fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+    expect(within(live).getByText(/open it with Open a file/)).toBeInTheDocument()
+  })
+
+  it('exports the Study, and the file opens as a new Saved Study of the same name', async () => {
     renderReplay()
     await openSample(/PTCG Live game/)
     await screen.findByRole('slider', { name: 'Action' })
-    expect(screen.queryByRole('button', { name: 'Paste a Study' })).toBeNull()
-    await copyStudy()
-    expect(copied).not.toMatch(/^\s*\{/)
+    const name = screen.getByRole('button', { name: /^Study · / }).textContent!
     const first = caption()
-    const code = copied
+    const file = await exportStudy()
+    expect(file.fileName).toBe(`${name}.porytools.json`)
+    expect(JSON.parse(file.text)).toMatchObject({ format: 'porytools-study', version: 2, name })
 
-    // A new Study from Your Studies, pasting the code.
+    // Opened from Your Studies: a second Saved Study, the same game, the same name.
     goHome()
-    fireEvent.click(await screen.findByRole('button', { name: 'New' }))
-    const zone = await screen.findByRole('region', { name: 'Paste a Study' })
-    fireEvent.change(within(zone).getByLabelText('Study'), { target: { value: code } })
-    fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
+    await screen.findByRole('button', { name: 'Open a file' })
+    openFile(file)
     await screen.findByRole('slider', { name: 'Action' })
     expect(caption()).toBe(first)
-    copied = ''
-    await copyStudy()
-    expect(copied).toBe(code)
+    expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    goHome()
+    expect(await screen.findAllByRole('listitem', { name })).toHaveLength(2)
   })
 
   it('keeps the open Study across visits, and reopens it from Your Studies', async () => {
@@ -301,19 +295,6 @@ describe('replay page', () => {
 })
 
 describe('notes', () => {
-  const stubClipboard = () => {
-    const box = { text: '' }
-    vi.stubGlobal('navigator', {
-      clipboard: {
-        writeText: (t: string) => {
-          box.text = t
-          return Promise.resolve()
-        },
-      },
-    })
-    return box
-  }
-
   /** The log is a sheet over the board in the narrow test window. */
   const openLog = () => {
     fireEvent.click(screen.getByRole('button', { name: 'Log' }))
@@ -373,12 +354,10 @@ describe('notes', () => {
     expect(screen.getByText('460/500')).toBeInTheDocument()
   })
 
-  it('survives Copy Study then paste, and a reload', async () => {
-    const copied = stubClipboard()
+  it('survives Export then a drop on the list, and a reload', async () => {
     await addNote('Keep this')
     closeLog()
-    await copyStudy()
-    const code = copied.text
+    const file = await exportStudy()
 
     // A reload keeps it.
     cleanup()
@@ -388,13 +367,10 @@ describe('notes', () => {
     expect(screen.getByText('Keep this')).toBeInTheDocument()
     closeLog()
 
-    // Pasted into a new Study.
+    // Dropped on the list: a new Study.
     goHome()
-    fireEvent.click(await screen.findByRole('button', { name: 'New' }))
-
-    const zone = await screen.findByRole('region', { name: 'Paste a Study' })
-    fireEvent.change(within(zone).getByLabelText('Study'), { target: { value: code } })
-    fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
+    await screen.findByRole('button', { name: 'Open a file' })
+    dropFile(file)
     await screen.findByRole('slider', { name: 'Action' })
     openLog()
     expect(screen.getByText('Keep this')).toBeInTheDocument()

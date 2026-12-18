@@ -6,7 +6,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { answer, FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
-import { decodeStudy, encodeStudy, type StudyGoal } from '../replay/study.ts'
+import type { StudyGoal } from '../replay/study.ts'
+import { readStudyFile, writeStudyFile } from '../replay/studyFile.ts'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
 import { forgetSaved, openReplay, savedStudy, seedStudy } from './replayTestPage.tsx'
@@ -61,11 +62,14 @@ const cards = (sheet: HTMLElement) => within(sheet).queryAllByRole('article')
 const click = (scope: HTMLElement, name: string) =>
   fireEvent.click(within(scope).getByRole('button', { name }))
 
-describe('goals in the Study code', () => {
-  it('comes back from Copy Study: every goal at its node', () => {
+describe('goals in a Study file', () => {
+  it('come back from a Study file: every goal at its node', () => {
     const goals = [goalAt(0, null), goalAt(1, 9, 2, 'Keep the Ball')]
-    const decoded = decodeStudy(encodeStudy({ record: JSON.parse(tinyDeck), notes: [], goals }))
-    expect('study' in decoded && decoded.study.goals).toEqual(goals)
+    const study = { record: JSON.parse(tinyDeck), notes: [], goals }
+    const read = readStudyFile(writeStudyFile('Goals', { kind: 'study', study }))
+    expect('session' in read && read.session.kind === 'study' && read.session.study.goals).toEqual(
+      goals,
+    )
   })
 })
 

@@ -62,8 +62,8 @@ export interface FeedbackContext {
   turn: string
   /** The card-support data version. */
   cardSupport: string
-  /** The Study's code, worked out when the player copies. */
-  study(): string
+  /** The Study file's JSON, worked out when the player copies. */
+  study(): object
 }
 
 /** A goal's horizon and, for a setup goal at node 0, going first or second; from the

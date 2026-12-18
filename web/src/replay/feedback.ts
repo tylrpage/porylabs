@@ -30,8 +30,8 @@ export interface FeedbackInput {
   cardSupport: string
   /** The player's text. */
   text: string
-  /** The Study code, so the owner can open the game. */
-  study: string
+  /** The Study file's JSON (studyFile.ts), so the owner can open the game. */
+  study: object
 }
 
 /** The most draws, and groups a draw, a report carries: a big answer's full section runs to
@@ -78,7 +78,7 @@ export function feedbackJson(input: FeedbackInput): string {
   return JSON.stringify(
     {
       format: 'porytools-feedback',
-      version: 1,
+      version: 2,
       node: input.node,
       turn: input.turn,
       goal,

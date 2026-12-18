@@ -1,14 +1,8 @@
-import LZString from 'lz-string'
+// A Study's goals and notes as a Study file stores them (studyFile.ts).
 import { describe, expect, it } from 'vitest'
 import type { GameRecord } from '../game/solver.ts'
-import {
-  decodeStudy,
-  encodeStudy,
-  MAX_NOTE,
-  type Study,
-  type StudyGoal,
-  thinningOf,
-} from './study.ts'
+import { MAX_NOTE, type Study, type StudyGoal, thinningOf } from './study.ts'
+import { readStudyFile, writeStudyFile } from './studyFile.ts'
 
 const record = { format: 'porytools-game', version: 1, nodes: [] } as unknown as GameRecord
 const study: Study = { record, notes: [], goals: [] }
@@ -20,37 +14,31 @@ const goal = (id: number, node: number | null, note?: string): StudyGoal => ({
   horizon: 'thisTurn',
   ...(note === undefined ? {} : { note }),
 })
+/** A Study file of this Study. */
+const encodeStudy = (s: Study) => writeStudyFile('A Study', { kind: 'study', study: s })
+/** A Study file read back: its Study, or why not. */
+function decodeStudy(text: string): { study: Study } | { error: string } {
+  const read = readStudyFile(text)
+  if ('error' in read) return read
+  if (read.session.kind !== 'study') throw new Error('read an import')
+  return { study: read.session.study }
+}
+/** A Study file written by hand. */
 const codeOf = (body: object) =>
-  LZString.compressToEncodedURIComponent(
-    JSON.stringify({ format: 'porytools-study', version: 1, record, ...body }),
-  )
+  JSON.stringify({ format: 'porytools-study', version: 2, name: 'A Study', record, ...body })
 
-describe('Study code', () => {
-  it('decodes what it encoded', () => {
-    const code = encodeStudy(study)
-    expect(code).not.toContain('porytools-game')
-    expect(decodeStudy(code)).toEqual({ study })
-    expect(decodeStudy(`  ${code}\n`)).toEqual({ study })
-  })
-
-  it('opens a bare record as a Study with nothing else', () => {
-    expect(decodeStudy(JSON.stringify(record, null, 2))).toEqual({ study })
-  })
-
-  it('refuses a version it does not know, without reading any of it', () => {
-    const future = LZString.compressToEncodedURIComponent(
-      JSON.stringify({ format: 'porytools-study', version: 99, record, goals: [{ new: 'shape' }] }),
-    )
+describe('goals and notes in a Study file', () => {
+  it('refuses a newer version without reading any of it', () => {
+    const future = JSON.stringify({
+      format: 'porytools-study',
+      version: 99,
+      record,
+      goals: [{ new: 'shape' }],
+    })
     expect(decodeStudy(future)).toEqual({ error: expect.stringMatching(/newer version/) })
   })
 
-  it('refuses text that is not a Study or a record', () => {
-    expect(decodeStudy('')).toEqual({ error: expect.any(String) })
-    expect(decodeStudy('hello there')).toEqual({ error: expect.stringMatching(/Not a Study/) })
-    expect(decodeStudy('{"a":1}')).toEqual({ error: expect.stringMatching(/Not a Study/) })
-  })
-
-  it('carries notes, and opens a version 1 code written before notes', () => {
+  it('carries notes, and reads a file without notes or goals as having none', () => {
     const noted: Study = {
       record,
       notes: [
@@ -60,26 +48,18 @@ describe('Study code', () => {
       goals: [],
     }
     expect(decodeStudy(encodeStudy(noted))).toEqual({ study: noted })
-    const before = LZString.compressToEncodedURIComponent(
-      JSON.stringify({ format: 'porytools-study', version: 1, record }),
-    )
-    expect(decodeStudy(before)).toEqual({ study })
+    expect(decodeStudy(codeOf({}))).toEqual({ study })
   })
 
   it('keeps only well-formed notes, within the limit', () => {
-    const code = LZString.compressToEncodedURIComponent(
-      JSON.stringify({
-        format: 'porytools-study',
-        version: 1,
-        record,
-        notes: [
-          { node: 1, text: 'x'.repeat(MAX_NOTE + 50) },
-          { node: 'a', text: 'bad' },
-          { text: 'nowhere' },
-          7,
-        ],
-      }),
-    )
+    const code = codeOf({
+      notes: [
+        { node: 1, text: 'x'.repeat(MAX_NOTE + 50) },
+        { node: 'a', text: 'bad' },
+        { text: 'nowhere' },
+        7,
+      ],
+    })
     expect(decodeStudy(code)).toEqual({
       study: { record, notes: [{ node: 1, text: 'x'.repeat(MAX_NOTE) }], goals: [] },
     })
@@ -180,7 +160,7 @@ describe('Study code', () => {
       { ...row(inPlay), groups: [{ key: 'custom-1', name: 'G', cards: [3] }] },
       { ...row(inPlay), groups: 'none' },
     ]
-    for (const g of bad)
+    for (const g of bad as object[])
       expect(decodeStudy(codeOf({ goals: [g] }))).toEqual({ error: expect.stringMatching(/goals/) })
   })
 
@@ -201,10 +181,8 @@ describe('Study code', () => {
   it('numbers the goals it reads, and never saves those numbers', () => {
     const code = encodeStudy({ record, notes: [], goals: [goal(5, 1), goal(9, 2)] })
     const decoded = decodeStudy(code)
-    expect('study' in decoded && decoded.study.goals.map((g) => g.id)).toEqual([0, 1])
-    expect(
-      JSON.parse(LZString.decompressFromEncodedURIComponent(code)).goals[0],
-    ).not.toHaveProperty('id')
+    expect('study' in decoded && decoded.study.goals.map((g: StudyGoal) => g.id)).toEqual([0, 1])
+    expect(JSON.parse(code).goals[0]).not.toHaveProperty('id')
   })
 
   it('refuses a Study whose goals it cannot read whole, rather than half-reading them', () => {
@@ -228,7 +206,7 @@ describe('Study code', () => {
         ],
       }),
     )
-    expect('study' in decoded && decoded.study.goals.map((g) => g.note)).toEqual([
+    expect('study' in decoded && decoded.study.goals.map((g: StudyGoal) => g.note)).toEqual([
       'y'.repeat(MAX_NOTE),
       undefined,
     ])

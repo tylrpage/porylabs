@@ -120,10 +120,51 @@ export function goHome() {
   fireEvent.click(screen.getByRole('link', { name: 'porytools' }))
 }
 
-/** File ▸ Copy Study, once copied. */
-export async function copyStudy() {
-  pickMenuItem('File', 'Copy Study')
-  await screen.findByText('Study copied')
+/** A Study file, as Export downloads it. */
+export interface Exported {
+  fileName: string
+  text: string
+}
+
+/** File ▸ Export: the file it downloads. */
+export async function exportStudy(): Promise<Exported> {
+  let blob: Blob | null = null
+  let fileName = ''
+  const had = { create: URL.createObjectURL, revoke: URL.revokeObjectURL }
+  URL.createObjectURL = (b: Blob | MediaSource) => {
+    blob = b as Blob
+    return 'blob:study'
+  }
+  URL.revokeObjectURL = () => {}
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    fileName = this.download
+  })
+  try {
+    pickMenuItem('File', 'Export')
+  } finally {
+    click.mockRestore()
+    URL.createObjectURL = had.create
+    URL.revokeObjectURL = had.revoke
+  }
+  if (!blob) throw new Error('Export downloaded nothing')
+  return { fileName, text: await (blob as Blob).text() }
+}
+
+/** On Your Studies: Open a file, picking this file. */
+export function openFile({ fileName, text }: Exported) {
+  const input = screen.getByLabelText('Study file')
+  fireEvent.change(input, { target: { files: [new File([text], fileName)] } })
+}
+
+/** On Your Studies: this file dropped on the list. */
+export function dropFile({ fileName, text }: Exported) {
+  const files = [new File([text], fileName)]
+  const dataTransfer = { files, types: ['Files'], dropEffect: 'none' }
+  const list = screen.getByRole('region', { name: 'Your Studies' })
+  fireEvent.dragOver(list, { dataTransfer })
+  fireEvent.drop(list, { dataTransfer })
 }
 
 /** Waits for an import's finished record: no intro or question, the timeline shown. */

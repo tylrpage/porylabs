@@ -248,6 +248,17 @@ and Start over.
   questions exports its log (anonymized, as stored), deck and answers, and opening the file
   continues the questions. Copy Study, Paste a Study and the old codes' reader go (no
   outside users). Decklist links in the URL stay.
+  Built (`web/src/replay/studyFile.ts`): `{format: "porytools-study", version: 2, name, …}`
+  (version 1 was the code's JSON, not read) with `record`, `notes` and `goals` (goals as
+  stored, without their page numbering), or `import` holding the log (anonymized when
+  written), deck, prizes, played prints, answers, stage and question, plus the notes, goals
+  and anchors an import carries back to its questions after Change answers. A finished import
+  exports the Study it made. A bare game record file opens too, as a Study with nothing else,
+  named "Study · Dec 17". Refused with a message: not JSON or not a Study file ("This isn't a
+  porytools Study file."), a newer version, goals this version can't read, a damaged record or
+  import. **Open a file** and a drop on the list take the first file; it opens at once as a
+  new Saved Study under the file's name. The New dialog's third option is **Open a sample**
+  (a dropdown of the sample records and Open).
 
 ### The menu bar (M6.3)
 On `/replay/<id>` one bar replaces the site header, like Google Docs': the **logo** (home,
@@ -268,8 +279,7 @@ Home and End move and wrap; Escape closes back to the button; Tab or a click els
 closes. View's viewpoints are a choice of one, the current one marked. Report is a plain
 button (one action), shown where a report dialog exists today: an import, at its questions
 and finished; a goal card keeps its own Report issue. Change answers shows on a finished
-import only. Until Study files land, File holds **Copy Study** where Export will go, and the
-New dialog keeps Paste a Study (with the samples) as its third option. The ☰ is a popup (not
+import only. Export shows on every Study and import, at its questions too. The ☰ is a popup (not
 a menu: it holds links and a select), closed by Escape or a click elsewhere.
 
 ### Report (M6.3)
@@ -407,7 +417,7 @@ Top to bottom:
    available yet"): opens a box ("Please fill in what lines of play are missing, or what looks wrong") and **Copy**,
    which puts the versioned feedback JSON on the clipboard (`docs/solver.md`, "Missed
    lines"; `web/src/replay/feedback.ts`). Its `answer.line` is the likeliest line in log
-   sentences, `outs` the card names, the Study code the whole Study; `notConsidered` the
+   sentences, `outs` the card names, `study` the whole Study as its Study file's JSON; `notConsidered` the
    Not considered card names; `cardSupport` is the card-support data version.
 
 ### The line tree

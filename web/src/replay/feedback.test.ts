@@ -34,14 +34,14 @@ const input: FeedbackInput = {
   solver: { draws: [], harmless: [] },
   cardSupport: '1',
   text: 'I would play Poké Pad first',
-  study: 'CODE',
+  study: { format: 'porytools-study' },
 }
 
 describe('the feedback JSON', () => {
   it('has the spec fields, in order', () => {
     expect(JSON.parse(feedbackJson(input))).toEqual({
       format: 'porytools-feedback',
-      version: 1,
+      version: 2,
       node: 44,
       turn: 'Your turn 4',
       goal: {
@@ -59,7 +59,7 @@ describe('the feedback JSON', () => {
       solver: { draws: [], harmless: [] },
       cardSupport: '1',
       feedback: 'I would play Poké Pad first',
-      study: 'CODE',
+      study: { format: 'porytools-study' },
     })
     expect(Object.keys(JSON.parse(feedbackJson(input)))).toEqual([
       'format',

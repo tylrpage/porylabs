@@ -8,7 +8,14 @@ import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
 import testDecklists from '../../../data/test-decklists.json?raw'
-import { copyStudy, forgetSaved, goHome, openReplay, savedStudy } from './replayTestPage.tsx'
+import {
+  exportStudy,
+  forgetSaved,
+  goHome,
+  openFile,
+  openReplay,
+  savedStudy,
+} from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -21,19 +28,9 @@ const LIST = Object.values(
   (JSON.parse(testDecklists) as { lists: Record<string, string[]> }).lists,
 )[0].join('\n')
 
-let copied = ''
 beforeEach(() => {
   forgetSaved()
   vi.stubGlobal('fetch', vi.fn(fixtureFetch(cardsJson)))
-  copied = ''
-  vi.stubGlobal('navigator', {
-    clipboard: {
-      writeText: (t: string) => {
-        copied = t
-        return Promise.resolve()
-      },
-    },
-  })
 })
 
 const renderAt = (path: string) => openReplay(path)
@@ -93,7 +90,7 @@ describe('New from a decklist', () => {
     ).toBeInTheDocument()
   })
 
-  it('takes a note at node 0, and Copy Study then paste gives the node 0 Study back', async () => {
+  it('takes a note at node 0, and Export then Open a file gives the node 0 Study back', async () => {
     localStorage.setItem('porytools.decklist', LIST)
     renderAt('/replay')
     await openNewGame()
@@ -106,15 +103,12 @@ describe('New from a decklist', () => {
     expect(document.querySelectorAll('.tl-mark.note')).toHaveLength(1)
     fireEvent.click(within(log).getByRole('button', { name: 'Close' }))
 
-    await copyStudy()
-    const code = copied
+    const file = await exportStudy()
 
-    // Pasted into a new Study.
+    // Opened as a new Study.
     goHome()
-    fireEvent.click(await screen.findByRole('button', { name: 'New' }))
-    const zone = await screen.findByRole('region', { name: 'Paste a Study' })
-    fireEvent.change(within(zone).getByLabelText('Study'), { target: { value: code } })
-    fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
+    await screen.findByRole('button', { name: 'Open a file' })
+    openFile(file)
     const slider = await screen.findByRole('slider', { name: 'Action' })
     expect(slider).toHaveAttribute('max', '0')
     expect(caption()).toMatch(/New game from your decklist/)

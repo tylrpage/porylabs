@@ -6,20 +6,10 @@ import { useCardDb } from '../cards/useCardDb.ts'
 import type { Solver } from '../game/solver.ts'
 import Dialog from './Dialog.tsx'
 import ImportStart from './ImportStart.tsx'
-import { STORAGE_FULL, type SaveResult } from './studies.ts'
+import SaveProblem from './SaveProblem.tsx'
 import { useOpenNew } from './useOpenNew.ts'
 import { useSolver } from './useSolver.ts'
 import './replay.css'
-
-export function SaveProblem({ result }: { result: SaveResult }) {
-  return (
-    <p className="problem error" role="alert">
-      {result === 'full'
-        ? STORAGE_FULL
-        : "Couldn't save: this browser isn't keeping data for porytools (a private window, or site data blocked)."}
-    </p>
-  )
-}
 
 export default function NewDialog({ onClose }: { onClose(): void }) {
   const cards = useCardDb()

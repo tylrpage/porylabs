@@ -102,7 +102,7 @@ describe('The menu bar', () => {
   })
 
   describe('File', () => {
-    it('holds New, Rename and Delete; Change answers only on an import', async () => {
+    it('holds New, Rename, Export and Delete (no Copy Study); Change answers only on an import', async () => {
       allSeeing()
       openReplay()
       await opened()
@@ -111,8 +111,10 @@ describe('The menu bar', () => {
         .map((i) => i.textContent)
       expect(items).toContain('New…')
       expect(items).toContain('Rename')
+      expect(items).toContain('Export')
       expect(items).toContain('Delete…')
       expect(items).not.toContain('Change answers')
+      expect(items).not.toContain('Copy Study')
     })
 
     it('New opens the New dialog; what opens there is a new Study, and the open one stays listed', async () => {
@@ -126,7 +128,7 @@ describe('The menu bar', () => {
         await within(dialog).findByRole('region', { name: 'Import from PTCG Live' }),
       ).toBeVisible()
       expect(within(dialog).getByRole('region', { name: 'New game from a decklist' })).toBeVisible()
-      const zone = within(dialog).getByRole('region', { name: 'Paste a Study' })
+      const zone = within(dialog).getByRole('region', { name: 'Open a sample' })
       const select = within(zone).getByRole('combobox', { name: 'Sample' }) as HTMLSelectElement
       const option = within(select).getByRole('option', { name: /PTCG Live game/ })
       fireEvent.change(select, { target: { value: (option as HTMLOptionElement).value } })
@@ -268,11 +270,12 @@ describe('The menu bar', () => {
     const banner = await screen.findByRole('region', { name: 'Import question' })
     expect(within(banner).queryByRole('button', { name: 'Report a problem' })).toBeNull()
     expect(screen.getByRole('link', { name: 'porytools' })).toBeInTheDocument()
-    // No Change answers while answering.
+    // No Change answers while answering; Export, of the import as it stands.
     const items = within(openMenu('File'))
       .getAllByRole('menuitem')
       .map((i) => i.textContent)
     expect(items).not.toContain('Change answers')
+    expect(items).toContain('Export')
     fireEvent.keyDown(screen.getByRole('menu', { name: 'File' }), { key: 'Escape' })
     fireEvent.click(screen.getByRole('button', { name: 'Report' }))
     expect(screen.getByRole('dialog', { name: 'Report a problem' })).toBeInTheDocument()
@@ -287,7 +290,7 @@ describe('The menu bar', () => {
       await within(dialog).findByRole('region', { name: 'Import from PTCG Live' }),
     ).toBeVisible()
     expect(within(dialog).getByRole('region', { name: 'New game from a decklist' })).toBeVisible()
-    const zone = within(dialog).getByRole('region', { name: 'Paste a Study' })
+    const zone = within(dialog).getByRole('region', { name: 'Open a sample' })
     const select = within(zone).getByRole('combobox', { name: 'Sample' }) as HTMLSelectElement
     const option = within(select).getByRole('option', { name: /PTCG Live game/ })
     fireEvent.change(select, { target: { value: (option as HTMLOptionElement).value } })

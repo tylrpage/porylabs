@@ -94,10 +94,6 @@ input.study-title {
   --fill: var(--selected);
 }
 
-.menu-bar-status:empty {
-  display: none;
-}
-
 .menu {
   position: relative;
 }

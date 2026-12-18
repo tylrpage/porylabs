@@ -1058,7 +1058,7 @@ versioned JSON the player sends the owner; a database can store it as-is later:
 ```json
 {
   "format": "porytools-feedback",
-  "version": 1,
+  "version": 2,
   "node": 44,
   "turn": "your turn 4",
   "goal": { "...": "the Goal as the Study stores it" },
@@ -1070,7 +1070,7 @@ versioned JSON the player sends the owner; a database can store it as-is later:
   "solver": { "draws": ["..."], "harmless": [] },
   "cardSupport": "<version>",
   "feedback": "their text",
-  "study": "<Study code>"
+  "study": { "format": "porytools-study", "version": 2, "...": "the Study file's JSON" }
 }
 ```
 
@@ -1119,7 +1119,8 @@ serialized, never part of a step's equality) and move the chosen tree's into the
 error's stack is kept where each error is raised. The site's call is
 `solver::reported_attempt` (`Attempt::Failed` for an error).
 
-A report is reproduced from its Study code (`analysis-report` skill):
+Version 1 carried a Study code in `study`; codes aren't read any more, so neither are
+version 1 reports (no outside users). A report is reproduced from its Study (`analysis-report` skill):
 `web/scripts/repro/repro.ts` builds the job the page sent for its goal with the page's own
 code (`web/src/replay/goalJob.ts`), and `solver/tests/report.rs` runs it natively and prints
 the line tree; both print the solver section (`repro.ts` the report's and today's,
@@ -3255,7 +3256,7 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      tried and the answer (the range when the floor and ceiling differ, where it stopped, and
      what it left out), then each case not judged yet; snapshot `solver/src/solver/tests/map_active_switch.txt`.
    - *The dev page* (M6c 09, owner 2026-12-11): `/dev/map`, linked from nowhere, in production
-     too since 2026-12-12 (owner; the site's analysis still uses the line rules) (`web/src/dev/MapPage.tsx`). Open a record (a pasted Study code or record,
+     too since 2026-12-12 (owner; the site's analysis still uses the line rules) (`web/src/dev/MapPage.tsx`). Open a record (a pasted Study file or record,
      or one of the wide run's kept games, imported with every question at its current pick as
      the Rust tests do), pick a node and a Pokémon X, and run "X is Active" this turn: the
      map's range, why it stopped, what it left out, its line, the cases not judged yet and

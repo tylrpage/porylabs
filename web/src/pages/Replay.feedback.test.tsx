@@ -5,7 +5,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { answer, fail, FakeWorker, tooBig } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
 import type { GoalOdds } from '../game/types/GoalOdds.ts'
-import { decodeStudy, type StudyGoal } from '../replay/study.ts'
+import type { StudyGoal } from '../replay/study.ts'
+import { readStudyFile } from '../replay/studyFile.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
@@ -82,7 +83,7 @@ describe('Report issue', () => {
     const json = JSON.parse(written[0])
     expect(json).toMatchObject({
       format: 'porytools-feedback',
-      version: 1,
+      version: 2,
       node: 9,
       // The fixture is all-seeing, so the UI counts by player.
       turn: "Player 1's turn 1",
@@ -94,9 +95,11 @@ describe('Report issue', () => {
       feedback: 'Poké Pad first',
     })
     expect(json.goal).not.toHaveProperty('id')
-    // The Study code opens the same game and goal.
-    const decoded = decodeStudy(json.study)
-    expect('study' in decoded && decoded.study.goals[0].rows).toEqual(inHand.rows)
+    // The Study file in it opens the same game and goal.
+    const read = readStudyFile(JSON.stringify(json.study))
+    expect(
+      'session' in read && read.session.kind === 'study' && read.session.study.goals[0].rows,
+    ).toEqual(inHand.rows)
   })
 
   it('an answer with a skipped line shows the note, and the feedback carries the skips', async () => {
@@ -163,8 +166,10 @@ describe('Report issue', () => {
       error: 'the engine refused a step of the line',
       cardSupport: '1',
     })
-    const decoded = decodeStudy(json.study)
-    expect('study' in decoded && decoded.study.goals[0].rows).toEqual(inHand.rows)
+    const read = readStudyFile(JSON.stringify(json.study))
+    expect(
+      'session' in read && read.session.kind === 'study' && read.session.study.goals[0].rows,
+    ).toEqual(inHand.rows)
   })
 
   it('never shows on "Not available yet"', async () => {

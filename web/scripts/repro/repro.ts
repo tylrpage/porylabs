@@ -1,5 +1,5 @@
 // Reproduces an Analysis report: the JSON a player copies with "Report issue" or "Copy error"
-// (format `porytools-feedback`, web/src/replay/feedback.ts). It decodes the report's Study,
+// (format `porytools-feedback`, web/src/replay/feedback.ts). It reads the report's Study,
 // builds the job the Replay page sends the solver for the report's goal (with the page's own
 // code, `src/replay/goalJob.ts`), writes it as a job file, and reruns it in WASM to compare
 // with what the report says. The Rust side reads the job file (`solver/tests/report.rs`).
@@ -21,7 +21,8 @@ import type { SolverReport } from '../../src/game/types/SolverReport'
 import * as wasm from '../../src/game/wasm/porytools_solver.js'
 import { analysisEntries, analysisFrom, goalRunSpec } from '../../src/replay/goalJob.ts'
 import type { ReportedSolver } from '../../src/replay/feedback.ts'
-import { decodeStudy, type StudyGoal } from '../../src/replay/study.ts'
+import type { StudyGoal } from '../../src/replay/study.ts'
+import { readStudyFile } from '../../src/replay/studyFile.ts'
 
 /** A report, as `feedbackJson` writes it. */
 interface Report {
@@ -36,7 +37,8 @@ interface Report {
   /** The solver section (docs/solver.md, "The report's solver section"); older reports lack it. */
   solver?: ReportedSolver
   feedback: string
-  study: string
+  /** The Study file's JSON (src/replay/studyFile.ts). */
+  study: unknown
 }
 
 /** What `solver/tests/report.rs` reads: the page's job, and what the report says. */
@@ -116,11 +118,12 @@ if (!reportPath) fail('Usage: node scripts/repro/repro.ts <report.json> [<job.js
 const report = JSON.parse(readFileSync(reportPath, 'utf8').replace(/^﻿/, '')) as Report
 if (report.format !== 'porytools-feedback')
   fail(`Not a porytools-feedback report: ${report.format}`)
-if (report.version !== 1) fail(`Report version ${report.version}: this script reads version 1`)
+if (report.version !== 2) fail(`Report version ${report.version}: this script reads version 2`)
 
-const decoded = decodeStudy(report.study)
-if ('error' in decoded) fail(`The report's Study doesn't decode: ${decoded.error}`)
-const { record } = decoded.study
+const read = readStudyFile(JSON.stringify(report.study))
+if ('error' in read) fail(`The report's Study doesn't read: ${read.error}`)
+if (read.session.kind !== 'study') fail("The report's Study is an import at its questions")
+const { record } = read.session.study
 
 const wasmBytes = readFileSync(join(web, 'src/game/wasm/porytools_solver_bg.wasm'))
 const solver = await loadSolver(wasmBytes)

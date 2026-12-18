@@ -10,7 +10,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { answer, FakeWorker, notAnsweredYet, running } from '../game/fakeAnalysisWorker.ts'
 import type { GoalAnswer } from '../game/types/GoalAnswer'
 import { loadSolver } from '../game/solver.ts'
-import { decodeStudy, encodeStudy, type StudyGoal } from '../replay/study.ts'
+import type { StudyGoal } from '../replay/study.ts'
+import { readStudyFile, writeStudyFile } from '../replay/studyFile.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
@@ -385,7 +386,7 @@ describe('a 0% answer', () => {
 })
 
 describe('a group made with New group', () => {
-  it('counts in an In hand goal, and the goal survives Copy Study', async () => {
+  it('counts in an In hand goal, and the goal survives a Study file', async () => {
     await renderReplay()
     const sheet = openAnalysis()
     fireEvent.click(within(sheet).getByRole('button', { name: 'New group' }))
@@ -402,14 +403,14 @@ describe('a group made with New group', () => {
     expect(goal.cards.prints).not.toContain('MEG-77')
     expect(goalCards(sheet)[0]).toHaveTextContent('At least 2 Basics in hand')
 
-    // Copy Study, then paste it: the goal reads and reruns the same.
+    // Written to a Study file and read back: the goal reads and reruns the same.
     const saved = await savedStudy()
-    const decoded = decodeStudy(encodeStudy(saved))
-    if (!('study' in decoded)) throw new Error(decoded.error)
-    expect(decoded.study.goals).toEqual(saved.goals)
+    const read = readStudyFile(writeStudyFile('Basics', { kind: 'study', study: saved }))
+    if (!('session' in read) || read.session.kind !== 'study') throw new Error('not read')
+    expect(read.session.study.goals).toEqual(saved.goals)
     cleanup()
     FakeWorker.all = []
-    seedStudy(decoded.study)
+    seedStudy(read.session.study)
     await renderReplay()
     expect(JSON.parse(running()[0].job.goal)).toEqual(goal)
     expect(goalCards(openAnalysis())[0]).toHaveTextContent('At least 2 Basics in hand')

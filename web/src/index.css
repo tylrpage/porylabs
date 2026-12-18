@@ -813,6 +813,11 @@ section h2 {
 }
 
 /* Your Studies (replay/YourStudies.tsx): crude until M6.4. */
+.your-studies.dropping {
+  outline: 2px dashed var(--accent-line);
+  outline-offset: 0.25rem;
+}
+
 .your-studies-bar {
   display: flex;
   gap: 0.5rem;

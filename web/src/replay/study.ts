@@ -1,7 +1,5 @@
-// A Study: a record, plus later the goals set at its nodes and notes (GLOSSARY.md). Shared as
-// a code: versioned JSON compressed with lz-string, like decklists in the URL. A bare game
-// record opens as a Study with nothing else.
-import LZString from 'lz-string'
+// A Study: a record, plus the goals set at its nodes and notes (GLOSSARY.md). Shared as a
+// Study file (studyFile.ts).
 import type { GameRecord } from '../game/solver.ts'
 import type { Thinning } from '../game/types/Thinning'
 
@@ -56,7 +54,7 @@ export type GoalGoing = 'first' | 'second'
 /** A goal set at a node, kept as the builder's rows so Edit reopens it exactly. Never its
  *  results. */
 export interface StudyGoal {
-  /** Names the goal while the page is open; not saved in the code (numbered on reading). */
+  /** Names the goal while the page is open; not saved in a Study file (numbered on reading). */
   id: number
   node: NoteAt
   /** The builder's rows: every group must hold; within a group, any one part. */
@@ -95,53 +93,6 @@ export interface Study {
 /** About 500 characters (docs/replay-viewer.md, Goals and notes). */
 export const MAX_NOTE = 500
 
-const FORMAT = 'porytools-study'
-const VERSION = 1
-
-export type Decoded = { study: Study } | { error: string }
-
-export function encodeStudy(study: Study): string {
-  const goals = study.goals.map(({ id: _id, ...goal }) => goal)
-  const body = { format: FORMAT, version: VERSION, record: study.record, notes: study.notes, goals }
-  return LZString.compressToEncodedURIComponent(JSON.stringify(body))
-}
-
-const notStudy = (why: string): Decoded => ({ error: `Not a Study: ${why}` })
-const NEITHER = "this isn't a Study code or a game record."
-
-export function decodeStudy(text: string): Decoded {
-  const code = text.trim()
-  if (code === '') return { error: 'Paste a Study first.' }
-  const json = code.startsWith('{') ? code : LZString.decompressFromEncodedURIComponent(code)
-  if (!json) return notStudy(NEITHER)
-  let value: {
-    format?: unknown
-    version?: unknown
-    record?: unknown
-    notes?: unknown
-    goals?: unknown
-  } | null
-  try {
-    value = JSON.parse(json)
-  } catch {
-    return notStudy(NEITHER)
-  }
-  if (value?.format === 'porytools-game')
-    return { study: { record: value as GameRecord, notes: [], goals: [] } }
-  if (value?.format !== FORMAT) return notStudy(NEITHER)
-  if (value.version !== VERSION)
-    return { error: 'This Study is from a newer version of porytools and can’t be opened here.' }
-  const record = value.record as GameRecord | undefined
-  if (record?.format !== 'porytools-game') return notStudy('it holds no game record.')
-  const goals = readGoals(value.goals)
-  if (goals === null)
-    return {
-      error:
-        'This Study has goals this version of porytools can’t read, so it can’t be opened here.',
-    }
-  return { study: { record, notes: readNotes(value.notes), goals } }
-}
-
 function readPart(value: unknown): GoalPart | null {
   const p = value as Record<string, unknown> | null
   const text = (v: unknown): v is string => typeof v === 'string'
@@ -168,10 +119,10 @@ function readPart(value: unknown): GoalPart | null {
   }
 }
 
-/** The goals of a code, numbered in order; a code written before goals has none. A goal that
- *  isn't understood whole (a part or horizon from a newer version) makes the code unreadable:
- *  null, never a goal read in part. */
-function readGoals(value: unknown): StudyGoal[] | null {
+/** Stored goals (a Study file's), numbered in order; none stored is none. A goal that isn't
+ *  understood whole (a part or horizon from a newer version) makes them all unreadable: null,
+ *  never a goal read in part. */
+export function readGoals(value: unknown): StudyGoal[] | null {
   if (value === undefined) return []
   if (!Array.isArray(value)) return null
   const goals: StudyGoal[] = []
@@ -219,8 +170,8 @@ function readGroups(value: unknown): StudyGroup[] | null {
   return groups
 }
 
-/** The well-formed notes of a code; a code written before notes has none. */
-function readNotes(value: unknown): StudyNote[] {
+/** The well-formed notes of those stored (a Study file's). */
+export function readNotes(value: unknown): StudyNote[] {
   if (!Array.isArray(value)) return []
   const notes: StudyNote[] = []
   for (const n of value as Partial<StudyNote>[]) {

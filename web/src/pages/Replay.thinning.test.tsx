@@ -8,7 +8,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { answer, FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
 import type { GoalOdds } from '../game/types/GoalOdds.ts'
-import { decodeStudy, type StudyGoal } from '../replay/study.ts'
+import type { StudyGoal } from '../replay/study.ts'
+import { readStudyFile } from '../replay/studyFile.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
@@ -158,8 +159,10 @@ describe('The thinning option', () => {
     await waitFor(() => expect(written).toHaveLength(1))
     const json = JSON.parse(written[0])
     expect(json.goal.thinning).toBe('none')
-    const decoded = decodeStudy(json.study)
-    expect('study' in decoded && decoded.study.goals[0].thinning).toBe('none')
+    const read = readStudyFile(JSON.stringify(json.study))
+    expect(
+      'session' in read && read.session.kind === 'study' && read.session.study.goals[0].thinning,
+    ).toBe('none')
   })
 
   it('a report on a goal stored without a level names the default it ran at', async () => {

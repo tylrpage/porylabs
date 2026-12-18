@@ -66,7 +66,7 @@ import Dialog from '../replay/Dialog.tsx'
 import Icon from '../replay/Icons.tsx'
 import ImportStart from '../replay/ImportStart.tsx'
 import MenuBar, { type StudyMenus } from '../replay/MenuBar.tsx'
-import { SaveProblem } from '../replay/NewDialog.tsx'
+import SaveProblem from '../replay/SaveProblem.tsx'
 import { useOpenNew } from '../replay/useOpenNew.ts'
 import Log from '../replay/Log.tsx'
 import PrizePanel from '../replay/PrizePanel.tsx'
@@ -91,8 +91,8 @@ import {
 } from '../replay/studies.ts'
 import YourStudies from '../replay/YourStudies.tsx'
 import { anchorItems, moveToRebuilt } from '../replay/reanchor.ts'
+import { studyFileValue } from '../replay/studyFile.ts'
 import {
-  encodeStudy,
   isAvailable,
   type NoteAt,
   type Study,
@@ -293,16 +293,16 @@ function StudySession({
   const parsed = useMemo(() => checkRecord(study.record, solver), [study, solver])
   // All-seeing records can be shown as either player saw them (View).
   const [view, setView] = useState<Seen>(study.record.viewpoint)
-  const copyStudy = () => encodeStudy(study)
+  const exportSession = (): Session => ({ kind: 'study', study })
   if ('error' in parsed)
     return (
       <>
-        {bar({ copyStudy })}
+        {bar({ exportSession })}
         <p className="problem error">Not a game record: {parsed.error}</p>
       </>
     )
   const tools = bar({
-    copyStudy,
+    exportSession,
     view: study.record.viewpoint === 'all' ? { value: view, onChange: setView } : undefined,
     extra: parsed.errors.length > 0 && <Problems errors={parsed.errors} />,
   })
@@ -411,7 +411,7 @@ function ImportSession({
   const slow = useDelayed(job.busy, shown ? 300 : 0)
   return (
     <>
-      {!shown && bar({})}
+      {!shown && bar({ exportSession: () => session })}
       <output className="import-status cut floating">{slow ? 'Importing the game…' : ''}</output>
       {job.error && <p className="problem error">The import failed: {job.error}</p>}
       {shown && (
@@ -664,7 +664,8 @@ function ImportSteps({
   })
 
   // The bar: Report on every step; on the finished record, Change answers (from the first
-  // question; a stage with nothing to ask moves on) and Copy Study too.
+  // question; a stage with nothing to ask moves on). Export on every step: at the questions
+  // the import as it stands, finished the Study it made.
   const change: ImportState | null =
     asksPrizes || answers.length > 0 || played.length > 0
       ? { ...session, stage: 'prints', at: 0 }
@@ -673,12 +674,14 @@ function ImportSteps({
     stage === 'done'
       ? bar({
           report: () => setReporting(true),
-          copyStudy: () =>
-            encodeStudy({
+          exportSession: () => ({
+            kind: 'study',
+            study: {
               record: result.record,
               notes: session.notes ?? [],
               goals: session.goals ?? [],
-            }),
+            },
+          }),
           changeAnswers: change
             ? () =>
                 go({
@@ -690,7 +693,7 @@ function ImportSteps({
                 })
             : undefined,
         })
-      : bar({ report: () => setReporting(true) })
+      : bar({ report: () => setReporting(true), exportSession: () => session })
 
   if (moveOn) return menu
 
@@ -1529,7 +1532,11 @@ function Viewer({
         node: nodeShown,
         turn: mSteps.find((s) => s.node === nodeShown)?.turnText ?? 'Setup',
         cardSupport: String(SUPPORT_DATA_VERSION),
-        study: () => encodeStudy({ record, notes: studyNotes?.notes ?? [], goals: allGoals }),
+        study: () =>
+          studyFileValue('', {
+            kind: 'study',
+            study: { record, notes: studyNotes?.notes ?? [], goals: allGoals },
+          }),
       }}
       scroll={{
         top: () => analysisScroll.current,
