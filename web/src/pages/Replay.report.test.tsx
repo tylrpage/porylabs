@@ -340,7 +340,9 @@ describe('Report on an import', () => {
     const dialog = reportDialog()
     expect(dialog).toHaveTextContent("The import's log, with both usernames replaced")
     expect(dialog).toHaveTextContent('Your decklist and your answers so far')
-    expect(dialog).toHaveTextContent("The game and the node you're on")
+    expect(dialog).toHaveTextContent(
+      /The game and the node you're on \([^)]*\), and the question you're on \(the prize question\)/,
+    )
     const { json, fileName } = await downloadReport()
     expect(fileName).toMatch(/^porytools-report-/)
     expect(json.import).toEqual({

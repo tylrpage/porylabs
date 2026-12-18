@@ -584,8 +584,17 @@ function ImportSteps({
           : question
             ? `At question ${printSteps + at + 1}: ${question.prompt} (line ${question.key.line}: "${question.text}")`
             : 'After the import finished'
+  const onQuestion =
+    stage === 'prizes'
+      ? 'the prize question'
+      : printsQuestion
+        ? `question ${at + 1}`
+        : question
+          ? `question ${printSteps + at + 1}`
+          : null
   const importPart: ReportImport = {
     where,
+    question: onQuestion,
     stop: result.stop
       ? { line: result.stop.line, text: result.stop.text, message: result.stop.message }
       : null,

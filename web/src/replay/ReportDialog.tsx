@@ -113,7 +113,17 @@ export default function ReportDialog({ from, onClose }: { from: ReportFrom; onCl
         site&apos;s owner can fix the problem:
       </p>
       <ul className="report-attaches small">
-        {from.at && <li>The game and the node you&apos;re on ({from.at.turn})</li>}
+        {(from.at || from.import?.question) && (
+          <li>
+            {from.at && <>The game and the node you&apos;re on ({from.at.turn})</>}
+            {from.at && from.import?.question && ', and '}
+            {from.import?.question && (
+              <>
+                {from.at ? 'the' : 'The'} question you&apos;re on ({from.import.question})
+              </>
+            )}
+          </li>
+        )}
         {from.import && <li>The import&apos;s log, with both usernames replaced</li>}
         {from.import && (
           <li>

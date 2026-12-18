@@ -83,6 +83,7 @@ const importing: ReportInput = {
   at: { node: 7, turn: 'Your turn 1', record },
   import: {
     where: 'At question 2: Which card did you play? (line 6: "Ash played Riolu.")',
+    question: 'question 2',
     stop: { line: 6, text: 'Ash played Riolu.', message: 'Ash has no Riolu left.' },
     log,
     deck: 'Pokémon: 1\n4 Riolu MEG 76',

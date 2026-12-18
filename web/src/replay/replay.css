@@ -2289,6 +2289,11 @@ input.study-title {
 }
 
 /* Report (docs/replay-viewer.md, "Report (M6.3)"): what it attaches, a checkbox per goal. */
+.report-kind {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
 .report-attaches {
   margin: 0.25rem 0 0.5rem;
   padding-left: 1.25rem;

@@ -53,6 +53,9 @@ export interface ReportImport {
   /** Where the import was ("At question 3: …"), as the player saw it: the report replaces
    *  the usernames here and in the stop as in the log. */
   where: string
+  /** The question the player is on, for the dialog to name ("question 3", "the prize
+   *  question"); none at the intro or after the import finished. The file says it in `where`. */
+  question: string | null
   /** Where the import stopped, if it did. */
   stop: { line: number; text: string; message: string } | null
   /** The log as pasted: the report carries it anonymized. */

@@ -323,7 +323,7 @@ a menu: it holds links and a select), closed by Escape or a click elsewhere.
 ### Report (M6.3)
 One dialog for every report: a "What kind?" dropdown (**Bug**, the default, **Suggestion**,
 **Other**; owner, 2026-12-17), a "What went wrong?" box, then what it attaches, said in words:
-the node you're on, the import's log (anonymized), deck and answers when it's an import, and
+the node you're on (and the import's question, when it's at one), the import's log (anonymized), deck and answers when it's an import, and
 every goal in the Study, each with its run (and its error when it failed), plus which goal you
 have open ("Every goal in this Study, and the one you have open"). No goal checkboxes (owner,
 2026-12-17, #233). **Send report** posts it (below); **Download report**
@@ -337,7 +337,9 @@ Built (M6.3 06, `web/src/replay/ReportDialog.tsx`, the JSON in `web/src/replay/r
 format in `docs/solver.md`, "Missed lines"): Download report only so far. It opens from the
 menu bar's Report (on every Study and import) and the import's stop note's
 Report a problem. The list says: "The game and the node you're on (Your turn
-4)" where a board shows (not at an import's intro), "The import's log, with both usernames
+4)" where a board shows (not at an import's intro), with ", and the question you're on
+(question 3)" (or "(the prize question)") when an import is at one (owner, 2026-12-18; the
+file says it in the import's `where`), "The import's log, with both usernames
 replaced" and "Your decklist and your answers so far" (", and where the import stopped") on
 an import, "Every goal in this Study, and the one you have open" when the Study has goals,
 and "The site's version" (M6.3 17). The file holds those and the kind, and nothing else: no
