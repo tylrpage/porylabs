@@ -214,14 +214,14 @@ export default function YourStudies() {
                       }}
                     />
                   ) : (
-                    <Link to={`/replay/${s.id}`} className="study-name" title={s.name}>
-                      {s.name}
-                    </Link>
+                    <span className="study-title">
+                      <Link to={`/replay/${s.id}`} className="study-name" title={s.name}>
+                        {s.name}
+                      </Link>
+                      {importing && <span className="study-importing">{importing}</span>}
+                    </span>
                   )}
-                  <span className="study-meta">
-                    {importing && <span className="study-importing">{importing}</span>}
-                    <span className="muted small">Opened {when(s.opened)}</span>
-                  </span>
+                  <span className="muted small">Opened {when(s.opened)}</span>
                 </div>
                 {renaming === s.id ? null : deleting === s.id ? (
                   <fieldset className="study-delete">

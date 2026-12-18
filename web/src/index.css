@@ -887,8 +887,9 @@ section h2 {
   background: var(--row-stripe);
 }
 
-/* The name over its line of details. One line each (docs/ux-guidelines.md, "A bar stays on
-   one row"): the name is the one part that shrinks, cut with "…". */
+/* The name, then where an import is, over when it was opened. One line each
+   (docs/ux-guidelines.md, "A bar stays on one row"): the name is the one part that shrinks,
+   cut with "…". */
 .study-main {
   flex: 1 1 0;
   min-width: 0;
@@ -921,9 +922,15 @@ section h2 {
   font-weight: 600;
 }
 
-.study-meta {
+.study-title {
   display: flex;
+  align-items: baseline;
   gap: 1rem;
+  min-width: 0;
+}
+
+.study-importing {
+  flex: none;
   white-space: nowrap;
 }
 
