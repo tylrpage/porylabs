@@ -32,6 +32,7 @@ const record = { format: 'porytools-game', nodes: [] } as unknown as GameRecord
 const answered: ReportGoal = {
   goal,
   goalText: 'Solrock and Riolu in hand, this turn',
+  run: 'done',
   answer: { odds: 0.87, line: ['Bench Meowth ex', 'Play Ultra Ball'] },
   outs: ['Riolu', 'Solrock', 'Ultra Ball'],
   notConsidered: [],
@@ -39,11 +40,29 @@ const answered: ReportGoal = {
   solver: { draws: [], harmless: [] },
 }
 
-/** A Study with goals, reported at node 44 with its goal ticked. */
+/** A goal at another node, never reached this visit: no run. */
+const elsewhere: ReportGoal = {
+  goal: {
+    id: 5,
+    node: 12,
+    rows: [[{ part: 'inHand', key: 'card:MEG-76', atLeast: 1 }]],
+    horizon: 'thisTurn',
+  },
+  goalText: 'Riolu in hand, this turn',
+  run: 'notRun',
+  answer: null,
+  outs: [],
+  notConsidered: [],
+  skipped: [],
+}
+
+/** A Study with goals at two nodes, reported at node 44 with its goal there open. */
 const study: ReportInput = {
+  kind: 'bug',
   text: 'I would play Poké Pad first',
   at: { node: 44, turn: 'Your turn 4', record },
-  goals: [answered],
+  goals: [elsewhere, answered],
+  open: 1,
   site: 'abc123',
   cardSupport: '1',
 }
@@ -59,6 +78,7 @@ const log = [
 
 /** An import at a question: no goals, the board at the question. */
 const importing: ReportInput = {
+  kind: 'bug',
   text: "my prize was Switch, but it isn't offered",
   at: { node: 7, turn: 'Your turn 1', record },
   import: {
@@ -71,6 +91,7 @@ const importing: ReportInput = {
     answers: [],
   },
   goals: [],
+  open: null,
   site: 'abc123',
   cardSupport: '1',
 }
@@ -78,14 +99,29 @@ const importing: ReportInput = {
 const parse = (input: ReportInput) => JSON.parse(reportJson(input))
 
 describe('the report JSON', () => {
-  it('from a Study with goals: the text, the node, the ticked goals and the game', () => {
+  it('from a Study with goals at several nodes: the kind, the text, the node, every goal, the open one and the game', () => {
     expect(parse(study)).toEqual({
       format: 'porytools-report',
-      version: 1,
+      version: 2,
+      kind: 'bug',
       text: 'I would play Poké Pad first',
       node: 44,
       turn: 'Your turn 4',
       goals: [
+        {
+          goal: {
+            node: 12,
+            rows: elsewhere.goal.rows,
+            horizon: 'thisTurn',
+            thinning: 'noSearches',
+          },
+          goalText: 'Riolu in hand, this turn',
+          run: 'notRun',
+          answer: null,
+          outs: [],
+          notConsidered: [],
+          skipped: [],
+        },
         {
           goal: {
             node: 44,
@@ -95,6 +131,7 @@ describe('the report JSON', () => {
             thinning: 'noSearches',
           },
           goalText: 'Solrock and Riolu in hand, this turn',
+          run: 'done',
           answer: { odds: 0.87, line: ['Bench Meowth ex', 'Play Ultra Ball'] },
           outs: ['Riolu', 'Solrock', 'Ultra Ball'],
           notConsidered: [],
@@ -102,16 +139,23 @@ describe('the report JSON', () => {
           solver: { draws: [], harmless: [] },
         },
       ],
+      open: 1,
       record,
       site: 'abc123',
       cardSupport: '1',
     })
   })
 
-  it('from a Study with no goal ticked: no goals, and nothing of the import', () => {
-    const json = parse({ ...study, goals: [] })
-    expect(json.goals).toEqual([])
+  it('from a Study with no goal open: every goal, open null, and nothing of the import', () => {
+    const json = parse({ ...study, open: null })
+    expect(json.goals).toHaveLength(2)
+    expect(json.open).toBeNull()
     expect(json).not.toHaveProperty('import')
+  })
+
+  it('carries the kind the player picked', () => {
+    expect(parse({ ...study, kind: 'suggestion' }).kind).toBe('suggestion')
+    expect(parse({ ...study, kind: 'other' }).kind).toBe('other')
   })
 
   it('from an import at a question: its log, where and stop with both usernames replaced, deck and answers', () => {
@@ -126,7 +170,7 @@ describe('the report JSON', () => {
       answers: [],
     })
     expect(reportJson(importing)).not.toMatch(/Ash|Gary/)
-    expect(json).toMatchObject({ node: 7, turn: 'Your turn 1', goals: [] })
+    expect(json).toMatchObject({ kind: 'bug', node: 7, turn: 'Your turn 1', goals: [], open: null })
   })
 
   it("from an import's intro (no board): no node, turn or game", () => {
@@ -154,9 +198,19 @@ describe('the report JSON', () => {
       db: null,
       solver: {} as Solver,
     })
-    const [json] = parse({ ...study, text: '', goals: [part] }).goals
-    expect(json).toMatchObject({ answer: null, error: 'NotExact', solver })
-    expect(Object.keys(json).slice(2, 4)).toEqual(['answer', 'error'])
+    const [json] = parse({ ...study, text: '', goals: [part], open: 0 }).goals
+    expect(json).toMatchObject({ run: 'failed', answer: null, error: 'NotExact', solver })
+    expect(Object.keys(json).slice(3, 5)).toEqual(['answer', 'error'])
+  })
+
+  it("names a goal's run: none this visit, or its status", () => {
+    const report = (run: GoalRun | undefined) =>
+      goalReport({ goal, goalText: '', run, db: null, solver: {} as Solver }).run
+    expect(report(undefined)).toBe('notRun')
+    expect(report({ status: { kind: 'tooBig' }, cards: [] } as unknown as GoalRun)).toBe('tooBig')
+    expect(report({ status: { kind: 'running', since: 0 }, cards: [] } as unknown as GoalRun)).toBe(
+      'running',
+    )
   })
 
   it('is downloaded as porytools-report-<date>.json', () => {
@@ -233,7 +287,7 @@ describe('the report JSON', () => {
   })
 
   it('stores a goal as the Study does: no id, no note, the node kept', () => {
-    const [{ goal: stored }] = parse(study).goals
+    const [, { goal: stored }] = parse(study).goals
     expect(stored).not.toHaveProperty('id')
     expect(stored).not.toHaveProperty('note')
     expect(stored.node).toBe(44)

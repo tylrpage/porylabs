@@ -1,7 +1,6 @@
 // Report (docs/replay-viewer.md, "Report (M6.3)"; docs/ux-guidelines.md, "Reporting is one
-// place"): the one dialog every report button opens, preset for where it was pressed. A
-// "What went wrong?" box, then what the report attaches, said in words, a checkbox per goal at
-// this node, and Download report.
+// place"): the one dialog every report button opens. A "What kind?" dropdown and a "What went
+// wrong?" box, then what the report attaches, said in words, and Download report.
 import { useState } from 'react'
 import type { CardDb } from '../cards/db.ts'
 import type { Solver } from '../game/solver.ts'
@@ -14,6 +13,7 @@ import {
   reportJson,
   type ReportImport,
   type ReportInput,
+  type ReportKind,
 } from './report.ts'
 import type { GoalGoing, StudyGoal } from './study.ts'
 import type { GoalRun } from './useGoalRuns.ts'
@@ -24,9 +24,11 @@ export interface ReportFrom {
   at?: ReportInput['at']
   /** An import's part, when it's an import. */
   import?: ReportImport
-  /** The goals at this node, with their words and runs. */
+  /** Every goal in the Study, with its words and its run (none if not run this visit). */
   goals: { goal: StudyGoal; words: string; run: GoalRun | undefined }[]
-  /** At a setup node, whether the player went first or second (for a goal's horizon). */
+  /** The id of the goal open at this node, if one is. */
+  open: number | null
+  /** At a setup node, whether the player went first or second (for a goal's horizon there). */
   going: GoalGoing | null
   /** The card data with support (names a line's cards), once loaded. */
   db: CardDb | null
@@ -35,56 +37,53 @@ export interface ReportFrom {
   cardSupport: string
 }
 
-/** Where the dialog was opened from: a goal card ticks its goal. */
-export interface ReportPreset {
-  goal?: number
-}
+const KINDS: { value: ReportKind; label: string }[] = [
+  { value: 'bug', label: 'Bug' },
+  { value: 'suggestion', label: 'Suggestion' },
+  { value: 'other', label: 'Other' },
+]
 
-export default function ReportDialog({
-  from,
-  preset,
-  onClose,
-}: {
-  from: ReportFrom
-  preset: ReportPreset
-  onClose(): void
-}) {
+export default function ReportDialog({ from, onClose }: { from: ReportFrom; onClose(): void }) {
+  const [kind, setKind] = useState<ReportKind>('bug')
   const [text, setText] = useState('')
-  const goals = from.goals.map(({ goal, words, run }) => ({
-    id: goal.id,
-    goal,
-    run,
-    text: goalText(goal, words, from.going),
-  }))
-  const [ticked, setTicked] = useState<ReadonlySet<number>>(
-    () => new Set(preset.goal === undefined ? [] : [preset.goal]),
-  )
-  const toggle = (id: number) =>
-    setTicked((t) => {
-      const next = new Set(t)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-  const download = () =>
+  const download = () => {
+    const goals = from.goals.map(({ goal, words, run }) =>
+      goalReport({
+        goal,
+        goalText: goalText(goal, words, goal.node === from.at?.node ? from.going : null),
+        run,
+        db: from.db,
+        solver: from.solver,
+      }),
+    )
+    const open = from.goals.findIndex((g) => g.goal.id === from.open)
     downloadJson(
       reportFileName(new Date()),
       reportJson({
+        kind,
         text,
         at: from.at,
         import: from.import,
-        goals: goals
-          .filter((g) => ticked.has(g.id))
-          .map(({ goal, text: goalText, run }) =>
-            goalReport({ goal, goalText, run, db: from.db, solver: from.solver }),
-          ),
+        goals,
+        open: open < 0 ? null : open,
         site: __COMMIT__,
         cardSupport: from.cardSupport,
       }),
     )
+  }
   return (
     <Dialog label="Report a problem" className="paste report" onClose={onClose}>
       <h2>Report a problem</h2>
+      <label className="report-kind small">
+        What kind?{' '}
+        <select value={kind} onChange={(e) => setKind(e.target.value as ReportKind)}>
+          {KINDS.map((k) => (
+            <option key={k.value} value={k.value}>
+              {k.label}
+            </option>
+          ))}
+        </select>
+      </label>
       <textarea
         className="decklist-input"
         aria-label="What went wrong?"
@@ -103,19 +102,9 @@ export default function ReportDialog({
             {from.import.stop ? ', and where the import stopped' : ''}
           </li>
         )}
+        {from.goals.length > 0 && <li>Every goal in this Study, and the one you have open</li>}
         <li>The site&apos;s version</li>
       </ul>
-      {goals.length > 0 && (
-        <fieldset className="report-goals small">
-          <legend>Goals at this node, with their results</legend>
-          {goals.map((g) => (
-            <label key={g.id}>
-              <input type="checkbox" checked={ticked.has(g.id)} onChange={() => toggle(g.id)} />{' '}
-              {g.run?.status.kind === 'failed' ? `${g.text}, with its error` : g.text}
-            </label>
-          ))}
-        </fieldset>
-      )}
       <p className="muted small">Nothing else is attached. Send the file to the site owner.</p>
       <div className="paste-actions">
         <button type="button" className="primary" onClick={download}>

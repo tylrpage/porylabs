@@ -321,25 +321,33 @@ import only. Export shows on every Study and import, at its questions too. The â
 a menu: it holds links and a select), closed by Escape or a click elsewhere.
 
 ### Report (M6.3)
-One dialog for every report: a "What went wrong?" box, then what it attaches, said in words:
+One dialog for every report: a "What kind?" dropdown (**Bug**, the default, **Suggestion**,
+**Other**; owner, 2026-12-17), a "What went wrong?" box, then what it attaches, said in words:
 the node you're on, the import's log (anonymized), deck and answers when it's an import, and
-a checkbox per goal at this node. **Send report** posts it (below); **Download report**
+every goal in the Study, each with its run (and its error when it failed), plus which goal you
+have open ("Every goal in this Study, and the one you have open"). No goal checkboxes (owner,
+2026-12-17, #233). **Send report** posts it (below); **Download report**
 (`porytools-report-<date>.json`) is the smaller fallback, for offline or a failed send. A
 Report is only the menu bar's (owner, 2026-12-17): no goal card, question panel or prize panel
-has a report button, since the dialog's checkbox per goal attaches a goal's run, and its error
-when it failed. The import's stop note keeps its **Report a problem**. The dialog says what gets
+has a report button, since the report attaches every goal's run, and its error when it
+failed. The import's stop note keeps its **Report a problem**. The dialog says what gets
 sent; About has a short privacy note.
 
 Built (M6.3 06, `web/src/replay/ReportDialog.tsx`, the JSON in `web/src/replay/report.ts`;
 format in `docs/solver.md`, "Missed lines"): Download report only so far. It opens from the
-menu bar's Report (on every Study and import; no goal ticked) and the import's stop note's
+menu bar's Report (on every Study and import) and the import's stop note's
 Report a problem. The list says: "The game and the node you're on (Your turn
 4)" where a board shows (not at an import's intro), "The import's log, with both usernames
 replaced" and "Your decklist and your answers so far" (", and where the import stopped") on
-an import, and "The site's version"; the goals at this node are checkboxes ("â€¦, with its
-error" on a failed run). The file holds those and nothing else: no notes, no goals unticked.
+an import, "Every goal in this Study, and the one you have open" when the Study has goals,
+and "The site's version" (M6.3 17). The file holds those and the kind, and nothing else: no
+notes. A goal not run since the page opened (its node not reached) goes in with `"run":
+"notRun"` and no answer. **The goal you have open** (goal cards don't collapse, so it's read
+from what's on screen): the goal whose line the board shows, else, with Analysis open, the
+only goal at this node; none otherwise (several goals and no line shown, or Analysis closed).
 The usernames are also replaced in the import's question text and stop. The repro script
-and the `analysis-report` skill read a goal of it; an import's part is read by hand.
+and the `analysis-report` skill read a goal of it, the open one by default; an import's part is
+read by hand.
 
 Reports are kept in a free database: a Cloudflare Pages Function (`web/functions/`, the Pages root's, deployed
 with the site) takes `POST /api/report` into D1, with a size cap (about 1 MB) and a rate
@@ -467,8 +475,8 @@ Top to bottom:
    unknown deck).
 6. An asterisk on the number after cheats (M9).
 7. The line tree, one line with pickers ("The line tree" below).
-8. No report button (owner, 2026-12-17): the menu bar's Report, with this goal ticked ("Report
-   (M6.3)"; `docs/solver.md`, "Missed lines"; `web/src/replay/report.ts`). The goal's entry in the
+8. No report button (owner, 2026-12-17): the menu bar's Report attaches every goal, this one
+   too ("Report (M6.3)"; `docs/solver.md`, "Missed lines"; `web/src/replay/report.ts`). The goal's entry in the
    report: its `answer.line` is the likeliest line in log sentences, `outs` the card names,
    `notConsidered` the Not considered card names; the report's `record` is the game and
    `cardSupport` the card-support data version. A failed run's entry carries its error.

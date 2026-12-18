@@ -1,8 +1,9 @@
 // A report (docs/replay-viewer.md, "Report (M6.3)"): the one versioned JSON every Report
-// dialog downloads. It holds what the dialog says it attaches and nothing else: the player's
-// text, the node they're on and its game, the import's log (anonymized), deck and answers when
-// it's an import, and each goal they ticked with its result. The `analysis-report` skill and
-// the repro script (`web/scripts/repro/repro.ts`) read a goal's part.
+// dialog downloads. It holds what the dialog says it attaches and nothing else: the kind and
+// the player's text, the node they're on and its game, the import's log (anonymized), deck
+// and answers when it's an import, and every goal in the Study with its run, and which one is
+// open. The `analysis-report` skill and the repro script (`web/scripts/repro/repro.ts`) read a
+// goal's part, the open one by default.
 import type { CardDb } from '../cards/db.ts'
 import type { Card } from '../cards/types.ts'
 import type { GameRecord, Solver } from '../game/solver.ts'
@@ -12,18 +13,26 @@ import type { SolverReport } from '../game/types/SolverReport.ts'
 import { lineSentences } from './lineTree.ts'
 import { anonymizer, type Session } from './session.ts'
 import { thinningOf, type StudyGoal } from './study.ts'
-import type { GoalRun } from './useGoalRuns.ts'
+import type { GoalRun, RunStatus } from './useGoalRuns.ts'
 
 export const REPORT_FORMAT = 'porytools-report'
-export const REPORT_VERSION = 1
+export const REPORT_VERSION = 2
+
+/** What a report is about, picked in the dialog ("What kind?"). */
+export type ReportKind = 'bug' | 'suggestion' | 'other'
 
 type Import = Extract<Session, { kind: 'import' }>
 
-/** A ticked goal: the goal, and its run's result as the card showed it. */
+/** A goal's run as the report names it: its status, or `notRun` when it wasn't run since the
+ *  page opened (its node not reached). */
+export type ReportRun = RunStatus['kind'] | 'notRun'
+
+/** A goal in the Study: the goal, and its run's result as the card showed it. */
 export interface ReportGoal {
   goal: StudyGoal
   /** The goal and its horizon in words. */
   goalText: string
+  run: ReportRun
   /** The answer's odds and line as log sentences; null for "Too big for now" or an error. */
   answer: { odds: number; line: string[] } | null
   /** The run's error message, when it failed. */
@@ -56,14 +65,17 @@ export interface ReportImport {
 
 /** What a report is written from. */
 export interface ReportInput {
+  kind: ReportKind
   /** The player's text. */
   text: string
   /** The node they're on (null: the start of a new game), its turn as the UI says it, and
    *  the game; none where no board shows (an import's intro). */
   at?: { node: number | null; turn: string; record: GameRecord }
   import?: ReportImport
-  /** The goals ticked. */
+  /** Every goal in the Study. */
   goals: ReportGoal[]
+  /** Which of `goals` is open (its index), or null. */
+  open: number | null
   /** The site's version. */
   site: string
   /** The card-support data version. */
@@ -80,9 +92,11 @@ export function reportJson(input: ReportInput): string {
     {
       format: REPORT_FORMAT,
       version: REPORT_VERSION,
+      kind: input.kind,
       text: input.text,
       ...(input.at && { node: input.at.node, turn: input.at.turn }),
       goals: input.goals.map(goalJson),
+      open: input.open,
       ...(imp && {
         import: {
           where: anonymous(imp.where),
@@ -112,6 +126,7 @@ function goalJson(part: ReportGoal) {
   return {
     goal: { ...stored, thinning: thinningOf(stored) },
     goalText: part.goalText,
+    run: part.run,
     answer: part.answer,
     ...(part.error !== undefined && { error: part.error }),
     outs: part.outs,
@@ -146,6 +161,7 @@ export function goalReport({
   const part: ReportGoal = {
     goal,
     goalText,
+    run: status?.kind ?? 'notRun',
     answer: null,
     outs: [],
     notConsidered: [],

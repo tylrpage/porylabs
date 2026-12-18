@@ -124,10 +124,11 @@ The strip at the top of the board that shows the node's note, unfolding into the
 write it in. The only place a node's note is read or written.
 
 **Report**:
-What a player sends the owner when something looks wrong: their words plus what the site
-attaches (the node, the import's answers, the goals picked). Sent to the reports database, or
-downloaded as a file.
-_Avoid_: bug report, feedback (for the thing sent)
+What a player sends the owner when something looks wrong: its kind (Bug, Suggestion or
+Other), their words plus what the site attaches (the node, the import's answers, every goal in
+the Study and the **open goal**: the one whose line the board shows, else the only goal at the
+node with Analysis open). Sent to the reports database, or downloaded as a file.
+_Avoid_: bug report, feedback (for the thing sent; "Bug" is one kind of report)
 
 ## Engine
 
@@ -480,7 +481,7 @@ group's value wouldn't be exact (`NotExact`). Reports carry it for each draw and
 _Avoid_: harmless list, inert stack
 
 **Solver section**:
-The part of a report's goal (ticked in the Report dialog) that says how the solver got
+The part of a report's goal that says how the solver got
 its answer: each draw's groups and the source of each (the line rules behind its line), or
 for an error the harmless stack where it was raised.
 _Avoid_: debug info, trace (the trace is the `trace` feature's printout, not in reports)

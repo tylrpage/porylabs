@@ -7,8 +7,9 @@ description: Reproduce and fix a porytools report, the JSON file a player downlo
 
 A report is the JSON file the Report dialog downloads (`porytools-report-<date>.json`,
 `web/src/replay/report.ts`; format in `docs/solver.md`, "Missed lines"): the player's `text`,
-the `node` and `turn` they were on, the game (`record`), and `goals`, each goal they ticked
-with its result: `answer` (odds and line), or `error` and no answer for a failed run ("Report
+its `kind` (`bug`, `suggestion` or `other`), the `node` and `turn` they were on, the game
+(`record`), `goals`, every goal in the Study (at any node) with its `run` (`notRun`: not
+reached on that visit) and result, and `open`, the index of the goal they had open (or null): `answer` (odds and line), or `error` and no answer for a failed run ("Report
 error"). An import's report also has `import` (where it was, where it stopped, the
 anonymized log, deck and answers): read that part by hand, as an import bug. Older reports
 (`porytools-feedback`, copied to the clipboard) aren't read any more.
@@ -31,8 +32,9 @@ before anything is run. A big section is trimmed (40 draws, each draw's 20 likel
 2. **Make the job file.** From `web/`, with the WASM current (`npm run wasm` if Rust changed
    since it was built):
    `node scripts/repro/repro.ts <report.json> [--goal <n>]`
-   It reads the report's game and its first goal (`--goal 2` for the second; it says when
-   there are more), builds the job the Replay page sends the solver (the page's own code,
+   It reads the report's game and its open goal (`open`; the only goal when none was open;
+   `--goal 2` for the second; it says when there are more, and asks for `--goal` when several
+   and none open), builds the job the Replay page sends the solver (the page's own code,
    `src/replay/goalJob.ts`), writes `<slug>.job.json` beside the report, and reruns it in
    WASM at the goal's thinning level (its `thinning`, `docs/solver.md`, "The thinning
    option"). It prints the

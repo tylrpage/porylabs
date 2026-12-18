@@ -148,11 +148,6 @@ describe('The thinning option', () => {
     })
     answer({ kind: 'odds', odds: 0.4 } as GoalOdds)
     fireEvent.click(screen.getByRole('button', { name: 'Report' }))
-    fireEvent.click(
-      within(screen.getByRole('dialog', { name: 'Report a problem' })).getByRole('checkbox', {
-        name: /in hand, this turn/,
-      }),
-    )
     const { json } = await downloadReport()
     expect(json.goals[0].goal.thinning).toBe('none')
   })
@@ -162,11 +157,6 @@ describe('The thinning option', () => {
     await open()
     answer({ kind: 'odds', odds: 0.5 } as GoalOdds)
     fireEvent.click(screen.getByRole('button', { name: 'Report' }))
-    fireEvent.click(
-      within(screen.getByRole('dialog', { name: 'Report a problem' })).getByRole('checkbox', {
-        name: /in hand, this turn/,
-      }),
-    )
     const { json } = await downloadReport()
     expect(json.goals[0].goal.thinning).toBe('noSearches')
   })

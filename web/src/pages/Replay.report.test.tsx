@@ -1,6 +1,6 @@
-// Report (docs/replay-viewer.md, "Report (M6.3)"): every report button opens the one dialog,
-// preset for where it was pressed; Download report saves what it says it attaches and nothing
-// else. Goal runs are stubbed with a fake Worker.
+// Report (docs/replay-viewer.md, "Report (M6.3)"): every report button opens the one dialog;
+// Download report saves what it says it attaches and nothing else: the kind, every goal in the
+// Study and the open one. Goal runs are stubbed with a fake Worker.
 import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { answer, fail, FakeWorker, tooBig } from '../game/fakeAnalysisWorker.ts'
@@ -63,7 +63,8 @@ async function open() {
   return screen.getByRole('dialog', { name: 'Analysis' })
 }
 
-const goalBox = () => within(reportDialog()).getByRole('checkbox', { name: /in hand, this turn/ })
+/** The same goal at node 5, never reached in these tests (they jump to the end). */
+const atStart: StudyGoal = { ...inHand, id: 1, node: 5, note: undefined }
 
 describe('Report on a Study', () => {
   beforeEach(() => {
@@ -71,63 +72,79 @@ describe('Report on a Study', () => {
     vi.stubGlobal('Worker', FakeWorker)
   })
 
-  it("the menu bar's Report: the node and the game, each goal here unticked", async () => {
-    seed([inHand])
+  it("the menu bar's Report: the kind, the node and the game, every goal and the open one", async () => {
+    seed([atStart, inHand])
     await open()
     answer({ kind: 'odds', odds: 0.5 } as GoalOdds)
     fireEvent.click(screen.getByRole('button', { name: 'Report' }))
     const dialog = reportDialog()
     // The fixture is all-seeing, so the UI counts by player.
     expect(dialog).toHaveTextContent("The game and the node you're on (Player 1's turn 1)")
+    expect(dialog).toHaveTextContent('Every goal in this Study, and the one you have open')
     expect(dialog).not.toHaveTextContent('usernames')
-    expect(goalBox()).not.toBeChecked()
+    expect(within(dialog).queryByRole('checkbox')).toBeNull()
+    expect(within(dialog).getByRole('combobox', { name: 'What kind?' })).toHaveValue('bug')
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'What went wrong?' }), {
       target: { value: 'The board looks wrong' },
     })
     const { fileName, json } = await downloadReport()
     expect(fileName).toMatch(/^porytools-report-\d{4}-\d{2}-\d{2}\.json$/)
-    // What the dialog said, and nothing else: no notes, no import, no goal unticked.
+    // What the dialog said, and nothing else: no notes, no import.
     expect(Object.keys(json)).toEqual([
       'format',
       'version',
+      'kind',
       'text',
       'node',
       'turn',
       'goals',
+      'open',
       'record',
       'site',
       'cardSupport',
     ])
     expect(json).toMatchObject({
       format: 'porytools-report',
-      version: 1,
+      version: 2,
+      kind: 'bug',
       text: 'The board looks wrong',
       node: 9,
       turn: "Player 1's turn 1",
-      goals: [],
+      // The goal at node 5 wasn't reached this visit: no run.
+      goals: [
+        { goal: { node: 5 }, run: 'notRun', answer: null },
+        { goal: { node: 9 }, run: 'done', answer: { odds: 0.5, line: [] } },
+      ],
+      open: 1,
       record,
       cardSupport: '1',
     })
   })
 
-  it('a goal ticked in the dialog goes in with its result', async () => {
+  it('the kind picked goes in the file', async () => {
     seed([inHand])
     await open()
-    answer({ kind: 'odds', odds: 0.5 } as GoalOdds)
     fireEvent.click(screen.getByRole('button', { name: 'Report' }))
-    fireEvent.click(goalBox())
+    fireEvent.change(within(reportDialog()).getByRole('combobox', { name: 'What kind?' }), {
+      target: { value: 'suggestion' },
+    })
     const { json } = await downloadReport()
-    expect(json.goals).toHaveLength(1)
-    expect(json.goals[0].answer).toEqual({ odds: 0.5, line: [] })
+    expect(json.kind).toBe('suggestion')
   })
 
-  it("a goal card has no report button: the menu bar's Report, with the goal ticked, carries its answer", async () => {
+  it('no goal is open when several are at this node and no line is shown', async () => {
+    seed([inHand, { ...inHand, id: 2, horizon: 'nextTurn' }])
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Report' }))
+    expect((await downloadReport()).json).toMatchObject({ open: null })
+  })
+
+  it("a goal card has no report button: the menu bar's Report carries its answer", async () => {
     seed([inHand])
     const sheet = await open()
     answer({ kind: 'odds', odds: 0.4567, notConsidered: ['MEG-131'] } as GoalOdds)
     expect(within(sheet).queryByRole('button', { name: /^Report/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Report' }))
-    fireEvent.click(goalBox())
     fireEvent.change(within(reportDialog()).getByRole('textbox', { name: 'What went wrong?' }), {
       target: { value: 'Poké Pad first' },
     })
@@ -137,6 +154,7 @@ describe('Report on a Study', () => {
       {
         goal: { node: 9, rows: inHand.rows, horizon: 'thisTurn', thinning: 'noSearches' },
         goalText: expect.stringMatching(/in hand, this turn$/),
+        run: 'done',
         answer: { odds: 0.4567, line: [] },
         outs: [],
         notConsidered: ['Ultra Ball'],
@@ -152,7 +170,6 @@ describe('Report on a Study', () => {
     answer({ kind: 'odds', odds: 0.5, skipped: [skip] } as GoalOdds)
     expect(sheet).toHaveTextContent("1 line couldn't be checked: the odds may be low")
     fireEvent.click(screen.getByRole('button', { name: 'Report' }))
-    fireEvent.click(goalBox())
     const { json } = await downloadReport()
     expect(json.goals[0].skipped).toEqual([skip])
   })
@@ -168,7 +185,6 @@ describe('Report on a Study', () => {
     tooBig({ draws: [], harmless: [], tooBig: tooBigReport })
     expect(within(sheet).queryByRole('button', { name: /^Report/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Report' }))
-    fireEvent.click(goalBox())
     const { json } = await downloadReport()
     expect(json.goals[0].answer).toBeNull()
     expect(json.goals[0].solver.tooBig).toEqual(tooBigReport)
@@ -180,12 +196,11 @@ describe('Report on a Study', () => {
     answer({ kind: 'alreadyTrue' } as GoalOdds)
     expect(within(sheet).queryByRole('button', { name: /^Report/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Report' }))
-    fireEvent.click(goalBox())
     const { json } = await downloadReport()
     expect(json.goals[0].answer).toEqual({ odds: 1, line: [] })
   })
 
-  it("a failed run has no report button: the menu bar's Report ticks its error", async () => {
+  it("a failed run has no report button: the menu bar's Report carries its error", async () => {
     seed([inHand])
     const sheet = await open()
     fail('the engine refused a step of the line')
@@ -193,12 +208,11 @@ describe('Report on a Study', () => {
     expect(within(sheet).queryByRole('button', { name: 'Copy error' })).toBeNull()
     expect(within(sheet).queryByRole('button', { name: /^Report/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Report' }))
-    fireEvent.click(goalBox())
-    expect(goalBox().closest('label')).toHaveTextContent('this turn, with its error')
     const { json } = await downloadReport()
     expect(json.node).toBe(9)
     expect(json.goals[0]).toMatchObject({
       goal: { node: 9, rows: inHand.rows, horizon: 'thisTurn' },
+      run: 'failed',
       answer: null,
       error: 'the engine refused a step of the line',
     })
@@ -252,7 +266,7 @@ describe('Report on an import', () => {
       answers: [],
     })
     expect(JSON.stringify(json)).not.toMatch(/Zed9000|Quill77/)
-    expect(json.goals).toEqual([])
+    expect(json).toMatchObject({ kind: 'bug', goals: [], open: null })
     expect(json.record.format).toBe('porytools-game')
   })
 

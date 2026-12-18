@@ -205,8 +205,8 @@ Studies and notes".
   back to the button that opened them, and a click elsewhere closes them.
 - **Reporting is one place** (owner, 2026-12-17): the menu bar's Report opens the Report
   dialog, and it says what gets sent. No question panel, prize panel or goal card has its own
-  report button; the dialog's checkbox per goal attaches a goal's run, and its error when it
-  failed. The one exception is the import's stop note, which says what stopped the import.
+  report button; the report attaches every goal in the Study with its run, and its error when
+  it failed, and says which one is open. The one exception is the import's stop note, which says what stopped the import.
 - **A node's note is read and written on the board** (owner, 2026-12-17): the note bar at its
   top, like a slide's speaker notes; the log only marks and jumps (a glimpse on hover, as on
   the timeline).
@@ -235,7 +235,7 @@ Studies and notes".
   no details on the page, they go in the report), the outs and "Not considered" (cards no
   rule plays). "Too big for now" is that
   alone: the widest draw is in the report only (owner, 2026-12-10). Reporting an
-  answer is the menu bar's Report (the goal ticked there; "Reporting is one place"). Words:
+  answer is the menu bar's Report (it attaches every goal; "Reporting is one place"). Words:
   goal, line, odds; never solver, rule, sample(d) or called.
 - **A number from fewer lines says so** (#103): the thinning option ("All thinning", "No
   thinning searches", "No thinning") is a dropdown in the goal builder, above Find odds and

@@ -66,7 +66,7 @@ import Icon from '../replay/Icons.tsx'
 import ImportStart from '../replay/ImportStart.tsx'
 import MenuBar, { type StudyMenus } from '../replay/MenuBar.tsx'
 import type { ReportImport } from '../replay/report.ts'
-import ReportDialog, { type ReportPreset } from '../replay/ReportDialog.tsx'
+import ReportDialog from '../replay/ReportDialog.tsx'
 import SaveProblem from '../replay/SaveProblem.tsx'
 import { useOpenNew } from '../replay/useOpenNew.ts'
 import Log from '../replay/Log.tsx'
@@ -274,10 +274,9 @@ function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: So
 /** The menu bar, given what the open session adds to it. */
 type Bar = (more: Omit<StudyMenus, 'name' | 'onRename' | 'onDelete'>) => ReactNode
 
-/** The Report dialog over a board: its preset while open (null: closed), and an import's part. */
+/** The Report dialog over a board: whether it's open, and an import's part. */
 interface ViewerReport {
-  preset: ReportPreset | null
-  onOpen(preset: ReportPreset): void
+  open: boolean
   onClose(): void
   import?: ReportImport
 }
@@ -298,7 +297,7 @@ function StudySession({
   const parsed = useMemo(() => checkRecord(study.record, solver), [study, solver])
   // All-seeing records can be shown as either player saw them (View).
   const [view, setView] = useState<Seen>(study.record.viewpoint)
-  const [reporting, setReporting] = useState<ReportPreset | null>(null)
+  const [reporting, setReporting] = useState(false)
   const exportSession = (): { session: Session } => ({ session: { kind: 'study', study } })
   if ('error' in parsed)
     return (
@@ -309,7 +308,7 @@ function StudySession({
     )
   const tools = bar({
     exportSession,
-    report: () => setReporting({}),
+    report: () => setReporting(true),
     view: study.record.viewpoint === 'all' ? { value: view, onChange: setView } : undefined,
     extra: parsed.errors.length > 0 && <Problems errors={parsed.errors} />,
   })
@@ -322,7 +321,7 @@ function StudySession({
       tools={tools}
       studyNotes={{ notes: study.notes, onChange: (notes) => onChange({ ...study, notes }) }}
       studyGoals={{ goals: study.goals, onChange: (goals) => onChange({ ...study, goals }) }}
-      report={{ preset: reporting, onOpen: setReporting, onClose: () => setReporting(null) }}
+      report={{ open: reporting, onClose: () => setReporting(false) }}
     />
   )
 }
@@ -480,7 +479,7 @@ function ImportSteps({
 }) {
   const { prizes, played, answers, stage, at } = session
   const { result, prizeQuestion } = imported
-  const [reporting, setReporting] = useState<ReportPreset | null>(null)
+  const [reporting, setReporting] = useState(false)
   const prizeOptions = useMemo(() => {
     if (!prizeQuestion) return []
     let end: State | null = null
@@ -596,11 +595,10 @@ function ImportSteps({
     played: session.played,
     answers: session.answers,
   }
-  const openReport = () => setReporting({})
+  const openReport = () => setReporting(true)
   const report: ViewerReport = {
-    preset: reporting,
-    onOpen: setReporting,
-    onClose: () => setReporting(null),
+    open: reporting,
+    onClose: () => setReporting(false),
     import: importPart,
   }
   const importStop = result.stop && (
@@ -721,13 +719,13 @@ function ImportSteps({
             from={{
               import: importPart,
               goals: [],
+              open: null,
               going: null,
               db: null,
               solver,
               cardSupport: String(SUPPORT_DATA_VERSION),
             }}
-            preset={reporting}
-            onClose={() => setReporting(null)}
+            onClose={() => setReporting(false)}
           />
         )}
       </>
@@ -979,7 +977,7 @@ function Viewer({
    *  outlines at the question: the copies of these prints the action in question moves, or
    *  your prizes. */
   panel?: QuestionPanelSpec
-  /** Report: the dialog's preset while it's open, and what an import adds to it. */
+  /** Report: whether the dialog is open, and what an import adds to it. */
   report: ViewerReport
 }) {
   const wide = useWide()
@@ -1009,7 +1007,7 @@ function Viewer({
   }
   const [analysisSheet, setAnalysisSheet] = useState(false)
   const analysisOpen = wide ? tab === 'analysis' : analysisSheet
-  const supportDb = useSupportDb(analysisOpen || report.preset !== null)
+  const supportDb = useSupportDb(analysisOpen || report.open)
   const [runner] = useState(analysisRunner)
   useEffect(() => () => runner.dispose(), [runner])
   const goals = useGoalRuns(runner)
@@ -1386,7 +1384,11 @@ function Viewer({
       }
     : null
 
-  const reportDialog = report.preset && (
+  // The goal you have open: the one whose line the board shows, else, with Analysis open, the
+  // only goal at this node.
+  const openGoal =
+    lineShown?.goal ?? (analysisOpen && goalsHere.length === 1 ? goalsHere[0].id : null)
+  const reportDialog = report.open && (
     <ReportDialog
       from={{
         at: {
@@ -1395,13 +1397,20 @@ function Viewer({
           record,
         },
         import: report.import,
-        goals: goalViews,
+        goals: allGoals.map(
+          (goal) =>
+            goalViews.find((v) => v.goal.id === goal.id) ?? {
+              goal,
+              words: storedWords(db, goal.rows, goal.groups),
+              run: goals.runs.get(goal.id),
+            },
+        ),
+        open: openGoal,
         going: setup?.going ?? null,
         db: supportDb,
         solver,
         cardSupport: String(SUPPORT_DATA_VERSION),
       }}
-      preset={report.preset}
       onClose={report.onClose}
     />
   )

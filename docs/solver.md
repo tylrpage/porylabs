@@ -1052,12 +1052,13 @@ again. The format is `solver::missed_lines` (`MissedLine`; a report's `source` i
 list, `or` goals too: the kept small boards' `or` comparison owns those entries.
 Stale games of the wide run (below) are skipped, and their entries kept as they are.
 
-**Reports** (M6.3 06): each goal's answer, and "Too big for now", is reported through the menu bar's **Report** (the card's own Report issue went, owner 2026-12-17; was "Know a better line?"): the one Report dialog (`docs/replay-viewer.md`, "Report (M6.3)") has a checkbox per goal; **Download report** saves the versioned JSON the player sends the owner (`web/src/replay/report.ts`):
+**Reports** (M6.3 06): each goal's answer, and "Too big for now", is reported through the menu bar's **Report** (the card's own Report issue went, owner 2026-12-17; was "Know a better line?"): the one Report dialog (`docs/replay-viewer.md`, "Report (M6.3)") attaches every goal in the Study and which one is open; **Download report** saves the versioned JSON the player sends the owner (`web/src/replay/report.ts`):
 
 ```json
 {
   "format": "porytools-report",
-  "version": 1,
+  "version": 2,
+  "kind": "bug",
   "text": "their words",
   "node": 44,
   "turn": "Your turn 4",
@@ -1065,6 +1066,7 @@ Stale games of the wide run (below) are skipped, and their entries kept as they 
     {
       "goal": { "...": "the Goal as the Study stores it, its thinning level always written" },
       "goalText": "Solrock and Riolu in hand, this turn",
+      "run": "done",
       "answer": { "odds": 0.87, "line": ["Bench Meowth ex", "..."] },
       "outs": ["Riolu", "Solrock", "Ultra Ball", "Poké Pad", "Fighting Gong"],
       "notConsidered": ["Team Rocket's Petrel"],
@@ -1072,6 +1074,7 @@ Stale games of the wide run (below) are skipped, and their entries kept as they 
       "solver": { "draws": ["..."], "harmless": [] }
     }
   ],
+  "open": 0,
   "import": { "...": "an import's: where, stop, log (anonymized), deck, prizes, played, answers" },
   "record": { "format": "porytools-game", "...": "the game the node is in" },
   "site": "<commit>",
@@ -1079,9 +1082,14 @@ Stale games of the wide run (below) are skipped, and their entries kept as they 
 }
 ```
 
-`goals` holds the goals ticked in the dialog (none, one or all of the node's). A run that fails
-("Couldn't find the odds: …") has no button: ticked in the menu bar's Report, its entry has
-`"answer": null` and an `"error"` field after it holding the message. Reports of before
+Version 2 (M6.3 17): `kind` is the dialog's "What kind?" (`bug`, `suggestion` or `other`).
+`goals` holds every goal in the Study, at any node; `open` is the index in `goals` of the goal
+you had open, or `null`. Each goal's `run` is its run's status as the card had it (`done`,
+`tooBig`, `failed`, `running`, `waiting`, `cancelled`, `notAnsweredYet`), or `notRun` when it
+wasn't run since the page opened (`answer` null). A run that fails ("Couldn't find the odds:
+…") has `"answer": null` and an `"error"` field after it holding the message. Version 1 had no
+`kind`, `open` or `run`, and held only the goals ticked in the dialog; the repro script still
+reads it (its first goal by default). Reports of before
 (`porytools-feedback`, copied to the clipboard) aren't read.
 
 ### The report's solver section
