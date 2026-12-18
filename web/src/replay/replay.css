@@ -1987,6 +1987,17 @@ input.study-title {
   width: 100%;
   height: 100%;
 }
+/* The mark inline in the Analysis tab's disclaimer, as it looks on a card. */
+.analysis-disclaimer .unsupported-mark {
+  display: inline-flex;
+  width: 1.1em;
+  height: 1.1em;
+  padding: 1px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  vertical-align: -0.2em;
+}
 
 .closeup-status {
   margin: 0.6rem 0 0;

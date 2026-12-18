@@ -275,6 +275,7 @@ describe('the wide view', () => {
     fireEvent.click(tabs[1])
     const panel = within(column).getByRole('tabpanel')
     expect(panel).toHaveTextContent('Ask how likely you were to reach a goal from here, and how.')
+    expect(panel).toHaveTextContent("doesn't find every line, and many cards aren't supported yet")
     // The pick is remembered.
     expect(localStorage.getItem('porytools.replay.tab')).toBe('analysis')
   })

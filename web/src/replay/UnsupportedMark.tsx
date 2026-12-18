@@ -9,6 +9,11 @@ import { isUnsupported } from '../cards/support.ts'
  */
 export default function UnsupportedMark({ db, print }: { db: CardDb; print: string | null }) {
   if (!isUnsupported(db, print)) return null
+  return <UnsupportedIcon />
+}
+
+/** The mark alone, decorative: on a card, and inline in the Analysis tab's disclaimer. */
+export function UnsupportedIcon() {
   return (
     <span className="unsupported-mark" aria-hidden="true">
       <svg viewBox="0 0 16 16" focusable="false">

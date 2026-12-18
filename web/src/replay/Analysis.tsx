@@ -13,6 +13,7 @@ import { isUnsupported } from '../cards/support.ts'
 import type { DeckEntry } from '../deck/parse.ts'
 import { wholePercent } from '../odds/format.ts'
 import Dialog from './Dialog.tsx'
+import { UnsupportedIcon } from './UnsupportedMark.tsx'
 import GroupEditor from '../components/GroupEditor.tsx'
 import { newGroup, type NamedGroup } from '../odds/groups.ts'
 import {
@@ -181,6 +182,10 @@ export default function Analysis({
       ref={box}
       onScroll={scroll && ((e) => scroll.onScroll(e.currentTarget.scrollTop))}
     >
+      <p className="analysis-disclaimer muted small">
+        Analysis is in beta: it doesn't find every line, and many cards aren't supported yet.
+        Unsupported cards are marked <UnsupportedIcon />.
+      </p>
       {goals.length === 0 && <p>Ask how likely you were to reach a goal from here, and how.</p>}
       {goals.map((view) => {
         const id = view.goal.id

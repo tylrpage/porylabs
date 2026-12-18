@@ -215,38 +215,38 @@ describe('the first tab (wide view)', () => {
     }))
   })
   const selected = () =>
-    screen.getAllByRole('tab').find((t) => t.getAttribute('aria-selected') === 'true')!.textContent
+    screen.getAllByRole('tab').find((t) => t.getAttribute('aria-selected') === 'true')!.id
 
   it('is Log for a Study with no goals', async () => {
     seed([])
     await renderReplay()
-    expect(selected()).toBe('Log')
+    expect(selected()).toBe('replay-tab-log')
   })
 
   it('is Analysis for a Study with a goal at its first node', async () => {
     seed([goalAt(0, null)])
     await renderReplay()
-    expect(selected()).toBe('Analysis')
+    expect(selected()).toBe('replay-tab-analysis')
   })
 
   it('stays Log for goals only further on', async () => {
     seed([goalAt(0, 9)])
     await renderReplay()
-    expect(selected()).toBe('Log')
+    expect(selected()).toBe('replay-tab-log')
   })
 
   it('then follows the remembered pick', async () => {
     seed([goalAt(0, null)])
     localStorage.setItem('porytools.replay.tab', 'log')
     await renderReplay()
-    expect(selected()).toBe('Log')
+    expect(selected()).toBe('replay-tab-log')
   })
 
   it('switches to Analysis from a log icon without changing the remembered pick', async () => {
     seed([goalAt(0, 9)])
     await renderReplay('Home')
     fireEvent.click(screen.getByRole('button', { name: /^Has a goal/ }))
-    expect(selected()).toBe('Analysis')
+    expect(selected()).toBe('replay-tab-analysis')
     expect(localStorage.getItem('porytools.replay.tab')).toBeNull()
   })
 })
