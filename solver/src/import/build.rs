@@ -2500,7 +2500,9 @@ impl<'a> Builder<'a> {
     fn knock_out(&mut self, i: usize, e: &Entry, who: Player, card: &str) -> R<()> {
         // Only a Pokémon with enough damage can be Knocked Out: its HP, plus what its own
         // Tools add ("gets +100 HP"). Anything else that mentions HP (a Stadium, an Ability, a
-        // Tool whose text isn't a plain bonus) could have changed it: then any copy can be it.
+        // Tool whose text isn't a plain bonus) could have changed it: then any copy with damage
+        // counters can be it. No Standard card lowers HP enough to Knock Out an undamaged
+        // Pokémon, so one with none is only Knocked Out when it Knocked itself Out.
         let elsewhere = (0..2)
             .flat_map(|p| self.pokemon(p))
             .filter_map(|(_, pk)| pk.stack.last())
@@ -2523,9 +2525,8 @@ impl<'a> Builder<'a> {
                         None => unclear = true,
                     }
                 }
-                elsewhere
-                    || unclear
-                    || self.self_ko == Some(pk.stack[0])
+                self.self_ko == Some(pk.stack[0])
+                    || ((elsewhere || unclear) && pk.counters > 0)
                     || hp.is_none_or(|hp| pk.counters * 10 >= hp + bonus)
             })
             .map(|(_, pk)| pk.stack[0])

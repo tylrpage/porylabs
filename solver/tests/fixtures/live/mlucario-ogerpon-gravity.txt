@@ -1,0 +1,230 @@
+Setup
+Opponent chose heads for the opening coin flip.
+Opponent won the coin toss.
+Opponent decided to go first.
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Celebi, Dawn, Forest of Vitality, Ivysaur, Basic Grass Energy, Lillie's Determination, Teal Mask Ogerpon ex
+Opponent played Lunatone to the Active Spot.
+Player played Celebi to the Active Spot.
+Player played Teal Mask Ogerpon ex to the Bench.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Fighting Gong.
+- Opponent drew Solrock.
+- Opponent shuffled their deck.
+Opponent played Solrock to the Bench.
+Opponent's Lunatone used Lunar Cycle.
+- Opponent discarded Basic Fighting Energy.
+- Opponent drew 3 cards.
+Opponent played Riolu to the Bench.
+Opponent attached Basic Fighting Energy to Riolu on the Bench.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Lillie's Determination.
+Player attached Basic Grass Energy to Celebi in the Active Spot.
+Player played Forest of Vitality to the Stadium spot.
+Player played Lillie's Determination.
+- Player shuffled 3 cards into their deck.
+   • Dawn, Ivysaur, Lillie's Determination
+- Player drew 8 cards.
+   • Mega Venusaur ex, Basic Grass Energy, Forest of Vitality, Meganium, Bug Catching Set, Lana's Aid, Fezandipiti ex, Night Stretcher
+Player played Bug Catching Set.
+- Player drew 2 cards.
+   • Teal Mask Ogerpon ex, Basic Grass Energy
+- Player shuffled their deck.
+Player played Teal Mask Ogerpon ex to the Bench.
+Player's Teal Mask Ogerpon ex used Teal Dance.
+- Player attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Player drew Ivysaur.
+Player's Teal Mask Ogerpon ex used Teal Dance.
+- Player attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Player drew Bug Catching Set.
+Player played Bug Catching Set.
+- Player drew 2 cards.
+   • Bayleef, Basic Grass Energy
+- Player shuffled their deck.
+Player's Celebi used Traverse Time.
+- Player drew 3 cards.
+   • Bulbasaur, Chikorita, Teal Mask Ogerpon ex
+- Player shuffled their deck.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent's Lunatone used Lunar Cycle.
+- Opponent discarded Basic Fighting Energy.
+- Opponent drew 3 cards.
+Opponent played Gravity Mountain to the Stadium spot.
+- Player discarded Forest of Vitality.
+Opponent played Switch.
+- Opponent's Riolu was switched with Opponent's Lunatone to become the Active Pokémon.
+Opponent's Riolu is now in the Active Spot.
+Opponent attached Basic Fighting Energy to Riolu in the Active Spot.
+Opponent played Solrock to the Bench.
+Opponent played Judge.
+- Opponent shuffled 4 cards into their deck.
+- Player shuffled 12 cards into their deck.
+   • Mega Venusaur ex, Forest of Vitality, Meganium, Lana's Aid, Fezandipiti ex, Night Stretcher, Ivysaur, Bayleef, Basic Grass Energy, Bulbasaur, Chikorita, Teal Mask Ogerpon ex
+- Opponent drew 4 cards.
+- Player drew 4 cards.
+   • Poké Pad, Poké Pad, Wally's Compassion, Meganium
+Opponent evolved Riolu to Mega Lucario ex in the Active Spot.
+Opponent played Makuhita to the Bench.
+Opponent's Mega Lucario ex used Aura Jab on Player’s Celebi for 130 damage.
+- Opponent attached Basic Fighting Energy to Makuhita on the Bench.
+- Opponent attached Basic Fighting Energy to Solrock on the Bench.
+Player's Celebi was Knocked Out!
+Basic Grass Energy was discarded from Player's Celebi.
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Teal Mask Ogerpon ex is now in the Active Spot.
+
+Player's Turn
+Player drew Boss's Orders.
+Player played Boss's Orders.
+- Opponent's Makuhita was switched with Opponent's Mega Lucario ex to become the Active Pokémon.
+Opponent's Makuhita is now in the Active Spot.
+Player played Poké Pad.
+- Player drew Chikorita.
+- Player shuffled their deck.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached Air Balloon to Makuhita in the Active Spot.
+Opponent played Judge.
+- Opponent shuffled 2 cards into their deck.
+- Player shuffled 4 cards into their deck.
+   • Poké Pad, Wally's Compassion, Meganium, Chikorita
+- Opponent drew 4 cards.
+- Player drew 4 cards.
+   • Meganium, Basic Grass Energy, Teal Mask Ogerpon ex, Lillie's Determination
+Opponent played Fighting Gong.
+- Opponent drew Basic Fighting Energy.
+- Opponent shuffled their deck.
+Opponent's Lunatone used Lunar Cycle.
+- Opponent discarded Basic Fighting Energy.
+- Opponent drew 3 cards.
+Opponent played Riolu to the Bench.
+Opponent retreated Makuhita to the Bench.
+Opponent's Mega Lucario ex is now in the Active Spot.
+Opponent's Mega Lucario ex used Mega Brave on Player’s Teal Mask Ogerpon ex for 270 damage.
+Player's Teal Mask Ogerpon ex was Knocked Out!
+Basic Grass Energy was discarded from Player's Teal Mask Ogerpon ex.
+Opponent took 2 Prize cards.
+A card was added to Opponent's hand.
+A card was added to Opponent's hand.
+Player's Teal Mask Ogerpon ex is now in the Active Spot.
+
+Player's Turn
+Player drew Basic Grass Energy.
+Player's Teal Mask Ogerpon ex used Teal Dance.
+- Player attached Basic Grass Energy to Teal Mask Ogerpon ex in the Active Spot.
+- Player drew Bug Catching Set.
+Player played Bug Catching Set.
+- Player drew 2 cards.
+   • Chikorita, Basic Grass Energy
+- Player shuffled their deck.
+Player played Teal Mask Ogerpon ex to the Bench.
+Player's Teal Mask Ogerpon ex used Teal Dance.
+- Player attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Player drew Basic Grass Energy.
+Player attached Basic Grass Energy to Teal Mask Ogerpon ex in the Active Spot.
+Player played Chikorita to the Bench.
+Player played Lillie's Determination.
+- Player shuffled 2 cards into their deck.
+   • Meganium, Basic Grass Energy
+- Player drew 8 cards.
+   • Basic Grass Energy, Dawn, Regigigas, Mega Venusaur ex, Bayleef, Ivysaur, Bulbasaur, Lillie's Determination
+Player played Regigigas to the Bench.
+Player played Bulbasaur to the Bench.
+Player's Teal Mask Ogerpon ex used Myriad Leaf Shower on Opponent’s Mega Lucario ex for 180 damage.
+- Damage breakdown:
+   • Base damage: 30 damage
+   • 5 attached Energy: 150 damage
+   • Total damage: 180 damage
+
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Ultra Ball.
+- Opponent discarded 2 cards.
+   • Premium Power Pro, Switch
+- Opponent drew Mega Lucario ex.
+- Opponent shuffled their deck.
+Opponent evolved Riolu to Mega Lucario ex on the Bench.
+Opponent played Fighting Gong.
+- Opponent drew Basic Fighting Energy.
+- Opponent shuffled their deck.
+Opponent's Lunatone used Lunar Cycle.
+- Opponent discarded Basic Fighting Energy.
+- Opponent drew 3 cards.
+Opponent attached Basic Fighting Energy to Mega Lucario ex on the Bench.
+Opponent played Lillie's Determination.
+- Opponent shuffled 5 cards into their deck.
+- Opponent drew 6 cards.
+Opponent evolved Makuhita to Hariyama on the Bench.
+Opponent's Hariyama used Heave-Ho Catcher.
+- Player's Bulbasaur was switched with Player's Teal Mask Ogerpon ex to become the Active Pokémon.
+Player's Bulbasaur is now in the Active Spot.
+Opponent's Mega Lucario ex used Aura Jab on Player’s Bulbasaur for 130 damage.
+- Opponent attached Basic Fighting Energy to Hariyama on the Bench.
+- Opponent attached Basic Fighting Energy to Hariyama on the Bench.
+Player's Bulbasaur was Knocked Out!
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Teal Mask Ogerpon ex is now in the Active Spot.
+
+Player's Turn
+Player drew Meganium.
+Player evolved Chikorita to Bayleef on the Bench.
+Player's Teal Mask Ogerpon ex used Teal Dance.
+- Player attached Basic Grass Energy to Teal Mask Ogerpon ex in the Active Spot.
+- Player drew Forest of Vitality.
+Player played Forest of Vitality to the Stadium spot.
+- Opponent discarded Gravity Mountain.
+Player evolved Bayleef to Meganium on the Bench.
+Player played Dawn.
+- Player drew 3 cards.
+   • Bulbasaur, Ivysaur, Meganium
+- Player shuffled their deck.
+Player played Bulbasaur to the Bench.
+Player evolved Bulbasaur to Ivysaur on the Bench.
+Player evolved Ivysaur to Mega Venusaur ex on the Bench.
+Player retreated Teal Mask Ogerpon ex to the Bench.
+- Basic Grass Energy was discarded from Player's Teal Mask Ogerpon ex.
+Player's Mega Venusaur ex is now in the Active Spot.
+Player's Mega Venusaur ex used Solar Transfer.
+- Player attached Basic Grass Energy to Mega Venusaur ex in the Active Spot.
+- Player attached Basic Grass Energy to Mega Venusaur ex in the Active Spot.
+Player's Mega Venusaur ex used Jungle Dump on Opponent’s Mega Lucario ex for 240 damage.
+Opponent's Mega Lucario ex was Knocked Out!
+- 3 cards were discarded from Opponent's Mega Lucario ex.
+   • Basic Fighting Energy, Basic Fighting Energy, Riolu
+Player took 3 Prize cards.
+Basic Grass Energy was added to Player's hand.
+Meowth ex was added to Player's hand.
+Maximum Belt was added to Player's hand.
+Opponent's Mega Lucario ex is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached Basic Fighting Energy to Mega Lucario ex in the Active Spot.
+Opponent played Meowth ex to the Bench.
+Opponent's Meowth ex used Last-Ditch Catch.
+- Opponent drew Boss's Orders.
+- Opponent shuffled their deck.
+Opponent played Boss's Orders.
+- Player's Teal Mask Ogerpon ex was switched with Player's Mega Venusaur ex to become the Active Pokémon.
+Player's Teal Mask Ogerpon ex is now in the Active Spot.
+Opponent's Mega Lucario ex used Mega Brave on Player’s Teal Mask Ogerpon ex for 270 damage.
+Player's Teal Mask Ogerpon ex was Knocked Out!
+Basic Grass Energy was discarded from Player's Teal Mask Ogerpon ex.
+Opponent took 2 Prize cards.
+A card was added to Opponent's hand.
+A card was added to Opponent's hand.
+Opponent took all of their Prize cards. Opponent wins.

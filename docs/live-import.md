@@ -321,7 +321,9 @@ real logs happen to hit them:
   Knock Out discards; a Pokémon put into play or evolved this turn can't evolve; one Tool
   per Pokémon; no more than 4 cards of one name (`check_copies`, below). Each is skipped when a card in play has text about it (`could_change`: "cost",
   "retreat", "weakness" / "resistance" / "type", " hp", "evolve", "pokémon tools"), so it
-  errs towards an extra question. The Resistance wording is assumed until a real log shows it
+  errs towards an extra question. One exception: with HP text in play, a Knock Out still
+  needs a Pokémon with damage counters (or one that Knocked itself Out), since no Standard
+  card lowers HP enough to Knock Out an undamaged Pokémon. The Resistance wording is assumed until a real log shows it
   (Tests, "Live wording still needed").
 - `mod.rs` searches: the first line of picks that fits the whole log (depth-first,
   backtracking from each contradiction), then, for each choice in game order, whether any

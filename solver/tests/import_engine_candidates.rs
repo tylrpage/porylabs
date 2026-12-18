@@ -67,6 +67,7 @@ const BEFORE: &[(&str, usize, usize)] = &[
     ("dhelmise-dipplin", 4, 23),
     ("flead-nszoro", 0, 0),
     ("mlucario-ceruledge", 1, 7),
+    ("mlucario-ogerpon-gravity", 1, 4),
     ("opponent-search-finds-bottom", 0, 0),
     ("ptcgl-game", 1, 2),
     ("q-board-opponent", 0, 3),

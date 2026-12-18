@@ -501,3 +501,27 @@ fn an_unknown_card_that_breaks_a_line_stops_the_import_there() {
     assert!(!stop.message.contains("gave up"), "{}", stop.message);
     assert_eq!(r.unknown_cards, ["Prism Tower"]);
 }
+
+const GRAVITY: &str = "tests/fixtures/live/mlucario-ogerpon-gravity.txt";
+
+/// A reported game: Mega Lucario ex's Mega Brave Knocks Out the Active Teal Mask Ogerpon ex
+/// while another, undamaged, sits on the Bench and Gravity Mountain (it changes HP) is in
+/// play. A Pokémon with no damage counters isn't Knocked Out by damage, so there's nothing to
+/// ask.
+#[test]
+fn an_undamaged_pokemon_isnt_the_one_knocked_out() {
+    let log = read(GRAVITY);
+    let input = ImportInput {
+        decklist: decklist(&read("tests/fixtures/live/mlucario-ogerpon-gravity.deck.txt")),
+        ..Default::default()
+    };
+    let r = import::import(&log, &cards(), &input);
+    let ko = line_of(&log, "Player's Teal Mask Ogerpon ex was Knocked Out!", 0);
+    let asked: Vec<&str> = r
+        .questions
+        .iter()
+        .filter(|q| q.key.line == ko)
+        .map(|q| q.prompt.as_str())
+        .collect();
+    assert!(asked.is_empty(), "{asked:?}");
+}

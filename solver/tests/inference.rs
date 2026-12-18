@@ -388,8 +388,11 @@ fn an_attack_name_settles_the_print() {
 
 // ---- Knock Outs -------------------------------------------------------------------------
 
-/// The opponent's Sandy Shocks Knocks Out your Active Riolu; another Riolu is on the Bench.
-/// If `stadium`, Gravity Mountain is in play (it changes HP, so damage proves nothing).
+/// The opponent's Sandy Shocks hits your Active Riolu for 20, you Switch in your other Riolu,
+/// and Sandy Shocks Knocks it Out with 80; the first Riolu is back on the Bench, damaged.
+/// If `stadium`, Gravity Mountain is in play (it changes HP, so damage below a Pokémon's HP
+/// proves nothing; damage counters still matter, since no Standard card lowers HP enough to
+/// Knock Out an undamaged Pokémon).
 fn ko_log(stadium: bool) -> String {
     let played = if stadium {
         "Player played Gravity Mountain to the Stadium spot.\n"
@@ -401,7 +404,7 @@ fn ko_log(stadium: bool) -> String {
             "Riolu",
             "Riolu",
             "Gravity Mountain",
-            "Basic Fighting Energy",
+            "Switch",
             "Basic Fighting Energy",
             "Basic Fighting Energy",
             "Basic Fighting Energy",
@@ -413,6 +416,18 @@ Opponent played Sandy Shocks to the Active Spot.",
             "Player's Turn
 Player drew Basic Fighting Energy.
 {played}Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached Basic Fighting Energy to Sandy Shocks in the Active Spot.
+Opponent's Sandy Shocks used Magnetic Burst on Player's Riolu for 20 damage.
+
+Player's Turn
+Player drew Basic Fighting Energy.
+Player played Switch.
+- Player's Riolu was switched with Player's Riolu to become the Active Pokémon.
+Player's Riolu is now in the Active Spot.
+Player ended their turn.
 
 Opponent's Turn
 Opponent drew a card.
@@ -429,7 +444,7 @@ Player's Riolu is now in the Active Spot."
 
 #[test]
 fn only_a_pokemon_with_enough_damage_is_knocked_out() {
-    let input = deck(&[("MEG-76", 2), ("SSP-177", 1)]);
+    let input = deck(&[("MEG-76", 2), ("SSP-177", 1), ("MEG-130", 1)]);
     let line = "Player's Riolu was Knocked Out!";
     settled(&ko_log(false), &input, line);
     asked(&ko_log(true), &input, line, 2);
