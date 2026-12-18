@@ -369,6 +369,11 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   the height and more would fit across. The prize question is always 3×2 or 2×3 (never one
   row of 6), whichever gives the bigger cards on that screen; other grids may use any even
   shape. A ragged last row hanging off the left looks unfinished.
+- **A name edits the same way wherever it is edited** (owner, 2026-12-17): the name becomes
+  a field in place, focused and selected; Enter or clicking away saves, Escape cancels,
+  spaces at either end are trimmed, and an empty name keeps the old one. No Save or Cancel
+  buttons. Every place uses the one field (`replay/NameField.tsx`: the menu bar's Study
+  name, a Your Studies row's Rename), so the places can't drift apart.
 - **Labels start with a capital letter**, including short status labels under a card
   ("Taken", "Filled in", "Unknown"). Running text after a "·" is still a label.
 - **Dropdowns have room round their arrow:** our own arrow, inset from the right edge as far

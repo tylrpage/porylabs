@@ -263,8 +263,10 @@ and Start over.
   opponent is the first put into play. "You" is the record's viewpoint (Player 1 in an
   all-seeing record). An import is named from what its log imports with no answers yet; a
   record with no Pokémon either side, and the session kept before Your Studies, are
-  "Study · Dec 17". **Rename** on a list row edits the name in the row (Save, Cancel or
-  Escape); an empty name keeps the old one.
+  "Study · Dec 17". **Rename** on a list row edits the name in place exactly as the menu
+  bar's name does, through the same field (`replay/NameField.tsx`): Enter or clicking away
+  saves, Escape cancels, spaces at either end are trimmed, and an empty name keeps the old
+  one. No Save or Cancel buttons.
 - **Study files, not codes:** **Export** downloads `<Study name>.porytools.json`, plain
   versioned JSON with the name, the record, goals and notes; an import still at its
   questions exports its log (anonymized, as stored), deck and answers, and opening the file
@@ -284,7 +286,8 @@ and Start over.
 
 ### The menu bar (M6.3)
 On `/replay/<id>` one bar replaces the site header, like Google Docs': the **logo** (home,
-the list), the **Study's name** (click to rename in place), then menus:
+the list), the **Study's name** (click to rename in place, in the same field as a list row's Rename),
+then menus:
 - **File:** **New** (the New dialog), **Rename**, **Export**, **Change answers** (imports
   only), **Delete** (asks first, then the list).
 - **View** (all-seeing records only): Viewpoint.

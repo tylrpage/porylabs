@@ -12,6 +12,7 @@ import {
   saveStudy,
   type SavedStudy,
 } from './studies.ts'
+import NameField from './NameField.tsx'
 import { readStudyFile } from './studyFile.ts'
 
 // Split off, so the home page downloads the solver only when New opens.
@@ -61,7 +62,11 @@ export default function YourStudies() {
   const [dropping, setDropping] = useState(false)
   const [list, setList] = useState<SavedStudy[] | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
-  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null)
+  // The row whose name is in its field, and the last row renamed (focus goes back to its
+  // Rename when the field closes).
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const [renamed, setRenamed] = useState<string | null>(null)
+  const renameButton = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     let live = true
     void listStudies().then((l) => live && setList(l))
@@ -75,12 +80,9 @@ export default function YourStudies() {
     void deleteStudy(id)
   }
   const rename = (saved: SavedStudy, name: string) => {
-    setRenaming(null)
-    const trimmed = name.trim()
-    if (!trimmed || trimmed === saved.name) return
-    const renamed = { ...saved, name: trimmed }
-    setList((l) => l && l.map((s) => (s.id === saved.id ? renamed : s)))
-    void saveStudy(renamed)
+    const next = { ...saved, name }
+    setList((l) => l && l.map((s) => (s.id === saved.id ? next : s)))
+    void saveStudy(next)
   }
   return (
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- a dropped file is a shortcut for Open a file
@@ -149,27 +151,17 @@ export default function YourStudies() {
             const importing = importWhere(s)
             return (
               <li key={s.id} className="study-row" aria-label={s.name}>
-                {renaming?.id === s.id ? (
-                  <form
+                {renaming === s.id ? (
+                  <NameField
+                    name={s.name}
                     className="study-rename"
-                    onSubmit={(e) => {
-                      e.preventDefault()
-                      rename(s, renaming.name)
+                    onRename={(name) => rename(s, name)}
+                    onDone={() => {
+                      setRenaming(null)
+                      // Back on the row's Rename, as after any popup closes.
+                      setTimeout(() => renameButton.current?.focus())
                     }}
-                  >
-                    <input
-                      aria-label="Name"
-                      value={renaming.name}
-                      // oxlint-disable-next-line jsx-a11y/no-autofocus -- the field Rename opens
-                      autoFocus
-                      onChange={(e) => setRenaming({ id: s.id, name: e.target.value })}
-                      onKeyDown={(e) => e.key === 'Escape' && setRenaming(null)}
-                    />
-                    <button type="submit">Save</button>
-                    <button type="button" onClick={() => setRenaming(null)}>
-                      Cancel
-                    </button>
-                  </form>
+                  />
                 ) : (
                   <Link to={`/replay/${s.id}`} className="study-name">
                     {s.name}
@@ -177,7 +169,7 @@ export default function YourStudies() {
                 )}
                 {importing && <span className="study-importing">{importing}</span>}
                 <span className="muted small">Opened {when(s.opened)}</span>
-                {renaming?.id === s.id ? null : deleting === s.id ? (
+                {renaming === s.id ? null : deleting === s.id ? (
                   <fieldset className="study-delete">
                     <legend>Delete this Study?</legend>
                     <button type="button" onClick={() => setDeleting(null)}>
@@ -191,9 +183,11 @@ export default function YourStudies() {
                   <>
                     <button
                       type="button"
+                      ref={renamed === s.id ? renameButton : undefined}
                       onClick={() => {
                         setDeleting(null)
-                        setRenaming({ id: s.id, name: s.name })
+                        setRenaming(s.id)
+                        setRenamed(s.id)
                       }}
                     >
                       Rename

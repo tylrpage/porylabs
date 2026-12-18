@@ -134,31 +134,57 @@ describe('Your Studies', () => {
     expect(within((await rows())[0]).getByRole('link')).toHaveTextContent(`Kadabra · ${today}`)
   })
 
-  it('Rename changes the name on the list, and it stays after a reload', async () => {
+  it('Rename edits the name in place, as the menu bar does, and it stays after a reload', async () => {
     const id = tiny('named')
     openReplay('/')
-    const [row] = await rows()
-    fireEvent.click(within(row).getByRole('button', { name: 'Rename' }))
-    const field = within(row).getByRole('textbox', { name: 'Name' })
-    // Cancel keeps the old name.
-    fireEvent.change(field, { target: { value: 'Not this' } })
-    fireEvent.click(within(row).getByRole('button', { name: 'Cancel' }))
-    expect(rowLink((await rows())[0])).toHaveTextContent(/^Study · /)
+    const first = () => within(screen.getByRole('list')).getAllByRole('listitem')[0]
+    const name = () => rowLink(first())
+    const rename = () => {
+      fireEvent.click(within(first()).getByRole('button', { name: 'Rename' }))
+      const field = within(first()).getByRole('textbox', { name: 'Study name' })
+      expect(field).toHaveFocus()
+      return field
+    }
+    await rows()
+    const old = name().textContent!
+    expect(old).toMatch(/^Study · /)
 
-    fireEvent.click(within((await rows())[0]).getByRole('button', { name: 'Rename' }))
-    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
-      target: { value: '  Locals round 3 ' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(rowLink((await rows())[0])).toHaveTextContent(/^Locals round 3$/)
+    // The field has no buttons of its own.
+    let field = rename()
+    const row = first()
+    expect(within(row).queryByRole('button', { name: 'Save' })).toBeNull()
+    expect(within(row).queryByRole('button', { name: 'Cancel' })).toBeNull()
+
+    // Escape cancels.
+    fireEvent.change(field, { target: { value: 'Not this' } })
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(name()).toHaveTextContent(old)
+
+    // An empty name keeps the old one.
+    field = rename()
+    fireEvent.change(field, { target: { value: '   ' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(name()).toHaveTextContent(old)
+
+    // Enter saves, trimmed.
+    field = rename()
+    fireEvent.change(field, { target: { value: '  Locals round 3 ' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(name()).toHaveTextContent(/^Locals round 3$/)
+
+    // Clicking away saves.
+    field = rename()
+    fireEvent.change(field, { target: { value: 'Locals round 4' } })
+    fireEvent.blur(field)
+    expect(name()).toHaveTextContent(/^Locals round 4$/)
 
     // Opening it doesn't rename it; the list after a reload keeps the new name.
-    fireEvent.click(rowLink((await rows())[0]))
+    fireEvent.click(name())
     await screen.findByRole('slider', { name: 'Action' })
     cleanup()
     openReplay('/')
     const [after] = await rows()
-    expect(rowLink(after)).toHaveTextContent(/^Locals round 3$/)
+    expect(rowLink(after)).toHaveTextContent(/^Locals round 4$/)
     expect(rowLink(after)).toHaveAttribute('href', `/replay/${id}`)
   })
 

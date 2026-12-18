@@ -16,6 +16,7 @@ import SiteNav from '../components/SiteNav.tsx'
 import ThemeSelect from '../components/ThemeSelect.tsx'
 import type { Viewer as Seen } from '../game/types/Viewer'
 import Dialog from './Dialog.tsx'
+import NameField from './NameField.tsx'
 import { downloadJson } from './download.ts'
 import type { Session } from './session.ts'
 import { exportFileName, writeStudyFile } from './studyFile.ts'
@@ -130,8 +131,7 @@ export default function MenuBar({ study }: { study?: StudyMenus }) {
   )
 }
 
-/** The Study's name; a click (or File ▸ Rename) edits it in place. Enter or leaving the
- *  field saves, Escape cancels; an empty name keeps the old one. */
+/** The Study's name; a click (or File ▸ Rename) edits it in place, in the shared NameField. */
 function StudyName({
   name,
   editing,
@@ -143,41 +143,17 @@ function StudyName({
   onEdit(editing: boolean): void
   onRename(name: string): void
 }) {
-  const [text, setText] = useState(name)
   const button = useRef<HTMLButtonElement>(null)
-  const input = useRef<HTMLInputElement>(null)
-  // Set once the edit ends, so the blur as the field goes doesn't save again.
-  const done = useRef(false)
-  useEffect(() => {
-    if (!editing) return
-    done.current = false
-    input.current?.focus()
-    input.current?.select()
-  }, [editing])
-  const finish = (save: boolean) => {
-    if (done.current) return
-    done.current = true
-    const trimmed = text.trim()
-    if (save && trimmed && trimmed !== name) onRename(trimmed)
-    onEdit(false)
-    // Back on the name, as after any popup closes.
-    setTimeout(() => button.current?.focus())
-  }
   if (editing)
     return (
-      <input
-        ref={input}
+      <NameField
+        name={name}
         className="study-title"
-        aria-label="Study name"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={() => finish(true)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') finish(true)
-          else if (e.key === 'Escape') {
-            e.preventDefault()
-            finish(false)
-          }
+        onRename={onRename}
+        onDone={() => {
+          onEdit(false)
+          // Back on the name, as after any popup closes.
+          setTimeout(() => button.current?.focus())
         }}
       />
     )
@@ -187,10 +163,7 @@ function StudyName({
       type="button"
       className="study-title"
       title="Rename"
-      onClick={() => {
-        setText(name)
-        onEdit(true)
-      }}
+      onClick={() => onEdit(true)}
     >
       {name}
     </button>
