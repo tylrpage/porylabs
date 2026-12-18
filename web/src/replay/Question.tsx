@@ -86,7 +86,7 @@ export function QuestionBanner({
               if (e.key === 'Escape') e.currentTarget.blur()
             }}
           >
-            Go to question
+            Return to question
           </button>
           <span role="tooltip" id={goTip} className="banner-tip cut floating">
             Takes you back to the point in the game this question is about.

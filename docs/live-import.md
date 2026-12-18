@@ -73,7 +73,7 @@ count.
   to the intro; the intro has no Back (the menu bar above it leads home).
 - A **question banner** sits at the top, under the menu bar,
   in one style for every kind of question: Back, the question ("Which N's Zorua evolved?")
-  with its Live log line in smaller text, the count ("2 of 5"), **Go to question** (back to
+  with its Live log line in smaller text, the count ("2 of 5"), **Return to question** (back to
   the question's place after scrubbing; shown only away from it, with its explanation on
   hover or keyboard focus; owner, 2026-12-18), **Show board** / **Show question** (panel questions only), **Skip** (card and prints questions), and Next. Skip picks the first option as the panel shows it and moves on; on a
   prints question, the first print and then the next ones until the game fits. Its

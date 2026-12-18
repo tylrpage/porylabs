@@ -435,7 +435,7 @@ describe('Live log import', () => {
     expect(value('Your decklist')).toMatch(/Grookey TWM 14/)
   })
 
-  it('marks the question on the timeline, and Go to question returns to its node', async () => {
+  it('marks the question on the timeline, and Return to question returns to its node', async () => {
     renderReplay()
     const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
     pickSample(live, /Festival Lead/)
@@ -445,7 +445,7 @@ describe('Live log import', () => {
     const slider = screen.getByRole('slider', { name: 'Action' }) as HTMLInputElement
     const there = slider.value
     expect(document.querySelectorAll('.tl-mark.question')).toHaveLength(1)
-    const back = () => within(banner).queryByRole('button', { name: 'Go to question' })
+    const back = () => within(banner).queryByRole('button', { name: 'Return to question' })
     expect(back()).toBeNull()
     fireEvent.keyDown(window, { key: 'Home' })
     expect(slider.value).toBe('0')
