@@ -74,8 +74,8 @@ count.
 - A **question banner** sits at the top, under the menu bar,
   in one style for every kind of question: Back, the question ("Which N's Zorua evolved?")
   with its Live log line in smaller text, the count ("2 of 5"), **Go to question** (back to
-  the question's place after scrubbing; disabled there, so the banner never shifts; owner,
-  2026-12-18), **Show board** / **Show question** (panel questions only), **Skip** (card and prints questions), and Next. Skip picks the first option as the panel shows it and moves on; on a
+  the question's place after scrubbing; shown only away from it, with its explanation on
+  hover or keyboard focus; owner, 2026-12-18), **Show board** / **Show question** (panel questions only), **Skip** (card and prints questions), and Next. Skip picks the first option as the panel shows it and moves on; on a
   prints question, the first print and then the next ones until the game fits. Its
   explanation shows on hover or keyboard focus: for players who don't care about recreating
   the game exactly (owner, 2026-11-30). A skipped pick is the player's answer like any

@@ -61,6 +61,7 @@ export function QuestionBanner({
 }) {
   const last = step.index === step.count - 1
   const tip = useId()
+  const goTip = useId()
   return (
     <section className="question-banner cut" aria-label="Import question">
       {/* On the first question, Back returns to the intro. */}
@@ -74,11 +75,23 @@ export function QuestionBanner({
       <span className="question-count">
         {step.index + 1} of {step.count}
       </span>
-      {/* Always there, disabled at the question, so the banner never shifts. */}
-      {toQuestion && (
-        <button type="button" disabled={toQuestion.here} onClick={toQuestion.go}>
-          Go to question
-        </button>
+      {/* Only away from the question. */}
+      {toQuestion && !toQuestion.here && (
+        <span className="banner-tip-wrap">
+          <button
+            type="button"
+            aria-describedby={goTip}
+            onClick={toQuestion.go}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') e.currentTarget.blur()
+            }}
+          >
+            Go to question
+          </button>
+          <span role="tooltip" id={goTip} className="banner-tip cut floating">
+            Takes you back to the point in the game this question is about.
+          </span>
+        </span>
       )}
       {view && (
         <button type="button" aria-pressed={view.board} onClick={view.toggle}>

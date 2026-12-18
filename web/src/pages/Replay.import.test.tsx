@@ -445,15 +445,15 @@ describe('Live log import', () => {
     const slider = screen.getByRole('slider', { name: 'Action' }) as HTMLInputElement
     const there = slider.value
     expect(document.querySelectorAll('.tl-mark.question')).toHaveLength(1)
-    const back = within(banner).getByRole('button', { name: 'Go to question' })
-    expect(back).toBeDisabled()
+    const back = () => within(banner).queryByRole('button', { name: 'Go to question' })
+    expect(back()).toBeNull()
     fireEvent.keyDown(window, { key: 'Home' })
     expect(slider.value).toBe('0')
-    expect(back).toBeEnabled()
-    fireEvent.click(back)
+    expect(back()).toHaveAccessibleDescription(/back to the point in the game/)
+    fireEvent.click(back()!)
     expect(slider.value).toBe(there)
     expect(there).not.toBe('0')
-    expect(back).toBeDisabled()
+    expect(back()).toBeNull()
   })
 
   it('asks each question, then opens the record', async () => {
