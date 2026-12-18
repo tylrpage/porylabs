@@ -1,12 +1,14 @@
 // A Saved Study's name, made once when the Study is made (docs/replay-viewer.md, "Getting in
 // and out (M6.3)", Names): your deck's main Pokémon at its highest evolution, "vs" the
 // opponent's when the record shows any, and the date. After that only Rename changes it.
+// The same two Pokémon are the pictures on its tile in Your Studies.
 import type { CardDb } from '../cards/db.ts'
 import type { PokemonCard, Stage } from '../cards/types.ts'
 import { parseDecklist } from '../deck/parse.ts'
 import { lineThrough } from '../game/replay.ts'
 import type { GameRecord, Solver } from '../game/solver.ts'
 import type { Session } from './session.ts'
+import type { StudyPictures } from './studies.ts'
 
 type Decklist = readonly (readonly [string, number])[]
 
@@ -14,6 +16,9 @@ const STAGE_RANK: Record<Stage, number> = { Basic: 0, 'Stage 1': 1, 'Stage 2': 2
 
 interface Candidate {
   name: string
+  /** The print shown for it: the one with most copies, then listed first. */
+  print: string
+  printCopies: number
   copies: number
   attacks: number
   stage: number
@@ -23,9 +28,21 @@ interface Candidate {
   order: number
 }
 
+/** A side's main Pokémon at its highest evolution: its name, and the print to picture. */
+export interface MainPokemon {
+  name: string
+  print: string
+}
+
+/** Both sides' main Pokémon; the opponent's is null when the record shows none. */
+export interface Mains {
+  yours: MainPokemon | null
+  theirs: MainPokemon | null
+}
+
 /** The main Pokémon: most copies, then most attacks made, then highest stage, then listed
  *  first. Null when there is none. */
-function mainPokemon(candidates: Candidate[], db: CardDb): string | null {
+function mainPokemon(candidates: Candidate[], db: CardDb): MainPokemon | null {
   const best = [...candidates].sort(
     (a, b) =>
       b.copies - a.copies || b.attacks - a.attacks || b.stage - a.stage || a.order - b.order,
@@ -37,7 +54,7 @@ function mainPokemon(candidates: Candidate[], db: CardDb): string | null {
  *  it, directly or through any Pokémon in the card data (so a stage skipped by Rare Candy,
  *  not in the list, still counts), by the card data's "evolves from"; where the line
  *  branches, then most copies, then listed first. The Pokémon itself when none does. */
-function highestEvolution(main: string, candidates: Candidate[], db: CardDb): string {
+function highestEvolution(main: string, candidates: Candidate[], db: CardDb): MainPokemon {
   const byName = new Map(candidates.map((c) => [c.name, c]))
   const fromInData = (name: string) =>
     db
@@ -56,7 +73,8 @@ function highestEvolution(main: string, candidates: Candidate[], db: CardDb): st
   const best = candidates
     .filter(evolvesFromMain)
     .sort((a, b) => b.stage - a.stage || b.copies - a.copies || a.order - b.order)[0]
-  return best?.name ?? main
+  const shown = best ?? byName.get(main)!
+  return { name: shown.name, print: shown.print }
 }
 
 /** Per Pokémon name, its copies over these prints (in the given order) and its highest
@@ -71,10 +89,16 @@ function byName(db: CardDb, prints: Decklist, attacks: Map<string, number>): Can
     const stage = STAGE_RANK[printed]
     if (seen) {
       seen.copies += count
+      if (count > seen.printCopies) {
+        seen.print = print
+        seen.printCopies = count
+      }
       seen.stage = Math.max(seen.stage, stage)
     } else
       out.set(card.name, {
         name: card.name,
+        print,
+        printCopies: count,
         copies: count,
         attacks: attacks.get(card.name) ?? 0,
         stage,
@@ -124,20 +148,18 @@ export function shortDate(date: Date): string {
 }
 
 /**
- * The name of a Study made now from this record, with your decklist: "Dragapult ex vs
- * Gardevoir ex - Dec 17", or "Dragapult ex - Dec 17" when the record shows none of the
- * opponent's Pokémon. Each side's main Pokémon shows at its highest evolution among your
- * decklist's Pokémon, or among the opponent's seen in the record. You are the record's viewpoint (Player 1 in an all-seeing record). Your
- * copies are your decklist's; the opponent's, the most of each print seen at one node of the
- * main line (replay knowledge, Seen this game).
+ * Both sides' main Pokémon in this record, with your decklist. Each side's main Pokémon is
+ * at its highest evolution among your decklist's Pokémon, or among the opponent's seen in
+ * the record. You are the record's viewpoint (Player 1 in an all-seeing record). Your copies
+ * are your decklist's; the opponent's, the most of each print seen at one node of the main
+ * line (replay knowledge, Seen this game).
  */
-export function studyName(
+export function studyMains(
   solver: Solver,
   db: CardDb,
   record: GameRecord,
   decklist: Decklist,
-  date: Date,
-): string {
+): Mains {
   const seenBy = record.viewpoint === 'all' ? solver.project(record, 0) : record
   const you = seenBy.viewpoint === 'all' ? 0 : seenBy.viewpoint
   const opponent = 1 - you
@@ -160,8 +182,16 @@ export function studyName(
     ),
     db,
   )
+  return { yours, theirs }
+}
 
-  const pokemon = [yours, theirs].filter((n) => n !== null).join(' vs ')
+/** The name from both sides' main Pokémon: "Dragapult ex vs Gardevoir ex - Dec 17", or
+ *  "Dragapult ex - Dec 17" when the record shows none of the opponent's Pokémon. */
+export function mainsName({ yours, theirs }: Mains, date: Date): string {
+  const pokemon = [yours, theirs]
+    .filter((m) => m !== null)
+    .map((m) => m.name)
+    .join(' vs ')
   return `${pokemon || 'Study'} - ${shortDate(date)}`
 }
 
@@ -172,12 +202,12 @@ export function recordDecklist(record: GameRecord): Decklist {
   return record.players[you]?.decklist ?? record.start.players[you]?.deck.contents ?? []
 }
 
-/** The name of a Saved Study made now from this session. An import is named from what its
- *  log imports with no answers yet (the importer's current picks); one that can't be imported
- *  is named from your decklist alone. */
-export function sessionName(solver: Solver, db: CardDb, session: Session, date: Date): string {
+/** Both sides' main Pokémon in this session. An import is read from what its log imports
+ *  with no answers yet (the importer's current picks); one that can't be imported, from
+ *  your decklist alone. */
+export function sessionMains(solver: Solver, db: CardDb, session: Session): Mains {
   if (session.kind === 'study')
-    return studyName(solver, db, session.study.record, recordDecklist(session.study.record), date)
+    return studyMains(solver, db, session.study.record, recordDecklist(session.study.record))
   const decklist = parseDecklist(session.deck, db).lines.map(
     (l) => [l.printId, l.count] as [string, number],
   )
@@ -188,9 +218,18 @@ export function sessionName(solver: Solver, db: CardDb, session: Session, date: 
       answers: session.answers,
       played: session.played,
     })
-    return studyName(solver, db, record, decklist, date)
+    return studyMains(solver, db, record, decklist)
   } catch {
-    const yours = mainPokemon(byName(db, decklist, new Map()), db)
-    return `${yours ?? 'Study'} - ${shortDate(date)}`
+    return { yours: mainPokemon(byName(db, decklist, new Map()), db), theirs: null }
   }
+}
+
+/** The prints pictured on a Saved Study's tile: each side's main Pokémon, or null. */
+export function mainsPictures({ yours, theirs }: Mains): StudyPictures {
+  return { yours: yours?.print ?? null, theirs: theirs?.print ?? null }
+}
+
+/** The name of a Saved Study made now from this session (`sessionMains`). */
+export function sessionName(solver: Solver, db: CardDb, session: Session, date: Date): string {
+  return mainsName(sessionMains(solver, db, session), date)
 }

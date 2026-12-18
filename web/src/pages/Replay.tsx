@@ -69,6 +69,7 @@ import type { ReportImport } from '../replay/report.ts'
 import ReportDialog from '../replay/ReportDialog.tsx'
 import SaveProblem from '../replay/SaveProblem.tsx'
 import { useOpenNew } from '../replay/useOpenNew.ts'
+import { mainsPictures, sessionMains } from '../replay/studyName.ts'
 import Log from '../replay/Log.tsx'
 import { NoteBar } from '../replay/NoteBox.tsx'
 import PrizePanel from '../replay/PrizePanel.tsx'
@@ -181,18 +182,29 @@ function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: So
     setOpened({ status: 'ready', saved })
     void saveStudy(saved).then((result) => setFailed(result === 'saved' ? null : result))
   }, [])
+  // Its tile's pictures, made again on each open (a record that won't fold keeps the old).
+  const pictures = useCallback(
+    (saved: SavedStudy) => {
+      try {
+        return mainsPictures(sessionMains(solver, db, saved.session))
+      } catch {
+        return undefined
+      }
+    },
+    [solver, db],
+  )
   useEffect(() => {
     let live = true
     void (async () => {
       const saved = unsavedStudy(id)?.saved ?? (await getStudy(id))
       if (!live) return
       if (!saved) return setOpened({ status: 'missing' })
-      save({ ...saved, opened: Date.now() })
+      save({ ...saved, opened: Date.now(), pictures: pictures(saved) ?? saved.pictures })
     })()
     return () => {
       live = false
     }
-  }, [id, save])
+  }, [id, save, pictures])
   const setSession = useCallback(
     (session: Session) => {
       const saved = latest.current

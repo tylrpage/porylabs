@@ -74,7 +74,7 @@ describe('Your Studies', () => {
       await screen.findByText('Kept in this browser only. Export a Study to keep a copy.'),
     ).toBeInTheDocument()
     const [row] = await rows()
-    expect(row).toHaveTextContent(/^Study - /)
+    expect(rowLink(row)).toHaveTextContent(/^Study - /)
     expect(row).toHaveTextContent(/Opened /)
     fireEvent.click(rowLink(row))
 
@@ -102,6 +102,22 @@ describe('Your Studies', () => {
     const [top, next] = await rows()
     expect(rowLink(top)).toHaveAttribute('href', `/replay/${first}`)
     expect(rowLink(next)).toHaveAttribute('href', `/replay/${second}`)
+  })
+
+  it("pictures each side's main Pokémon once the Study has opened; card backs before", async () => {
+    tiny('x')
+    openReplay('/')
+    const pictures = async () => (await rows())[0].querySelector('.study-pictures')!
+    // Never opened since it was saved: no pictures yet, two backs.
+    expect((await pictures()).querySelectorAll('.rc-back')).toHaveLength(2)
+    fireEvent.click(rowLink((await rows())[0]))
+    await screen.findByRole('slider', { name: 'Action' })
+    goHome()
+    // Opening made them: the tiny deck's Pokémon on your side; none of theirs is seen yet.
+    await vi.waitFor(async () =>
+      expect((await pictures()).querySelectorAll('.side-a img')).toHaveLength(1),
+    )
+    expect((await pictures()).querySelectorAll('.side-b .rc-back')).toHaveLength(1)
   })
 
   it('New opens the New dialog, and what opens there is a new Saved Study', async () => {

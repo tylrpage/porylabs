@@ -263,6 +263,12 @@ and Start over.
   2026-12-18, #242). With none, the Pokémon itself. Where its line branches,
   the highest stage wins, then most copies, then the one listed first. After that only
   Rename changes it; names made before stay as they are.
+- **Tiles:** each Saved Study in Your Studies is a cut tile that opens it, with the two
+  main Pokémon its name is made from pictured left of the name (yours, then the
+  opponent's, the print with most copies, then listed first), and a card back for a side
+  with none. The pictures are made when the Study is made and again each time it opens (an
+  import's picks may have changed), so a Study not opened since they came in shows two
+  backs until it is (owner, 2026-12-18).
   Built (`web/src/replay/studyName.ts`): copies are counted per Pokémon name over its
   prints; the opponent's are the most of each print seen at one node of the main line
   (Seen this game, from the end of the main line). Attacks are counted on the main line, by

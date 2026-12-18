@@ -12,7 +12,7 @@ import mabomasnowDeck from '../../../solver/tests/fixtures/live/alakazam-mabomas
 import lucarioLog from '../../../solver/tests/fixtures/live/mlucario-ceruledge.txt?raw'
 import lucarioDeck from '../../../solver/tests/fixtures/live/mlucario-ceruledge.deck.txt?raw'
 import type { Session } from './session.ts'
-import { sessionName } from './studyName.ts'
+import { mainsPictures, sessionMains, sessionName } from './studyName.ts'
 
 let solver: Solver
 let db: CardDb
@@ -145,5 +145,28 @@ describe("A Study's name", () => {
         dec17,
       ),
     ).toBe('Dunsparce - Dec 17')
+  })
+})
+
+describe("A Saved Study's tile pictures", () => {
+  const names = (session: Session) => {
+    const { yours, theirs } = mainsPictures(sessionMains(solver, db, session))
+    return [yours, theirs].map((print) => (print ? db.cardOfPrint(print)?.name : null))
+  }
+
+  it('pictures the Pokémon the name shows, yours then theirs', () => {
+    // The name is "Alakazam vs Mega Abomasnow ex" (above).
+    expect(names(imported(mabomasnowLog, mabomasnowDeck))).toEqual([
+      'Alakazam',
+      'Mega Abomasnow ex',
+    ])
+  })
+
+  it("leaves the opponent's unknown when the record shows none of their Pokémon", () => {
+    expect(names(newGame(mabomasnowDeck))).toEqual(['Alakazam', null])
+  })
+
+  it('leaves both unknown with no Pokémon in your decklist', () => {
+    expect(names(newGame('4 Ultra Ball MEG 131'))).toEqual([null, null])
   })
 })

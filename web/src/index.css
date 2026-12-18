@@ -854,6 +854,39 @@ section h2 {
   --edge: var(--accent-text);
 }
 
+/* Both sides' main Pokémon, left of the name: small cards, never cut (real card images keep
+   their own corners). The .rc rules repeat replay.css's, which the home page doesn't load. */
+.study-pictures {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.study-vs {
+  font-family: var(--display);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.study-pictures > :is(.side-a, .side-b) {
+  width: 2.5rem;
+  /* A card with no image draws its name; at this size it mustn't spill out. */
+  overflow: hidden;
+  border-radius: 5% / 3.6%;
+  font-size: 0.45rem;
+}
+
+.study-pictures .rc {
+  display: block;
+  width: 100%;
+  aspect-ratio: 245 / 337;
+  border-radius: 5% / 3.6%;
+  object-fit: cover;
+  background: var(--row-stripe);
+}
+
 /* The name over its line of details. One line each (docs/ux-guidelines.md, "A bar stays on
    one row"): the name is the one part that shrinks, cut with "…". */
 .study-main {

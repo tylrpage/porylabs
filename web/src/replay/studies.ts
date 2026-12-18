@@ -14,6 +14,15 @@ export interface SavedStudy {
   session: Session
   /** Where an import at its questions is, for the list: question 0 is the intro. */
   progress?: ImportProgress
+  pictures?: StudyPictures
+}
+
+/** The cards pictured on a Saved Study's tile: each side's main Pokémon, the same ones its
+ *  name was made from (studyName.ts), as prints; null shows a card back. Made when the Study
+ *  is made, and again each time it opens; none yet shows two backs. */
+export interface StudyPictures {
+  yours: string | null
+  theirs: string | null
 }
 
 export interface ImportProgress {

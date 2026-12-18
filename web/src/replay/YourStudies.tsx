@@ -1,7 +1,7 @@
 // Your Studies (docs/replay-viewer.md, "Getting in and out (M6.3)"): every Saved Study, most
 // recently opened first, each a cut tile that opens it, with New and Open a file above them.
 // A Study file dropped on the list opens too.
-import { lazy, Suspense, useEffect, useRef, useState, type DragEvent } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type DragEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import {
   deleteStudy,
@@ -13,6 +13,9 @@ import {
   type SavedStudy,
 } from './studies.ts'
 import NameField from './NameField.tsx'
+import CardFace, { CardBack } from './CardFace.tsx'
+import { useCardDb } from '../cards/useCardDb.ts'
+import type { CardDb } from '../cards/db.ts'
 import { readStudyFile } from './studyFile.ts'
 
 // Split off, so the home page downloads the solver only when New opens.
@@ -76,9 +79,30 @@ const NOT_KEPT = {
     'this browser isn’t keeping data for porytools (a private window, or site data blocked).',
 }
 
+/** Each side's main Pokémon, yours then the opponent's, in its seat's colour; a card back
+ *  where it isn't known, and until the card data loads. Only a look: the name says it. */
+function Pictures({ saved, db }: { saved: SavedStudy; db: CardDb | null }) {
+  const sides = [
+    ['side-a', saved.pictures?.yours ?? null],
+    ['side-b', saved.pictures?.theirs ?? null],
+  ] as const
+  return (
+    <span className="study-pictures" aria-hidden="true">
+      {sides.map(([side, print], i) => (
+        <Fragment key={side}>
+          {i > 0 && <span className="study-vs">vs</span>}
+          <span className={side}>{db ? <CardFace db={db} print={print} /> : <CardBack />}</span>
+        </Fragment>
+      ))}
+    </span>
+  )
+}
+
 const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes('Files')
 
 export default function YourStudies() {
+  const cards = useCardDb()
+  const db = cards.status === 'ready' ? cards.db : null
   const [newOpen, setNewOpen] = useState(false)
   const [list, setList] = useState<SavedStudy[] | null>(null)
   // Several files opened at once: listed first, most recent first.
@@ -176,6 +200,7 @@ export default function YourStudies() {
             const importing = importWhere(s)
             return (
               <li key={s.id} className="study-row cut" aria-label={s.name}>
+                <Pictures saved={s} db={db} />
                 <div className="study-main">
                   {renaming === s.id ? (
                     <NameField
