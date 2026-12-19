@@ -113,11 +113,11 @@ input.study-title {
 }
 
 /* With the caret, the right padding shrinks so it sits close to the edge. */
-.menu-button.dropdown:has(> .icon) {
+.menu-button.dropdown[aria-haspopup='menu'] {
   padding-right: 0.4rem;
 }
 
-.menu-button.dropdown .icon {
+.menu-button.dropdown[aria-haspopup='menu'] .icon {
   width: 1em;
   height: 1em;
   opacity: 0.7;

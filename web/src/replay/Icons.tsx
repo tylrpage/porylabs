@@ -15,6 +15,8 @@ const paths = {
     'M3 1.5h1.5v13H3zM5.5 2.5c2-1 3.5 1 5.5 0c.8-.4 1.5-.5 2-.5v6.5c-.5 0-1.2.1-2 .5c-2 1-3.5-1-5.5 0z',
   // A small downward triangle: a menu bar menu's button (File, View), so it reads as a dropdown.
   caret: 'M4 6h8l-4 5z',
+  // Three bars: the menu bar's site menu (the ☰).
+  menu: 'M2 3.25h12v1.5H2zM2 7.25h12v1.5H2zM2 11.25h12v1.5H2z',
   nextTurn: 'M11.5 3h2v10h-2zM2.5 3v10L7 8zM7 3v10l4.5-5z',
   // A question mark: the dot here, the hook stroked (below). An import question's place.
   question: 'M6.8 13.2a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0z',

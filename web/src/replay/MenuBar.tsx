@@ -314,7 +314,7 @@ function SiteMenu() {
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((o) => !o)}
       >
-        ☰
+        <Icon name="menu" />
       </button>
       {open && (
         // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape anywhere in the panel closes it
