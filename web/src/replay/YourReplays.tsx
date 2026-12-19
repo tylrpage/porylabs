@@ -313,7 +313,7 @@ export default function YourReplays() {
                     <button type="button" onClick={() => setDeleting(null)}>
                       Cancel
                     </button>
-                    <button type="button" onClick={() => remove(s.id)}>
+                    <button type="button" className="danger" onClick={() => remove(s.id)}>
                       Delete
                     </button>
                   </fieldset>

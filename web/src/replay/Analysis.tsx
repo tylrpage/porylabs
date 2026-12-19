@@ -246,7 +246,7 @@ export default function Analysis({
             </button>
             <button
               type="button"
-              className="primary"
+              className="danger"
               onClick={() => {
                 onDelete(deleting.goal.id)
                 setDeleting(null)

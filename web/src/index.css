@@ -385,6 +385,19 @@ button.primary:hover {
   --fill: var(--accent-line);
 }
 
+/* The Delete that confirms a delete: filled in the tertiary pink, so losing work stands apart
+   from the grey primary. */
+button.danger {
+  --edge: var(--tertiary);
+  --fill: var(--tertiary);
+  color: var(--on-tertiary);
+  font-weight: 600;
+}
+
+button.danger:hover {
+  --edge: var(--tertiary-text);
+}
+
 button:disabled {
   cursor: default;
   opacity: 0.55;

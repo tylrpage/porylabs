@@ -201,6 +201,9 @@ Replays and notes".
 
 - **Nothing closes work away** (owner, 2026-12-17): every Replay is saved, so opening or
   making another never asks first; only Delete loses work, and it asks, inside the page.
+- **The Delete that confirms a delete is pink** (owner, 2026-12-19): `button.danger`, filled in
+  the tertiary pink, wherever the site asks before deleting (a Replay, from the list or the
+  File menu; a goal with a note). Cancel stays a plain button.
 - **A Replay's actions live in its menu bar** (owner, 2026-12-17), Google Docs style: logo,
   name, File, View, Report, with the site nav under a ☰. Buttons over the board are for the
   board; the bar gives the board its height back. Its menus work by keyboard like any

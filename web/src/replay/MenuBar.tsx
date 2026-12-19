@@ -139,7 +139,7 @@ export default function MenuBar({ replay }: { replay?: ReplayMenus }) {
             <button type="button" onClick={() => setDeleting(false)}>
               Cancel
             </button>
-            <button type="button" className="primary" onClick={replay.onDelete}>
+            <button type="button" className="danger" onClick={replay.onDelete}>
               Delete
             </button>
           </div>
