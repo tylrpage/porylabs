@@ -205,7 +205,9 @@ Studies and notes".
   name, File, View, Report, with the site nav under a ☰. Buttons over the board are for the
   board; the bar gives the board its height back. Its menus work by keyboard like any
   popup: they open from the keyboard on their first item, the arrows move, Escape closes
-  back to the button that opened them, and a click elsewhere closes them.
+  back to the button that opened them, and a click elsewhere closes them. A menu's button
+  (File, View) looks like a button at rest (owner, 2026-12-18): an edge and a down caret,
+  not bare text that only shows its edge on hover.
 - **Reporting is one place** (owner, 2026-12-17): the menu bar's Report opens the Report
   dialog, and it says what gets sent. No question panel, prize panel or goal card has its own
   report button; the report attaches every goal in the Study with its run, and its error when

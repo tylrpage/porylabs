@@ -101,10 +101,30 @@ input.study-title {
   --fill: transparent;
 }
 
+/* A menu (File, View) shows it's a button at rest: an edge and a caret. */
+.menu-button.dropdown {
+  --edge: var(--border);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding-right: 0.4rem;
+}
+
+.menu-button.dropdown .icon {
+  width: 1em;
+  height: 1em;
+  opacity: 0.7;
+}
+
 .menu-button:hover,
 .menu-button[aria-expanded='true'] {
   --edge: var(--border);
   --fill: var(--selected);
+}
+
+.menu-button.dropdown:hover,
+.menu-button.dropdown[aria-expanded='true'] {
+  --edge: var(--muted);
 }
 
 /* Report stands out from the menus: always filled, in the tertiary pink, at the bar's right

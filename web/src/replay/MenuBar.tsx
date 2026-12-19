@@ -235,7 +235,7 @@ function Menu({ label, items }: { label: string; items: MenuItem[] }) {
       <button
         ref={button}
         type="button"
-        className="menu-button"
+        className="menu-button dropdown"
         aria-haspopup="menu"
         aria-expanded={open !== null}
         aria-controls={open ? id : undefined}
@@ -248,6 +248,7 @@ function Menu({ label, items }: { label: string; items: MenuItem[] }) {
         }}
       >
         {label}
+        <Icon name="caret" />
       </button>
       {open && (
         <ul
