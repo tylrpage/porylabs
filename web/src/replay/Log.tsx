@@ -57,16 +57,27 @@ export default function Log({
   // Entries opened or closed by hand; the rest follow "open when current".
   const [toggled, setToggled] = useState<Map<NoteAt, boolean>>(new Map())
 
-  // Keep the current action in view (scrolling the log, not the page).
+  // Keep the current action in view (scrolling the log, not the page), with two entries
+  // of context above and below it when the log has them.
   const list = useRef<HTMLOListElement>(null)
   useLayoutEffect(() => {
     const box = list.current
-    const item = box?.querySelector<HTMLElement>('[aria-current="step"]')
-    if (!box || !item) return
+    if (!box) return
+    const entries = [...box.querySelectorAll<HTMLElement>('.log-entry')]
+    const i = entries.findIndex((e) => e.getAttribute('aria-current') === 'step')
+    if (i < 0) return
+    const above = entries[Math.max(0, i - 2)]
+    const below = entries[Math.min(entries.length - 1, i + 2)]
     const b = box.getBoundingClientRect()
-    const r = item.getBoundingClientRect()
-    if (r.top < b.top) box.scrollTop += r.top - b.top
-    else if (r.bottom > b.bottom) box.scrollTop += Math.min(r.bottom - b.bottom, r.top - b.top)
+    const r = entries[i].getBoundingClientRect()
+    const top = above.getBoundingClientRect().top
+    const bottom = below.getBoundingClientRect().bottom
+    let delta = 0
+    if (top < b.top) delta = top - b.top
+    else if (bottom > b.bottom) delta = Math.min(bottom - b.bottom, top - b.top)
+    // A log too short for the padding still shows the current entry, top first.
+    delta = Math.min(Math.max(delta, r.bottom - b.bottom), r.top - b.top)
+    if (delta) box.scrollTop += delta
   }, [at, steps])
 
   /** One entry: the jump button over it all, the thumbnail and text, its Note and goal
