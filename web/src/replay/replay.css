@@ -1715,8 +1715,9 @@ input.study-title {
   align-items: center;
   gap: 0.4rem 0.6rem;
   padding: 0.4rem 0.6rem;
-  --edge: var(--accent-line);
-  --fill: color-mix(in srgb, var(--text) 5%, var(--surface));
+  /* Player 1's cyan, so the question catches the eye. */
+  --edge: var(--you-line);
+  --fill: color-mix(in oklch, var(--you) 18%, var(--surface));
   font-size: 0.9rem;
 }
 
