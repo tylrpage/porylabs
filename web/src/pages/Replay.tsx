@@ -876,6 +876,12 @@ function ImportSteps({
   if (stage === 'prizes' && prizeQuestion) {
     const step: BannerStep = {
       prompt: 'What were your prize cards?',
+      line: (
+        <>
+          <strong>Optional.</strong> Not all of your prize cards were revealed this game, you may
+          fill them in if you know them.
+        </>
+      ),
       index: count - 1,
       count,
       ready: true,

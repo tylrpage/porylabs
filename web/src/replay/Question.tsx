@@ -13,8 +13,8 @@ import { cardName } from './steps.ts'
 /** One step of an import (the prize question or a card question), as the banner shows it. */
 export interface BannerStep {
   prompt: string
-  /** The Live log line it comes from. */
-  line?: string
+  /** The line under the prompt: the Live log line it comes from, or a hint. */
+  line?: ReactNode
   /** 0-based. */
   index: number
   count: number

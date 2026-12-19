@@ -78,10 +78,6 @@ export default function PrizePanel({
 
   return (
     <QuestionPanel title="Your prize cards">
-      <p className="muted small">
-        Optional. Fill in any you know: it narrows later questions and makes analysis more accurate.
-        Leave the rest face down.
-      </p>
       <ul ref={prizes.ref} style={prizes.listStyle} className="list-cards option-cards prize-cards">
         {question.taken.map((print, i) => (
           <li key={`t${i}`} style={prizes.itemStyle}>
