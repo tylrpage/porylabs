@@ -119,6 +119,7 @@ when its identity is unknown to the viewer.
 | `toDeck` | `cards: id[]`, `pos` (`pool`/`top`/`bottom`/`bottomGroup`) | Into the pool ends the instances. `bottomGroup`: on the bottom as one group with no order inside (a hand shuffled first, Special Red Card's). |
 | `shuffle` | `player` | Known top and bottom cards rejoin the pool; their instances end. |
 | `reveal` | `cards: { id: print }`, `to` (`0`/`1`/`all`) | Makes identities known. |
+| `conceal` | `cards: id[]` | Makes identities unknown again: the opponent moved a card the viewer didn't see from a hand holding these known cards (Academy at Night's card to the top), so any of them may be the one that went. In a projection the viewer forgets them, so a later reveal names them again (owner, 2026-12-18). |
 | `lookAtDeck` | `player`, `contents`?: `[print, count][]` | The player sees their whole deck (e.g. a search). Its known top and bottom cards rejoin the pool first, prints counted, as at the search's shuffle (M6a 21), so the search finds them like any other card; `contents` is the whole deck then. In the other player's projection it is a `shuffle` (they see the search, not the deck). Without `contents`: they saw it, but the record doesn't know all of it (a Live import with unknown prizes); the consistency check skips it. |
 | `switch` | `player`, `bench: id` | Swaps the Active with that Benched Pokémon. |
 | `damage` | `pokemon`, `amount` | Damage, after Weakness and Resistance. Stored as counters. |
@@ -240,7 +241,7 @@ aren't stored, so this is handled in the queries (below), not by the fold.
 
 The fold checks only **consistency**, after each action: every instance is in exactly one
 place, IDs are unused when created, counts never go negative, known deck contents match
-the pool and hold every card taken from it, a revealed card keeps its identity, and cards
+the pool and hold every card taken from it, a revealed card keeps its identity until a `conceal`, and cards
 in public zones (in play, discard, Lost Zone, Stadium) have known identities (face-down
 setup Pokémon excepted). It does not check legality. A card leaving a known pool unseen
 (e.g. face-down prizes) makes the pool's contents unknown again.

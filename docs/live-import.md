@@ -208,8 +208,10 @@ A per-card table in the importer, each entry tested against a real log:
   record doesn't know, leaving the known ones on the bottom; the next shuffle returns them
   to the pool. A look that puts its cards back on top has no log yet. "put a card on top of
   their deck." (Academy at Night) moves a card from the hand to the known top: a named card
-  by name, an unnamed one as a choice among the hand's distinct cards (asked when the log
-  allows more than one, as when a known card was in the opponent's hand). An effect whose
+  by name. An unnamed card the opponent moves from their hand to their deck is one you
+  didn't see, so it's never asked: when cards stay in the hand, its known cards are
+  concealed first (`conceal`, `docs/game-format.md`; owner, 2026-12-18), since any of them
+  may be the one that went. Your own unnamed card is a choice. An effect whose
   text discards from the top of your deck ("discard the top … of your deck", Seek
   Inspiration) takes its discards off the top like a draw, known top cards first
   (`dipplin-academy-at-night`).

@@ -166,6 +166,12 @@ fn project_change(progress: &mut Progress, change: &Change, viewer: Player) -> O
                 to: *to,
             }
         }
+        ChangeKind::Conceal { cards } => {
+            for id in cards {
+                progress.known.remove(id);
+            }
+            ChangeKind::Conceal { cards: cards.clone() }
+        }
         // The viewer sees the other player search their deck, not what they saw: the known
         // top and bottom cards still rejoin the pool.
         ChangeKind::LookAtDeck { player, .. } if *player != viewer => ChangeKind::Shuffle { player: *player },

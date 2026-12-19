@@ -339,6 +339,15 @@ pub(crate) fn apply_change(state: &mut State, change: &Change, face_down: bool) 
             check_player(*player)?;
             rejoin_pool(state, *player);
         }
+        ChangeKind::Conceal { cards } => {
+            for id in cards {
+                let info = state
+                    .cards
+                    .get_mut(id)
+                    .ok_or_else(|| format!("card {id} is not a live instance"))?;
+                info.card = None;
+            }
+        }
         ChangeKind::Reveal { cards, .. } => {
             for (&id, print) in cards {
                 let info = state

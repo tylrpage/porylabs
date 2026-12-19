@@ -327,6 +327,8 @@ export class Describer {
         const to = c.to === 'all' ? 'everyone' : c.to === this.viewpoint ? 'you' : P(c.to)
         return [`Reveal to ${to}: `, ...this.list(refs)]
       }
+      case 'conceal':
+        return [`No longer known: ${c.cards.length} ${c.cards.length === 1 ? 'card' : 'cards'}`]
       case 'lookAtDeck':
         return [`Look at ${whose(P(c.player))} deck`]
       case 'switch':

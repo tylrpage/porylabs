@@ -3247,16 +3247,11 @@ impl<'a> Builder<'a> {
                             self.reveal(id, print)?;
                             id
                         }
-                        None => {
-                            let hand = self.state.players[*who as usize].hand.clone();
-                            if hand.is_empty() {
-                                return contra(format!(
-                                    "{} had no card in hand to put on top",
-                                    player_name(*who)
-                                ));
-                            }
-                            self.choose_instance(hand, "Which card went on top of the deck?".into())?
-                        }
+                        None => self.unseen_from_hand(
+                            *who,
+                            *count - k as u32,
+                            "Which card went on top of the deck?",
+                        )?,
                     };
                     self.change(ChangeKind::ToDeck {
                         cards: vec![id],
@@ -3627,6 +3622,28 @@ impl<'a> Builder<'a> {
             pos: DeckPos::Pool,
         })?;
         self.change(ChangeKind::Shuffle { player: who })
+    }
+
+    /// A card of `who`'s hand that left it unnamed, one of `left` such cards. The opponent's
+    /// is one you didn't see: when cards stay in the hand, the hand's known cards are
+    /// concealed first (any of them may be the one that went), so it's never asked. Yours is
+    /// a choice.
+    fn unseen_from_hand(&mut self, who: Player, left: u32, prompt: &str) -> R<Id> {
+        let hand = self.state.players[who as usize].hand.clone();
+        if (hand.len() as u32) < left {
+            return contra(format!("{} had too few cards in hand", player_name(who)));
+        }
+        if who == OPPONENT && hand.len() as u32 > left {
+            let known: Vec<Id> = hand
+                .iter()
+                .copied()
+                .filter(|&id| self.state.print_of(id).is_some())
+                .collect();
+            if !known.is_empty() {
+                self.change(ChangeKind::Conceal { cards: known })?;
+            }
+        }
+        self.choose_instance(hand, prompt.into())
     }
 
     fn note_self_ko(&mut self, id: Id, text: &str) {

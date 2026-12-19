@@ -315,3 +315,38 @@ fn the_academy_at_night_game_imports_to_the_end() {
     let log = read(&format!("tests/fixtures/live/{ACADEMY}.txt"));
     import_log(ACADEMY, &log);
 }
+
+#[test]
+fn a_card_the_opponent_puts_on_top_unseen_conceals_their_known_hand() {
+    // The second use: Night Stretcher has just put a known Annihilape in the opponent's hand,
+    // then a card you don't see goes on top. Either may be the one that went, so the hand's
+    // known cards become unknown and nothing is asked; Seek Inspiration then reveals the top
+    // card as Annihilape.
+    let use_it = "Opponent played Academy at Night.";
+    let (b, a) = (before(ACADEMY, use_it, 1), after(ACADEMY, use_it, 1));
+    let annihilape = |s: &State, id: u32| {
+        s.print_of(id)
+            .is_some_and(|p| cards().of_print(p).unwrap().name == "Annihilape")
+    };
+    assert!(b.players[OPPONENT].hand.iter().any(|&id| annihilape(&b, id)));
+    assert!(
+        a.players[OPPONENT]
+            .hand
+            .iter()
+            .all(|&id| a.print_of(id).is_none())
+    );
+    assert_eq!(a.players[OPPONENT].deck.top.len(), 1);
+
+    let log = read(&format!("tests/fixtures/live/{ACADEMY}.txt"));
+    let input = ImportInput {
+        decklist: decklist(&read(&format!("tests/fixtures/live/{ACADEMY}.deck.txt"))),
+        ..Default::default()
+    };
+    let r = import::import(&log, &cards(), &input);
+    let line = line_of(&log, use_it, 1);
+    assert!(
+        r.questions.iter().all(|q| q.key.line != line),
+        "{:?}",
+        r.questions
+    );
+}

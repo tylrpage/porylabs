@@ -274,6 +274,12 @@ pub enum ChangeKind {
         cards: BTreeMap<Id, Print>,
         to: Viewer,
     },
+    /// The record no longer knows these cards' identities: the opponent moved a card the
+    /// viewer didn't see from a hand holding them (Academy at Night), so any of them may be
+    /// the one that went. A later reveal names them again.
+    Conceal {
+        cards: Vec<Id>,
+    },
     /// The player sees their whole deck pool (e.g. during a search). Without `contents`:
     /// they saw it, but the record doesn't know all of it (a Live import with unknown
     /// prizes), so the pool's contents stay as they were.
