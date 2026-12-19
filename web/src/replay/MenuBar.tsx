@@ -13,6 +13,7 @@ import {
   type ReactNode,
 } from 'react'
 import { Link, useNavigate } from 'react-router'
+import Wordmark from '../components/Wordmark.tsx'
 import SiteNav from '../components/SiteNav.tsx'
 import ThemeSelect from '../components/ThemeSelect.tsx'
 import type { GameRecord } from '../game/solver.ts'
@@ -99,7 +100,7 @@ export default function MenuBar({ replay }: { replay?: ReplayMenus }) {
   return (
     <header className="menu-bar">
       <Link to="/" className="brand">
-        porylabs
+        <Wordmark />
       </Link>
       {replay && (
         <>

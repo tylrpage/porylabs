@@ -2,6 +2,7 @@ import { Link, Outlet, useLocation, useMatch } from 'react-router'
 import Disclaimer from './Disclaimer.tsx'
 import SiteNav from './SiteNav.tsx'
 import ThemeSelect from './ThemeSelect.tsx'
+import Wordmark from './Wordmark.tsx'
 
 export default function Layout() {
   // The replay board uses the whole window: full width, and exactly the height under the
@@ -16,7 +17,7 @@ export default function Layout() {
         {header && (
           <header className="site-header">
             <Link to="/" className="brand">
-              porylabs
+              <Wordmark />
             </Link>
             <SiteNav />
             <ThemeSelect />

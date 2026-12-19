@@ -3,6 +3,7 @@
 // only the picks, drawn with the site's own classes, so it changes when the site does. Card
 // images come from the card data's CDN, as everywhere on the site.
 import { CardBack } from '../replay/CardFace.tsx'
+import Wordmark from '../components/Wordmark.tsx'
 import './style.css'
 import type { Theme } from './styleTokens.ts'
 
@@ -35,7 +36,7 @@ function Tile({ theme }: { theme: Theme }) {
     <section className="tile" aria-label={theme === 'light' ? 'Light' : 'Dark'} data-theme={theme}>
       <header className="site-header tile-header">
         <a href="/" className="brand">
-          porylabs
+          <Wordmark />
         </a>
         <nav aria-label={`Tabs, ${theme}`}>
           <a href="/deck">Deck</a>

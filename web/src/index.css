@@ -46,6 +46,15 @@
   /* How far --glow reaches past the card: its spread plus its blur. A row that clips or
      scrolls pads this much, so the glow isn't cut off at its edge. */
   --glow-room: 0.85rem;
+  /* The line under the site header and the menu bar: cyan for two thirds, then pink, split by
+     one 45° cut like the cut corners, each mixed halfway into the page so the line stays quiet. */
+  --header-line-width: 3px;
+  --header-line: linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--you-line) 55%, var(--bg)) 0 66.7%,
+      color-mix(in oklab, var(--opp-line) 55%, var(--bg)) 66.7%
+    )
+    bottom / 100% var(--header-line-width) no-repeat;
   /* How far a cut corner reaches along each edge (.cut and friends, below). */
   --cut: 0.55rem;
 
@@ -151,13 +160,13 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1.5rem;
-  padding: 0.8rem 0;
-  border-bottom: 1px solid var(--border);
+  padding: 0.8rem 0 calc(0.8rem + var(--header-line-width));
+  background: var(--header-line);
 }
 
 /* The replay board wants every pixel of height: a thinner header there. */
 .shell.wide .site-header {
-  padding: 0.3rem 0;
+  padding: 0.3rem 0 calc(0.3rem + var(--header-line-width));
 }
 .shell.wide .brand {
   font-size: 1.15rem;
@@ -170,6 +179,29 @@ a {
   letter-spacing: 0.01em;
   color: var(--text);
   text-decoration: none;
+}
+/* The logo's p (assets/wordmark-p.svg) in place of the name's p, sized and dropped like a lowercase p: its bowl
+   spans the x-height and its stem the descender. Line shades of the seat hues (the pastels
+   vanish on the light background); its counter shows the page through. */
+.brand-logo svg {
+  display: inline-block;
+  height: 0.88em;
+  width: auto;
+  vertical-align: -0.355em;
+  margin-right: 0.02em;
+  position: relative;
+  left: 0.25em;
+}
+/* A step from the line shade toward the text shade: darker in light mode, lighter in dark, so
+   the p reads as strongly as the letters beside it. */
+.brand-logo .mono-pink {
+  fill: color-mix(in oklab, var(--opp-line), var(--opp-text) 40%);
+}
+.brand-logo .mono-cyan {
+  fill: color-mix(in oklab, var(--you-line), var(--you-text) 40%);
+}
+.brand-logo .mono-light {
+  fill: transparent;
 }
 
 .site-header .site-nav {

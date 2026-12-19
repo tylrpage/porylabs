@@ -46,8 +46,8 @@
   flex-wrap: nowrap;
   align-items: center;
   gap: 0.3rem 0.6rem;
-  padding: 0.3rem 0;
-  border-bottom: 1px solid var(--border);
+  padding: 0.3rem 0 calc(0.3rem + var(--header-line-width));
+  background: var(--header-line);
   font-size: 0.9rem;
 }
 
