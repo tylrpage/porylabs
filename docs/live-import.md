@@ -220,7 +220,11 @@ A per-card table in the importer, each entry tested against a real log:
   on edited logs). One "took 2 mulligans." line can hold both "Cards revealed from
   Mulligan N" lists. A prize can be logged before the Knock Out it's for, with no-op
   triggers in between (Adrena-Brain moving counters for the KO, `alakazam-gengar`). "didn't
-  take an action in time." ends the turn.
+  take an action in time." ends the turn. A Stadium that replaces Area Zero Underdepths with
+  more than 5 on a Bench is followed by "Opponent played a card." (naming the Stadium's
+  player) and "- Player discarded 3 cards." with the list: whole Benched Pokémon of the
+  player the sub-entry names, with their stacks and attachments, read as part of the
+  Stadium's play (`mrayquaza-meganium-ids`). Elsewhere that line isn't read yet.
 - **Not in the card data**: a Tool's attack (Mega Rayquaza Cap's Delta Gift, Core Memory):
   the attack is read as the Tool's, its attach taken from the deck.
 - **Live text bugs**: damage counters put or moved by an effect name the effect's player
@@ -245,6 +249,34 @@ note, as CLAUDE.md requires for unmodeled cards.
 - What the log reveals: your named draws, the opponent's mulligan hands, cards you shuffle
   away (Judge), and the prizes you take ("Thwackey was added to Player's hand").
 
+### Live IDs
+
+PTCG Live has a setting to export the log "with Pokémon IDs" (2026-12-18): every card it
+names carries its ID in brackets, "(sv6-5_38) Fezandipiti ex", in every line, sub-entry and
+list. Both exports are read; the IDs only add clues.
+
+- **Reading:** `log::strip_ids` takes the IDs off each line before its sentence is read, so
+  every rule reads the same text as without them, and keeps them per entry, its sub-entries
+  and lists included (`Log.ids`, by the entry's line). The question banner and stops show the
+  line without them.
+- **An ID → a print:** the set part is the card data's set ID with "pt" written "-"
+  ("sv6-5" is `sv6pt5`, SFA; "me2-5" is `me2pt5`, ASC; "mee" is TCGdex's `mee`), then the
+  number: "sv6-5_38" is SFA-38. Anything after the number ("me1_12_ph") is a variant of the
+  same print. `cards.json` lists each set code's data IDs (`sets[].ids`) for this, and
+  `Cards::of_live_id` reads them. An ID the card data doesn't have (a set it lacks) is ignored.
+- **What an ID settles:** a choice made on an entry, for a card of a name the entry names
+  with IDs, is limited to the game texts those IDs give, one per mention: a print (either
+  player's; so with IDs the opponent's prints question doesn't come up) and a copy (a known
+  copy, or a Pokémon by its top card, whose text no ID on the line gives is not an option).
+  A copy whose print isn't known yet stays an option. On the sample log this settles which
+  Bayleef evolved (MEG-9 and ASC-9 on one Bench).
+- **Scope:** the whole entry, since choices are keyed by the entry's line. That's a superset
+  of the mention's own IDs, so it never rules out the right option; it only settles less
+  when one entry names a name with two texts.
+- **Not fitting:** your card whose ID names a text your list doesn't have stops the import
+  ("Your log shows a Chien-Pao print your decklist doesn't have").
+  Otherwise an option no ID allows is a contradiction, like any other clue.
+
 ## Report a problem
 
 Reporting a bug is always one tap away during an import (owner, 2026-11-26): **Report a
@@ -260,7 +292,9 @@ one shows, and the site version. The Markdown report it replaced is gone.
 
 ## Tests
 
-The owner supplies real Live logs (`flead-nszoro`, `mlucario-ceruledge`, and 18 games of a
+The owner supplies real Live logs (`flead-nszoro`, `mlucario-ceruledge`,
+`mrayquaza-meganium-ids` (exported with Live IDs, `solver/tests/import_card_ids.rs`; its
+decklist is reconstructed from the log, not the list played), and 18 games of a
 friend's Alakazam deck, `alakazam-*`, tested in `solver/tests/alakazam_logs.rs`), committed with
 usernames replaced (`Player` / `Opponent`) under `solver/tests/fixtures/live/`, each with
 the decklist it was played with (`<name>.deck.txt`). With its real list `flead-nszoro`

@@ -72,6 +72,7 @@ describe('buildCardData', () => {
       rules: [ULTRA],
     })
     expect(data.sets.map((s) => s.code)).toEqual(['OLD', 'SVI', 'MEG'])
+    expect(data.sets.map((s) => s.ids)).toEqual([['old1'], ['sv1'], ['me1']])
   })
 
   it('shows the newest regular-rarity print, not promos or alternate arts', () => {
@@ -312,6 +313,7 @@ describe('buildCardData', () => {
       code: 'FUT',
       name: 'Future Set',
       released: '2027-01-01',
+      ids: ['me9'],
     })
   })
 

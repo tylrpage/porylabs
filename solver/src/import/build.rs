@@ -856,14 +856,79 @@ impl<'a> Builder<'a> {
             .collect()
     }
 
-    fn choose_instance(&mut self, ids: Vec<Id>, prompt: String) -> Id {
+    fn choose_instance(&mut self, ids: Vec<Id>, prompt: String) -> R<Id> {
+        let ids = self.as_ids_say(ids)?;
         let mut seen = BTreeSet::new();
         let distinct: Vec<Id> = ids
             .into_iter()
             .filter(|&id| seen.insert(self.signature(id)))
             .collect();
         let options = distinct.iter().map(|&id| Pick::Instance(id)).collect();
-        distinct[self.choose(prompt, options)]
+        Ok(distinct[self.choose(prompt, options)])
+    }
+
+    // ---- Live IDs (Live's export "with Pokémon IDs") --------------------------------------
+
+    /// The game texts this line's Live IDs give for cards named `name`, one per mention (so
+    /// a text can repeat). Empty when the line names none with an ID the card data knows (a
+    /// log without IDs).
+    fn texts_by_id(&self, name: &str) -> Vec<&'a str> {
+        let cards = self.input.cards;
+        self.input
+            .log
+            .ids
+            .get(&self.line)
+            .into_iter()
+            .flatten()
+            .filter_map(|id| cards.of_live_id(id))
+            .filter(|c| c.name == name)
+            .map(|c| c.id.as_str())
+            .collect()
+    }
+
+    /// The texts a card named `name` can have by this line's IDs, given the prints already
+    /// picked for other copies of it on the line (`batch`): each mention is one copy.
+    /// `None`: the IDs say nothing (no ID for it, or every mention is taken).
+    fn id_texts(&self, name: &str, batch: &[Print]) -> Option<BTreeSet<&'a str>> {
+        let mut texts = self.texts_by_id(name);
+        for print in batch {
+            let text = self.input.cards.of_print(print).map(|c| c.id.as_str());
+            if let Some(i) = texts.iter().position(|t| Some(*t) == text) {
+                texts.remove(i);
+            }
+        }
+        (!texts.is_empty()).then(|| texts.into_iter().collect())
+    }
+
+    /// The copies a line's Live IDs allow: a Pokémon in play is judged by its top card, any
+    /// other card by itself, and a copy whose print isn't known yet is always allowed. When
+    /// the IDs allow none, the earlier picks that put them there were wrong.
+    fn as_ids_say(&self, ids: Vec<Id>) -> R<Vec<Id>> {
+        if !self.input.log.ids.contains_key(&self.line) {
+            return Ok(ids);
+        }
+        let allowed: Vec<Id> = ids.iter().copied().filter(|&id| self.ids_allow(id)).collect();
+        if allowed.is_empty() && !ids.is_empty() {
+            let name = self.name_of(self.shown(ids[0])).unwrap_or("card");
+            return contra(format!("no {name} here is the print the log names"));
+        }
+        Ok(allowed)
+    }
+
+    /// Whether this line's Live IDs allow this copy (`as_ids_say`).
+    fn ids_allow(&self, id: Id) -> bool {
+        let Some(card) = self.card(self.shown(id)) else {
+            return true;
+        };
+        let texts = self.texts_by_id(&card.name);
+        texts.is_empty() || texts.contains(&card.id.as_str())
+    }
+
+    /// The card a line names for this copy: a Pokémon in play's top card, else the card.
+    fn shown(&self, id: Id) -> Id {
+        self.pokemon_of(id)
+            .and_then(|pk| pk.stack.last().copied())
+            .unwrap_or(id)
     }
 
     /// One of these attached cards. Copies on different Pokémon lead to different tables, so
@@ -1089,6 +1154,16 @@ impl<'a> Builder<'a> {
                     self.slot += 1;
                 }
             }
+            if let Some(texts) = self.id_texts(name, batch) {
+                let all = cards.len();
+                cards.retain(|c| texts.contains(c.id.as_str()));
+                if cards.is_empty() {
+                    return contra(format!("the {name} print the log names doesn't fit here"));
+                }
+                if cards.len() == 1 && all > 1 {
+                    self.slot += 1;
+                }
+            }
             let options: Vec<Pick> = cards.iter().map(|c| Pick::Print(c.id.clone())).collect();
             let i = self.choose_as(format!("Which {name} was it?"), options, Some(name));
             return Ok(cards[i].id.clone());
@@ -1165,6 +1240,25 @@ impl<'a> Builder<'a> {
         let at_once = 1 + in_state.iter().map(|(print, _)| known(print)).sum::<u32>();
         let need = self.needs.entry(name.to_string()).or_default();
         *need = (*need).max(at_once);
+        let mut options = options;
+        if let Some(texts) = self.id_texts(name, batch) {
+            if !groups.iter().any(|(id, _)| texts.contains(id.as_str())) {
+                return Err(Failure::Hard(format!(
+                    "Your log shows a {name} print your decklist doesn't have"
+                )));
+            }
+            let all = options.len();
+            let cards = self.input.cards;
+            options.retain(|p| cards.of_print(p).is_some_and(|c| texts.contains(c.id.as_str())));
+            if options.is_empty() {
+                return contra(format!(
+                    "Your log shows more {name} of one print at once than your decklist has"
+                ));
+            }
+            if options.len() == 1 && all > 1 {
+                self.slot += 1;
+            }
+        }
         let picks = options.iter().map(|p| Pick::Print(p.clone())).collect();
         let i = self.choose(format!("Which {name} was it?"), picks);
         Ok(options[i].clone())
@@ -1177,10 +1271,10 @@ impl<'a> Builder<'a> {
         let known: Vec<Id> = hand
             .iter()
             .copied()
-            .filter(|&id| self.name_of(id) == Some(name))
+            .filter(|&id| self.name_of(id) == Some(name) && self.ids_allow(id))
             .collect();
         if !known.is_empty() {
-            return Ok((self.choose_instance(known, prompt), None));
+            return Ok((self.choose_instance(known, prompt)?, None));
         }
         // An unknown card: the opponent's, or yours after a mulligan.
         if let Some(&id) = hand.iter().find(|&&id| self.state.print_of(id).is_none()) {
@@ -1219,10 +1313,10 @@ impl<'a> Builder<'a> {
             .hand
             .iter()
             .copied()
-            .filter(|&id| self.name_of(id) == Some(name) && !ruled_out.contains(&id))
+            .filter(|&id| self.name_of(id) == Some(name) && !ruled_out.contains(&id) && self.ids_allow(id))
             .collect();
         if !known.is_empty() {
-            return Ok((self.choose_instance(known, prompt), None));
+            return Ok((self.choose_instance(known, prompt)?, None));
         }
         // An unknown card in the hand may still be it.
         let hand = &self.state.players[p as usize].hand;
@@ -1280,7 +1374,7 @@ impl<'a> Builder<'a> {
         if ids.is_empty() {
             return contra(format!("{}'s {name} {why}", player_name(p)));
         }
-        Ok(self.choose_instance(ids, prompt))
+        self.choose_instance(ids, prompt)
     }
 
     /// The Active Pokémon if it has this name, else one on the Bench.
@@ -1469,13 +1563,17 @@ impl<'a> Builder<'a> {
                 who,
                 card,
                 to: PlayDest::Stadium,
-            } => self.play_stadium(e, *who, card),
+            } => self.play_stadium(*i, e, *who, card),
             Event::PlayTo {
                 to: PlayDest::Active, ..
             } => Err(Failure::Hard(
                 "a card played to the Active Spot after setup".into(),
             )),
             Event::Play { who, card } => self.play(e, *who, card),
+            // Read only after a Stadium play (`play_stadium`); no log has shown it elsewhere.
+            Event::PlayedACard { .. } => {
+                Err(Failure::Hard("the importer can't read this line here yet".into()))
+            }
             Event::Attach {
                 who,
                 card,
@@ -2034,7 +2132,7 @@ impl<'a> Builder<'a> {
         (!table::KNOWN.contains(&card)).then_some(card)
     }
 
-    fn play_stadium(&mut self, e: &Entry, who: Player, card: &str) -> R<()> {
+    fn play_stadium(&mut self, i: usize, e: &Entry, who: Player, card: &str) -> R<()> {
         let (id, print) = self.hand_pick(who, card, format!("Which {card} was played?"))?;
         self.used.insert(card.to_string());
         let old: Vec<Id> = self.state.stadium.clone();
@@ -2067,7 +2165,48 @@ impl<'a> Builder<'a> {
                 _ => self.effect_sub(sub)?,
             }
         }
+        // The Stadium it replaced raised the Bench limit (Area Zero Underdepths): Benched
+        // Pokémon over the limit are discarded, as part of this play.
+        if let Some(next) = self.next_if(i, |ev| matches!(ev, Event::PlayedACard { .. })) {
+            for sub in &next.subs {
+                self.discard_benched(sub)?;
+            }
+        }
         self.end()
+    }
+
+    /// "- Player discarded 3 cards." with the list: whole Pokémon from that player's Bench,
+    /// each with its stack and attachments.
+    fn discard_benched(&mut self, sub: &Sub) -> R<()> {
+        let SubEvent::Discarded {
+            who,
+            card,
+            count,
+            from: None,
+        } = &sub.event
+        else {
+            return Err(Failure::Hard("the importer can't read this line here yet".into()));
+        };
+        let names = card.clone().map(|c| vec![c]).unwrap_or_else(|| sub.names());
+        if names.len() as u32 != *count {
+            return Err(Failure::Hard("discarded cards the log doesn't name".into()));
+        }
+        for name in names {
+            let id = self.pick_pokemon(
+                *who,
+                &name,
+                Some(Spot::Bench),
+                format!("Which {name} was discarded?"),
+            )?;
+            let pk = self.pokemon_of(id).expect("in play").clone();
+            let mut cards = pk.stack.clone();
+            cards.extend(&pk.attached);
+            self.change(ChangeKind::Move {
+                cards,
+                to: to(Zone::Discard),
+            })?;
+        }
+        Ok(())
     }
 
     fn play(&mut self, e: &Entry, who: Player, card: &str) -> R<()> {
@@ -2537,7 +2676,7 @@ impl<'a> Builder<'a> {
                 player_name(who)
             ));
         }
-        let id = self.choose_instance(ids, format!("Which {card} was Knocked Out?"));
+        let id = self.choose_instance(ids, format!("Which {card} was Knocked Out?"))?;
         let mut listed: Vec<String> = e
             .subs
             .iter()
@@ -2822,7 +2961,7 @@ impl<'a> Builder<'a> {
                             None => format!("no {name} in the discard pile"),
                         });
                     }
-                    let id = self.choose_instance(ids, format!("Which {name} went back to the hand?"));
+                    let id = self.choose_instance(ids, format!("Which {name} went back to the hand?"))?;
                     self.change(ChangeKind::Move {
                         cards: vec![id],
                         to: hand(*who),
@@ -3015,7 +3154,7 @@ impl<'a> Builder<'a> {
                 let target = match (placed, offered, that) {
                     (Some(at), ..) => self.fixed.placed.remove(at).0,
                     (None, Some(ids), _) if !ids.is_empty() => {
-                        self.choose_instance(ids, format!("Which {pokemon} got the damage counters?"))
+                        self.choose_instance(ids, format!("Which {pokemon} got the damage counters?"))?
                     }
                     (None, _, Some(t)) => t,
                     (None, ..) => self.effect_target(*who, *owner, pokemon)?,
@@ -3124,7 +3263,7 @@ impl<'a> Builder<'a> {
                 names.join(", ")
             ));
         }
-        let id = self.choose_instance(candidates, format!("Which {pokemon} were they discarded from?"));
+        let id = self.choose_instance(candidates, format!("Which {pokemon} were they discarded from?"))?;
         let pk = self.pokemon_of(id).expect("in play").clone();
         let mut pool: Vec<Id> = pk.attached.clone();
         pool.extend(&pk.stack[..pk.stack.len() - 1]);
@@ -3174,7 +3313,7 @@ impl<'a> Builder<'a> {
                         .expect("attached")
                 })
                 .collect();
-            let holder = self.choose_instance(holders, format!("Which Pokémon was {n} discarded from?"));
+            let holder = self.choose_instance(holders, format!("Which Pokémon was {n} discarded from?"))?;
             let pk = self.pokemon_of(holder).expect("in play").clone();
             let c = *pk
                 .attached
@@ -3315,7 +3454,7 @@ impl<'a> Builder<'a> {
             if ids.is_empty() {
                 return contra(format!("no {card} in the discard pile"));
             }
-            let id = self.choose_instance(ids, format!("Which {card} was attached?"));
+            let id = self.choose_instance(ids, format!("Which {card} was attached?"))?;
             return self.change(ChangeKind::Move {
                 cards: vec![id],
                 to: dest,

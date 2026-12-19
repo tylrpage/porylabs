@@ -106,6 +106,9 @@ export interface SetInfo {
   name: string
   /** ISO date, e.g. "2024-05-24". */
   released: string
+  /** The card data's IDs for the sets with this code (e.g. "sv6pt5"): PTCG Live's log
+   *  export names cards by them (docs/live-import.md, Live IDs). */
+  ids: string[]
 }
 
 export interface CardData {

@@ -595,6 +595,12 @@ One printing of a card, named by set code and number as PTCG Live lists it (`TEF
 Reprints with identical game text collapse to one card.
 _Avoid_: card ID (in UI text), version
 
+**Live ID**:
+The ID PTCG Live's log export "with Pokémon IDs" writes before each card's name
+(`(sv6-5_38) Fezandipiti ex`): the card data's set ID with "pt" written "-", and the number.
+It names a print (`SFA-38`), so it settles the print and tells copies of different text apart.
+_Avoid_: card ID, Pokémon ID (it names Trainers and Energy too)
+
 **Support**:
 Whether porylabs models a card's effect: supported, or unsupported (treated as blank: it can
 be played but does nothing). Shown to users. A card is supported when every part an offered

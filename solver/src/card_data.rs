@@ -231,6 +231,8 @@ pub struct Cards {
     by_name: BTreeMap<String, Vec<usize>>,
     /// A hash map: the import looks prints up all the time.
     by_print: HashMap<Print, usize>,
+    /// Set codes by the card data's set IDs ("sv6pt5" → "SFA"), for `of_live_id`.
+    set_codes: HashMap<String, String>,
     /// `mentions`, remembered.
     mentioned: RefCell<HashMap<MentionKey, bool>>,
 }
@@ -238,16 +240,35 @@ pub struct Cards {
 #[derive(Deserialize)]
 struct CardsFile {
     cards: Vec<Card>,
+    #[serde(default)]
+    sets: Vec<SetInfo>,
+}
+
+/// A set in `cards.json`: its code and the card data's IDs for it.
+#[derive(Deserialize, Clone, Debug)]
+pub struct SetInfo {
+    pub code: String,
+    #[serde(default)]
+    pub ids: Vec<String>,
 }
 
 impl Cards {
-    /// Reads either the whole `cards.json` (`{ "cards": [...] }`) or a bare array of cards.
+    /// Reads either the whole `cards.json` (`{ "sets": [...], "cards": [...] }`, sets
+    /// optional) or a bare array of cards.
     pub fn from_json(json: &str) -> Result<Cards, String> {
-        let cards = match serde_json::from_str::<CardsFile>(json) {
-            Ok(file) => file.cards,
-            Err(_) => serde_json::from_str::<Vec<Card>>(json).map_err(|e| format!("card data: {e}"))?,
+        let (cards, sets) = match serde_json::from_str::<CardsFile>(json) {
+            Ok(file) => (file.cards, file.sets),
+            Err(_) => (
+                serde_json::from_str::<Vec<Card>>(json).map_err(|e| format!("card data: {e}"))?,
+                Vec::new(),
+            ),
         };
-        Ok(Cards::new(cards))
+        let mut db = Cards::new(cards);
+        db.set_codes = sets
+            .into_iter()
+            .flat_map(|s| s.ids.into_iter().map(move |id| (id, s.code.clone())))
+            .collect();
+        Ok(db)
     }
 
     pub fn new(mut cards: Vec<Card>) -> Cards {
@@ -281,6 +302,16 @@ impl Cards {
 
     pub fn of_print(&self, print: &str) -> Option<&Card> {
         self.by_print.get(print).map(|&i| &self.cards[i])
+    }
+
+    /// The card a PTCG Live log's Live ID names: "sv6-5_38" is SFA-38 (set "sv6pt5" in the
+    /// card data, number 38); anything after the number ("me1_12_ph") is a variant of the
+    /// same print. `None` for a set or print the card data doesn't have.
+    pub fn of_live_id(&self, live: &str) -> Option<&Card> {
+        let (set, rest) = live.split_once('_')?;
+        let number = rest.split('_').next()?;
+        let code = self.set_codes.get(&set.replace('-', "pt"))?;
+        self.of_print(&format!("{code}-{number}"))
     }
 
     /// Whether the card's text is about `what` (lowercase), not counting the phrases in

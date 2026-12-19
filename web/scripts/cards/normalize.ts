@@ -527,8 +527,20 @@ export function buildCardData(
   const outSets: SetInfo[] = []
   for (const s of orderedSets) {
     const code = s.ptcgoCode!.toUpperCase()
-    if (!usedCodes.has(code) || outSets.some((o) => o.code === code)) continue
-    outSets.push({ code, name: s.name, released: s.releaseDate.replaceAll('/', '-') })
+    if (!usedCodes.has(code)) continue
+    // A TCGdex set's ID without the prefix that keeps it apart here: "tcgdex-mee" → "mee".
+    const id = s.id.replace(/^tcgdex-/, '')
+    const known = outSets.find((o) => o.code === code)
+    if (known) {
+      known.ids.push(id)
+      continue
+    }
+    outSets.push({
+      code,
+      name: s.name,
+      released: s.releaseDate.replaceAll('/', '-'),
+      ids: [id],
+    })
   }
   for (const [alias, target] of Object.entries(config.setCodeAliases)) {
     if (!outSets.some((s) => s.code === target))

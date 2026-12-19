@@ -1,6 +1,8 @@
 //! Reading a PTCG Live log: lines → entries (a main line, its "- " sub-entries, and their
 //! "•" lists). Only the sentences are read here; what they mean for the table is `build.rs`.
 
+use std::collections::BTreeMap;
+
 use crate::game::Player;
 use crate::game::action::EndReason;
 
@@ -55,6 +57,12 @@ pub enum Event {
     Play {
         who: Player,
         card: String,
+    },
+    /// "Opponent played a card." with "- Player discarded 3 cards." under it: Live's line for
+    /// Benched Pokémon discarded down to the Bench limit (Area Zero Underdepths leaving play),
+    /// which names the player whose Stadium replaced it, not the one discarding.
+    PlayedACard {
+        who: Player,
     },
     Attach {
         who: Player,
@@ -327,6 +335,45 @@ pub struct Log {
     pub names: [String; 2],
     pub entries: Vec<Entry>,
     pub unreadable: Option<Unreadable>,
+    /// The Live IDs on each entry (by its line), its sub-entries and their lists included, in
+    /// order: Live's export "with Pokémon IDs" writes "(sv6-5_38) Fezandipiti ex" for every
+    /// card it names. Empty for a log without them.
+    pub ids: BTreeMap<usize, Vec<String>>,
+}
+
+/// A line without its Live IDs, and the IDs: "played (me1_8) Chikorita to the Bench." →
+/// "played Chikorita to the Bench.", ["me1_8"]. An ID is a set and a number joined by "_"
+/// ("me1_8", "sv6-5_38", "me1_12_ph"), in brackets, before a card's name.
+pub fn strip_ids(line: &str) -> (String, Vec<String>) {
+    let mut text = String::with_capacity(line.len());
+    let mut ids = Vec::new();
+    let mut rest = line;
+    while let Some(at) = rest.find('(') {
+        text.push_str(&rest[..at]);
+        let after = &rest[at + 1..];
+        let id = after.split_once(") ").map(|(id, _)| id).filter(|id| {
+            id.split_once('_').is_some_and(|(set, num)| {
+                !set.is_empty()
+                    && !num.is_empty()
+                    && set
+                        .chars()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+                    && num.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            })
+        });
+        match id {
+            Some(id) => {
+                ids.push(id.to_string());
+                rest = &after[id.len() + 2..];
+            }
+            None => {
+                text.push('(');
+                rest = after;
+            }
+        }
+    }
+    text.push_str(rest);
+    (text, ids)
 }
 
 /// Whether the text looks like a PTCG Live log ("Setup", then an opening-hand line).
@@ -341,10 +388,12 @@ pub fn read(text: &str) -> Result<Log, Unreadable> {
     let names = find_names(&lines)?;
     let r = Reader { names: &names };
     let mut entries: Vec<Entry> = Vec::new();
+    let mut ids: BTreeMap<usize, Vec<String>> = BTreeMap::new();
     let mut unreadable = None;
     for (i, raw) in lines.iter().enumerate() {
         let line = i + 1;
-        let trimmed = raw.trim();
+        let (stripped, line_ids) = strip_ids(raw.trim());
+        let trimmed = stripped.as_str();
         if trimmed.is_empty() || (trimmed == "Setup" && entries.is_empty()) {
             continue;
         }
@@ -353,6 +402,14 @@ pub fn read(text: &str) -> Result<Log, Unreadable> {
             text: trimmed.to_string(),
             message: message.to_string(),
         };
+        if !line_ids.is_empty() {
+            let is_entry = !trimmed.starts_with('•') && !trimmed.starts_with("- ");
+            match entries.last() {
+                _ if is_entry => ids.entry(line).or_default().extend(line_ids),
+                Some(e) => ids.entry(e.line).or_default().extend(line_ids),
+                None => {}
+            }
+        }
         if let Some(bullet) = trimmed.strip_prefix('•') {
             match entries.last_mut().and_then(|e| e.subs.last_mut()) {
                 Some(sub) => sub.bullets.push(bullet.trim().to_string()),
@@ -396,6 +453,7 @@ pub fn read(text: &str) -> Result<Log, Unreadable> {
         names,
         entries,
         unreadable,
+        ids,
     })
 }
 
@@ -546,6 +604,9 @@ impl Reader<'_> {
                         who,
                         count: number(n)?,
                     });
+                }
+                if rest == "played a card." {
+                    return Some(Event::PlayedACard { who });
                 }
                 if let Some(r) = rest.strip_prefix("played ") {
                     if let Some(card) = r.strip_suffix(" to the Active Spot.") {

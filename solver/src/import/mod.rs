@@ -150,6 +150,7 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
                 names: [String::new(), String::new()],
                 entries: Vec::new(),
                 unreadable: None,
+                ids: BTreeMap::new(),
             };
             let inp = Input {
                 log: &empty,

@@ -1,0 +1,24 @@
+Pokémon: 14
+3 Meowth ex POR 62
+1 Mega Kangaskhan ex MEG 104
+2 Terapagos ex SCR 128
+1 Latias ex SSP 76
+3 Mega Rayquaza ex DLR 84
+1 Fezandipiti ex SFA 38
+2 Talonflame ex DLR 88
+1 Chien-Pao SSP 56
+Trainer: 15
+3 Cyrano SSP 170
+1 Legendary Pyroduct DLR 94
+1 Glass Trumpet SCR 135
+1 Area Zero Underdepths SCR 131
+1 Ciphermaniac's Codebreaking TEF 145
+1 Judge DRI 167
+2 Boss's Orders MEG 114
+1 Switch SVI 194
+2 Crispin SCR 133
+2 Ultra Ball MEG 131
+Energy: 31
+15 Basic {R} Energy MEE 10
+16 Basic {L} Energy MEE 12
+Total Cards: 60

@@ -60,9 +60,19 @@ function importCards(log: string, db: CardDb, input: ImportInput): string {
   const deck = JSON.stringify(input.decklist)
   if (lastCards?.db === db && lastCards.log === log && lastCards.deck === deck)
     return lastCards.json
-  const json = JSON.stringify(cardDataFor(db, input.decklist, log))
+  const json = importData(db, input.decklist, log)
   lastCards = { db, log, deck, json }
   return json
+}
+
+/** `cardDataFor` with the sets, whose IDs read the Live IDs of a log Live exported with
+ *  them (docs/live-import.md, Live IDs). */
+function importData(
+  db: CardDb,
+  decklist: readonly (readonly [string, number])[],
+  log: string,
+): string {
+  return JSON.stringify({ sets: db.data.sets, cards: cardDataFor(db, decklist, log) })
 }
 
 /** The card data the WASM gets for a decklist (and a log's text, for an import): every card
@@ -111,7 +121,7 @@ const solver: Solver = {
       wasm.prize_question(log, importCards(log, db, input), JSON.stringify(input)),
     ) as PrizeQuestion,
   logNeeds: (log, db) =>
-    JSON.parse(wasm.log_needs(log, JSON.stringify(cardDataFor(db, [], log)))) as LogNeed[],
+    JSON.parse(wasm.log_needs(log, importData(db, [], log))) as LogNeed[],
 }
 
 /**
