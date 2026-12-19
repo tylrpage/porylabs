@@ -19,6 +19,7 @@ import type { Viewer as Seen } from '../game/types/Viewer'
 import Dialog from './Dialog.tsx'
 import NameField from './NameField.tsx'
 import FavoriteStar from './FavoriteStar.tsx'
+import Icon from './Icons.tsx'
 import { downloadJson } from './download.ts'
 import type { Session } from './session.ts'
 import { exportFileName, writeStudyFile } from './studyFile.ts'
@@ -106,7 +107,8 @@ export default function MenuBar({ study }: { study?: StudyMenus }) {
             <Menu label="File" items={file} />
             {view && <Menu label="View" items={views} />}
             {study.report && (
-              <button type="button" className="menu-button" onClick={study.report}>
+              <button type="button" className="menu-button report-button" onClick={study.report}>
+                <Icon name="report" />
                 Report
               </button>
             )}

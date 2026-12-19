@@ -169,6 +169,7 @@ const swatches: [string, string][] = [
   ['--accent-text', 'Accent text'],
   ['--tertiary', 'Tertiary'],
   ['--tertiary-text', 'Tertiary text'],
+  ['--on-tertiary', 'On tertiary'],
   ['--you', 'You'],
   ['--you-text', 'You text'],
   ['--opp', 'Opponent'],

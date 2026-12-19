@@ -82,6 +82,8 @@ export function tokens(theme: Theme): Record<string, string> {
     '--on-accent': neutral(dark ? 0.17 : 0.985),
     '--tertiary': strong(PINK, c),
     '--tertiary-text': text(PINK, c),
+    // Text on the pastel pink fill: dark in both themes.
+    '--on-tertiary': neutral(0.2),
     // Seats are a touch stronger than the accents: they're for telling players apart.
     '--you': strong(CYAN, 0.11),
     '--you-line': line(CYAN, 0.11),

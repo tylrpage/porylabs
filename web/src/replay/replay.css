@@ -107,6 +107,22 @@ input.study-title {
   --fill: var(--selected);
 }
 
+/* Report stands out from the menus: always filled, in the tertiary pink. */
+.menu-button.report-button {
+  --edge: var(--tertiary);
+  --fill: var(--tertiary);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--on-tertiary);
+  font-weight: 600;
+}
+
+.menu-button.report-button:hover {
+  --edge: var(--tertiary-text);
+  --fill: var(--tertiary);
+}
+
 .menu {
   position: relative;
 }
