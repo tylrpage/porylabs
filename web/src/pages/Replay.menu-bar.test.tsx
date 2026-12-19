@@ -1,5 +1,5 @@
 // The menu bar over an open Study (docs/replay-viewer.md, "The menu bar (M6.3)"): it replaces
-// the site header on /replay/<id>; File holds New, Rename, Change answers and Delete; View
+// the site header on /replay/<id>; File holds New | Export | Rename, Change answers, Delete | Exit; View
 // (all-seeing records only) holds Viewpoint; the ☰ holds the nav and the theme picker; the
 // menus work by keyboard.
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
@@ -106,19 +106,26 @@ describe('The menu bar', () => {
   })
 
   describe('File', () => {
-    it('holds New, Rename, Export and Delete (no Copy Study); Change answers only on an import', async () => {
+    it('holds New | Export | Rename, Delete | Exit, in groups; Change answers only on an import', async () => {
       allSeeing()
       openReplay()
       await opened()
-      const items = within(openMenu('File'))
-        .getAllByRole('menuitem')
-        .map((i) => i.textContent)
-      expect(items).toContain('New…')
-      expect(items).toContain('Rename')
-      expect(items).toContain('Export')
-      expect(items).toContain('Delete…')
-      expect(items).not.toContain('Change answers')
-      expect(items).not.toContain('Copy Study')
+      const menu = openMenu('File')
+      const entries = [...menu.querySelectorAll('[role=menuitem], hr')].map((i) =>
+        i.tagName === 'HR' ? '|' : i.textContent,
+      )
+      expect(entries).toEqual(['New…', '|', 'Export', '|', 'Rename', 'Delete…', '|', 'Exit'])
+      expect(entries).not.toContain('Copy Study')
+    })
+
+    it('Exit goes to the list, the Study still in it', async () => {
+      allSeeing()
+      playersRecord()
+      openReplay()
+      await opened()
+      pickMenuItem('File', 'Exit')
+      expect(await rows()).toHaveLength(2)
+      expect(screen.queryByRole('slider', { name: 'Action' })).toBeNull()
     })
 
     it('New opens the New dialog; what opens there is a new Study, and the open one stays listed', async () => {

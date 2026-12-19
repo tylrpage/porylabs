@@ -1,6 +1,7 @@
 // The menu bar over an open Study (docs/replay-viewer.md, "The menu bar (M6.3)"), in place of
-// the site header: the logo (home), the Study's favorite star and name (renames in place), File, View (all-seeing
-// records only), Report, and a ☰ with the site's nav and the theme picker.
+// the site header: the logo (home), the Study's favorite star and name (renames in place), File
+// (New | Export | Rename, Change answers, Delete | Exit), View (all-seeing records only), Report,
+// and a ☰ with the site's nav and the theme picker.
 import {
   lazy,
   Suspense,
@@ -11,7 +12,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import SiteNav from '../components/SiteNav.tsx'
 import ThemeSelect from '../components/ThemeSelect.tsx'
 import type { GameRecord } from '../game/solver.ts'
@@ -50,12 +51,14 @@ export default function MenuBar({ study }: { study?: StudyMenus }) {
   const [renaming, setRenaming] = useState(false)
   const [newOpen, setNewOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const file: MenuItem[] = study
+  const navigate = useNavigate()
+  // Grouped as desktop File menus are: create, save out, this Study's own, leave.
+  const file: MenuEntry[] = study
     ? [
         { label: 'New…', onSelect: () => setNewOpen(true) },
-        { label: 'Rename', onSelect: () => setRenaming(true) },
         ...(study.exportSession
           ? [
+              SEPARATOR,
               {
                 label: 'Export',
                 onSelect: () => {
@@ -68,10 +71,14 @@ export default function MenuBar({ study }: { study?: StudyMenus }) {
               },
             ]
           : []),
+        SEPARATOR,
+        { label: 'Rename', onSelect: () => setRenaming(true) },
         ...(study.changeAnswers
           ? [{ label: 'Change answers', onSelect: study.changeAnswers }]
           : []),
         { label: 'Delete…', onSelect: () => setDeleting(true) },
+        SEPARATOR,
+        { label: 'Exit', onSelect: () => void navigate('/') },
       ]
     : []
   const view = study?.view
@@ -187,10 +194,14 @@ interface MenuItem {
   checked?: boolean
 }
 
+/** A line between groups of a menu's items. */
+const SEPARATOR = 'separator' as const
+type MenuEntry = MenuItem | typeof SEPARATOR
+
 /** A menu button and its menu (WAI-ARIA menu button): Enter, Space or the arrows open it on
  *  the first (Up: last) item; the arrows, Home and End move; Enter picks; Escape closes it
  *  back to its button; Tab or a click elsewhere closes it. */
-function Menu({ label, items }: { label: string; items: MenuItem[] }) {
+function Menu({ label, items }: { label: string; items: MenuEntry[] }) {
   const [open, setOpen] = useState<null | 'first' | 'last'>(null)
   const id = useId()
   const box = useRef<HTMLDivElement>(null)
@@ -259,27 +270,33 @@ function Menu({ label, items }: { label: string; items: MenuItem[] }) {
           className="menu-list cut floating"
           onKeyDown={onMenuKey}
         >
-          {items.map((item) => (
-            <li key={item.label} role="none">
-              <button
-                type="button"
-                role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
-                aria-checked={item.checked}
-                tabIndex={-1}
-                onClick={() => {
-                  close()
-                  item.onSelect()
-                }}
-              >
-                {item.checked === undefined ? null : (
-                  <span className="menu-check" aria-hidden="true">
-                    {item.checked ? '●' : ''}
-                  </span>
-                )}
-                {item.label}
-              </button>
-            </li>
-          ))}
+          {items.map((item, i) =>
+            item === SEPARATOR ? (
+              <li key={`separator-${i}`} role="none">
+                <hr className="menu-separator" />
+              </li>
+            ) : (
+              <li key={item.label} role="none">
+                <button
+                  type="button"
+                  role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+                  aria-checked={item.checked}
+                  tabIndex={-1}
+                  onClick={() => {
+                    close()
+                    item.onSelect()
+                  }}
+                >
+                  {item.checked === undefined ? null : (
+                    <span className="menu-check" aria-hidden="true">
+                      {item.checked ? '●' : ''}
+                    </span>
+                  )}
+                  {item.label}
+                </button>
+              </li>
+            ),
+          )}
         </ul>
       )}
     </div>

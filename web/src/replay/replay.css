@@ -194,6 +194,12 @@ input.study-title {
   --fill: var(--selected);
 }
 
+.menu-separator {
+  margin: 0.3rem 0.2rem;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
 .menu-check {
   width: 0.8rem;
 }

@@ -328,8 +328,9 @@ On `/replay/<id>` one bar replaces the site header, like Google Docs': the **log
 the list), the **Study's name** (click to rename in place, in the same field as a list row's Rename),
 then menus:
 
-- **File:** **New** (the New dialog), **Rename**, **Export**, **Change answers** (imports
-  only), **Delete** (asks first, then the list).
+- **File**, grouped as desktop File menus are, with a line between groups: **New** (the New
+  dialog) | **Export** | **Rename**, **Change answers** (imports only), **Delete** (asks first,
+  then the list) | **Exit** (the list, as the logo does).
 - **View** (all-seeing records only): Viewpoint.
 - **Report** (below), at the right end beside the ☰, always filled in the tertiary pink with a
   flag icon so it's easy to find (owner, 2026-12-18).
