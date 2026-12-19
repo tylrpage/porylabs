@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { migrate, type Session } from './session.ts'
+import { migrate, withoutLiveIds, type Session } from './session.ts'
 
 const old = (fields: object) =>
   ({ kind: 'import', log: 'L', deck: 'D', answers: [], at: 2, ...fields }) as unknown as Session
@@ -38,5 +38,16 @@ describe('migrate', () => {
     const record = { format: 'porylabs-game', version: 1, nodes: [] }
     const saved = { kind: 'replay', replay: { record } } as unknown as Session
     expect(migrate(saved)).toEqual({ kind: 'replay', replay: { record, notes: [], goals: [] } })
+  })
+})
+
+describe('withoutLiveIds', () => {
+  it('drops the Live IDs before card names and keeps other brackets', () => {
+    expect(withoutLiveIds('You evolved (sv6_14) Grookey to (sv6_15) Thwackey on the Bench.')).toBe(
+      'You evolved Grookey to Thwackey on the Bench.',
+    )
+    expect(withoutLiveIds('played (sv6-5_38) Fezandipiti ex and (me1_12_ph) Ralts (x).')).toBe(
+      'played Fezandipiti ex and Ralts (x).',
+    )
   })
 })

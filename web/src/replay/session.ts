@@ -79,6 +79,13 @@ export function anonymizeLog(log: string): string {
   return anonymizer(log)(log)
 }
 
+/** Text from the log as the player reads it: without the Live IDs an export "with Pokémon IDs"
+ *  puts before each card's name ("(sv6_14) Grookey" → "Grookey"; the importer's
+ *  `strip_ids`). */
+export function withoutLiveIds(text: string): string {
+  return text.replace(/\([a-z0-9-]+_[A-Za-z0-9_]+\) /g, '')
+}
+
 /** Replaces the log's two usernames in any text from it (a line, a message about a line):
  *  yours with `you`, the opponent's with `opponent`. Files and reports use the defaults; the
  *  UI says You / Opponent. */

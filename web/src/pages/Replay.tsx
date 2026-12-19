@@ -83,7 +83,7 @@ import {
 } from '../replay/Question.tsx'
 import { sortPrizeOptions } from '../replay/prizeOrder.ts'
 import ScrubButton from '../replay/ScrubButton.tsx'
-import { anonymizer, type Session } from '../replay/session.ts'
+import { anonymizer, withoutLiveIds, type Session } from '../replay/session.ts'
 import {
   deleteReplay,
   getReplay,
@@ -547,8 +547,12 @@ function ImportSteps({
   const { prizes, played, answers, stage, at } = session
   const { result, prizeQuestion } = imported
   const [reporting, setReporting] = useState(false)
-  // Text from the log on screen says You / Opponent, never a username.
-  const named = useMemo(() => anonymizer(session.log, 'You', 'Opponent'), [session.log])
+  // Text from the log on screen says You / Opponent, never a username, and names cards
+  // without their Live IDs.
+  const named = useMemo(() => {
+    const anonymous = anonymizer(session.log, 'You', 'Opponent')
+    return (text: string) => withoutLiveIds(anonymous(text))
+  }, [session.log])
   const prizeOptions = useMemo(() => {
     if (!prizeQuestion) return []
     let end: State | null = null
