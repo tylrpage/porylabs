@@ -63,9 +63,9 @@ with none of Live's art, mat, badge shapes or colours.
   height; each player's name sits in their area's outer corner, over the board.
 - **Fixed size:** every row of the board has a fixed height in card sizes, so neither
   player's area changes size during the game (hands arriving, highlights, conditions) and
-  the board never shifts while scrubbing. The areas share the spare height, split evenly
-  either side of each mat (edge to mat = mat to hand); the grey gap around them is the
-  same on all four sides. Special Condition labels sit over the card.
+  the board never shifts while scrubbing. The areas share the spare height; each mat sits
+  against the middle line and the hand against the board's edge, so the spare height lies
+  between them, where a Bench past five can grow (owner, 2026-12-19). Special Condition labels sit over the card.
 - **Tapping** a pile or a hand opens a list of its cards (with known deck top / bottom).
   Tapping or clicking a card opens a close-up (the small image scaled up). No hover
   previews on the board: the cards are already pictures.

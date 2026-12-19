@@ -82,8 +82,12 @@ with the reason.
 - **One automatic layout per window shape, no toggle.** Wide landscape gets the log as a
   column; everything else gets it behind a button.
 - **Every card in play is one size** (owner, 2026-12-16): Active, Bench, prizes, Stadium,
-  deck and discard all take the board's card width, which leaves room for a full Bench, so
-  no zone shrinks on its own; when room runs short they all shrink together. Your hand is a
+  deck and discard all take the board's card width, which leaves room for a five-card Bench,
+  so no zone shrinks on its own; when room runs short they all shrink together. The one
+  exception: a Bench past five (a Stadium allows up to 8) changes on its own side only: one
+  row, or two rows of four (filling the row nearest the Active Spot first, growing toward
+  the hand), whichever gives the bigger cards, never bigger than the board's (owner,
+  2026-12-19). The rest of the board keeps its size. Your hand is a
   little smaller (85%), to read as apart from the board; the opponent's hand is a strip of
   small backs.
 - **Labels inside card slots are centred both ways** ("No Stadium"), so an empty slot reads
@@ -387,7 +391,7 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   border, and `line-height: normal`, which Firefox forces on dropdowns and text boxes), so a
   row of controls lines up instead of looking ragged.
 - **A button named in text looks like the button** (owner, 2026-12-18): `<span
-  className="button-name cut">Skip</span>`, not bold, so the reader knows what to look for.
+className="button-name cut">Skip</span>`, not bold, so the reader knows what to look for.
 - **Grids of options keep rows as equal as possible, with a short last row centred**
   (`useBalancedGrid`): 7 options go 4 + 3, never 5 + 2, even when the cards shrink to fit
   the height and more would fit across. The prize question is always 3×2 or 2×3 (never one

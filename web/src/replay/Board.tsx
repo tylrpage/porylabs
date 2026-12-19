@@ -81,10 +81,11 @@ function PlayerArea({
 }) {
   const v = useViewer()
   const p = v.state.players[player]
+  const mat = useBenchLayout(p.bench.length)
   const content = (
     <>
       {at === 'top' && <HandStrip player={player} />}
-      <div className="mat">
+      <div className="mat" ref={mat}>
         <Prizes player={player} />
         <div className="active-row">
           {p.active ? (
@@ -124,6 +125,45 @@ function PlayerArea({
       )}
     </section>
   )
+}
+
+// How a Bench past five is laid out (replay.css, .mat[data-bench-rows]): one row, or two
+// rows of four that grow into the spare height between the mat and the hand (the mat's
+// margin, since it sits against the middle line), whichever gives the bigger cards, never
+// bigger than the board's. The column is measured on the Active's row (the same column). The
+// Bench never changes the mat's size or the column, so measuring doesn't feed back.
+// Card widths for the Bench's gaps match replay.css: 0.12 across, 0.08 between rows.
+function useBenchLayout(count: number) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const mat = ref.current
+    const area = mat?.closest('.area')
+    const column = mat?.querySelector('.active-row')
+    if (!mat || !area || !column) return
+    const measure = () => {
+      if (count <= 5) {
+        mat.removeAttribute('data-bench-rows')
+        return
+      }
+      const style = getComputedStyle(mat)
+      const cw = parseFloat(style.getPropertyValue('--cw')) || 0
+      const room = (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0)
+      const width = column.clientWidth - 1
+      const ch = (cw * 337) / 245
+      const oneRow = Math.min(cw, width / (count + (count - 1) * 0.12))
+      const twoRows = Math.min(cw, width / (4 + 3 * 0.12), (ch + room) / ((2 * 337) / 245 + 0.08))
+      const rows = oneRow >= twoRows ? 1 : 2
+      mat.setAttribute('data-bench-rows', String(rows))
+      mat.style.setProperty('--bench-cw', `${rows === 1 ? oneRow : twoRows}px`)
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(area)
+    observer.observe(column)
+    return () => observer.disconnect()
+  }, [count])
+  return ref
 }
 
 function PokemonCard({ mon, where }: { mon: Pokemon; where: string }) {
