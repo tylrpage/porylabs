@@ -107,8 +107,11 @@ input.study-title {
   --fill: var(--selected);
 }
 
-/* Report stands out from the menus: always filled, in the tertiary pink. */
+/* Report stands out from the menus: always filled, in the tertiary pink, at the bar's right
+   end beside the ☰ (which then needn't push itself right). */
 .menu-button.report-button {
+  flex: none;
+  margin-left: auto;
   --edge: var(--tertiary);
   --fill: var(--tertiary);
   display: inline-flex;
@@ -121,6 +124,10 @@ input.study-title {
 .menu-button.report-button:hover {
   --edge: var(--tertiary-text);
   --fill: var(--tertiary);
+}
+
+.report-button + .site-menu {
+  margin-left: 0;
 }
 
 .menu {

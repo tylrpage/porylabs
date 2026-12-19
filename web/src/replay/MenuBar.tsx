@@ -106,15 +106,16 @@ export default function MenuBar({ study }: { study?: StudyMenus }) {
           <div className="menu-bar-menus">
             <Menu label="File" items={file} />
             {view && <Menu label="View" items={views} />}
-            {study.report && (
-              <button type="button" className="menu-button report-button" onClick={study.report}>
-                <Icon name="report" />
-                Report
-              </button>
-            )}
             {study.extra}
           </div>
         </>
+      )}
+      {/* At the right end, beside the ☰. */}
+      {study?.report && (
+        <button type="button" className="menu-button report-button" onClick={study.report}>
+          <Icon name="report" />
+          Report
+        </button>
       )}
       <SiteMenu />
       {newOpen && (
