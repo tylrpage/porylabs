@@ -108,6 +108,13 @@ export async function savedSession(): Promise<any> {
   return last?.session ?? null
 }
 
+/** The node the Saved Study the page saved last opened will reopen at, as saved (null: the
+ *  start; undefined: none kept). */
+export async function savedAt(): Promise<number | null | undefined> {
+  const [last] = await listStudies()
+  return last?.at
+}
+
 /** The Study the page saved last opened. */
 export async function savedStudy(): Promise<Study> {
   const saved = await savedSession()

@@ -447,11 +447,10 @@ describe('notes', () => {
     await addNote('Keep this')
     const file = await exportStudy()
 
-    // A reload keeps it.
+    // A reload keeps it, and opens on its node, where the board was left.
     cleanup()
     await reloadReplay()
     await screen.findByRole('slider', { name: 'Action' })
-    fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
     expect(noteStrip()).toHaveAccessibleName('Note: Keep this')
 
     // Dropped on the list: a new Study.
@@ -478,13 +477,10 @@ describe('notes', () => {
     expect(lineThrough(record)).not.toContain(note.node)
     expect(marks()).toBe(1)
 
-    // A reload keeps it at its branch node.
+    // A reload keeps it at its branch node, and opens there, where the board was left.
     cleanup()
     await reloadReplay()
     await screen.findByRole('slider', { name: 'Action' })
-    fireEvent.click(within(openLog()).getByRole('button', { name: /Lillie/ }))
-    closeLog()
-    fireEvent.keyDown(window, { key: 'End' })
     expect(noteStrip()).toHaveAccessibleName('Note: Off the main line')
   })
 })

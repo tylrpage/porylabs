@@ -1,7 +1,7 @@
 // Your Studies (docs/replay-viewer.md, "Getting in and out (M6.3)"): every Study saved in this
 // browser, listed on the home page, each open at /replay/<id>. The record is the solver's
 // tiny-deck game: your turn 1 after the draw is its last node (9).
-import { cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeWorker } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
@@ -19,6 +19,8 @@ import {
   noteStrip,
   openFile,
   openReplay,
+  reloadReplay,
+  savedAt,
   seedOldSession,
   seedSaved,
   seedStudy,
@@ -94,6 +96,35 @@ describe('Your Studies', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
     const sheet = screen.getByRole('dialog', { name: 'Analysis' })
     expect(within(sheet).getAllByRole('article')).toHaveLength(1)
+  })
+
+  it('reopens a Study at the node it was left on, from its row and after a reload', async () => {
+    tiny('left here')
+    openReplay()
+    const slider = () => screen.getByRole<HTMLInputElement>('slider', { name: 'Action' })
+    await screen.findByRole('slider', { name: 'Action' })
+    expect(slider().value).toBe('0')
+    for (let i = 0; i < 3; i++) fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expect(slider().value).toBe('3')
+    const left = slider().getAttribute('aria-valuetext')
+    // Written once the board stops, not on every step.
+    expect(await savedAt()).toBeUndefined()
+    await waitFor(async () => expect(await savedAt()).toBe(2), { timeout: 3000 })
+
+    goHome()
+    fireEvent.click(rowLink((await rows())[0]))
+    await screen.findByRole('slider', { name: 'Action' })
+    expect(slider().value).toBe('3')
+    expect(slider()).toHaveAttribute('aria-valuetext', left)
+
+    // The node shown is kept as it changes: the end, after a reload.
+    await toEnd()
+    const end = slider().value
+    expect(end).not.toBe('3')
+    cleanup()
+    await reloadReplay()
+    await screen.findByRole('slider', { name: 'Action' })
+    expect(slider().value).toBe(end)
   })
 
   it('lists every Saved Study, the one opened last first', async () => {

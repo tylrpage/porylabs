@@ -167,6 +167,9 @@ function NewStudy({ db, solver }: { db: CardDb; solver: Solver }) {
   return <ImportStart db={db} solver={solver} onOpen={open} />
 }
 
+/** How long the board stays on a node before it is written as the one to reopen at (ms). */
+const AT_SAVE_DELAY = 1000
+
 type Opened = { status: 'loading' } | { status: 'missing' } | { status: 'ready'; saved: SavedStudy }
 
 /** The Saved Study at `/replay/<id>`, saved after every change; an id this browser doesn't
@@ -218,6 +221,33 @@ function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: So
     },
     [save],
   )
+  // The node on the board is written only once it stops moving (or the page is left), not
+  // on every step; meanwhile it rides along with any other save.
+  const atTimer = useRef<number | undefined>(undefined)
+  const writeAt = useCallback(() => {
+    if (atTimer.current === undefined) return
+    window.clearTimeout(atTimer.current)
+    atTimer.current = undefined
+    const saved = latest.current
+    if (saved) void saveStudy(saved).then((result) => setFailed(result === 'saved' ? null : result))
+  }, [])
+  const setAt = useCallback(
+    (at: NoteAt) => {
+      const saved = latest.current
+      if (!saved || (saved.at ?? null) === at) return
+      latest.current = { ...saved, at }
+      window.clearTimeout(atTimer.current)
+      atTimer.current = window.setTimeout(writeAt, AT_SAVE_DELAY)
+    },
+    [writeAt],
+  )
+  useEffect(() => {
+    window.addEventListener('pagehide', writeAt)
+    return () => {
+      window.removeEventListener('pagehide', writeAt)
+      writeAt()
+    }
+  }, [writeAt])
   const setProgress = useCallback(
     (progress: ImportProgress) => {
       const saved = latest.current
@@ -243,7 +273,9 @@ function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: So
         <YourStudies />
       </>
     )
-  const { session, name, favorite } = opened.saved
+  const { session, name, favorite, at } = opened.saved
+  // Where the board opens and what it shows as it moves: kept, to open there again.
+  const place: BoardPlace = { openAt: at ?? null, onMove: setAt }
   // The bar over this Study, with what the session adds to its menus.
   const bar: Bar = (more) => (
     <>
@@ -267,6 +299,7 @@ function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: So
         solver={solver}
         study={session.study}
         bar={bar}
+        place={place}
         onChange={(study) => setSession({ kind: 'study', study })}
       />
     )
@@ -278,6 +311,7 @@ function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: So
         solver={solver}
         session={session}
         bar={bar}
+        place={place}
         onChange={setSession}
         onProgress={setProgress}
       />
@@ -289,6 +323,12 @@ function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: So
 type Bar = (
   more: Omit<StudyMenus, 'name' | 'onRename' | 'favorite' | 'onFavorite' | 'onDelete'>,
 ) => ReactNode
+
+/** Where a Study's board opens (the node it was left on), and each node it shows after. */
+interface BoardPlace {
+  openAt: NoteAt
+  onMove(node: NoteAt): void
+}
 
 /** The Report dialog over a board: whether it's open, and an import's part. */
 interface ViewerReport {
@@ -302,12 +342,14 @@ function StudySession({
   solver,
   study,
   bar,
+  place,
   onChange,
 }: {
   db: CardDb
   solver: Solver
   study: Study
   bar: Bar
+  place: BoardPlace
   onChange(study: Study): void
 }) {
   const parsed = useMemo(() => checkRecord(study.record, solver), [study, solver])
@@ -335,6 +377,7 @@ function StudySession({
       record={study.record}
       view={view}
       tools={tools}
+      kept={place}
       studyNotes={{ notes: study.notes, onChange: (notes) => onChange({ ...study, notes }) }}
       studyGoals={{ goals: study.goals, onChange: (goals) => onChange({ ...study, goals }) }}
       report={{ open: reporting, onClose: () => setReporting(false) }}
@@ -390,6 +433,7 @@ function ImportSession({
   solver,
   session,
   bar,
+  place,
   onChange,
   onProgress,
 }: {
@@ -397,6 +441,7 @@ function ImportSession({
   solver: Solver
   session: ImportState
   bar: Bar
+  place: BoardPlace
   onChange(session: ImportState): void
   /** Where the questions are, for Your Studies. */
   onProgress(progress: ImportProgress): void
@@ -447,6 +492,7 @@ function ImportSession({
             decklist={decklist}
             busy={job.busy}
             bar={bar}
+            place={place}
             onChange={onChange}
             onProgress={onProgress}
           />
@@ -479,6 +525,7 @@ function ImportSteps({
   decklist,
   busy,
   bar,
+  place,
   onChange,
   onProgress,
 }: {
@@ -490,6 +537,8 @@ function ImportSteps({
   /** A newer import is running: this step is on screen only until it's done. */
   busy: boolean
   bar: Bar
+  /** The finished record's board: where it opens, kept as it moves. */
+  place: BoardPlace
   onChange(session: ImportState): void
   onProgress(progress: ImportProgress): void
 }) {
@@ -937,6 +986,7 @@ function ImportSteps({
         tools={menu}
         report={report}
         notes={notes}
+        kept={place}
         studyNotes={{
           notes: rebuilt ? rebuilt.notes.moved : (session.notes ?? []),
           onChange: (n) => onChange({ ...session, notes: n }),
@@ -986,6 +1036,7 @@ function Viewer({
   studyGoals,
   panel,
   report,
+  kept,
 }: {
   db: CardDb
   solver: Solver
@@ -1015,13 +1066,24 @@ function Viewer({
   panel?: QuestionPanelSpec
   /** Report: whether the dialog is open, and what an import adds to it. */
   report: ViewerReport
+  /** A Study's board: opens at the node it was left on, and says each node it shows. */
+  kept?: BoardPlace
 }) {
   const wide = useWide()
   // The line shown runs through `tip` (undefined: the main line); `pos` is how many of its
   // actions have happened.
-  const [tip, setTip] = useState<number | undefined>(undefined)
+  // A Study opens at the node it was left on (the start when the record no longer has it).
+  const left = kept?.openAt
+  const leftAt = left != null && left < record.nodes.length ? left : undefined
+  const [tip, setTip] = useState<number | undefined>(leftAt)
   // A question opens on the board just before its action (`at` is clamped to that).
-  const [pos, setPos] = useState(stopAt === undefined && !openAtEnd ? 0 : Number.MAX_SAFE_INTEGER)
+  const [pos, setPos] = useState(() =>
+    leftAt !== undefined
+      ? lineThrough(record, leftAt).indexOf(leftAt) + 1
+      : stopAt === undefined && !openAtEnd
+        ? 0
+        : Number.MAX_SAFE_INTEGER,
+  )
   const [shownStack, setShownStack] = useState<Shown[]>([])
   const [logOpen, setLogOpen] = useState(false)
   // Analysis: a tab beside the log in the wide view, a sheet like the log's on a phone.
@@ -1121,6 +1183,10 @@ function Viewer({
   const mAt = Math.max(0, Math.min(pos, mStates.length - 1))
   const at = lineView ? Math.max(0, Math.min(linePos, last)) : mAt
   const seek = (p: number) => (lineView ? setLinePos(p) : setPos(p))
+  // The Study's node on the board (a line of a goal's tree is never one), kept as it moves.
+  const mNode: NoteAt = mAt > 0 ? (mLine[mAt - 1] ?? null) : null
+  const onMove = kept?.onMove
+  useEffect(() => onMove?.(mNode), [onMove, mNode])
   const showLine = (l: LineShown) => {
     setLineShown(l)
     const path = lineThrough(l.record, l.record.nodes.length - 1)

@@ -3,6 +3,7 @@
 // kept before becomes the first Saved Study. Every call goes through one connection, so
 // reads and writes run in the order they were made.
 import { migrate, type Session } from './session.ts'
+import type { NoteAt } from './study.ts'
 
 export interface SavedStudy {
   /** Its id in this browser: the page is `/replay/<id>`. */
@@ -19,6 +20,9 @@ export interface SavedStudy {
   pictures?: StudyPictures
   /** Starred: listed before the rest in Your Studies. */
   favorite?: boolean
+  /** The node the board showed when it was left (null: the start), where it opens again;
+   *  none opens at the start. Kept in this browser only, never in a Study file. */
+  at?: NoteAt
 }
 
 /** The cards pictured on a Saved Study's tile: each side's main Pokémon, the same ones its

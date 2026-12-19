@@ -220,8 +220,10 @@ and Start over.
   on the menu bar, marks a favorite; favorites are always listed first, and each group goes in
   the Sort order (owner, 2026-12-18). An import still at its questions is listed too,
   marked "Importing" with where it is ("question 4 of 9"); opening it continues the
-  questions. Above the rows: **New** and **Open a file** (Study files dropped on the list
-  open too), and one quiet line, "Kept in this browser only. Export a Study to keep a copy."
+  questions at the one it was left on. A Study (and a finished import) opens at the node
+  its board was left on, kept in this browser once the board stops moving or the page is
+  left (never in a Study file; the start when the record no longer has that node). Above
+  the rows: **New** and **Open a file** (Study files dropped on the list open too), and one quiet line, "Kept in this browser only. Export a Study to keep a copy."
   With no Saved Studies yet, the New options show on the page.
 - **New** (a dialog, the same from the list and from the menu bar's File): **Import from
   PTCG Live** and **New game from a decklist** (no sample for now; switched off for now, by
