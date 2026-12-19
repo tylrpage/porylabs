@@ -253,7 +253,7 @@ function Prizes({ player }: { player: number }) {
           </span>
         ))}
       </span>
-      <span className="count">{prizes.length}</span>
+      <span className="count cut">{prizes.length}</span>
     </button>
   )
 }

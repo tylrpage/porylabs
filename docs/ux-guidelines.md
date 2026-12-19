@@ -361,6 +361,13 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   than faces, and a much lighter one stood out too much). The field inside it has rounded
   corners, half the card's rounding. Seat colour is never the only cue:
   the area's name says whose cards they are.
+- **Counters on cards are our chrome, never round pills** (owner, 2026-12-18). Damage is a
+  diamond (a square turned 45°, the cut angle) in the text colour, ringed in the surface
+  colour, over a Pokémon's top-right corner. A pile's or a seen card's count is a tag flush
+  in the card's corner: its outer corner follows the card's rounding, the corner pointing
+  into the card is cut, and nothing hangs past the card's edge. The prizes' count has no card
+  corner to sit in (the fanned stack), so it floats: a cut chip (`.cut`) hanging a little past
+  the zone's edge. Both numbers are Chakra Petch.
 - **Chakra Petch for headings, the wordmark and tabs; the system font for body text.**
   Self-hosted under the OFL (Fontsource, bundled by Vite), never loaded from a font service.
   `--display` in `:root`; `h1` to `h3` take it.

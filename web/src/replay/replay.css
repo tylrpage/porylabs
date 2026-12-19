@@ -294,7 +294,9 @@ input.replay-title {
   z-index: 1;
   --note-icon: calc(var(--note-font) * 1.15);
   /* Centred on the first line: the icon's box is 1.15em tall. */
-  top: calc(var(--note-pad-y) + 1px + (var(--note-font) * var(--note-line) - var(--note-icon) * 1.15) / 2);
+  top: calc(
+    var(--note-pad-y) + 1px + (var(--note-font) * var(--note-line) - var(--note-icon) * 1.15) / 2
+  );
   font-size: var(--note-icon);
   left: 0.62rem;
   color: var(--mark);
@@ -659,21 +661,30 @@ input.replay-title {
   pointer-events: none;
 }
 
+/* A pile's count: a tag tucked into the card's bottom-right corner, flush with its edges, so it
+   never hangs over a neighbour or the highlight glow. Its outer corner follows the card's
+   rounding (5% of the width); the corner pointing into the card is cut, as on our chrome. */
 .count {
+  --tag-cut: 0.4em;
   position: absolute;
-  right: -0.25rem;
-  bottom: -0.25rem;
+  right: 0;
+  bottom: 0;
   z-index: 2;
-  min-width: 1.7em;
-  padding: 0 0.35em;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  font-size: max(0.65rem, calc(var(--cw) * 0.17));
-  font-weight: 600;
-  line-height: 1.4;
-  text-align: center;
+  min-width: 1.5em;
+  padding: 0.08em 0.3em 0.08em 0.5em;
+  color: var(--text);
+  font-family: var(--display);
+  font-size: max(0.75rem, calc(var(--cw) * 0.21));
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: right;
   font-variant-numeric: tabular-nums;
+}
+/* Not on a floating count (.cut, the prizes'), which takes the cut shape instead. */
+.count:not(.cut) {
+  border-bottom-right-radius: calc(var(--cw) * 0.05);
+  clip-path: polygon(var(--tag-cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--tag-cut));
+  background: color-mix(in oklch, var(--surface) 88%, transparent);
 }
 
 /* Pokémon in play */
@@ -715,22 +726,35 @@ input.replay-title {
   width: 100%;
 }
 
+/* Damage: a diamond (a square turned 45°, the cut corners' angle) over the card's top-right
+   corner, in the text colour with a ring of the surface so it lifts off any card art. The
+   number sits upright on it. */
 .mon-damage {
   position: absolute;
-  top: 4%;
-  right: -6%;
+  top: 1%;
+  right: -11%;
   z-index: 1;
-  min-width: 36cqi;
-  padding: 2cqi 5cqi;
-  border-radius: 999px;
-  background: var(--text);
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 44cqi;
+  aspect-ratio: 1;
   color: var(--bg);
-  font-size: max(0.6rem, 21cqi);
+  font-family: var(--display);
+  font-size: max(0.58rem, 17cqi);
   font-weight: 700;
-  line-height: 1.15;
-  text-align: center;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 0 0 2px var(--surface);
+}
+.mon-damage::before {
+  content: '';
+  position: absolute;
+  inset: 9%;
+  z-index: -1;
+  border-radius: 2px;
+  background: var(--text);
+  outline: 2px solid var(--surface);
+  transform: rotate(45deg);
 }
 
 .mon-energy {
@@ -849,11 +873,16 @@ input.replay-title {
   top: auto;
   bottom: calc(var(--i) * (100% - var(--ch)) / max(var(--n) - 1, 5));
 }
-/* The count sits on the zone's top-right corner from each player's view: by the middle line
-   for both (the top player's view is mirrored top to bottom). Inside the zone, not hanging
-   over its edge like other counts, so it stays clear of the Stadium's highlight. */
+/* The prizes' count floats rather than sitting in a card's corner (the fanned stack has no
+   corner of its own there): a cut chip hanging a little past the zone's right edge, on the
+   zone's top-right corner from each player's view: by the middle line for both (the top
+   player's view is mirrored top to bottom), so it stays clear of the Stadium's highlight. */
 .prizes .count {
-  bottom: 0;
+  --cut: 0.3em;
+  right: -0.25rem;
+  min-width: 1.9em;
+  padding: 0 0.4em;
+  text-align: center;
 }
 .area.bottom .prizes .count {
   top: 0;
@@ -1028,6 +1057,11 @@ input.replay-title {
   display: block;
   flex: none;
   width: calc(var(--cw) * 0.5);
+}
+/* Half a card: the tag in proportion to it. */
+.seen-card .count {
+  font-size: max(0.65rem, calc(var(--cw) * 0.13));
+  border-bottom-right-radius: calc(var(--cw) * 0.025);
 }
 
 .pending {
