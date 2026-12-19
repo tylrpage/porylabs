@@ -31,10 +31,11 @@ pub fn analysable(run: &Run, node: usize) -> Option<Vec<String>> {
         }
         apply_action(&mut state, i, &Arc::new(action.clone())).ok()?;
         let you = *yours.get_or_insert(state.turn_player() == Some(YOU));
-        if you || boards.is_empty() {
-            boards.push(board(&state));
+        if you {
+            boards.push(board(&state, true));
         } else {
-            boards[0] = board(&state);
+            // Only the end of their turn, without its marks: they're gone by your turn.
+            boards = vec![board(&state, false)];
         }
     }
     Some(boards)
@@ -46,8 +47,9 @@ pub fn same(run_boards: &Option<Vec<String>>, alt: &Run, node: usize) -> bool {
 }
 
 /// The board as you see it, with cards by print and identical copies interchangeable: each
-/// zone's cards sorted where order means nothing, Pokémon by what they hold and their marks.
-fn board(state: &State) -> String {
+/// zone's cards sorted where order means nothing, Pokémon by what they hold and, with
+/// `this_turn`, the marks this turn leaves on them.
+fn board(state: &State, this_turn: bool) -> String {
     let print = |id: &Id| state.print_of(*id).unwrap_or("?").to_string();
     let prints = |ids: &[Id]| ids.iter().map(print).collect::<Vec<_>>();
     let sorted = |ids: &[Id]| {
@@ -55,7 +57,11 @@ fn board(state: &State) -> String {
         v.sort();
         v
     };
-    let used = queries::abilities_used_this_turn(state);
+    let used = if this_turn {
+        queries::abilities_used_this_turn(state)
+    } else {
+        Vec::new()
+    };
     let pokemon = |pk: &Pokemon| {
         let bottom = pk.stack[0];
         format!(

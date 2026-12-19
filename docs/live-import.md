@@ -434,21 +434,20 @@ real logs happen to hit them:
   left, it's the print already settled or answered for it (owner, 2026-11-27).
 - Which Pokémon used an Ability tells its options apart only by which one the board marks
   as having used it, a mark the engine clears at the end of the turn (owner, 2026-11-27;
-  #225). It's a quiet choice (`Point.quiet`: the search still tries each copy, so the log
-  settles it when it can; the first fit stands):
-  - on the opponent's turn, always (the third rule below);
-  - on your turn, when nothing reads the mark. The engine reads it for an Ability with a card
-    file when the Ability is once a turn (`once_per_turn`) and no limit on the player covers
-    it (`only_one_per_turn_named`: after one Lunar Cycle no Lunatone can use it, so which did
-    is never read) (`Session::use_mark_read`). Without a card file the importer's text rules
-    stand in: "Once during your turn", unless "You can't use more than 1 … Ability" covers
-    the Ability itself. Asked otherwise (two Munkidori, one used Adrena-Brain: the other can
-    still use it);
-  - the effect's lasting changes are its sub-lines' own choices. A sub-line that takes its
-    Pokémon from the user instead makes the choice asked: "attach … to this Pokémon", "move
-    … from this Pokémon", "shuffle this Pokémon and all attached cards", "this Pokémon is
-    Knocked Out", and a "put N damage counters" whose Pokémon the engine fixed as the user,
-    or whose offered Pokémon leave the user out but hold another copy it could have been.
+  #225). On the opponent's turn the general rule below drops it (the mark is gone by your
+  turn). On your turn it's a quiet choice (`Point.quiet`: the search still tries each copy,
+  so the log settles it when it can; the first fit stands) when nothing reads the mark. The
+  engine reads it for an Ability with a card file when the Ability is once a turn
+  (`once_per_turn`) and no limit on the player covers it (`only_one_per_turn_named`: after
+  one Lunar Cycle no Lunatone can use it, so which did is never read)
+  (`Session::use_mark_read`). Without a card file the importer's text rules stand in: "Once
+  during your turn", unless "You can't use more than 1 … Ability" covers the Ability itself.
+  Asked otherwise (two Munkidori, one used Adrena-Brain: the other can still use it).
+  The effect's lasting changes are its sub-lines' own choices. A sub-line that takes its
+  Pokémon from the user instead makes a quiet choice asked: "attach … to this Pokémon",
+  "move … from this Pokémon", "shuffle this Pokémon and all attached cards", "this Pokémon
+  is Knocked Out", and a "put N damage counters" whose Pokémon the engine fixed as the user,
+  or whose offered Pokémon leave the user out but hold another copy it could have been.
   An "attach … to this Pokémon" line names its user: a copy other than the one the log
   says got the card (by name and spot) doesn't fit, so Teal Dance's Energy "in the Active
   Spot" settles which Ogerpon used it.
@@ -465,14 +464,16 @@ real logs happen to hit them:
   - **An answer isn't offered if no node you could analyse tells it from the current one.**
     The importer folds the run each answer leads to and compares the boards: on your turn at
     every node from the question's action to the end of the turn, on the opponent's only at
-    the end of their turn (analysis never stops during it). Boards are compared as you see
-    them, cards by print, identical copies counted as one: each zone's cards, and each
-    Pokémon's stack, attachments, damage, conditions, "Ability used" mark and the turns it came
-    into play and evolved (`import/board.rs`). It covers the order of two Teal Dances on the
+    the end of their turn and without its "Ability used" marks (analysis never stops during
+    it, and the marks are gone by your turn). Boards are compared as you see them, cards by
+    print, identical copies counted as one: each zone's cards, and each Pokémon's stack,
+    attachments, damage, conditions, "Ability used" mark and the turns it came into play and
+    evolved (`import/board.rs`). It covers the order of two Teal Dances on the
     opponent's turn (each Benched Ogerpon used it once), which Dunsparce evolved first when
     both did, and whose Energy Solar Transfer moved when it moved all of it. An opponent's
-    print question is still asked: it says what their deck holds. The rules below came first
-    and stay as fast paths (they skip the extra runs).
+    print question is still asked: it says what their deck holds. Identical copies still
+    merge first (it also narrows the search), and the engine's candidates below rule out
+    answers the card doesn't allow.
   - Identical copies merge before any choice (above: same stack, attachments, damage and
     conditions). Two bare Riolu, one evolved: not asked; with different attachments: asked.
   - An effect's conditions and targets come from its card file in the engine, not from a case
@@ -511,14 +512,9 @@ real logs happen to hit them:
     candidates, asked when they differ (Hex Hurl: the opponent's Benched Pokémon, never the
     Active). A card with no card file, a line that matches nothing the engine did, and every
     other kind of line keep the text rules as before.
-  - On the opponent's turn, a difference that is gone by the end of that turn isn't asked:
-    analysis runs only on your turn, so it can't reach a node you analyse, and the search
-    already checks the rest of that turn fits either way. Which Munkidori used Adrena-Brain
-    (#219) is one. On your turn it is still asked when the engine reads the mark (a
-    once-a-turn Ability's use changes your line tree). This extends the quiet choice above.
-    Built (#225) for the one such mark the importer chooses, which Pokémon used an Ability
-    (`pick_ability_user`; works without a card file for the card). Decided by the turn
-    (`State::turn_player`) and, on your turn, by whether the mark is read, as above.
+  - On the opponent's turn, a difference that is gone by the end of that turn isn't asked
+    (#219, #225: which Munkidori used Adrena-Brain). First built as a quiet choice for the
+    opponent's turn; since 2026-12-19 the general rule above covers it.
 - Repeated triggers (M6.2, owner, 2026-12-17). Whenever an opponent's attack or Ability could
   place damage counters on the Bench, Live logs "Battle Cage was activated. / - Damage to X
   was prevented." once per Benched Pokémon it protects, whatever was aimed where (fixtures

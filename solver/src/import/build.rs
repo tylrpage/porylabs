@@ -1010,11 +1010,12 @@ impl<'a> Builder<'a> {
     /// once a turn, not one that already used it this turn. Identical copies merge.
     ///
     /// The choice tells its options apart only by which one is marked as having used the
-    /// Ability this turn, a mark the engine clears when the turn ends. So it's quiet (the
-    /// search still tries each; the first fit stands) on the opponent's turn, which no
-    /// analysis reaches past its end, and on your turn when nothing reads the mark
-    /// (`mark_read`). The effect's lasting changes are its sub-lines' own choices; a sub-line
-    /// that takes its Pokémon from the user instead (`read_user`) makes the choice asked.
+    /// Ability this turn. When nothing reads the mark (`mark_read`) it's quiet (the search
+    /// still tries each; the first fit stands). The effect's lasting changes are its
+    /// sub-lines' own choices; a sub-line that takes its Pokémon from the user instead
+    /// (`read_user`) makes the choice asked. On the opponent's turn the mark is gone by its
+    /// end, so the question goes when no node you could analyse tells the answers apart
+    /// (`board.rs`).
     fn pick_ability_user(&mut self, p: Player, name: &str, ability: &str) -> R<Id> {
         let engine = self.engine(p);
         let waiting = engine.pending_triggers();
@@ -1091,7 +1092,7 @@ impl<'a> Builder<'a> {
             ));
         }
         let prompt = format!("Which {name} used {ability}?");
-        let quiet = self.state.turn_player() == Some(OPPONENT) || !read;
+        let quiet = !read;
         let mut seen = BTreeSet::new();
         let all = ids.len();
         let distinct: Vec<Id> = ids
