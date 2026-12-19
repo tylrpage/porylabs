@@ -1635,6 +1635,10 @@ input.study-title {
   margin: 0;
 }
 
+.import-zone textarea {
+  resize: none;
+}
+
 .zone-head {
   display: flex;
   flex-wrap: wrap;
