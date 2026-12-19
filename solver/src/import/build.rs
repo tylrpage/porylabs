@@ -3418,6 +3418,12 @@ impl<'a> Builder<'a> {
                 self.read_user();
                 u
             }
+            // The text says the user gets it, so a user the log puts elsewhere doesn't fit.
+            Some(_) if own => {
+                return contra(format!(
+                    "{card} went to another {onto}, not the one using the effect"
+                ));
+            }
             _ => self.pick_pokemon(who, onto, Some(spot), format!("Which {onto} got the {card}?"))?,
         };
         self.attached_to = Some(target);

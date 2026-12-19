@@ -1,0 +1,246 @@
+Setup
+Opponent chose heads for the opening coin flip.
+Opponent won the coin toss.
+Opponent decided to go first.
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • (mee_10) Basic Fire Energy, (mee_10) Basic Fire Energy, (mee_12) Basic Lightning Energy, (me3_62) Meowth ex, (me6_94) Legendary Pyroduct, (me3_62) Meowth ex, (mee_10) Basic Fire Energy
+Opponent played (me1_8) Chikorita to the Active Spot.
+Player played (me3_62) Meowth ex to the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played (me3_81) Poké Pad.
+- Opponent drew (me1_12_ph) Celebi.
+- Opponent shuffled their deck.
+Opponent played (me1_12_ph) Celebi to the Bench.
+Opponent attached (mee_1) Basic Grass Energy to (me1_8) Chikorita in the Active Spot.
+Opponent retreated (me1_8) Chikorita to the Bench.
+- (mee_1) Basic Grass Energy was discarded from Opponent's (me1_8) Chikorita.
+Opponent's (me1_12_ph) Celebi is now in the Active Spot.
+Opponent played (me3_81) Poké Pad.
+- Opponent drew (me1_8) Chikorita.
+- Opponent shuffled their deck.
+Opponent ended their turn.
+
+Player's Turn
+Player drew (me1_104) Mega Kangaskhan ex.
+Player played (me3_62) Meowth ex to the Bench.
+Player's (me3_62) Meowth ex used Last-Ditch Catch.
+- Player drew (sv8_170) Cyrano.
+- Player shuffled their deck.
+Player played (sv8_170) Cyrano.
+- Player drew 3 cards.
+   • (sv7_128) Terapagos ex, (sv8_76) Latias ex, (me6_84) Mega Rayquaza ex
+- Player shuffled their deck.
+Player played (sv8_76) Latias ex to the Bench.
+Player played (me1_104) Mega Kangaskhan ex to the Bench.
+Player played (sv7_128) Terapagos ex to the Bench.
+Player played (me6_84) Mega Rayquaza ex to the Bench.
+Player's (me6_84) Mega Rayquaza ex used Ruler's Roar.
+- Player attached (mee_12) Basic Lightning Energy to (me6_84) Mega Rayquaza ex on the Bench.
+- Player shuffled their cards.
+Player retreated (me3_62) Meowth ex to the Bench.
+Player's (me1_104) Mega Kangaskhan ex is now in the Active Spot.
+Player's (me1_104) Mega Kangaskhan ex used Run Errand.
+- Player drew 2 cards.
+   • (sv7_135) Glass Trumpet, (sv7_131) Area Zero Underdepths
+Player attached (mee_10) Basic Fire Energy to (me6_84) Mega Rayquaza ex on the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached (mee_1) Basic Grass Energy to (me1_12_ph) Celebi in the Active Spot.
+Opponent played (me1_8) Chikorita to the Bench.
+Opponent's (me1_12_ph) Celebi used Traverse Time.
+- Opponent drew 3 cards.
+   • (sv6_25) Teal Mask Ogerpon ex, (me1_9) Bayleef, (me1_10) Meganium
+- Opponent shuffled their deck.
+
+Player's Turn
+Player drew (sv8_170) Cyrano.
+Player's (me1_104) Mega Kangaskhan ex used Run Errand.
+- Player drew 2 cards.
+   • (sv5_145) Ciphermaniac's Codebreaking, (mee_12) Basic Lightning Energy
+Player attached (mee_10) Basic Fire Energy to (me6_84) Mega Rayquaza ex on the Bench.
+Player retreated (me1_104) Mega Kangaskhan ex to the Bench.
+Player's (me6_84) Mega Rayquaza ex is now in the Active Spot.
+Player played (sv8_170) Cyrano.
+- Player drew 3 cards.
+   • (sv6-5_38) Fezandipiti ex, (me6_84) Mega Rayquaza ex, (me6_88) Talonflame ex
+- Player shuffled their deck.
+Player played (sv7_131) Area Zero Underdepths to the Stadium spot.
+Player played (sv6-5_38) Fezandipiti ex to the Bench.
+Player played (me6_88) Talonflame ex to the Bench.
+Player played (me6_84) Mega Rayquaza ex to the Bench.
+Player's (me6_84) Mega Rayquaza ex used Ruler's Roar.
+- Player attached (mee_10) Basic Fire Energy to (me6_84) Mega Rayquaza ex on the Bench.
+- Player shuffled their cards.
+Player's (me6_84) Mega Rayquaza ex used Storm Emerald on Opponent’s (me1_12_ph) Celebi for 200 damage.
+- Damage breakdown:
+   • 4 attached Energy: 200 damage
+
+Opponent's (me1_12_ph) Celebi was Knocked Out!
+(mee_1) Basic Grass Energy was discarded from Opponent's (me1_12_ph) Celebi.
+Player took a Prize card.
+(sv10_167) Judge was added to Player's hand.
+Opponent's (me1_8) Chikorita is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played (sv6_25) Teal Mask Ogerpon ex to the Bench.
+Opponent played (sv6_25) Teal Mask Ogerpon ex to the Bench.
+Opponent played (me1_117) Forest of Vitality to the Stadium spot.
+- Player discarded (sv7_131) Area Zero Underdepths.
+Opponent played a card.
+- Player discarded 3 cards.
+   • (me3_62) Meowth ex, (me3_62) Meowth ex, (sv6-5_38) Fezandipiti ex
+Opponent evolved (me1_8) Chikorita to (me1_9) Bayleef on the Bench.
+Opponent evolved (me1_9) Bayleef to (me1_10) Meganium on the Bench.
+Opponent played (me3_62) Meowth ex to the Bench.
+Opponent's (me3_62) Meowth ex used Last-Ditch Catch.
+- Opponent drew (me1_119) Lillie's Determination.
+- Opponent shuffled their deck.
+Opponent played (me1_119) Lillie's Determination.
+- Opponent shuffled 2 cards into their deck.
+- Opponent drew 8 cards.
+Opponent's (sv6_25) Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached (mee_1) Basic Grass Energy to (sv6_25) Teal Mask Ogerpon ex on the Bench.
+- Opponent drew a card.
+Opponent's (sv6_25) Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached (mee_1) Basic Grass Energy to (sv6_25) Teal Mask Ogerpon ex on the Bench.
+- Opponent drew a card.
+Opponent played (sv1_196) Ultra Ball.
+- Opponent discarded 2 cards.
+   • (me1_117) Forest of Vitality, (sv6_25) Teal Mask Ogerpon ex
+- Opponent drew (me1_8) Chikorita.
+- Opponent shuffled their deck.
+Opponent played (me1_8) Chikorita to the Bench.
+Opponent evolved (me1_8) Chikorita to (me2-5_9) Bayleef on the Bench.
+Opponent evolved (me2-5_9) Bayleef to (me2-5_10) Mega Meganium ex on the Bench.
+Opponent ended their turn.
+
+Player's Turn
+Player drew (sv8_170) Cyrano.
+Player played (sv5_145) Ciphermaniac's Codebreaking.
+- Player shuffled their deck.
+Player retreated (me6_84) Mega Rayquaza ex to the Bench.
+Player's (me1_104) Mega Kangaskhan ex is now in the Active Spot.
+Player's (me1_104) Mega Kangaskhan ex used Run Errand.
+- Player drew 2 cards.
+   • (me1_114) Boss's Orders, (sv1_194) Switch
+Player attached (mee_12) Basic Lightning Energy to (me6_84) Mega Rayquaza ex on the Bench.
+Player played (sv1_194) Switch.
+- Player's (me6_84) Mega Rayquaza ex was switched with Player's (me1_104) Mega Kangaskhan ex to become the Active Pokémon.
+Player's (me6_84) Mega Rayquaza ex is now in the Active Spot.
+Player's (me6_84) Mega Rayquaza ex used Storm Emerald on Opponent’s (me1_8) Chikorita for 250 damage.
+- Damage breakdown:
+   • 5 attached Energy: 250 damage
+
+Opponent's (me1_8) Chikorita was Knocked Out!
+Player took a Prize card.
+(me6_88) Talonflame ex was added to Player's hand.
+Opponent's (sv6_25) Teal Mask Ogerpon ex is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played (sv6_25) Teal Mask Ogerpon ex to the Bench.
+Opponent played (me2-5_192) Lillie's Determination.
+- Opponent shuffled 2 cards into their deck.
+- Opponent drew 8 cards.
+Opponent played (sv6_143) Bug Catching Set.
+- Opponent drew 2 cards.
+   • (mee_1) Basic Grass Energy, (me2-5_9) Bayleef
+- Opponent shuffled their deck.
+Opponent played (sv6_143) Bug Catching Set.
+- Opponent drew 2 cards.
+   • (mee_1) Basic Grass Energy, (me1_8) Chikorita
+- Opponent shuffled their deck.
+Opponent's (sv6_25) Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached (mee_1) Basic Grass Energy to (sv6_25) Teal Mask Ogerpon ex in the Active Spot.
+- Opponent drew a card.
+Opponent attached (mee_1) Basic Grass Energy to (sv6_25) Teal Mask Ogerpon ex in the Active Spot.
+Opponent's (sv6_25) Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached (mee_1) Basic Grass Energy to (sv6_25) Teal Mask Ogerpon ex on the Bench.
+- Opponent drew a card.
+Opponent's (sv6_25) Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached (mee_1) Basic Grass Energy to (sv6_25) Teal Mask Ogerpon ex on the Bench.
+- Opponent drew a card.
+Opponent played (sv6_143) Bug Catching Set.
+- Opponent drew 2 cards.
+   • (mee_1) Basic Grass Energy, (mee_1) Basic Grass Energy
+- Opponent shuffled their deck.
+Opponent's (sv6_25) Teal Mask Ogerpon ex used Myriad Leaf Shower on Player’s (me6_84) Mega Rayquaza ex for 300 damage.
+- Damage breakdown:
+   • Base damage: 30 damage
+   • 9 attached Energy: 270 damage
+   • Total damage: 300 damage
+
+Player's (me6_84) Mega Rayquaza ex was Knocked Out!
+- 3 cards were discarded from Player's (me6_84) Mega Rayquaza ex.
+   • (mee_12) Basic Lightning Energy, (mee_10) Basic Fire Energy, (mee_10) Basic Fire Energy
+Opponent took 3 Prize cards.
+A card was added to Opponent's hand.
+A card was added to Opponent's hand.
+A card was added to Opponent's hand.
+Player's (me1_104) Mega Kangaskhan ex is now in the Active Spot.
+
+Player's Turn
+Player drew (sv7_133) Crispin.
+Player attached (mee_10) Basic Fire Energy to (me6_84) Mega Rayquaza ex on the Bench.
+Player played (sv7_135) Glass Trumpet.
+- Player attached (mee_12) Basic Lightning Energy to (me6_88) Talonflame ex on the Bench.
+- Player attached (mee_10) Basic Fire Energy to (sv7_128) Terapagos ex on the Bench.
+Player played (me6_88) Talonflame ex to the Bench.
+Player played (sv10_167) Judge.
+- Player shuffled 5 cards into their deck.
+   • (mee_12) Basic Lightning Energy, (me6_94) Legendary Pyroduct, (sv8_170) Cyrano, (me1_114) Boss's Orders, (sv7_133) Crispin
+- Opponent shuffled 13 cards into their deck.
+- Player drew 4 cards.
+   • (me1_131) Ultra Ball, (me1_114) Boss's Orders, (me3_62) Meowth ex, (me6_84) Mega Rayquaza ex
+- Opponent drew 4 cards.
+Player played (me1_131) Ultra Ball.
+- Player discarded 2 cards.
+   • (me6_84) Mega Rayquaza ex, (me3_62) Meowth ex
+- Player drew (sv8_56) Chien-Pao.
+- Player shuffled their deck.
+Player's (me1_104) Mega Kangaskhan ex used Run Errand.
+- Player drew 2 cards.
+   • (sv7_128) Terapagos ex, (sv7_133) Crispin
+Player retreated (me1_104) Mega Kangaskhan ex to the Bench.
+Player's (me6_84) Mega Rayquaza ex is now in the Active Spot.
+Player's (me6_84) Mega Rayquaza ex used Storm Emerald on Opponent’s (sv6_25) Teal Mask Ogerpon ex for 250 damage.
+- Damage breakdown:
+   • 5 attached Energy: 250 damage
+
+Opponent's (sv6_25) Teal Mask Ogerpon ex was Knocked Out!
+- 3 cards were discarded from Opponent's (sv6_25) Teal Mask Ogerpon ex.
+   • (mee_1) Basic Grass Energy, (mee_1) Basic Grass Energy, (mee_1) Basic Grass Energy
+Player took 2 Prize cards.
+(me1_114) Boss's Orders was added to Player's hand.
+(mee_12) Basic Lightning Energy was added to Player's hand.
+Opponent's (sv6_25) Teal Mask Ogerpon ex is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached (mee_1) Basic Grass Energy to (sv6_25) Teal Mask Ogerpon ex in the Active Spot.
+Opponent's (sv6_25) Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached (mee_1) Basic Grass Energy to (sv6_25) Teal Mask Ogerpon ex in the Active Spot.
+- Opponent drew a card.
+Opponent's (sv6_25) Teal Mask Ogerpon ex used Myriad Leaf Shower on Player’s (me6_84) Mega Rayquaza ex for 360 damage.
+- Damage breakdown:
+   • Base damage: 30 damage
+   • 11 attached Energy: 330 damage
+   • Total damage: 360 damage
+
+Player's (me6_84) Mega Rayquaza ex was Knocked Out!
+- 3 cards were discarded from Player's (me6_84) Mega Rayquaza ex.
+   • (mee_10) Basic Fire Energy, (mee_12) Basic Lightning Energy, (mee_10) Basic Fire Energy
+Opponent took 3 Prize cards.
+A card was added to Opponent's hand.
+A card was added to Opponent's hand.
+A card was added to Opponent's hand.
+Opponent took all of their Prize cards. Opponent wins.
+

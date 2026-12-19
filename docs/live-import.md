@@ -449,6 +449,9 @@ real logs happen to hit them:
     … from this Pokémon", "shuffle this Pokémon and all attached cards", "this Pokémon is
     Knocked Out", and a "put N damage counters" whose Pokémon the engine fixed as the user,
     or whose offered Pokémon leave the user out but hold another copy it could have been.
+  An "attach … to this Pokémon" line names its user: a copy other than the one the log
+  says got the card (by name and spot) doesn't fit, so Teal Dance's Energy "in the Active
+  Spot" settles which Ogerpon used it.
   Identical copies merge first, as for any choice of Pokémon. This replaced a text check
   (asked whenever the text said "this Pokémon").
   A once-a-turn Ability ("Once during your turn") is never offered for a Pokémon that
