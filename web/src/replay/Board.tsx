@@ -180,11 +180,11 @@ function PokemonCard({ mon, where }: { mon: Pokemon; where: string }) {
       {(conditions.length > 0 || abilityUsed) && (
         <span className="mon-conds">
           {conditions.map((c) => (
-            <span key={c} className="cond">
+            <span key={c} className="cond cut">
               {c}
             </span>
           ))}
-          {abilityUsed && <span className="cond ability-used">Ability used</span>}
+          {abilityUsed && <span className="cond cut ability-used">Ability used</span>}
         </span>
       )}
     </button>
@@ -194,7 +194,7 @@ function PokemonCard({ mon, where }: { mon: Pokemon; where: string }) {
 /** Marks a question's option on the board; the outline alone would be colour only. */
 function PickTag({ picked }: { picked: boolean }) {
   return (
-    <span className={cls('pick-tag', picked && 'picked')} aria-hidden="true">
+    <span className={cls('pick-tag cut', picked && 'picked')} aria-hidden="true">
       {picked ? 'Picked' : 'Pick'}
     </span>
   )

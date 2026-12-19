@@ -245,7 +245,7 @@ export function OptionsPanel({
               >
                 <CardFace db={v.db} print={print} />
                 <span className="list-name">{name}</span>
-                {isPicked && <span className="pick-tag picked">Picked</span>}
+                {isPicked && <span className="pick-tag cut picked">Picked</span>}
               </button>
             </li>
           )
@@ -304,7 +304,7 @@ export function PrintsPanel({
               >
                 <CardFace db={v.db} print={print} />
                 <span className="list-name">{name}</span>
-                {isPicked && <span className="pick-tag picked">Picked</span>}
+                {isPicked && <span className="pick-tag cut picked">Picked</span>}
               </button>
             </li>
           )

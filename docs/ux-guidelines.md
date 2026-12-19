@@ -367,7 +367,9 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   in the card's corner: its outer corner follows the card's rounding, the corner pointing
   into the card is cut, and nothing hangs past the card's edge. The prizes' count has no card
   corner to sit in (the fanned stack), so it floats: a cut chip (`.cut`) hanging a little past
-  the zone's edge. Both numbers are Chakra Petch.
+  the zone's edge. Both numbers are Chakra Petch. Markers floating over a card (Special
+  Conditions, Ability used, the Pick tag) are the same kind of cut chip in Chakra Petch; Ability
+  used is fainter (muted text, no edge) since it only lasts the turn.
 - **Chakra Petch for headings, the wordmark and tabs; the system font for body text.**
   Self-hosted under the OFL (Fontsource, bundled by Vite), never loaded from a font service.
   `--display` in `:root`; `h1` to `h3` take it.

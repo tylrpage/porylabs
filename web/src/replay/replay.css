@@ -826,18 +826,22 @@ input.replay-title {
   gap: 2px;
 }
 
+/* A marker floating over a card (a condition, Ability used): a cut chip (.cut), like the
+   prizes' count. */
 .cond {
-  padding: 0 0.3em;
-  border: 1px solid var(--border);
-  border-radius: 0.3em;
-  background: var(--surface);
+  --cut: 0.3em;
+  padding: 0 0.4em;
+  font-family: var(--display);
   font-size: max(0.6rem, calc(var(--cw) * 0.15));
+  font-weight: 600;
   line-height: 1.3;
 }
-/* Fainter than a Special Condition: it only lasts the turn. */
+/* Fainter than a Special Condition: it only lasts the turn. No edge, lighter muted text (a
+   dashed edge can't follow the cut). */
 .cond.ability-used {
-  border-style: dashed;
+  --edge: var(--surface);
   color: var(--muted);
+  font-weight: 500;
 }
 
 /* Prizes: a stack straight down the left side with a count. Cards keep the spacing of a full
@@ -1878,10 +1882,13 @@ input.replay-title {
   top: 0.15rem;
   z-index: 3;
   transform: translateX(-50%);
-  padding: 0 0.35rem;
-  border-radius: 0.25rem;
-  background: var(--accent);
+  /* A cut chip (.cut), like the board's other markers: filled once picked. */
+  --cut: 0.3rem;
+  --edge: var(--accent);
+  --fill: var(--accent);
+  padding: 0 0.45rem;
   color: var(--on-accent);
+  font-family: var(--display);
   font-size: 0.7rem;
   font-weight: 700;
   line-height: 1.4;
@@ -1890,9 +1897,9 @@ input.replay-title {
 }
 
 .pick-tag:not(.picked) {
-  background: var(--surface);
+  --edge: var(--accent-line);
+  --fill: var(--surface);
   color: var(--accent-text);
-  border: 1px solid var(--accent-line);
 }
 
 .hand-card,
