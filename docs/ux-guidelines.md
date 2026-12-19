@@ -124,6 +124,9 @@ contain` (`-x` for rows that only scroll sideways, so a vertical wheel over a wi
   tap opens the close-up as everywhere, and the close-up has **Confirm** for options. The
   banner's **Next** stays disabled until a pick is confirmed, then is strongly highlighted,
   so it's obvious when you can move on (`docs/live-import.md`).
+- **The cards in question stay highlighted once answered** (owner, 2026-12-18), on the board
+  or in a panel: every option on the board keeps its outline, and the prize panel's unknown
+  and filled-in prizes all glow (the taken ones aren't in question and don't).
 - **Multi-select questions toggle in the close-up, too.** "Pick one or more" (the
   opponent's prints) still never picks on a bare tap: the close-up's button reads **Add**
   or **Remove**, picked options show "Picked" in the grid, and Next enables once at least

@@ -103,7 +103,7 @@ export default function PrizePanel({
           <li key={`f${i}`} style={prizes.itemStyle}>
             <button
               type="button"
-              className="option"
+              className="option asked"
               aria-label={`${label(print)}, filled in`}
               onClick={() =>
                 v.show({
@@ -132,7 +132,8 @@ export default function PrizePanel({
           <li key={`u${i}`} style={prizes.itemStyle}>
             <button
               type="button"
-              // The cards in question glow, as on the board; the filled-in ones don't.
+              // The prizes in question (unknown or filled in) glow, as a board question's
+              // options all stay highlighted.
               className="option asked"
               aria-label="Unknown prize. Fill it in"
               disabled={question.options.length === 0}
