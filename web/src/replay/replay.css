@@ -580,7 +580,8 @@ input.study-title {
    .replay-page beats `.board button`'s radius. */
 .replay-page .hit,
 .replay-page .mon.hit .mon-card::after,
-.option-cards .option.picked .rc {
+.option-cards .option.picked .rc,
+.option-cards .option.asked:enabled .rc {
   box-shadow: var(--glow);
   border-radius: 5% / 3.6%;
 }
