@@ -282,8 +282,9 @@ input.replay-title {
   position: relative;
   z-index: 5;
   flex: none;
-  --note-pad: 0.3rem 1.9rem;
-  --note-font: 0.9rem;
+  --note-pad-y: 0.38rem;
+  --note-pad: var(--note-pad-y) 2.1rem;
+  --note-font: 0.95rem;
   --note-line: 1.35;
 }
 
@@ -291,9 +292,11 @@ input.replay-title {
 .note-bar > .icon {
   position: absolute;
   z-index: 1;
-  top: calc(0.3rem + 1px + var(--note-font) * (var(--note-line) - 1.15) / 2);
-  font-size: var(--note-font);
-  left: 0.6rem;
+  --note-icon: calc(var(--note-font) * 1.15);
+  /* Centred on the first line: the icon's box is 1.15em tall. */
+  top: calc(var(--note-pad-y) + 1px + (var(--note-font) * var(--note-line) - var(--note-icon) * 1.15) / 2);
+  font-size: var(--note-icon);
+  left: 0.62rem;
   color: var(--mark);
   pointer-events: none;
 }
@@ -314,7 +317,7 @@ input.replay-title {
 
 .note-chevron {
   position: absolute;
-  top: calc(0.3rem + 1px);
+  top: calc(var(--note-pad-y) + 1px);
   right: 0.6rem;
   font-size: var(--note-font);
   line-height: var(--note-line);
@@ -358,7 +361,8 @@ input.replay-title {
   gap: 0;
 }
 
-.note-panel textarea {
+/* More specific than `.note-text textarea` (a goal note's type), so the panel keeps the bar's. */
+.note-panel .note-text textarea {
   flex: 1;
   min-height: 0;
   padding: var(--note-pad);
