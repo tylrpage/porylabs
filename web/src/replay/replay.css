@@ -101,9 +101,11 @@ input.study-title {
   --fill: transparent;
 }
 
-/* A menu (File, View) shows it's a button at rest: an edge and a caret. */
+/* A menu (File, View) shows it's a button at rest: an edge and a caret. Its fill is opaque
+   and close to the page's (a see-through fill lets the edge layer show through as grey). */
 .menu-button.dropdown {
   --edge: var(--border);
+  --fill: var(--surface);
   display: inline-flex;
   align-items: center;
   gap: 0.15rem;
@@ -125,6 +127,7 @@ input.study-title {
 .menu-button.dropdown:hover,
 .menu-button.dropdown[aria-expanded='true'] {
   --edge: var(--muted);
+  --fill: color-mix(in srgb, var(--text) 5%, var(--surface));
 }
 
 /* Report stands out from the menus: always filled, in the tertiary pink, at the bar's right

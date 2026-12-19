@@ -335,7 +335,9 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   the header's tabs have it by default). A picture of a card is never clipped, and our card
   backs keep the cards' shape. The shape is two background gradients, not a clip, so nothing
   inside is cut off and `background: none; border: none` takes it away (bare buttons over
-  cards). Focus shows as a stronger edge, since a square outline wouldn't follow the cut; a
+  cards). The edge gradient lies under the fill, so a see-through `--fill` shows the edge
+  colour across the whole box: a box with a visible edge needs an opaque fill
+  (`var(--surface)`, or a `color-mix` into it). Focus shows as a stronger edge, since a square outline wouldn't follow the cut; a
   floating box's shadow is a `drop-shadow` filter for the same reason. A dashed edge can't
   follow the cut, so a dashed field (the line tree's "If you draw") stays square.
 - **A highlighted card glows** (owner, 2026-12-16): a 2px ring in its seat's line shade
