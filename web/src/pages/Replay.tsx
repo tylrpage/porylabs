@@ -766,6 +766,7 @@ function ImportSteps({
         : []
     const step: BannerStep = {
       prompt: printsQuestion.prompt,
+      line: 'Pick every one you saw your opponent play.',
       index: at,
       count,
       ready: picked.length > 0 && picksFit,
