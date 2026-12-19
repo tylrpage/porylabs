@@ -160,7 +160,7 @@ input.study-title {
 }
 
 .dialog.new-study {
-  width: min(72rem, calc(100vw - 2rem));
+  width: min(47rem, calc(100vw - 2rem));
   max-width: none;
 }
 
