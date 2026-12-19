@@ -308,7 +308,7 @@ function SiteMenu() {
       <button
         ref={button}
         type="button"
-        className="menu-button"
+        className="menu-button dropdown"
         aria-label="Site menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}

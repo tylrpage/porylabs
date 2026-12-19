@@ -101,14 +101,19 @@ input.study-title {
   --fill: transparent;
 }
 
-/* A menu (File, View) shows it's a button at rest: an edge and a caret. Its fill is opaque
-   and close to the page's (a see-through fill lets the edge layer show through as grey). */
+/* A menu's button (File, View, the ☰) looks like a button at rest: an edge, and File and View
+   a caret. Its fill is opaque and close to the page's (a see-through fill lets the edge layer
+   show through as grey). */
 .menu-button.dropdown {
   --edge: var(--border);
   --fill: var(--surface);
   display: inline-flex;
   align-items: center;
   gap: 0.15rem;
+}
+
+/* With the caret, the right padding shrinks so it sits close to the edge. */
+.menu-button.dropdown:has(> .icon) {
   padding-right: 0.4rem;
 }
 
