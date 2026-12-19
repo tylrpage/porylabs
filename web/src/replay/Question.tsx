@@ -149,19 +149,21 @@ export function ImportIntro({
       <section className="import-intro cut" aria-labelledby={heading}>
         <h2 id={heading}>A few questions before the replay</h2>
         <p>
-          A PTCG Live log leaves some details out, but we&apos;ve worked out as much about the game
-          as possible.{' '}
+          A PTCG Live log leaves some details out, so we&apos;ve worked out as much about the game
+          as possible.
+        </p>
+        <p>
           <strong>
             {count} {count === 1 ? 'question' : 'questions'}
           </strong>{' '}
-          {count === 1 ? 'is' : 'are'} left.
+          {count === 1 ? 'is' : 'are'} left for you to answer in the next screen.
         </p>
         <ul>
           <li>Every option shown fits the rest of the game.</li>
-          <li>An answer can settle other questions, so the count may go down.</li>
           <li>
-            <strong>Skip</strong> picks one of those options for you.
+            <span className="button-name cut">Skip</span> picks one of those valid options for you.
           </li>
+          <li>An answer can settle other questions, so the question count may go down.</li>
         </ul>
         {notes}
         <div className="zone-actions">

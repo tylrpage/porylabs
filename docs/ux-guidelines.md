@@ -366,6 +366,8 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
 - **Buttons are the same height as dropdowns and text boxes** (same vertical padding and
   border, and `line-height: normal`, which Firefox forces on dropdowns and text boxes), so a
   row of controls lines up instead of looking ragged.
+- **A button named in text looks like the button** (owner, 2026-12-18): `<span
+  className="button-name cut">Skip</span>`, not bold, so the reader knows what to look for.
 - **Grids of options keep rows as equal as possible, with a short last row centred**
   (`useBalancedGrid`): 7 options go 4 + 3, never 5 + 2, even when the cards shrink to fit
   the height and more would fit across. The prize question is always 3×2 or 2×3 (never one

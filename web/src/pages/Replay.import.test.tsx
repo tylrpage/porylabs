@@ -234,13 +234,13 @@ describe('Live log import', () => {
       const shown = await screen.findByRole('region', { name: 'A few questions before the replay' })
       expect(screen.queryByRole('region', { name: 'Import question' })).toBeNull()
       expect(shown).toHaveTextContent(
-        "A PTCG Live log leaves some details out, but we've worked out as much about the game as possible.",
+        "A PTCG Live log leaves some details out, so we've worked out as much about the game as possible.",
       )
       expect(shown).toHaveTextContent('Every option shown fits the rest of the game.')
       expect(shown).toHaveTextContent(
-        'An answer can settle other questions, so the count may go down.',
+        'An answer can settle other questions, so the question count may go down.',
       )
-      expect(shown).toHaveTextContent('Skip picks one of those options for you.')
+      expect(shown).toHaveTextContent('Skip picks one of those valid options for you.')
       const count = Number(/(\d+) questions are left/.exec(shown.textContent!)![1])
       // The Charcadet prints, the card questions, and your prizes last.
       expect(count).toBeGreaterThan(2)
@@ -268,7 +268,7 @@ describe('Live log import', () => {
       pickSample(live, /Festival Lead/)
       fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
       const shown = await screen.findByRole('region', { name: 'A few questions before the replay' })
-      expect(shown).toHaveTextContent('1 question is left.')
+      expect(shown).toHaveTextContent('1 question is left')
       fireEvent.click(within(shown).getByRole('button', { name: 'Start' }))
       const banner = screen.getByRole('region', { name: 'Import question' })
       expect(banner).toHaveTextContent('What were your prize cards?')

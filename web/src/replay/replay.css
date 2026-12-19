@@ -1689,7 +1689,7 @@ input.study-title {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
-  width: min(100%, 34rem);
+  width: min(100%, 37rem);
   margin: 1rem auto;
   padding: 1rem 1.25rem;
   line-height: 1.45;

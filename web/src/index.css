@@ -334,6 +334,12 @@ button:hover {
   --edge: var(--accent-line);
 }
 
+/* A button named in text, drawn like the button (add `cut`); not pressable. */
+.button-name {
+  padding: 0.05rem 0.6rem;
+  white-space: nowrap;
+}
+
 /* The one action a screen is waiting for (Import, Confirm, Next once it can be pressed). */
 button.primary {
   --edge: var(--accent-line);
