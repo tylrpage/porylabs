@@ -968,16 +968,6 @@ function ImportSteps({
     )
   }
 
-  const notes = (
-    <>
-      {stopNote}
-      {result.unknownCards.length > 0 && (
-        <p className="import-note muted small">
-          The import doesn&apos;t know these cards yet: {result.unknownCards.join(', ')}.
-        </p>
-      )}
-    </>
-  )
   return (
     <>
       <Viewer
@@ -987,7 +977,7 @@ function ImportSteps({
         record={result.record}
         tools={menu}
         report={report}
-        notes={notes}
+        notes={stopNote}
         kept={place}
         replayNotes={{
           notes: rebuilt ? rebuilt.notes.moved : (session.notes ?? []),
