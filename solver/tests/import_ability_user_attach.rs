@@ -28,3 +28,27 @@ fn teal_dance_user_is_the_pokemon_that_got_the_energy() {
         assert!(at.is_empty(), "line {line}: {at:?}");
     }
 }
+
+/// Lines 165 and 168: the opponent's two Benched Ogerpon each use Teal Dance once, so the
+/// order only changes the board between the two lines. Nothing you could analyse tells the
+/// answers apart (the next is your turn), so it isn't asked. Which Ogerpon was promoted at
+/// line 224 still is: one had 2 Energy, the other 1.
+#[test]
+fn the_order_of_two_teal_dances_on_the_opponents_turn_is_not_asked() {
+    let log = read("tests/fixtures/live/mrayquaza-ogerpon.txt");
+    let input = ImportInput {
+        decklist: decklist(&read("tests/fixtures/live/mrayquaza-ogerpon.deck.txt")),
+        ..Default::default()
+    };
+    let r = import::import(&log, &cards(), &input);
+    assert_eq!(r.stop, None);
+    let asked: Vec<_> = r
+        .questions
+        .iter()
+        .map(|q| (q.key.line, q.prompt.as_str()))
+        .collect();
+    assert_eq!(
+        asked,
+        vec![(224, "Which Teal Mask Ogerpon ex became the Active Pokémon?")]
+    );
+}

@@ -555,10 +555,18 @@ describe('Live log import', () => {
   })
 
   it('asks whose Energy moved on the board: only the Pokémon it could have come from', async () => {
+    // The log's first Solar Transfer moves all four Grass Energy to Venusaur, so whose each
+    // was isn't asked (the board after it is the same): cut it to two, where the rest shows.
+    const toVenusaur =
+      '- Player attached Basic Grass Energy to Mega Venusaur ex in the Active Spot.\n'
+    const log = venusaurLog.replace(/\r\n/g, '\n')
+    const at = log.indexOf(toVenusaur.repeat(4))
+    expect(at).toBeGreaterThan(0)
+    const cutLog = log.slice(0, at) + toVenusaur.repeat(2)
     renderReplay()
     const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
     fireEvent.change(within(live).getByLabelText('PTCG Live log'), {
-      target: { value: venusaurLog },
+      target: { value: cutLog },
     })
     fireEvent.change(within(live).getByLabelText('Your decklist'), {
       target: { value: venusaurDeck },
@@ -569,8 +577,14 @@ describe('Live log import', () => {
     const prompt = 'Which Pokémon was Basic Grass Energy moved from?'
     await screen.findByRole('region', { name: 'Import question' })
     const banner = () => screen.getByRole('region', { name: 'Import question' })
+    // Without the rest of the game, which N's Zorua got the opponent's Binding Mochi is
+    // asked first: answer it.
+    expect(banner()).toHaveTextContent("Which N's Zorua got the Binding Mochi?")
+    fireEvent.click(screen.getAllByRole('button', { name: /, an option to pick$/ })[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    fireEvent.click(within(banner()).getByRole('button', { name: 'Next' }))
     expect(banner()).toHaveTextContent(prompt)
-    expect(banner()).toHaveTextContent(/1 of \d/)
+    expect(banner()).toHaveTextContent(/2 of \d/)
     // Asked on the board: no options panel, nothing to switch to.
     expect(screen.queryByRole('region', { name: prompt })).toBeNull()
     expect(within(banner()).queryByRole('button', { name: 'Show board' })).toBeNull()

@@ -9,6 +9,7 @@
 //!   choice is settled; otherwise it's a **guess**, asked as a question. Answers fix picks
 //!   and the whole thing re-runs.
 
+mod board;
 pub mod build;
 pub mod log;
 pub mod table;
@@ -307,13 +308,24 @@ fn import_read(log_text: &str, read: &log::Log, cards: &Cards, input: &ImportInp
         let mut fits = vec![point.picked];
         // A quiet choice is never asked: the first fit stands.
         if !point.forced && !point.quiet {
+            // An answer you couldn't tell from the current one at any node you could analyse
+            // isn't offered (an opponent's print still is: it says what their deck holds).
+            let boards = point
+                .opponent_print
+                .is_none()
+                .then(|| board::analysable(&run, point.node));
             for j in 0..point.options.len() {
                 if j == point.picked {
                     continue;
                 }
                 let mut prefix = picks[..i].to_vec();
                 prefix.push(j);
-                if may_fit(first_fit(&mut search, &prefix, &mut passes)) {
+                let fit = first_fit(&mut search, &prefix, &mut passes);
+                let alike = match (&fit, &boards) {
+                    (Ok(alt), Some(b)) => board::same(b, alt, point.node),
+                    _ => false,
+                };
+                if !alike && may_fit(fit) {
                     fits.push(j);
                 }
             }

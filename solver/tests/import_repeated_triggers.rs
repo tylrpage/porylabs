@@ -61,13 +61,14 @@ fn fingerprint(r: &ImportResult) -> String {
 /// Ruins' counters are on the Dunsparce Buddy-Buddy Poffin just Benched, not on the identical
 /// one Benched before (`import_follow_effect.rs`); its questions are the same. Since #225 it
 /// no longer asks which Munkidori used Adrena-Brain on the opponent's turns (three questions);
-/// its tables are the same.
+/// its tables are the same. Since it stopped asking what no node you could analyse tells
+/// apart, it doesn't ask which Dunsparce evolved first (both do that turn); same tables.
 #[test]
 fn the_questions_and_tables_are_as_before() {
     let before = [
         ("alakazam-dragapult", "27d70df8fbd0122f"),
         ("alakazam-gengar", "ac8a885a02e88a18"),
-        ("alakazam-mgolisopod", "4de66ce1d164ad22"),
+        ("alakazam-mgolisopod", "e57e63cffc6db010"),
     ];
     let mut got = Vec::new();
     for (name, _) in before {

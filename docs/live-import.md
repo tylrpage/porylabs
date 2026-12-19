@@ -460,9 +460,19 @@ real logs happen to hit them:
   Ability each turn", or an Ability with "Last-Ditch" in its name) makes a second use that
   turn a contradiction, whichever Pokémon it is (`queries::ability_uses_this_turn`). The
   board shows "Ability used" on the Pokémon that used it until the turn ends.
-- No question whose answer changes nothing (M6.2, owner, 2026-12-17; #82, #218, #219). Three
-  rules, and no general before-and-after board comparison (a real log showing a question none
-  of them catches becomes an idea issue):
+- No question whose answer changes nothing (M6.2, owner, 2026-12-17; #82, #218, #219; the
+  general rule, owner, 2026-12-19):
+  - **An answer isn't offered if no node you could analyse tells it from the current one.**
+    The importer folds the run each answer leads to and compares the boards: on your turn at
+    every node from the question's action to the end of the turn, on the opponent's only at
+    the end of their turn (analysis never stops during it). Boards are compared as you see
+    them, cards by print, identical copies counted as one: each zone's cards, and each
+    Pokémon's stack, attachments, damage, conditions, "Ability used" mark and the turns it came
+    into play and evolved (`import/board.rs`). It covers the order of two Teal Dances on the
+    opponent's turn (each Benched Ogerpon used it once), which Dunsparce evolved first when
+    both did, and whose Energy Solar Transfer moved when it moved all of it. An opponent's
+    print question is still asked: it says what their deck holds. The rules below came first
+    and stay as fast paths (they skip the extra runs).
   - Identical copies merge before any choice (above: same stack, attachments, damage and
     conditions). Two bare Riolu, one evolved: not asked; with different attachments: asked.
   - An effect's conditions and targets come from its card file in the engine, not from a case

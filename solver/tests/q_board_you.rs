@@ -140,21 +140,30 @@ fn the_lunatone_that_used_lunar_cycle_is_marked() {
 const VENUSAUR: &str = "tests/fixtures/live/venusaur-solar-transfer.txt";
 
 /// Which attached Energy moved (Solar Transfer) is asked as whose it was: the options are
-/// the Pokémon it could have moved from, so the page asks it on the board.
+/// the Pokémon it could have moved from, so the page asks it on the board. In the real log
+/// the first Solar Transfer moves every Grass Energy to Venusaur, so whose each was is never
+/// asked (the board after it is the same): here it moves two of them and the log ends
+/// there, so where the other two stay shows.
 #[test]
 fn whose_energy_moved_is_a_board_pick() {
-    let log = read(VENUSAUR);
+    let to_venusaur = "- Player attached Basic Grass Energy to Mega Venusaur ex in the Active Spot.\n";
+    let full = read(VENUSAUR);
+    let at = full
+        .find(&to_venusaur.repeat(4))
+        .expect("the first Solar Transfer");
+    let log = format!("{}{}", &full[..at], to_venusaur.repeat(2));
     let input = ImportInput {
         decklist: decklist(&read("tests/fixtures/live/venusaur-solar-transfer.deck.txt")),
         ..Default::default()
     };
     let r = run(&log, &input);
-    let first = &r.questions[0];
+    assert_eq!(r.stop, None);
+    let moved = "Which Pokémon was Basic Grass Energy moved from?";
+    let first = r.questions.iter().find(|q| q.prompt == moved).expect("asked");
     assert_eq!(
         first.key.line,
         line_of(&log, "Player's Mega Venusaur ex used Solar Transfer.", 0)
     );
-    assert_eq!(first.prompt, "Which Pokémon was Basic Grass Energy moved from?");
     let state = game::fold(&r.record, Some(first.node - 1)).unwrap();
     let ps = &state.players[0];
     let cards = cards();
