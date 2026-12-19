@@ -9,11 +9,11 @@ import { answer, FakeWorker, notAnsweredYet, running, tooBig } from '../game/fak
 import type { GoalAnswer } from '../game/types/GoalAnswer.ts'
 import { loadSolver } from '../game/solver.ts'
 import type { GoalOdds } from '../game/types/GoalOdds.ts'
-import type { StudyGoal } from '../replay/study.ts'
+import type { ReplayGoal } from '../replay/replay.ts'
 import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
-import { forgetSaved, openReplay, seedStudy } from './replayTestPage.tsx'
+import { forgetSaved, openReplay, seedReplay } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -22,7 +22,7 @@ beforeAll(async () => {
   await loadSolver(bytes)
 })
 
-const seed = (goals: StudyGoal[]) => seedStudy({ record: JSON.parse(tinyDeck), notes: [], goals })
+const seed = (goals: ReplayGoal[]) => seedReplay({ record: JSON.parse(tinyDeck), notes: [], goals })
 
 beforeEach(() => {
   FakeWorker.all = []
@@ -41,7 +41,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const inHand: StudyGoal = {
+const inHand: ReplayGoal = {
   id: 0,
   node: 9,
   rows: [[{ part: 'inHand', key: 'card:ASC-113', atLeast: 1 }]],
@@ -108,16 +108,16 @@ describe('the goal builder', () => {
 })
 
 describe('a goal this version can not answer', () => {
-  const inPlay: StudyGoal = {
+  const inPlay: ReplayGoal = {
     id: 1,
     node: 9,
     rows: [[{ part: 'inPlay', key: 'card:ASC-113', atLeast: 1, where: 'inPlay' }]],
     horizon: 'thisTurn',
   }
-  const nextTurn: StudyGoal = { ...inHand, id: 2, horizon: 'nextTurn' }
+  const nextTurn: ReplayGoal = { ...inHand, id: 2, horizon: 'nextTurn' }
   // From the setup (owner, 2026-12-04): the line rules don't cover the opening hand and the
   // opponent's turn yet.
-  const setup: StudyGoal = { ...inHand, id: 3, horizon: 'yourTurn1' }
+  const setup: ReplayGoal = { ...inHand, id: 3, horizon: 'yourTurn1' }
 
   it('opens marked "Not available yet" and runs nothing', async () => {
     seed([nextTurn, setup])

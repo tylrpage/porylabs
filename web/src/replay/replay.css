@@ -39,7 +39,7 @@
   color: var(--opp-text);
 }
 
-/* The menu bar over an open Study, in place of the site header (docs/replay-viewer.md). */
+/* The menu bar over an open Replay, in place of the site header (docs/replay-viewer.md). */
 
 .menu-bar {
   display: flex;
@@ -63,7 +63,7 @@
   margin-right: -0.7rem;
 }
 
-.study-title {
+.replay-title {
   --edge: transparent;
   --fill: transparent;
   /* The one part of the bar that gives way: the bar stays on one row (docs/ux-guidelines.md). */
@@ -77,11 +77,11 @@
   font-size: 0.95rem;
 }
 
-button.study-title:hover {
+button.replay-title:hover {
   --edge: var(--border);
 }
 
-input.study-title {
+input.replay-title {
   --edge: var(--border);
   --fill: var(--surface);
   flex: 1 1 28rem;
@@ -216,7 +216,7 @@ input.study-title {
   flex-direction: column;
 }
 
-.dialog.new-study {
+.dialog.new-replay {
   width: min(47rem, calc(100vw - 2rem));
   max-width: none;
 }
@@ -1719,7 +1719,7 @@ input.study-title {
   font-size: 0.9rem;
 }
 
-/* A box's label with a dropdown that fills the box (Use a deck from your Studies). */
+/* A box's label with a dropdown that fills the box (Use a deck from your Replays). */
 .zone-label-row {
   display: flex;
   flex-wrap: wrap;
@@ -1732,7 +1732,7 @@ input.study-title {
   margin-right: auto;
 }
 
-.study-deck-select {
+.replay-deck-select {
   max-width: 100%;
 }
 

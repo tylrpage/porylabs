@@ -8,10 +8,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { answer, FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
-import type { StudyGoal } from '../replay/study.ts'
+import type { ReplayGoal } from '../replay/replay.ts'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
-import { forgetSaved, openReplay, savedStudy, seedStudy } from './replayTestPage.tsx'
+import { forgetSaved, openReplay, savedReplay, seedReplay } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -22,15 +22,15 @@ beforeAll(async () => {
 
 const PASSIVE = 'If your opponent does nothing on their turn'
 
-const goalAt = (id: number, horizon: StudyGoal['horizon']): StudyGoal => ({
+const goalAt = (id: number, horizon: ReplayGoal['horizon']): ReplayGoal => ({
   id,
   node: 9,
   rows: [[{ part: 'inHand', key: 'card:ASC-113', atLeast: 1 }]],
   horizon,
 })
 
-const seed = (goals: StudyGoal[]) => seedStudy({ record: JSON.parse(tinyDeck), notes: [], goals })
-const saved = () => savedStudy() as Promise<{ goals: StudyGoal[] }>
+const seed = (goals: ReplayGoal[]) => seedReplay({ record: JSON.parse(tinyDeck), notes: [], goals })
+const saved = () => savedReplay() as Promise<{ goals: ReplayGoal[] }>
 
 beforeEach(() => {
   FakeWorker.all = []

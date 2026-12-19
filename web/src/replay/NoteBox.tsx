@@ -2,7 +2,7 @@
 // note bar at the top of the board (a node's note) and at the bottom of a goal card.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import Icon from './Icons.tsx'
-import { MAX_NOTE } from './study.ts'
+import { MAX_NOTE } from './replay.ts'
 
 /** A note's text box: saved as you type; emptied (or only spaces), the note is gone (null). */
 export function NoteText({

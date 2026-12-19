@@ -8,7 +8,7 @@ import NotFound from './pages/NotFound.tsx'
 import Odds from './pages/Odds.tsx'
 
 // Split off, so only the replay page downloads the WASM solver.
-const Replay = lazy(() => import('./pages/Replay.tsx'))
+const ReplayPage = lazy(() => import('./pages/Replay.tsx'))
 
 // Debugging pages, linked from nowhere, in production too. Split off, so no other page
 // downloads them.
@@ -22,16 +22,16 @@ export default function App() {
         <Route index element={<Home />} />
         <Route path="deck" element={<Deck />} />
         <Route path="odds" element={<Odds />} />
-        {/* `/replay` alone goes home, to the list of Studies. */}
+        {/* `/replay` alone goes home, to the list of Replays. */}
         <Route path="replay" element={<Navigate to="/" replace />} />
-        {/* The start options (`/replay/new`), and a Saved Study. */}
+        {/* The start options (`/replay/new`), and a Saved Replay. */}
         {['replay/new', 'replay/:id'].map((path) => (
           <Route
             key={path}
             path={path}
             element={
               <Suspense fallback={<p className="muted">Loading…</p>}>
-                <Replay />
+                <ReplayPage />
               </Suspense>
             }
           />

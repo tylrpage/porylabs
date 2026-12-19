@@ -10,10 +10,10 @@ import type { CardData } from '../cards/types.ts'
 import { FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver, type GameRecord, type Solver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
-import type { StudyGoal } from '../replay/study.ts'
+import type { ReplayGoal } from '../replay/replay.ts'
 import liveGame from '../../../solver/tests/fixtures/ptcgl-game.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
-import { forgetSaved, openReplay, savedStudy, seedStudy } from './replayTestPage.tsx'
+import { forgetSaved, openReplay, savedReplay, seedReplay } from './replayTestPage.tsx'
 
 let solver: Solver
 beforeAll(async () => {
@@ -32,9 +32,9 @@ const newGame = () =>
     ['MEE-14', 56],
   ])
 
-const seed = (record: GameRecord, goals: StudyGoal[] = []) =>
-  seedStudy({ record, notes: [], goals })
-const saved = () => savedStudy() as Promise<{ goals: StudyGoal[] }>
+const seed = (record: GameRecord, goals: ReplayGoal[] = []) =>
+  seedReplay({ record, notes: [], goals })
+const saved = () => savedReplay() as Promise<{ goals: ReplayGoal[] }>
 
 beforeEach(() => {
   FakeWorker.all = []
@@ -93,8 +93,8 @@ describe('at node 0 of a new game', () => {
     ])
   })
 
-  it('says the horizon in words on each result, so one Study compares both', async () => {
-    const goal = (id: number, going: 'first' | 'second'): StudyGoal => ({
+  it('says the horizon in words on each result, so one Replay compares both', async () => {
+    const goal = (id: number, going: 'first' | 'second'): ReplayGoal => ({
       id,
       node: null,
       rows: [[{ part: 'inHand', key: 'card:MEG-72', atLeast: 2 }]],

@@ -27,8 +27,8 @@ same thing asked from node 0 of a **new record** made from the player's decklist
 always start from a new game); there the opening hand and mulligans are chance too. So the
 site has one flow, **Odds from here**, in the unified replay view, for a fresh game or any
 node of a record. Record-free deck stats stay on the odds page (to be overhauled), which
-links into it. The UX (start screen, Analysis tab, goal builder, line tree, Studies and
-notes) is `docs/replay-viewer.md`, "Analysis, Studies and notes" (owner, 2026-11-30).
+links into it. The UX (start screen, Analysis tab, goal builder, line tree, Replays and
+notes) is `docs/replay-viewer.md`, "Analysis, Replays and notes" (owner, 2026-11-30).
 
 ## From where, knowing what
 
@@ -1034,7 +1034,7 @@ feature on).
 A **missed line** is **reported** when a player's feedback says so, and **known** once the
 owner confirms it or the tests find it. Known ones are listed in
 `solver/tests/fixtures/missed-lines.json`: where it came from (a test board or a report), the
-board or Study and the goal, the solver's odds, the better line and its odds if known, and its
+board or Replay and the goal, the solver's odds, the better line and its odds if known, and its
 state (known; fixed by a named line rule; accepted). A known one gets a test board when one
 runs under a minute, so the rule that fixes it has a test waiting.
 
@@ -1052,7 +1052,7 @@ again. The format is `solver::missed_lines` (`MissedLine`; a report's `source` i
 list, `or` goals too: the kept small boards' `or` comparison owns those entries.
 Stale games of the wide run (below) are skipped, and their entries kept as they are.
 
-**Reports** (M6.3 06): each goal's answer, and "Too big for now", is reported through the menu bar's **Report** (the card's own Report issue went, owner 2026-12-17; was "Know a better line?"): the one Report dialog (`docs/replay-viewer.md`, "Report (M6.3)") attaches every goal in the Study and which one is open; **Download report** saves the versioned JSON the player sends the owner (`web/src/replay/report.ts`):
+**Reports** (M6.3 06): each goal's answer, and "Too big for now", is reported through the menu bar's **Report** (the card's own Report issue went, owner 2026-12-17; was "Know a better line?"): the one Report dialog (`docs/replay-viewer.md`, "Report (M6.3)") attaches every goal in the Replay and which one is open; **Download report** saves the versioned JSON the player sends the owner (`web/src/replay/report.ts`):
 
 ```json
 {
@@ -1064,7 +1064,7 @@ Stale games of the wide run (below) are skipped, and their entries kept as they 
   "turn": "Your turn 4",
   "goals": [
     {
-      "goal": { "...": "the Goal as the Study stores it, its thinning level always written" },
+      "goal": { "...": "the Goal as the Replay stores it, its thinning level always written" },
       "goalText": "Solrock and Riolu in hand, this turn",
       "run": "done",
       "answer": { "odds": 0.87, "line": ["Bench Meowth ex", "..."] },
@@ -1083,7 +1083,7 @@ Stale games of the wide run (below) are skipped, and their entries kept as they 
 ```
 
 Version 2 (M6.3 17): `kind` is the dialog's "What kind?" (`bug`, `suggestion` or `other`).
-`goals` holds every goal in the Study, at any node; `open` is the index in `goals` of the goal
+`goals` holds every goal in the Replay, at any node; `open` is the index in `goals` of the goal
 you had open, or `null`. Each goal's `run` is its run's status as the card had it (`done`,
 `tooBig`, `failed`, `running`, `waiting`, `cancelled`, `notAnsweredYet`), or `notRun` when it
 wasn't run since the page opened (`answer` null). A run that fails ("Couldn't find the odds:
@@ -1134,8 +1134,8 @@ serialized, never part of a step's equality) and move the chosen tree's into the
 error's stack is kept where each error is raised. The site's call is
 `solver::reported_attempt` (`Attempt::Failed` for an error).
 
-Version 1 carried a Study code in `study`; codes aren't read any more, so neither are
-version 1 reports (no outside users). A report is reproduced from its Study (`analysis-report` skill):
+Version 1 carried a Replay code (then a Study code) in `study`; codes aren't read any more, so neither are
+version 1 reports (no outside users). A report is reproduced from its Replay (`analysis-report` skill):
 `web/scripts/repro/repro.ts` builds the job the page sent for its goal with the page's own
 code (`web/src/replay/goalJob.ts`), and `solver/tests/report.rs` runs it natively and prints
 the line tree; both print the solver section (`repro.ts` the report's and today's,
@@ -2436,7 +2436,7 @@ The main measure is time; positions are reported beside it, since they don't alw
 
 How much thinning the line rules try, set for a whole analysis at the node where the goal is
 set, and never changed during the turn (`Thinning`, on the `Question`; the goal's `thinning`
-in the Study). Three levels, a dropdown in the goal builder and on each goal card on the Replay
+in the Replay). Three levels, a dropdown in the goal builder and on each goal card on the Replay
 page (owner, 2026-12-10):
 
 | Level | Thinning searches (rule 5's thin, rule 3's search played first) | Thinnable classes | Harmless plays before a shuffle | Playable kinds |
@@ -3271,7 +3271,7 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      tried and the answer (the range when the floor and ceiling differ, where it stopped, and
      what it left out), then each case not judged yet; snapshot `solver/src/solver/tests/map_active_switch.txt`.
    - *The dev page* (M6c 09, owner 2026-12-11): `/dev/map`, linked from nowhere, in production
-     too since 2026-12-12 (owner; the site's analysis still uses the line rules) (`web/src/dev/MapPage.tsx`). Open a record (a pasted Study file or record,
+     too since 2026-12-12 (owner; the site's analysis still uses the line rules) (`web/src/dev/MapPage.tsx`). Open a record (a pasted Replay file or record,
      or one of the wide run's kept games, imported with every question at its current pick as
      the Rust tests do), pick a node and a Pokémon X, and run "X is Active" this turn: the
      map's range, why it stopped, what it left out, its line, the cases not judged yet and
@@ -3961,7 +3961,7 @@ Lunar Cycle, draw 3
 - The solver values every option and group up front, so switching is instant. The line shown
   is what opens on the board, dealing one concrete hand of each group picked.
 
-A **Study** (owner, 2026-11-30) saves the goals set at a record's nodes (each with its horizon)
+A **Replay** (owner, 2026-11-30) saves the goals set at a record's nodes (each with its horizon)
 with the player's notes, never the results or trees: whoever opens it reruns them, and the
 seeded solver gives the same answer as long as card support hasn't changed since.
 

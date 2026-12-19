@@ -1,5 +1,5 @@
-// The star left of a Your Studies tile's pictures, and left of the Study's name on the menu
-// bar: pressed, the Study is a favorite, listed before the rest.
+// The star left of a Your Replays tile's pictures, and left of the Replay's name on the menu
+// bar: pressed, the Replay is a favorite, listed before the rest.
 export default function FavoriteStar({
   favorite,
   onChange,

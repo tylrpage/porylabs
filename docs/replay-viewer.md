@@ -7,7 +7,7 @@ Terms follow `GLOSSARY.md` (action, change, log, viewpoint, branch).
 
 ## Page
 
-- Full width, filling the window height under the menu bar (an open Study's, in place of
+- Full width, filling the window height under the menu bar (an open Replay's, in place of
   the site header), so the board never scrolls the page. The disclaimer footer stays below it.
 - **The menu bar** ("The menu bar (M6.3)" below) on top: View holds the **Viewpoint** (Both
   players / Player 1 / Player 2), only for all-seeing records (see Knowledge below); after
@@ -197,49 +197,49 @@ at the node, by the viewpoint's player or players, during either player's turn
   bottom button opens it as a sheet like the log. The knowledge above stays on the board,
   not in the Analysis tab. Its design is the next section.
 
-## Analysis, Studies and notes (M6)
+## Analysis, Replays and notes (M6)
 
 Settled with the owner on 2026-11-30 (`/grilling`). The solver's side is `docs/solver.md`;
-terms (Study, Note, Goal, Line, Line tree) are in `GLOSSARY.md`. Whatever is open in
-`/replay` is a **Study**: a record, the goals set at its nodes and notes. (Not
+terms (Replay, Note, Goal, Line, Line tree) are in `GLOSSARY.md`. Whatever is open in
+`/replay` is a **Replay**: a record, the goals set at its nodes and notes. (Not
 "questions": those are the import's.)
 
 ### Getting in and out (M6.3)
 
-Grilled with the owner on 2026-12-17; replaces M6's start screen, Copy Study, Paste a Study
+Grilled with the owner on 2026-12-17; replaces M6's start screen, Copy Replay, Paste a Replay
 and Start over.
 
-- **Your Studies** is the home page for now, crude (M6.4 polishes it and removes Deck and
-  Odds): one row per Saved Study, with its name, when it was last opened and **Delete**
+- **Your Replays** is the home page for now, crude (M6.4 polishes it and removes Deck and
+  Odds): one row per Saved Replay, with its name, when it was last opened and **Delete**
   (asks first, in the page). **Sort**, a dropdown right of the bar's buttons, orders the
   rows: **Last opened** (the default) or **Created**, newest first; **Title**, A to Z; or
   **Matchup**, by your deck's main Pokémon then the opponent's (the two pictured), A to Z,
-  a side with none last. Ties go most recently opened first; a Study saved before its
+  a side with none last. Ties go most recently opened first; a Replay saved before its
   making was kept counts as the oldest made. The choice is kept in this browser.
-  **Favorites:** a star, left of the pictures on each row and left of the Study's name
+  **Favorites:** a star, left of the pictures on each row and left of the Replay's name
   on the menu bar, marks a favorite; favorites are always listed first, and each group goes in
   the Sort order (owner, 2026-12-18). An import still at its questions is listed too,
   marked "Importing" with where it is ("question 4 of 9"); opening it continues the
-  questions at the one it was left on. A Study (and a finished import) opens at the node
+  questions at the one it was left on. A Replay (and a finished import) opens at the node
   its board was left on, kept in this browser once the board stops moving or the page is
-  left (never in a Study file; the start when the record no longer has that node). Above
-  the rows: **New** and **Open a file** (Study files dropped on the list open too), and one quiet line, "Kept in this browser only. Export a Study to keep a copy."
-  With no Saved Studies yet, the New options show on the page.
+  left (never in a Replay file; the start when the record no longer has that node). Above
+  the rows: **New** and **Open a file** (Replay files dropped on the list open too), and one quiet line, "Kept in this browser only. Export a Replay to keep a copy."
+  With no Saved Replays yet, the New options show on the page.
 - **New** (a dialog, the same from the list and from the menu bar's File): **Import from
   PTCG Live** and **New game from a decklist** (no sample for now; switched off for now, by
   `NEW_FROM_DECKLIST` in `web/src/replay/features.ts`). Making or opening anything
-  leaves the Study that was open saved.
+  leaves the Replay that was open saved.
 - **New game from a decklist:** a decklist box and **Open**, with **Use a deck from your
-  Studies** (every Saved Study's deck); nothing is filled in from the Deck page. It makes a
-  Study whose record is node 0 of a new game: setup odds are goals set there
+  Replays** (every Saved Replay's deck); nothing is filled in from the Deck page. It makes a
+  Replay whose record is node 0 of a new game: setup odds are goals set there
   (`docs/solver.md`, One flow).
-- **Import from PTCG Live's decklist:** **Use a deck from your Studies** lists only the
+- **Import from PTCG Live's decklist:** **Use a deck from your Replays** lists only the
   decks that fit the log: every card of yours the log names is in the deck, at least as many
   copies as the log shows. Most recent first; with none that fit, it doesn't show. Picking
   one fills the box, still editable.
-  Built (`web/src/replay/studyDecks.ts`, the picker in `ImportStart.tsx`): a dropdown by
-  Study name, beside the box's label (New game: in the zone's heading); a deck two Studies
-  share is listed once, under the more recent. A Study's deck is an import's decklist as
+  Built (`web/src/replay/replayDecks.ts`, the picker in `ImportStart.tsx`): a dropdown by
+  Replay name, beside the box's label (New game: in the zone's heading); a deck two Replays
+  share is listed once, under the more recent. A Replay's deck is an import's decklist as
   typed, else its record's (your player's decklist or your deck's contents at the start),
   written as PTCG Live exports a list. "The copies the log shows" is the importer's own
   count (`import::log_needs`, off the main thread): the most copies of each of your cards
@@ -250,26 +250,26 @@ and Start over.
   of a name made the search take seconds. A log it can't follow to the end gives what it
   showed up to there. A deck fits when, per card name, its copies over all prints are at
   least that count.
-- **An open Study is at `/replay/<id>`** (its id in this browser), so Back returns to the
-  list and a reload reopens it. An id this browser doesn't have shows "This Study isn't
+- **An open Replay is at `/replay/<id>`** (its id in this browser), so Back returns to the
+  list and a reload reopens it. An id this browser doesn't have shows "This Replay isn't
   saved in this browser" and the list. `/replay` alone redirects home.
   The start options still show as a page at `/replay` and `/replay/new` (the odds page's
   Odds from here) until those go.
 - **Saved in IndexedDB** after every change; the site asks the browser to keep its storage
   (`navigator.storage.persist()`). Storage that's full says so ("Couldn't save: this
-  browser's storage for porylabs is full. Delete a Study you don't need."), never silently.
-  A **new** Study (New, Open a file) the storage refuses still opens, unsaved, at
-  its own address, and says why and what it means: full, "This Study isn't saved: this
+  browser's storage for porylabs is full. Delete a Replay you don't need."), never silently.
+  A **new** Replay (New, Open a file) the storage refuses still opens, unsaved, at
+  its own address, and says why and what it means: full, "This Replay isn't saved: this
   browser's storage for porylabs is full. Leaving or reloading loses it. Export it to keep a
-  copy, or delete a Study you don't need."; turned off, "This Study isn't saved: this browser
+  copy, or delete a Replay you don't need."; turned off, "This Replay isn't saved: this browser
   isn't keeping data for porylabs (a private window, or site data blocked). Leaving or
-  reloading loses it. Export it to keep a copy." Your Studies doesn't list it; Export works
-  as on any Study. Built (`web/src/replay/studies.ts`, `saveNewStudy`): it is kept in the
+  reloading loses it. Export it to keep a copy." Your Replays doesn't list it; Export works
+  as on any Replay. Built (`web/src/replay/replays.ts`, `saveNewReplay`): it is kept in the
   page's memory only, and each change tries to save it again; once a save works it is an
-  ordinary Saved Study. A later save that fails on a Study that was saved says so as above.
+  ordinary Saved Replay. A later save that fails on a Replay that was saved says so as above.
   No cap on how many, no automatic clean-up. The one session `localStorage` kept before
-  becomes the first Saved Study.
-- **Names:** made once, when the Study is made: your deck's main Pokémon at its highest
+  becomes the first Saved Replay.
+- **Names:** made once, when the Replay is made: your deck's main Pokémon at its highest
   evolution, "vs" the opponent's when the record shows any, then " - " and the date
   ("Alakazam vs Snover - Dec 17"; a new game, "Dragapult ex - Dec 17"). The main Pokémon:
   most copies (in your decklist; for the opponent, seen in the record), then most attacks
@@ -281,13 +281,13 @@ and Start over.
   2026-12-18, #242). With none, the Pokémon itself. Where its line branches,
   the highest stage wins, then most copies, then the one listed first. After that only
   Rename changes it; names made before stay as they are.
-- **Tiles:** each Saved Study in Your Studies is a cut tile that opens it, with the two
+- **Tiles:** each Saved Replay in Your Replays is a cut tile that opens it, with the two
   main Pokémon its name is made from pictured left of the name (yours, then the
   opponent's, the print with most copies, then listed first), and a card back for a side
-  with none. The pictures are made when the Study is made and again each time it opens (an
-  import's picks may have changed), so a Study not opened since they came in shows two
+  with none. The pictures are made when the Replay is made and again each time it opens (an
+  import's picks may have changed), so a Replay not opened since they came in shows two
   backs until it is (owner, 2026-12-18).
-  Built (`web/src/replay/studyName.ts`): copies are counted per Pokémon name over its
+  Built (`web/src/replay/replayName.ts`): copies are counted per Pokémon name over its
   prints; the opponent's are the most of each print seen at one node of the main line
   (Seen this game, from the end of the main line). Attacks are counted on the main line, by
   the attacking Pokémon's top card in the folded state just before. The highest evolution
@@ -295,39 +295,39 @@ and Start over.
   or seen doesn't count for Abra). "Listed first" for the
   opponent is the first put into play. "You" is the record's viewpoint (Player 1 in an
   all-seeing record). An import is named from what its log imports with no answers yet; a
-  record with no Pokémon either side, and the session kept before Your Studies, are
-  "Study - Dec 17". **Rename** on a list row edits the name in place exactly as the menu
+  record with no Pokémon either side, and the session kept before Your Replays, are
+  "Replay - Dec 17". **Rename** on a list row edits the name in place exactly as the menu
   bar's name does, through the same field (`replay/NameField.tsx`): Enter or clicking away
   saves, Escape cancels, spaces at either end are trimmed, and an empty name keeps the old
   one. No Save or Cancel buttons.
-- **Study files, not codes:** **Export** downloads `<Study name>.porylabs.json`, plain
+- **Replay files, not codes:** **Export** downloads `<Replay name>.porylabs.json`, plain
   versioned JSON with the name, the record, goals and notes; an import still at its
   questions exports its log (anonymized, as stored), deck and answers, and opening the file
   continues the questions. A finished import's file also carries its log (anonymized, as
-  stored), deck and answers, so the Study opened from it still offers Change answers; one
-  made before that has none and opens as a plain Study. Copy Study, Paste a Study and the old codes' reader go (no
+  stored), deck and answers, so the Replay opened from it still offers Change answers; one
+  made before that has none and opens as a plain Replay. Copy Replay, Paste a Replay and the old codes' reader go (no
   outside users). Decklist links in the URL stay.
-  Built (`web/src/replay/studyFile.ts`): `{format: "porylabs-study", version: 2, name, …}`
+  Built (`web/src/replay/replayFile.ts`): `{format: "porylabs-replay", version: 2, name, …}`
   (version 1 was the code's JSON, not read) with `record`, `notes` and `goals` (goals as
   stored, without their page numbering), or `import` holding the log (anonymized when
   written), deck, prizes, played prints, answers, stage and question, plus the notes, goals
   and anchors an import carries back to its questions after Change answers. A finished import
-  writes the Study it made (`record`, `notes`, `goals`) and `import` with `stage: "done"`
+  writes the Replay it made (`record`, `notes`, `goals`) and `import` with `stage: "done"`
   (log, deck, prizes, played prints, answers); read back, it is the finished import again,
-  with those notes and goals. A bare game record file opens too, as a Study with nothing else,
-  named "Study · Dec 17". Refused with a message: not JSON or not a Study file ("This isn't a
-  porylabs Study file."), a newer version, goals this version can't read, a damaged record or
+  with those notes and goals. A bare game record file opens too, as a Replay with nothing else,
+  named "Replay · Dec 17". Refused with a message: not JSON or not a Replay file ("This isn't a
+  porylabs Replay file."), a newer version, goals this version can't read, a damaged record or
   import. **Open a file** and a drop on the list take any number of files. One file opens at
-  once as a new Saved Study under the file's name. Several are each saved as a new Saved
-  Study and the list stays, showing them first; a file that can't be read is named in the
-  message with its reason ("Couldn't open notes.txt. This isn't a porylabs Study file."), and
+  once as a new Saved Replay under the file's name. Several are each saved as a new Saved
+  Replay and the list stays, showing them first; a file that can't be read is named in the
+  message with its reason ("Couldn't open notes.txt. This isn't a porylabs Replay file."), and
   the others still open. One of several the storage refuses isn't kept: the message names it
   and says why ("Couldn't save <name>: this browser's storage for porylabs is full…").
 
 ### The menu bar (M6.3)
 
 On `/replay/<id>` one bar replaces the site header, like Google Docs': the **logo** (home,
-the list), the **Study's name** (click to rename in place, in the same field as a list row's Rename),
+the list), the **Replay's name** (click to rename in place, in the same field as a list row's Rename),
 then menus:
 
 - **File**, grouped as desktop File menus are, with a line between groups: **New** (the New
@@ -346,8 +346,8 @@ leaving it saves, Escape cancels, an empty name keeps the old one). File and Vie
 buttons (WAI-ARIA): Enter, Space or Down opens on the first item, Up on the last; the arrows,
 Home and End move and wrap; Escape closes back to the button; Tab or a click elsewhere
 closes. View's viewpoints are a choice of one, the current one marked. Report is a plain
-button (one action) on every Study and import, opening the Report dialog (below). Change answers shows on a finished
-import only. Export shows on every Study and import, at its questions too. The ☰ is a popup (not
+button (one action) on every Replay and import, opening the Report dialog (below). Change answers shows on a finished
+import only. Export shows on every Replay and import, at its questions too. The ☰ is a popup (not
 a menu: it holds links and a select), closed by Escape or a click elsewhere.
 
 ### Report (M6.3)
@@ -355,8 +355,8 @@ a menu: it holds links and a select), closed by Escape or a click elsewhere.
 One dialog for every report: a "What kind?" dropdown (**Bug**, the default, **Suggestion**,
 **Other**; owner, 2026-12-17), a "What went wrong?" box, then what it attaches, said in words:
 the node you're on (and the import's question, when it's at one), the import's log (anonymized), deck and answers when it's an import, and
-every goal in the Study, each with its run (and its error when it failed), plus which goal you
-have open ("Every goal in this Study, and the one you have open"). No goal checkboxes (owner,
+every goal in the Replay, each with its run (and its error when it failed), plus which goal you
+have open ("Every goal in this Replay, and the one you have open"). No goal checkboxes (owner,
 2026-12-17, #233). **Send report** posts it (below); **Download report**
 (`porylabs-report-<date>.json`) is the smaller fallback, for offline or a failed send. A
 Report is only the menu bar's (owner, 2026-12-17): no goal card, question panel or prize panel
@@ -366,13 +366,13 @@ sent; About has a short privacy note.
 
 Built (M6.3 06, `web/src/replay/ReportDialog.tsx`, the JSON in `web/src/replay/report.ts`;
 format in `docs/solver.md`, "Missed lines"): Download report only so far. It opens from the
-menu bar's Report (on every Study and import) and the import's stop note's
+menu bar's Report (on every Replay and import) and the import's stop note's
 Report a problem. The list says: "The game and the node you're on (Your turn
 4)" where a board shows (not at an import's intro), with ", and the question you're on
 (question 3)" (or "(the prize question)") when an import is at one (owner, 2026-12-18; the
 file says it in the import's `where`), "The import's log, with both usernames
 replaced" and "Your decklist and your answers so far" (", and where the import stopped") on
-an import, "Every goal in this Study, and the one you have open" when the Study has goals,
+an import, "Every goal in this Replay, and the one you have open" when the Replay has goals,
 and "The site's version" (M6.3 17). The file holds those and the kind, and nothing else: no
 notes. A goal not run since the page opened (its node not reached) goes in with `"run":
 "notRun"` and no answer. **The goal you have open** (goal cards don't collapse, so it's read
@@ -415,7 +415,7 @@ reads.
 
 ### Hidden for now (M6.3)
 
-The nav is **Studies** (home, the list) and **About**. `/deck` and `/odds` work only by typed
+The nav is **Replays** (home, the list) and **About**. `/deck` and `/odds` work only by typed
 address until M6.4 removes them; "Odds from here" goes.
 
 ### The node 0 board
@@ -431,10 +431,10 @@ a single point and the scrub buttons are disabled.
   (a dropdown that reruns the goal, `docs/solver.md`, "The thinning option"), the result and
   its line tree (folded). Under them **Add a goal**. With no goals here, the tab
   says "Ask how likely you were to reach a goal from here, and how." and the builder is
-  already open. At the bottom, "3 more goals in this Study": links that jump to their
+  already open. At the bottom, "3 more goals in this Replay": links that jump to their
   nodes.
-- **Which tab first** (wide view): Log for an import or a Study with no goals;
-  Analysis for New from a decklist or a Study with goals at its first node. After that
+- **Which tab first** (wide view): Log for an import or a Replay with no goals;
+  Analysis for New from a decklist or a Replay with goals at its first node. After that
   the user's pick is remembered (browser storage, a convenience).
 - **Phone:** a second bottom button, **Analysis**, opens it as a full-height sheet like the
   log. Tapping a line tree row closes the sheet and shows the board there; reopening comes
@@ -448,7 +448,7 @@ a single point and the scrub buttons are disabled.
 - **Support marks** (the unsupported badge, "unsupported" in labels, the close-up's
   "Unsupported: …") show while the Analysis tab or sheet is open, and only then. The support
   data loads the first time it opens.
-- UI text says goal, line, odds; never "question" (the import's word), "solver", "Study
+- UI text says goal, line, odds; never "question" (the import's word), "solver", "Replay
   analysis" or "called".
 
 ### The goal builder
@@ -467,7 +467,7 @@ a single point and the scrub buttons are disabled.
 - Pokémon are picked **by name**, never as a card on the board: a goal is about the next
   Dragapult ex as much as the one in play, and node 0 has no cards in play.
 - **Groups:** the built-ins (Pokémon, Basic Pokémon…) and custom groups made in the
-  builder (**New group**), saved in the Study with the goal.
+  builder (**New group**), saved in the Replay with the goal.
 - **Horizon:** **This turn**; "by the end of" goes without saying. Next turn is shelved
   (M6a): a stored Next turn goal keeps its horizon and its small line, "If your opponent does
   nothing on their turn" (built M6 14), but isn't answered. At
@@ -482,7 +482,7 @@ a single point and the scrub buttons are disabled.
 
 ### Running
 
-- A goal runs when set (Find odds). Opening a Study reruns its goals only when
+- A goal runs when set (Find odds). Opening a Replay reruns its goals only when
   you reach their node; results are kept until you leave the page, never saved.
 - **One search a goal**, in one Web Worker (`docs/solver.md`, "Running it"); no split across
   workers, no estimates, no "About" anywhere. The worker runs the line rules (`docs/solver.md`,
@@ -586,7 +586,7 @@ One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the
   the record, dealing the example hand of each group picked, shown in the log as branches are
   ("↳ Play Judge, then if you draw Riolu (34%)") and as a branch marker on the timeline; the
   row shown is highlighted. **Back to the main line** (or Esc) returns to the goal's node.
-  Lines are temporary: never in the Study, gone on reload or when the Study closes, and they
+  Lines are temporary: never in the Replay, gone on reload or when the Replay closes, and they
   take no notes (the note bar is hidden on them). The picks and the tab's scroll are kept by the page, so a phone's sheet reopens
   where it was.
 
@@ -649,13 +649,13 @@ One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the
   Determination's draw) shows its row under the chance step's picker, since its sentence
   depends on the group. Pickers are native selects (`aria-label` "Options", or the chance
   step's title). A line opens on its own record (the record as you knew it, cut at the goal's
-  node, with the line after it), never the Study's, labelled by what was picked on its way
+  node, with the line after it), never the Replay's, labelled by what was picked on its way
   ("Play Judge, then if you draw a search for Makuhita (17%)"; with nothing to pick, "The best
   line"). A class of many alike cards in a group's name reads "5 other cards"; the example
   hand names them. A tree from the reference search (no groups) names each outcome by its
   cards, and an outcome it lists without a line can't be picked.
 
-- Goals in the Study (M6 07): a goal is stored as the builder's rows (typed parts, so Edit
+- Goals in the Replay (M6 07): a goal is stored as the builder's rows (typed parts, so Edit
   reopens it exactly) with its horizon and note; results are never stored. A code with a goal
   part or horizon this version can't read refuses to open, with a message. Goals are set on the
   main line only (a branch says so). On a branch line the Analysis tab shows "Goals are kept on
@@ -668,8 +668,8 @@ One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the
   Riolu can attack with Accelerating Stab", "At least 2 Fire Energy on Dragapult ex").
   In play's **Where** (In play, Active, On the Bench) is left out when the card or group is
   only Stadiums. **New group** under the rows opens the odds page's group editor (shared,
-  `components/GroupEditor.tsx`); the goal's groups with cards are saved with it in the Study
-  (`StudyGoal.groups`), and Edit reopens them.
+  `components/GroupEditor.tsx`); the goal's groups with cards are saved with it in the Replay
+  (`ReplayGoal.groups`), and Edit reopens them.
 
 ## Later
 

@@ -1,6 +1,6 @@
-// Why a Saved Study couldn't be saved, said where it happened. A new Study the storage
+// Why a Saved Replay couldn't be saved, said where it happened. A new Replay the storage
 // refused (`unsaved`) says it opened unsaved, what that means, and that Export keeps a copy.
-import { STORAGE_FULL, UNSAVED_FULL, UNSAVED_UNAVAILABLE, type SaveResult } from './studies.ts'
+import { STORAGE_FULL, UNSAVED_FULL, UNSAVED_UNAVAILABLE, type SaveResult } from './replays.ts'
 
 export default function SaveProblem({
   result,

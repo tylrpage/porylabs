@@ -13,10 +13,10 @@ import {
 } from './report.ts'
 import type { GameRecord, Solver } from '../game/solver.ts'
 import type { SolverReport } from '../game/types/SolverReport.ts'
-import type { StudyGoal } from './study.ts'
+import type { ReplayGoal } from './replay.ts'
 import type { GoalRun } from './useGoalRuns.ts'
 
-const goal: StudyGoal = {
+const goal: ReplayGoal = {
   id: 3,
   node: 44,
   rows: [
@@ -56,8 +56,8 @@ const elsewhere: ReportGoal = {
   skipped: [],
 }
 
-/** A Study with goals at two nodes, reported at node 44 with its goal there open. */
-const study: ReportInput = {
+/** A Replay with goals at two nodes, reported at node 44 with its goal there open. */
+const replay: ReportInput = {
   kind: 'bug',
   text: 'I would play Poké Pad first',
   at: { node: 44, turn: 'Your turn 4', record },
@@ -100,8 +100,8 @@ const importing: ReportInput = {
 const parse = (input: ReportInput) => JSON.parse(reportJson(input))
 
 describe('the report JSON', () => {
-  it('from a Study with goals at several nodes: the kind, the text, the node, every goal, the open one and the game', () => {
-    expect(parse(study)).toEqual({
+  it('from a Replay with goals at several nodes: the kind, the text, the node, every goal, the open one and the game', () => {
+    expect(parse(replay)).toEqual({
       format: 'porylabs-report',
       version: 2,
       kind: 'bug',
@@ -147,16 +147,16 @@ describe('the report JSON', () => {
     })
   })
 
-  it('from a Study with no goal open: every goal, open null, and nothing of the import', () => {
-    const json = parse({ ...study, open: null })
+  it('from a Replay with no goal open: every goal, open null, and nothing of the import', () => {
+    const json = parse({ ...replay, open: null })
     expect(json.goals).toHaveLength(2)
     expect(json.open).toBeNull()
     expect(json).not.toHaveProperty('import')
   })
 
   it('carries the kind the player picked', () => {
-    expect(parse({ ...study, kind: 'suggestion' }).kind).toBe('suggestion')
-    expect(parse({ ...study, kind: 'other' }).kind).toBe('other')
+    expect(parse({ ...replay, kind: 'suggestion' }).kind).toBe('suggestion')
+    expect(parse({ ...replay, kind: 'other' }).kind).toBe('other')
   })
 
   it('from an import at a question: its log, where and stop with both usernames replaced, deck and answers', () => {
@@ -199,7 +199,7 @@ describe('the report JSON', () => {
       db: null,
       solver: {} as Solver,
     })
-    const [json] = parse({ ...study, text: '', goals: [part], open: 0 }).goals
+    const [json] = parse({ ...replay, text: '', goals: [part], open: 0 }).goals
     expect(json).toMatchObject({ run: 'failed', answer: null, error: 'NotExact', solver })
     expect(Object.keys(json).slice(3, 5)).toEqual(['answer', 'error'])
   })
@@ -220,7 +220,9 @@ describe('the report JSON', () => {
 
   it('carries the skipped lines: card, step and reason', () => {
     const skipped = [{ card: 'Ultra Ball', step: 'its discard', reason: 'TooFewPicks' }]
-    expect(parse({ ...study, goals: [{ ...answered, skipped }] }).goals[0].skipped).toEqual(skipped)
+    expect(parse({ ...replay, goals: [{ ...answered, skipped }] }).goals[0].skipped).toEqual(
+      skipped,
+    )
   })
 
   it("carries the solver section: each draw's groups and their sources", () => {
@@ -245,7 +247,7 @@ describe('the report JSON', () => {
       ],
       harmless: [],
     }
-    expect(parse({ ...study, goals: [{ ...answered, solver }] }).goals[0].solver).toEqual(solver)
+    expect(parse({ ...replay, goals: [{ ...answered, solver }] }).goals[0].solver).toEqual(solver)
   })
 
   it('keeps the likeliest groups of a big draw and the first draws, and counts the rest', () => {
@@ -280,15 +282,15 @@ describe('the report JSON', () => {
 
   it('has no solver section when the run gave none (too big)', () => {
     const [json] = parse({
-      ...study,
+      ...replay,
       goals: [{ ...answered, answer: null, solver: undefined }],
     }).goals
     expect(json).not.toHaveProperty('solver')
     expect(json.answer).toBeNull()
   })
 
-  it('stores a goal as the Study does: no id, no note, the node kept', () => {
-    const [, { goal: stored }] = parse(study).goals
+  it('stores a goal as the Replay does: no id, no note, the node kept', () => {
+    const [, { goal: stored }] = parse(replay).goals
     expect(stored).not.toHaveProperty('id')
     expect(stored).not.toHaveProperty('note')
     expect(stored.node).toBe(44)
@@ -297,7 +299,7 @@ describe('the report JSON', () => {
   it('keeps groups and going when the goal has them', () => {
     const groups = [{ key: 'g1', name: 'Gongs', cards: ['card:A-1'] }]
     const [{ goal: stored }] = parse({
-      ...study,
+      ...replay,
       goals: [{ ...answered, goal: { ...goal, going: 'second', groups } }],
     }).goals
     expect(stored.going).toBe('second')
@@ -305,6 +307,6 @@ describe('the report JSON', () => {
   })
 
   it('has a null node at the start of a new game', () => {
-    expect(parse({ ...study, at: { node: null, turn: 'Setup', record } }).node).toBeNull()
+    expect(parse({ ...replay, at: { node: null, turn: 'Setup', record } }).node).toBeNull()
   })
 })

@@ -1,6 +1,6 @@
 // For the replay page tests: the one place they open /replay and touch what it saved in this
-// browser. A test seeds its Study or import here, opens the page here and reads back what the
-// page saved here, never through browser storage itself, so moving where Studies are kept
+// browser. A test seeds its Replay or import here, opens the page here and reads back what the
+// page saved here, never through browser storage itself, so moving where Replays are kept
 // changes only this file.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -10,75 +10,75 @@ import { SAMPLES } from '../game/samples.ts'
 import type { GameRecord } from '../game/solver.ts'
 import type { Session } from '../replay/session.ts'
 import {
-  deleteAllStudies,
-  listStudies,
-  newSavedStudy,
+  deleteAllReplays,
+  listReplays,
+  newSavedReplay,
   plainName,
-  saveStudy,
-  type StudyPictures,
-} from '../replay/studies.ts'
-import type { Study, StudyGoal, StudyNote } from '../replay/study.ts'
+  saveReplay,
+  type ReplayPictures,
+} from '../replay/replays.ts'
+import type { Replay, ReplayGoal, ReplayNote } from '../replay/replay.ts'
 
-/** The Saved Study seeded last: `openReplay()` opens it. */
+/** The Saved Replay seeded last: `openReplay()` opens it. */
 let seeded: string | null = null
 
-/** Forgets everything saved in this browser: every Saved Study and the page's other saved
+/** Forgets everything saved in this browser: every Saved Replay and the page's other saved
  *  choices (decklist, tab). Writes made after it (a seed, the page's saves) come after it. */
 export function forgetSaved() {
   localStorage.clear()
   seeded = null
-  void deleteAllStudies()
+  void deleteAllReplays()
 }
 
-/** A Study as saved, possibly from before notes or goals. */
-export interface SeedStudy {
+/** A Replay as saved, possibly from before notes or goals. */
+export interface SeedReplay {
   record: GameRecord
-  notes?: StudyNote[]
-  goals?: StudyGoal[]
+  notes?: ReplayNote[]
+  goals?: ReplayGoal[]
 }
 
 function seed(session: Session): string {
-  const saved = newSavedStudy(session, plainName(new Date()))
+  const saved = newSavedReplay(session, plainName(new Date()))
   seeded = saved.id
-  void saveStudy(saved)
+  void saveReplay(saved)
   return saved.id
 }
 
-/** Saves this Study as a Saved Study, the one the next `openReplay()` opens; returns its id. */
-export function seedStudy(study: SeedStudy): string {
-  return seed({ kind: 'study', study: study as Study })
+/** Saves this Replay as a Saved Replay, the one the next `openReplay()` opens; returns its id. */
+export function seedReplay(replay: SeedReplay): string {
+  return seed({ kind: 'replay', replay: replay as Replay })
 }
 
-/** Opens one of the sample records (game/samples.ts) as a Saved Study, from a fresh visit. */
+/** Opens one of the sample records (game/samples.ts) as a Saved Replay, from a fresh visit. */
 export async function openSample(name: RegExp) {
   const sample = SAMPLES.find((x) => name.test(x.name))
   if (!sample) throw new Error(`No sample matches ${name}`)
   cleanup()
-  seedStudy({ record: JSON.parse(sample.json) })
+  seedReplay({ record: JSON.parse(sample.json) })
   openReplay()
   await screen.findByRole('slider', { name: 'Action' })
 }
 
-/** Saves this import (as the page saved it, or a changed copy) as a Saved Study, the one the
+/** Saves this import (as the page saved it, or a changed copy) as a Saved Replay, the one the
  *  next `openReplay()` opens. */
 export function seedImport(session: Extract<Session, { kind: 'import' }>): string {
   return seed(session)
 }
 
-/** Saves this session as a Saved Study with this name, last opened at `opened`, without
+/** Saves this session as a Saved Replay with this name, last opened at `opened`, without
  *  making it the one `openReplay()` opens. Resolves once it's saved. `made` changes when it
  *  was made (else when it was opened) and its tile's pictures. */
 export async function seedSaved(
   session: Session,
   name: string,
   opened: Date,
-  made: { created?: Date; pictures?: StudyPictures } = {},
+  made: { created?: Date; pictures?: ReplayPictures } = {},
 ) {
-  const saved = newSavedStudy(session, name, made.created ?? opened)
-  await saveStudy({ ...saved, opened: opened.getTime(), pictures: made.pictures })
+  const saved = newSavedReplay(session, name, made.created ?? opened)
+  await saveReplay({ ...saved, opened: opened.getTime(), pictures: made.pictures })
 }
 
-/** Saves this session where the site kept its one session before Your Studies. */
+/** Saves this session where the site kept its one session before Your Replays. */
 export function seedOldSession(session: unknown) {
   localStorage.setItem('porylabs.replay.session', JSON.stringify(session))
 }
@@ -101,28 +101,28 @@ export function turnOffStorage() {
   })
 }
 
-/** What the page saved last opened (the most recent Saved Study), as saved, or null when
+/** What the page saved last opened (the most recent Saved Replay), as saved, or null when
  *  nothing is saved. */
 export async function savedSession(): Promise<any> {
-  const [last] = await listStudies()
+  const [last] = await listReplays()
   return last?.session ?? null
 }
 
-/** The node the Saved Study the page saved last opened will reopen at, as saved (null: the
+/** The node the Saved Replay the page saved last opened will reopen at, as saved (null: the
  *  start; undefined: none kept). */
 export async function savedAt(): Promise<number | null | undefined> {
-  const [last] = await listStudies()
+  const [last] = await listReplays()
   return last?.at
 }
 
-/** The Study the page saved last opened. */
-export async function savedStudy(): Promise<Study> {
+/** The Replay the page saved last opened. */
+export async function savedReplay(): Promise<Replay> {
   const saved = await savedSession()
-  if (saved?.kind !== 'study') throw new Error('No Study is saved')
-  return saved.study as Study
+  if (saved?.kind !== 'replay') throw new Error('No Replay is saved')
+  return saved.replay as Replay
 }
 
-/** Opens the app at this path, as a visit would: by default the Study seeded last, or the
+/** Opens the app at this path, as a visit would: by default the Replay seeded last, or the
  *  start options when none is. */
 export function openReplay(path = seeded ? `/replay/${seeded}` : '/replay/new') {
   router = createMemoryRouter([{ path: '*', element: <App /> }], { initialEntries: [path] })
@@ -136,10 +136,10 @@ export function goBack() {
   act(() => void router?.navigate(-1))
 }
 
-/** Opens the Saved Study the page saved last opened, as a reload of its page would. */
+/** Opens the Saved Replay the page saved last opened, as a reload of its page would. */
 export async function reloadReplay() {
-  const [last] = await listStudies()
-  if (!last) throw new Error('No Study is saved')
+  const [last] = await listReplays()
+  if (!last) throw new Error('No Replay is saved')
   return openReplay(`/replay/${last.id}`)
 }
 
@@ -163,7 +163,7 @@ export function goHome() {
   fireEvent.click(screen.getByRole('link', { name: 'porylabs' }))
 }
 
-/** A Study file, as Export downloads it. */
+/** A Replay file, as Export downloads it. */
 export interface Exported {
   fileName: string
   text: string
@@ -196,7 +196,7 @@ export async function captureDownload(act: () => void): Promise<Exported> {
 }
 
 /** File ▸ Export: the file it downloads. */
-export function exportStudy(): Promise<Exported> {
+export function exportReplay(): Promise<Exported> {
   return captureDownload(() => pickMenuItem('File', 'Export'))
 }
 
@@ -216,17 +216,17 @@ export async function downloadReport(): Promise<{ fileName: string; json: any }>
 const asFiles = (exported: Exported[]) =>
   exported.map(({ fileName, text }) => new File([text], fileName))
 
-/** On Your Studies: Open a file, picking these files. */
+/** On Your Replays: Open a file, picking these files. */
 export function openFile(...exported: Exported[]) {
-  const input = screen.getByLabelText('Study file')
+  const input = screen.getByLabelText('Replay file')
   fireEvent.change(input, { target: { files: asFiles(exported) } })
 }
 
-/** On Your Studies: these files dropped on the list together. */
+/** On Your Replays: these files dropped on the list together. */
 export function dropFile(...exported: Exported[]) {
   const files = asFiles(exported)
   const dataTransfer = { files, types: ['Files'], dropEffect: 'none' }
-  const list = screen.getByRole('region', { name: 'Your Studies' })
+  const list = screen.getByRole('region', { name: 'Your Replays' })
   fireEvent.dragOver(list, { dataTransfer })
   fireEvent.drop(list, { dataTransfer })
 }

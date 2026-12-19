@@ -64,12 +64,12 @@ import {
 import Dialog from '../replay/Dialog.tsx'
 import Icon from '../replay/Icons.tsx'
 import ImportStart from '../replay/ImportStart.tsx'
-import MenuBar, { type StudyMenus } from '../replay/MenuBar.tsx'
+import MenuBar, { type ReplayMenus } from '../replay/MenuBar.tsx'
 import type { ReportImport } from '../replay/report.ts'
 import ReportDialog from '../replay/ReportDialog.tsx'
 import SaveProblem from '../replay/SaveProblem.tsx'
 import { useOpenNew } from '../replay/useOpenNew.ts'
-import { mainsPictures, sessionMains } from '../replay/studyName.ts'
+import { mainsPictures, sessionMains } from '../replay/replayName.ts'
 import Log from '../replay/Log.tsx'
 import { NoteBar } from '../replay/NoteBox.tsx'
 import PrizePanel from '../replay/PrizePanel.tsx'
@@ -85,24 +85,24 @@ import { sortPrizeOptions } from '../replay/prizeOrder.ts'
 import ScrubButton from '../replay/ScrubButton.tsx'
 import { anonymizer, type Session } from '../replay/session.ts'
 import {
-  deleteStudy,
-  getStudy,
-  saveStudy,
-  unsavedStudy,
+  deleteReplay,
+  getReplay,
+  saveReplay,
+  unsavedReplay,
   type ImportProgress,
   type SaveResult,
-  type SavedStudy,
-} from '../replay/studies.ts'
-import YourStudies from '../replay/YourStudies.tsx'
+  type SavedReplay,
+} from '../replay/replays.ts'
+import YourReplays from '../replay/YourReplays.tsx'
 import { anchorItems, moveToRebuilt } from '../replay/reanchor.ts'
 import {
   isAvailable,
   type NoteAt,
-  type Study,
-  type StudyGoal,
-  type StudyGroup,
-  type StudyNote,
-} from '../replay/study.ts'
+  type Replay,
+  type ReplayGoal,
+  type ReplayGroup,
+  type ReplayNote,
+} from '../replay/replay.ts'
 import ShownDialog from '../replay/ShownDialog.tsx'
 import { buildSteps, cardName, turnSpans, type LogStep, type TurnSpan } from '../replay/steps.ts'
 import { Player, Text } from '../replay/Text.tsx'
@@ -119,7 +119,7 @@ import {
 import { useSolver } from '../replay/useSolver.ts'
 import '../replay/replay.css'
 
-export default function Replay() {
+export default function ReplayPage() {
   // Support and review matter only with analysis: the Analysis tab loads them the first time
   // it opens.
   const cards = useCardDb()
@@ -149,20 +149,20 @@ function checkRecord(record: GameRecord, solver: Solver): Parsed {
   }
 }
 
-/** What `/replay` shows: the start options (`/replay/new`, or no id), or the Saved Study
+/** What `/replay` shows: the start options (`/replay/new`, or no id), or the Saved Replay
  *  with this id. */
 function Loader({ db, solver }: { db: CardDb; solver: Solver }) {
   const { id } = useParams()
   return id ? (
-    <SavedStudyPage key={id} id={id} db={db} solver={solver} />
+    <SavedReplayPage key={id} id={id} db={db} solver={solver} />
   ) : (
-    <NewStudy db={db} solver={solver} />
+    <NewReplay db={db} solver={solver} />
   )
 }
 
-/** The start options: anything made or opened becomes a new Saved Study, opened at its own
+/** The start options: anything made or opened becomes a new Saved Replay, opened at its own
  *  address in this one's place, so Back returns to the list. */
-function NewStudy({ db, solver }: { db: CardDb; solver: Solver }) {
+function NewReplay({ db, solver }: { db: CardDb; solver: Solver }) {
   const open = useOpenNew(db, solver, true)
   return <ImportStart db={db} solver={solver} onOpen={open} />
 }
@@ -170,24 +170,25 @@ function NewStudy({ db, solver }: { db: CardDb; solver: Solver }) {
 /** How long the board stays on a node before it is written as the one to reopen at (ms). */
 const AT_SAVE_DELAY = 1000
 
-type Opened = { status: 'loading' } | { status: 'missing' } | { status: 'ready'; saved: SavedStudy }
+type Opened =
+  { status: 'loading' } | { status: 'missing' } | { status: 'ready'; saved: SavedReplay }
 
-/** The Saved Study at `/replay/<id>`, saved after every change; an id this browser doesn't
- *  have says so and shows the list. A new Study the storage refused opens unsaved, saying
+/** The Saved Replay at `/replay/<id>`, saved after every change; an id this browser doesn't
+ *  have says so and shows the list. A new Replay the storage refused opens unsaved, saying
  *  so until a save works. */
-function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: Solver }) {
+function SavedReplayPage({ id, db, solver }: { id: string; db: CardDb; solver: Solver }) {
   const navigate = useNavigate()
   const [opened, setOpened] = useState<Opened>({ status: 'loading' })
   const [failed, setFailed] = useState<Exclude<SaveResult, 'saved'> | null>(null)
-  const latest = useRef<SavedStudy | null>(null)
-  const save = useCallback((saved: SavedStudy) => {
+  const latest = useRef<SavedReplay | null>(null)
+  const save = useCallback((saved: SavedReplay) => {
     latest.current = saved
     setOpened({ status: 'ready', saved })
-    void saveStudy(saved).then((result) => setFailed(result === 'saved' ? null : result))
+    void saveReplay(saved).then((result) => setFailed(result === 'saved' ? null : result))
   }, [])
   // Its tile's pictures, made again on each open (a record that won't fold keeps the old).
   const pictures = useCallback(
-    (saved: SavedStudy) => {
+    (saved: SavedReplay) => {
       try {
         return mainsPictures(sessionMains(solver, db, saved.session))
       } catch {
@@ -199,7 +200,7 @@ function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: So
   useEffect(() => {
     let live = true
     void (async () => {
-      const saved = unsavedStudy(id)?.saved ?? (await getStudy(id))
+      const saved = unsavedReplay(id)?.saved ?? (await getReplay(id))
       if (!live) return
       if (!saved) return setOpened({ status: 'missing' })
       save({ ...saved, opened: Date.now(), pictures: pictures(saved) ?? saved.pictures })
@@ -229,7 +230,8 @@ function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: So
     window.clearTimeout(atTimer.current)
     atTimer.current = undefined
     const saved = latest.current
-    if (saved) void saveStudy(saved).then((result) => setFailed(result === 'saved' ? null : result))
+    if (saved)
+      void saveReplay(saved).then((result) => setFailed(result === 'saved' ? null : result))
   }, [])
   const setAt = useCallback(
     (at: NoteAt) => {
@@ -268,39 +270,39 @@ function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: So
     return (
       <>
         <MenuBar />
-        <p className="problem error">This Study isn&apos;t saved in this browser.</p>
-        <h2>Your Studies</h2>
-        <YourStudies />
+        <p className="problem error">This Replay isn&apos;t saved in this browser.</p>
+        <h2>Your Replays</h2>
+        <YourReplays />
       </>
     )
   const { session, name, favorite, at } = opened.saved
   // Where the board opens and what it shows as it moves: kept, to open there again.
   const place: BoardPlace = { openAt: at ?? null, onMove: setAt }
-  // The bar over this Study, with what the session adds to its menus.
+  // The bar over this Replay, with what the session adds to its menus.
   const bar: Bar = (more) => (
     <>
       <MenuBar
-        study={{
+        replay={{
           name,
           onRename: (renamed) => latest.current && save({ ...latest.current, name: renamed }),
           favorite: !!favorite,
           onFavorite: (on) => latest.current && save({ ...latest.current, favorite: on }),
-          onDelete: () => void deleteStudy(id).then(() => navigate('/')),
+          onDelete: () => void deleteReplay(id).then(() => navigate('/')),
           ...more,
         }}
       />
-      {failed && <SaveProblem result={failed} unsaved={unsavedStudy(id) !== null} />}
+      {failed && <SaveProblem result={failed} unsaved={unsavedReplay(id) !== null} />}
     </>
   )
-  if (session.kind === 'study')
+  if (session.kind === 'replay')
     return (
-      <StudySession
+      <ReplaySession
         db={db}
         solver={solver}
-        study={session.study}
+        replay={session.replay}
         bar={bar}
         place={place}
-        onChange={(study) => setSession({ kind: 'study', study })}
+        onChange={(replay) => setSession({ kind: 'replay', replay })}
       />
     )
   return (
@@ -321,10 +323,10 @@ function SavedStudyPage({ id, db, solver }: { id: string; db: CardDb; solver: So
 
 /** The menu bar, given what the open session adds to it. */
 type Bar = (
-  more: Omit<StudyMenus, 'name' | 'onRename' | 'favorite' | 'onFavorite' | 'onDelete'>,
+  more: Omit<ReplayMenus, 'name' | 'onRename' | 'favorite' | 'onFavorite' | 'onDelete'>,
 ) => ReactNode
 
-/** Where a Study's board opens (the node it was left on), and each node it shows after. */
+/** Where a Replay's board opens (the node it was left on), and each node it shows after. */
 interface BoardPlace {
   openAt: NoteAt
   onMove(node: NoteAt): void
@@ -337,26 +339,26 @@ interface ViewerReport {
   import?: ReportImport
 }
 
-function StudySession({
+function ReplaySession({
   db,
   solver,
-  study,
+  replay,
   bar,
   place,
   onChange,
 }: {
   db: CardDb
   solver: Solver
-  study: Study
+  replay: Replay
   bar: Bar
   place: BoardPlace
-  onChange(study: Study): void
+  onChange(replay: Replay): void
 }) {
-  const parsed = useMemo(() => checkRecord(study.record, solver), [study, solver])
+  const parsed = useMemo(() => checkRecord(replay.record, solver), [replay, solver])
   // All-seeing records can be shown as either player saw them (View).
-  const [view, setView] = useState<Seen>(study.record.viewpoint)
+  const [view, setView] = useState<Seen>(replay.record.viewpoint)
   const [reporting, setReporting] = useState(false)
-  const exportSession = (): { session: Session } => ({ session: { kind: 'study', study } })
+  const exportSession = (): { session: Session } => ({ session: { kind: 'replay', replay } })
   if ('error' in parsed)
     return (
       <>
@@ -367,19 +369,19 @@ function StudySession({
   const tools = bar({
     exportSession,
     report: () => setReporting(true),
-    view: study.record.viewpoint === 'all' ? { value: view, onChange: setView } : undefined,
+    view: replay.record.viewpoint === 'all' ? { value: view, onChange: setView } : undefined,
     extra: parsed.errors.length > 0 && <Problems errors={parsed.errors} />,
   })
   return (
     <Viewer
       db={db}
       solver={solver}
-      record={study.record}
+      record={replay.record}
       view={view}
       tools={tools}
       kept={place}
-      studyNotes={{ notes: study.notes, onChange: (notes) => onChange({ ...study, notes }) }}
-      studyGoals={{ goals: study.goals, onChange: (goals) => onChange({ ...study, goals }) }}
+      replayNotes={{ notes: replay.notes, onChange: (notes) => onChange({ ...replay, notes }) }}
+      replayGoals={{ goals: replay.goals, onChange: (goals) => onChange({ ...replay, goals }) }}
       report={{ open: reporting, onClose: () => setReporting(false) }}
     />
   )
@@ -390,7 +392,7 @@ type ImportState = Extract<Session, { kind: 'import' }>
 type Loss = NonNullable<ImportState['held']>
 
 /** The session's notes and goals moved to the same actions of `record` (Change answers). */
-function moveStudyItems(session: ImportState, record: GameRecord) {
+function moveReplayItems(session: ImportState, record: GameRecord) {
   const anchors = session.anchors ?? { notes: [], goals: [] }
   return {
     notes: moveToRebuilt(session.notes ?? [], anchors.notes, record),
@@ -399,7 +401,7 @@ function moveStudyItems(session: ImportState, record: GameRecord) {
 }
 
 /** What finishing would delete, in words (notes quoted, goals as stored), or null. */
-function lossSummary(db: CardDb, moved: ReturnType<typeof moveStudyItems>): Loss | null {
+function lossSummary(db: CardDb, moved: ReturnType<typeof moveReplayItems>): Loss | null {
   const quote = (text: string) =>
     `\u201c${text.length > 40 ? `${text.slice(0, 40)}\u2026` : text}\u201d`
   const notes = moved.notes.lost.map((n) => quote(n.text))
@@ -443,7 +445,7 @@ function ImportSession({
   bar: Bar
   place: BoardPlace
   onChange(session: ImportState): void
-  /** Where the questions are, for Your Studies. */
+  /** Where the questions are, for Your Replays. */
   onProgress(progress: ImportProgress): void
 }) {
   const { log, deck, prizes, played, answers, stage } = session
@@ -694,7 +696,7 @@ function ImportSteps({
     stage === 'prizes' || (stage === 'questions' && !asksPrizes && result.questions.length === 1)
   const rebuilt =
     session.anchors && (stage === 'done' || lastStep)
-      ? moveStudyItems(session, result.record)
+      ? moveReplayItems(session, result.record)
       : null
   const loss = rebuilt && lossSummary(db, rebuilt)
   // What the user was last warned about (set when finishing sent them back) is what shows.
@@ -755,7 +757,7 @@ function ImportSteps({
 
   // The bar: Report on every step; on the finished record, Change answers (from the first
   // question; a stage with nothing to ask moves on). Export on every step: at the questions
-  // the import as it stands, finished the Study it made and the import (so the file's Study
+  // the import as it stands, finished the Replay it made and the import (so the file's Replay
   // still offers Change answers).
   const change: ImportState | null =
     asksPrizes || answers.length > 0 || played.length > 0
@@ -987,11 +989,11 @@ function ImportSteps({
         report={report}
         notes={notes}
         kept={place}
-        studyNotes={{
+        replayNotes={{
           notes: rebuilt ? rebuilt.notes.moved : (session.notes ?? []),
           onChange: (n) => onChange({ ...session, notes: n }),
         }}
-        studyGoals={{
+        replayGoals={{
           goals: rebuilt ? rebuilt.goals.moved : (session.goals ?? []),
           onChange: (g) => onChange({ ...session, goals: g }),
         }}
@@ -1019,7 +1021,7 @@ function Problems({ errors }: { errors: RecordError[] }) {
   )
 }
 
-const noGoals = { goals: [] as StudyGoal[], onChange: () => {} }
+const noGoals = { goals: [] as ReplayGoal[], onChange: () => {} }
 
 function Viewer({
   db,
@@ -1032,8 +1034,8 @@ function Viewer({
   stopAt,
   openAtEnd,
   notes,
-  studyNotes,
-  studyGoals,
+  replayNotes,
+  replayGoals,
   panel,
   report,
   kept,
@@ -1055,10 +1057,10 @@ function Viewer({
   openAtEnd?: boolean
   /** Shown above the board. */
   notes?: ReactNode
-  /** The Study's notes (Study.notes), written in the note bar; none without this. */
-  studyNotes?: { notes: StudyNote[]; onChange(notes: StudyNote[]): void }
-  /** The Study's goals (Study.goals); without this they last only while the page is open. */
-  studyGoals?: { goals: StudyGoal[]; onChange(goals: StudyGoal[]): void }
+  /** The Replay's notes (Replay.notes), written in the note bar; none without this. */
+  replayNotes?: { notes: ReplayNote[]; onChange(notes: ReplayNote[]): void }
+  /** The Replay's goals (Replay.goals); without this they last only while the page is open. */
+  replayGoals?: { goals: ReplayGoal[]; onChange(goals: ReplayGoal[]): void }
   /** A question answered off the board (the prints and prize questions): it takes the
    *  board's place, and the banner switches between the two. `highlight` is what the board
    *  outlines at the question: the copies of these prints the action in question moves, or
@@ -1066,13 +1068,13 @@ function Viewer({
   panel?: QuestionPanelSpec
   /** Report: whether the dialog is open, and what an import adds to it. */
   report: ViewerReport
-  /** A Study's board: opens at the node it was left on, and says each node it shows. */
+  /** A Replay's board: opens at the node it was left on, and says each node it shows. */
   kept?: BoardPlace
 }) {
   const wide = useWide()
   // The line shown runs through `tip` (undefined: the main line); `pos` is how many of its
   // actions have happened.
-  // A Study opens at the node it was left on (the start when the record no longer has it).
+  // A Replay opens at the node it was left on (the start when the record no longer has it).
   const left = kept?.openAt
   const leftAt = left != null && left < record.nodes.length ? left : undefined
   const [tip, setTip] = useState<number | undefined>(leftAt)
@@ -1087,10 +1089,10 @@ function Viewer({
   const [shownStack, setShownStack] = useState<Shown[]>([])
   const [logOpen, setLogOpen] = useState(false)
   // Analysis: a tab beside the log in the wide view, a sheet like the log's on a phone.
-  // The goals: the Study's. An import still at its questions takes none (its record can
+  // The goals: the Replay's. An import still at its questions takes none (its record can
   // still change).
-  const goalBook = studyGoals ?? noGoals
-  // Which tab first: Analysis for a new game or a Study with goals at its first node, else
+  const goalBook = replayGoals ?? noGoals
+  // Which tab first: Analysis for a new game or a Replay with goals at its first node, else
   // Log; after that the user's pick.
   const [tab, setTabState] = useState<Tab>(
     () =>
@@ -1130,7 +1132,7 @@ function Viewer({
     return end < 0 ? full : full.slice(0, end)
   }, [shown, tip, stopAt])
   // A line of a goal's tree on the board (docs/replay-viewer.md, "The line tree"): its own
-  // record, never the Study's. `linePos` is how many of its actions have happened.
+  // record, never the Replay's. `linePos` is how many of its actions have happened.
   const [lineShown, setLineShown] = useState<LineShown | null>(null)
   const [linePos, setLinePos] = useState(0)
   // The trees' folding, by goal, and where the Analysis tab was scrolled to: kept here so a
@@ -1160,8 +1162,8 @@ function Viewer({
   const mainLine = useMemo(() => new Set(lineThrough(record)), [record])
   // Any node of the record takes a note, branches included; a line's never do.
   const noteMarks = useMemo(
-    () => new Map<NoteAt, string>((studyNotes?.notes ?? []).map((n) => [n.node, n.text])),
-    [studyNotes?.notes],
+    () => new Map<NoteAt, string>((replayNotes?.notes ?? []).map((n) => [n.node, n.text])),
+    [replayNotes?.notes],
   )
   // The note bar: unfolded while its box has the focus.
   const [noteOpen, setNoteOpen] = useState(false)
@@ -1172,7 +1174,7 @@ function Viewer({
   const dShown = lineView?.record ?? shown
   const steps = useMemo(() => buildSteps(db, dShown, line, states), [db, dShown, line, states])
   const spans = useMemo(() => turnSpans(steps), [steps])
-  // The Study's own line, for the analysis at the goal's node.
+  // The Replay's own line, for the analysis at the goal's node.
   const mSteps = useMemo(
     () => (lineView ? buildSteps(db, shown, mLine, mStates) : steps),
     [lineView, db, shown, mLine, mStates, steps],
@@ -1183,7 +1185,7 @@ function Viewer({
   const mAt = Math.max(0, Math.min(pos, mStates.length - 1))
   const at = lineView ? Math.max(0, Math.min(linePos, last)) : mAt
   const seek = (p: number) => (lineView ? setLinePos(p) : setPos(p))
-  // The Study's node on the board (a line of a goal's tree is never one), kept as it moves.
+  // The Replay's node on the board (a line of a goal's tree is never one), kept as it moves.
   const mNode: NoteAt = mAt > 0 ? (mLine[mAt - 1] ?? null) : null
   const onMove = kept?.onMove
   useEffect(() => onMove?.(mNode), [onMove, mNode])
@@ -1262,10 +1264,10 @@ function Viewer({
     () => analysisEntries(db, record, fromState, analyst),
     [db, record, fromState, analyst],
   )
-  // Goals live in the Study on the main line (the start and the record's own nodes).
+  // Goals live in the Replay on the main line (the start and the record's own nodes).
   const onMainLine = nodeShown === null || mainLine.has(nodeShown)
   /** What a run of these rows needs, at the node shown. */
-  const specOf = (goal: StudyGoal): RunSpec | null =>
+  const specOf = (goal: ReplayGoal): RunSpec | null =>
     goalRunSpec(db, solver, record, analysisAt, entries, goal, runCards)
   const allGoals = goalBook.goals
   const goalsHere = onMainLine ? allGoals.filter((g) => g.node === nodeShown) : []
@@ -1280,16 +1282,16 @@ function Viewer({
     }
   })
   /** A goal's rows and its custom groups (none kept when it has none). */
-  const goalBody = (parts: ResolvedPart[][], groups: StudyGroup[]) => ({
+  const goalBody = (parts: ResolvedPart[][], groups: ReplayGroup[]) => ({
     rows: storedRows(parts),
     ...(groups.length > 0 ? { groups } : {}),
   })
-  const addGoal = (parts: ResolvedPart[][], groups: StudyGroup[], when: GoalWhen) => {
+  const addGoal = (parts: ResolvedPart[][], groups: ReplayGroup[], when: GoalWhen) => {
     const id = allGoals.reduce((m, g) => Math.max(m, g.id + 1), 0)
     // A new goal is kept with the thinning level the builder picked.
     goalBook.onChange([...allGoals, { id, node: nodeShown, ...goalBody(parts, groups), ...when }])
   }
-  const editGoal = (id: number, parts: ResolvedPart[][], groups: StudyGroup[], when: GoalWhen) => {
+  const editGoal = (id: number, parts: ResolvedPart[][], groups: ReplayGroup[], when: GoalWhen) => {
     goalBook.onChange(
       allGoals.map((g) => {
         if (g.id !== id) return g
@@ -1569,19 +1571,19 @@ function Viewer({
     setLogOpen(false)
   }
   // The note bar, at the node shown; a line from the line tree takes no note.
-  const noteBar = !lineView && studyNotes && (
+  const noteBar = !lineView && replayNotes && (
     <NoteBar
       node={String(nodeShown)}
       text={noteMarks.get(nodeShown) ?? null}
       open={noteOpen}
       onOpen={setNoteOpen}
       onChange={(text) => {
-        const rest = studyNotes.notes.filter((n) => n.node !== nodeShown)
-        studyNotes.onChange(text === null ? rest : [...rest, { node: nodeShown, text }])
+        const rest = replayNotes.notes.filter((n) => n.node !== nodeShown)
+        replayNotes.onChange(text === null ? rest : [...rest, { node: nodeShown, text }])
       }}
     />
   )
-  const logNotes = lineView || !studyNotes ? {} : { noteNodes: noteMarks, onNote: openNote }
+  const logNotes = lineView || !replayNotes ? {} : { noteNodes: noteMarks, onNote: openNote }
   const lineStart =
     lineView && lineShown ? { pos: lineView.from + 1, label: lineShown.label } : undefined
   const log = (

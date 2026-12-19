@@ -1,34 +1,34 @@
-// Your Studies: every Study is a Saved Study, kept in this browser's IndexedDB after every
+// Your Replays: every Replay is a Saved Replay, kept in this browser's IndexedDB after every
 // change (docs/replay-viewer.md, "Getting in and out (M6.3)"). The one session localStorage
-// kept before becomes the first Saved Study. Every call goes through one connection, so
+// kept before becomes the first Saved Replay. Every call goes through one connection, so
 // reads and writes run in the order they were made.
 import { migrate, type Session } from './session.ts'
-import type { NoteAt } from './study.ts'
+import type { NoteAt } from './replay.ts'
 
-export interface SavedStudy {
+export interface SavedReplay {
   /** Its id in this browser: the page is `/replay/<id>`. */
   id: string
   name: string
   /** When it was last opened (ms since the epoch). */
   opened: number
-  /** When it was made (ms since the epoch); none on Studies saved before this was kept. */
+  /** When it was made (ms since the epoch); none on Replays saved before this was kept. */
   created?: number
-  /** The Study, or an import (at its questions, or done). */
+  /** The Replay, or an import (at its questions, or done). */
   session: Session
   /** Where an import at its questions is, for the list: question 0 is the intro. */
   progress?: ImportProgress
-  pictures?: StudyPictures
-  /** Starred: listed before the rest in Your Studies. */
+  pictures?: ReplayPictures
+  /** Starred: listed before the rest in Your Replays. */
   favorite?: boolean
   /** The node the board showed when it was left (null: the start), where it opens again;
-   *  none opens at the start. Kept in this browser only, never in a Study file. */
+   *  none opens at the start. Kept in this browser only, never in a Replay file. */
   at?: NoteAt
 }
 
-/** The cards pictured on a Saved Study's tile: each side's main Pokémon, the same ones its
- *  name was made from (studyName.ts), as prints; null shows a card back. Made when the Study
+/** The cards pictured on a Saved Replay's tile: each side's main Pokémon, the same ones its
+ *  name was made from (replayName.ts), as prints; null shows a card back. Made when the Replay
  *  is made, and again each time it opens; none yet shows two backs. */
-export interface StudyPictures {
+export interface ReplayPictures {
   yours: string | null
   theirs: string | null
 }
@@ -43,30 +43,33 @@ export interface ImportProgress {
 export type SaveResult = 'saved' | 'full' | 'unavailable'
 
 export const STORAGE_FULL =
-  "Couldn't save: this browser's storage for porylabs is full. Delete a Study you don't need."
+  "Couldn't save: this browser's storage for porylabs is full. Delete a Replay you don't need."
 
-/** Why a new Study opened unsaved: what it means, and what keeps a copy. */
+/** Why a new Replay opened unsaved: what it means, and what keeps a copy. */
 export const UNSAVED_FULL =
-  "This Study isn't saved: this browser's storage for porylabs is full. Leaving or reloading loses it. Export it to keep a copy, or delete a Study you don't need."
+  "This Replay isn't saved: this browser's storage for porylabs is full. Leaving or reloading loses it. Export it to keep a copy, or delete a Replay you don't need."
 export const UNSAVED_UNAVAILABLE =
-  "This Study isn't saved: this browser isn't keeping data for porylabs (a private window, or site data blocked). Leaving or reloading loses it. Export it to keep a copy."
+  "This Replay isn't saved: this browser isn't keeping data for porylabs (a private window, or site data blocked). Leaving or reloading loses it. Export it to keep a copy."
 
-/** New Studies the storage refused, kept in this page's memory only: opened at their own
+/** New Replays the storage refused, kept in this page's memory only: opened at their own
  *  address all the same, and gone when the page is left or reloaded. */
-const unsaved = new Map<string, { saved: SavedStudy; result: Exclude<SaveResult, 'saved'> }>()
+const unsaved = new Map<string, { saved: SavedReplay; result: Exclude<SaveResult, 'saved'> }>()
 
 const DB_NAME = 'porylabs'
-const STORE = 'studies'
-/** Where the one session was kept before Your Studies. */
+const STORE = 'replays'
+/** Where the one session was kept before Your Replays. */
 const OLD_SESSION_KEY = 'porylabs.replay.session'
 
 let opening: Promise<IDBDatabase> | null = null
 
 function open(): Promise<IDBDatabase> {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1)
+    const request = indexedDB.open(DB_NAME, 2)
     request.onupgradeneeded = () => {
-      request.result.createObjectStore(STORE, { keyPath: 'id' })
+      const db = request.result
+      // Version 1 kept them as "studies", before the rename; those are dropped.
+      if (db.objectStoreNames.contains('studies')) db.deleteObjectStore('studies')
+      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' })
     }
     request.onsuccess = () => {
       const db = request.result
@@ -87,7 +90,7 @@ function open(): Promise<IDBDatabase> {
 
 let moving: Promise<void> | null = null
 
-/** The connection, once the session localStorage kept before (if any) is a Saved Study.
+/** The connection, once the session localStorage kept before (if any) is a Saved Replay.
  *  Checked on every call, so it moves whenever it shows up. */
 async function ready(): Promise<IDBDatabase> {
   const db = await open()
@@ -98,7 +101,7 @@ async function ready(): Promise<IDBDatabase> {
   return db
 }
 
-/** The session localStorage kept before becomes the first Saved Study. */
+/** The session localStorage kept before becomes the first Saved Replay. */
 async function moveOldSession(db: IDBDatabase): Promise<void> {
   let text: string | null = null
   try {
@@ -115,7 +118,7 @@ async function moveOldSession(db: IDBDatabase): Promise<void> {
     return
   }
   const now = new Date()
-  const result = await put(db, newSavedStudy(session, plainName(now), now))
+  const result = await put(db, newSavedReplay(session, plainName(now), now))
   if (result === 'saved') localStorage.removeItem(OLD_SESSION_KEY)
 }
 
@@ -130,7 +133,7 @@ function isFull(e: unknown): boolean {
   return e instanceof DOMException && e.name === 'QuotaExceededError'
 }
 
-async function put(db: IDBDatabase, saved: SavedStudy): Promise<SaveResult> {
+async function put(db: IDBDatabase, saved: SavedReplay): Promise<SaveResult> {
   try {
     const tx = db.transaction(STORE, 'readwrite')
     tx.objectStore(STORE).put(saved)
@@ -167,21 +170,21 @@ function newId(): string {
   return Array.from(bytes, (b) => b.toString(36).padStart(2, '0')).join('')
 }
 
-/** The name of a Study with none from its decks (the session kept before Your Studies):
- *  "Study - Dec 17". */
+/** The name of a Replay with none from its decks (the session kept before Your Replays):
+ *  "Replay - Dec 17". */
 export function plainName(date: Date): string {
-  return `Study - ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
+  return `Replay - ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
 }
 
-/** A new Saved Study for this session with this name (studyName.ts), opened now (not saved
+/** A new Saved Replay for this session with this name (replayName.ts), opened now (not saved
  *  yet). */
-export function newSavedStudy(session: Session, name: string, now = new Date()): SavedStudy {
+export function newSavedReplay(session: Session, name: string, now = new Date()): SavedReplay {
   return { id: newId(), name, opened: now.getTime(), created: now.getTime(), session }
 }
 
-/** Saves (or replaces) a Saved Study. A Study kept unsaved stays in memory, updated,
+/** Saves (or replaces) a Saved Replay. A Replay kept unsaved stays in memory, updated,
  *  until a save works. */
-export async function saveStudy(saved: SavedStudy): Promise<SaveResult> {
+export async function saveReplay(saved: SavedReplay): Promise<SaveResult> {
   askToPersist()
   const held = unsaved.get(saved.id)
   if (held) held.saved = saved
@@ -195,27 +198,27 @@ export async function saveStudy(saved: SavedStudy): Promise<SaveResult> {
   return result
 }
 
-/** Saves a new Study; when the storage refuses, keeps it in memory instead, so it opens
+/** Saves a new Replay; when the storage refuses, keeps it in memory instead, so it opens
  *  unsaved at its own address. */
-export async function saveNewStudy(saved: SavedStudy): Promise<SaveResult> {
-  const result = await saveStudy(saved)
+export async function saveNewReplay(saved: SavedReplay): Promise<SaveResult> {
+  const result = await saveReplay(saved)
   if (result !== 'saved') unsaved.set(saved.id, { saved, result })
   return result
 }
 
-/** The new Study with this id that the storage refused, and why, or null. */
-export function unsavedStudy(
+/** The new Replay with this id that the storage refused, and why, or null. */
+export function unsavedReplay(
   id: string,
-): { saved: SavedStudy; result: Exclude<SaveResult, 'saved'> } | null {
+): { saved: SavedReplay; result: Exclude<SaveResult, 'saved'> } | null {
   return unsaved.get(id) ?? null
 }
 
-/** Every Saved Study, most recently opened first. */
-export async function listStudies(): Promise<SavedStudy[]> {
+/** Every Saved Replay, most recently opened first. */
+export async function listReplays(): Promise<SavedReplay[]> {
   try {
     const db = await ready()
     const all = await request(
-      db.transaction(STORE).objectStore(STORE).getAll() as IDBRequest<SavedStudy[]>,
+      db.transaction(STORE).objectStore(STORE).getAll() as IDBRequest<SavedReplay[]>,
     )
     return all.sort((a, b) => b.opened - a.opened)
   } catch {
@@ -223,12 +226,12 @@ export async function listStudies(): Promise<SavedStudy[]> {
   }
 }
 
-/** The Saved Study with this id, or null when this browser doesn't have it. */
-export async function getStudy(id: string): Promise<SavedStudy | null> {
+/** The Saved Replay with this id, or null when this browser doesn't have it. */
+export async function getReplay(id: string): Promise<SavedReplay | null> {
   try {
     const db = await ready()
     const saved = await request(
-      db.transaction(STORE).objectStore(STORE).get(id) as IDBRequest<SavedStudy | undefined>,
+      db.transaction(STORE).objectStore(STORE).get(id) as IDBRequest<SavedReplay | undefined>,
     )
     if (!saved) return null
     saved.session = migrate(saved.session)
@@ -238,7 +241,7 @@ export async function getStudy(id: string): Promise<SavedStudy | null> {
   }
 }
 
-export async function deleteStudy(id: string): Promise<void> {
+export async function deleteReplay(id: string): Promise<void> {
   unsaved.delete(id)
   try {
     const db = await ready()
@@ -250,8 +253,8 @@ export async function deleteStudy(id: string): Promise<void> {
   }
 }
 
-/** Forgets every Saved Study (tests start from an empty browser with it). */
-export async function deleteAllStudies(): Promise<void> {
+/** Forgets every Saved Replay (tests start from an empty browser with it). */
+export async function deleteAllReplays(): Promise<void> {
   unsaved.clear()
   try {
     const db = await ready()

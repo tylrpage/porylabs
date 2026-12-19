@@ -35,20 +35,20 @@ describe('site shell', () => {
     expect(privacy).toHaveTextContent('No account, name or IP address is kept with a report')
   })
 
-  it('has Studies and About in the nav, and nothing else', () => {
+  it('has Replays and About in the nav, and nothing else', () => {
     renderAt('/about')
     const nav = screen.getByRole('navigation', { name: 'Main' })
     expect(
       within(nav)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Studies', 'About'])
+    ).toEqual(['Replays', 'About'])
   })
 
   it('sends /replay home, and still opens /deck and /odds by address', async () => {
     vi.stubGlobal('fetch', vi.fn(fixtureFetch()))
     const replay = renderAt('/replay')
-    expect(await screen.findByRole('heading', { name: 'Your Studies' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your Replays' })).toBeInTheDocument()
     replay.unmount()
     const deck = renderAt('/deck')
     expect(await screen.findByLabelText('Decklist')).toBeInTheDocument()

@@ -3,7 +3,7 @@
 // content, and its position among that turn's actions), not the raw node number.
 import { lineThrough } from '../game/replay.ts'
 import type { GameRecord } from '../game/solver.ts'
-import type { NoteAt } from './study.ts'
+import type { NoteAt } from './replay.ts'
 
 /** An action of the main line, named so it can be found in a rebuilt record. */
 export interface Anchor {

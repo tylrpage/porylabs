@@ -7,9 +7,9 @@ export default function Layout() {
   // The replay board uses the whole window: full width, and exactly the height under the
   // header, with the footer below the fold.
   const wide = /^\/replay(\/|$)/.test(useLocation().pathname)
-  // An open Study has its menu bar in place of the header (docs/replay-viewer.md).
-  const study = useMatch('/replay/:id')
-  const header = !study || study.params.id === 'new'
+  // An open Replay has its menu bar in place of the header (docs/replay-viewer.md).
+  const replay = useMatch('/replay/:id')
+  const header = !replay || replay.params.id === 'new'
   return (
     <div className={wide ? 'shell wide' : 'shell'}>
       <div className="screen">

@@ -4,7 +4,7 @@ export default function About() {
       <h1>About</h1>
       <p>
         porylabs is a free suite of Pokémon TCG deck-analysis tools. Everything runs in your
-        browser: there are no accounts, and your Studies stay in your browser until you save them as
+        browser: there are no accounts, and your Replays stay in your browser until you save them as
         a file.
       </p>
       <h2>Privacy</h2>

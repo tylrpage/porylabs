@@ -1,4 +1,4 @@
-// Your Studies (docs/replay-viewer.md, "Getting in and out (M6.3)"): every Study saved in this
+// Your Replays (docs/replay-viewer.md, "Getting in and out (M6.3)"): every Replay saved in this
 // browser, listed on the home page, each open at /replay/<id>. The record is the solver's
 // tiny-deck game: your turn 1 after the draw is its last node (9).
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
@@ -6,12 +6,12 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { FakeWorker } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
-import type { StudyGoal } from '../replay/study.ts'
+import type { ReplayGoal } from '../replay/replay.ts'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
 import alakazamDeck from '../../../solver/tests/fixtures/live/alakazam-mabomasnow.deck.txt?raw'
 import {
-  exportStudy,
+  exportReplay,
   fillStorage,
   forgetSaved,
   goBack,
@@ -23,7 +23,7 @@ import {
   savedAt,
   seedOldSession,
   seedSaved,
-  seedStudy,
+  seedReplay,
   turnOffStorage,
   writeNote,
 } from './replayTestPage.tsx'
@@ -55,14 +55,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const goal: StudyGoal = {
+const goal: ReplayGoal = {
   id: 0,
   node: 9,
   rows: [[{ part: 'inHand', key: 'card:ASC-113', atLeast: 1 }]],
   horizon: 'thisTurn',
 }
 const tiny = (text: string) =>
-  seedStudy({ record: JSON.parse(tinyDeck), notes: [{ node: 9, text }], goals: [goal] })
+  seedReplay({ record: JSON.parse(tinyDeck), notes: [{ node: 9, text }], goals: [goal] })
 
 const rows = async () => {
   const list = await screen.findByRole('list')
@@ -72,15 +72,15 @@ const rowLink = (row: HTMLElement) => within(row).getByRole('link')
 const toEnd = async () =>
   fireEvent.keyDown(await screen.findByRole('slider', { name: 'Action' }), { key: 'End' })
 
-describe('Your Studies', () => {
-  it('reopens a Study from its row with its goals and notes, and Back returns to the list', async () => {
+describe('Your Replays', () => {
+  it('reopens a Replay from its row with its goals and notes, and Back returns to the list', async () => {
     tiny('First note')
     openReplay('/')
     expect(
-      await screen.findByText('Kept in this browser only. Export a Study to keep a copy.'),
+      await screen.findByText('Kept in this browser only. Export a Replay to keep a copy.'),
     ).toBeInTheDocument()
     const [row] = await rows()
-    expect(rowLink(row)).toHaveTextContent(/^Study - /)
+    expect(rowLink(row)).toHaveTextContent(/^Replay - /)
     expect(row).toHaveTextContent(/Opened /)
     fireEvent.click(rowLink(row))
 
@@ -98,7 +98,7 @@ describe('Your Studies', () => {
     expect(within(sheet).getAllByRole('article')).toHaveLength(1)
   })
 
-  it('reopens a Study at the node it was left on, from its row and after a reload', async () => {
+  it('reopens a Replay at the node it was left on, from its row and after a reload', async () => {
     tiny('left here')
     openReplay()
     const slider = () => screen.getByRole<HTMLInputElement>('slider', { name: 'Action' })
@@ -127,7 +127,7 @@ describe('Your Studies', () => {
     expect(slider().value).toBe(end)
   })
 
-  it('lists every Saved Study, the one opened last first', async () => {
+  it('lists every Saved Replay, the one opened last first', async () => {
     const first = tiny('first')
     const second = tiny('second')
     // Opening the first one makes it the most recent.
@@ -141,8 +141,8 @@ describe('Your Studies', () => {
 
   it('Sort orders the list by last opened, made, title or matchup, and the choice stays', async () => {
     const session = {
-      kind: 'study' as const,
-      study: { record: JSON.parse(tinyDeck), notes: [], goals: [] },
+      kind: 'replay' as const,
+      replay: { record: JSON.parse(tinyDeck), notes: [], goals: [] },
     }
     const day = (d: number) => new Date(2026, 11, d)
     // Dragapult ex, Alakazam and Pikachu ex.
@@ -173,10 +173,10 @@ describe('Your Studies', () => {
     await vi.waitFor(async () => expect(await names()).toEqual(['gamma', 'Alpha', 'beta', 'delta']))
   })
 
-  it("pictures each side's main Pokémon once the Study has opened; card backs before", async () => {
+  it("pictures each side's main Pokémon once the Replay has opened; card backs before", async () => {
     tiny('x')
     openReplay('/')
-    const pictures = async () => (await rows())[0].querySelector('.study-pictures')!
+    const pictures = async () => (await rows())[0].querySelector('.replay-pictures')!
     // Never opened since it was saved: no pictures yet, two backs.
     expect((await pictures()).querySelectorAll('.rc-back')).toHaveLength(2)
     fireEvent.click(rowLink((await rows())[0]))
@@ -189,7 +189,7 @@ describe('Your Studies', () => {
     expect((await pictures()).querySelectorAll('.side-b .rc-back')).toHaveLength(1)
   })
 
-  it('New opens the New dialog, and what opens there is a new Saved Study', async () => {
+  it('New opens the New dialog, and what opens there is a new Saved Replay', async () => {
     tiny('kept')
     openReplay('/')
     fireEvent.click(await screen.findByRole('button', { name: 'New' }))
@@ -219,10 +219,10 @@ describe('Your Studies', () => {
     expect(within((await rows())[0]).getByRole('link')).toHaveTextContent(`Alakazam - ${today}`)
   })
 
-  it('a star favorites a Study, in the list and on its menu bar; favorites list first, each group in the sort', async () => {
+  it('a star favorites a Replay, in the list and on its menu bar; favorites list first, each group in the sort', async () => {
     const session = {
-      kind: 'study' as const,
-      study: { record: JSON.parse(tinyDeck), notes: [], goals: [] },
+      kind: 'replay' as const,
+      replay: { record: JSON.parse(tinyDeck), notes: [], goals: [] },
     }
     const day = (d: number) => new Date(2026, 11, d)
     await seedSaved(session, 'Alpha', day(1))
@@ -267,13 +267,13 @@ describe('Your Studies', () => {
     const name = () => rowLink(first())
     const rename = () => {
       fireEvent.click(within(first()).getByRole('button', { name: 'Rename' }))
-      const field = within(first()).getByRole('textbox', { name: 'Study name' })
+      const field = within(first()).getByRole('textbox', { name: 'Replay name' })
       expect(field).toHaveFocus()
       return field
     }
     await rows()
     const old = name().textContent!
-    expect(old).toMatch(/^Study - /)
+    expect(old).toMatch(/^Replay - /)
 
     // The field has no buttons of its own.
     let field = rename()
@@ -320,14 +320,14 @@ describe('Your Studies', () => {
     openReplay('/')
     const row = (await rows()).find((r) => rowLink(r).getAttribute('href') === `/replay/${gone}`)!
     fireEvent.click(within(row).getByRole('button', { name: 'Delete' }))
-    const confirm = within(row).getByRole('group', { name: 'Delete this Study?' })
+    const confirm = within(row).getByRole('group', { name: 'Delete this Replay?' })
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }))
     expect(await rows()).toHaveLength(2)
 
     fireEvent.click(within(row).getByRole('button', { name: 'Delete' }))
     fireEvent.click(
-      within(within(row).getByRole('group', { name: 'Delete this Study?' })).getByRole('button', {
+      within(within(row).getByRole('group', { name: 'Delete this Replay?' })).getByRole('button', {
         name: 'Delete',
       }),
     )
@@ -336,19 +336,19 @@ describe('Your Studies', () => {
     expect(rowLink(left[0])).toHaveAttribute('href', `/replay/${kept}`)
     // Gone from the browser too.
     openReplay(`/replay/${gone}`)
-    expect(await screen.findByText("This Study isn't saved in this browser.")).toBeInTheDocument()
+    expect(await screen.findByText("This Replay isn't saved in this browser.")).toBeInTheDocument()
   })
 
-  it("says a Study this browser doesn't have isn't saved here, and shows the list", async () => {
+  it("says a Replay this browser doesn't have isn't saved here, and shows the list", async () => {
     const id = tiny('here')
     openReplay('/replay/not-here')
-    expect(await screen.findByText("This Study isn't saved in this browser.")).toBeInTheDocument()
+    expect(await screen.findByText("This Replay isn't saved in this browser.")).toBeInTheDocument()
     expect(rowLink((await rows())[0])).toHaveAttribute('href', `/replay/${id}`)
   })
 
-  it('opens the one session kept before as the first Saved Study', async () => {
+  it('opens the one session kept before as the first Saved Replay', async () => {
     // As localStorage kept it, from before notes and goals.
-    seedOldSession({ kind: 'study', study: { record: JSON.parse(tinyDeck) } })
+    seedOldSession({ kind: 'replay', replay: { record: JSON.parse(tinyDeck) } })
     openReplay('/')
     const list = await rows()
     expect(list).toHaveLength(1)
@@ -363,30 +363,30 @@ describe('Your Studies', () => {
     fillStorage()
     writeNote('')
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      "Couldn't save: this browser's storage for porylabs is full. Delete a Study you don't need.",
+      "Couldn't save: this browser's storage for porylabs is full. Delete a Replay you don't need.",
     )
   })
 })
 
-describe('A new Study the storage refuses', () => {
+describe('A new Replay the storage refuses', () => {
   const cases = [
     {
       storage: 'full',
       refuse: fillStorage,
       message:
-        "This Study isn't saved: this browser's storage for porylabs is full. Leaving or reloading loses it. Export it to keep a copy, or delete a Study you don't need.",
+        "This Replay isn't saved: this browser's storage for porylabs is full. Leaving or reloading loses it. Export it to keep a copy, or delete a Replay you don't need.",
     },
     {
       storage: 'turned off',
       refuse: turnOffStorage,
       message:
-        "This Study isn't saved: this browser isn't keeping data for porylabs (a private window, or site data blocked). Leaving or reloading loses it. Export it to keep a copy.",
+        "This Replay isn't saved: this browser isn't keeping data for porylabs (a private window, or site data blocked). Leaving or reloading loses it. Export it to keep a copy.",
     },
   ]
 
-  const noStudies = async () => {
+  const noReplays = async () => {
     goHome()
-    expect(await screen.findByText('No Studies yet.')).toBeInTheDocument()
+    expect(await screen.findByText('No Replays yet.')).toBeInTheDocument()
   }
 
   for (const { storage, refuse, message } of cases) {
@@ -402,11 +402,11 @@ describe('A new Study the storage refuses', () => {
       await screen.findByRole('slider', { name: 'Action' })
       expect(await screen.findByRole('alert')).toHaveTextContent(message)
 
-      const file = await exportStudy()
+      const file = await exportReplay()
       const today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
       expect(file.fileName).toBe(`Alakazam - ${today}.porylabs.json`)
-      expect(JSON.parse(file.text)).toMatchObject({ format: 'porylabs-study' })
-      await noStudies()
+      expect(JSON.parse(file.text)).toMatchObject({ format: 'porylabs-replay' })
+      await noReplays()
     })
 
     it(`opens a new game unsaved when the storage is ${storage}`, async () => {
@@ -419,12 +419,12 @@ describe('A new Study the storage refuses', () => {
       fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
       await screen.findByRole('slider', { name: 'Action' })
       expect(await screen.findByRole('alert')).toHaveTextContent(message)
-      await noStudies()
+      await noReplays()
     })
 
     it(`opens a file unsaved when the storage is ${storage}, and Export keeps it`, async () => {
       openReplay('/')
-      await screen.findByText('No Studies yet.')
+      await screen.findByText('No Replays yet.')
       refuse()
       openFile({ fileName: 'tiny.json', text: tinyDeck })
       await screen.findByRole('slider', { name: 'Action' })
@@ -432,9 +432,9 @@ describe('A new Study the storage refuses', () => {
       // A change made here is in the export.
       await toEnd()
       writeNote('Kept by Export')
-      const file = await exportStudy()
+      const file = await exportReplay()
       expect(JSON.parse(file.text).notes).toEqual([{ node: 9, text: 'Kept by Export' }])
-      await noStudies()
+      await noReplays()
     })
   }
 })

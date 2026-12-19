@@ -2,7 +2,7 @@ import type { DeckEntry } from '../deck/parse.ts'
 import CardSelect from '../components/CardSelect.tsx'
 import type { NamedGroup } from '../odds/groups.ts'
 import { freshPart, resolvePart, type PartChoices, type ResolvedPart } from './goals.ts'
-import type { GoalPart, InPlayWhere } from './study.ts'
+import type { GoalPart, InPlayWhere } from './replay.ts'
 
 const PARTS: { part: GoalPart['part']; label: string }[] = [
   { part: 'inHand', label: 'In hand' },

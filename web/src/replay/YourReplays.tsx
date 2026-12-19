@@ -1,30 +1,30 @@
-// Your Studies (docs/replay-viewer.md, "Getting in and out (M6.3)"): every Saved Study,
+// Your Replays (docs/replay-viewer.md, "Getting in and out (M6.3)"): every Saved Replay,
 // favorites first, each group in the order picked in Sort (most recently opened first until
-// one is picked), each a cut tile that opens it, with a favorite star left of its pictures, with New and Open a file above them. A Study file dropped on the list opens
+// one is picked), each a cut tile that opens it, with a favorite star left of its pictures, with New and Open a file above them. A Replay file dropped on the list opens
 // too.
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type DragEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import {
-  deleteStudy,
-  listStudies,
-  newSavedStudy,
+  deleteReplay,
+  listReplays,
+  newSavedReplay,
   plainName,
-  saveNewStudy,
-  saveStudy,
-  type SavedStudy,
-} from './studies.ts'
+  saveNewReplay,
+  saveReplay,
+  type SavedReplay,
+} from './replays.ts'
 import NameField from './NameField.tsx'
 import FavoriteStar from './FavoriteStar.tsx'
 import CardFace, { CardBack } from './CardFace.tsx'
 import { useCardDb } from '../cards/useCardDb.ts'
 import type { CardDb } from '../cards/db.ts'
-import { readStudyFile } from './studyFile.ts'
+import { readReplayFile } from './replayFile.ts'
 
 // Split off, so the home page downloads the solver only when New opens.
 const NewDialog = lazy(() => import('./NewDialog.tsx'))
 
 /** Where an import at its questions is: "at the intro" or "question 4 of 9". */
-function importWhere(saved: SavedStudy): string | null {
+function importWhere(saved: SavedReplay): string | null {
   const { session, progress } = saved
   if (session.kind !== 'import' || session.stage === 'done') return null
   if (!progress) return 'Importing'
@@ -41,33 +41,33 @@ const when = (ms: number) =>
     minute: '2-digit',
   })
 
-/** Opens Study files: one opens as a new Saved Study at its own address (unsaved when the
- *  storage refuses it); several are each saved as a new Saved Study and the list stays,
+/** Opens Replay files: one opens as a new Saved Replay at its own address (unsaved when the
+ *  storage refuses it); several are each saved as a new Saved Replay and the list stays,
  *  showing them. A file that can't be read is named with why; the others still open. */
-function useOpenFiles(onSaved: (saved: SavedStudy[]) => void) {
+function useOpenFiles(onSaved: (saved: SavedReplay[]) => void) {
   const navigate = useNavigate()
   const [problem, setProblem] = useState<string | null>(null)
   const open = async (files: File[]) => {
     setProblem(null)
     const problems: string[] = []
-    const read: SavedStudy[] = []
+    const read: SavedReplay[] = []
     for (const file of files) {
-      const opened = readStudyFile(await file.text())
+      const opened = readReplayFile(await file.text())
       if ('error' in opened) problems.push(`Couldn’t open ${file.name}. ${opened.error}`)
       // A bare game record has no name of its own.
-      else read.push(newSavedStudy(opened.session, opened.name ?? plainName(new Date())))
+      else read.push(newSavedReplay(opened.session, opened.name ?? plainName(new Date())))
     }
     if (problems.length > 0) setProblem(problems.join(' '))
     if (files.length === 1 && read.length === 1) {
-      await saveNewStudy(read[0])
+      await saveNewReplay(read[0])
       return void navigate(`/replay/${read[0].id}`)
     }
     // Several: each saved, none opened. One the storage refuses isn't kept anywhere.
-    const saved: SavedStudy[] = []
-    for (const study of read) {
-      const result = await saveStudy(study)
-      if (result === 'saved') saved.push(study)
-      else problems.push(`Couldn’t save ${study.name}: ${NOT_KEPT[result]}`)
+    const saved: SavedReplay[] = []
+    for (const replay of read) {
+      const result = await saveReplay(replay)
+      if (result === 'saved') saved.push(replay)
+      else problems.push(`Couldn’t save ${replay.name}: ${NOT_KEPT[result]}`)
     }
     if (problems.length > 0) setProblem(problems.join(' '))
     onSaved(saved)
@@ -76,23 +76,23 @@ function useOpenFiles(onSaved: (saved: SavedStudy[]) => void) {
 }
 
 const NOT_KEPT = {
-  full: 'this browser’s storage for porylabs is full. Delete a Study you don’t need.',
+  full: 'this browser’s storage for porylabs is full. Delete a Replay you don’t need.',
   unavailable:
     'this browser isn’t keeping data for porylabs (a private window, or site data blocked).',
 }
 
 /** Each side's main Pokémon, yours then the opponent's, in its seat's colour; a card back
  *  where it isn't known, and until the card data loads. Only a look: the name says it. */
-function Pictures({ saved, db }: { saved: SavedStudy; db: CardDb | null }) {
+function Pictures({ saved, db }: { saved: SavedReplay; db: CardDb | null }) {
   const sides = [
     ['side-a', saved.pictures?.yours ?? null],
     ['side-b', saved.pictures?.theirs ?? null],
   ] as const
   return (
-    <span className="study-pictures" aria-hidden="true">
+    <span className="replay-pictures" aria-hidden="true">
       {sides.map(([side, print], i) => (
         <Fragment key={side}>
-          {i > 0 && <span className="study-vs">vs</span>}
+          {i > 0 && <span className="replay-vs">vs</span>}
           <span className={side}>{db ? <CardFace db={db} print={print} /> : <CardBack />}</span>
         </Fragment>
       ))}
@@ -110,7 +110,7 @@ const SORTS = {
 } as const
 type Sort = keyof typeof SORTS
 
-const SORT_KEY = 'porylabs.studies.sort'
+const SORT_KEY = 'porylabs.replays.sort'
 
 function keptSort(): Sort {
   try {
@@ -146,11 +146,11 @@ function byDeck(a: string | null, b: string | null): number {
 
 /** The list in this order, favorites first and each group ordered alike. Created and Last opened are newest first; Title is A to Z;
  *  Matchup is by your deck's main Pokémon, then the opponent's, A to Z, a side with none
- *  last. Ties go most recently opened first; a Study saved before its making was kept counts
+ *  last. Ties go most recently opened first; a Replay saved before its making was kept counts
  *  as the oldest made. */
-function sorted(list: readonly SavedStudy[], sort: Sort, db: CardDb | null): SavedStudy[] {
-  const recent = (a: SavedStudy, b: SavedStudy) => b.opened - a.opened
-  const order: Record<Sort, (a: SavedStudy, b: SavedStudy) => number> = {
+function sorted(list: readonly SavedReplay[], sort: Sort, db: CardDb | null): SavedReplay[] {
+  const recent = (a: SavedReplay, b: SavedReplay) => b.opened - a.opened
+  const order: Record<Sort, (a: SavedReplay, b: SavedReplay) => number> = {
     opened: recent,
     created: (a, b) => (b.created ?? 0) - (a.created ?? 0),
     title: (a, b) => byText(a.name, b.name),
@@ -158,16 +158,16 @@ function sorted(list: readonly SavedStudy[], sort: Sort, db: CardDb | null): Sav
       byDeck(deckName(a.pictures?.yours, db), deckName(b.pictures?.yours, db)) ||
       byDeck(deckName(a.pictures?.theirs, db), deckName(b.pictures?.theirs, db)),
   }
-  const favoriteFirst = (a: SavedStudy, b: SavedStudy) =>
+  const favoriteFirst = (a: SavedReplay, b: SavedReplay) =>
     Number(!!b.favorite) - Number(!!a.favorite)
   return list.toSorted((a, b) => favoriteFirst(a, b) || order[sort](a, b) || recent(a, b))
 }
 
-export default function YourStudies() {
+export default function YourReplays() {
   const cards = useCardDb()
   const db = cards.status === 'ready' ? cards.db : null
   const [newOpen, setNewOpen] = useState(false)
-  const [list, setList] = useState<SavedStudy[] | null>(null)
+  const [list, setList] = useState<SavedReplay[] | null>(null)
   const [sort, setSort] = useState(keptSort)
   // Several files opened at once: listed first, most recent first.
   const file = useOpenFiles((saved) => setList((l) => [...saved.toReversed(), ...(l ?? [])]))
@@ -181,7 +181,7 @@ export default function YourStudies() {
   const renameButton = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     let live = true
-    void listStudies().then((l) => live && setList(l))
+    void listReplays().then((l) => live && setList(l))
     return () => {
       live = false
     }
@@ -189,18 +189,18 @@ export default function YourStudies() {
   const remove = (id: string) => {
     setDeleting(null)
     setList((l) => l && l.filter((s) => s.id !== id))
-    void deleteStudy(id)
+    void deleteReplay(id)
   }
-  const change = (saved: SavedStudy, change: Partial<SavedStudy>) => {
+  const change = (saved: SavedReplay, change: Partial<SavedReplay>) => {
     const next = { ...saved, ...change }
     setList((l) => l && l.map((s) => (s.id === saved.id ? next : s)))
-    void saveStudy(next)
+    void saveReplay(next)
   }
   return (
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- a dropped file is a shortcut for Open a file
     <section
-      className={dropping ? 'your-studies dropping' : 'your-studies'}
-      aria-label="Your Studies"
+      className={dropping ? 'your-replays dropping' : 'your-replays'}
+      aria-label="Your Replays"
       onDragOver={(e) => {
         if (!hasFiles(e)) return
         e.preventDefault()
@@ -218,7 +218,7 @@ export default function YourStudies() {
         if (dropped.length > 0) void file.open(dropped)
       }}
     >
-      <div className="your-studies-bar">
+      <div className="your-replays-bar">
         <button
           type="button"
           className={list?.length === 0 ? 'primary' : undefined}
@@ -233,7 +233,7 @@ export default function YourStudies() {
           ref={picker}
           type="file"
           accept=".json,application/json"
-          aria-label="Study file"
+          aria-label="Replay file"
           multiple
           hidden
           onChange={(e) => {
@@ -243,7 +243,7 @@ export default function YourStudies() {
           }}
         />
         <select
-          className="your-studies-sort"
+          className="your-replays-sort"
           aria-label="Sort"
           value={sort}
           onChange={(e) => {
@@ -269,27 +269,27 @@ export default function YourStudies() {
           <NewDialog onClose={() => setNewOpen(false)} />
         </Suspense>
       )}
-      <p className="muted small">Kept in this browser only. Export a Study to keep a copy.</p>
+      <p className="muted small">Kept in this browser only. Export a Replay to keep a copy.</p>
       {list === null ? (
         <p className="muted">Loading…</p>
       ) : list.length === 0 ? (
-        <p className="muted">No Studies yet.</p>
+        <p className="muted">No Replays yet.</p>
       ) : (
-        <ul className="study-rows">
+        <ul className="replay-rows">
           {sorted(list, sort, db).map((s) => {
             const importing = importWhere(s)
             return (
-              <li key={s.id} className="study-row cut" aria-label={s.name}>
+              <li key={s.id} className="replay-row cut" aria-label={s.name}>
                 <FavoriteStar
                   favorite={!!s.favorite}
                   onChange={(favorite) => change(s, { favorite })}
                 />
                 <Pictures saved={s} db={db} />
-                <div className="study-main">
+                <div className="replay-main">
                   {renaming === s.id ? (
                     <NameField
                       name={s.name}
-                      className="study-rename"
+                      className="replay-rename"
                       onRename={(name) => change(s, { name })}
                       onDone={() => {
                         setRenaming(null)
@@ -298,18 +298,18 @@ export default function YourStudies() {
                       }}
                     />
                   ) : (
-                    <span className="study-title">
-                      <Link to={`/replay/${s.id}`} className="study-name" title={s.name}>
+                    <span className="replay-title">
+                      <Link to={`/replay/${s.id}`} className="replay-name" title={s.name}>
                         {s.name}
                       </Link>
-                      {importing && <span className="study-importing">{importing}</span>}
+                      {importing && <span className="replay-importing">{importing}</span>}
                     </span>
                   )}
                   <span className="muted small">Opened {when(s.opened)}</span>
                 </div>
                 {renaming === s.id ? null : deleting === s.id ? (
-                  <fieldset className="study-delete">
-                    <legend>Delete this Study?</legend>
+                  <fieldset className="replay-delete">
+                    <legend>Delete this Replay?</legend>
                     <button type="button" onClick={() => setDeleting(null)}>
                       Cancel
                     </button>

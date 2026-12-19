@@ -1,14 +1,14 @@
-// A Saved Study's name, made once when the Study is made (docs/replay-viewer.md, "Getting in
+// A Saved Replay's name, made once when the Replay is made (docs/replay-viewer.md, "Getting in
 // and out (M6.3)", Names): your deck's main Pokémon at its highest evolution, "vs" the
 // opponent's when the record shows any, and the date. After that only Rename changes it.
-// The same two Pokémon are the pictures on its tile in Your Studies.
+// The same two Pokémon are the pictures on its tile in Your Replays.
 import type { CardDb } from '../cards/db.ts'
 import type { PokemonCard, Stage } from '../cards/types.ts'
 import { parseDecklist } from '../deck/parse.ts'
 import { lineThrough } from '../game/replay.ts'
 import type { GameRecord, Solver } from '../game/solver.ts'
 import type { Session } from './session.ts'
-import type { StudyPictures } from './studies.ts'
+import type { ReplayPictures } from './replays.ts'
 
 type Decklist = readonly (readonly [string, number])[]
 
@@ -154,7 +154,7 @@ export function shortDate(date: Date): string {
  * are your decklist's; the opponent's, the most of each print seen at one node of the main
  * line (replay knowledge, Seen this game).
  */
-export function studyMains(
+export function replayMains(
   solver: Solver,
   db: CardDb,
   record: GameRecord,
@@ -192,7 +192,7 @@ export function mainsName({ yours, theirs }: Mains, date: Date): string {
     .filter((m) => m !== null)
     .map((m) => m.name)
     .join(' vs ')
-  return `${pokemon || 'Study'} - ${shortDate(date)}`
+  return `${pokemon || 'Replay'} - ${shortDate(date)}`
 }
 
 /** Your decklist as the record has it: your player's decklist, or your deck's contents at the
@@ -206,8 +206,8 @@ export function recordDecklist(record: GameRecord): Decklist {
  *  with no answers yet (the importer's current picks); one that can't be imported, from
  *  your decklist alone. */
 export function sessionMains(solver: Solver, db: CardDb, session: Session): Mains {
-  if (session.kind === 'study')
-    return studyMains(solver, db, session.study.record, recordDecklist(session.study.record))
+  if (session.kind === 'replay')
+    return replayMains(solver, db, session.replay.record, recordDecklist(session.replay.record))
   const decklist = parseDecklist(session.deck, db).lines.map(
     (l) => [l.printId, l.count] as [string, number],
   )
@@ -218,18 +218,18 @@ export function sessionMains(solver: Solver, db: CardDb, session: Session): Main
       answers: session.answers,
       played: session.played,
     })
-    return studyMains(solver, db, record, decklist)
+    return replayMains(solver, db, record, decklist)
   } catch {
     return { yours: mainPokemon(byName(db, decklist, new Map()), db), theirs: null }
   }
 }
 
-/** The prints pictured on a Saved Study's tile: each side's main Pokémon, or null. */
-export function mainsPictures({ yours, theirs }: Mains): StudyPictures {
+/** The prints pictured on a Saved Replay's tile: each side's main Pokémon, or null. */
+export function mainsPictures({ yours, theirs }: Mains): ReplayPictures {
   return { yours: yours?.print ?? null, theirs: theirs?.print ?? null }
 }
 
-/** The name of a Saved Study made now from this session (`sessionMains`). */
+/** The name of a Saved Replay made now from this session (`sessionMains`). */
 export function sessionName(solver: Solver, db: CardDb, session: Session, date: Date): string {
   return mainsName(sessionMains(solver, db, session), date)
 }

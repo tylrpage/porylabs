@@ -14,7 +14,7 @@ import optionsAnswer from '../../../solver/tests/fixtures/solver-options-answer.
 import meowthBoard from '../../../solver/tests/fixtures/solver-meowth-board.json?raw'
 import meowthAnswer from '../../../solver/tests/fixtures/solver-meowth-answer.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
-import { forgetSaved, noteBar, openReplay, savedSession, seedStudy } from './replayTestPage.tsx'
+import { forgetSaved, noteBar, openReplay, savedSession, seedReplay } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -26,7 +26,7 @@ beforeAll(async () => {
 beforeEach(() => {
   FakeWorker.all = []
   forgetSaved()
-  seedStudy({ record: JSON.parse(board), notes: [] })
+  seedReplay({ record: JSON.parse(board), notes: [] })
   vi.stubGlobal('Worker', FakeWorker)
   vi.stubGlobal(
     'fetch',
@@ -151,7 +151,7 @@ describe('the line tree', () => {
 
   it('opens the line shown on the board as a branch, dealing the group picked', async () => {
     const sheet = await withTree()
-    const study = await savedSession()
+    const replay = await savedSession()
     const before = slider().getAttribute('aria-valuetext')
     pick(picker(sheet, 'If you draw'), 'A search for Makuhita · 7% → 100%')
     expect(noteBar()).toBeInTheDocument()
@@ -181,8 +181,8 @@ describe('the line tree', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back to the main line' }))
     expect(screen.queryByText(/^Line:/)).toBeNull()
     expect(slider().getAttribute('aria-valuetext')).toBe(before)
-    // Lines are never in the Study.
-    expect(await savedSession()).toEqual(study)
+    // Lines are never in the Replay.
+    expect(await savedSession()).toEqual(replay)
   })
 
   it('reopens the sheet at the same picks and scroll', async () => {
@@ -233,7 +233,7 @@ describe('the line tree', () => {
 
 describe('a search picking between options', () => {
   beforeEach(() => {
-    seedStudy({ record: JSON.parse(meowthBoard), notes: [] })
+    seedReplay({ record: JSON.parse(meowthBoard), notes: [] })
   })
 
   it("comes after the row of the play whose search it answers (Meowth ex's Ability)", async () => {

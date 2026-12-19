@@ -1,4 +1,4 @@
-// A Study's name from its decks (docs/replay-viewer.md, "Getting in and out (M6.3)", Names).
+// A Replay's name from its decks (docs/replay-viewer.md, "Getting in and out (M6.3)", Names).
 // Expected names are worked out by hand from the logs and decklists.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { CardDb } from '../cards/db.ts'
@@ -12,7 +12,7 @@ import mabomasnowDeck from '../../../solver/tests/fixtures/live/alakazam-mabomas
 import lucarioLog from '../../../solver/tests/fixtures/live/mlucario-ceruledge.txt?raw'
 import lucarioDeck from '../../../solver/tests/fixtures/live/mlucario-ceruledge.deck.txt?raw'
 import type { Session } from './session.ts'
-import { mainsPictures, sessionMains, sessionName } from './studyName.ts'
+import { mainsPictures, sessionMains, sessionName } from './replayName.ts'
 
 let solver: Solver
 let db: CardDb
@@ -39,10 +39,10 @@ const newGame = (deck: string): Session => {
   const decklist = parseDecklist(deck, db).lines.map(
     (l) => [l.printId, l.count] as [string, number],
   )
-  return { kind: 'study', study: { record: solver.newGame(db, decklist), notes: [], goals: [] } }
+  return { kind: 'replay', replay: { record: solver.newGame(db, decklist), notes: [], goals: [] } }
 }
 
-describe("A Study's name", () => {
+describe("A Replay's name", () => {
   it('breaks a tie in copies by attacks made: Abra attacked twice, Kadabra never', () => {
     // Yours: 4 Abra and 4 Kadabra; Abra used Teleportation Attack twice, Kadabra attacked
     // never. Abra's highest evolution in the decklist: Alakazam (Stage 2, from Kadabra).
@@ -122,8 +122,8 @@ describe("A Study's name", () => {
     ).toBe('Armarouge - Dec 17')
   })
 
-  it('names a record with no Pokémon either side "Study"', () => {
-    expect(sessionName(solver, db, newGame('4 Ultra Ball MEG 131'), dec17)).toBe('Study - Dec 17')
+  it('names a record with no Pokémon either side "Replay"', () => {
+    expect(sessionName(solver, db, newGame('4 Ultra Ball MEG 131'), dec17)).toBe('Replay - Dec 17')
   })
 
   it('breaks a tie in copies, attacks and stage by list order', () => {
@@ -148,7 +148,7 @@ describe("A Study's name", () => {
   })
 })
 
-describe("A Saved Study's tile pictures", () => {
+describe("A Saved Replay's tile pictures", () => {
   const names = (session: Session) => {
     const { yours, theirs } = mainsPictures(sessionMains(solver, db, session))
     return [yours, theirs].map((print) => (print ? db.cardOfPrint(print)?.name : null))

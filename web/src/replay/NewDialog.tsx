@@ -1,6 +1,6 @@
 // New (docs/replay-viewer.md, "Getting in and out (M6.3)"): one dialog, the same from Your
-// Studies and from an open Study's File menu. Whatever it makes or opens is a new Saved Study,
-// opened at its own address; the Study that was open stays saved.
+// Replays and from an open Replay's File menu. Whatever it makes or opens is a new Saved Replay,
+// opened at its own address; the Replay that was open stays saved.
 import type { CardDb } from '../cards/db.ts'
 import { useCardDb } from '../cards/useCardDb.ts'
 import type { Solver } from '../game/solver.ts'
@@ -15,7 +15,7 @@ export default function NewDialog({ onClose }: { onClose(): void }) {
   const solver = useSolver()
   const failed = cards.status === 'error' ? cards : solver.status === 'error' ? solver : null
   return (
-    <Dialog label="New" className="new-study" onClose={onClose}>
+    <Dialog label="New" className="new-replay" onClose={onClose}>
       <h2>New</h2>
       {failed ? (
         <p className="problem error">{failed.message}</p>

@@ -1,35 +1,35 @@
-// Decks reused from your Studies (docs/replay-viewer.md, "Getting in and out (M6.3)"): New
-// game from a decklist offers every Saved Study's deck, the import from PTCG Live only the
+// Decks reused from your Replays (docs/replay-viewer.md, "Getting in and out (M6.3)"): New
+// game from a decklist offers every Saved Replay's deck, the import from PTCG Live only the
 // decks that fit its log.
 import { useEffect, useState } from 'react'
 import type { CardDb } from '../cards/db.ts'
 import { parseDecklist, type DeckLine } from '../deck/parse.ts'
 import { formatDecklist } from '../deck/share.ts'
 import type { LogNeed } from '../game/solver.ts'
-import { listStudies, type SavedStudy } from './studies.ts'
-import { recordDecklist } from './studyName.ts'
+import { listReplays, type SavedReplay } from './replays.ts'
+import { recordDecklist } from './replayName.ts'
 
 type Decklist = readonly (readonly [string, number])[]
 
-/** A Saved Study's deck, to fill a decklist box with. */
-export interface StudyDeck {
-  /** The Saved Study's id. */
+/** A Saved Replay's deck, to fill a decklist box with. */
+export interface ReplayDeck {
+  /** The Saved Replay's id. */
   id: string
-  /** The Saved Study's name. */
+  /** The Saved Replay's name. */
   name: string
   decklist: Decklist
   /** The decklist as text for the box: an import's as typed, else in PTCG Live's format. */
   text: string
 }
 
-/** Each Saved Study's deck, in the order given (most recent first, from `listStudies`). A deck
- *  some earlier Study already has (the same cards, by print and count) is left out, and so is
- *  a Study with no deck. */
-export function studyDecks(saved: readonly SavedStudy[], db: CardDb): StudyDeck[] {
-  const decks: StudyDeck[] = []
+/** Each Saved Replay's deck, in the order given (most recent first, from `listReplays`). A deck
+ *  some earlier Replay already has (the same cards, by print and count) is left out, and so is
+ *  a Replay with no deck. */
+export function replayDecks(saved: readonly SavedReplay[], db: CardDb): ReplayDeck[] {
+  const decks: ReplayDeck[] = []
   const seen = new Set<string>()
-  for (const study of saved) {
-    const deck = deckOf(study, db)
+  for (const replay of saved) {
+    const deck = deckOf(replay, db)
     if (!deck || deck.decklist.length === 0) continue
     const key = JSON.stringify([...deck.decklist].map(([p, n]) => `${n} ${p}`).sort())
     if (seen.has(key)) continue
@@ -39,13 +39,13 @@ export function studyDecks(saved: readonly SavedStudy[], db: CardDb): StudyDeck[
   return decks
 }
 
-function deckOf(study: SavedStudy, db: CardDb): StudyDeck | null {
-  const { id, name, session } = study
+function deckOf(replay: SavedReplay, db: CardDb): ReplayDeck | null {
+  const { id, name, session } = replay
   if (session.kind === 'import') {
     const lines = parseDecklist(session.deck, db).lines
     return { id, name, decklist: lines.map((l) => [l.printId, l.count]), text: session.deck }
   }
-  const decklist = recordDecklist(session.study.record)
+  const decklist = recordDecklist(session.replay.record)
   const lines: DeckLine[] = []
   for (const [printId, count] of decklist) {
     const card = db.cardOfPrint(printId)
@@ -66,13 +66,13 @@ export function fitsLog(needs: readonly LogNeed[], decklist: Decklist, db: CardD
   return needs.every((n) => (copies.get(n.name) ?? 0) >= n.copies)
 }
 
-/** Every Saved Study's deck (`studyDecks`), once they're read from this browser. */
-export function useStudyDecks(db: CardDb): StudyDeck[] {
-  const [decks, setDecks] = useState<StudyDeck[]>([])
+/** Every Saved Replay's deck (`replayDecks`), once they're read from this browser. */
+export function useReplayDecks(db: CardDb): ReplayDeck[] {
+  const [decks, setDecks] = useState<ReplayDeck[]>([])
   useEffect(() => {
     let live = true
-    void listStudies().then((saved) => {
-      if (live) setDecks(studyDecks(saved, db))
+    void listReplays().then((saved) => {
+      if (live) setDecks(replayDecks(saved, db))
     })
     return () => {
       live = false

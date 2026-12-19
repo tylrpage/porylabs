@@ -8,7 +8,7 @@ import { useViewer } from './context.ts'
 import { cardName, partsText, type Described, type LogStep } from './steps.ts'
 import { Player, Text } from './Text.tsx'
 import Icon from './Icons.tsx'
-import { noteGlimpse, type NoteAt } from './study.ts'
+import { noteGlimpse, type NoteAt } from './replay.ts'
 import UnsupportedMark from './UnsupportedMark.tsx'
 
 interface Entry {

@@ -1,4 +1,4 @@
-// The one field a Study's name is edited in, on the menu bar and on a Your Studies row
+// The one field a Replay's name is edited in, on the menu bar and on a Your Replays row
 // (docs/ux-guidelines.md, "A name edits the same way wherever it is edited"): focused and
 // selected when it opens; Enter or leaving the field saves, Escape cancels; spaces at either
 // end are trimmed, and an empty name keeps the old one.
@@ -37,7 +37,7 @@ export default function NameField({
     <input
       ref={input}
       className={className}
-      aria-label="Study name"
+      aria-label="Replay name"
       value={text}
       onChange={(e) => setText(e.target.value)}
       onBlur={() => finish(true)}

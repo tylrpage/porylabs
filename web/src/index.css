@@ -834,25 +834,25 @@ section h2 {
   font-variant-numeric: tabular-nums;
 }
 
-/* Your Studies (replay/YourStudies.tsx): each Study a cut tile, like a big button. The name's
+/* Your Replays (replay/YourReplays.tsx): each Replay a cut tile, like a big button. The name's
    link stretches over the whole tile, so a click anywhere opens it; Rename and Delete sit
    above the stretch. */
-.your-studies.dropping {
+.your-replays.dropping {
   outline: 2px dashed var(--accent-line);
   outline-offset: 0.25rem;
 }
 
-.your-studies-bar {
+.your-replays-bar {
   display: flex;
   gap: 0.5rem;
   margin-bottom: 0.5rem;
 }
 
-.your-studies-sort {
+.your-replays-sort {
   margin-left: auto;
 }
 
-.study-rows {
+.replay-rows {
   list-style: none;
   margin: 0.75rem 0 0;
   padding: 0;
@@ -861,7 +861,7 @@ section h2 {
   gap: 0.6rem;
 }
 
-.study-row {
+.replay-row {
   --cut: 0.9rem;
   position: relative;
   display: flex;
@@ -871,32 +871,32 @@ section h2 {
   padding: 0.75rem 1.1rem;
 }
 
-.study-row:hover {
+.replay-row:hover {
   --edge: var(--accent-line);
   --fill: color-mix(in oklch, var(--text) 3%, var(--surface));
 }
 
-.study-row:has(.study-name:focus-visible) {
+.replay-row:has(.replay-name:focus-visible) {
   --edge: var(--accent-text);
 }
 
 /* Both sides' main Pokémon, left of the name: small cards, never cut (real card images keep
    their own corners). The .rc rules repeat replay.css's, which the home page doesn't load. */
-.study-pictures {
+.replay-pictures {
   flex: none;
   display: flex;
   align-items: center;
   gap: 0.3rem;
 }
 
-.study-vs {
+.replay-vs {
   font-family: var(--display);
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--muted);
 }
 
-.study-pictures > :is(.side-a, .side-b) {
+.replay-pictures > :is(.side-a, .side-b) {
   width: 2.5rem;
   /* A card with no image draws its name; at this size it mustn't spill out. */
   overflow: hidden;
@@ -904,7 +904,7 @@ section h2 {
   font-size: 0.45rem;
 }
 
-.study-pictures .rc {
+.replay-pictures .rc {
   display: block;
   width: 100%;
   aspect-ratio: 245 / 337;
@@ -916,7 +916,7 @@ section h2 {
 /* The name, then where an import is, over when it was opened. One line each
    (docs/ux-guidelines.md, "A bar stays on one row"): the name is the one part that shrinks,
    cut with "…". */
-.study-main {
+.replay-main {
   flex: 1 1 0;
   min-width: 0;
   display: flex;
@@ -924,7 +924,7 @@ section h2 {
   gap: 0.2rem;
 }
 
-.study-name {
+.replay-name {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -936,38 +936,38 @@ section h2 {
   outline: none;
 }
 
-.study-name::after {
+.replay-name::after {
   content: '';
   position: absolute;
   inset: 0;
 }
 
-.study-rename {
+.replay-rename {
   font-family: var(--display);
   font-size: 1.15rem;
   font-weight: 600;
 }
 
-.study-title {
+.replay-title {
   display: flex;
   align-items: baseline;
   gap: 1rem;
   min-width: 0;
 }
 
-.study-importing {
+.replay-importing {
   flex: none;
   white-space: nowrap;
 }
 
-.study-row > button,
-.study-row > .study-delete {
+.replay-row > button,
+.replay-row > .replay-delete {
   position: relative;
   flex: none;
   white-space: nowrap;
 }
 
-.study-delete {
+.replay-delete {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -976,12 +976,12 @@ section h2 {
   border: none;
 }
 
-.study-delete legend {
+.replay-delete legend {
   float: left;
   padding: 0;
 }
 
-/* The favorite star left of a tile's pictures, and left of the Study's name on the menu bar:
+/* The favorite star left of a tile's pictures, and left of the Replay's name on the menu bar:
    a bare star, no button shape, its corners slightly round. A grey outline until pressed;
    hovering fills it washed out; pressed, it fills. In light mode a filled star keeps the grey
    outline, where the pale yellow is faint on white; in dark mode the outline takes the fill's

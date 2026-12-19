@@ -4,7 +4,7 @@ import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerE
 import { useViewer } from './context.ts'
 import Icon from './Icons.tsx'
 import type { LogStep, TurnSpan } from './steps.ts'
-import { noteGlimpse, type NoteAt } from './study.ts'
+import { noteGlimpse, type NoteAt } from './replay.ts'
 
 const LONG_PRESS = 450
 

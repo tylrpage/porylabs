@@ -24,9 +24,9 @@ Settle, Session).
 | Unreadable lines, contradictions | A line the importer can't read, or a point where no option fits the rest of the game (an unknown Live text bug, an unlogged effect, an importer bug): import up to there, show the replay up to there, say what failed, offer **Report a problem**. |
 | Card knowledge | A small per-card table inside the importer, each rule tested against a real log, until the M4 effect DSL replaces it (below). |
 
-## The flow (New on Your Studies, then `/replay/<id>`)
+## The flow (New on Your Replays, then `/replay/<id>`)
 
-1. **Empty state.** The start options (New on Your Studies, at `/replay`): two zones fill
+1. **Empty state.** The start options (New on Your Replays, at `/replay`): two zones fill
    the screen side by side (stacked on phones): **PTCG Live log** (the log box, a "Your
    decklist" box, Import) and **Game record** (a record box, Open). Each zone has its own
    samples in a **Sample** dropdown, which fill its boxes: on the Live log side each sample
@@ -37,8 +37,8 @@ Settle, Session).
 3. **Decklist.** A "Your decklist" box, empty (not the Deck page's saved list, which may
    not be the list you played; owner, 2026-11-27). The log is checked against it first: every card you were
    seen with must fit the list's counts, else the import stops with e.g. "Your log shows 3
-   Rabsca but your list has 2". Beside it, **Use a deck from your Studies** fills it with a
-   Saved Study's deck that fits the pasted log (`docs/replay-viewer.md`, Getting in and out).
+   Rabsca but your list has 2". Beside it, **Use a deck from your Replays** fills it with a
+   Saved Replay's deck that fits the pasted log (`docs/replay-viewer.md`, Getting in and out).
 4. **Questions** (below): first the opponent's prints questions, then the card questions in
    game order, then your prizes last (owner, 2026-11-27). Skipped if there are none.
 5. **Done.** The record opens in the normal viewer, with **Copy record**. If any card the log
@@ -48,11 +48,11 @@ Settle, Session).
 ### Sessions
 
 What `/replay/<id>` has open (an import in progress or a finished record, pasted or
-imported) is the **session**. Every session is a Saved Study, kept in IndexedDB after every
+imported) is the **session**. Every session is a Saved Replay, kept in IndexedDB after every
 answer; a reload reopens it, with no "continue?" prompt. Start over is gone: the list of Your
-Studies switches between them (`docs/replay-viewer.md`, "Getting in and out"). An import at
+Replays switches between them (`docs/replay-viewer.md`, "Getting in and out"). An import at
 its questions is listed with where it is ("question 4 of 9", counted as the banner counts;
-"at the intro" before the first), kept with the Saved Study since only the import knows the
+"at the intro" before the first), kept with the Saved Replay since only the import knows the
 count.
 
 ### Question screen

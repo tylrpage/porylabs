@@ -1,39 +1,39 @@
-// Study files (docs/replay-viewer.md, "Getting in and out (M6.3)"): File ▸ Export writes one,
-// Open a file (or a drop on Your Studies) reads it back as a new Saved Study. Plain versioned
-// JSON: the name and the Study (record, goals, notes), or an import still at its questions
-// (its log anonymized, deck and answers). A finished import's file is the Study it made plus
-// its import, so the Study opened from it still offers Change answers. A bare game record
-// opens too, as a Study with nothing else. The Study codes of before (lz-string) aren't read.
+// Replay files (docs/replay-viewer.md, "Getting in and out (M6.3)"): File ▸ Export writes one,
+// Open a file (or a drop on Your Replays) reads it back as a new Saved Replay. Plain versioned
+// JSON: the name and the Replay (record, goals, notes), or an import still at its questions
+// (its log anonymized, deck and answers). A finished import's file is the Replay it made plus
+// its import, so the Replay opened from it still offers Change answers. A bare game record
+// opens too, as a Replay with nothing else. The Replay codes of before (lz-string) aren't read.
 import type { GameRecord } from '../game/solver.ts'
 import type { Anchor } from './reanchor.ts'
 import { anonymizeLog, type ImportStage, type Session } from './session.ts'
-import { readGoals, readNotes, type StudyGoal } from './study.ts'
+import { readGoals, readNotes, type ReplayGoal } from './replay.ts'
 
-const FORMAT = 'porylabs-study'
+const FORMAT = 'porylabs-replay'
 /** Files from before the rename to porylabs. */
-const LEGACY_FORMAT = 'porytools-study'
+const LEGACY_FORMAT = 'porytools-replay'
 const isRecordFormat = (format: unknown) =>
   format === 'porylabs-game' || format === 'porytools-game'
-/** Version 1 was the Study code's JSON; files start at 2. */
+/** Version 1 was the Replay code's JSON; files start at 2. */
 const VERSION = 2
 
 export type ReadFile = { name: string | null; session: Session } | { error: string }
 
 type Import = Extract<Session, { kind: 'import' }>
 
-const storedGoals = (goals: StudyGoal[]) => goals.map(({ id: _id, ...goal }) => goal)
+const storedGoals = (goals: ReplayGoal[]) => goals.map(({ id: _id, ...goal }) => goal)
 
-/** The Study file for this Saved Study's name and session, as text. A finished import
- *  passes the record it made too: the file holds that Study and the import. */
-export function writeStudyFile(name: string, session: Session, made?: GameRecord): string {
-  return JSON.stringify(studyFileValue(name, session, made), null, 1)
+/** The Replay file for this Saved Replay's name and session, as text. A finished import
+ *  passes the record it made too: the file holds that Replay and the import. */
+export function writeReplayFile(name: string, session: Session, made?: GameRecord): string {
+  return JSON.stringify(replayFileValue(name, session, made), null, 1)
 }
 
-/** The Study file's JSON value. */
-export function studyFileValue(name: string, session: Session, made?: GameRecord): object {
+/** The Replay file's JSON value. */
+export function replayFileValue(name: string, session: Session, made?: GameRecord): object {
   const head = { format: FORMAT, version: VERSION, name }
-  if (session.kind === 'study') {
-    const { record, notes, goals } = session.study
+  if (session.kind === 'replay') {
+    const { record, notes, goals } = session.replay
     return { ...head, record, notes, goals: storedGoals(goals) }
   }
   const { log, deck, prizes, played, answers, stage, at, notes, goals, anchors } = session
@@ -62,19 +62,19 @@ export function studyFileValue(name: string, session: Session, made?: GameRecord
   }
 }
 
-/** `<Study name>.porylabs.json`, without the characters a file name can't hold. */
+/** `<Replay name>.porylabs.json`, without the characters a file name can't hold. */
 export function exportFileName(name: string): string {
   return `${name.replace(/[\\/:*?"<>|]/g, '-')}.porylabs.json`
 }
 
-const NOT_FILE: ReadFile = { error: 'This isn’t a porylabs Study file.' }
-const damaged = (why: string) => `This Study file is damaged: ${why}`
+const NOT_FILE: ReadFile = { error: 'This isn’t a porylabs Replay file.' }
+const damaged = (why: string) => `This Replay file is damaged: ${why}`
 const UNREADABLE_GOALS = {
-  error: 'This Study has goals this version of porylabs can’t read, so it can’t be opened here.',
+  error: 'This Replay has goals this version of porylabs can’t read, so it can’t be opened here.',
 }
 
-/** A Study file's text read back, or why it can't be opened. */
-export function readStudyFile(text: string): ReadFile {
+/** A Replay file's text read back, or why it can't be opened. */
+export function readReplayFile(text: string): ReadFile {
   let value: Record<string, unknown> | null
   try {
     value = JSON.parse(text.replace(/^﻿/, ''))
@@ -85,7 +85,7 @@ export function readStudyFile(text: string): ReadFile {
   if (isRecordFormat(value.format))
     return {
       name: null,
-      session: { kind: 'study', study: { record: value as GameRecord, notes: [], goals: [] } },
+      session: { kind: 'replay', replay: { record: value as GameRecord, notes: [], goals: [] } },
     }
   if (
     (value.format !== FORMAT && value.format !== LEGACY_FORMAT) ||
@@ -94,7 +94,7 @@ export function readStudyFile(text: string): ReadFile {
     return NOT_FILE
   if (value.version > VERSION)
     return {
-      error: 'This Study file is from a newer version of porylabs and can’t be opened here.',
+      error: 'This Replay file is from a newer version of porylabs and can’t be opened here.',
     }
   if (value.version !== VERSION) return NOT_FILE
   const name = typeof value.name === 'string' && value.name.trim() ? value.name.trim() : null
@@ -103,7 +103,7 @@ export function readStudyFile(text: string): ReadFile {
   if (value.import !== undefined) {
     const session = readImport(value.import)
     if (typeof session === 'string') return { error: session }
-    // A finished import: its notes and goals are the Study's, beside the record it made.
+    // A finished import: its notes and goals are the Replay's, beside the record it made.
     if (session.stage === 'done' && hasRecord) {
       const goals = readGoals(value.goals)
       if (goals === null) return UNREADABLE_GOALS
@@ -116,7 +116,7 @@ export function readStudyFile(text: string): ReadFile {
   if (goals === null) return UNREADABLE_GOALS
   return {
     name,
-    session: { kind: 'study', study: { record, notes: readNotes(value.notes), goals } },
+    session: { kind: 'replay', replay: { record, notes: readNotes(value.notes), goals } },
   }
 }
 

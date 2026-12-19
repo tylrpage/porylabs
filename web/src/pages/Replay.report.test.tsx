@@ -1,12 +1,12 @@
 // Report (docs/replay-viewer.md, "Report (M6.3)"): every report button opens the one dialog;
 // Download report saves what it says it attaches and nothing else: the kind, every goal in the
-// Study and the open one. Goal runs are stubbed with a fake Worker.
+// Replay and the open one. Goal runs are stubbed with a fake Worker.
 import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { answer, fail, FakeWorker, tooBig } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
 import type { GoalOdds } from '../game/types/GoalOdds.ts'
-import type { StudyGoal } from '../replay/study.ts'
+import type { ReplayGoal } from '../replay/replay.ts'
 import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import fleadLog from '../../../solver/tests/fixtures/live/flead-nszoro.txt?raw'
@@ -18,7 +18,7 @@ import {
   openReplay,
   reportDialog,
   seedImport,
-  seedStudy,
+  seedReplay,
 } from './replayTestPage.tsx'
 
 beforeAll(async () => {
@@ -29,7 +29,7 @@ beforeAll(async () => {
 })
 
 const record = JSON.parse(tinyDeck)
-const seed = (goals: StudyGoal[]) => seedStudy({ record, notes: [], goals })
+const seed = (goals: ReplayGoal[]) => seedReplay({ record, notes: [], goals })
 
 beforeEach(() => {
   forgetSaved()
@@ -46,7 +46,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const inHand: StudyGoal = {
+const inHand: ReplayGoal = {
   id: 0,
   node: 9,
   rows: [[{ part: 'inHand', key: 'card:ASC-113', atLeast: 1 }]],
@@ -54,7 +54,7 @@ const inHand: StudyGoal = {
   note: 'my own note',
 }
 
-/** The Study at its last node (9), with Analysis open. */
+/** The Replay at its last node (9), with Analysis open. */
 async function open() {
   openReplay()
   const slider = await screen.findByRole('slider', { name: 'Action' })
@@ -64,9 +64,9 @@ async function open() {
 }
 
 /** The same goal at node 5, never reached in these tests (they jump to the end). */
-const atStart: StudyGoal = { ...inHand, id: 1, node: 5, note: undefined }
+const atStart: ReplayGoal = { ...inHand, id: 1, node: 5, note: undefined }
 
-describe('Report on a Study', () => {
+describe('Report on a Replay', () => {
   beforeEach(() => {
     FakeWorker.all = []
     vi.stubGlobal('Worker', FakeWorker)
@@ -80,7 +80,7 @@ describe('Report on a Study', () => {
     const dialog = reportDialog()
     // The fixture is all-seeing, so the UI counts by player.
     expect(dialog).toHaveTextContent("The game and the node you're on (Player 1's turn 1)")
-    expect(dialog).toHaveTextContent('Every goal in this Study, and the one you have open')
+    expect(dialog).toHaveTextContent('Every goal in this Replay, and the one you have open')
     expect(dialog).not.toHaveTextContent('usernames')
     expect(within(dialog).queryByRole('checkbox')).toBeNull()
     expect(within(dialog).getByRole('combobox', { name: 'What kind?' })).toHaveValue('bug')

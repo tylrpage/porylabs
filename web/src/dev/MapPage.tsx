@@ -1,4 +1,4 @@
-// The map page, /dev/map (docs/solver.md, "The map of ways"): open a record (a pasted Study
+// The map page, /dev/map (docs/solver.md, "The map of ways"): open a record (a pasted Replay
 // file or record, or one of the wide run's kept games), pick a node and a Pokémon X, and see
 // the map's answer for "X is Active" this turn (its range, why it stopped, what it left out,
 // its line, the cases it doesn't judge yet and its text dump) beside the site's solver's odds
@@ -21,7 +21,7 @@ import type { Goal } from '../game/types/Goal'
 import type { GoalAnswer } from '../game/types/GoalAnswer'
 import type { MapStop } from '../game/types/MapStop'
 import { playerEntries } from '../replay/goals.ts'
-import { readStudyFile } from '../replay/studyFile.ts'
+import { readReplayFile } from '../replay/replayFile.ts'
 import { runMap, type MapResult } from './map.ts'
 import mlucarioCeruledgeLog from '../../../solver/tests/fixtures/live/mlucario-ceruledge.txt?raw'
 import mlucarioCeruledgeDeck from '../../../solver/tests/fixtures/live/mlucario-ceruledge.deck.txt?raw'
@@ -130,11 +130,11 @@ function MapTool({ solver, db }: { solver: Solver; db: CardDb }) {
     setOpenError(null)
   }
   const openCode = () => {
-    const read = readStudyFile(code)
+    const read = readReplayFile(code)
     if ('error' in read) setOpenError(read.error)
-    else if (read.session.kind !== 'study')
+    else if (read.session.kind !== 'replay')
       setOpenError('An import at its questions: finish it first.')
-    else open(read.session.study.record)
+    else open(read.session.replay.record)
   }
   const openKept = () => {
     const game = KEPT_GAMES.find((g) => g.name === kept)!
@@ -154,7 +154,7 @@ function MapTool({ solver, db }: { solver: Solver; db: CardDb }) {
   return (
     <>
       <h2>Record</h2>
-      <label htmlFor="map-code">A Study file or a game record (JSON)</label>
+      <label htmlFor="map-code">A Replay file or a game record (JSON)</label>
       <textarea id="map-code" rows={3} value={code} onChange={(e) => setCode(e.target.value)} />
       <p>
         <button type="button" onClick={openCode}>

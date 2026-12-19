@@ -1,5 +1,5 @@
-// Use a deck from your Studies (docs/replay-viewer.md, "Getting in and out (M6.3)"): the
-// import's picker lists only the Saved Studies' decks that fit the pasted log, New game from
+// Use a deck from your Replays (docs/replay-viewer.md, "Getting in and out (M6.3)"): the
+// import's picker lists only the Saved Replays' decks that fit the pasted log, New game from
 // a decklist every one. Real logs and decklists, with the real card data. A file of its own,
 // since the card data loads once per file.
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
@@ -52,7 +52,7 @@ const noShaymin = fleadDeck.replace('1 Shaymin DRI 10\n', '')
 
 const day = (d: number) => new Date(2026, 11, d)
 
-/** Four Saved Studies: two of flead-nszoro's decks that fit its log (the newer without
+/** Four Saved Replays: two of flead-nszoro's decks that fit its log (the newer without
  *  Shaymin), one a Dipplin short, and an Alakazam deck. */
 async function seedFour() {
   await seedSaved(imported(fleadLog, fleadDeck), 'Full deck', day(10))
@@ -71,23 +71,23 @@ const pick = (select: HTMLElement, name: string) => {
   fireEvent.change(select, { target: { value: option.value } })
 }
 
-describe('Import from PTCG Live: Use a deck from your Studies', () => {
+describe('Import from PTCG Live: Use a deck from your Replays', () => {
   it('lists only the decks that fit the log, most recent first; picking one fills the box', async () => {
     await seedFour()
     openReplay('/replay/new')
     const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
     // No log yet: nothing to fit.
     expect(
-      within(live).queryByRole('combobox', { name: 'Use a deck from your Studies' }),
+      within(live).queryByRole('combobox', { name: 'Use a deck from your Replays' }),
     ).toBeNull()
 
     fireEvent.change(within(live).getByLabelText('PTCG Live log'), {
       target: { value: fleadLog },
     })
     const select = await within(live).findByRole('combobox', {
-      name: 'Use a deck from your Studies',
+      name: 'Use a deck from your Replays',
     })
-    expect(options(select)).toEqual(['Use a deck from your Studies…', 'No Shaymin', 'Full deck'])
+    expect(options(select)).toEqual(['Use a deck from your Replays…', 'No Shaymin', 'Full deck'])
 
     pick(select, 'Full deck')
     const box = within(live).getByLabelText('Your decklist')
@@ -104,7 +104,7 @@ describe('Import from PTCG Live: Use a deck from your Studies', () => {
     const paste = (log: string) =>
       fireEvent.change(within(live).getByLabelText('PTCG Live log'), { target: { value: log } })
     const picker = () =>
-      within(live).queryByRole('combobox', { name: 'Use a deck from your Studies' })
+      within(live).queryByRole('combobox', { name: 'Use a deck from your Replays' })
     // The flead-nszoro deck fits its own log...
     paste(fleadLog)
     await waitFor(() => expect(picker()).not.toBeNull())
@@ -116,11 +116,11 @@ describe('Import from PTCG Live: Use a deck from your Studies', () => {
   })
 })
 
-describe('New game from a decklist: Use a deck from your Studies', () => {
+describe('New game from a decklist: Use a deck from your Replays', () => {
   it('lists every saved deck, most recent first, and nothing fills from the Deck page', async () => {
     localStorage.setItem('porylabs.decklist', fleadDeck)
     await seedFour()
-    // A new game's Study: its deck is the record's, written as PTCG Live writes a list.
+    // A new game's Replay: its deck is the record's, written as PTCG Live writes a list.
     const db = new CardDb(JSON.parse(cardsJson) as CardData)
     const lines = parseDecklist(rayquazaDeck, db).lines
     const record = solver.newGame(
@@ -128,7 +128,7 @@ describe('New game from a decklist: Use a deck from your Studies', () => {
       lines.map((l) => [l.printId, l.count]),
     )
     await seedSaved(
-      { kind: 'study', study: { record, notes: [], goals: [] } },
+      { kind: 'replay', replay: { record, notes: [], goals: [] } },
       'Alakazam new game',
       day(15),
     )
@@ -138,11 +138,11 @@ describe('New game from a decklist: Use a deck from your Studies', () => {
     expect(box).toHaveValue('')
 
     const select = await within(zone).findByRole('combobox', {
-      name: 'Use a deck from your Studies',
+      name: 'Use a deck from your Replays',
     })
-    // The Alakazam import's deck is the new game's: listed once, under the newer Study.
+    // The Alakazam import's deck is the new game's: listed once, under the newer Replay.
     expect(options(select)).toEqual([
-      'Use a deck from your Studies…',
+      'Use a deck from your Replays…',
       'Alakazam new game',
       'No Shaymin',
       'Dipplin short',
@@ -161,11 +161,11 @@ describe('New game from a decklist: Use a deck from your Studies', () => {
     expect(await screen.findByRole('slider', { name: 'Action' })).toHaveAttribute('max', '0')
   })
 
-  it('is hidden with no Saved Studies', async () => {
+  it('is hidden with no Saved Replays', async () => {
     openReplay('/replay/new')
     const zone = await screen.findByRole('region', { name: 'New game from a decklist' })
     expect(
-      within(zone).queryByRole('combobox', { name: 'Use a deck from your Studies' }),
+      within(zone).queryByRole('combobox', { name: 'Use a deck from your Replays' }),
     ).toBeNull()
   })
 })

@@ -18,7 +18,7 @@ import {
   sendReport,
   type SendResult,
 } from './report.ts'
-import type { GoalGoing, StudyGoal } from './study.ts'
+import type { GoalGoing, ReplayGoal } from './replay.ts'
 import type { GoalRun } from './useGoalRuns.ts'
 
 /** What a report can attach where it was opened. */
@@ -27,8 +27,8 @@ export interface ReportFrom {
   at?: ReportInput['at']
   /** An import's part, when it's an import. */
   import?: ReportImport
-  /** Every goal in the Study, with its words and its run (none if not run this visit). */
-  goals: { goal: StudyGoal; words: string; run: GoalRun | undefined }[]
+  /** Every goal in the Replay, with its words and its run (none if not run this visit). */
+  goals: { goal: ReplayGoal; words: string; run: GoalRun | undefined }[]
   /** The id of the goal open at this node, if one is. */
   open: number | null
   /** At a setup node, whether the player went first or second (for a goal's horizon there). */
@@ -131,7 +131,7 @@ export default function ReportDialog({ from, onClose }: { from: ReportFrom; onCl
             {from.import.stop ? ', and where the import stopped' : ''}
           </li>
         )}
-        {from.goals.length > 0 && <li>Every goal in this Study, and the one you have open</li>}
+        {from.goals.length > 0 && <li>Every goal in this Replay, and the one you have open</li>}
         <li>The site&apos;s version</li>
       </ul>
       <p className="muted small">Nothing else is sent.</p>

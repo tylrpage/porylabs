@@ -9,7 +9,7 @@ import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
 import testDecklists from '../../../data/test-decklists.json?raw'
 import {
-  exportStudy,
+  exportReplay,
   forgetSaved,
   goHome,
   noteStrip,
@@ -88,7 +88,7 @@ describe('New from a decklist', () => {
     ).toBeInTheDocument()
   })
 
-  it('takes a note at node 0, and Export then Open a file gives the node 0 Study back', async () => {
+  it('takes a note at node 0, and Export then Open a file gives the node 0 Replay back', async () => {
     renderAt('/replay/new')
     await openNewGame()
     writeNote('Mulligans hurt')
@@ -97,9 +97,9 @@ describe('New from a decklist', () => {
     expect(document.querySelectorAll('.tl-mark.note')).toHaveLength(1)
     fireEvent.click(within(log).getByRole('button', { name: 'Close' }))
 
-    const file = await exportStudy()
+    const file = await exportReplay()
 
-    // Opened as a new Study.
+    // Opened as a new Replay.
     goHome()
     await screen.findByRole('button', { name: 'Open a file' })
     openFile(file)

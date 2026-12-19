@@ -1,4 +1,4 @@
-// Goals kept in the Study (docs/replay-viewer.md, "Running" and "Goals and notes"), with the
+// Goals kept in the Replay (docs/replay-viewer.md, "Running" and "Goals and notes"), with the
 // solver's runs stubbed like Replay.analysis.test.tsx. The record is the solver's tiny-deck
 // game: your turn 1 after the draw is its last node (9); the start is node 0.
 import { fireEvent, screen, within } from '@testing-library/react'
@@ -6,11 +6,11 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { answer, FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
-import type { StudyGoal } from '../replay/study.ts'
-import { readStudyFile, writeStudyFile } from '../replay/studyFile.ts'
+import type { ReplayGoal } from '../replay/replay.ts'
+import { readReplayFile, writeReplayFile } from '../replay/replayFile.ts'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
-import { forgetSaved, openReplay, savedStudy, seedStudy } from './replayTestPage.tsx'
+import { forgetSaved, openReplay, savedReplay, seedReplay } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -20,7 +20,7 @@ beforeAll(async () => {
 })
 
 const LUCARIO = 'card:ASC-113'
-const goalAt = (id: number, node: number | null, atLeast = 1, note?: string): StudyGoal => ({
+const goalAt = (id: number, node: number | null, atLeast = 1, note?: string): ReplayGoal => ({
   id,
   node,
   rows: [[{ part: 'inHand', key: LUCARIO, atLeast }]],
@@ -28,8 +28,8 @@ const goalAt = (id: number, node: number | null, atLeast = 1, note?: string): St
   ...(note === undefined ? {} : { note }),
 })
 
-const seed = (goals: StudyGoal[]) => seedStudy({ record: JSON.parse(tinyDeck), notes: [], goals })
-const saved = () => savedStudy() as Promise<{ goals: StudyGoal[] }>
+const seed = (goals: ReplayGoal[]) => seedReplay({ record: JSON.parse(tinyDeck), notes: [], goals })
+const saved = () => savedReplay() as Promise<{ goals: ReplayGoal[] }>
 
 beforeEach(() => {
   FakeWorker.all = []
@@ -62,14 +62,14 @@ const cards = (sheet: HTMLElement) => within(sheet).queryAllByRole('article')
 const click = (scope: HTMLElement, name: string) =>
   fireEvent.click(within(scope).getByRole('button', { name }))
 
-describe('goals in a Study file', () => {
-  it('come back from a Study file: every goal at its node', () => {
+describe('goals in a Replay file', () => {
+  it('come back from a Replay file: every goal at its node', () => {
     const goals = [goalAt(0, null), goalAt(1, 9, 2, 'Keep the Ball')]
-    const study = { record: JSON.parse(tinyDeck), notes: [], goals }
-    const read = readStudyFile(writeStudyFile('Goals', { kind: 'study', study }))
-    expect('session' in read && read.session.kind === 'study' && read.session.study.goals).toEqual(
-      goals,
-    )
+    const replay = { record: JSON.parse(tinyDeck), notes: [], goals }
+    const read = readReplayFile(writeReplayFile('Goals', { kind: 'replay', replay }))
+    expect(
+      'session' in read && read.session.kind === 'replay' && read.session.replay.goals,
+    ).toEqual(goals)
   })
 })
 
@@ -165,7 +165,7 @@ describe('Edit and Delete', () => {
     expect((await saved()).goals[0].note).toBeUndefined()
   })
 
-  it('adding a goal saves its rows in the Study', async () => {
+  it('adding a goal saves its rows in the Replay', async () => {
     seed([])
     await renderReplay()
     const sheet = openAnalysis()
@@ -200,7 +200,7 @@ describe('markers, icons and more goals', () => {
     seed([goalAt(0, 9), goalAt(1, null, 2), goalAt(2, 8, 3)])
     await renderReplay()
     const sheet = openAnalysis()
-    expect(sheet).toHaveTextContent('2 more goals in this Study')
+    expect(sheet).toHaveTextContent('2 more goals in this Replay')
     fireEvent.click(within(sheet).getByRole('button', { name: /^Start: At least 2/ }))
     expect(screen.getByRole('slider', { name: 'Action' })).toHaveValue('0')
   })
@@ -217,13 +217,13 @@ describe('the first tab (wide view)', () => {
   const selected = () =>
     screen.getAllByRole('tab').find((t) => t.getAttribute('aria-selected') === 'true')!.id
 
-  it('is Log for a Study with no goals', async () => {
+  it('is Log for a Replay with no goals', async () => {
     seed([])
     await renderReplay()
     expect(selected()).toBe('replay-tab-log')
   })
 
-  it('is Analysis for a Study with a goal at its first node', async () => {
+  it('is Analysis for a Replay with a goal at its first node', async () => {
     seed([goalAt(0, null)])
     await renderReplay()
     expect(selected()).toBe('replay-tab-analysis')

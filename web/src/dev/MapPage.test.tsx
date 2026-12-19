@@ -40,7 +40,7 @@ function renderAt(path: string) {
 describe('the map page', () => {
   it('shows the map’s range, stop, line and dump beside the site’s odds', async () => {
     renderAt('/dev/map')
-    fireEvent.change(await screen.findByLabelText('A Study file or a game record (JSON)'), {
+    fireEvent.change(await screen.findByLabelText('A Replay file or a game record (JSON)'), {
       target: { value: switchBoard },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Open' }))

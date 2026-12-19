@@ -6,7 +6,7 @@ import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import {
   dropFile,
-  exportStudy,
+  exportReplay,
   forgetSaved,
   goHome,
   noteBar,
@@ -19,7 +19,7 @@ import {
   pickMenuItem,
   reloadReplay,
   savedSession,
-  savedStudy,
+  savedReplay,
   writeNote,
 } from './replayTestPage.tsx'
 
@@ -221,23 +221,23 @@ describe('replay page', () => {
     ).toBeInTheDocument()
   })
 
-  it('refuses a file that is not a Study file, saying why, and opens nothing', async () => {
+  it('refuses a file that is not a Replay file, saying why, and opens nothing', async () => {
     openReplay('/')
     await screen.findByRole('button', { name: 'Open a file' })
     openFile({ fileName: 'notes.txt', text: 'hello' })
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Couldn’t open notes.txt. This isn’t a porylabs Study file.',
+      'Couldn’t open notes.txt. This isn’t a porylabs Replay file.',
     )
     expect(await savedSession()).toBeNull()
   })
 
-  it('refuses a dropped Study file from a newer version, and opens nothing', async () => {
+  it('refuses a dropped Replay file from a newer version, and opens nothing', async () => {
     openReplay('/')
     await screen.findByRole('button', { name: 'Open a file' })
-    const text = JSON.stringify({ format: 'porylabs-study', version: 99, name: 'Later' })
+    const text = JSON.stringify({ format: 'porylabs-replay', version: 99, name: 'Later' })
     dropFile({ fileName: 'Later.porylabs.json', text })
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'This Study file is from a newer version of porylabs and can’t be opened here.',
+      'This Replay file is from a newer version of porylabs and can’t be opened here.',
     )
     expect(screen.queryByRole('slider', { name: 'Action' })).toBeNull()
     expect(await savedSession()).toBeNull()
@@ -253,17 +253,17 @@ describe('replay page', () => {
     expect(within(live).getByText(/open it with Open a file/)).toBeInTheDocument()
   })
 
-  it('exports the Study, and the file opens as a new Saved Study of the same name', async () => {
+  it('exports the Replay, and the file opens as a new Saved Replay of the same name', async () => {
     renderReplay()
     await openSample(/PTCG Live game/)
     await screen.findByRole('slider', { name: 'Action' })
-    const name = screen.getByRole('button', { name: /^Study - / }).textContent!
+    const name = screen.getByRole('button', { name: /^Replay - / }).textContent!
     const first = caption()
-    const file = await exportStudy()
+    const file = await exportReplay()
     expect(file.fileName).toBe(`${name}.porylabs.json`)
-    expect(JSON.parse(file.text)).toMatchObject({ format: 'porylabs-study', version: 2, name })
+    expect(JSON.parse(file.text)).toMatchObject({ format: 'porylabs-replay', version: 2, name })
 
-    // Opened from Your Studies: a second Saved Study, the same game, the same name.
+    // Opened from Your Replays: a second Saved Replay, the same game, the same name.
     goHome()
     await screen.findByRole('button', { name: 'Open a file' })
     openFile(file)
@@ -275,11 +275,11 @@ describe('replay page', () => {
   })
 
   describe('several files at once', () => {
-    /** The sample's Study exported, as files of these names. */
+    /** The sample's Replay exported, as files of these names. */
     async function exportedAs(...names: string[]) {
       await openSample(/PTCG Live game/)
       await screen.findByRole('slider', { name: 'Action' })
-      const file = await exportStudy()
+      const file = await exportReplay()
       goHome()
       await screen.findByRole('button', { name: 'Open a file' })
       return names.map((name) => ({
@@ -288,13 +288,13 @@ describe('replay page', () => {
       }))
     }
 
-    it('saves each file dropped on the list as a new Saved Study, and the list stays', async () => {
+    it('saves each file dropped on the list as a new Saved Replay, and the list stays', async () => {
       const files = await exportedAs('First', 'Second', 'Third')
       dropFile(...files)
       for (const name of ['First', 'Second', 'Third'])
         expect(await screen.findByRole('listitem', { name })).toBeInTheDocument()
       // The list stays: the sample's own row and the three.
-      expect(screen.getByRole('region', { name: 'Your Studies' })).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'Your Replays' })).toBeInTheDocument()
       expect(screen.queryByRole('slider', { name: 'Action' })).toBeNull()
       expect(screen.getAllByRole('listitem')).toHaveLength(4)
       expect(screen.queryByRole('alert')).toBeNull()
@@ -312,7 +312,7 @@ describe('replay page', () => {
       const [first, third] = await exportedAs('First', 'Third')
       dropFile(first, { fileName: 'notes.txt', text: 'hello' }, third)
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Couldn’t open notes.txt. This isn’t a porylabs Study file.',
+        'Couldn’t open notes.txt. This isn’t a porylabs Replay file.',
       )
       expect(await screen.findByRole('listitem', { name: 'Third' })).toBeInTheDocument()
       expect(screen.getByRole('listitem', { name: 'First' })).toBeInTheDocument()
@@ -320,16 +320,16 @@ describe('replay page', () => {
     })
   })
 
-  it('keeps the open Study across visits, and reopens it from Your Studies', async () => {
+  it('keeps the open Replay across visits, and reopens it from Your Replays', async () => {
     await openSample(/PTCG Live game/)
     cleanup()
 
     // A reload of its page reopens it.
     await reloadReplay()
     await screen.findByRole('slider', { name: 'Action' })
-    // Your Studies lists it; its row opens it again.
+    // Your Replays lists it; its row opens it again.
     goHome()
-    const row = await screen.findByRole('listitem', { name: /^Study - / })
+    const row = await screen.findByRole('listitem', { name: /^Replay - / })
     expect(screen.queryByRole('slider', { name: 'Action' })).toBeNull()
     fireEvent.click(within(row).getByRole('link'))
     await screen.findByRole('slider', { name: 'Action' })
@@ -369,7 +369,7 @@ describe('notes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
     writeNote('Should have gone second\nThe hand was weak')
     expect(marks()).toBe(1)
-    expect((await savedStudy()).notes).toEqual([
+    expect((await savedReplay()).notes).toEqual([
       expect.objectContaining({ text: 'Should have gone second\nThe hand was weak' }),
     ])
 
@@ -409,7 +409,7 @@ describe('notes', () => {
     expect(marks()).toBe(1)
     fireEvent.change(noteBox()!, { target: { value: '  ' } })
     expect(marks()).toBe(0)
-    expect((await savedStudy()).notes).toEqual([])
+    expect((await savedReplay()).notes).toEqual([])
     expect(noteStrip()).toHaveAccessibleName('Add a note')
   })
 
@@ -445,7 +445,7 @@ describe('notes', () => {
 
   it('survives Export then a drop on the list, and a reload', async () => {
     await addNote('Keep this')
-    const file = await exportStudy()
+    const file = await exportReplay()
 
     // A reload keeps it, and opens on its node, where the board was left.
     cleanup()
@@ -453,7 +453,7 @@ describe('notes', () => {
     await screen.findByRole('slider', { name: 'Action' })
     expect(noteStrip()).toHaveAccessibleName('Note: Keep this')
 
-    // Dropped on the list: a new Study.
+    // Dropped on the list: a new Replay.
     goHome()
     await screen.findByRole('button', { name: 'Open a file' })
     dropFile(file)
@@ -462,7 +462,7 @@ describe('notes', () => {
     expect(noteStrip()).toHaveAccessibleName('Note: Keep this')
   })
 
-  it('takes a note on a branch node, kept in the saved Study', async () => {
+  it('takes a note on a branch node, kept in the saved Replay', async () => {
     renderReplay()
     await openSample(/Solver turn 1/)
     await screen.findByRole('slider', { name: 'Action' })
@@ -471,9 +471,9 @@ describe('notes', () => {
     closeLog()
     fireEvent.keyDown(window, { key: 'End' })
     writeNote('Off the main line')
-    const [note] = (await savedStudy()).notes
+    const [note] = (await savedReplay()).notes
     expect(note.text).toBe('Off the main line')
-    const record = (await savedStudy()).record
+    const record = (await savedReplay()).record
     expect(lineThrough(record)).not.toContain(note.node)
     expect(marks()).toBe(1)
 

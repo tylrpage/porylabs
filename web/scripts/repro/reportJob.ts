@@ -6,7 +6,7 @@ import { lineThrough } from '../../src/game/replay.ts'
 import type { GameRecord, Solver, State } from '../../src/game/solver.ts'
 import { analysisEntries, analysisFrom, goalRunSpec } from '../../src/replay/goalJob.ts'
 import type { ReportedSolver, ReportKind, ReportRun } from '../../src/replay/report.ts'
-import type { StudyGoal } from '../../src/replay/study.ts'
+import type { ReplayGoal } from '../../src/replay/replay.ts'
 
 /** A report, as `reportJson` writes it (the parts this script reads). Version 1 had no kind,
  *  no open goal and no run, and held only the goals ticked. */
@@ -18,7 +18,7 @@ export interface Report {
   node?: number | null
   turn?: string
   goals: {
-    goal: Omit<StudyGoal, 'id' | 'note'>
+    goal: Omit<ReplayGoal, 'id' | 'note'>
     goalText: string
     run?: ReportRun
     answer: { odds: number; line: string[] } | null
@@ -64,7 +64,7 @@ export function reportJob(
   const line = lineThrough(record)
   const states: State[] = [solver.fold({ ...record, nodes: [] })]
   for (const node of line) states.push(solver.fold(record, node))
-  const goal: StudyGoal = { ...reported.goal, id: 0 }
+  const goal: ReplayGoal = { ...reported.goal, id: 0 }
   const from = analysisFrom(record, line, states, goal.node)
   const entries = analysisEntries(db, record, from.state, from.analyst)
   const spec = goalRunSpec(db, solver, record, from, entries, goal, analysisCards(db, record))

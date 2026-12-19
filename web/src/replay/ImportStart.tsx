@@ -10,7 +10,7 @@ import { LIVE_SAMPLES } from '../game/samples.ts'
 import { importRunner, type LogNeed, type Solver } from '../game/solver.ts'
 import { NEW_FROM_DECKLIST } from './features.ts'
 import type { Session } from './session.ts'
-import { fitsLog, useStudyDecks, type StudyDeck } from './studyDecks.ts'
+import { fitsLog, useReplayDecks, type ReplayDeck } from './replayDecks.ts'
 
 const isRecordText = (text: string) => /"format"\s*:\s*"pory(labs|tools)-game"/.test(text)
 
@@ -23,7 +23,7 @@ export default function ImportStart({
   solver: Solver
   onOpen(session: Session): void
 }) {
-  const decks = useStudyDecks(db)
+  const decks = useReplayDecks(db)
   return (
     <div className="import-start">
       <LiveZone db={db} solver={solver} decks={decks} onOpen={onOpen} />
@@ -32,8 +32,8 @@ export default function ImportStart({
   )
 }
 
-/** New from a decklist: a Study whose record is node 0 of a new game (setup odds start here).
- *  Every Saved Study's deck can fill the box. */
+/** New from a decklist: a Replay whose record is node 0 of a new game (setup odds start here).
+ *  Every Saved Replay's deck can fill the box. */
 function DecklistZone({
   db,
   solver,
@@ -42,7 +42,7 @@ function DecklistZone({
 }: {
   db: CardDb
   solver: Solver
-  decks: StudyDeck[]
+  decks: ReplayDeck[]
   onOpen(session: Session): void
 }) {
   const [deck, setDeck] = useState('')
@@ -65,14 +65,17 @@ function DecklistZone({
     const unreadable = parsed.problems.some((p) => p.severity === 'error')
     if (unreadable || total !== DECK_SIZE || !hasBasic) return
     const decklist = parsed.lines.map((l) => [l.printId, l.count] as [string, number])
-    onOpen({ kind: 'study', study: { record: solver.newGame(db, decklist), notes: [], goals: [] } })
+    onOpen({
+      kind: 'replay',
+      replay: { record: solver.newGame(db, decklist), notes: [], goals: [] },
+    })
   }
 
   return (
     <section className="import-zone cut" aria-labelledby={`${id}-h`}>
       <div className="zone-head">
         <h2 id={`${id}-h`}>New game from a decklist</h2>
-        <StudyDeckSelect
+        <ReplayDeckSelect
           decks={decks}
           onPick={(d) => {
             setDeck(d.text)
@@ -113,7 +116,7 @@ function LiveZone({
 }: {
   db: CardDb
   solver: Solver
-  decks: StudyDeck[]
+  decks: ReplayDeck[]
   onOpen(session: Session): void
 }) {
   const [log, setLog] = useState('')
@@ -121,7 +124,7 @@ function LiveZone({
   const [problems, setProblems] = useState<Problem[]>([])
   const id = useId()
   const needs = useLogNeeds(log, db, solver)
-  // Only the Saved Studies' decks that fit the log.
+  // Only the Saved Replays' decks that fit the log.
   const fitting = useMemo(
     () => (needs ? decks.filter((d) => fitsLog(needs, d.decklist, db)) : []),
     [needs, decks, db],
@@ -131,7 +134,7 @@ function LiveZone({
     const found: Problem[] = []
     if (log.trim() === '') found.push(error('Paste a PTCG Live log first.'))
     else if (isRecordText(log))
-      found.push(error('This is a game record: open it with Open a file on Your Studies.'))
+      found.push(error('This is a game record: open it with Open a file on Your Replays.'))
     else if (!solver.isLiveLog(log)) found.push(error("This doesn't look like a PTCG Live log."))
     const parsed = parseDecklist(deck, db)
     found.push(...parsed.problems.filter((p) => p.severity === 'error'))
@@ -181,7 +184,7 @@ function LiveZone({
         <label className="zone-label" htmlFor={`${id}-deck`}>
           Your decklist
         </label>
-        <StudyDeckSelect
+        <ReplayDeckSelect
           decks={fitting}
           onPick={(d) => {
             setDeck(d.text)
@@ -230,15 +233,21 @@ function useLogNeeds(log: string, db: CardDb, solver: Solver): LogNeed[] | null 
   return isLog && read?.log === log ? read.needs : null
 }
 
-/** Use a deck from your Studies: a dropdown of Saved Studies' decks, by Study name, most
+/** Use a deck from your Replays: a dropdown of Saved Replays' decks, by Replay name, most
  *  recent first. Picking one fills the decklist box (still editable), and the dropdown goes
  *  back to its label. Not shown with no decks to offer. */
-function StudyDeckSelect({ decks, onPick }: { decks: StudyDeck[]; onPick(deck: StudyDeck): void }) {
+function ReplayDeckSelect({
+  decks,
+  onPick,
+}: {
+  decks: ReplayDeck[]
+  onPick(deck: ReplayDeck): void
+}) {
   if (decks.length === 0) return null
   return (
     <select
-      aria-label="Use a deck from your Studies"
-      className="study-deck-select"
+      aria-label="Use a deck from your Replays"
+      className="replay-deck-select"
       value=""
       onChange={(e) => {
         const deck = decks.find((d) => d.id === e.target.value)
@@ -246,7 +255,7 @@ function StudyDeckSelect({ decks, onPick }: { decks: StudyDeck[]; onPick(deck: S
       }}
     >
       <option value="" disabled>
-        Use a deck from your Studies…
+        Use a deck from your Replays…
       </option>
       {decks.map((d) => (
         <option key={d.id} value={d.id}>

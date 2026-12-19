@@ -1,5 +1,5 @@
-// Decks reused from your Studies (docs/replay-viewer.md, "Getting in and out (M6.3)"): the
-// fits-the-log check on real PTCG Live logs and their decklists, and each Saved Study's deck.
+// Decks reused from your Replays (docs/replay-viewer.md, "Getting in and out (M6.3)"): the
+// fits-the-log check on real PTCG Live logs and their decklists, and each Saved Replay's deck.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { CardDb } from '../cards/db.ts'
 import type { CardData } from '../cards/types.ts'
@@ -14,8 +14,8 @@ import rayquazaDeck from '../../../solver/tests/fixtures/live/alakazam-mrayquaza
 import lucarioLog from '../../../solver/tests/fixtures/live/mlucario-ceruledge.txt?raw'
 import lucarioDeck from '../../../solver/tests/fixtures/live/mlucario-ceruledge.deck.txt?raw'
 import type { Session } from './session.ts'
-import { newSavedStudy } from './studies.ts'
-import { fitsLog, studyDecks } from './studyDecks.ts'
+import { newSavedReplay } from './replays.ts'
+import { fitsLog, replayDecks } from './replayDecks.ts'
 
 let solver: Solver
 let db: CardDb
@@ -65,7 +65,7 @@ describe('fits the log', () => {
   })
 })
 
-describe("a Saved Study's deck", () => {
+describe("a Saved Replay's deck", () => {
   const imported = (deck: string): Session => ({
     kind: 'import',
     log: fleadLog,
@@ -77,13 +77,16 @@ describe("a Saved Study's deck", () => {
     at: 0,
   })
 
-  it("is an import's decklist as typed, or a Study's record's, in the order given", () => {
+  it("is an import's decklist as typed, or a Replay's record's, in the order given", () => {
     const game = solver.newGame(db, decklist(rayquazaDeck))
     const saved = [
-      newSavedStudy({ kind: 'study', study: { record: game, notes: [], goals: [] } }, 'New game'),
-      newSavedStudy(imported(fleadDeck), 'Import'),
+      newSavedReplay(
+        { kind: 'replay', replay: { record: game, notes: [], goals: [] } },
+        'New game',
+      ),
+      newSavedReplay(imported(fleadDeck), 'Import'),
     ]
-    const decks = studyDecks(saved, db)
+    const decks = replayDecks(saved, db)
     expect(decks.map((d) => d.name)).toEqual(['New game', 'Import'])
     expect(decks[1].text).toBe(fleadDeck)
     // The record's deck as PTCG Live writes a list: the same cards back when parsed.
@@ -91,12 +94,12 @@ describe("a Saved Study's deck", () => {
     expect([...decks[0].decklist].sort()).toEqual(decklist(rayquazaDeck).sort())
   })
 
-  it('is listed once when Studies share it, under the first', () => {
+  it('is listed once when Replays share it, under the first', () => {
     const saved = [
-      newSavedStudy(imported(fleadDeck), 'Later'),
-      newSavedStudy(imported(fleadDeck), 'Earlier'),
-      newSavedStudy(imported(''), 'No deck'),
+      newSavedReplay(imported(fleadDeck), 'Later'),
+      newSavedReplay(imported(fleadDeck), 'Earlier'),
+      newSavedReplay(imported(''), 'No deck'),
     ]
-    expect(studyDecks(saved, db).map((d) => d.name)).toEqual(['Later'])
+    expect(replayDecks(saved, db).map((d) => d.name)).toEqual(['Later'])
   })
 })

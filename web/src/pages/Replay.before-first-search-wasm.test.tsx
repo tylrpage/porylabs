@@ -11,7 +11,7 @@ import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import beforeFirstSearch from '../../../solver/tests/fixtures/solver-before-first-search.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
-import { forgetSaved, openReplay, seedStudy } from './replayTestPage.tsx'
+import { forgetSaved, openReplay, seedReplay } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -22,7 +22,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   forgetSaved()
-  seedStudy({ record: JSON.parse(beforeFirstSearch), notes: [] })
+  seedReplay({ record: JSON.parse(beforeFirstSearch), notes: [] })
   vi.stubGlobal('fetch', vi.fn(fixtureFetch(cardsJson)))
 })
 

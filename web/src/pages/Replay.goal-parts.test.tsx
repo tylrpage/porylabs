@@ -1,6 +1,6 @@
 // The goal builder's parts (docs/replay-viewer.md, "The goal builder"): In hand, In play, Can
 // attack and Energy attached, combined by and / or (M6b 12). A goal of these kinds saved in a
-// Study reads in words, runs, and reopens on Edit as it was set; one the line rules don't
+// Replay reads in words, runs, and reopens on Edit as it was set; one the line rules don't
 // answer yet says "Not available yet". A 0% answer from a piece with no way says which. Runs
 // are stubbed like Replay.analysis.test.tsx. The record is the solver's tiny-deck game at your
 // turn 1 after the draw: Riolu, Makuhita, Mega Lucario ex, Hariyama, Basic Fighting Energy,
@@ -10,12 +10,12 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { answer, FakeWorker, notAnsweredYet, running } from '../game/fakeAnalysisWorker.ts'
 import type { GoalAnswer } from '../game/types/GoalAnswer'
 import { loadSolver } from '../game/solver.ts'
-import type { StudyGoal } from '../replay/study.ts'
-import { readStudyFile, writeStudyFile } from '../replay/studyFile.ts'
+import type { ReplayGoal } from '../replay/replay.ts'
+import { readReplayFile, writeReplayFile } from '../replay/replayFile.ts'
 import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
-import { forgetSaved, openReplay, savedStudy, seedStudy } from './replayTestPage.tsx'
+import { forgetSaved, openReplay, savedReplay, seedReplay } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -24,9 +24,9 @@ beforeAll(async () => {
   await loadSolver(bytes)
 })
 
-/** A Study on the tiny-deck game with these goals, at its last node (9). */
-const seed = (...goals: Omit<StudyGoal, 'id' | 'node'>[]) =>
-  seedStudy({
+/** A Replay on the tiny-deck game with these goals, at its last node (9). */
+const seed = (...goals: Omit<ReplayGoal, 'id' | 'node'>[]) =>
+  seedReplay({
     record: JSON.parse(tinyDeck),
     notes: [],
     goals: goals.map((g, id) => ({ ...g, id, node: 9 })),
@@ -386,7 +386,7 @@ describe('a 0% answer', () => {
 })
 
 describe('a group made with New group', () => {
-  it('counts in an In hand goal, and the goal survives a Study file', async () => {
+  it('counts in an In hand goal, and the goal survives a Replay file', async () => {
     await renderReplay()
     const sheet = openAnalysis()
     fireEvent.click(within(sheet).getByRole('button', { name: 'New group' }))
@@ -403,14 +403,14 @@ describe('a group made with New group', () => {
     expect(goal.cards.prints).not.toContain('MEG-77')
     expect(goalCards(sheet)[0]).toHaveTextContent('At least 2 Basics in hand')
 
-    // Written to a Study file and read back: the goal reads and reruns the same.
-    const saved = await savedStudy()
-    const read = readStudyFile(writeStudyFile('Basics', { kind: 'study', study: saved }))
-    if (!('session' in read) || read.session.kind !== 'study') throw new Error('not read')
-    expect(read.session.study.goals).toEqual(saved.goals)
+    // Written to a Replay file and read back: the goal reads and reruns the same.
+    const saved = await savedReplay()
+    const read = readReplayFile(writeReplayFile('Basics', { kind: 'replay', replay: saved }))
+    if (!('session' in read) || read.session.kind !== 'replay') throw new Error('not read')
+    expect(read.session.replay.goals).toEqual(saved.goals)
     cleanup()
     FakeWorker.all = []
-    seedStudy(read.session.study)
+    seedReplay(read.session.replay)
     await renderReplay()
     expect(JSON.parse(running()[0].job.goal)).toEqual(goal)
     expect(goalCards(openAnalysis())[0]).toHaveTextContent('At least 2 Basics in hand')

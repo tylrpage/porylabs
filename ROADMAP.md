@@ -140,24 +140,24 @@ intro"; Implementation, "No question whose answer changes nothing" and "Repeated
   it protects; a run of one card's activations that change nothing becomes one Trigger
   action
 
-## M6.3 — Notes & Studies ☐
+## M6.3 — Notes & Replays ☐
 Grilled with the owner (2026-12-17); the spec is `docs/replay-viewer.md`, "Getting in and
 out", "The menu bar", "Report", "Hidden for now" and "Goals and notes".
 - ☐ The note bar: a node's note read and written at the top of the board, unfolding over the
   opponent's area, saved as you type; any node of the record takes one; the log shows a Note
   button that jumps and unfolds; a goal's note set apart on its card
-- ☐ Your Studies: every Study saved in this browser (IndexedDB), listed on a crude home page
-  with New, Open a file and Delete; an open Study at `/replay/<id>`; names made from the
-  decks; decks reused from your Studies; Study files replace codes; Start over goes
-- ☐ The menu bar over an open Study: logo, name, File, View, Report, the nav under a ☰
+- ☐ Your Replays: every Replay saved in this browser (IndexedDB), listed on a crude home page
+  with New, Open a file and Delete; an open Replay at `/replay/<id>`; names made from the
+  decks; decks reused from your Replays; Replay files replace codes; Start over goes
+- ☐ The menu bar over an open Replay: logo, name, File, View, Report, the nav under a ☰
 - ☐ Report: one dialog for every report, sent to a free database (Pages Function + D1), with a
   download as the fallback
-- ☐ Deck and Odds hidden: the nav is Studies and About (reachable by typed address until M6.4)
+- ☐ Deck and Odds hidden: the nav is Replays and About (reachable by typed address until M6.4)
 [Tickets](https://github.com/tylrpage/porylabs/issues?q=milestone%3AM6.3)
 
-## M6.4 — Studies home ☐
-- ☐ Your Studies, the home page since M6.3, gets its real design; the Deck and Odds pages go
-  away, and what they keep moves into a Study (perhaps a page within it, since a Study has your deck).
+## M6.4 — Replays home ☐
+- ☐ Your Replays, the home page since M6.3, gets its real design; the Deck and Odds pages go
+  away, and what they keep moves into a Replay (perhaps a page within it, since a Replay has your deck).
   Decided when the milestone starts, with an ADR and CLAUDE.md's mission and odds-page lines
   rewritten then. Old `/deck` and `/odds` links are removed, not redirected (no outside users
   yet)

@@ -10,7 +10,7 @@ import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import board from '../../../solver/tests/fixtures/solver-can-attack-board.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
-import { forgetSaved, openReplay, seedStudy } from './replayTestPage.tsx'
+import { forgetSaved, openReplay, seedReplay } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -36,7 +36,7 @@ async function energyOn(
   pokemon: string,
   first?: (choose: (name: string, label: string) => void) => void,
 ) {
-  seedStudy({ record: JSON.parse(record), notes: [] })
+  seedReplay({ record: JSON.parse(record), notes: [] })
   openReplay()
   await screen.findByRole('slider', { name: 'Action' })
   fireEvent.keyDown(window, { key: 'End' })

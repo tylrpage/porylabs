@@ -9,7 +9,7 @@ this file covers the words porylabs adds on top.
 **Game record**:
 A whole game (or a solver's tree of games) from the two decks onward, as a start plus a tree
 of actions. The format is in `docs/game-format.md`.
-_Avoid_: replay file, log, save
+_Avoid_: replay (a Replay is a record with its goals and notes), log, save
 
 **Action**:
 One main entry in a record: something a player did, or a rule step, with the changes it made.
@@ -98,24 +98,24 @@ _Avoid_: hint
 **Settle**:
 To pick one of a guess's options. An import isn't finished until every guess is settled.
 
-**Active Study**:
-The Study the replay page has open: an import in progress or a finished record, with its
+**Active Replay**:
+The Replay open on the replay page: an import in progress or a finished record, with its
 goals and notes. Saved in the browser and reopened automatically.
 _Avoid_: session (that's the engine's, or a queue run's)
 
-**Saved Study**:
-A Study kept in this browser, with a name and when it was last opened. Listed as "Your
-Studies"; opening one makes it the Active Study. Every Study is one, an import at its
+**Saved Replay**:
+A Replay kept in this browser, with a name and when it was last opened. Listed as "Your
+Replays"; opening one makes it the Active Replay. Every Replay is one, an import at its
 questions included.
 _Avoid_: save, library
 
-**Study file**:
-A Study exported from the browser: plain versioned JSON, `<name>.porylabs.json`. How a Study
+**Replay file**:
+A Replay exported from the browser: plain versioned JSON, `<name>.porylabs.json`. How a Replay
 is kept elsewhere or shared; replaced the copy-and-paste code.
 _Avoid_: code, save
 
 **Menu bar**:
-The bar over an open Study, in place of the site header: logo, the Study's name, File, View,
+The bar over an open Replay, in place of the site header: logo, the Replay's name, File, View,
 Report, and the site nav under a ☰.
 _Avoid_: toolbar (the old buttons it replaced)
 
@@ -126,7 +126,7 @@ write it in. The only place a node's note is read or written.
 **Report**:
 What a player sends the owner when something looks wrong: its kind (Bug, Suggestion or
 Other), their words plus what the site attaches (the node, the import's answers, every goal in
-the Study and the **open goal**: the one whose line the board shows, else the only goal at the
+the Replay and the **open goal**: the one whose line the board shows, else the only goal at the
 node with Analysis open). Sent to the reports database, or downloaded as a file.
 _Avoid_: bug report, feedback (for the thing sent; "Bug" is one kind of report)
 
@@ -275,13 +275,13 @@ goal from that node. Its purpose is to show everything the player could have kno
 moment.
 _Avoid_: Explore, what-if, sandbox (playing on freely is not a feature)
 
-**Study**:
+**Replay**:
 A shareable bundle: a record, the goals set at its nodes (each with its horizon) and notes. It
-holds no results: whoever opens it reruns them. Shared as a Study file.
-_Avoid_: review, analysis, annotation (for the bundle)
+holds no results: whoever opens it reruns them. Shared as a Replay file.
+_Avoid_: Study (its old name), review, analysis, annotation (for the bundle)
 
 **Note**:
-A player's plain text on a node of the record or a goal in a Study, never in the record
+A player's plain text on a node of the record or a goal in a Replay, never in the record
 itself. A node's note is read and written in the note bar.
 
 **Horizon**:
@@ -321,7 +321,7 @@ bound, shown as a plain number.
 **Goal**:
 What the user wants the deck to reach, written in the goal language (Pokémon in play, attack
 payable, a card played or an Ability used this turn, combined with and/or) with a horizon, and checked at the end of the horizon's turn
-(when the player would attack or end it). In a Study each goal is set at a node and reruns
+(when the player would attack or end it). In a Replay each goal is set at a node and reruns
 when opened.
 _Avoid_: target, condition, win condition, question (that's the import's)
 

@@ -16,7 +16,7 @@ import canAttackBoard from '../../../solver/tests/fixtures/solver-can-attack-boa
 import noWayBoard from '../../../solver/tests/fixtures/solver-no-way-board.json?raw'
 import enrichingLastBoard from '../../../solver/tests/fixtures/solver-enriching-last-board.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
-import { forgetSaved, openReplay, seedStudy } from './replayTestPage.tsx'
+import { forgetSaved, openReplay, seedReplay } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -46,7 +46,7 @@ async function canAttack(
   attack: string,
   and?: (choose: (name: string, label: string | RegExp) => void) => void,
 ) {
-  seedStudy({ record: JSON.parse(record), notes: [] })
+  seedReplay({ record: JSON.parse(record), notes: [] })
   openReplay()
   await screen.findByRole('slider', { name: 'Action' })
   fireEvent.keyDown(window, { key: 'End' })

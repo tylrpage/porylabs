@@ -1,7 +1,7 @@
 // A report (docs/replay-viewer.md, "Report (M6.3)"): the one versioned JSON every Report
 // dialog downloads. It holds what the dialog says it attaches and nothing else: the kind and
 // the player's text, the node they're on and its game, the import's log (anonymized), deck
-// and answers when it's an import, and every goal in the Study with its run, and which one is
+// and answers when it's an import, and every goal in the Replay with its run, and which one is
 // open. The `analysis-report` skill and the repro script (`web/scripts/repro/repro.ts`) read a
 // goal's part, the open one by default.
 import type { CardDb } from '../cards/db.ts'
@@ -12,7 +12,7 @@ import type { Skip } from '../game/types/Skip.ts'
 import type { SolverReport } from '../game/types/SolverReport.ts'
 import { lineSentences } from './lineTree.ts'
 import { anonymizer, type Session } from './session.ts'
-import { thinningOf, type StudyGoal } from './study.ts'
+import { thinningOf, type ReplayGoal } from './replay.ts'
 import type { GoalRun, RunStatus } from './useGoalRuns.ts'
 
 export const REPORT_FORMAT = 'porylabs-report'
@@ -27,9 +27,9 @@ type Import = Extract<Session, { kind: 'import' }>
  *  page opened (its node not reached). */
 export type ReportRun = RunStatus['kind'] | 'notRun'
 
-/** A goal in the Study: the goal, and its run's result as the card showed it. */
+/** A goal in the Replay: the goal, and its run's result as the card showed it. */
 export interface ReportGoal {
-  goal: StudyGoal
+  goal: ReplayGoal
   /** The goal and its horizon in words. */
   goalText: string
   run: ReportRun
@@ -75,7 +75,7 @@ export interface ReportInput {
    *  the game; none where no board shows (an import's intro). */
   at?: { node: number | null; turn: string; record: GameRecord }
   import?: ReportImport
-  /** Every goal in the Study. */
+  /** Every goal in the Replay. */
   goals: ReportGoal[]
   /** Which of `goals` is open (its index), or null. */
   open: number | null
@@ -85,7 +85,7 @@ export interface ReportInput {
   cardSupport: string
 }
 
-/** The report as JSON text. A goal is kept as the Study stores it, without its id (a
+/** The report as JSON text. A goal is kept as the Replay stores it, without its id (a
  *  page-local number) and its note (the player's, not about the line), and with its thinning
  *  level always written: the run was made at it. */
 export function reportJson(input: ReportInput): string {
@@ -175,7 +175,7 @@ export function goalReport({
   db,
   solver,
 }: {
-  goal: StudyGoal
+  goal: ReplayGoal
   goalText: string
   run: GoalRun | undefined
   db: CardDb | null

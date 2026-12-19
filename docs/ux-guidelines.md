@@ -194,14 +194,14 @@ contain` (`-x` for rows that only scroll sideways, so a vertical wheel over a wi
   (owner, 2026-12-17; the note bar): open means focused, so no focus edge; a plain edge when
   the pointer leaves says a click there would fold it.
 
-## Analysis and Studies
+## Analysis and Replays
 
 Settled with the owner on 2026-11-30; the design is `docs/replay-viewer.md`, "Analysis,
-Studies and notes".
+Replays and notes".
 
-- **Nothing closes work away** (owner, 2026-12-17): every Study is saved, so opening or
+- **Nothing closes work away** (owner, 2026-12-17): every Replay is saved, so opening or
   making another never asks first; only Delete loses work, and it asks, inside the page.
-- **A Study's actions live in its menu bar** (owner, 2026-12-17), Google Docs style: logo,
+- **A Replay's actions live in its menu bar** (owner, 2026-12-17), Google Docs style: logo,
   name, File, View, Report, with the site nav under a ☰. Buttons over the board are for the
   board; the bar gives the board its height back. Its menus work by keyboard like any
   popup: they open from the keyboard on their first item, the arrows move, Escape closes
@@ -211,13 +211,13 @@ Studies and notes".
   its edge on hover.
 - **Reporting is one place** (owner, 2026-12-17): the menu bar's Report opens the Report
   dialog, and it says what gets sent. No question panel, prize panel or goal card has its own
-  report button; the report attaches every goal in the Study with its run, and its error when
+  report button; the report attaches every goal in the Replay with its run, and its error when
   it failed, and says which one is open. The one exception is the import's stop note, which says what stopped the import.
 - **A node's note is read and written on the board** (owner, 2026-12-17): the note bar at its
   top, like a slide's speaker notes; the log only marks and jumps (a glimpse on hover, as on
   the timeline).
 - **Answers are about where you are.** The Analysis tab shows the current node's goals;
-  the rest of the Study is a short list of jump links, and markers on the timeline and in
+  the rest of the Replay is a short list of jump links, and markers on the timeline and in
   the log. Never a wall of every result.
 - **A form that's empty opens ready to fill.** Where there's nothing yet (no goals at
   this node), show one line saying what it's for and the form itself, not a button that
@@ -256,7 +256,7 @@ Studies and notes".
   builder offers every part, and a goal the analysis doesn't cover yet says so in muted text,
   with no report entry, rather than a red "Couldn't find the odds".
 - **Long running work never blocks the page.** It runs in workers, queues ("Waiting"),
-  survives moving to another node, and can be cancelled. Saved work (a Study) reruns only
+  survives moving to another node, and can be cancelled. Saved work (a Replay) reruns only
   what you look at.
 - **A line tree shows one line at a time; choices and draws are pickers, never nesting**
   (owner, 2026-12-03, M6a; nesting doesn't fit a phone). Rows run top to bottom, one action
@@ -294,7 +294,7 @@ Studies and notes".
   whether in the deck, the hand or play, each named once, owner 2026-12-04), so the number and the line tree
   stay near the top. It opens on the best option and, at each chance step, the
   likeliest group that can still reach the goal.
-- **Looking at a line never changes the Study.** Lines open as temporary branches with
+- **Looking at a line never changes the Replay.** Lines open as temporary branches with
   **Back to the main line**; only goals and notes are kept, and only on the main line.
 - **The replay view never sends you to another page's tool.**
 
@@ -332,7 +332,7 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   mascot: the name already leans on a trademark, so the look stays clearly our own.
 - **A cut pair of corners on our own chrome; real card images keep theirs.** The top-left and
   bottom-right corners are cut at 45° (owner, 2026-12-16): buttons, fields, panels, tabs,
-  dialogs, goal cards, Study tiles, the caption pill and floating tips (class `cut`; buttons, fields and
+  dialogs, goal cards, Replay tiles, the caption pill and floating tips (class `cut`; buttons, fields and
   the header's tabs have it by default). A picture of a card is never clipped, and our card
   backs keep the cards' shape. The shape is two background gradients, not a clip, so nothing
   inside is cut off and `background: none; border: none` takes it away (bare buttons over
@@ -384,11 +384,11 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
 - **A name edits the same way wherever it is edited** (owner, 2026-12-17): the name becomes
   a field in place, focused and selected; Enter or clicking away saves, Escape cancels,
   spaces at either end are trimmed, and an empty name keeps the old one. No Save or Cancel
-  buttons. Every place uses the one field (`replay/NameField.tsx`: the menu bar's Study
-  name, a Your Studies row's Rename), so the places can't drift apart.
+  buttons. Every place uses the one field (`replay/NameField.tsx`: the menu bar's Replay
+  name, a Your Replays row's Rename), so the places can't drift apart.
 - **A bar or a list row stays on one row; long text in it is cut with "…"** (owner,
-  2026-12-18): the menu bar and a Your Studies row (name, when it was opened, Rename,
-  Delete) never wrap at any width. Their free text (the Study's name) is the one part that
+  2026-12-18): the menu bar and a Your Replays row (name, when it was opened, Rename,
+  Delete) never wrap at any width. Their free text (the Replay's name) is the one part that
   shrinks, cut short with "…"; the full text shows on hover and when it's edited, and isn't
   shortened anywhere it's stored. A name is never capped in length.
 - **Labels start with a capital letter**, including short status labels under a card

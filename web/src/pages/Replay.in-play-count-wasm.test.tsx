@@ -10,7 +10,7 @@ import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import countBoard from '../../../solver/tests/fixtures/solver-in-play-count-board.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
-import { forgetSaved, openReplay, seedStudy } from './replayTestPage.tsx'
+import { forgetSaved, openReplay, seedReplay } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -29,7 +29,7 @@ const slow = { timeout: 5000 }
 
 describe('an In play count goal', () => {
   it('shows odds for 2 Riolu in play', async () => {
-    seedStudy({ record: JSON.parse(countBoard), notes: [] })
+    seedReplay({ record: JSON.parse(countBoard), notes: [] })
     openReplay()
     await screen.findByRole('slider', { name: 'Action' })
     fireEvent.keyDown(window, { key: 'End' })

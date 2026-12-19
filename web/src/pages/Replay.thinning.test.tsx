@@ -8,7 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { answer, FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
 import type { GoalOdds } from '../game/types/GoalOdds.ts'
-import type { StudyGoal } from '../replay/study.ts'
+import type { ReplayGoal } from '../replay/replay.ts'
 import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
@@ -17,7 +17,7 @@ import {
   forgetSaved,
   openReplay,
   savedSession,
-  seedStudy,
+  seedReplay,
 } from './replayTestPage.tsx'
 
 beforeAll(async () => {
@@ -27,7 +27,7 @@ beforeAll(async () => {
   await loadSolver(bytes)
 })
 
-const seed = (goals: StudyGoal[]) => seedStudy({ record: JSON.parse(tinyDeck), notes: [], goals })
+const seed = (goals: ReplayGoal[]) => seedReplay({ record: JSON.parse(tinyDeck), notes: [], goals })
 
 beforeEach(() => {
   FakeWorker.all = []
@@ -46,7 +46,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const inHand: StudyGoal = {
+const inHand: ReplayGoal = {
   id: 0,
   node: 9,
   rows: [[{ part: 'inHand', key: 'card:ASC-113', atLeast: 1 }]],
@@ -88,7 +88,7 @@ describe('The thinning option', () => {
     await waitFor(() => expect(running().map((r) => r.job.thinning)).toEqual(['all']))
     expect(within(sheet).getByRole('combobox', { name: 'Thinning' })).toHaveValue('all')
     const stored = await savedSession()
-    expect(stored.study.goals.map((g: StudyGoal) => g.thinning)).toEqual(['all'])
+    expect(stored.replay.goals.map((g: ReplayGoal) => g.thinning)).toEqual(['all'])
   })
 
   it("the card's dropdown reruns the goal while it is running", async () => {

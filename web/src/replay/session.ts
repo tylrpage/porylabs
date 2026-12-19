@@ -1,13 +1,13 @@
-// What a Saved Study holds (studies.ts): a Study (a pasted record or Study code), or a Live
-// log import (in progress; finished, it is a Study too). docs/live-import.md, Sessions.
+// What a Saved Replay holds (replays.ts): a Replay (a pasted record or Replay code), or a Live
+// log import (in progress; finished, it is a Replay too). docs/live-import.md, Sessions.
 import type { Answer } from '../game/types/Answer'
 import type { PlayedPrints } from '../game/types/PlayedPrints'
 import type { GameRecord } from '../game/solver.ts'
 import type { Anchor } from './reanchor.ts'
-import type { Study, StudyGoal, StudyNote } from './study.ts'
+import type { Replay, ReplayGoal, ReplayNote } from './replay.ts'
 
 export type Session =
-  | { kind: 'study'; study: Study }
+  | { kind: 'replay'; replay: Replay }
   | {
       kind: 'import'
       log: string
@@ -23,10 +23,10 @@ export type Session =
        *  none), the opponent's prints questions, the card questions, the prize question
        *  (last), or done (the record opens in the normal viewer). */
       stage: ImportStage
-      /** The Study's notes, once the import is done. */
-      notes?: StudyNote[]
-      /** The Study's goals, once the import is done. */
-      goals?: StudyGoal[]
+      /** The Replay's notes, once the import is done. */
+      notes?: ReplayNote[]
+      /** The Replay's goals, once the import is done. */
+      goals?: ReplayGoal[]
       /** Set by Change answers: where each note and goal (in the same order) sat in the
        *  record then, so finishing moves them to the same actions of the rebuilt record. */
       anchors?: { notes: (Anchor | null)[]; goals: (Anchor | null)[] }
@@ -49,17 +49,17 @@ interface OldImport {
  *  answers, and the stage (old saves had `onPrizes` and `done`; the prize question came
  *  first, so one shown there goes to the first question now). */
 export function migrate(session: Session): Session {
-  // Before Studies, a record was kept as its JSON text.
+  // Before Replays, a record was kept as its JSON text.
   const saved = session as Session | { kind: 'record'; json: string }
   if (saved.kind === 'record')
     return {
-      kind: 'study',
-      study: { record: JSON.parse(saved.json) as GameRecord, notes: [], goals: [] },
+      kind: 'replay',
+      replay: { record: JSON.parse(saved.json) as GameRecord, notes: [], goals: [] },
     }
-  if (session.kind === 'study') {
+  if (session.kind === 'replay') {
     // Saved before notes, before goals.
-    session.study.notes ??= []
-    session.study.goals ??= []
+    session.replay.notes ??= []
+    session.replay.goals ??= []
     return session
   }
   const old = session as Session & OldImport

@@ -13,7 +13,7 @@ import rayquazaDeck from '../../../solver/tests/fixtures/live/alakazam-mrayquaza
 import golisopodLog from '../../../solver/tests/fixtures/live/alakazam-mgolisopod.txt?raw'
 import golisopodDeck from '../../../solver/tests/fixtures/live/alakazam-mgolisopod.deck.txt?raw'
 import {
-  exportStudy,
+  exportReplay,
   finished,
   forgetSaved,
   goHome,
@@ -168,12 +168,12 @@ describe('Live log import', () => {
     const prompt = banner().querySelector('.question-text strong')!.textContent!
     const name = screen.getByRole('button', { name: / - / }).textContent!
 
-    const file = await exportStudy()
+    const file = await exportReplay()
     expect(file.fileName).toBe(`${name}.porylabs.json`)
     expect(file.text).not.toMatch(/AshK|MistyW/)
     const stored = (await savedSession()) as { answers: unknown[]; played: unknown[] }
 
-    // Opened: a new Saved Study at the same question, with the same answers.
+    // Opened: a new Saved Replay at the same question, with the same answers.
     goHome()
     await screen.findByRole('button', { name: 'Open a file' })
     openFile(file)
@@ -198,7 +198,7 @@ describe('Live log import', () => {
     const name = screen.getByRole('button', { name: / - / }).textContent!
     const caption = document.querySelector('.caption')!.textContent
 
-    const file = await exportStudy()
+    const file = await exportReplay()
     goHome()
     await screen.findByRole('button', { name: 'Open a file' })
     openFile(file)

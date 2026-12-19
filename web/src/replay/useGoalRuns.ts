@@ -1,4 +1,4 @@
-// The page's goal runs (docs/replay-viewer.md, Running): a goal is in the Study, its run is
+// The page's goal runs (docs/replay-viewer.md, Running): a goal is in the Replay, its run is
 // not. Runs start when the goal's node is reached, survive moving between nodes, and are
 // gone when the page is left; results are never saved.
 import { useCallback, useRef, useState } from 'react'

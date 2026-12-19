@@ -1,5 +1,5 @@
-// A Study: a record, plus the goals set at its nodes and notes (GLOSSARY.md). Shared as a
-// Study file (studyFile.ts).
+// A Replay: a record, plus the goals set at its nodes and notes (GLOSSARY.md). Shared as a
+// Replay file (replayFile.ts).
 import type { GameRecord } from '../game/solver.ts'
 import type { Thinning } from '../game/types/Thinning'
 
@@ -8,7 +8,7 @@ import type { Thinning } from '../game/types/Thinning'
 export type NoteAt = number | null
 
 /** A player's text on the start or a node of the record; never in the record. */
-export interface StudyNote {
+export interface ReplayNote {
   node: NoteAt
   text: string
 }
@@ -28,7 +28,7 @@ const WHERE: readonly string[] = ['inPlay', 'active', 'bench']
 
 /** A custom group made in the goal builder, saved with its goal: card ids, as picker keys
  *  name them (`card:<id>`). */
-export interface StudyGroup {
+export interface ReplayGroup {
   key: string
   name: string
   cards: string[]
@@ -44,7 +44,7 @@ const HORIZONS: readonly GoalHorizon[] = ['thisTurn', 'nextTurn', 'yourTurn1', '
  *  other goal (Next turn, or from the setup by your turn 1 or 2, owner 2026-12-04) opens and
  *  shows, marked "Not available yet", with no run; a goal of this turn the line rules don't
  *  answer yet says so after its run. */
-export function isAvailable(goal: Pick<StudyGoal, 'horizon'>): boolean {
+export function isAvailable(goal: Pick<ReplayGoal, 'horizon'>): boolean {
   return goal.horizon === 'thisTurn'
 }
 
@@ -53,8 +53,8 @@ export type GoalGoing = 'first' | 'second'
 
 /** A goal set at a node, kept as the builder's rows so Edit reopens it exactly. Never its
  *  results. */
-export interface StudyGoal {
-  /** Names the goal while the page is open; not saved in a Study file (numbered on reading). */
+export interface ReplayGoal {
+  /** Names the goal while the page is open; not saved in a Replay file (numbered on reading). */
   id: number
   node: NoteAt
   /** The builder's rows: every group must hold; within a group, any one part. */
@@ -63,7 +63,7 @@ export interface StudyGoal {
   /** A setup goal's going first or second, when the record doesn't say. */
   going?: GoalGoing
   /** The custom groups its rows can name; none when it has none. */
-  groups?: StudyGroup[]
+  groups?: ReplayGroup[]
   /** How much thinning the analysis tries (docs/solver.md, "The thinning option"); none:
    *  `DEFAULT_THINNING`. */
   thinning?: Thinning
@@ -80,14 +80,14 @@ export const DEFAULT_THINNING: Thinning = 'noSearches'
 export const BUILDER_THINNING: Thinning = 'none'
 
 /** A goal's thinning level. */
-export function thinningOf(goal: Pick<StudyGoal, 'thinning'>): Thinning {
+export function thinningOf(goal: Pick<ReplayGoal, 'thinning'>): Thinning {
   return goal.thinning ?? DEFAULT_THINNING
 }
 
-export interface Study {
+export interface Replay {
   record: GameRecord
-  notes: StudyNote[]
-  goals: StudyGoal[]
+  notes: ReplayNote[]
+  goals: ReplayGoal[]
 }
 
 /** A note's limit, a node's or a goal's (docs/replay-viewer.md, Goals and notes). */
@@ -119,14 +119,14 @@ function readPart(value: unknown): GoalPart | null {
   }
 }
 
-/** Stored goals (a Study file's), numbered in order; none stored is none. A goal that isn't
+/** Stored goals (a Replay file's), numbered in order; none stored is none. A goal that isn't
  *  understood whole (a part or horizon from a newer version) makes them all unreadable: null,
  *  never a goal read in part. */
-export function readGoals(value: unknown): StudyGoal[] | null {
+export function readGoals(value: unknown): ReplayGoal[] | null {
   if (value === undefined) return []
   if (!Array.isArray(value)) return null
-  const goals: StudyGoal[] = []
-  for (const g of value as Partial<StudyGoal>[]) {
+  const goals: ReplayGoal[] = []
+  for (const g of value as Partial<ReplayGoal>[]) {
     const at = g?.node
     const horizon = g.horizon
     if (!(typeof at === 'number' || at === null)) return null
@@ -141,7 +141,7 @@ export function readGoals(value: unknown): StudyGoal[] | null {
       if (parts.some((p) => p === null)) return null
       rows.push(parts as GoalPart[])
     }
-    const goal: StudyGoal = { id: goals.length, node: at, rows, horizon }
+    const goal: ReplayGoal = { id: goals.length, node: at, rows, horizon }
     if (going !== undefined) goal.going = going
     if (g.thinning !== undefined) {
       if (!THINNINGS.includes(g.thinning)) return null
@@ -158,10 +158,10 @@ export function readGoals(value: unknown): StudyGoal[] | null {
   return goals
 }
 
-function readGroups(value: unknown): StudyGroup[] | null {
+function readGroups(value: unknown): ReplayGroup[] | null {
   if (!Array.isArray(value)) return null
-  const groups: StudyGroup[] = []
-  for (const g of value as Partial<StudyGroup>[]) {
+  const groups: ReplayGroup[] = []
+  for (const g of value as Partial<ReplayGroup>[]) {
     if (typeof g?.key !== 'string' || typeof g.name !== 'string' || !Array.isArray(g.cards))
       return null
     if (!g.cards.every((c) => typeof c === 'string')) return null
@@ -170,11 +170,11 @@ function readGroups(value: unknown): StudyGroup[] | null {
   return groups
 }
 
-/** The well-formed notes of those stored (a Study file's). */
-export function readNotes(value: unknown): StudyNote[] {
+/** The well-formed notes of those stored (a Replay file's). */
+export function readNotes(value: unknown): ReplayNote[] {
   if (!Array.isArray(value)) return []
-  const notes: StudyNote[] = []
-  for (const n of value as Partial<StudyNote>[]) {
+  const notes: ReplayNote[] = []
+  for (const n of value as Partial<ReplayNote>[]) {
     const at = n?.node
     if ((typeof at === 'number' || at === null) && typeof n.text === 'string' && n.text !== '')
       notes.push({ node: at, text: n.text.slice(0, MAX_NOTE) })

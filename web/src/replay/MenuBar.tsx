@@ -1,5 +1,5 @@
-// The menu bar over an open Study (docs/replay-viewer.md, "The menu bar (M6.3)"), in place of
-// the site header: the logo (home), the Study's favorite star and name (renames in place), File
+// The menu bar over an open Replay (docs/replay-viewer.md, "The menu bar (M6.3)"), in place of
+// the site header: the logo (home), the Replay's favorite star and name (renames in place), File
 // (New | Export | Rename, Change answers, Delete | Exit), View (all-seeing records only), Report,
 // and a ☰ with the site's nav and the theme picker.
 import {
@@ -23,13 +23,13 @@ import FavoriteStar from './FavoriteStar.tsx'
 import Icon from './Icons.tsx'
 import { downloadJson } from './download.ts'
 import type { Session } from './session.ts'
-import { exportFileName, writeStudyFile } from './studyFile.ts'
+import { exportFileName, writeReplayFile } from './replayFile.ts'
 
 // Split off with the import zones it shows.
 const NewDialog = lazy(() => import('./NewDialog.tsx'))
 
-/** What the bar offers for the Study open under it; with no Study, only the logo and ☰. */
-export interface StudyMenus {
+/** What the bar offers for the Replay open under it; with no Replay, only the logo and ☰. */
+export interface ReplayMenus {
   name: string
   onRename(name: string): void
   favorite: boolean
@@ -47,25 +47,25 @@ export interface StudyMenus {
   extra?: ReactNode
 }
 
-export default function MenuBar({ study }: { study?: StudyMenus }) {
+export default function MenuBar({ replay }: { replay?: ReplayMenus }) {
   const [renaming, setRenaming] = useState(false)
   const [newOpen, setNewOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const navigate = useNavigate()
-  // Grouped as desktop File menus are: create, save out, this Study's own, leave.
-  const file: MenuEntry[] = study
+  // Grouped as desktop File menus are: create, save out, this Replay's own, leave.
+  const file: MenuEntry[] = replay
     ? [
         { label: 'New…', onSelect: () => setNewOpen(true) },
-        ...(study.exportSession
+        ...(replay.exportSession
           ? [
               SEPARATOR,
               {
                 label: 'Export',
                 onSelect: () => {
-                  const { session, made } = study.exportSession!()
+                  const { session, made } = replay.exportSession!()
                   downloadJson(
-                    exportFileName(study.name),
-                    writeStudyFile(study.name, session, made),
+                    exportFileName(replay.name),
+                    writeReplayFile(replay.name, session, made),
                   )
                 },
               },
@@ -73,15 +73,15 @@ export default function MenuBar({ study }: { study?: StudyMenus }) {
           : []),
         SEPARATOR,
         { label: 'Rename', onSelect: () => setRenaming(true) },
-        ...(study.changeAnswers
-          ? [{ label: 'Change answers', onSelect: study.changeAnswers }]
+        ...(replay.changeAnswers
+          ? [{ label: 'Change answers', onSelect: replay.changeAnswers }]
           : []),
         { label: 'Delete…', onSelect: () => setDeleting(true) },
         SEPARATOR,
         { label: 'Exit', onSelect: () => void navigate('/') },
       ]
     : []
-  const view = study?.view
+  const view = replay?.view
   const views: MenuItem[] = view
     ? (
         [
@@ -101,25 +101,25 @@ export default function MenuBar({ study }: { study?: StudyMenus }) {
       <Link to="/" className="brand">
         porylabs
       </Link>
-      {study && (
+      {replay && (
         <>
-          <FavoriteStar favorite={study.favorite} onChange={study.onFavorite} />
-          <StudyName
-            name={study.name}
+          <FavoriteStar favorite={replay.favorite} onChange={replay.onFavorite} />
+          <ReplayName
+            name={replay.name}
             editing={renaming}
             onEdit={setRenaming}
-            onRename={study.onRename}
+            onRename={replay.onRename}
           />
           <div className="menu-bar-menus">
             <Menu label="File" items={file} />
             {view && <Menu label="View" items={views} />}
-            {study.extra}
+            {replay.extra}
           </div>
         </>
       )}
       {/* At the right end, beside the ☰. */}
-      {study?.report && (
-        <button type="button" className="menu-button report-button" onClick={study.report}>
+      {replay?.report && (
+        <button type="button" className="menu-button report-button" onClick={replay.report}>
           <Icon name="report" />
           Report
         </button>
@@ -130,15 +130,15 @@ export default function MenuBar({ study }: { study?: StudyMenus }) {
           <NewDialog onClose={() => setNewOpen(false)} />
         </Suspense>
       )}
-      {deleting && study && (
-        <Dialog label="Delete this Study?" className="confirm" onClose={() => setDeleting(false)}>
-          <h2>Delete this Study?</h2>
-          <p>&ldquo;{study.name}&rdquo; and its goals and notes go from this browser.</p>
+      {deleting && replay && (
+        <Dialog label="Delete this Replay?" className="confirm" onClose={() => setDeleting(false)}>
+          <h2>Delete this Replay?</h2>
+          <p>&ldquo;{replay.name}&rdquo; and its goals and notes go from this browser.</p>
           <div className="paste-actions">
             <button type="button" onClick={() => setDeleting(false)}>
               Cancel
             </button>
-            <button type="button" className="primary" onClick={study.onDelete}>
+            <button type="button" className="primary" onClick={replay.onDelete}>
               Delete
             </button>
           </div>
@@ -148,8 +148,8 @@ export default function MenuBar({ study }: { study?: StudyMenus }) {
   )
 }
 
-/** The Study's name; a click (or File ▸ Rename) edits it in place, in the shared NameField. */
-function StudyName({
+/** The Replay's name; a click (or File ▸ Rename) edits it in place, in the shared NameField. */
+function ReplayName({
   name,
   editing,
   onEdit,
@@ -165,7 +165,7 @@ function StudyName({
     return (
       <NameField
         name={name}
-        className="study-title"
+        className="replay-title"
         onRename={onRename}
         onDone={() => {
           onEdit(false)
@@ -178,7 +178,7 @@ function StudyName({
     <button
       ref={button}
       type="button"
-      className="study-title"
+      className="replay-title"
       title={`${name} (click to rename)`}
       onClick={() => onEdit(true)}
     >

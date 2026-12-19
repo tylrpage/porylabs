@@ -6,7 +6,7 @@ import type { DeckEntry } from '../deck/parse.ts'
 import { turnPlayer } from '../game/replay.ts'
 import type { GameRecord, Solver, State } from '../game/solver.ts'
 import { goalOf, playerEntries, resolveStored } from './goals.ts'
-import { isAvailable, thinningOf, type GoalGoing, type NoteAt, type StudyGoal } from './study.ts'
+import { isAvailable, thinningOf, type GoalGoing, type NoteAt, type ReplayGoal } from './replay.ts'
 import type { RunSpec } from './useGoalRuns.ts'
 
 /** Where analysis runs from at the node shown. */
@@ -73,7 +73,7 @@ export function goalRunSpec(
   record: GameRecord,
   from: AnalysisFrom,
   entries: DeckEntry[],
-  goal: StudyGoal,
+  goal: ReplayGoal,
   cards: string,
 ): RunSpec | null {
   const { analyst, node } = from

@@ -21,7 +21,7 @@ import {
   namedGroups,
   partChoices,
   resolvePart,
-  studyGroups,
+  replayGroups,
   type ResolvedPart,
   horizonWords,
 } from './goals.ts'
@@ -34,9 +34,9 @@ import {
   type GoalHorizon,
   type GoalPart,
   type InPlayWhere,
-  type StudyGoal,
-  type StudyGroup,
-} from './study.ts'
+  type ReplayGoal,
+  type ReplayGroup,
+} from './replay.ts'
 import { elapsed, timeLeft } from './timeLeft.ts'
 import type { GoalRun, RunStatus } from './useGoalRuns.ts'
 import type { Solver } from '../game/solver.ts'
@@ -75,7 +75,7 @@ export type AnalysisPlace =
       entries: DeckEntry[]
       /** At node 0 or an import's setup node; null in a turn. */
       setup: SetupPlace | null
-      onFind(parts: ResolvedPart[][], groups: StudyGroup[], when: GoalWhen): void
+      onFind(parts: ResolvedPart[][], groups: ReplayGroup[], when: GoalWhen): void
     }
   | { kind: 'notYourTurn'; jump: { label: string; go(): void } | null }
   | { kind: 'notMainLine' }
@@ -85,16 +85,16 @@ export type AnalysisPlace =
 /** A goal at the node shown, with its words and its run (none until the node is reached
  *  with the goal runnable). */
 export interface GoalView {
-  goal: StudyGoal
+  goal: ReplayGoal
   words: string
   /** Whether this version can answer it (`isAvailable`); if not, it has no run. */
   available: boolean
   run: GoalRun | undefined
 }
 
-/** A goal elsewhere in the Study, as a jump link. */
+/** A goal elsewhere in the Replay, as a jump link. */
 export interface OtherGoal {
-  goal: StudyGoal
+  goal: ReplayGoal
   label: string
 }
 
@@ -116,19 +116,19 @@ export default function Analysis({
   place: AnalysisPlace
   /** This node's goals. */
   goals: GoalView[]
-  /** The Study's goals at other nodes. */
+  /** The Replay's goals at other nodes. */
   others: OtherGoal[]
   /** The card data with support and review, once loaded. */
   supportDb: CardDb | null
   onCancel(id: number): void
   onRerun(id: number): void
   /** Find odds on an edited goal: replaces it in place and reruns. */
-  onEdit(id: number, parts: ResolvedPart[][], groups: StudyGroup[], when: GoalWhen): void
+  onEdit(id: number, parts: ResolvedPart[][], groups: ReplayGroup[], when: GoalWhen): void
   /** Sets a goal's thinning level and reruns it. */
   onThinning(id: number, thinning: Thinning): void
   onDelete(id: number): void
   onNote(id: number, text: string | null): void
-  onJump(node: StudyGoal['node']): void
+  onJump(node: ReplayGoal['node']): void
   lines: TreeLines
   /** Where the tab was scrolled to, kept by the page (a phone's sheet reopens there). */
   scroll?: { top(): number; onScroll(top: number): void }
@@ -143,9 +143,9 @@ export default function Analysis({
   const [editing, setEditing] = useState<number | null>(null)
   const [deleting, setDeleting] = useState<GoalView | null>(null)
   const moreGoals = others.length > 0 && (
-    <section className="more-goals" aria-label="More goals in this Study">
+    <section className="more-goals" aria-label="More goals in this Replay">
       <p className="muted small">
-        {others.length} more {plural(others.length, 'goal', 'goals')} in this Study
+        {others.length} more {plural(others.length, 'goal', 'goals')} in this Replay
       </p>
       <ul>
         {others.map(({ goal, label }) => (
@@ -272,8 +272,8 @@ function GoalBuilder({
   entries: DeckEntry[]
   setup: SetupPlace | null
   /** The rows to reopen (Edit); a new goal starts with one row. */
-  initial?: StudyGoal
-  onFind(parts: ResolvedPart[][], groups: StudyGroup[], when: GoalWhen): void
+  initial?: ReplayGoal
+  onFind(parts: ResolvedPart[][], groups: ReplayGroup[], when: GoalWhen): void
   onCancel?: () => void
 }) {
   // Next turn is shelved (owner, 2026-12-01): in a turn the builder offers no horizon, but a
@@ -304,7 +304,7 @@ function GoalBuilder({
         e.preventDefault()
         onFind(
           rows.map((row) => row.map((p) => resolvePart(p, choices))),
-          studyGroups(groups),
+          replayGroups(groups),
           when,
         )
       }}
@@ -507,7 +507,7 @@ function GoalCard({
   onCancel(): void
   onRerun(): void
   onEdit(): void
-  onEdited(parts: ResolvedPart[][], groups: StudyGroup[], when: GoalWhen): void
+  onEdited(parts: ResolvedPart[][], groups: ReplayGroup[], when: GoalWhen): void
   onEditCancel(): void
   onThinning(thinning: Thinning): void
   onDelete(): void

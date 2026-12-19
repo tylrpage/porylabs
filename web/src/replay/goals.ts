@@ -1,5 +1,5 @@
 // Goals as the builder makes them (docs/replay-viewer.md, The goal builder): the builder's
-// rows (as the Study keeps them) become the solver's `Goal` and the goal in words.
+// rows (as the Replay keeps them) become the solver's `Goal` and the goal in words.
 import type { CardDb } from '../cards/db.ts'
 import type { Card } from '../cards/types.ts'
 import { cardOptions, type CardOption } from '../components/cardOptions.ts'
@@ -9,9 +9,9 @@ import type {
   GoalHorizon,
   GoalPart,
   InPlayWhere,
-  StudyGoal,
-  StudyGroup,
-} from './study.ts'
+  ReplayGoal,
+  ReplayGroup,
+} from './replay.ts'
 import type { DeckEntry } from '../deck/parse.ts'
 import { sortEntries } from '../deck/order.ts'
 import type { GameRecord, State } from '../game/solver.ts'
@@ -42,7 +42,7 @@ export interface PartChoices {
 }
 
 /** A goal's custom groups as picker groups, over the cards the player can name. */
-export function namedGroups(entries: DeckEntry[], groups: readonly StudyGroup[]): NamedGroup[] {
+export function namedGroups(entries: DeckEntry[], groups: readonly ReplayGroup[]): NamedGroup[] {
   const ids = new Set(entries.map((e) => e.card.id))
   return groups.map((g) => ({
     key: g.key,
@@ -51,8 +51,8 @@ export function namedGroups(entries: DeckEntry[], groups: readonly StudyGroup[])
   }))
 }
 
-/** Custom groups as the Study keeps them: only those with cards. */
-export function studyGroups(groups: readonly NamedGroup[]): StudyGroup[] {
+/** Custom groups as the Replay keeps them: only those with cards. */
+export function replayGroups(groups: readonly NamedGroup[]): ReplayGroup[] {
   return groups
     .filter((g) => g.ids.size > 0)
     .map((g) => ({ key: g.key, name: g.name, cards: [...g.ids] }))
@@ -142,7 +142,7 @@ export function resolvePart(p: GoalPart, choices: PartChoices): ResolvedPart {
 export function resolveStored(
   entries: DeckEntry[],
   rows: GoalPart[][],
-  groups: readonly StudyGroup[] = [],
+  groups: readonly ReplayGroup[] = [],
 ): ResolvedPart[][] {
   const choices = partChoices(entries, namedGroups(entries, groups))
   return rows.map((row) => row.map((p) => resolvePart(p, choices)))
@@ -227,7 +227,7 @@ export function playerEntries(
   return sortEntries([...counts.values()], db)
 }
 
-/** Resolved rows as the Study keeps them. */
+/** Resolved rows as the Replay keeps them. */
 export function storedRows(parts: ResolvedPart[][]): GoalPart[][] {
   return parts.map((part) =>
     part.map((p): GoalPart => {
@@ -248,7 +248,7 @@ export function storedRows(parts: ResolvedPart[][]): GoalPart[][] {
 export function storedWords(
   db: CardDb,
   rows: GoalPart[][],
-  groups: readonly StudyGroup[] = [],
+  groups: readonly ReplayGroup[] = [],
 ): string {
   const option = (key: string): CardOption => {
     const id = key.replace(/^card:/, '')
@@ -297,7 +297,7 @@ export function horizonWords({
 
 /** A goal and its horizon in words, as a report names it ("Riolu in hand, this turn");
  *  `going` is the setup node's, for a goal stored without its own. */
-export function goalText(goal: StudyGoal, words: string, going: GoalGoing | null): string {
+export function goalText(goal: ReplayGoal, words: string, going: GoalGoing | null): string {
   const horizon = horizonWords({ horizon: goal.horizon, going: goal.going ?? going ?? undefined })
   return `${words}, ${horizon.charAt(0).toLowerCase()}${horizon.slice(1)}`
 }

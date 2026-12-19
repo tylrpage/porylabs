@@ -10,7 +10,7 @@ import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import stadiumBoard from '../../../solver/tests/fixtures/solver-stadium-board.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
-import { forgetSaved, openReplay, seedStudy } from './replayTestPage.tsx'
+import { forgetSaved, openReplay, seedReplay } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -29,7 +29,7 @@ const slow = { timeout: 5000 }
 
 /** The analysis sheet at the board's last node, after finding odds for "`stadium` in play". */
 async function stadiumGoal(stadium: string) {
-  seedStudy({ record: JSON.parse(stadiumBoard), notes: [] })
+  seedReplay({ record: JSON.parse(stadiumBoard), notes: [] })
   openReplay()
   await screen.findByRole('slider', { name: 'Action' })
   fireEvent.keyDown(window, { key: 'End' })

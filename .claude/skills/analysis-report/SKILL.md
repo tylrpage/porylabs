@@ -8,7 +8,7 @@ description: Reproduce and fix a porylabs report, the JSON file a player downloa
 A report is the JSON file the Report dialog downloads (`porylabs-report-<date>.json`,
 `web/src/replay/report.ts`; format in `docs/solver.md`, "Missed lines"): the player's `text`,
 its `kind` (`bug`, `suggestion` or `other`), the `node` and `turn` they were on, the game
-(`record`), `goals`, every goal in the Study (at any node) with its `run` (`notRun`: not
+(`record`), `goals`, every goal in the Replay (at any node) with its `run` (`notRun`: not
 reached on that visit) and result, and `open`, the index of the goal they had open (or null): `answer` (odds and line), or `error` and no answer for a failed run ("Report
 error"). An import's report also has `import` (where it was, where it stopped, the
 anonymized log, deck and answers): read that part by hand, as an import bug. Older reports

@@ -1,4 +1,4 @@
-// The menu bar over an open Study (docs/replay-viewer.md, "The menu bar (M6.3)"): it replaces
+// The menu bar over an open Replay (docs/replay-viewer.md, "The menu bar (M6.3)"): it replaces
 // the site header on /replay/<id>; File holds New | Export | Rename, Change answers, Delete | Exit; View
 // (all-seeing records only) holds Viewpoint; the ☰ holds the nav and the theme picker; the
 // menus work by keyboard.
@@ -20,7 +20,7 @@ import {
   openReplay,
   pickMenuItem,
   seedImport,
-  seedStudy,
+  seedReplay,
 } from './replayTestPage.tsx'
 
 // New game from a decklist is off for now (features.ts); these tests keep it working.
@@ -42,39 +42,39 @@ afterEach(() => {
 })
 
 const opened = () => screen.findByRole('slider', { name: 'Action' })
-/** The Study's name in the bar (a button that renames it). */
+/** The Replay's name in the bar (a button that renames it). */
 const title = () => screen.getByRole('button', { name: / - / })
-/** Your Studies' rows, once the list is shown in place of the Study. */
+/** Your Replays' rows, once the list is shown in place of the Replay. */
 const rows = async () => {
-  await waitFor(() => expect(document.querySelector('.study-rows')).not.toBeNull())
-  return within(document.querySelector<HTMLElement>('.study-rows')!).getAllByRole('listitem')
+  await waitFor(() => expect(document.querySelector('.replay-rows')).not.toBeNull())
+  return within(document.querySelector<HTMLElement>('.replay-rows')!).getAllByRole('listitem')
 }
 
 /** An all-seeing record (the solver's tiny-deck game). */
-const allSeeing = () => seedStudy({ record: JSON.parse(tinyDeck) })
+const allSeeing = () => seedReplay({ record: JSON.parse(tinyDeck) })
 /** A player's record (a PTCG Live game). */
-const playersRecord = () => seedStudy({ record: JSON.parse(liveGame) })
+const playersRecord = () => seedReplay({ record: JSON.parse(liveGame) })
 
 describe('The menu bar', () => {
-  it('replaces the site header and the toolbar on an open Study', async () => {
+  it('replaces the site header and the toolbar on an open Replay', async () => {
     allSeeing()
     openReplay()
     await opened()
     const bar = screen.getByRole('banner')
     expect(bar).toHaveClass('menu-bar')
     expect(within(bar).getByRole('link', { name: 'porylabs' })).toHaveAttribute('href', '/')
-    expect(within(bar).getByText(/^Study - /)).toBeInTheDocument()
+    expect(within(bar).getByText(/^Replay - /)).toBeInTheDocument()
     expect(within(bar).getByRole('button', { name: 'File' })).toBeInTheDocument()
-    // The nav and the theme only under the ☰; no stand-in link, no Copy Study button.
+    // The nav and the theme only under the ☰; no stand-in link, no Copy Replay button.
     expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull()
     expect(screen.queryByRole('combobox', { name: 'Theme' })).toBeNull()
-    expect(screen.queryByRole('link', { name: 'Your Studies' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Copy Study' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Your Replays' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Copy Replay' })).toBeNull()
     // The board keeps the whole window.
     expect(document.querySelector('.shell')).toHaveClass('wide')
   })
 
-  it('keeps the site header where no Study is open', async () => {
+  it('keeps the site header where no Replay is open', async () => {
     openReplay('/')
     expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'File' })).toBeNull()
@@ -91,7 +91,7 @@ describe('The menu bar', () => {
     const nav = screen.getByRole('navigation', { name: 'Main' })
     expect(within(nav).getByRole('link', { name: 'About' })).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Theme' })).toBeInTheDocument()
-    expect(within(nav).getByRole('link', { name: 'Studies' })).toHaveFocus()
+    expect(within(nav).getByRole('link', { name: 'Replays' })).toHaveFocus()
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull()
     expect(burger).toHaveFocus()
@@ -115,10 +115,10 @@ describe('The menu bar', () => {
         i.tagName === 'HR' ? '|' : i.textContent,
       )
       expect(entries).toEqual(['New…', '|', 'Export', '|', 'Rename', 'Delete…', '|', 'Exit'])
-      expect(entries).not.toContain('Copy Study')
+      expect(entries).not.toContain('Copy Replay')
     })
 
-    it('Exit goes to the list, the Study still in it', async () => {
+    it('Exit goes to the list, the Replay still in it', async () => {
       allSeeing()
       playersRecord()
       openReplay()
@@ -128,7 +128,7 @@ describe('The menu bar', () => {
       expect(screen.queryByRole('slider', { name: 'Action' })).toBeNull()
     })
 
-    it('New opens the New dialog; what opens there is a new Study, and the open one stays listed', async () => {
+    it('New opens the New dialog; what opens there is a new Replay, and the open one stays listed', async () => {
       allSeeing()
       openReplay()
       await opened()
@@ -145,7 +145,7 @@ describe('The menu bar', () => {
         target: { value: alakazamDeck },
       })
       fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
-      // The new Study, at its own address: Back returns to the one that was open.
+      // The new Replay, at its own address: Back returns to the one that was open.
       await waitFor(() => expect(title().textContent).not.toBe(old))
       goBack()
       await waitFor(() => expect(title().textContent).toBe(old))
@@ -159,7 +159,7 @@ describe('The menu bar', () => {
       await opened()
       const old = title().textContent!
       pickMenuItem('File', 'Rename')
-      let field = screen.getByRole('textbox', { name: 'Study name' })
+      let field = screen.getByRole('textbox', { name: 'Replay name' })
       expect(field).toHaveFocus()
       fireEvent.change(field, { target: { value: 'Not this' } })
       fireEvent.keyDown(field, { key: 'Escape' })
@@ -167,13 +167,13 @@ describe('The menu bar', () => {
 
       // A click on the name edits it too.
       fireEvent.click(title())
-      field = screen.getByRole('textbox', { name: 'Study name' })
+      field = screen.getByRole('textbox', { name: 'Replay name' })
       fireEvent.change(field, { target: { value: '   ' } })
       fireEvent.keyDown(field, { key: 'Enter' })
       expect(title()).toHaveTextContent(old)
 
       fireEvent.click(title())
-      field = screen.getByRole('textbox', { name: 'Study name' })
+      field = screen.getByRole('textbox', { name: 'Replay name' })
       fireEvent.change(field, { target: { value: 'My opening - test' } })
       fireEvent.keyDown(field, { key: 'Enter' })
       expect(title()).toHaveTextContent('My opening - test')
@@ -182,18 +182,18 @@ describe('The menu bar', () => {
       expect(within(row).getByRole('link')).toHaveTextContent('My opening - test')
     })
 
-    it('Delete asks first; Cancel keeps the Study, Delete goes to the list without it', async () => {
+    it('Delete asks first; Cancel keeps the Replay, Delete goes to the list without it', async () => {
       allSeeing()
       playersRecord()
       openReplay()
       await opened()
       pickMenuItem('File', 'Delete…')
-      let ask = screen.getByRole('dialog', { name: 'Delete this Study?' })
+      let ask = screen.getByRole('dialog', { name: 'Delete this Replay?' })
       fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }))
       expect(screen.queryByRole('dialog')).toBeNull()
 
       pickMenuItem('File', 'Delete…')
-      ask = screen.getByRole('dialog', { name: 'Delete this Study?' })
+      ask = screen.getByRole('dialog', { name: 'Delete this Replay?' })
       fireEvent.click(within(ask).getByRole('button', { name: 'Delete' }))
       expect(await rows()).toHaveLength(1)
       expect(screen.queryByRole('slider', { name: 'Action' })).toBeNull()

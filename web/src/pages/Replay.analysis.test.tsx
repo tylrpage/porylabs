@@ -10,7 +10,7 @@ import type { CardSupportData } from '../game/types/CardSupportData.ts'
 import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
-import { forgetSaved, openReplay, seedStudy } from './replayTestPage.tsx'
+import { forgetSaved, openReplay, seedReplay } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -33,7 +33,7 @@ const support: CardSupportData = {
 beforeEach(() => {
   FakeWorker.all = []
   forgetSaved()
-  seedStudy({ record: JSON.parse(tinyDeck), notes: [] })
+  seedReplay({ record: JSON.parse(tinyDeck), notes: [] })
   vi.stubGlobal('Worker', FakeWorker)
   vi.stubGlobal(
     'fetch',

@@ -28,15 +28,15 @@ describe('migrate', () => {
     expect(migrate(old({}))).not.toHaveProperty('done')
   })
 
-  it('opens a record saved before Studies as a Study', () => {
+  it('opens a record saved before Replays as a Replay', () => {
     const record = { format: 'porylabs-game', version: 1, nodes: [] }
     const saved = { kind: 'record', json: JSON.stringify(record) } as unknown as Session
-    expect(migrate(saved)).toEqual({ kind: 'study', study: { record, notes: [], goals: [] } })
+    expect(migrate(saved)).toEqual({ kind: 'replay', replay: { record, notes: [], goals: [] } })
   })
 
-  it('gives a Study saved before notes an empty list', () => {
+  it('gives a Replay saved before notes an empty list', () => {
     const record = { format: 'porylabs-game', version: 1, nodes: [] }
-    const saved = { kind: 'study', study: { record } } as unknown as Session
-    expect(migrate(saved)).toEqual({ kind: 'study', study: { record, notes: [], goals: [] } })
+    const saved = { kind: 'replay', replay: { record } } as unknown as Session
+    expect(migrate(saved)).toEqual({ kind: 'replay', replay: { record, notes: [], goals: [] } })
   })
 })
