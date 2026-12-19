@@ -224,7 +224,8 @@ and Start over.
   open too), and one quiet line, "Kept in this browser only. Export a Study to keep a copy."
   With no Saved Studies yet, the New options show on the page.
 - **New** (a dialog, the same from the list and from the menu bar's File): **Import from
-  PTCG Live** and **New game from a decklist** (no sample for now). Making or opening anything
+  PTCG Live** and **New game from a decklist** (no sample for now; switched off for now, by
+  `NEW_FROM_DECKLIST` in `web/src/replay/features.ts`). Making or opening anything
   leaves the Study that was open saved.
 - **New game from a decklist:** a decklist box and **Open**, with **Use a deck from your
   Studies** (every Saved Study's deck); nothing is filled in from the Deck page. It makes a

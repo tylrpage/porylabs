@@ -1,5 +1,5 @@
 // The New options: a PTCG Live log (with your decklist) to import, a new game from a
-// decklist, side by side
+// decklist (off for now: features.ts), side by side
 // (docs/live-import.md, The flow; docs/replay-viewer.md, Getting in and out).
 import { useEffect, useId, useMemo, useState } from 'react'
 import type { CardDb } from '../cards/db.ts'
@@ -8,6 +8,7 @@ import { parseDecklist, type Problem } from '../deck/parse.ts'
 import { DECK_SIZE, validateDeck } from '../deck/validate.ts'
 import { LIVE_SAMPLES } from '../game/samples.ts'
 import { importRunner, type LogNeed, type Solver } from '../game/solver.ts'
+import { NEW_FROM_DECKLIST } from './features.ts'
 import type { Session } from './session.ts'
 import { fitsLog, useStudyDecks, type StudyDeck } from './studyDecks.ts'
 
@@ -26,7 +27,7 @@ export default function ImportStart({
   return (
     <div className="import-start">
       <LiveZone db={db} solver={solver} decks={decks} onOpen={onOpen} />
-      <DecklistZone db={db} solver={solver} decks={decks} onOpen={onOpen} />
+      {NEW_FROM_DECKLIST && <DecklistZone db={db} solver={solver} decks={decks} onOpen={onOpen} />}
     </div>
   )
 }

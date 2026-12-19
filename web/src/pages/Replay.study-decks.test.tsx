@@ -18,6 +18,9 @@ import rayquazaLog from '../../../solver/tests/fixtures/live/alakazam-mrayquaza.
 import rayquazaDeck from '../../../solver/tests/fixtures/live/alakazam-mrayquaza.deck.txt?raw'
 import { forgetSaved, openReplay, seedSaved } from './replayTestPage.tsx'
 
+// New game from a decklist is off for now (features.ts); these tests keep it working.
+vi.mock('../replay/features.ts', () => ({ NEW_FROM_DECKLIST: true }))
+
 let solver: Solver
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>

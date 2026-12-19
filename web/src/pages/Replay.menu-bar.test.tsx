@@ -23,6 +23,9 @@ import {
   seedStudy,
 } from './replayTestPage.tsx'
 
+// New game from a decklist is off for now (features.ts); these tests keep it working.
+vi.mock('../replay/features.ts', () => ({ NEW_FROM_DECKLIST: true }))
+
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
     c.charCodeAt(0),
