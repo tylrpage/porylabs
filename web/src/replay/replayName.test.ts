@@ -12,7 +12,7 @@ import mabomasnowDeck from '../../../solver/tests/fixtures/live/alakazam-mabomas
 import lucarioLog from '../../../solver/tests/fixtures/live/mlucario-ceruledge.txt?raw'
 import lucarioDeck from '../../../solver/tests/fixtures/live/mlucario-ceruledge.deck.txt?raw'
 import type { Session } from './session.ts'
-import { mainsPictures, sessionMains, sessionName } from './replayName.ts'
+import { mainsPictures, opponentMain, sessionMains, sessionName } from './replayName.ts'
 
 let solver: Solver
 let db: CardDb
@@ -46,21 +46,19 @@ describe("A Replay's name", () => {
   it('breaks a tie in copies by attacks made: Abra attacked twice, Kadabra never', () => {
     // Yours: 4 Abra and 4 Kadabra; Abra used Teleportation Attack twice, Kadabra attacked
     // never. Abra's highest evolution in the decklist: Alakazam (Stage 2, from Kadabra).
-    // Theirs: Snover three times at the end (one Knocked Out, the Active, one played to the
-    // Bench), Mega Abomasnow ex twice (the mulligan), Kyogre once. Snover's highest seen
-    // evolution: Mega Abomasnow ex (Stage 1, from Snover).
+    // Theirs, by damage dealt: Kyogre's Swirling Waves did 130; Snover's Icy Snow 30 three
+    // times and Beat 10, 100 in all.
     expect(sessionName(solver, db, imported(mabomasnowLog, mabomasnowDeck), dec17)).toBe(
-      'Alakazam vs Mega Abomasnow ex - Dec 17',
+      'Alakazam vs Kyogre - Dec 17',
     )
   })
 
   it('breaks a tie in attacks by stage', () => {
     // Yours: 3 each of Solrock (listed first), Mega Lucario ex and Riolu; Solrock used Cosmic
     // Beam twice and Mega Lucario ex Mega Brave twice; Mega Lucario ex is a Stage 1.
-    // Theirs: Charcadet four times at the end (two in the discard under Knocked Out Ceruledge
-    // ex, one under the Ceruledge ex on the Bench, one found with Ultra Ball), Ceruledge ex
-    // three. Nothing in your decklist evolves from Mega Lucario ex; Ceruledge ex evolves from
-    // Charcadet.
+    // Theirs, by damage dealt: Ceruledge ex's Abyssal Flames did 130 and 190, 320 in all;
+    // Moltres's Fighting Wings 110 and 20 four times, 190 (it made more attacks). Nothing in
+    // your decklist evolves from Mega Lucario ex.
     expect(sessionName(solver, db, imported(lucarioLog, lucarioDeck), dec17)).toBe(
       'Mega Lucario ex vs Ceruledge ex - Dec 17',
     )
@@ -135,6 +133,23 @@ describe("A Replay's name", () => {
     )
   })
 
+  it("ranks the opponent's Pokémon by damage dealt, then copies seen", () => {
+    // Seen: 4 Beldum and 3 Metang (Stage 1, from Beldum), 2 Drilbur and 2 Mega Excadrill ex
+    // (Stage 1, from Drilbur). Mega Excadrill ex dealt the damage: it is named though the
+    // Beldum line has more copies.
+    const seen: [string, number][] = [
+      ['CRI-59', 4],
+      ['CRI-60', 3],
+      ['PBL-46', 2],
+      ['PBL-65', 2],
+    ]
+    expect(
+      opponentMain(db, seen, new Map([['Mega Excadrill ex', { made: 2, damage: 460 }]]))?.name,
+    ).toBe('Mega Excadrill ex')
+    // No attacks: most copies, Beldum, shown at its highest evolution seen, Metang.
+    expect(opponentMain(db, seen, new Map())?.name).toBe('Metang')
+  })
+
   it('counts copies of one name over its prints', () => {
     // 2 + 2 Dunsparce outnumber 3 Abra.
     expect(
@@ -155,11 +170,8 @@ describe("A Saved Replay's tile pictures", () => {
   }
 
   it('pictures the Pokémon the name shows, yours then theirs', () => {
-    // The name is "Alakazam vs Mega Abomasnow ex" (above).
-    expect(names(imported(mabomasnowLog, mabomasnowDeck))).toEqual([
-      'Alakazam',
-      'Mega Abomasnow ex',
-    ])
+    // The name is "Alakazam vs Kyogre" (above).
+    expect(names(imported(mabomasnowLog, mabomasnowDeck))).toEqual(['Alakazam', 'Kyogre'])
   })
 
   it("leaves the opponent's unknown when the record shows none of their Pokémon", () => {

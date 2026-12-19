@@ -21,6 +21,8 @@ interface Candidate {
   printCopies: number
   copies: number
   attacks: number
+  /** Damage its attacks did to the other side's Pokémon (damage counters placed, × 10). */
+  damage: number
   stage: number
   /** The name it evolves from (the card data's "evolves from"), if any. */
   from?: string
@@ -41,13 +43,24 @@ export interface Mains {
 }
 
 /** The main Pokémon: most copies, then most attacks made, then highest stage, then listed
- *  first. Null when there is none. */
-function mainPokemon(candidates: Candidate[], db: CardDb): MainPokemon | null {
+ *  first; for the opponent, most damage dealt before all of these. Null when there is none. */
+function mainPokemon(candidates: Candidate[], db: CardDb, damageFirst = false): MainPokemon | null {
   const best = [...candidates].sort(
     (a, b) =>
-      b.copies - a.copies || b.attacks - a.attacks || b.stage - a.stage || a.order - b.order,
+      (damageFirst ? b.damage - a.damage : 0) ||
+      b.copies - a.copies ||
+      b.attacks - a.attacks ||
+      b.stage - a.stage ||
+      a.order - b.order,
   )[0]
   return best ? highestEvolution(best.name, candidates, db) : null
+}
+
+/** The opponent's main Pokémon from their prints seen (in play order) and their attacks per
+ *  Pokémon name: most damage dealt first, since the copies one game shows say little about
+ *  their deck. */
+export function opponentMain(db: CardDb, seen: Decklist, attacks: Attacks): MainPokemon | null {
+  return mainPokemon(byName(db, seen, attacks), db, true)
 }
 
 /** What the name shows for this main Pokémon: the highest-stage candidate that evolves from
@@ -79,7 +92,7 @@ function highestEvolution(main: string, candidates: Candidate[], db: CardDb): Ma
 
 /** Per Pokémon name, its copies over these prints (in the given order) and its highest
  *  stage. Prints that aren't Pokémon are left out. */
-function byName(db: CardDb, prints: Decklist, attacks: Map<string, number>): Candidate[] {
+function byName(db: CardDb, prints: Decklist, attacks: Attacks): Candidate[] {
   const out = new Map<string, Candidate>()
   for (const [print, count] of prints) {
     const card = db.cardOfPrint(print)
@@ -100,7 +113,8 @@ function byName(db: CardDb, prints: Decklist, attacks: Map<string, number>): Can
         print,
         printCopies: count,
         copies: count,
-        attacks: attacks.get(card.name) ?? 0,
+        attacks: attacks.get(card.name)?.made ?? 0,
+        damage: attacks.get(card.name)?.damage ?? 0,
         stage,
         from: evolvesFrom,
         order: out.size,
@@ -109,10 +123,15 @@ function byName(db: CardDb, prints: Decklist, attacks: Map<string, number>): Can
   return [...out.values()]
 }
 
+/** A side's attacks per Pokémon name: how many it made and the damage they dealt. */
+type Attacks = Map<string, { made: number; damage: number }>
+
 /** Attacks each player made on the record's main line, per Pokémon name: the attacking
- *  Pokémon's top card in the state just before the attack, as the engine folds it. */
+ *  Pokémon's top card in the state just before the attack, as the engine folds it. An
+ *  attack's damage is the damage counters it added to the other side's Pokémon, from the
+ *  state before the attack to the state after it (before any Knock Out), × 10. */
 function attacksMade(solver: Solver, db: CardDb, record: GameRecord, line: number[]) {
-  const made = [new Map<string, number>(), new Map<string, number>()]
+  const made: Attacks[] = [new Map(), new Map()]
   line.forEach((node, i) => {
     const action = record.nodes[node].action
     if (action.type !== 'attack' || i === 0) return
@@ -122,7 +141,21 @@ function attacksMade(solver: Solver, db: CardDb, record: GameRecord, line: numbe
     const top = pokemon?.stack[pokemon.stack.length - 1]
     const print = top === undefined ? null : before.cards[top]?.card
     const name = print ? db.cardOfPrint(print)?.name : undefined
-    if (name) made[action.player].set(name, (made[action.player].get(name) ?? 0) + 1)
+    if (!name) return
+    const after = solver.fold(record, node)
+    const inPlay = (s: typeof before, player: number) => {
+      const p = s.players[player]
+      return [p.active, ...p.bench].filter((q) => q !== null && q !== undefined)
+    }
+    const countersBefore = new Map(
+      inPlay(before, 1 - action.player).map((q) => [q.stack[0], q.counters]),
+    )
+    const damage = inPlay(after, 1 - action.player).reduce(
+      (sum, q) => sum + 10 * Math.max(0, q.counters - (countersBefore.get(q.stack[0]) ?? 0)),
+      0,
+    )
+    const seen = made[action.player].get(name) ?? { made: 0, damage: 0 }
+    made[action.player].set(name, { made: seen.made + 1, damage: seen.damage + damage })
   })
   return made
 }
@@ -174,13 +207,10 @@ export function replayMains(
     const at = order.indexOf(print)
     return at < 0 ? order.length : at
   }
-  const theirs = mainPokemon(
-    byName(
-      db,
-      [...seen].sort((a, b) => rank(a[0]) - rank(b[0])),
-      attacks[opponent],
-    ),
+  const theirs = opponentMain(
     db,
+    [...seen].sort((a, b) => rank(a[0]) - rank(b[0])),
+    attacks[opponent],
   )
   return { yours, theirs }
 }

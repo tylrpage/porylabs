@@ -271,9 +271,12 @@ and Start over.
   becomes the first Saved Replay.
 - **Names:** made once, when the Replay is made: your deck's main Pokémon at its highest
   evolution, "vs" the opponent's when the record shows any, then " - " and the date
-  ("Alakazam vs Snover - Dec 17"; a new game, "Dragapult ex - Dec 17"). The main Pokémon:
-  most copies (in your decklist; for the opponent, seen in the record), then most attacks
-  made in the record, then the highest stage, then the one listed first. The name shows
+  ("Alakazam vs Kyogre - Dec 17"; a new game, "Dragapult ex - Dec 17"). The main Pokémon:
+  for the opponent, most damage dealt by its attacks in the record first (owner,
+  2026-12-18: one game's copies seen say little about their deck; the real fix, later, is
+  matching known deck names); then most copies (in your decklist; for the opponent, seen in
+  the record), then most attacks made in the record, then the highest stage, then the one
+  listed first. The name shows
   the highest-stage Pokémon that evolves from it, directly or through others, by the card
   data's "evolves from": for you, among the Pokémon in your decklist; for the opponent,
   among those seen in the record. The chain may pass through Pokémon in neither (a middle
@@ -290,7 +293,9 @@ and Start over.
   Built (`web/src/replay/replayName.ts`): copies are counted per Pokémon name over its
   prints; the opponent's are the most of each print seen at one node of the main line
   (Seen this game, from the end of the main line). Attacks are counted on the main line, by
-  the attacking Pokémon's top card in the folded state just before. The highest evolution
+  the attacking Pokémon's top card in the folded state just before; an attack's damage is
+  the damage counters it added to the other side's Pokémon in play, from the state before
+  it to the state after it (before any Knock Out), × 10. The highest evolution
   is reached only through names on the same side's list (an Alakazam with no Kadabra listed
   or seen doesn't count for Abra). "Listed first" for the
   opponent is the first put into play. "You" is the record's viewpoint (Player 1 in an
