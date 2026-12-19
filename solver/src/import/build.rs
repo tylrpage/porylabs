@@ -2892,6 +2892,17 @@ impl<'a> Builder<'a> {
                     let cards = self.new_cards(*who, &names, *count)?;
                     return self.take_looked(*who, cards, to(Zone::Discard));
                 }
+                // An effect that discards from the top of the deck (Seek Inspiration): the
+                // known top cards first, as a draw takes them.
+                let text = self
+                    .effect
+                    .as_ref()
+                    .map(|(c, part)| c.effect_text(part.as_deref()).to_lowercase())
+                    .unwrap_or_default();
+                if text.contains("discard the top") && text.contains("of your deck") {
+                    let cards = self.new_cards(*who, &names, *count)?;
+                    return self.off_the_top_to(*who, cards, to(Zone::Discard));
+                }
                 for name in names {
                     let (id, print) = self.hand_pick(*who, &name, format!("Which {name} was discarded?"))?;
                     self.reveal(id, print)?;
@@ -3221,6 +3232,38 @@ impl<'a> Builder<'a> {
                     cards: hand_ids,
                     pos: DeckPos::BottomGroup,
                 })
+            }
+            SubEvent::ToTop { who, card, count } => {
+                let names = card.clone().map(|c| vec![c]).unwrap_or_else(|| sub.names());
+                if !names.is_empty() && names.len() as u32 != *count {
+                    return Err(Failure::Hard("the list doesn't match the number of cards".into()));
+                }
+                // Each card goes on top of the ones before it: the last one put is on top.
+                for k in 0..*count as usize {
+                    let id = match names.get(k) {
+                        Some(name) => {
+                            let (id, print) =
+                                self.hand_pick(*who, name, format!("Which {name} went on top of the deck?"))?;
+                            self.reveal(id, print)?;
+                            id
+                        }
+                        None => {
+                            let hand = self.state.players[*who as usize].hand.clone();
+                            if hand.is_empty() {
+                                return contra(format!(
+                                    "{} had no card in hand to put on top",
+                                    player_name(*who)
+                                ));
+                            }
+                            self.choose_instance(hand, "Which card went on top of the deck?".into())?
+                        }
+                    };
+                    self.change(ChangeKind::ToDeck {
+                        cards: vec![id],
+                        pos: DeckPos::Top,
+                    })?;
+                }
+                Ok(())
             }
             SubEvent::DamageBreakdown
             | SubEvent::Used(_)

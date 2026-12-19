@@ -85,6 +85,7 @@ const importing: ReportInput = {
     where: 'At question 2: Which card did you play? (line 6: "Ash played Riolu.")',
     question: 'question 2',
     stop: { line: 6, text: 'Ash played Riolu.', message: 'Ash has no Riolu left.' },
+    skipped: [{ line: 4, text: 'Gary waved at Ash.' }],
     log,
     deck: 'Pokémon: 1\n4 Riolu MEG 76',
     prizes: ['MEG-76'],
@@ -159,11 +160,12 @@ describe('the report JSON', () => {
     expect(parse({ ...replay, kind: 'other' }).kind).toBe('other')
   })
 
-  it('from an import at a question: its log, where and stop with both usernames replaced, deck and answers', () => {
+  it('from an import at a question: its log, where, stop and skipped lines with both usernames replaced, deck and answers', () => {
     const json = parse(importing)
     expect(json.import).toEqual({
       where: 'At question 2: Which card did you play? (line 6: "Player played Riolu.")',
       stop: { line: 6, text: 'Player played Riolu.', message: 'Player has no Riolu left.' },
+      skipped: [{ line: 4, text: 'Opponent waved at Player.' }],
       log: log.replaceAll('Ash', 'Player').replaceAll('Gary', 'Opponent'),
       deck: 'Pokémon: 1\n4 Riolu MEG 76',
       prizes: ['MEG-76'],

@@ -348,6 +348,7 @@ describe('Report on an import', () => {
     expect(json.import).toEqual({
       where: 'At the prize question',
       stop: null,
+      skipped: [],
       log: fleadLog,
       deck: fleadDeck,
       prizes: [],
@@ -360,10 +361,11 @@ describe('Report on an import', () => {
   })
 
   it("the stop note's Report a problem: where the import stopped", async () => {
-    // A line the importer can't read, early in your first turn.
+    // A line the importer can't read in place of one the game needs (the Grookey evolves
+    // later), early in your first turn.
     const log = named(fleadLog).replace(
       'Zed9000 played Grookey to the Bench.\n',
-      'Zed9000 played Grookey to the Bench.\nZed9000 did something nobody logs.\n',
+      'Zed9000 did something nobody logs.\n',
     )
     atPrizes(log)
     openReplay()
@@ -375,5 +377,23 @@ describe('Report on an import', () => {
     const { json } = await downloadReport()
     expect(json.import.stop).toMatchObject({ text: 'Player did something nobody logs.' })
     expect(JSON.stringify(json)).not.toMatch(/Zed9000|Quill77/)
+  })
+
+  it('a line the game fits without is skipped with a warning, and the report lists it', async () => {
+    const log = named(fleadLog).replace(
+      'Zed9000 played Grookey to the Bench.\n',
+      'Zed9000 played Grookey to the Bench.\nZed9000 did something nobody logs.\n',
+    )
+    atPrizes(log)
+    openReplay()
+    const note = await screen.findByText(/The import skipped line/)
+    expect(note).toHaveTextContent('You did something nobody logs.')
+    expect(screen.queryByText(/The import stopped at line/)).toBeNull()
+    expect(within(note.closest('.import-note')!).queryByRole('button')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Report' }))
+    expect(reportDialog()).toHaveTextContent('and the lines it skipped')
+    const { json } = await downloadReport()
+    expect(json.import.stop).toBeNull()
+    expect(json.import.skipped).toMatchObject([{ text: 'Player did something nobody logs.' }])
   })
 })

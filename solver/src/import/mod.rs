@@ -119,8 +119,20 @@ pub struct ImportResult {
     #[ts(optional)]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stop: Option<Stop>,
+    /// Lines the importer can't read yet that it left out, the game fitting without them
+    /// (before `stop`, if there is one). A line the game doesn't fit without is the `stop`.
+    pub skipped: Vec<Skipped>,
     /// Cards whose effects were used but aren't in the importer's table yet.
     pub unknown_cards: Vec<String>,
+}
+
+/// A line the import left out (`ImportResult.skipped`).
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Skipped {
+    pub line: usize,
+    pub text: String,
 }
 
 fn answers_of(input: &ImportInput) -> BTreeMap<ChoiceKey, Pick> {
@@ -140,8 +152,6 @@ fn played_of(input: &ImportInput) -> BTreeMap<String, Vec<Print>> {
 }
 
 pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResult {
-    let answers = answers_of(input);
-    let played = played_of(input);
     let read = match log::read(log_text) {
         Ok(l) => l,
         Err(u) => {
@@ -150,8 +160,11 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
                 names: [String::new(), String::new()],
                 entries: Vec::new(),
                 unreadable: None,
+                skipped: Vec::new(),
                 ids: BTreeMap::new(),
             };
+            let answers = answers_of(input);
+            let played = played_of(input);
             let inp = Input {
                 log: &empty,
                 cards,
@@ -171,11 +184,51 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
             return result(&build::run(&inp, &[]), input, Vec::new(), Vec::new(), Some(stop));
         }
     };
+    let whole = import_read(log_text, &read, cards, input);
+    let Some(first) = read.skipped.first() else {
+        return whole;
+    };
+    // Lines it can't read are left out when the game fits without them: a stop past the
+    // first one (other than the line nothing can be read past) may be its doing, so the
+    // import stops there instead, as it would without skipping.
+    let past_skip = whole
+        .stop
+        .as_ref()
+        .is_some_and(|s| s.line > first.line && read.unreadable.as_ref().is_none_or(|u| u.line != s.line));
+    if !past_skip {
+        let until = whole.stop.as_ref().map_or(usize::MAX, |s| s.line);
+        return ImportResult {
+            skipped: read
+                .skipped
+                .iter()
+                .filter(|u| u.line < until)
+                .map(|u| Skipped {
+                    line: u.line,
+                    text: u.text.clone(),
+                })
+                .collect(),
+            ..whole
+        };
+    }
+    let mut cut = import_read(log_text, &read.before(first.line), cards, input);
+    cut.stop.get_or_insert(Stop {
+        line: first.line,
+        text: first.text.clone(),
+        message: first.message.clone(),
+        hard: true,
+    });
+    cut
+}
+
+/// The import of a read log, stopping at its `unreadable` line if it has one.
+fn import_read(log_text: &str, read: &log::Log, cards: &Cards, input: &ImportInput) -> ImportResult {
+    let answers = answers_of(input);
+    let played = played_of(input);
     let mut passes = 0;
-    let taken = taken_prizes(&read, cards, input, &answers, &played, &mut passes);
+    let taken = taken_prizes(read, cards, input, &answers, &played, &mut passes);
     let Some((prizes, filled_from)) = all_prizes(cards, &input.decklist, &taken, &input.prizes) else {
         let inp = Input {
-            log: &read,
+            log: read,
             cards,
             decklist: &input.decklist,
             prizes: &[],
@@ -197,7 +250,7 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
         return result(&build::run(&inp, &[]), input, Vec::new(), Vec::new(), Some(stop));
     };
     let inp = Input {
-        log: &read,
+        log: read,
         cards,
         decklist: &input.decklist,
         prizes: &prizes,
@@ -716,6 +769,7 @@ fn result(
         questions,
         prints,
         stop,
+        skipped: Vec::new(),
         unknown_cards,
     }
 }

@@ -282,3 +282,36 @@ fn an_opponent_search_finding_the_card_recon_directive_put_on_the_bottom_folds()
     assert!(deck.bottom.is_empty());
     assert_eq!(deck.count, 0);
 }
+
+const ACADEMY: &str = "dipplin-academy-at-night";
+
+#[test]
+fn academy_at_night_puts_a_card_from_the_hand_on_top() {
+    // A real log: the opponent uses Academy at Night ("- Opponent put a card on top of their
+    // deck."), then Slowking's Seek Inspiration discards their deck's top card, Annihilape:
+    // the card that went up from the hand.
+    let use_it = "Opponent played Academy at Night.";
+    let (b, a) = (before(ACADEMY, use_it, 0), after(ACADEMY, use_it, 0));
+    let (hb, ha) = (&b.players[OPPONENT].hand, &a.players[OPPONENT].hand);
+    assert_eq!(ha.len(), hb.len() - 1);
+    let deck = &a.players[OPPONENT].deck;
+    assert_eq!(deck.top.len(), 1);
+    assert!(hb.contains(&deck.top[0]));
+    assert_eq!(deck.size(), b.players[OPPONENT].deck.size() + 1);
+
+    let seek =
+        "Opponent's (sv7_58) Slowking used Seek Inspiration on Player’s (sv8-5_10) Dipplin for 100 damage.";
+    let s = after(ACADEMY, seek, 0);
+    let top = deck.top[0];
+    assert!(s.players[OPPONENT].discard.contains(&top));
+    assert_eq!(
+        cards().of_print(s.print_of(top).unwrap()).unwrap().name,
+        "Annihilape"
+    );
+}
+
+#[test]
+fn the_academy_at_night_game_imports_to_the_end() {
+    let log = read(&format!("tests/fixtures/live/{ACADEMY}.txt"));
+    import_log(ACADEMY, &log);
+}

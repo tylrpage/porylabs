@@ -21,7 +21,7 @@ Settle, Session).
 | Prints | Opponent: asked only when the possible prints differ in game text (`cards.json` already merges identical reprints). Yours: from your decklist; asked only when your list has two prints of one name with different text and the log doesn't say which copy went where. Options only include what the list's counts still allow. |
 | No guesses | A finished import has none: every guess is settled by the player. `guessed` and `alternatives` leave the format (see `docs/game-format.md`). `inferred` stays. |
 | Your prizes | Hidden information, not a guess. Optional, skippable last question (below). Prizes left unknown stay unknown in the record. |
-| Unreadable lines, contradictions | A line the importer can't read, or a point where no option fits the rest of the game (an unknown Live text bug, an unlogged effect, an importer bug): import up to there, show the replay up to there, say what failed, offer **Report a problem**. |
+| Unreadable lines, contradictions | A line the importer can't read is left out (with its sub-entries and lists) when the whole game still fits without it: the import finishes and a warning note lists the skipped lines (`skipped`; the report carries them). When the game doesn't fit past a skipped line, or at a point where no option fits the rest of the game (an unknown Live text bug, an unlogged effect, an importer bug): import up to there (the first skipped line, when the failure comes after one), show the replay up to there, say what failed, offer **Report a problem** (owner, 2026-12-18). |
 | Card knowledge | A small per-card table inside the importer, each rule tested against a real log, until the M4 effect DSL replaces it (below). |
 
 ## The flow (New on Your Replays, then `/replay/<id>`)
@@ -206,7 +206,13 @@ A per-card table in the importer, each entry tested against a real log:
   above them (made-up logs, `special-red-card-bottom`, `special-red-card-own-bottom`). A
   draw that reaches the group takes the card it names (your own draws) or, unnamed, one the
   record doesn't know, leaving the known ones on the bottom; the next shuffle returns them
-  to the pool. A look that puts its cards back on top has no log yet.
+  to the pool. A look that puts its cards back on top has no log yet. "put a card on top of
+  their deck." (Academy at Night) moves a card from the hand to the known top: a named card
+  by name, an unnamed one as a choice among the hand's distinct cards (asked when the log
+  allows more than one, as when a known card was in the opponent's hand). An effect whose
+  text discards from the top of your deck ("discard the top … of your deck", Seek
+  Inspiration) takes its discards off the top like a draw, known top cards first
+  (`dipplin-academy-at-night`).
 - **Log quirks**: Festival Lead prints the damage breakdown twice plus a repeated "- …
   used Do the Wave" line and "- chose Do the Wave"; Ability uses worded as playing the card
   ("played Dudunsparce" = Run Away Draw). Your listed opening hand is your *first* hand:
@@ -286,7 +292,7 @@ opens the one Report dialog (`docs/replay-viewer.md`, "Report (M6.3)"; owner, 20
 a "What went wrong?" box and **Download report**, a JSON file users send the owner directly
 (no GitHub issue link, owner 2026-11-26). Its `import` part: where you were (`where`: the
 intro, the prize question, question N with its line, or finished), the line where the import
-stopped and why (`stop`), your decklist, prizes filled in, the prints and answers so far, and
+stopped and why (`stop`), the lines it skipped (`skipped`), your decklist, prizes filled in, the prints and answers so far, and
 the Live log, with both usernames replaced in all of them; the board's node and game where
 one shows, and the site version. The Markdown report it replaced is gone.
 
@@ -342,7 +348,9 @@ real logs happen to hit them:
 `solver/src/import/` (WASM: `import_live(log, cards, input)`, `is_live_log(text)`):
 - `log.rs` reads sentences into entries (main line, "- " sub-entries, "•" lists). The two
   usernames come from the opening-hand lines; You are the one whose hand is listed. A line
-  it can't read ends the entries there.
+  it can't read is skipped (a main line with its sub-entries and lists, a sub-entry with its
+  list); `import` runs the whole log, and if it stops after the first skipped line it runs
+  again on the log before that line and stops there.
 - `build.rs` makes one pass: entries → actions, each change applied to a live state as it's
   built (the fold's own `apply_change`), so every pick sees the table as it is. Where the
   log allows more than one table it makes a **choice point** (which copy, which print).

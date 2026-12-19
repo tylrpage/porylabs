@@ -9,6 +9,7 @@ use crate::card_data::Card;
 /// tested on.
 pub const KNOWN: &[&str] = &[
     // Trainers (and Energy, by their text)
+    "Academy at Night",
     "Adventure Lantern",
     "Air Balloon",
     "Area Zero Underdepths",

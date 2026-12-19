@@ -1,0 +1,310 @@
+Setup
+Opponent chose heads for the opening coin flip.
+Opponent won the coin toss.
+Opponent decided to go first.
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • (mee_1) Basic Grass Energy, (sv5_144) Buddy-Buddy Poffin, (me5_77_ph) Gladion's Final Battle, (me1_119_ph) Lillie's Determination, (sv8-5_113) Kieran, (sv6_14) Grookey, (sv5_23) Rellor
+Opponent played (me1_104) Mega Kangaskhan ex to the Active Spot.
+Player played (sv5_23) Rellor to the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played (me2-5_198) Poké Pad.
+- Opponent drew (sv7_57) Slowpoke.
+- Opponent shuffled their deck.
+Opponent played (sv7_57) Slowpoke to the Bench.
+Opponent played (me2-5_198) Poké Pad.
+- Opponent drew (sv7_57) Slowpoke.
+- Opponent shuffled their deck.
+Opponent played (sv7_57) Slowpoke to the Bench.
+Opponent's (me1_104) Mega Kangaskhan ex used Run Errand.
+- Opponent drew 2 cards.
+Opponent ended their turn.
+
+Player's Turn
+Player drew (rsv10-5_80) Brave Bangle.
+Player played (sv6_14) Grookey to the Bench.
+Player played (sv5_144) Buddy-Buddy Poffin.
+- Player drew 2 cards and played them to the Bench.
+   • (sv6_14) Grookey, (sv8-5_9) Applin
+- Player shuffled their deck.
+Player attached (rsv10-5_80) Brave Bangle to (sv8-5_9) Applin on the Bench.
+Player attached (mee_1) Basic Grass Energy to (sv8-5_9) Applin on the Bench.
+Player played (me1_119_ph) Lillie's Determination.
+- Player shuffled 2 cards into their deck.
+   • (me5_77_ph) Gladion's Final Battle, (sv8-5_113) Kieran
+- Player drew 8 cards.
+   • (sv8-5_10) Dipplin, (me3_81) Poké Pad, (me1_119_ph) Lillie's Determination, (me2-5_181) Air Balloon, (sv8-5_108) Festival Grounds, (mee_1) Basic Grass Energy, (sv6_163) Secret Box, (sv5_144) Buddy-Buddy Poffin
+Player played (sv5_144) Buddy-Buddy Poffin.
+- Player drew (sv8-5_9) Applin and played it to the Bench.
+- Player shuffled their deck.
+Player played (me3_81) Poké Pad.
+- Player drew (sv10_10) Shaymin.
+- Player shuffled their deck.
+Player played (sv10_10) Shaymin to the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached (sv6-5_63) Powerglass to (sv7_57) Slowpoke on the Bench.
+Opponent played (sv8-5_104) Ciphermaniac's Codebreaking.
+- Opponent shuffled their deck.
+Opponent's (me1_104) Mega Kangaskhan ex used Run Errand.
+- Opponent drew 2 cards.
+Opponent attached (me3_88) Telepathic Psychic Energy to (sv7_57) Slowpoke on the Bench.
+(me3_88) Telepathic Psychic Energy was activated.
+- Opponent drew 2 cards and played them to the Bench.
+   • (sv7_57) Slowpoke, (sv8_76) Latias ex
+- Opponent shuffled their deck.
+Opponent played (sv6-5_47) Kyurem to the Bench.
+Opponent retreated (me1_104) Mega Kangaskhan ex to the Bench.
+Opponent's (sv6-5_47) Kyurem is now in the Active Spot.
+Opponent ended their turn.
+
+Player's Turn
+Player drew (sv8-5_113) Kieran.
+Player evolved (sv8-5_9) Applin to (sv8-5_10) Dipplin on the Bench.
+Player attached (mee_1) Basic Grass Energy to (sv8-5_9) Applin on the Bench.
+Player attached (me2-5_181) Air Balloon to (sv6_14) Grookey on the Bench.
+Player played (me1_119_ph) Lillie's Determination.
+- Player shuffled 3 cards into their deck.
+   • (sv8-5_108) Festival Grounds, (sv6_163) Secret Box, (sv8-5_113) Kieran
+- Player drew 8 cards.
+   • (me5_77_ph) Gladion's Final Battle, (me2-5_212) Tool Scrapper, (sv8-5_108) Festival Grounds, (me1_119_ph) Lillie's Determination, (sv8-5_108) Festival Grounds, (sv8-5_9) Applin, (sv8-5_10) Dipplin, (me3_86) Growing Grass Energy
+Player evolved (sv8-5_9) Applin to (sv8-5_10) Dipplin on the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played (sv6_163) Secret Box.
+- Opponent discarded 3 cards.
+   • (me4_61) Metagross, (me2-5_280) Lillie's Clefairy ex, (me1_119) Lillie's Determination
+- Opponent drew 3 cards.
+   • (me2-5_198) Poké Pad, (sv8-5_104) Ciphermaniac's Codebreaking, (sv6-5_54) Academy at Night
+- Opponent shuffled their deck.
+Opponent played (me2-5_198) Poké Pad.
+- Opponent drew (sv7_58) Slowking.
+- Opponent shuffled their deck.
+Opponent evolved (sv7_57) Slowpoke to (sv7_58) Slowking on the Bench.
+Opponent attached (me3_88) Telepathic Psychic Energy to (sv7_58) Slowking on the Bench.
+Opponent retreated (sv6-5_47) Kyurem to the Bench.
+Opponent's (sv7_58) Slowking is now in the Active Spot.
+Opponent played (sv8-5_104) Ciphermaniac's Codebreaking.
+- Opponent shuffled their deck.
+Opponent's (sv7_58) Slowking used Seek Inspiration on Player’s (sv5_23) Rellor for 60 damage.
+- Opponent discarded (me3_97) Drapion.
+- Opponent chose Wrack Down
+Player's (sv5_23) Rellor was Knocked Out!
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's (sv8-5_10) Dipplin is now in the Active Spot.
+
+Player's Turn
+Player drew (sv6-5_61_ph) Night Stretcher.
+Player played (sv8-5_9) Applin to the Bench.
+Player attached (me3_86) Growing Grass Energy to (sv8-5_9) Applin on the Bench.
+Player played (sv8-5_108) Festival Grounds to the Stadium spot.
+Player played (me2-5_212) Tool Scrapper.
+- (sv6-5_63) Powerglass was discarded from Opponent's (sv7_57) Slowpoke.
+Player played (me1_119_ph) Lillie's Determination.
+- Player shuffled 3 cards into their deck.
+   • (me5_77_ph) Gladion's Final Battle, (sv8-5_108) Festival Grounds, (sv6-5_61_ph) Night Stretcher
+- Player drew 8 cards.
+   • (sv6_15) Thwackey, (sv2_172) Boss's Orders, (sv6_163) Secret Box, (me5_77_ph) Gladion's Final Battle, (sv6_15) Thwackey, (sv8-5_20) Goldeen, (me3_81) Poké Pad, (sv1_196) Ultra Ball
+Player evolved (sv6_14) Grookey to (sv6_15) Thwackey on the Bench.
+Player evolved (sv6_14) Grookey to (sv6_15) Thwackey on the Bench.
+Player's (sv6_15) Thwackey used Boom Boom Groove.
+- Player drew (me2-5_181) Air Balloon.
+- Player shuffled their deck.
+Player attached (me2-5_181) Air Balloon to (sv6_15) Thwackey on the Bench.
+Player's (sv8-5_10) Dipplin used Do the Wave on Opponent’s (sv7_58) Slowking for 100 damage.
+- Damage breakdown:
+   • 5 Benched Pokémon: 100 damage
+
+Player's (sv8-5_10) Dipplin used Festival Lead.
+- Damage breakdown:
+   • 5 Benched Pokémon: 100 damage
+
+- Player's (sv8-5_10) Dipplin used Do the Wave on Opponent’s (sv7_58) Slowking for 100 damage.
+- Player chose Do the Wave
+Opponent's (sv7_58) Slowking was Knocked Out!
+- 3 cards were discarded from Opponent's (sv7_58) Slowking.
+   • (me3_88) Telepathic Psychic Energy, (me3_88) Telepathic Psychic Energy, (sv7_57) Slowpoke
+Player took a Prize card.
+(sv8-5_108) Festival Grounds was added to Player's hand.
+Opponent's (me1_104) Mega Kangaskhan ex is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent evolved (sv7_57) Slowpoke to (sv7_58) Slowking on the Bench.
+Opponent played (sv8-5_171) Crispin.
+- Opponent drew (sve_13) Basic Psychic Energy.
+- Opponent attached (mee_7) Basic Darkness Energy to (sv7_58) Slowking on the Bench.
+- Opponent shuffled their deck.
+Opponent attached (sve_13) Basic Psychic Energy to (sv7_58) Slowking on the Bench.
+Opponent played (sv6-5_54) Academy at Night to the Stadium spot.
+- Player discarded (sv8-5_108) Festival Grounds.
+Opponent's (me1_104) Mega Kangaskhan ex used Run Errand.
+- Opponent drew 2 cards.
+Opponent retreated (me1_104) Mega Kangaskhan ex to the Bench.
+Opponent's (sv7_58) Slowking is now in the Active Spot.
+Opponent played Academy at Night.
+- Opponent put a card on top of their deck.
+Opponent's (sv7_58) Slowking used Seek Inspiration on Player’s (sv8-5_10) Dipplin for 100 damage.
+- Opponent discarded (me5_41_ph) Annihilape.
+- Opponent chose Ghostly Blow
+- Opponent put 5 damage counters on Opponent's (sv10_10) Shaymin.
+Player's (sv8-5_10) Dipplin was Knocked Out!
+- 3 cards were discarded from Player's (sv8-5_10) Dipplin.
+   • (mee_1) Basic Grass Energy, (sv8-5_9) Applin, (rsv10-5_80) Brave Bangle
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's (sv8-5_10) Dipplin is now in the Active Spot.
+
+Player's Turn
+Player drew (sv8-5_108) Festival Grounds.
+Player played (sv8-5_20) Goldeen to the Bench.
+Player played (sv8-5_108) Festival Grounds to the Stadium spot.
+- Opponent discarded (sv6-5_54) Academy at Night.
+Player's (sv6_15) Thwackey used Boom Boom Groove.
+- Player drew (rsv10-5_80) Brave Bangle.
+- Player shuffled their deck.
+Player attached (rsv10-5_80) Brave Bangle to (sv8-5_10) Dipplin in the Active Spot.
+Player played (me3_81) Poké Pad.
+- Player drew (sv8-5_21) Seaking.
+- Player shuffled their deck.
+Player's (sv6_15) Thwackey used Boom Boom Groove.
+- Player drew (sv6-5_61_ph) Night Stretcher.
+- Player shuffled their deck.
+Player played (sv2_172) Boss's Orders.
+- Opponent's (sv8_76) Latias ex was switched with Opponent's (sv7_58) Slowking to become the Active Pokémon.
+Opponent's (sv8_76) Latias ex is now in the Active Spot.
+Player's (sv8-5_10) Dipplin used Do the Wave on Opponent’s (sv8_76) Latias ex for 130 damage.
+- Damage breakdown:
+   • (Pokémon Tool) (rsv10-5_80) Brave Bangle: 30 damage
+   • 5 Benched Pokémon: 100 damage
+
+Player's (sv8-5_10) Dipplin used Festival Lead.
+- Damage breakdown:
+   • (Pokémon Tool) (rsv10-5_80) Brave Bangle: 30 damage
+   • 5 Benched Pokémon: 100 damage
+
+- Player's (sv8-5_10) Dipplin used Do the Wave on Opponent’s (sv8_76) Latias ex for 130 damage.
+- Player chose Do the Wave
+Opponent's (sv8_76) Latias ex was Knocked Out!
+Player took 2 Prize cards.
+(sv6_14) Grookey was added to Player's hand.
+(sv8-5_10) Dipplin was added to Player's hand.
+Opponent's (me1_104) Mega Kangaskhan ex is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached (me3_88) Telepathic Psychic Energy to (sv7_57) Slowpoke on the Bench.
+(me3_88) Telepathic Psychic Energy was activated.
+- Opponent shuffled their deck.
+Opponent evolved (sv7_57) Slowpoke to (sv7_58) Slowking on the Bench.
+Opponent played (me1_119) Lillie's Determination.
+- Opponent shuffled 2 cards into their deck.
+- Opponent drew 6 cards.
+Opponent played (me1_131) Ultra Ball.
+- Opponent discarded 2 cards.
+   • (me1_131) Ultra Ball, (sve_13) Basic Psychic Energy
+- Opponent drew (me3_62) Meowth ex.
+- Opponent shuffled their deck.
+Opponent played (me3_62) Meowth ex to the Bench.
+Opponent's (me3_62) Meowth ex used Last-Ditch Catch.
+- Opponent drew (sv8-5_104) Ciphermaniac's Codebreaking.
+- Opponent shuffled their deck.
+Opponent played (me2-5_196) Night Stretcher.
+- Opponent moved Opponent's (sv8_76) Latias ex to their hand.
+Opponent played (sv8_76) Latias ex to the Bench.
+Opponent played (me2_94) Wondrous Patch.
+- Opponent attached (sve_13) Basic Psychic Energy to (sv7_58) Slowking on the Bench.
+Opponent's (me1_104) Mega Kangaskhan ex used Run Errand.
+- Opponent drew 2 cards.
+Opponent retreated (me1_104) Mega Kangaskhan ex to the Bench.
+Opponent's (sv7_58) Slowking is now in the Active Spot.
+Opponent's (sv7_58) Slowking used Super Psy Bolt on Player’s (sv8-5_10) Dipplin for 120 damage.
+Player's (sv8-5_10) Dipplin was Knocked Out!
+- 3 cards were discarded from Player's (sv8-5_10) Dipplin.
+   • (mee_1) Basic Grass Energy, (sv8-5_9) Applin, (rsv10-5_80) Brave Bangle
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's (sv8-5_9) Applin is now in the Active Spot.
+
+Player's Turn
+Player drew (sv8-5_102) Bug Catching Set.
+Player evolved (sv8-5_9) Applin to (sv8-5_10) Dipplin in the Active Spot.
+Player evolved (sv8-5_20) Goldeen to (sv8-5_21) Seaking on the Bench.
+Player's (sv6_15) Thwackey used Boom Boom Groove.
+- Player drew (sv10_168) Sacred Ash.
+- Player shuffled their deck.
+Player played (sv10_168) Sacred Ash.
+- Player shuffled 3 cards into their deck.
+   • (sv8-5_9) Applin, (sv8-5_10) Dipplin, (sv5_23) Rellor
+Player played (sv8-5_102) Bug Catching Set.
+- Player drew 2 cards.
+   • (mee_1) Basic Grass Energy, (sv5_23) Rellor
+- Player shuffled their deck.
+Player attached (mee_1) Basic Grass Energy to (sv8-5_21) Seaking on the Bench.
+Player played (sv6_14) Grookey to the Bench.
+Player's (sv6_15) Thwackey used Boom Boom Groove.
+- Player drew (sv2_172) Boss's Orders.
+- Player shuffled their deck.
+Player played (sv2_172) Boss's Orders.
+- Opponent's (me3_62) Meowth ex was switched with Opponent's (sv7_58) Slowking to become the Active Pokémon.
+Opponent's (me3_62) Meowth ex is now in the Active Spot.
+Player's (sv8-5_10) Dipplin used Do the Wave on Opponent’s (me3_62) Meowth ex for 100 damage.
+- Damage breakdown:
+   • 5 Benched Pokémon: 100 damage
+
+Player's (sv8-5_10) Dipplin used Festival Lead.
+- Damage breakdown:
+   • 5 Benched Pokémon: 100 damage
+
+- Player's (sv8-5_10) Dipplin used Do the Wave on Opponent’s (me3_62) Meowth ex for 100 damage.
+- Player chose Do the Wave
+Opponent's (me3_62) Meowth ex was Knocked Out!
+Player took 2 Prize cards.
+(sv8-5_9) Applin was added to Player's hand.
+(me3_81) Poké Pad was added to Player's hand.
+Opponent's (me1_104) Mega Kangaskhan ex is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played (sv8-5_104) Ciphermaniac's Codebreaking.
+- Opponent shuffled their deck.
+Opponent's (me1_104) Mega Kangaskhan ex used Run Errand.
+- Opponent drew 2 cards.
+Opponent played (sv6-5_54) Academy at Night to the Stadium spot.
+- Player discarded (sv8-5_108) Festival Grounds.
+Opponent played (me2-5_196) Night Stretcher.
+- Opponent moved Opponent's (me5_41_ph) Annihilape to their hand.
+Opponent retreated (me1_104) Mega Kangaskhan ex to the Bench.
+Opponent's (sv7_58) Slowking is now in the Active Spot.
+Opponent played Academy at Night.
+- Opponent put a card on top of their deck.
+Opponent attached (sve_13) Basic Psychic Energy to (sv7_58) Slowking on the Bench.
+Opponent's (sv7_58) Slowking used Seek Inspiration on Player’s (sv8-5_10) Dipplin for 100 damage.
+- Opponent discarded (me5_41_ph) Annihilape.
+- Opponent chose Ghostly Blow
+- Opponent put 5 damage counters on Opponent's (sv8-5_21) Seaking.
+Player's (sv8-5_10) Dipplin was Knocked Out!
+- 2 cards were discarded from Player's (sv8-5_10) Dipplin.
+   • (me3_86) Growing Grass Energy, (sv8-5_9) Applin
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's (sv8-5_21) Seaking is now in the Active Spot.
+
+Player's Turn
+Player drew (sv5_24) Rabsca.
+Player played (sv8-5_108) Festival Grounds to the Stadium spot.
+- Opponent discarded (sv6-5_54) Academy at Night.
+Player's (sv8-5_21) Seaking used Rapid Draw on Opponent’s (sv7_58) Slowking for 60 damage.
+- Player drew 2 cards.
+   • (sv1_196) Ultra Ball, (sv6-5_61_ph) Night Stretcher
+Opponent conceded. Player wins.
+

@@ -237,6 +237,13 @@ pub enum SubEvent {
         who: Player,
         count: u32,
     },
+    /// "- Opponent put a card on top of their deck." (Academy at Night), "- Player put
+    /// Ultra Ball on top of their deck.", or "put 2 cards …" with the list.
+    ToTop {
+        who: Player,
+        card: Option<String>,
+        count: u32,
+    },
     /// A line that changes nothing on the table: "Damage to Abra was prevented.", "Effects of
     /// Powerful Hand did not affect …", Ruler's Roar's "shuffled their cards." (a Live text
     /// quirk: it names the other player). `pokemon`: the Pokémon the line names, if any.
@@ -328,13 +335,18 @@ pub struct Unreadable {
     pub message: String,
 }
 
-/// A read log: the entries up to the first line that couldn't be read, and that line.
+/// A read log: its entries, the lines it skipped, and the line it stopped at if any.
 #[derive(Clone, Debug)]
 pub struct Log {
     /// The usernames, You first. Only used to read the log; never stored.
     pub names: [String; 2],
     pub entries: Vec<Entry>,
+    /// A line nothing can be read past (a list with no line above it).
     pub unreadable: Option<Unreadable>,
+    /// Lines the importer can't read yet, in order, left out of `entries` (a main line with
+    /// its sub-entries and lists, a sub-entry with its list). The import decides whether
+    /// the game fits without them (`import::import`).
+    pub skipped: Vec<Unreadable>,
     /// The Live IDs on each entry (by its line), its sub-entries and their lists included, in
     /// order: Live's export "with Pokémon IDs" writes "(sv6-5_38) Fezandipiti ex" for every
     /// card it names. Empty for a log without them.
@@ -382,6 +394,22 @@ pub fn looks_like_live_log(text: &str) -> bool {
     lines.next() == Some("Setup") && text.contains(" cards for the opening hand.")
 }
 
+/// Why a line was skipped (or, when the game doesn't fit without it, where the import stopped).
+pub const CANT_READ: &str = "the importer can't read this line yet";
+
+impl Log {
+    /// The log before 1-based `line`: its entries and IDs, and none of its skipped lines.
+    pub fn before(&self, line: usize) -> Log {
+        Log {
+            names: self.names.clone(),
+            entries: self.entries.iter().filter(|e| e.line < line).cloned().collect(),
+            unreadable: None,
+            skipped: Vec::new(),
+            ids: self.ids.range(..line).map(|(k, v)| (*k, v.clone())).collect(),
+        }
+    }
+}
+
 pub fn read(text: &str) -> Result<Log, Unreadable> {
     let text = text.replace('\u{2019}', "'").replace('\r', "");
     let lines: Vec<&str> = text.lines().collect();
@@ -390,6 +418,10 @@ pub fn read(text: &str) -> Result<Log, Unreadable> {
     let mut entries: Vec<Entry> = Vec::new();
     let mut ids: BTreeMap<usize, Vec<String>> = BTreeMap::new();
     let mut unreadable = None;
+    let mut skipped = Vec::new();
+    // Inside a skipped main line (its subs and lists go too) or a skipped sub (its list).
+    let mut skip_entry = false;
+    let mut skip_sub = false;
     for (i, raw) in lines.iter().enumerate() {
         let line = i + 1;
         let (stripped, line_ids) = strip_ids(raw.trim());
@@ -402,6 +434,17 @@ pub fn read(text: &str) -> Result<Log, Unreadable> {
             text: trimmed.to_string(),
             message: message.to_string(),
         };
+        let is_bullet = trimmed.starts_with('•');
+        let is_sub = !is_bullet && trimmed.starts_with("- ");
+        if is_bullet && (skip_entry || skip_sub) || is_sub && skip_entry {
+            continue;
+        }
+        if is_sub {
+            skip_sub = false;
+        } else if !is_bullet {
+            skip_entry = false;
+            skip_sub = false;
+        }
         if !line_ids.is_empty() {
             let is_entry = !trimmed.starts_with('•') && !trimmed.starts_with("- ");
             match entries.last() {
@@ -430,8 +473,8 @@ pub fn read(text: &str) -> Result<Log, Unreadable> {
                     bullets: Vec::new(),
                 }),
                 None => {
-                    unreadable = Some(fail("the importer can't read this line yet"));
-                    break;
+                    skipped.push(fail(CANT_READ));
+                    skip_sub = true;
                 }
             }
         } else {
@@ -443,8 +486,8 @@ pub fn read(text: &str) -> Result<Log, Unreadable> {
                     subs: Vec::new(),
                 }),
                 None => {
-                    unreadable = Some(fail("the importer can't read this line yet"));
-                    break;
+                    skipped.push(fail(CANT_READ));
+                    skip_entry = true;
                 }
             }
         }
@@ -453,6 +496,7 @@ pub fn read(text: &str) -> Result<Log, Unreadable> {
         names,
         entries,
         unreadable,
+        skipped,
         ids,
     })
 }
@@ -895,6 +939,22 @@ impl Reader<'_> {
             return Some(SubEvent::Coins {
                 flips: number(n)?,
                 heads: number(h)?,
+            });
+        }
+        if let Some(r) = rest.strip_prefix("put ")
+            && let Some(r) = r.strip_suffix(" on top of their deck.")
+        {
+            return Some(match count_of(r, "card") {
+                Some(count) => SubEvent::ToTop {
+                    who,
+                    card: None,
+                    count,
+                },
+                None => SubEvent::ToTop {
+                    who,
+                    card: Some(r.to_string()),
+                    count: 1,
+                },
             });
         }
         if let Some(r) = rest.strip_prefix("put ")

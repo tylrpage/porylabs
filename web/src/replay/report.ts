@@ -58,6 +58,8 @@ export interface ReportImport {
   question: string | null
   /** Where the import stopped, if it did. */
   stop: { line: number; text: string; message: string } | null
+  /** The lines it can't read yet that it left out, the game fitting without them. */
+  skipped: { line: number; text: string }[]
   /** The log as pasted: the report carries it anonymized. */
   log: string
   deck: string
@@ -108,6 +110,7 @@ export function reportJson(input: ReportInput): string {
             text: anonymous(imp.stop.text),
             message: anonymous(imp.stop.message),
           },
+          skipped: imp.skipped.map((s) => ({ line: s.line, text: anonymous(s.text) })),
           log: anonymous(imp.log),
           deck: imp.deck,
           prizes: imp.prizes,

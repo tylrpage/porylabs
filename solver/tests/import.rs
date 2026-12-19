@@ -525,3 +525,34 @@ fn an_undamaged_pokemon_isnt_the_one_knocked_out() {
         .collect();
     assert!(asked.is_empty(), "{asked:?}");
 }
+
+#[test]
+fn a_line_the_game_fits_without_is_skipped_with_a_warning() {
+    // A line the importer can't read, that changes nothing the rest of the log needs.
+    let log = read(LOG).replace(
+        "Player played Rellor to the Bench.\n",
+        "Player played Rellor to the Bench.\nPlayer did something new.\n- Player looked at it.\n",
+    );
+    let r = import::import(&log, &cards(), &input());
+    assert_eq!(r.stop, None);
+    let line = line_of(&log, "Player did something new.", 0);
+    assert_eq!(r.skipped.len(), 1);
+    assert_eq!(r.skipped[0].line, line);
+    assert_eq!(r.skipped[0].text, "Player did something new.");
+    let whole = import::import(&read(LOG), &cards(), &input());
+    assert_eq!(r.record.nodes.len(), whole.record.nodes.len());
+    assert!(whole.skipped.is_empty());
+}
+
+#[test]
+fn an_unreadable_sub_line_the_game_fits_without_is_skipped() {
+    let log = read(LOG).replacen(
+        "Player played Rellor to the Bench.\n",
+        "Player played Rellor to the Bench.\n- Player waved at it.\n",
+        1,
+    );
+    let r = import::import(&log, &cards(), &input());
+    assert_eq!(r.stop, None);
+    assert_eq!(r.skipped.len(), 1);
+    assert_eq!(r.skipped[0].text, "- Player waved at it.");
+}

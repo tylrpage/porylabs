@@ -2,6 +2,7 @@
 import type { PrintsQuestion } from "./PrintsQuestion.ts";
 import type { Question } from "./Question.ts";
 import type { Record } from "./Record.ts";
+import type { Skipped } from "./Skipped.ts";
 import type { Stop } from "./Stop.ts";
 
 export type ImportResult = { 
@@ -22,6 +23,11 @@ prints: Array<PrintsQuestion>,
  * Where and why the import stopped early (an unreadable line, a contradiction).
  */
 stop?: Stop, 
+/**
+ * Lines the importer can't read yet that it left out, the game fitting without them
+ * (before `stop`, if there is one). A line the game doesn't fit without is the `stop`.
+ */
+skipped: Array<Skipped>, 
 /**
  * Cards whose effects were used but aren't in the importer's table yet.
  */

@@ -129,6 +129,7 @@ export default function ReportDialog({ from, onClose }: { from: ReportFrom; onCl
           <li>
             Your decklist and your answers so far
             {from.import.stop ? ', and where the import stopped' : ''}
+            {from.import.skipped.length > 0 ? ', and the lines it skipped' : ''}
           </li>
         )}
         {from.goals.length > 0 && <li>Every goal in this Replay, and the one you have open</li>}

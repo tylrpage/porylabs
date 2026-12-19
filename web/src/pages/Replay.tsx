@@ -667,6 +667,7 @@ function ImportSteps({
     stop: result.stop
       ? { line: result.stop.line, text: result.stop.text, message: result.stop.message }
       : null,
+    skipped: result.skipped,
     log: session.log,
     deck: session.deck,
     prizes: session.prizes,
@@ -702,9 +703,27 @@ function ImportSteps({
   // What the user was last warned about (set when finishing sent them back) is what shows.
   const warned = lastStep && session.held ? session.held : loss
   const finishWarning = stage !== 'done' && warned && <LossWarning loss={warned} />
+  // Lines left out that the game fits without: a warning, not a stop. Reported with the
+  // rest from the menu bar's Report.
+  const skips = result.skipped
+  const skippedNote = skips.length > 0 && (
+    <div className="import-note problem warning">
+      <p>
+        {skips.length === 1
+          ? `The import skipped line ${skips[0].line} (\u201c${named(skips[0].text)}\u201d)`
+          : `The import skipped ${skips.length} lines: ${skips
+              .map((s) => `line ${s.line} (\u201c${named(s.text)}\u201d)`)
+              .join(', ')}`}
+        . The importer can&apos;t read {skips.length === 1 ? 'it' : 'them'} yet, and the rest of the
+        game fits without {skips.length === 1 ? 'it' : 'them'}, so the replay may miss what{' '}
+        {skips.length === 1 ? 'it' : 'they'} did.
+      </p>
+    </div>
+  )
   const stopNote = (
     <>
       {importStop}
+      {skippedNote}
       {finishWarning}
     </>
   )
