@@ -640,18 +640,26 @@ input.replay-title {
   color: var(--muted);
 }
 
-/* A card whose print an import question asks about: a question mark, in the question
-   banner's cyan (its name is in the button's label). */
+/* A card whose print an import question asks about: a question mark (its name is in the
+   button's label), in its seat's colour: cyan on your side, pink on the opponent's (outside
+   a seat's area, yours). */
 .rc-question {
-  background: color-mix(in oklch, var(--you) 18%, var(--surface));
-  border: 2px dashed var(--you-line);
+  --q-tint: var(--you);
+  --q-line: var(--you-line);
+  background: color-mix(in oklch, var(--q-tint) 18%, var(--surface));
+  border: 2px dashed var(--q-line);
+}
+
+.side-b .rc-question {
+  --q-tint: var(--opp);
+  --q-line: var(--opp-line);
 }
 
 .rc-mark {
   font-size: 75cqi;
   font-weight: 700;
   line-height: 1;
-  color: var(--you-line);
+  color: var(--q-line);
 }
 
 /* An empty card spot; any label inside sits in the middle. */
