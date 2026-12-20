@@ -48,7 +48,7 @@ export default function Timeline({
   const bar = useRef<HTMLDivElement>(null)
   const dragging = useRef(false)
   const press = useRef<number | undefined>(undefined)
-  const [tip, setTip] = useState<{ text: string; left: number } | null>(null)
+  const [tip, setTip] = useState<{ text: string; left: number; lift: number } | null>(null)
   const cells = steps.length + 1
   const left = (pos: number) => `${((pos + 0.5) / cells) * 100}%`
 
@@ -58,8 +58,7 @@ export default function Timeline({
     return Math.max(0, Math.min(cells - 1, Math.floor(((x - r.left) / r.width) * cells)))
   }
 
-  const markers: { pos: number; text: string; kind: string; side?: string; lift?: number }[] =
-    []
+  const markers: { pos: number; text: string; kind: string; side?: string; lift?: number }[] = []
   const addNode = (pos: number, node: NoteAt, ko?: LogStep['ko']) => {
     if (ko) markers.push({ pos, text: ko.text, kind: 'ko', side: v.side(ko.owner) })
     const goal = goals?.get(node)
@@ -102,7 +101,9 @@ export default function Timeline({
     window.clearTimeout(press.current)
   }
 
-  const showTip = (text: string, pos: number) => setTip({ text, left: (pos + 0.5) / cells })
+  // The tip sits over the mark hovered, as high as it is lifted in its node's stack.
+  const showTip = (text: string, pos: number, lift = 0) =>
+    setTip({ text, left: (pos + 0.5) / cells, lift })
 
   return (
     <div className="timeline-wrap">
@@ -142,13 +143,13 @@ export default function Timeline({
             key={i}
             className={`tl-mark ${m.kind}${m.side ? ` side-${m.side}` : ''}`}
             style={{ left: left(m.pos), '--lift': `${m.lift ?? 0}rem` } as CSSProperties}
-            onPointerEnter={(e) => e.pointerType === 'mouse' && showTip(m.text, m.pos)}
+            onPointerEnter={(e) => e.pointerType === 'mouse' && showTip(m.text, m.pos, m.lift)}
             onPointerLeave={(e) => e.pointerType === 'mouse' && setTip(null)}
             onPointerDown={(e) => {
               if (e.pointerType === 'mouse') return
               window.clearTimeout(press.current)
               press.current = window.setTimeout(() => {
-                showTip(m.text, m.pos)
+                showTip(m.text, m.pos, m.lift)
                 window.setTimeout(() => setTip(null), 1500)
               }, LONG_PRESS)
             }}
@@ -160,7 +161,10 @@ export default function Timeline({
         <span className="tl-handle" style={{ left: left(at) }} />
       </div>
       {tip && (
-        <output className="tl-tip cut floating" style={{ left: `${tip.left * 100}%` }}>
+        <output
+          className="tl-tip cut floating"
+          style={{ left: `${tip.left * 100}%`, '--lift': `${tip.lift}rem` } as CSSProperties}
+        >
           {tip.text}
         </output>
       )}

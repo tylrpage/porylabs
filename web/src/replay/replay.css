@@ -1373,7 +1373,8 @@ input.replay-title {
 
 .tl-tip {
   position: absolute;
-  bottom: 100%;
+  /* Over the mark hovered: raised by the same --lift as a stacked mark. */
+  bottom: calc(100% + var(--lift, 0rem));
   z-index: 5;
   --cut: 0.3rem;
   padding: 0.15rem 0.5rem;
