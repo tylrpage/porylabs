@@ -6,6 +6,7 @@
 // A dialog, not a copy straight to the clipboard: Safari refuses a clipboard write that waits
 // on a network request.
 import { useEffect, useId, useState, type ReactNode } from 'react'
+import { copyText, COPY_REFUSED } from '../components/clipboard.ts'
 import Dialog from './Dialog.tsx'
 import './share.css'
 import {
@@ -61,6 +62,7 @@ export default function ShareDialog({ from, onClose }: { from: ShareFrom; onClos
   const [making, setMaking] = useState<Making>('idle')
   const [atPosition, setAtPosition] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [copyRefused, setCopyRefused] = useState(false)
   const fieldId = useId()
   useEffect(() => {
     if (!copied) return
@@ -96,14 +98,12 @@ export default function ShareDialog({ from, onClose }: { from: ShareFrom; onClos
     )
   const copy = async () => {
     if (!url) return
-    try {
-      await navigator.clipboard.writeText(url)
-      setCopied(true)
-    } catch {
-      // No clipboard: the field is selected, to copy by hand.
-      const field = document.getElementById(fieldId)
-      if (field instanceof HTMLInputElement) field.select()
-    }
+    const done = await copyText(url)
+    setCopied(done)
+    setCopyRefused(!done)
+    if (done) return
+    const field = document.getElementById(fieldId)
+    if (field instanceof HTMLInputElement) field.select()
   }
 
   return (
@@ -134,6 +134,11 @@ export default function ShareDialog({ from, onClose }: { from: ShareFrom; onClos
                 </button>
                 {stopButton}
               </div>
+              {copyRefused && (
+                <p className="problem error small" role="alert">
+                  {COPY_REFUSED}
+                </p>
+              )}
               {from.position && (
                 <label className="small share-at">
                   <input

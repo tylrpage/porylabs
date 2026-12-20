@@ -39,6 +39,33 @@ describe('deck page', () => {
     )
   })
 
+  it('Copy share link copies the address', async () => {
+    const copied: string[] = []
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (text: string) => void copied.push(text) },
+    })
+    renderAt('/deck?d=2.4_TWM-128.56_SVE-5')
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy share link' }))
+    expect(await screen.findByRole('button', { name: 'Link copied' })).toBeVisible()
+    expect(copied).toEqual([window.location.href])
+  })
+
+  it('a browser that refuses the clipboard: Copy share link says so and shows the link selected', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: () => Promise.reject(new DOMException('denied', 'NotAllowedError')) },
+    })
+    renderAt('/deck?d=2.4_TWM-128.56_SVE-5')
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy share link' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Your browser didn't let porylabs copy the link. It's selected, so you can copy it yourself.",
+    )
+    const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Share link' })
+    expect(field).toHaveValue(window.location.href)
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, field.value.length])
+  })
+
   it('keeps the list when leaving and coming back, and shares it with the odds page', async () => {
     const view = renderAt('/deck')
     fireEvent.change(await screen.findByLabelText('Decklist'), {

@@ -124,6 +124,25 @@ describe('File ▸ Share link…', () => {
     expect(clipboard).toEqual([`${origin}/s/link1abcde`])
   })
 
+  it('a browser that refuses the clipboard: Copy says so and leaves the link selected', async () => {
+    stubShare(async (n) => made(n))
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: () => Promise.reject(new DOMException('denied', 'NotAllowedError')) },
+    })
+    await openGame()
+    openShare()
+    createLink()
+    const field = await linkField()
+    fireEvent.click(within(shareDialog()).getByRole('button', { name: 'Copy' }))
+    expect(await within(shareDialog()).findByRole('alert')).toHaveTextContent(
+      "Your browser didn't let porylabs copy the link. It's selected, so you can copy it yourself.",
+    )
+    expect(within(shareDialog()).getByRole('button', { name: 'Copy' })).toBeVisible()
+    const input = field as HTMLInputElement
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, input.value.length])
+  })
+
   it("Open at this position, off by default and in the player's own turn count, adds ?at", async () => {
     stubShare(async (n) => made(n))
     const slider = await openGame()

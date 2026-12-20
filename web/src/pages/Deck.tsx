@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import type { CardDb } from '../cards/db.ts'
 import type { Card } from '../cards/types.ts'
 import { useCardDb } from '../cards/useCardDb.ts'
 import CardName from '../components/CardName.tsx'
+import { copyText, COPY_REFUSED } from '../components/clipboard.ts'
 import Problems from '../components/Problems.tsx'
 import usePrefetchCardImages from '../components/usePrefetchCardImages.ts'
 import type { DeckEntry } from '../deck/parse.ts'
@@ -26,15 +27,22 @@ export default function Deck() {
 function DeckEditor({ db }: { db: CardDb }) {
   const { text, setText, entries, problems, shareParam } = useDeckText(db)
   const [copied, setCopied] = useState(false)
+  const [copyRefused, setCopyRefused] = useState(false)
+  const linkField = useRef<HTMLInputElement>(null)
+  useLayoutEffect(() => {
+    if (copyRefused) linkField.current?.select()
+  }, [copyRefused])
 
   const onChange = (value: string) => {
     setText(value)
     setCopied(false)
+    setCopyRefused(false)
   }
 
   const copyLink = async () => {
-    await navigator.clipboard.writeText(window.location.href)
-    setCopied(true)
+    const done = await copyText(window.location.href)
+    setCopied(done)
+    setCopyRefused(!done)
   }
 
   const total = entries.reduce((n, e) => n + e.count, 0)
@@ -72,6 +80,23 @@ function DeckEditor({ db }: { db: CardDb }) {
             </button>
             <Link to={`/odds?d=${shareParam}`}>Odds for this deck →</Link>
           </div>
+          {copyRefused && (
+            <div className="deck-copy-refused">
+              <label>
+                <span className="visually-hidden">Share link</span>
+                <input
+                  ref={linkField}
+                  type="text"
+                  readOnly
+                  value={window.location.href}
+                  onFocus={(e) => e.currentTarget.select()}
+                />
+              </label>
+              <p className="problem error small" role="alert">
+                {COPY_REFUSED}
+              </p>
+            </div>
+          )}
           <Problems problems={problems} />
           <DeckList entries={entries} db={db} />
         </>

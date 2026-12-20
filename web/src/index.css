@@ -606,6 +606,15 @@ select option {
   margin: 1rem 0 0.5rem;
 }
 
+.deck-copy-refused input {
+  width: 100%;
+  font: inherit;
+}
+
+.deck-copy-refused p {
+  margin: 0.25rem 0 0.5rem;
+}
+
 .ok {
   color: var(--good);
 }

@@ -416,6 +416,12 @@ className="button-name cut">Skip</span>`, not bold, so the reader knows what to 
   Delete) never wrap at any width. Their free text (the Replay's name) is the one part that
   shrinks, cut short with "…"; the full text shows on hover and when it's edited, and isn't
   shortened anywhere it's stored. A name is never capped in length.
+- **A copy to the clipboard that fails says so, and leaves the text selected to copy by
+  hand** (owner, 2026-12-20). Never fail silently: browsers usually refuse a copy without
+  telling the user, and the page can't tell whether they did, so the message always shows
+  ("Your browser didn't let porylabs copy the link. It's selected, so you can copy it
+  yourself."). Every Copy button goes through `components/clipboard.ts` (the Share link
+  dialog's Copy, the Deck page's Copy share link).
 - **Labels start with a capital letter**, including short status labels under a card
   ("Taken", "Filled in", "Unknown"). Running text after a "·" is still a label.
 - **Dropdowns have room round their arrow:** our own arrow, inset from the right edge as far
