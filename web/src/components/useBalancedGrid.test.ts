@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { balancedLayout } from './useBalancedGrid'
+import { balancedLayout, rowLayout } from './useBalancedGrid'
 
 const opts = { min: 100, max: 400, gap: 10, label: 30 }
 
@@ -20,5 +20,19 @@ describe('balancedLayout', () => {
     expect(balancedLayout(6, 1400, 100, prizes)).toMatchObject({ columns: 3, rows: 2 })
     expect(balancedLayout(6, 300, 2000, prizes)).toMatchObject({ columns: 2, rows: 3 })
     expect(balancedLayout(6, 330, 300, prizes)).toMatchObject({ columns: 2, rows: 3 })
+  })
+})
+
+describe('rowLayout', () => {
+  const opts = { min: 56, max: 200, gap: 10, label: 36 }
+  it('keeps every option in one row, as big as the width and height allow', () => {
+    // Width-bound: 5 across 900px.
+    expect(rowLayout(5, 900, 1000, opts)).toEqual({ columns: 5, rows: 1, width: 172 })
+    // Capped at max when there's room; height-bound when there isn't.
+    expect(rowLayout(3, 2000, 400, opts).width).toBe(200)
+    expect(rowLayout(3, 2000, 250, opts).width).toBeCloseTo((250 - 36) / (337 / 245))
+  })
+  it('never shrinks a card under min (the row scrolls instead)', () => {
+    expect(rowLayout(30, 600, 400, opts)).toEqual({ columns: 30, rows: 1, width: 56 })
   })
 })

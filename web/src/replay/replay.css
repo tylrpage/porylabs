@@ -2000,8 +2000,15 @@ input.replay-title {
   border-top: 1px solid color-mix(in oklch, var(--you-line) 60%, var(--fill));
 }
 
-.question-fold-panel .option-cards {
-  margin-block: 0.75rem;
+/* Always one row (useBalancedGrid scales the cards to the height); past the smallest size,
+   it scrolls sideways. Room above and below for a picked card's glow. */
+.question-fold-panel .list-cards.option-cards {
+  flex-wrap: nowrap;
+  justify-content: safe center;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  margin-block: 0.25rem;
+  padding-block: 0.5rem;
 }
 
 /* The panel's sticky bar takes the options' colour, square (the box has the corner). */

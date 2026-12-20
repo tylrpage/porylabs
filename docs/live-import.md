@@ -102,7 +102,9 @@ count.
   (your side of the board's tint) behind the options, under a line, reaching down over the
   opponent's side to the middle of their Active Spot (at least a row of cards), so the
   caption and your side stay in view. Never a modal dialog, so the scrub buttons and the Log
-  column stay in reach. The options are card images in a balanced grid, centred in their height. A tap on the banner
+  column stay in reach. The options are card images in one row, scaled to fit the fold-out (sideways scrolling
+  only past the smallest size), centred in their height; never a grid that re-wraps as the
+  width changes. A tap on the banner
   (anywhere but its buttons) unfolds them or folds them, and a tap anywhere else folds them
   (not in a close-up or other dialog); hovering the folded banner outlines it, as on the note
   bar. The panel's sticky top bar holds its actions (Back to your prizes). Folded, the board

@@ -60,9 +60,53 @@ export function balancedLayout(
 }
 
 /**
+ * One row of `count` card-shaped items in `width` × `height` px: as big as fits both ways, up
+ * to `max`, and never under `min` (the row then scrolls sideways).
+ */
+export function rowLayout(
+  count: number,
+  width: number,
+  height: number,
+  { min, max, gap, label }: { min: number; max: number; gap: number; label: number },
+): GridLayout {
+  const n = Math.max(1, count)
+  const across = (width - gap * (n - 1)) / n
+  const tall = (height - label) / CARD_RATIO
+  return { columns: n, rows: 1, width: Math.max(min, Math.min(max, across, tall)) }
+}
+
+/** The least a card in a question fold-out's row shrinks to before the row scrolls. */
+const ROW_MIN = 56
+
+/** The height left for `list` in `box` (its scroll container): the box's content height less
+ *  everything else in it and the list's own margins and padding. */
+function heightLeft(list: HTMLElement, box: HTMLElement): number {
+  const px = (v: string) => parseFloat(v) || 0
+  const outer = (el: Element) => {
+    const st = getComputedStyle(el)
+    return el.getBoundingClientRect().height + px(st.marginTop) + px(st.marginBottom)
+  }
+  const bs = getComputedStyle(box)
+  const ls = getComputedStyle(list)
+  const others = [...box.children].filter((c) => c !== list).reduce((h, c) => h + outer(c), 0)
+  return (
+    box.clientHeight -
+    px(bs.paddingTop) -
+    px(bs.paddingBottom) -
+    others -
+    px(ls.marginTop) -
+    px(ls.marginBottom) -
+    px(ls.paddingTop) -
+    px(ls.paddingBottom)
+  )
+}
+
+/**
  * Lays out a list of `count` options in a dialog. Give the returned `ref` and `listStyle` to
  * the list and `itemStyle` to each item. The height available is what's left of the window below the
- * list's top inside its dialog, so the whole grid fits without scrolling when it can.
+ * list's top inside its dialog, so the whole grid fits without scrolling when it can. In a
+ * question's fold-out (`.question-fold-panel`) the options are always one row, scaled to fit
+ * the fold-out's height (ignoring `rows`): a grid there re-wrapped as the width changed.
  */
 export function useBalancedGrid<T extends HTMLElement>(
   count: number,
@@ -81,6 +125,25 @@ export function useBalancedGrid<T extends HTMLElement>(
     const measure = () => {
       const width = el.clientWidth
       if (width === 0) return
+      const box = el.closest('.question-fold-panel') && el.parentElement
+      if (box) {
+        const next = rowLayout(count, width, heightLeft(el, box), {
+          min: ROW_MIN,
+          max,
+          gap,
+          label,
+        })
+        setListWidth(width)
+        setLayout((old) =>
+          old &&
+          old.rows === 1 &&
+          old.columns === next.columns &&
+          Math.abs(old.width - next.width) < 0.5
+            ? old
+            : next,
+        )
+        return
+      }
       const dialog = el.closest('dialog')
       // The dialog may be at most the window less 2rem; keep its padding below the list.
       const above = dialog
@@ -103,6 +166,8 @@ export function useBalancedGrid<T extends HTMLElement>(
     // jsdom (tests) has no ResizeObserver; the window's resize covers most changes anyway.
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
     observer?.observe(el)
+    // In a fold-out, its height too (the list's own size doesn't follow it).
+    if (el.closest('.question-fold-panel') && el.parentElement) observer?.observe(el.parentElement)
     window.addEventListener('resize', measure)
     return () => {
       observer?.disconnect()
