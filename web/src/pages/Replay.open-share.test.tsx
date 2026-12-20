@@ -308,15 +308,17 @@ describe('Opening a share link', () => {
       'newer',
       'This Replay file is from a newer version of porylabs and can’t be opened here.',
     ],
-  ] as const)('%s says so, with a link to Your Replays', async (_, kind, message) => {
+  ] as const)('%s says so, over the Your Replays list', async (_, kind, message) => {
     const server = stubServer()
     if (kind === 'offline') server.offline = true
     if (kind === 'newer') server.links.set('abcdefghijk', await gzip(sharedFile('x', 99)))
     if (kind === 'offline') server.links.set('abcdefghijk', await gzip(sharedFile()))
     await openLink('/s/abcdefghijk')
     expect(await screen.findByText(message)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('link', { name: 'Your Replays' }))
-    await waitFor(() => expect(currentAddress()).toBe('/'))
+    expect(screen.getByRole('heading', { level: 1, name: 'Your Replays' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'File' })).toBeNull()
+    expect(await screen.findByRole('region', { name: 'Your Replays' })).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Your Replays' })).toBeNull()
     expect(await allSaved()).toHaveLength(0)
   })
 })

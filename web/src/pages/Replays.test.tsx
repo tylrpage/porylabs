@@ -339,11 +339,16 @@ describe('Your Replays', () => {
     expect(await screen.findByText("This Replay isn't saved in this browser.")).toBeInTheDocument()
   })
 
-  it("says a Replay this browser doesn't have isn't saved here, and shows the list", async () => {
+  it("says a Replay this browser doesn't have isn't saved here, on the home page's own look", async () => {
     const id = tiny('here')
-    openReplay('/replay/not-here')
+    const { container } = openReplay('/replay/not-here')
     expect(await screen.findByText("This Replay isn't saved in this browser.")).toBeInTheDocument()
     expect(rowLink((await rows())[0])).toHaveAttribute('href', `/replay/${id}`)
+    // As the home page: its heading, the site header (no Replay menu bar), its width.
+    expect(screen.getByRole('heading', { level: 1, name: 'Your Replays' })).toBeVisible()
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'About' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'File' })).toBeNull()
+    expect(container.querySelector('.shell')).not.toHaveClass('wide')
   })
 
   it('opens the one session kept before as the first Saved Replay', async () => {

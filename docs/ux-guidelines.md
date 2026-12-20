@@ -209,6 +209,10 @@ Replays and notes".
 
 - **Nothing closes work away** (owner, 2026-12-17): every Replay is saved, so opening or
   making another never asks first; only Delete loses work, and it asks, inside the page.
+- **A Replay address that opens no Replay is the home page exactly** (owner, 2026-12-20):
+  an unknown `/replay/<id>` and a share link that can't be loaded show Your Replays with the
+  site header and the home page's width (no menu bar, not full width), the error line over
+  it. One view for both (`NotOpened` in `pages/Replay.tsx`, the layout's plain page).
 - **The Delete that confirms a delete is pink** (owner, 2026-12-19): `button.danger`, filled in
   the tertiary pink, wherever the site asks before deleting (a Replay, from the list or the
   File menu; a goal with a note). Cancel stays a plain button.

@@ -11,7 +11,8 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { usePlainPage } from '../components/plainPage.ts'
 import { loadCardDbWithSupport, SUPPORT_DATA_VERSION, type CardDb } from '../cards/db.ts'
 import { useCardDb } from '../cards/useCardDb.ts'
 import { analysisCards, analysisRunner } from '../game/analysis.ts'
@@ -205,19 +206,11 @@ function OpenShareLink({ link, db, solver }: { link: string; db: CardDb; solver:
       live = false
     }
   }, [link, at, db, solver, navigate])
+  if (error) return <NotOpened why={error} />
   return (
     <>
       <MenuBar />
-      {error ? (
-        <>
-          <p className="problem error">{error}</p>
-          <p>
-            <Link to="/">Your Replays</Link>
-          </p>
-        </>
-      ) : (
-        <p className="muted">Opening a shared Replay…</p>
-      )}
+      <p className="muted">Opening a shared Replay…</p>
     </>
   )
 }
@@ -332,14 +325,7 @@ function SavedReplayPage({ id, db, solver }: { id: string; db: CardDb; solver: S
       </>
     )
   if (opened.status === 'missing')
-    return (
-      <>
-        <MenuBar />
-        <p className="problem error">This Replay isn&apos;t saved in this browser.</p>
-        <h2>Your Replays</h2>
-        <YourReplays />
-      </>
-    )
+    return <NotOpened why="This Replay isn't saved in this browser." />
   const { session, name, favorite, at, shares } = opened.saved
   // Where the board opens and what it shows as it moves: kept, to open there again.
   const place: BoardPlace = { openAt: at ?? null, onMove: setAt }
@@ -2101,5 +2087,18 @@ function isOnBoard(state: State, bottom: number, id: number): boolean {
     (p, i) =>
       [p.active, ...p.bench].some((mon) => mon?.stack.includes(id)) ||
       (i === bottom && p.hand.includes(id)),
+  )
+}
+
+/** A Replay that couldn't be opened (an unknown /replay/<id>, a share link that can't be
+ * loaded): the home page exactly, with why over it. */
+function NotOpened({ why }: { why: string }) {
+  usePlainPage()
+  return (
+    <>
+      <p className="problem error">{why}</p>
+      <h1>Your Replays</h1>
+      <YourReplays />
+    </>
   )
 }

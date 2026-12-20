@@ -492,7 +492,8 @@ shortly." About's Privacy note gains a second paragraph with the line below.
   `?at`'s node when given and in the record, else the start; with no `?at`, a Replay that
   already existed opens where it was left.
 - Storage full or unavailable: it opens unsaved, with the usual message (Getting in and out).
-- Errors, on the page with a link to Your Replays: "This link doesn't exist, or its sharer
+- Errors, on the home page exactly (Your Replays), the error over it, as an unknown
+  `/replay/<id>` shows: "This link doesn't exist, or its sharer
   stopped sharing it.", "Couldn't reach porylabs: you may be offline.", and the Replay file's
   own refusals (a newer version, goals this version can't read).
 
