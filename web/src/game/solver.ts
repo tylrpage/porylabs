@@ -120,8 +120,7 @@ const solver: Solver = {
     JSON.parse(
       wasm.prize_question(log, importCards(log, db, input), JSON.stringify(input)),
     ) as PrizeQuestion,
-  logNeeds: (log, db) =>
-    JSON.parse(wasm.log_needs(log, importData(db, [], log))) as LogNeed[],
+  logNeeds: (log, db) => JSON.parse(wasm.log_needs(log, importData(db, [], log))) as LogNeed[],
 }
 
 /**
