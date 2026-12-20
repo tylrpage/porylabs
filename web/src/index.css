@@ -254,7 +254,8 @@ a {
   fill: transparent;
 }
 
-.site-header .site-nav {
+/* Report, then the nav, pushed to the right. */
+.site-header .report-button {
   margin-left: auto;
 }
 

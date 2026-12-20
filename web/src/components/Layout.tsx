@@ -22,8 +22,8 @@ export default function Layout() {
               <Link to="/" className="brand">
                 <Wordmark />
               </Link>
-              <SiteNav />
               <SiteReportButton />
+              <SiteNav />
               <ThemeSelect />
             </header>
           )}
