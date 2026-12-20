@@ -590,6 +590,16 @@ changed, served `Cache-Control: no-store`. An unknown id, or a database that doe
 gets the page exactly as Pages serves it. A preview reads only the name and doesn't set last
 opened: link checkers fetch it, people don't open it.
 
+Built (M6.5 07, `web/scripts/shares/clearOut.ts`): clearing out links unopened for a long
+time is `npm run clear-shares -- <months>` from `web/` (signed in to wrangler), against the
+live `porylabs-shares`; `--local [--persist-to <dir>]` runs it on a local copy instead. The
+cutoff is today (UTC) less that many months, the same day of the month or that month's last
+day when it is shorter (run on March 31 with 1, it is February 28 or 29). It prints how many
+links were last opened before the cutoff ("Delete 3 share links last opened before
+2025-12-20? Type yes to delete:") and deletes them only when the answer is `yes`; any other
+answer deletes nothing, and with none that old it asks nothing. A link last opened on the
+cutoff day itself is kept.
+
 ### Hidden for now (M6.3)
 
 The nav is **Replays** (home, the list) and **About**. `/deck` and `/odds` work only by typed
