@@ -38,12 +38,29 @@ describe('site shell', () => {
     renderAt('/')
     const header = screen.getByRole('banner')
     fireEvent.click(within(header).getByRole('button', { name: 'Report' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Report a problem' })
+    const dialog = await screen.findByRole('dialog', { name: 'Report a problem or share feedback' })
     expect(
       within(dialog)
         .getAllByRole('listitem')
         .map((li) => li.textContent),
     ).toEqual(["The site's version"])
+  })
+
+  it("Report says on hover it's for feedback too; a suggestion or other asks what's on your mind", async () => {
+    renderAt('/')
+    const button = within(screen.getByRole('banner')).getByRole('button', { name: 'Report' })
+    expect(button).toHaveAttribute('title', 'Report a problem or share feedback')
+    fireEvent.click(button)
+    const dialog = await screen.findByRole('dialog', { name: 'Report a problem or share feedback' })
+    const kind = within(dialog).getByRole('combobox', { name: 'What kind?' })
+    expect(within(dialog).getByRole('textbox', { name: 'What went wrong?' })).toBeInTheDocument()
+    for (const other of ['suggestion', 'other']) {
+      fireEvent.change(kind, { target: { value: other } })
+      expect(within(dialog).getByRole('textbox', { name: "What's on your mind?" })).toHaveAttribute(
+        'placeholder',
+        "What's on your mind?",
+      )
+    }
   })
 
   it("About's Report button, in its text, opens the same dialog", async () => {
@@ -53,7 +70,9 @@ describe('site shell', () => {
       name: 'Feedback, Reports, and Community',
     }).nextElementSibling as HTMLElement
     fireEvent.click(within(feedback).getByRole('button', { name: 'Report' }))
-    expect(await screen.findByRole('dialog', { name: 'Report a problem' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('dialog', { name: 'Report a problem or share feedback' }),
+    ).toBeInTheDocument()
   })
 
   it('has Replays and About in the nav, and nothing else', () => {

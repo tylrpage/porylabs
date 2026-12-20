@@ -48,6 +48,15 @@ const KINDS: { value: ReportKind; label: string }[] = [
   { value: 'other', label: 'Other' },
 ]
 
+export const TITLE = 'Report a problem or share feedback'
+
+/** The text box's prompt: a bug went wrong, anything else is on your mind. */
+const PROMPT: Record<ReportKind, string> = {
+  bug: 'What went wrong?',
+  suggestion: "What's on your mind?",
+  other: "What's on your mind?",
+}
+
 /** Why a send failed, said to the player; Download report is the way out. */
 const FAILED: Record<Exclude<SendResult, 'sent'>, string> = {
   tooBig: 'This report is too big to send.',
@@ -62,6 +71,7 @@ export default function ReportDialog({ from, onClose }: { from: ReportFrom; onCl
   const [kind, setKind] = useState<ReportKind>('bug')
   const [text, setText] = useState('')
   const [sending, setSending] = useState<Sending>('idle')
+  const prompt = PROMPT[kind]
   const json = () => {
     const solver = from.solver
     const goals = !solver
@@ -93,8 +103,8 @@ export default function ReportDialog({ from, onClose }: { from: ReportFrom; onCl
     setSending(await sendReport(json()))
   }
   return (
-    <Dialog label="Report a problem" className="paste report" onClose={onClose}>
-      <h2>Report a problem</h2>
+    <Dialog label={TITLE} className="paste report" onClose={onClose}>
+      <h2>{TITLE}</h2>
       <label className="report-kind small">
         What kind?{' '}
         <select value={kind} onChange={(e) => setKind(e.target.value as ReportKind)}>
@@ -107,8 +117,8 @@ export default function ReportDialog({ from, onClose }: { from: ReportFrom; onCl
       </label>
       <textarea
         className="decklist-input"
-        aria-label="What went wrong?"
-        placeholder="What went wrong?"
+        aria-label={prompt}
+        placeholder={prompt}
         value={text}
         onChange={(e) => setText(e.target.value)}
         rows={5}

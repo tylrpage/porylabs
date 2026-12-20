@@ -202,7 +202,7 @@ export function exportReplay(): Promise<Exported> {
 
 /** The open Report dialog. */
 export function reportDialog(): HTMLElement {
-  return screen.getByRole('dialog', { name: 'Report a problem' })
+  return screen.getByRole('dialog', { name: 'Report a problem or share feedback' })
 }
 
 /** The Report dialog's Download report: the report's file name and JSON. */

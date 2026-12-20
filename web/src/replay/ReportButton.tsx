@@ -15,6 +15,7 @@ export default function ReportButton({
       type="button"
       className={['menu-button report-button', className].filter(Boolean).join(' ')}
       onClick={onClick}
+      title="Report a problem or share feedback"
     >
       <Icon name="report" />
       Report

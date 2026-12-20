@@ -290,7 +290,9 @@ describe('The menu bar', () => {
     expect(items).toContain('Export')
     fireEvent.keyDown(screen.getByRole('menu', { name: 'File' }), { key: 'Escape' })
     fireEvent.click(screen.getByRole('button', { name: 'Report' }))
-    expect(screen.getByRole('dialog', { name: 'Report a problem' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('dialog', { name: 'Report a problem or share feedback' }),
+    ).toBeInTheDocument()
   })
 
   it('opens the same New dialog from the list', async () => {

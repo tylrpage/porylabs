@@ -357,8 +357,10 @@ a menu: it holds links and a select), closed by Escape or a click elsewhere.
 
 ### Report (M6.3)
 
-One dialog for every report: a "What kind?" dropdown (**Bug**, the default, **Suggestion**,
-**Other**; owner, 2026-12-17), a "What went wrong?" box, then what it attaches, said in words:
+One dialog for every report, titled "Report a problem or share feedback" (the Report button
+says so on hover; owner, 2026-12-19): a "What kind?" dropdown (**Bug**, the default,
+**Suggestion**, **Other**; owner, 2026-12-17), a box asking "What went wrong?" for a Bug and
+"What's on your mind?" for the others, then what it attaches, said in words:
 the node you're on (and the import's question, when it's at one), the import's log (anonymized), deck and answers when it's an import, and
 every goal in the Replay, each with its run (and its error when it failed), plus which goal you
 have open ("Every goal in this Replay, and the one you have open"). No goal checkboxes (owner,
