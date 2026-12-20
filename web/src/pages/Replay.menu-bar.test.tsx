@@ -1,7 +1,7 @@
 // The menu bar over an open Replay (docs/replay-viewer.md, "The menu bar (M6.3)"): it replaces
-// the site header on /replay/<id>; File holds New | Export | Rename, Change answers, Delete | Exit; View
-// (all-seeing records only) holds Viewpoint; the ☰ holds the nav and the theme picker; the
-// menus work by keyboard.
+// the site header on /replay/<id>; File holds New | Export, Share link… | Rename, Change answers,
+// Delete | Exit; View (all-seeing records only) holds Viewpoint; the ☰ holds the nav and the theme
+// picker; the menus work by keyboard.
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixtureFetch } from '../cards/fixture.ts'
@@ -106,7 +106,7 @@ describe('The menu bar', () => {
   })
 
   describe('File', () => {
-    it('holds New | Export | Rename, Delete | Exit, in groups; Change answers only on an import', async () => {
+    it('holds New | Export, Share link… | Rename, Delete | Exit, in groups; Change answers only on an import', async () => {
       allSeeing()
       openReplay()
       await opened()
@@ -114,7 +114,17 @@ describe('The menu bar', () => {
       const entries = [...menu.querySelectorAll('[role=menuitem], hr')].map((i) =>
         i.tagName === 'HR' ? '|' : i.textContent,
       )
-      expect(entries).toEqual(['New…', '|', 'Export', '|', 'Rename', 'Delete…', '|', 'Exit'])
+      expect(entries).toEqual([
+        'New…',
+        '|',
+        'Export',
+        'Share link…',
+        '|',
+        'Rename',
+        'Delete…',
+        '|',
+        'Exit',
+      ])
       expect(entries).not.toContain('Copy Replay')
     })
 
@@ -282,12 +292,13 @@ describe('The menu bar', () => {
     const banner = await screen.findByRole('region', { name: 'Import question' })
     expect(within(banner).queryByRole('button', { name: 'Report a problem' })).toBeNull()
     expect(screen.getByRole('link', { name: 'porylabs' })).toBeInTheDocument()
-    // No Change answers while answering; Export, of the import as it stands.
+    // No Change answers while answering; Export and Share link, of the import as it stands.
     const items = within(openMenu('File'))
       .getAllByRole('menuitem')
       .map((i) => i.textContent)
     expect(items).not.toContain('Change answers')
     expect(items).toContain('Export')
+    expect(items).toContain('Share link…')
     fireEvent.keyDown(screen.getByRole('menu', { name: 'File' }), { key: 'Escape' })
     fireEvent.click(screen.getByRole('button', { name: 'Report' }))
     expect(

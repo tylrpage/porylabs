@@ -1,0 +1,22 @@
+/* The Share link dialog (ShareDialog.tsx). */
+.share-link {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+}
+
+.share-link input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+}
+
+.share-at {
+  display: block;
+}
+
+.dialog.share .paste-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.5rem;
+}

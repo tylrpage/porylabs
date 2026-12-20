@@ -1,7 +1,7 @@
 // The menu bar over an open Replay (docs/replay-viewer.md, "The menu bar (M6.3)"), in place of
 // the site header: the logo (home), the Replay's favorite star and name (renames in place), File
-// (New | Export | Rename, Change answers, Delete | Exit), View (all-seeing records only), Report,
-// and a ☰ with the site's nav and the theme picker.
+// (New | Export, Share link… | Rename, Change answers, Delete | Exit), View (all-seeing records
+// only), Report, and a ☰ with the site's nav and the theme picker.
 import {
   lazy,
   Suspense,
@@ -27,6 +27,8 @@ import Icon from './Icons.tsx'
 import { downloadJson } from './download.ts'
 import type { Session } from './session.ts'
 import { exportFileName, writeReplayFile } from './replayFile.ts'
+import ShareDialog, { type ShareFrom } from './ShareDialog.tsx'
+import { contentFingerprint } from './share.ts'
 
 // Split off with the import zones it shows.
 const NewDialog = lazy(() => import('./NewDialog.tsx'))
@@ -42,6 +44,9 @@ export interface ReplayMenus {
   changeAnswers?: () => void
   /** What File ▸ Export writes: the session, and for a finished import the record it made. */
   exportSession?: () => { session: Session; made?: GameRecord }
+  /** File ▸ Share link… (beside Export, so only with `exportSession`): the Saved Replay's
+   *  links, keeping a new one, and the position the board shows when it opens. */
+  share?: Pick<ShareFrom, 'shares' | 'onShared'> & { position(): ShareFrom['position'] }
   /** An all-seeing record: whose view the board shows. */
   view?: { value: Seen; onChange(view: Seen): void }
   /** Opens the report dialog for what's open. */
@@ -54,6 +59,7 @@ export default function MenuBar({ replay }: { replay?: ReplayMenus }) {
   const [renaming, setRenaming] = useState(false)
   const [newOpen, setNewOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [sharing, setSharing] = useState<ShareFrom | null>(null)
   const navigate = useNavigate()
   const bar = useRef<HTMLElement>(null)
   useHeaderSplit(bar, '.replay-stage', '.replay-log')
@@ -74,6 +80,24 @@ export default function MenuBar({ replay }: { replay?: ReplayMenus }) {
                   )
                 },
               },
+              ...(replay.share
+                ? [
+                    {
+                      label: 'Share link…',
+                      onSelect: () => {
+                        const { session, made } = replay.exportSession!()
+                        const share = replay.share!
+                        setSharing({
+                          file: writeReplayFile(replay.name, session, made),
+                          fingerprint: contentFingerprint(replay.name, session, made),
+                          shares: share.shares,
+                          onShared: share.onShared,
+                          position: share.position(),
+                        })
+                      },
+                    },
+                  ]
+                : []),
             ]
           : []),
         SEPARATOR,
@@ -129,6 +153,9 @@ export default function MenuBar({ replay }: { replay?: ReplayMenus }) {
         <Suspense fallback={null}>
           <NewDialog onClose={() => setNewOpen(false)} />
         </Suspense>
+      )}
+      {sharing && (
+        <ShareDialog key={sharing.fingerprint} from={sharing} onClose={() => setSharing(null)} />
       )}
       {deleting && replay && (
         <Dialog label="Delete this Replay?" className="confirm" onClose={() => setDeleting(false)}>

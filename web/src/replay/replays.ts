@@ -4,6 +4,7 @@
 // reads and writes run in the order they were made.
 import { migrate, type Session } from './session.ts'
 import type { NoteAt } from './replay.ts'
+import type { ShareLink } from './share.ts'
 
 export interface SavedReplay {
   /** Its id in this browser: the page is `/replay/<id>`. */
@@ -23,6 +24,9 @@ export interface SavedReplay {
   /** The node the board showed when it was left (null: the start), where it opens again;
    *  none opens at the start. Kept in this browser only, never in a Replay file. */
   at?: NoteAt
+  /** The share links it was shared as or opened from (share.ts). Kept in this browser only,
+   *  never in a Replay file. */
+  shares?: ShareLink[]
 }
 
 /** The cards pictured on a Saved Replay's tile: each side's main Pokémon, the same ones its

@@ -1,0 +1,109 @@
+// Share links (docs/replay-viewer.md, "Share links (M6.5)"): the content's fingerprint, and the
+// upload of the gzipped Replay file.
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
+import type { Session } from './session.ts'
+import { contentFingerprint, createShare, shareUrl, turnWords } from './share.ts'
+import type { Replay } from './replay.ts'
+
+const record = JSON.parse(tinyDeck)
+const replay: Replay = {
+  record,
+  notes: [{ node: 3, text: 'a note' }],
+  goals: [
+    {
+      id: 0,
+      node: 9,
+      rows: [[{ part: 'inHand', key: 'card:ASC-113', atLeast: 1 }]],
+      horizon: 'thisTurn',
+    },
+  ] as Replay['goals'],
+}
+const session = (r: Replay): Session => ({ kind: 'replay', replay: r })
+
+describe('the content fingerprint', () => {
+  it('is the same for the same content under another name', () => {
+    expect(contentFingerprint('Game 1', session(replay))).toBe(
+      contentFingerprint('Renamed', session(replay)),
+    )
+  })
+
+  it('changes when a note, a goal or an answer changes', () => {
+    const before = contentFingerprint('Game 1', session(replay))
+    const note = { ...replay, notes: [{ ...replay.notes[0], text: 'another note' }] }
+    const goal = { ...replay, goals: [{ ...replay.goals[0], horizon: 'nextTurn' }] } as Replay
+    expect(contentFingerprint('Game 1', session(note))).not.toBe(before)
+    expect(contentFingerprint('Game 1', session(goal))).not.toBe(before)
+    const imp = (answers: unknown[]): Session =>
+      ({
+        kind: 'import',
+        log: 'log',
+        deck: 'deck',
+        prizes: [],
+        played: [],
+        answers,
+        stage: 'questions',
+        at: 0,
+      }) as unknown as Session
+    expect(contentFingerprint('x', imp([]))).not.toBe(
+      contentFingerprint('x', imp([{ kind: 'pick', cards: [] }])),
+    )
+  })
+})
+
+describe('createShare', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const stub = (answer: () => Promise<Response>) => {
+    const sent: RequestInit[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        sent.push(init)
+        return answer()
+      }),
+    )
+    return sent
+  }
+
+  it('posts the Replay file gzipped and returns the id and token', async () => {
+    const sent = stub(async () => new Response('{"id":"abc","token":"tok"}', { status: 201 }))
+    const result = await createShare('{"format":"porylabs-replay"}')
+    expect(result).toEqual({ id: 'abc', token: 'tok' })
+    expect(sent[0].method).toBe('POST')
+    expect(new Headers(sent[0].headers).get('Content-Type')).toBe('application/gzip')
+    const unzipped = new Response(sent[0].body as ArrayBuffer).body!.pipeThrough(
+      new DecompressionStream('gzip'),
+    )
+    expect(await new Response(unzipped).text()).toBe('{"format":"porylabs-replay"}')
+  })
+
+  it.each([
+    [413, 'tooBig'],
+    [429, 'tooMany'],
+    [500, 'failed'],
+  ])('a refusal with %i is %s', async (status, error) => {
+    stub(async () => new Response('{}', { status }))
+    expect(await createShare('{}')).toEqual({ error })
+  })
+
+  it('offline when the request fails', async () => {
+    stub(async () => {
+      throw new TypeError('Failed to fetch')
+    })
+    expect(await createShare('{}')).toEqual({ error: 'offline' })
+  })
+})
+
+describe('the link', () => {
+  it('is /s/<id> on the site, with ?at only past the start', () => {
+    expect(shareUrl('https://porylabs.com', 'abc', null)).toBe('https://porylabs.com/s/abc')
+    expect(shareUrl('https://porylabs.com', 'abc', 17)).toBe('https://porylabs.com/s/abc?at=17')
+  })
+
+  it("names the position in the player's own turn count", () => {
+    expect(turnWords('Your turn 3')).toBe('your turn 3')
+    expect(turnWords("Opponent's turn 2")).toBe("opponent's turn 2")
+    expect(turnWords("Player 1's turn 2")).toBe("Player 1's turn 2")
+  })
+})

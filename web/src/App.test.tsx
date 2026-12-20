@@ -26,11 +26,14 @@ describe('site shell', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'About' })).toBeInTheDocument()
   })
 
-  it("About's privacy note: only a report you send leaves your browser", () => {
+  it("About's privacy note: only a report you send or a link you create leaves your browser", () => {
     renderAt('/about')
     const privacy = screen.getByRole('heading', { level: 2, name: 'Privacy' }).nextElementSibling
     expect(privacy).toHaveTextContent(
-      'Nothing you do here leaves your browser unless you press Send report',
+      'Nothing you do here leaves your browser unless you press Send report in the Report dialog or Create link in the Share link dialog.',
+    )
+    expect(privacy?.nextElementSibling).toHaveTextContent(
+      "Create link uploads a copy of the Replay that anyone with the link can open. It is kept until you stop sharing it (or the site's owner clears out links nobody has opened for a long time), with no account, name or IP address kept with it.",
     )
   })
 

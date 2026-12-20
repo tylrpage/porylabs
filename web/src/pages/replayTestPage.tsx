@@ -18,6 +18,7 @@ import {
   type ReplayPictures,
 } from '../replay/replays.ts'
 import type { Replay, ReplayGoal, ReplayNote } from '../replay/replay.ts'
+import type { ShareLink } from '../replay/share.ts'
 
 /** The Saved Replay seeded last: `openReplay()` opens it. */
 let seeded: string | null = null
@@ -115,6 +116,12 @@ export async function savedAt(): Promise<number | null | undefined> {
   return last?.at
 }
 
+/** The share links the Saved Replay the page saved last opened holds, as saved. */
+export async function savedShares(): Promise<ShareLink[] | undefined> {
+  const [last] = await listReplays()
+  return last?.shares
+}
+
 /** The Replay the page saved last opened. */
 export async function savedReplay(): Promise<Replay> {
   const saved = await savedSession()
@@ -203,6 +210,11 @@ export function exportReplay(): Promise<Exported> {
 /** The open Report dialog. */
 export function reportDialog(): HTMLElement {
   return screen.getByRole('dialog', { name: 'Report a problem or share feedback' })
+}
+
+/** The open Share link dialog. */
+export function shareDialog(): HTMLElement {
+  return screen.getByRole('dialog', { name: 'Share link' })
 }
 
 /** The Report dialog's Download report: the report's file name and JSON. */

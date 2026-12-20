@@ -234,8 +234,11 @@ function SavedReplayPage({ id, db, solver }: { id: string; db: CardDb; solver: S
     if (saved)
       void saveReplay(saved).then((result) => setFailed(result === 'saved' ? null : result))
   }, [])
+  // The node on the board and its turn, for Share link's Open at this position.
+  const shown = useRef<{ node: NoteAt; turn: string } | null>(null)
   const setAt = useCallback(
-    (at: NoteAt) => {
+    (at: NoteAt, turn: string) => {
+      shown.current = { node: at, turn }
       const saved = latest.current
       if (!saved || (saved.at ?? null) === at) return
       latest.current = { ...saved, at }
@@ -276,7 +279,7 @@ function SavedReplayPage({ id, db, solver }: { id: string; db: CardDb; solver: S
         <YourReplays />
       </>
     )
-  const { session, name, favorite, at } = opened.saved
+  const { session, name, favorite, at, shares } = opened.saved
   // Where the board opens and what it shows as it moves: kept, to open there again.
   const place: BoardPlace = { openAt: at ?? null, onMove: setAt }
   // The bar over this Replay, with what the session adds to its menus.
@@ -289,6 +292,21 @@ function SavedReplayPage({ id, db, solver }: { id: string; db: CardDb; solver: S
           favorite: !!favorite,
           onFavorite: (on) => latest.current && save({ ...latest.current, favorite: on }),
           onDelete: () => void deleteReplay(id).then(() => navigate('/')),
+          share: {
+            shares: shares ?? [],
+            onShared: (link) =>
+              latest.current &&
+              save({ ...latest.current, shares: [...(latest.current.shares ?? []), link] }),
+            // A position only on a board of the record the file holds: a Replay, or a finished
+            // import (an import at its questions has none yet).
+            position: () => {
+              const s = latest.current?.session
+              const node = shown.current?.node ?? null
+              return s && (s.kind === 'replay' || s.stage === 'done') && node !== null
+                ? { node, turn: shown.current!.turn }
+                : null
+            },
+          },
           ...more,
         }}
       />
@@ -324,13 +342,14 @@ function SavedReplayPage({ id, db, solver }: { id: string; db: CardDb; solver: S
 
 /** The menu bar, given what the open session adds to it. */
 type Bar = (
-  more: Omit<ReplayMenus, 'name' | 'onRename' | 'favorite' | 'onFavorite' | 'onDelete'>,
+  more: Omit<ReplayMenus, 'name' | 'onRename' | 'favorite' | 'onFavorite' | 'onDelete' | 'share'>,
 ) => ReactNode
 
 /** Where a Replay's board opens (the node it was left on), and each node it shows after. */
 interface BoardPlace {
   openAt: NoteAt
-  onMove(node: NoteAt): void
+  /** The node the board shows, with its turn ("Your turn 3"). */
+  onMove(node: NoteAt, turn: string): void
 }
 
 /** The Report dialog over a board: whether it's open, and an import's part. */
@@ -1238,7 +1257,8 @@ function Viewer({
   // The Replay's node on the board (a line of a goal's tree is never one), kept as it moves.
   const mNode: NoteAt = mAt > 0 ? (mLine[mAt - 1] ?? null) : null
   const onMove = kept?.onMove
-  useEffect(() => onMove?.(mNode), [onMove, mNode])
+  const mTurn = mSteps.find((s) => s.node === mNode)?.turnText ?? 'Setup'
+  useEffect(() => onMove?.(mNode, mTurn), [onMove, mNode, mTurn])
   const showLine = (l: LineShown) => {
     setLineShown(l)
     const path = lineThrough(l.record, l.record.nodes.length - 1)

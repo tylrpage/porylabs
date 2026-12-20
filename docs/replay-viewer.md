@@ -352,7 +352,7 @@ buttons (WAI-ARIA): Enter, Space or Down opens on the first item, Up on the last
 Home and End move and wrap; Escape closes back to the button; Tab or a click elsewhere
 closes. View's viewpoints are a choice of one, the current one marked. Report is a plain
 button (one action) on every Replay and import, opening the Report dialog (below). Change answers shows on a finished
-import only. Export shows on every Replay and import, at its questions too. The ☰ is a popup (not
+import only. Export and Share link… show on every Replay and import, at its questions too. The ☰ is a popup (not
 a menu: it holds links and a select), closed by Escape or a click elsewhere.
 
 ### Report (M6.3)
@@ -465,6 +465,21 @@ link** dialog:
   last minute. Try again shortly.", "This Replay is too big to share. Export it instead."
 - A dialog, not a copy straight to the clipboard: Safari refuses a clipboard write that waits
   on a network request.
+
+Built (M6.5 03, `web/src/replay/ShareDialog.tsx`, the fingerprint and upload in
+`web/src/replay/share.ts`): File ▸ Share link… sits right after Export (both only where Export
+shows). The fingerprint is cyrb53 (53 bits, 14 hex digits) of the Replay file's JSON without
+`name`; an import at its questions counts its `stage` and `at` as content, as its file does.
+The dialog shows the newest link with a token whose fingerprint matches; else Create link
+posts the file gzipped (`CompressionStream`, `Content-Type: application/gzip`) to
+`/api/share` and adds `{ id, fingerprint, when, token }` to the Saved Replay's `shares` as soon
+as it's made. The link is `<the page's origin>/s/<id>`. Open at this position shows only where
+the board shows the record the file holds (a Replay or a finished import) and is past the
+start: the node is the one kept to reopen at, its label the caption's turn mid-sentence
+("your turn 3"; an all-seeing record's "Player 1's turn 2" stays). Copy writes the link to the
+clipboard and says "Copied" for 2 seconds; with no clipboard, it selects the field. Errors
+beside the three above: any other refusal says "The link couldn't be made. Try again
+shortly." About's Privacy note gains a second paragraph with the line below.
 
 **Opening a link** (`/s/<id>`): "Opening a shared Replay…", then:
 
