@@ -166,6 +166,7 @@ Settled with the owner (2026-12-20); the spec is `docs/replay-viewer.md`, "Share
   earlier links); Delete offers to stop a Replay's links
 - ☐ Opening `/s/<id>`: an unedited Replay already here opens, otherwise a new copy is saved
 - ☐ Link previews (the Replay's name) for Discord and others; About's privacy note
+[Tickets](https://github.com/tylrpage/porylabs/issues?q=milestone%3AM6.5)
 
 ## M6.4 — Replays home ☐
 - ☐ Your Replays, the home page since M6.3, gets its real design; the Deck and Odds pages go
