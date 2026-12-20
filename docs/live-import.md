@@ -83,8 +83,8 @@ count.
   started over. The caption row above the board keeps captioning actions.
 - The board shows the game just before the action in question. A print question (a card
   question whose options are prints, and the opponent's prints question) shows it just
-  after the action instead, with the card in question drawn as a question mark over its
-  name where the action put it, outlined (owner, 2026-12-19): the board, the log and the
+  after the action instead, with the card in question drawn as a question mark (its
+  name only in the button's label) where the action put it, outlined (owner, 2026-12-19): the board, the log and the
   close-up never show the print the record uses for now, and the knowledge (the opponent's
   deck list) is as just before the action. You can scrub back, never past the question
   (later picks may still change). The timeline marks the question's
@@ -98,10 +98,11 @@ count.
   from?"), never a panel of identical attached cards.
 - **Anything else** (a print, a prize): the options fold out of the banner like the note bar
   (owner, 2026-12-19; was a panel in the board's place, with the banner's Show board / Show
-  question): one box with the banner's width, cut corners and cyan, reaching down over the
+  question): one box with the banner's width and cut corners, cyan behind the banner's part and the
+  page's near white (`--bg`) behind the options, under a line, reaching down over the
   opponent's side to the middle of their Active Spot (at least a row of cards), so the
   caption and your side stay in view. Never a modal dialog, so the scrub buttons and the Log
-  column stay in reach. The options are card images in a balanced grid. A tap on the banner
+  column stay in reach. The options are card images in a balanced grid, centred in their height. A tap on the banner
   (anywhere but its buttons) unfolds them or folds them, and a tap anywhere else folds them
   (not in a close-up or other dialog); hovering the folded banner outlines it, as on the note
   bar. The panel's sticky top bar holds its actions (Back to your prizes). Folded, the board

@@ -640,15 +640,15 @@ input.replay-title {
   color: var(--muted);
 }
 
-/* A card whose print an import question asks about: a question mark over its name, in the
-   question banner's cyan. */
+/* A card whose print an import question asks about: a question mark, in the question
+   banner's cyan (its name is in the button's label). */
 .rc-question {
   background: color-mix(in oklch, var(--you) 18%, var(--surface));
   border: 2px dashed var(--you-line);
 }
 
 .rc-mark {
-  font-size: 48cqi;
+  font-size: 75cqi;
   font-weight: 700;
   line-height: 1;
   color: var(--you-line);
@@ -1963,10 +1963,20 @@ input.replay-title {
   filter: drop-shadow(0 0.3rem 0.6rem color-mix(in srgb, var(--text) 18%, transparent));
 }
 
-/* The options under a line that parts them from the banner's, centred in their height (at
-   the top once they overflow, so none are cut off). */
+/* The options under a line that parts them from the banner's, on the page's near white (the
+   cyan only for the banner's part), centred in their height (at the top once they overflow,
+   so none are cut off). The fill stops 1px inside the box's edge and follows its bottom
+   corner's cut (0.59px: 1px across the diagonal less the 1px offset from the corner). */
 .question-fold-panel > .question-panel {
   display: flex;
+  background: var(--bg);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - var(--cut) + 0.59px),
+    calc(100% - var(--cut) + 0.59px) 100%,
+    0 100%
+  );
   flex-direction: column;
   justify-content: safe center;
   padding-bottom: 0;
@@ -1977,9 +1987,9 @@ input.replay-title {
   margin-block: 0.75rem;
 }
 
-/* On the cyan, the panel's sticky bar takes the cyan too, square (the box has the corner). */
+/* The panel's sticky bar takes the options' colour, square (the box has the corner). */
 .question-fold-panel .question-panel-bar {
-  background: var(--fill);
+  background: var(--bg);
   clip-path: none;
 }
 

@@ -40,8 +40,7 @@ function Face({
   const card = print === null ? undefined : db.cardOfPrint(print)
   const image = useCardImage(card)
   if (back || print === null) return <CardBack />
-  const inQuestion = questionName(print)
-  if (inQuestion !== null) return <QuestionFace name={inQuestion} />
+  if (questionName(print) !== null) return <QuestionFace />
   if (image.src) {
     const high = large ? highResImage(image.src) : undefined
     if (high) {
@@ -94,14 +93,14 @@ function HighRes({ src }: { src: string }) {
   )
 }
 
-/** A card whose print an import question asks about: its name under a question mark. */
-function QuestionFace({ name }: { name: string }) {
+/** A card whose print an import question asks about: a question mark (the button round it
+ *  names the card). */
+function QuestionFace() {
   return (
     <span className="rc rc-blank rc-question">
       <span className="rc-mark" aria-hidden="true">
         ?
       </span>
-      <span className="rc-name">{name}</span>
     </span>
   )
 }
