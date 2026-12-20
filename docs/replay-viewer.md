@@ -510,7 +510,7 @@ the record's node count (an import at its questions has none: the start); it is 
 the Saved Replay's position before the address changes. A server answer other than 404 says
 "The shared Replay couldn't be loaded. Try again shortly."
 
-**Delete** of a Replay holding links this browser made asks "Also stop sharing its 2 links?"
+**Delete** of a Replay holding links this browser made asks "Also stop sharing its link?" (for two or more, "its 2 links?")
 (a checkbox, ticked) in its confirmation, since their tokens go with it.
 
 Built (M6.5 05, Stop sharing in `ShareDialog.tsx`, `stopShare` and `stopMadeLinks` in

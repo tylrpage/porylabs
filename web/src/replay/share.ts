@@ -131,9 +131,9 @@ export function deleteFailed(error: StopError): string {
   return `${STOP_FAILED[error]} The Replay wasn't deleted.`
 }
 
-/** Delete's offer to stop a Replay's links ("Also stop sharing its 2 links?"). */
+/** Delete's offer to stop a Replay's links ("Also stop sharing its link?", "… its 2 links?"). */
 export function stopOffer(n: number): string {
-  return `Also stop sharing its ${n} ${n === 1 ? 'link' : 'links'}?`
+  return n === 1 ? 'Also stop sharing its link?' : `Also stop sharing its ${n} links?`
 }
 
 /** The link on this site: `/s/<id>`, with `?at=<node>` when it opens past the start. */

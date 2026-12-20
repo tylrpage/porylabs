@@ -8,6 +8,7 @@ import {
   createShare,
   shareUrl,
   stopMadeLinks,
+  stopOffer,
   stopShare,
   turnWords,
 } from './share.ts'
@@ -166,5 +167,12 @@ describe('the link', () => {
     expect(turnWords('Your turn 3')).toBe('your turn 3')
     expect(turnWords("Opponent's turn 2")).toBe("opponent's turn 2")
     expect(turnWords("Player 1's turn 2")).toBe("Player 1's turn 2")
+  })
+})
+
+describe("Delete's offer to stop a Replay's links", () => {
+  it('says "its link" for one, and counts two or more', () => {
+    expect(stopOffer(1)).toBe('Also stop sharing its link?')
+    expect(stopOffer(2)).toBe('Also stop sharing its 2 links?')
   })
 })
