@@ -137,9 +137,11 @@ dialog {
   margin: 0 0 0.75rem;
 }
 
-/* The wordmark in running text: the text's size. */
+/* The wordmark in running text: the text's size, and pulled back by the p's nudge right
+   (.brand-logo svg's left) so it lines up with the text's edge. */
 .brand.inline {
   font-size: inherit;
+  margin-left: -0.25em;
 }
 
 .welcome-actions {
