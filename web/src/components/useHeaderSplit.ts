@@ -22,7 +22,7 @@ export function useHeaderSplit(
       for (const el of [a, b]) {
         if (el && !watched.has(el)) {
           watched.add(el)
-          observer.observe(el)
+          observer?.observe(el)
         }
       }
       const left = a?.getBoundingClientRect().right
@@ -43,8 +43,9 @@ export function useHeaderSplit(
     }
     // The bar, and the parts once found: the replay's log pane comes and goes with the
     // window's width, and the board beside it resizes when it does.
-    const observer = new ResizeObserver(soon)
-    observer.observe(bar)
+    // Test DOMs lack ResizeObserver; the window's resize covers most changes anyway.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(soon)
+    observer?.observe(bar)
     window.addEventListener('resize', soon)
     // The parts can mount after the bar (a Replay's board after its loading text).
     const mounts = new MutationObserver(soon)
@@ -52,7 +53,7 @@ export function useHeaderSplit(
     place()
     return () => {
       cancelAnimationFrame(frame)
-      observer.disconnect()
+      observer?.disconnect()
       mounts.disconnect()
       window.removeEventListener('resize', soon)
     }

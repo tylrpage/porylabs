@@ -234,9 +234,9 @@ describe('Live log import', () => {
       const shown = await screen.findByRole('region', { name: 'A few questions before the replay' })
       expect(screen.queryByRole('region', { name: 'Import question' })).toBeNull()
       expect(shown).toHaveTextContent(
-        "A PTCG Live log leaves some details out, so we've worked out as much about the game as possible.",
+        "A PTCG Live log leaves some details out, but we've worked out as much about the game as possible.",
       )
-      expect(shown).toHaveTextContent('Every option shown fits the rest of the game.')
+      expect(shown).toHaveTextContent('Every option shown is valid and fits the rest of the game.')
       expect(shown).toHaveTextContent(
         'An answer can settle other questions, so the question count may go down.',
       )
