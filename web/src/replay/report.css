@@ -2,10 +2,13 @@
    (the header's Report, About's, the menu bar's), so not in the lazily loaded replay.css. */
 
 /* Report stands out from the menus: always filled, in the tertiary pink, at the menu bar's
-   size wherever it is. Just the flag; "Report" is its name and the hover says what it's for. */
+   size wherever it is. Just the flag; "Report" is its name and the hover says what it's for.
+   Near square: little padding around a big flag, the vertical padding trimmed by what the
+   flag grew, so it keeps the menu bar's height. */
 .menu-button.report-button {
   flex: none;
   font-size: 0.9rem;
+  padding: 0.14rem 0.45rem;
   --edge: var(--tertiary);
   --fill: var(--tertiary);
   display: inline-flex;
@@ -42,8 +45,8 @@
 
 .report-button .icon {
   display: inline-block;
-  width: 1.27em;
-  height: 1.27em;
+  width: 1.4em;
+  height: 1.4em;
   vertical-align: -0.2em;
 }
 
