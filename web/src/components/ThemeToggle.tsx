@@ -62,8 +62,7 @@ export default function ThemeToggle() {
       }}
     >
       <span className="theme-toggle-thumb cut" aria-hidden="true" />
-      <Icon name="sun" />
-      <Icon name="moon" />
+      <Icon name={dark ? 'moon' : 'sun'} />
       <span id={tip} className="hover-tip theme-tip cut floating" aria-hidden="true">
         {dark ? 'Switch to light' : 'Switch to dark'}
       </span>

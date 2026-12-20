@@ -352,51 +352,53 @@ a {
 }
 
 /* The theme toggle (ThemeToggle.tsx): a switch at the header's right end, after the tabs. A
-   cut-corner track with the sun and the moon at its ends, and a thumb, cut and filled like
-   the primary button, that slides over the scheme in use. Its icon turns --on-accent. */
+   cut-corner slot with a thumb, cut and filled like the primary button, a little bigger than
+   the slot so it stands out over it: left for light, right for dark. The free half shows the
+   scheme in use, a sun or a moon. Sizes in em, from the toggle's font size. */
 .theme-toggle {
+  --slot-w: 3em;
+  --thumb-w: 1.6em;
+  --overhang: 0.12em;
   position: relative;
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.2rem 0.3rem;
+  width: var(--slot-w);
+  height: 1.45em;
+  padding: 0;
   font-size: 0.85rem;
   color: var(--muted);
-}
-.theme-toggle .icon {
-  position: relative;
-  width: 1.2em;
-  height: 1.2em;
-  transition: color 0.15s;
-}
-.theme-toggle[aria-checked='false'] .icon:first-of-type,
-.theme-toggle[aria-checked='true'] .icon:last-of-type {
-  color: var(--on-accent);
 }
 .theme-toggle-thumb {
   --cut: 0.35rem;
   --edge: var(--accent);
   --fill: var(--accent);
   position: absolute;
-  top: 0.1rem;
-  bottom: 0.1rem;
-  left: 0.1rem;
-  /* One icon's slot: its width plus the padding round it, less the track's inset. */
-  width: calc(1.2em + 0.4rem);
+  top: calc(-1px - 0.2em);
+  bottom: calc(-1px - 0.2em);
+  left: calc(-1px - var(--overhang));
+  width: var(--thumb-w);
   transition: transform 0.15s ease;
 }
 .theme-toggle[aria-checked='true'] .theme-toggle-thumb {
-  /* Over the moon: one icon and the gap along. */
-  transform: translateX(calc(1.2em + 0.3rem));
+  transform: translateX(calc(var(--slot-w) - var(--thumb-w) + 2 * var(--overhang)));
 }
 .theme-toggle:hover .theme-toggle-thumb {
   --fill: var(--accent-line);
   --edge: var(--accent-line);
 }
+/* The icon centred in the half the thumb leaves free. */
+.theme-toggle .icon {
+  position: absolute;
+  top: 50%;
+  width: 1em;
+  height: 1em;
+  translate: -50% -50%;
+  left: calc((var(--thumb-w) - var(--overhang) + var(--slot-w)) / 2 - 1px);
+}
+.theme-toggle[aria-checked='true'] .icon {
+  left: calc((var(--slot-w) - var(--thumb-w) + var(--overhang)) / 2 - 1px);
+}
 @media (prefers-reduced-motion: reduce) {
-  .theme-toggle-thumb,
-  .theme-toggle .icon {
+  .theme-toggle-thumb {
     transition: none;
   }
 }

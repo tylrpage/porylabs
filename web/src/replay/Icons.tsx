@@ -20,7 +20,7 @@ const paths = {
   nextTurn: 'M11.5 3h2v10h-2zM2.5 3v10L7 8zM7 3v10l4.5-5z',
   // A question mark: the dot here, the hook stroked (below). An import question's place.
   question: 'M6.8 13.2a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0z',
-  // A disc with eight rays (stroked, below), and a crescent: the theme toggle's two ends.
+  // A disc with eight rays (stroked, below), and a crescent: the theme toggle's light and dark.
   sun: 'M5.2 8a2.8 2.8 0 1 0 5.6 0a2.8 2.8 0 1 0-5.6 0z',
   moon: 'M9.5 2.2A6 6 0 1 0 13.6 10.2A5.3 5.3 0 0 1 9.5 2.2z',
 }
