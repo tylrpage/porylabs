@@ -135,23 +135,10 @@ input.replay-title {
   --fill: color-mix(in srgb, var(--text) 5%, var(--surface));
 }
 
-/* Report stands out from the menus: always filled, in the tertiary pink, at the bar's right
-   end beside the ☰ (which then needn't push itself right). */
-.menu-button.report-button {
-  flex: none;
+/* The Report button's own look is in report.css. At the bar's right end beside the ☰ (which then
+   needn't push itself right). */
+.menu-bar .report-button {
   margin-left: auto;
-  --edge: var(--tertiary);
-  --fill: var(--tertiary);
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  color: var(--on-tertiary);
-  font-weight: 600;
-}
-
-.menu-button.report-button:hover {
-  --edge: var(--tertiary-text);
-  --fill: var(--tertiary);
 }
 
 .report-button + .site-menu {
@@ -2430,17 +2417,7 @@ input.replay-title {
   box-sizing: border-box;
 }
 
-/* Report (docs/replay-viewer.md, "Report (M6.3)"): what it attaches, a checkbox per goal. */
-.report-kind {
-  display: block;
-  margin-bottom: 0.5rem;
-}
-
-.report-attaches {
-  margin: 0.25rem 0 0.5rem;
-  padding-left: 1.25rem;
-}
-
+/* Report (docs/replay-viewer.md, "Report (M6.3)"): a checkbox per goal. */
 .report-goals {
   margin: 0 0 0.5rem;
   border: 1px solid var(--border, currentColor);

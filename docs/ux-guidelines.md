@@ -220,6 +220,9 @@ Replays and notes".
   dialog, and it says what gets sent. No question panel, prize panel or goal card has its own
   report button; the report attaches every goal in the Replay with its run, and its error when
   it failed, and says which one is open. The one exception is the import's stop note, which says what stopped the import.
+  Away from an open Replay, the site header has the same Report button (and About has it in
+  its text), opening the same dialog with only what you write and the site's version
+  (owner, 2026-12-19). It looks the same everywhere (`replay/report.css`).
 - **A node's note is read and written on the board** (owner, 2026-12-17): the note bar at its
   top, like a slide's speaker notes; the log only marks and jumps (a glimpse on hover, as on
   the timeline).

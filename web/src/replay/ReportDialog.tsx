@@ -6,6 +6,7 @@ import { useState } from 'react'
 import type { CardDb } from '../cards/db.ts'
 import type { Solver } from '../game/solver.ts'
 import Dialog from './Dialog.tsx'
+import './report.css'
 import { downloadJson } from './download.ts'
 import { goalText } from './goals.ts'
 import {
@@ -35,7 +36,8 @@ export interface ReportFrom {
   going: GoalGoing | null
   /** The card data with support (names a line's cards), once loaded. */
   db: CardDb | null
-  solver: Solver
+  /** Needed only for goals; the About page's report has none and loads no solver. */
+  solver?: Solver
   /** The card-support data version. */
   cardSupport: string
 }
@@ -61,15 +63,18 @@ export default function ReportDialog({ from, onClose }: { from: ReportFrom; onCl
   const [text, setText] = useState('')
   const [sending, setSending] = useState<Sending>('idle')
   const json = () => {
-    const goals = from.goals.map(({ goal, words, run }) =>
-      goalReport({
-        goal,
-        goalText: goalText(goal, words, goal.node === from.at?.node ? from.going : null),
-        run,
-        db: from.db,
-        solver: from.solver,
-      }),
-    )
+    const solver = from.solver
+    const goals = !solver
+      ? []
+      : from.goals.map(({ goal, words, run }) =>
+          goalReport({
+            goal,
+            goalText: goalText(goal, words, goal.node === from.at?.node ? from.going : null),
+            run,
+            db: from.db,
+            solver,
+          }),
+        )
     const open = from.goals.findIndex((g) => g.goal.id === from.open)
     return reportJson({
       kind,

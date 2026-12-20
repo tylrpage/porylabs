@@ -16,6 +16,7 @@ import { Link, useNavigate } from 'react-router'
 import Wordmark from '../components/Wordmark.tsx'
 import SiteNav from '../components/SiteNav.tsx'
 import ThemeSelect from '../components/ThemeSelect.tsx'
+import ReportButton from './ReportButton.tsx'
 import type { GameRecord } from '../game/solver.ts'
 import type { Viewer as Seen } from '../game/types/Viewer'
 import Dialog from './Dialog.tsx'
@@ -119,12 +120,7 @@ export default function MenuBar({ replay }: { replay?: ReplayMenus }) {
         </>
       )}
       {/* At the right end, beside the ☰. */}
-      {replay?.report && (
-        <button type="button" className="menu-button report-button" onClick={replay.report}>
-          <Icon name="report" />
-          Report
-        </button>
-      )}
+      {replay?.report && <ReportButton onClick={replay.report} />}
       <SiteMenu />
       {newOpen && (
         <Suspense fallback={null}>

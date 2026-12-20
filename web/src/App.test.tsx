@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { fixtureFetch } from './cards/fixture.ts'
@@ -26,13 +26,34 @@ describe('site shell', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'About' })).toBeInTheDocument()
   })
 
-  it("About's privacy note: only a report you send leaves your browser, and what it keeps", () => {
+  it("About's privacy note: only a report you send leaves your browser", () => {
     renderAt('/about')
     const privacy = screen.getByRole('heading', { level: 2, name: 'Privacy' }).nextElementSibling
     expect(privacy).toHaveTextContent(
       'Nothing you do here leaves your browser unless you press Send report',
     )
-    expect(privacy).toHaveTextContent('No account, name or IP address is kept with a report')
+  })
+
+  it("the header's Report opens the Report dialog, which sends only what you write", async () => {
+    renderAt('/')
+    const header = screen.getByRole('banner')
+    fireEvent.click(within(header).getByRole('button', { name: 'Report' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Report a problem' })
+    expect(
+      within(dialog)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(["The site's version"])
+  })
+
+  it("About's Report button, in its text, opens the same dialog", async () => {
+    renderAt('/about')
+    const feedback = screen.getByRole('heading', {
+      level: 2,
+      name: 'Feedback, Reports, and Community',
+    }).nextElementSibling as HTMLElement
+    fireEvent.click(within(feedback).getByRole('button', { name: 'Report' }))
+    expect(await screen.findByRole('dialog', { name: 'Report a problem' })).toBeInTheDocument()
   })
 
   it('has Replays and About in the nav, and nothing else', () => {

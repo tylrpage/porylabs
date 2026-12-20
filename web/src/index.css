@@ -258,6 +258,11 @@ a {
   margin-left: auto;
 }
 
+/* About's Report button, in a sentence: the menu bar's button, centred on the line. */
+.menu-button.report-button.in-text {
+  vertical-align: middle;
+}
+
 .site-nav {
   display: flex;
   flex-wrap: wrap;

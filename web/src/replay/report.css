@@ -1,0 +1,50 @@
+/* Report (docs/replay-viewer.md, "Report (M6.3)"): the button and the dialog, on every page
+   (the header's Report, About's, the menu bar's), so not in the lazily loaded replay.css. */
+
+/* Report stands out from the menus: always filled, in the tertiary pink, at the menu bar's
+   size wherever it is. */
+.menu-button.report-button {
+  flex: none;
+  font-size: 0.9rem;
+  --edge: var(--tertiary);
+  --fill: var(--tertiary);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--on-tertiary);
+  font-weight: 600;
+}
+
+.menu-button.report-button:hover {
+  --edge: var(--tertiary-text);
+  --fill: var(--tertiary);
+}
+
+.report-button .icon {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.2em;
+}
+
+.dialog.report textarea {
+  width: 100%;
+}
+
+.dialog.report .paste-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+/* What it attaches. */
+.report-kind {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+.report-attaches {
+  margin: 0.25rem 0 0.5rem;
+  padding-left: 1.25rem;
+}
