@@ -99,6 +99,48 @@ dialog {
   overscroll-behavior: contain;
 }
 
+/* Dialogs (replay/Dialog.tsx), on any page */
+
+.dialog {
+  max-width: min(36rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 1rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--text);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+
+.dialog h2 {
+  margin: 0 2.5rem 0.5rem 0;
+  font-size: 1.1rem;
+}
+
+.dialog h3 {
+  margin: 0.75rem 0 0.35rem;
+  font-size: 0.9rem;
+}
+
+.dialog-close {
+  float: right;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: -0.25rem -0.25rem 0 0.5rem;
+}
+
+.dialog.welcome p {
+  margin: 0 0 0.75rem;
+}
+
+.welcome-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 a {
   color: var(--accent-text);
 }

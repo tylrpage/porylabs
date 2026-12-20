@@ -2,6 +2,7 @@ import { Link, Outlet, useLocation, useMatch } from 'react-router'
 import Disclaimer from './Disclaimer.tsx'
 import SiteNav from './SiteNav.tsx'
 import ThemeSelect from './ThemeSelect.tsx'
+import WelcomeDialog from './WelcomeDialog.tsx'
 import Wordmark from './Wordmark.tsx'
 
 export default function Layout() {
@@ -33,6 +34,7 @@ export default function Layout() {
           <a href="https://github.com/tylrpage/porylabs">Source code</a> under the GNU AGPL v3.0.
         </p>
       </footer>
+      <WelcomeDialog />
     </div>
   )
 }
