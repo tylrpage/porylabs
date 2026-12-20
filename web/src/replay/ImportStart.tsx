@@ -158,14 +158,16 @@ function LiveZone({
     <section className="import-zone cut" aria-labelledby={`${id}-h`}>
       <div className="zone-head">
         <h2 id={`${id}-h`}>Import from PTCG Live</h2>
-        <SampleSelect
-          samples={LIVE_SAMPLES}
-          onPick={(s) => {
-            setLog(s.log)
-            setDeck(s.deck)
-            setProblems([])
-          }}
-        />
+        {import.meta.env.DEV && (
+          <SampleSelect
+            samples={LIVE_SAMPLES}
+            onPick={(s) => {
+              setLog(s.log)
+              setDeck(s.deck)
+              setProblems([])
+            }}
+          />
+        )}
       </div>
       <p className="muted small">
         After a game, copy the log from PTCG Live and paste it here with the decklist you played.
