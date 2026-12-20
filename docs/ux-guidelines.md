@@ -193,7 +193,7 @@ contain` (`-x` for rows that only scroll sideways, so a vertical wheel over a wi
   game, explained on hover, for players who don't need the game recreated exactly.
 - **Support marks show with analysis, never on the plain board** (owner, 2026-11-30).
   Analysis results list "Unsupported cards" and mark them inside the line tree, and the
-  board's marks show while the Analysis tab or sheet is open; a replay without analysis
+  board's marks show while the Calculate tab or sheet is open; a replay without analysis
   stays clean.
 - **A log entry jumps to its node from anywhere in it** (owner, 2026-12-17): its text,
   changes and icons let the click through; only their own buttons (card names, the Note
@@ -235,7 +235,7 @@ Replays and notes".
 - **A node's note is read and written on the board** (owner, 2026-12-17): the note bar at its
   top, like a slide's speaker notes; the log only marks and jumps (a glimpse on hover, as on
   the timeline).
-- **Answers are about where you are.** The Analysis tab shows the current node's goals;
+- **Answers are about where you are.** The Calculate tab shows the current node's goals;
   the rest of the Replay is a short list of jump links, and markers on the timeline and in
   the log. Never a wall of every result.
 - **A form that's empty opens ready to fill.** Where there's nothing yet (no goals at

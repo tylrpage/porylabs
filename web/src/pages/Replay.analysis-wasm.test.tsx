@@ -43,8 +43,8 @@ describe('the Analysis tab through the WASM solver', () => {
     openReplay()
     await screen.findByRole('slider', { name: 'Action' })
     fireEvent.keyDown(window, { key: 'End' })
-    fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
-    const sheet = screen.getByRole('dialog', { name: 'Analysis' })
+    fireEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+    const sheet = screen.getByRole('dialog', { name: 'Calculate' })
 
     // In hand: Fighting Gong, Ultra Ball, 4 Psychic Energy; Riolu Active. The prizes are
     // known, so the deck is too: 1 Makuhita (the other is prized), 2 Mega Lucario ex. With no
@@ -69,8 +69,8 @@ describe('the Analysis tab through the WASM solver', () => {
     openReplay()
     await screen.findByRole('slider', { name: 'Action' })
     fireEvent.keyDown(window, { key: 'End' })
-    fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
-    const sheet = screen.getByRole('dialog', { name: 'Analysis' })
+    fireEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+    const sheet = screen.getByRole('dialog', { name: 'Calculate' })
 
     // Mega Lucario ex (its attacks have no effect yet) and the Ultra Ball left in the deck,
     // which finds any Pokémon, and the Ultra Ball in the hand (named once). Poké Pad can't (a
@@ -91,8 +91,8 @@ describe('the Analysis tab through the WASM solver', () => {
     openReplay()
     await screen.findByRole('slider', { name: 'Action' })
     fireEvent.keyDown(window, { key: 'End' })
-    fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
-    const sheet = screen.getByRole('dialog', { name: 'Analysis' })
+    fireEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+    const sheet = screen.getByRole('dialog', { name: 'Calculate' })
 
     // Only Ultra Ball (in hand) finds Mega Lucario ex: its line.
     findOdds(sheet, 'Mega Lucario ex', 1)

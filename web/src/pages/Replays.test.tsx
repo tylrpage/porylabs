@@ -93,8 +93,8 @@ describe('Your Replays', () => {
     fireEvent.click(rowLink((await rows())[0]))
     await toEnd()
     expect(noteStrip()).toHaveAccessibleName('Note: Changed note')
-    fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
-    const sheet = screen.getByRole('dialog', { name: 'Analysis' })
+    fireEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+    const sheet = screen.getByRole('dialog', { name: 'Calculate' })
     expect(within(sheet).getAllByRole('article')).toHaveLength(1)
   })
 

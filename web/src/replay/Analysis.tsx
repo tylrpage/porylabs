@@ -161,7 +161,7 @@ export default function Analysis({
   if (place.kind === 'importing')
     return (
       <div className="analysis">
-        <p>Analysis opens once the import is finished.</p>
+        <p>Calculate opens once the import is finished.</p>
       </div>
     )
   if (place.kind === 'notMainLine')
@@ -174,7 +174,7 @@ export default function Analysis({
   if (place.kind === 'notYourTurn')
     return (
       <div className="analysis">
-        <p>Analysis runs on your turns.</p>
+        <p>Calculate works on your turns.</p>
         {place.jump && (
           <button type="button" onClick={place.jump.go}>
             {place.jump.label}
@@ -191,7 +191,7 @@ export default function Analysis({
       onScroll={scroll && ((e) => scroll.onScroll(e.currentTarget.scrollTop))}
     >
       <p className="analysis-disclaimer muted small">
-        Analysis is in beta: it doesn't find every line, and many cards aren't supported yet.
+        Calculate is in beta: it doesn't find every line, and many cards aren't supported yet.
         Unsupported cards are marked <UnsupportedIcon />.
       </p>
       {goals.length === 0 && <p>Ask how likely you were to reach a goal from here, and how.</p>}

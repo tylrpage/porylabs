@@ -59,8 +59,8 @@ const renderAt = async (at: number) => {
 }
 
 const openAnalysis = () => {
-  fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
-  return screen.getByRole('dialog', { name: 'Analysis' })
+  fireEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+  return screen.getByRole('dialog', { name: 'Calculate' })
 }
 const cards = (sheet: HTMLElement) => within(sheet).queryAllByRole('article')
 const combo = (scope: HTMLElement, name: string) =>

@@ -55,8 +55,8 @@ const renderReplay = async (at: 'Home' | 'End' = 'End') => {
 }
 
 const openAnalysis = () => {
-  fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
-  return screen.getByRole('dialog', { name: 'Analysis' })
+  fireEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+  return screen.getByRole('dialog', { name: 'Calculate' })
 }
 const cards = (sheet: HTMLElement) => within(sheet).queryAllByRole('article')
 const click = (scope: HTMLElement, name: string) =>
@@ -185,7 +185,7 @@ describe('markers, icons and more goals', () => {
     fireEvent.click(
       within(log).getByRole('button', { name: /^Has a goal: At least 1 Mega Lucario ex/ }),
     )
-    const sheet = screen.getByRole('dialog', { name: 'Analysis' })
+    const sheet = screen.getByRole('dialog', { name: 'Calculate' })
     expect(cards(sheet)[0]).toHaveTextContent('At least 1 Mega Lucario ex in hand')
     expect(running()).toHaveLength(1)
   })

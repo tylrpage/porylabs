@@ -94,7 +94,7 @@ with none of Live's art, mat, badge shapes or colours.
   draft's close-up says "Not yet reviewed"; drafts get nothing on the board or in the log.
   Support info (the badge, "unsupported" in labels, the close-up's "Unsupported: …") shows
   only with analysis, where it matters to the user (owner, 2026-11-29/30). Built (M6 06): the
-  viewer loads the support data the first time the Analysis tab or sheet opens, and the
+  viewer loads the support data the first time the Calculate tab or sheet opens, and the
   board gets it only while one is open (the marks come from the data, so drafts say "Not yet
   reviewed" only then too); the viewer works when the file can't load.
   The site reads each card's support and review from `web/public/data/card-support.json`, which
@@ -195,7 +195,7 @@ at the node, by the viewpoint's player or players, during either player's turn
 - **Analysis** (M6) goes in the log's place: on wide screens the right column gets tabs
   **Log | Analysis**, so the board stays beside the line tree; on narrow screens a second
   bottom button opens it as a sheet like the log. The knowledge above stays on the board,
-  not in the Analysis tab. Its design is the next section.
+  not in the Calculate tab. Its design is the next section.
 
 ## Analysis, Replays and notes (M6)
 
@@ -383,7 +383,7 @@ an import, "Every goal in this Replay, and the one you have open" when the Repla
 and "The site's version" (M6.3 17). The file holds those and the kind, and nothing else: no
 notes. A goal not run since the page opened (its node not reached) goes in with `"run":
 "notRun"` and no answer. **The goal you have open** (goal cards don't collapse, so it's read
-from what's on screen): the goal whose line the board shows, else, with Analysis open, the
+from what's on screen): the goal whose line the board shows, else, with Calculate open, the
 only goal at this node; none otherwise (several goals and no line shown, or Analysis closed).
 The usernames are also replaced in the import's question text and stop. The repro script
 and the `analysis-report` skill read a goal of it, the open one by default; an import's part is
@@ -613,7 +613,7 @@ opponent's area only their name ("Opponent"), since the passive opponent's cards
 unknown. The log has one entry, "New game from your decklist", under Setup; the timeline is
 a single point and the scrub buttons are disabled.
 
-### The Analysis tab
+### The Calculate tab
 
 - **This node's goals**, each a card: the goal in words, the horizon, the thinning option
   (a dropdown that reruns the goal, `docs/solver.md`, "The thinning option"), the result and
@@ -629,12 +629,12 @@ a single point and the scrub buttons are disabled.
   back to the same place in the tree, scroll included.
 - **Whose knowledge:** always the turn player's, whatever Viewpoint shows (on an
   all-seeing record either player's turns can be analysed). On an imported Live record, a
-  node in the opponent's turn shows "Analysis runs on your turns" and a button to your
+  node in the opponent's turn shows "Calculate works on your turns" and a button to your
   nearest turn. Setup nodes of an import use the node 0 form (below), with who goes first
   fixed by the record. While an import is still at its questions, the tab takes no goals
-  and says "Analysis opens once the import is finished." (owner, 2026-12-18).
+  and says "Calculate opens once the import is finished." (owner, 2026-12-18).
 - **Support marks** (the unsupported badge, "unsupported" in labels, the close-up's
-  "Unsupported: …") show while the Analysis tab or sheet is open, and only then. The support
+  "Unsupported: …") show while the Calculate tab or sheet is open, and only then. The support
   data loads the first time it opens.
 - UI text says goal, line, odds; never "question" (the import's word), "solver", "Replay
   analysis" or "called".
@@ -802,7 +802,7 @@ One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the
   at the entry's left edge over its card and the gap beside the log), never the text: it jumps
   there and unfolds the note bar. Hovering the timeline's note marker or the Note button shows
   the same tip: "Note: " and the note on one line, capped near 20 characters at a word with
-  "…" (owner, 2026-12-17). The goal icon jumps there and opens Analysis.
+  "…" (owner, 2026-12-17). The goal icon jumps there and opens Calculate.
   Built (`web/src/replay/NoteBox.tsx`): folded, a button in the box's place (aria "Note:
   <first line>" or "Add a note"), kept hidden in place while unfolded so the board never
   moves; unfolded, the textarea grows from the same top edge, its height measured to the
@@ -824,8 +824,8 @@ One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the
   slider for keyboard and screen readers.
 - Damage badges are neutral (text colour), so they never read as a player's colour.
 - Special Energy is a ringed neutral circle; its name is in the label and the close-up.
-- The Analysis tab (M6 06): setup nodes have setup goals (M6 15); the end of the
-  game says "Analysis runs on your turns" like the opponent's turns (with the jump on a
+- The Calculate tab (M6 06): setup nodes have setup goals (M6 15); the end of the
+  game says "Calculate works on your turns" like the opponent's turns (with the jump on a
   player's record). A cancelled goal says "Cancelled" with **Find odds** to run it again
   (Edit and Delete came with 07). The builder has **Cancel** when the node already has
   goals. "Unsupported cards" and the drafts count cover the turn player's whole decklist
@@ -846,7 +846,7 @@ One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the
 - Goals in the Replay (M6 07): a goal is stored as the builder's rows (typed parts, so Edit
   reopens it exactly) with its horizon and note; results are never stored. A code with a goal
   part or horizon this version can't read refuses to open, with a message. Goals are set on the
-  main line only (a branch says so). On a branch line the Analysis tab shows "Goals are kept on
+  main line only (a branch says so). On a branch line the Calculate tab shows "Goals are kept on
   the main line." A goal's link under "n more goals" reads "Turn: goal in words".
 - Goal parts (M6 12, 13): each builder row starts with a **Part** dropdown (In hand, In play,
   Can attack, Energy attached); changing it starts the row afresh. Can attack lists the deck's Pokémon

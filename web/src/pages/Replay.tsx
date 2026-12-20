@@ -1875,7 +1875,7 @@ function Viewer({
                     Log
                   </button>
                   <button type="button" onClick={() => setAnalysisSheet(true)}>
-                    Analysis <BetaTag />
+                    Calculate <BetaTag />
                   </button>
                 </span>
               )}
@@ -1883,8 +1883,8 @@ function Viewer({
           </div>
         </div>
         {wide && (
-          <section className="replay-log cut" aria-label="Log and analysis">
-            <div className="replay-tabs" role="tablist" aria-label="Log or analysis">
+          <section className="replay-log cut" aria-label="Log and Calculate">
+            <div className="replay-tabs" role="tablist" aria-label="Log or Calculate">
               {(['log', 'analysis'] as const).map((t) => (
                 <button
                   key={t}
@@ -1900,7 +1900,7 @@ function Viewer({
                     'Log'
                   ) : (
                     <>
-                      Analysis <BetaTag />
+                      Calculate <BetaTag />
                     </>
                   )}
                 </button>
@@ -1938,11 +1938,11 @@ function Viewer({
       )}
       {!wide && analysisSheet && (
         <Dialog
-          label="Analysis"
+          label="Calculate"
           className="log-sheet analysis-sheet"
           onClose={() => setAnalysisSheet(false)}
         >
-          <h2>Analysis</h2>
+          <h2>Calculate</h2>
           {analysis}
         </Dialog>
       )}
@@ -1954,7 +1954,7 @@ function Viewer({
   )
 }
 
-/** Marks analysis as in beta. Seen, not read out: the tab and button keep the name "Analysis". */
+/** Marks analysis as in beta. Seen, not read out: the tab and button keep the name "Calculate". */
 function BetaTag() {
   return (
     <span className="beta-tag" aria-hidden="true">

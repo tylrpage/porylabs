@@ -34,8 +34,8 @@ describe('a node before the first deck search', () => {
     openReplay()
     await screen.findByRole('slider', { name: 'Action' })
     fireEvent.keyDown(window, { key: 'End' })
-    fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
-    const sheet = screen.getByRole('dialog', { name: 'Analysis' })
+    fireEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+    const sheet = screen.getByRole('dialog', { name: 'Calculate' })
     expect(sheet).not.toHaveTextContent('Not available yet')
 
     const select = within(sheet).getAllByRole('combobox', { name: 'Card or group' }).at(-1)!

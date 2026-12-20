@@ -44,9 +44,9 @@ const renderReplay = () => openReplay()
 
 /** Opens the Analysis sheet and waits for the support data to reach the board. */
 async function openAnalysis() {
-  fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Calculate' }))
   await waitFor(() => expect(document.querySelector('.unsupported-mark')).not.toBeNull())
-  return screen.getByRole('dialog', { name: 'Analysis' })
+  return screen.getByRole('dialog', { name: 'Calculate' })
 }
 
 /** Opens a card's close-up from its button and returns the dialog's text, then closes it. */

@@ -59,8 +59,8 @@ async function open() {
   openReplay()
   const slider = await screen.findByRole('slider', { name: 'Action' })
   fireEvent.keyDown(slider, { key: 'End' })
-  fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
-  return screen.getByRole('dialog', { name: 'Analysis' })
+  fireEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+  return screen.getByRole('dialog', { name: 'Calculate' })
 }
 
 /** The same goal at node 5, never reached in these tests (they jump to the end). */

@@ -54,8 +54,8 @@ const renderReplay = async () => {
 }
 
 const openAnalysis = () => {
-  fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
-  return screen.getByRole('dialog', { name: 'Analysis' })
+  fireEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+  return screen.getByRole('dialog', { name: 'Calculate' })
 }
 
 /** The last combobox of that name in the sheet (the newest row's). */

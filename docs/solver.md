@@ -27,7 +27,7 @@ same thing asked from node 0 of a **new record** made from the player's decklist
 always start from a new game); there the opening hand and mulligans are chance too. So the
 site has one flow, **Odds from here**, in the unified replay view, for a fresh game or any
 node of a record. Record-free deck stats stay on the odds page (to be overhauled), which
-links into it. The UX (start screen, Analysis tab, goal builder, line tree, Replays and
+links into it. The UX (start screen, Calculate tab, goal builder, line tree, Replays and
 notes) is `docs/replay-viewer.md`, "Analysis, Replays and notes" (owner, 2026-11-30).
 
 ## From where, knowing what

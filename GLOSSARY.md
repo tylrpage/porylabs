@@ -138,7 +138,7 @@ write it in. The only place a node's note is read or written.
 What a player sends the owner when something looks wrong: its kind (Bug, Suggestion or
 Other), their words plus what the site attaches (the node, the import's answers, every goal in
 the Replay and the **open goal**: the one whose line the board shows, else the only goal at the
-node with Analysis open). Sent to the reports database, or downloaded as a file.
+node with Calculate open). Sent to the reports database, or downloaded as a file.
 _Avoid_: bug report, feedback (for the thing sent; "Bug" is one kind of report)
 
 ## Engine
@@ -284,6 +284,7 @@ What the replay view shows of a node beyond the public board: what can be inferr
 cards, known deck top and bottom, the opponent's known cards) and the odds and lines toward a
 goal from that node. Its purpose is to show everything the player could have known at that
 moment.
+The replay view shows it in the **Calculate** tab (a sheet on a phone).
 _Avoid_: Explore, what-if, sandbox (playing on freely is not a feature)
 
 **Replay**:

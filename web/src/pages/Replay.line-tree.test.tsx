@@ -51,8 +51,8 @@ const renderReplay = async () => {
 }
 
 const openAnalysis = () => {
-  fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
-  return screen.getByRole('dialog', { name: 'Analysis' })
+  fireEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+  return screen.getByRole('dialog', { name: 'Calculate' })
 }
 
 function findOdds(sheet: HTMLElement, card: string, n = 1) {
@@ -158,7 +158,7 @@ describe('the line tree', () => {
     const pad = within(tree(sheet)).getByRole('button', { name: /Poké Pad.*Show it$/ })
     fireEvent.click(pad)
     // On a phone the sheet closes to show the board there.
-    expect(screen.queryByRole('dialog', { name: 'Analysis' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Calculate' })).toBeNull()
     expect(screen.getByText(/^Line:/)).toHaveTextContent(
       "Play Lillie's Determination, then if you draw a search for Makuhita (7%)",
     )
@@ -192,7 +192,7 @@ describe('the line tree', () => {
     box.scrollTop = 120
     fireEvent.scroll(box)
     fireEvent.click(within(tree(sheet)).getAllByRole('button', { name: /Show it$/ })[0])
-    expect(screen.queryByRole('dialog', { name: 'Analysis' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Calculate' })).toBeNull()
     const again = openAnalysis()
     expect(picked(picker(again, 'Your play'))).toBe('Play Judge · 75%')
     expect(again.querySelector<HTMLElement>('.analysis')!.scrollTop).toBe(120)

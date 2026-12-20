@@ -92,8 +92,8 @@ function goTo(match: (caption: string) => boolean) {
 const yours = (text: string) => (c: string) => c.startsWith('You') && c.includes(text)
 
 const openAnalysis = () => {
-  fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
-  return screen.getByRole('dialog', { name: 'Analysis' })
+  fireEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+  return screen.getByRole('dialog', { name: 'Calculate' })
 }
 
 function findOdds(sheet: HTMLElement, card: string) {
@@ -112,7 +112,7 @@ describe('the Analysis tab on an import', () => {
     await startQuestions()
     await screen.findByRole('region', { name: 'Import question' })
     const sheet = openAnalysis()
-    expect(sheet).toHaveTextContent('Analysis opens once the import is finished')
+    expect(sheet).toHaveTextContent('Calculate opens once the import is finished')
     expect(within(sheet).queryByRole('button', { name: 'Find odds' })).toBeNull()
   })
 
@@ -120,7 +120,7 @@ describe('the Analysis tab on an import', () => {
     await importFestivalLead()
     goTo((c) => c.startsWith('Opponent') && c.includes('Start turn'))
     const sheet = openAnalysis()
-    expect(sheet).toHaveTextContent('Analysis runs on your turns')
+    expect(sheet).toHaveTextContent('Calculate works on your turns')
     expect(within(sheet).queryByRole('button', { name: 'Find odds' })).toBeNull()
     const jump = within(sheet).getByRole('button', { name: /^Go to your turn \d+$/ })
     fireEvent.click(jump)

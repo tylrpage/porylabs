@@ -32,8 +32,8 @@ describe('the outs line', () => {
     openReplay()
     await screen.findByRole('slider', { name: 'Action' })
     fireEvent.keyDown(screen.getByRole('slider', { name: 'Action' }), { key: 'End' })
-    fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
-    const sheet = screen.getByRole('dialog', { name: 'Analysis' })
+    fireEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+    const sheet = screen.getByRole('dialog', { name: 'Calculate' })
 
     const select = within(sheet).getAllByRole('combobox', { name: 'Card or group' }).at(-1)!
     const option = within(select).getByRole('option', { name: 'Riolu' }) as HTMLOptionElement

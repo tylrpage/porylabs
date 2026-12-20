@@ -62,8 +62,8 @@ const renderReplay = async () => {
 
 /** The Analysis sheet, opened from its bottom button (the test window is narrow). */
 const openAnalysis = () => {
-  fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
-  return screen.getByRole('dialog', { name: 'Analysis' })
+  fireEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+  return screen.getByRole('dialog', { name: 'Calculate' })
 }
 
 /** Sets the builder's one row to at least `n` of a card or group, and finds its odds. */
@@ -88,7 +88,7 @@ describe('the Analysis tab', () => {
     expect(within(sheet).queryByRole('combobox', { name: 'By when' })).toBeNull()
     expect(within(sheet).getByRole('button', { name: 'Find odds' })).toBeInTheDocument()
     fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
-    expect(screen.queryByRole('dialog', { name: 'Analysis' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Calculate' })).toBeNull()
   })
 
   it('runs a goal in a worker, then shows it in words with its odds', async () => {
@@ -264,13 +264,13 @@ describe('the wide view', () => {
 
   it('puts Log | Analysis tabs in the log column, Log first for a game with no goals', async () => {
     await renderReplay()
-    const column = screen.getByRole('region', { name: 'Log and analysis' })
+    const column = screen.getByRole('region', { name: 'Log and Calculate' })
     const tabs = within(column).getAllByRole('tab')
     expect(tabs[0]).toHaveAccessibleName('Log')
-    expect(tabs[1]).toHaveAccessibleName('Analysis')
+    expect(tabs[1]).toHaveAccessibleName('Calculate')
     expect(tabs[1]).toHaveTextContent('Beta')
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
-    expect(screen.queryByRole('button', { name: 'Analysis' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Calculate' })).toBeNull()
 
     fireEvent.click(tabs[1])
     const panel = within(column).getByRole('tabpanel')

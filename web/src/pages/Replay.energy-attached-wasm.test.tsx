@@ -40,8 +40,8 @@ async function energyOn(
   openReplay()
   await screen.findByRole('slider', { name: 'Action' })
   fireEvent.keyDown(window, { key: 'End' })
-  fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
-  const sheet = screen.getByRole('dialog', { name: 'Analysis' })
+  fireEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+  const sheet = screen.getByRole('dialog', { name: 'Calculate' })
   const choose = (name: string, label: string) => {
     const select = within(sheet).getAllByRole('combobox', { name }).at(-1)!
     const option = within(select).getByRole('option', { name: label }) as HTMLOptionElement
