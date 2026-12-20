@@ -1,7 +1,7 @@
 // An import question (docs/live-import.md, Question screen): the banner that replaces the
-// toolbar, and the panel floating over the board for options that aren't cards on the board
-// (a print).
-import { useId, type ReactNode } from 'react'
+// toolbar, and the panel that folds down over the board for options that aren't cards on the
+// board (a print).
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useBalancedGrid } from '../components/useBalancedGrid.ts'
 import type { Pick } from '../game/types/Pick'
 import type { PrintsQuestion } from '../game/types/PrintsQuestion'
@@ -37,12 +37,6 @@ export interface Asking {
   confirm(pick: Pick): void
 }
 
-/** Switches between a question's panel and the board, for questions answered in a panel. */
-export interface PanelToggle {
-  board: boolean
-  toggle(): void
-}
-
 /** Back to the question's place on the board, from wherever the timeline was moved. */
 export interface ToQuestion {
   /** The board is at the question already. */
@@ -52,11 +46,9 @@ export interface ToQuestion {
 
 export function QuestionBanner({
   step,
-  view,
   toQuestion,
 }: {
   step: BannerStep
-  view?: PanelToggle
   toQuestion?: ToQuestion
 }) {
   const last = step.index === step.count - 1
@@ -92,11 +84,6 @@ export function QuestionBanner({
             Takes you back to the point in the game this question is about.
           </span>
         </span>
-      )}
-      {view && (
-        <button type="button" aria-pressed={view.board} onClick={view.toggle}>
-          {view.board ? 'Show question' : 'Show board'}
-        </button>
       )}
       {step.skip && (
         <span className="banner-tip-wrap">
@@ -176,7 +163,74 @@ export function ImportIntro({
   )
 }
 
-/** A question answered off the board, floating over it: its actions on top, in reach
+/**
+ * A question's options, folded down over the board like the note bar (docs/live-import.md,
+ * Question screen): unfolded, they reach down to the middle line, so your side stays in view;
+ * folded, one line at the top of the board says what's picked. Sits first inside
+ * `.board-wrap`, which holds the board. Opens unfolded.
+ */
+export function QuestionFold({
+  open,
+  onOpen,
+  summary,
+  children,
+}: {
+  open: boolean
+  onOpen(open: boolean): void
+  /** The folded line: what's picked so far. */
+  summary: string
+  children: ReactNode
+}) {
+  const bar = useRef<HTMLElement>(null)
+  const [reach, setReach] = useState<number | null>(null)
+  // How far down it reaches below the line: to the middle line (the caption), measured, since the board
+  // takes whatever height is spare. Unmeasured (no layout), the CSS height.
+  useLayoutEffect(() => {
+    const el = bar.current
+    const wrap = el?.parentElement
+    if (!open || !el || !wrap) return
+    const measure = () => {
+      const mid = wrap.querySelector('.board .mid')
+      if (!mid) return setReach(null)
+      const m = mid.getBoundingClientRect()
+      const middle = m.top + m.height / 2 - el.getBoundingClientRect().bottom
+      setReach(middle > 0 ? middle : null)
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(wrap)
+    return () => observer.disconnect()
+  }, [open])
+  return (
+    <section ref={bar} className="note-bar question-fold" aria-label="Options">
+      {/* One line, folded or not (the board never moves): it folds and unfolds the options,
+          which hang below it. */}
+      <button
+        type="button"
+        className="note-strip"
+        aria-expanded={open}
+        aria-label={open ? 'Fold the options' : `Show the options. ${summary}`}
+        onClick={() => onOpen(!open)}
+      >
+        <span className="note-first">
+          <strong>{open ? 'Fold the options' : 'Show the options'}</strong>{' '}
+          <span className="muted">· {summary}</span>
+        </span>
+        <span className="note-chevron" aria-hidden="true">
+          {open ? '▴' : '▾'}
+        </span>
+      </button>
+      {open && (
+        <div className="question-fold-panel" style={reach === null ? undefined : { height: reach }}>
+          {children}
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** A question answered off the board, folded down over it: its actions on top, in reach
  *  above a long list of options. The banner already shows the question, so the title is
  *  shown only with `heading` (a step within the question). */
 export function QuestionPanel({
@@ -191,7 +245,7 @@ export function QuestionPanel({
   children: ReactNode
 }) {
   return (
-    <section className="question-panel cut floating" aria-label={title}>
+    <section className="question-panel cut" aria-label={title}>
       {(heading || actions) && (
         <div className="question-panel-bar">
           {heading && <h2>{title}</h2>}

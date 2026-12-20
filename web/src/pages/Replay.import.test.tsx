@@ -90,13 +90,13 @@ describe('Live log import', () => {
     expect(within(filled).getByRole('button', { name: /^Switch.*filled in$/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Unknown prize. Fill it in' })).toBeNull()
 
-    // The board, with your prizes outlined, and back.
-    fireEvent.click(within(banner).getByRole('button', { name: 'Show board' }))
+    // Folded: the board, with your prizes outlined, and back.
+    fireEvent.click(screen.getByRole('button', { name: 'Fold the options' }))
     expect(screen.queryByRole('region', { name: 'Your prize cards' })).toBeNull()
     expect(
       screen.getByRole('button', { name: /^Prizes: 1 card, in question$/ }),
     ).toBeInTheDocument()
-    fireEvent.click(within(banner).getByRole('button', { name: 'Show question' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Show the options/ }))
     expect(screen.getByRole('region', { name: 'Your prize cards' })).toBeInTheDocument()
 
     // The menu bar's Report is always there.
@@ -473,7 +473,7 @@ describe('Live log import', () => {
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
     await startQuestions()
 
-    // A print question: the banner, and the options floating over the board.
+    // A print question: the banner, and the options folded down over the board.
     // Each question remounts the viewer, so the banner is found again each time.
     await screen.findByRole('region', { name: 'Import question' })
     const banner = () => screen.getByRole('region', { name: 'Import question' })
@@ -494,7 +494,7 @@ describe('Live log import', () => {
     // The board without the options, just after the action in question: the Applin it drew
     // is outlined in the hand, as a question mark (never the print the record uses for now).
     expect(banner()).toHaveTextContent(/2 of \d/)
-    fireEvent.click(within(banner()).getByRole('button', { name: 'Show board' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fold the options' }))
     expect(screen.queryByRole('region', { name: 'Which Applin was it?' })).toBeNull()
     const asked = within(screen.getByRole('list', { name: 'Hand' })).getAllByRole('button', {
       name: 'Applin, in question',
@@ -520,7 +520,7 @@ describe('Live log import', () => {
     // The prize question last, on the whole game; skip it.
     expect(within(banner()).getByRole('button', { name: 'Finish' })).toBeEnabled()
     expect(screen.getByRole('region', { name: 'Your prize cards' })).toBeInTheDocument()
-    fireEvent.click(within(banner()).getByRole('button', { name: 'Show board' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fold the options' }))
     expect(document.querySelector('.caption')!.textContent).toMatch(/Game over/)
     fireEvent.click(within(banner()).getByRole('button', { name: 'Finish' }))
 
@@ -590,9 +590,9 @@ describe('Live log import', () => {
     fireEvent.click(within(banner()).getByRole('button', { name: 'Next' }))
     expect(banner()).toHaveTextContent(prompt)
     expect(banner()).toHaveTextContent(/2 of \d/)
-    // Asked on the board: no options panel, nothing to switch to.
+    // Asked on the board: no options panel, nothing to fold.
     expect(screen.queryByRole('region', { name: prompt })).toBeNull()
-    expect(within(banner()).queryByRole('button', { name: 'Show board' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Options' })).toBeNull()
 
     // The options are Teal Mask Ogerpon ex holding the Energy; Mega Venusaur ex isn't one.
     const options = () => screen.getAllByRole('button', { name: /, an option to pick$/ })

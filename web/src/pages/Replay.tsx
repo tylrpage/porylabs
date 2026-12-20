@@ -78,6 +78,7 @@ import {
   OptionsPanel,
   PrintsPanel,
   QuestionBanner,
+  QuestionFold,
   type Asking,
   type BannerStep,
 } from '../replay/Question.tsx'
@@ -875,6 +876,9 @@ function ImportSteps({
           notes={stopNote}
           panel={{
             highlight: { prints: printsQuestion.options },
+            summary: picked.length
+              ? `Picked: ${picked.map((p) => db.printLabel(p)).join(', ')}`
+              : 'Nothing picked yet',
             content: (
               <PrintsPanel
                 question={printsQuestion}
@@ -988,6 +992,7 @@ function ImportSteps({
           notes={stopNote}
           panel={{
             highlight: 'prizes',
+            summary: 'Your prize cards',
             content: (
               <PrizePanel
                 question={{ ...prizeQuestion, options: prizeOptions }}
@@ -1088,8 +1093,8 @@ function Viewer({
   replayNotes?: { notes: ReplayNote[]; onChange(notes: ReplayNote[]): void }
   /** The Replay's goals (Replay.goals); without this they last only while the page is open. */
   replayGoals?: { goals: ReplayGoal[]; onChange(goals: ReplayGoal[]): void }
-  /** A question answered off the board (the prints and prize questions): it floats over the
-   *  board, and the banner's Show board hides it. `highlight` is what the board
+  /** A question answered off the board (the prints and prize questions): its options fold
+   *  down over the board, like the note bar. `highlight` is what the board
    *  outlines at the question: the copies of these prints the action in question moves, or
    *  your prizes. */
   panel?: QuestionPanelSpec
@@ -1139,8 +1144,8 @@ function Viewer({
   useEffect(() => () => runner.dispose(), [runner])
   const goals = useGoalRuns(runner)
   const runCards = useMemo(() => analysisCards(db, record), [db, record])
-  // A question answered off the board shows its panel first; the banner switches.
-  const [boardShown, setBoardShown] = useState(false)
+  // A question answered off the board opens with its options unfolded over the board.
+  const [questionOpen, setQuestionOpen] = useState(true)
 
   const shown = useMemo(
     () => (view === record.viewpoint || view === 'all' ? record : solver.project(record, view)),
@@ -1473,6 +1478,16 @@ function Viewer({
           highlight: {
             prints: asking.question.options.filter((o) => typeof o === 'string'),
           },
+          summary:
+            asking.picked === null
+              ? 'Nothing picked yet'
+              : `Picked: ${(() => {
+                  const print =
+                    typeof asking.picked === 'string'
+                      ? asking.picked
+                      : (state.cards[asking.picked]?.card ?? null)
+                  return print ? `${cardName(db, print)} (${db.printLabel(print)})` : 'a card'
+                })()}`,
           content: (
             <OptionsPanel
               asking={{ ...asking, confirm }}
@@ -1594,15 +1609,6 @@ function Viewer({
               setPos(mStates.length - 1)
             },
           }}
-          view={
-            questionPanel && {
-              board: boardShown,
-              toggle: () => {
-                setShownStack([])
-                setBoardShown((b) => !b)
-              },
-            }
-          }
         />
       )}
     </>
@@ -1715,15 +1721,23 @@ function Viewer({
         <div className="replay-stage">
           <div className="board-wrap">
             {noteBar}
+            {questionPanel && (
+              <QuestionFold
+                open={questionOpen}
+                onOpen={(o) => {
+                  setShownStack([])
+                  setQuestionOpen(o)
+                }}
+                summary={questionPanel.summary}
+              >
+                {questionPanel.content}
+              </QuestionFold>
+            )}
             <Board
               bottom={bottom}
               onlyNamed={onlyNamed}
               caption={<Caption step={current} newGame={newGame} />}
             />
-            {/* Floating over the board, which shows round it (Show board hides it). */}
-            {questionPanel && !boardShown && (
-              <div className="question-float">{questionPanel.content}</div>
-            )}
           </div>
           <div className="replay-controls">
             <Timeline
@@ -1945,6 +1959,8 @@ function useSupportDb(open: boolean): CardDb | null {
 interface QuestionPanelSpec {
   content: ReactNode
   highlight: { prints: Pick[] } | 'prizes'
+  /** The folded line: what's picked so far. */
+  summary: string
 }
 
 /** The current action over the Stadium line, with any cards it only looked at or revealed. */
