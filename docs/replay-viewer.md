@@ -219,7 +219,7 @@ and Start over.
   **Favorites:** a star, left of the pictures on each row and left of the Replay's name
   on the menu bar, marks a favorite; favorites are always listed first, and each group goes in
   the Sort order (owner, 2026-12-18). An import still at its questions is listed too,
-  marked "Importing" with where it is ("question 4 of 9"); opening it continues the
+  with only its title (owner, 2026-12-20); opening it continues the
   questions at the one it was left on. A Replay (and a finished import) opens at the node
   its board was left on, kept in this browser once the board stops moving or the page is
   left (never in a Replay file; the start when the record no longer has that node). Above

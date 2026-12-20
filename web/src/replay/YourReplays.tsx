@@ -24,16 +24,6 @@ import { deleteFailed, madeLinks, stopMadeLinks, stopOffer } from './share.ts'
 // Split off, so the home page downloads the solver only when New opens.
 const NewDialog = lazy(() => import('./NewDialog.tsx'))
 
-/** Where an import at its questions is: "at the intro" or "question 4 of 9". */
-function importWhere(saved: SavedReplay): string | null {
-  const { session, progress } = saved
-  if (session.kind !== 'import' || session.stage === 'done') return null
-  if (!progress) return 'Importing'
-  return progress.question === 0
-    ? 'Importing, at the intro'
-    : `Importing, question ${progress.question} of ${progress.of}`
-}
-
 const when = (ms: number) =>
   new Date(ms).toLocaleString(undefined, {
     month: 'short',
@@ -296,88 +286,84 @@ export default function YourReplays() {
         <p className="muted">No Replays yet.</p>
       ) : (
         <ul className="replay-rows">
-          {sorted(list, sort, db).map((s) => {
-            const importing = importWhere(s)
-            return (
-              <li key={s.id} className="replay-row cut" aria-label={s.name}>
-                <FavoriteStar
-                  favorite={!!s.favorite}
-                  onChange={(favorite) => change(s, { favorite })}
-                />
-                <Pictures saved={s} db={db} />
-                <div className="replay-main">
-                  {renaming === s.id ? (
-                    <NameField
-                      name={s.name}
-                      className="replay-rename"
-                      onRename={(name) => change(s, { name })}
-                      onDone={() => {
-                        setRenaming(null)
-                        // Back on the row's Rename, as after any popup closes.
-                        setTimeout(() => renameButton.current?.focus())
-                      }}
-                    />
-                  ) : (
-                    <span className="replay-title">
-                      <Link to={`/replay/${s.id}`} className="replay-name" title={s.name}>
-                        {s.name}
-                      </Link>
-                      {importing && <span className="replay-importing">{importing}</span>}
-                    </span>
-                  )}
-                  <span className="muted small">Opened {when(s.opened)}</span>
-                </div>
-                {renaming === s.id ? null : deleting === s.id ? (
-                  <fieldset className="replay-delete">
-                    <legend>Delete this Replay?</legend>
-                    {madeLinks(s.shares).length > 0 && (
-                      <label className="small">
-                        <input
-                          type="checkbox"
-                          checked={stopLinks}
-                          onChange={(e) => setStopLinks(e.target.checked)}
-                        />{' '}
-                        {stopOffer(madeLinks(s.shares).length)}
-                      </label>
-                    )}
-                    <button type="button" onClick={() => ask(null)}>
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      className="danger"
-                      onClick={() => void remove(s)}
-                      disabled={stopBusy}
-                    >
-                      Delete
-                    </button>
-                    {stopFailed && (
-                      <p className="problem error small" role="alert">
-                        {stopFailed}
-                      </p>
-                    )}
-                  </fieldset>
+          {sorted(list, sort, db).map((s) => (
+            <li key={s.id} className="replay-row cut" aria-label={s.name}>
+              <FavoriteStar
+                favorite={!!s.favorite}
+                onChange={(favorite) => change(s, { favorite })}
+              />
+              <Pictures saved={s} db={db} />
+              <div className="replay-main">
+                {renaming === s.id ? (
+                  <NameField
+                    name={s.name}
+                    className="replay-rename"
+                    onRename={(name) => change(s, { name })}
+                    onDone={() => {
+                      setRenaming(null)
+                      // Back on the row's Rename, as after any popup closes.
+                      setTimeout(() => renameButton.current?.focus())
+                    }}
+                  />
                 ) : (
-                  <>
-                    <button
-                      type="button"
-                      ref={renamed === s.id ? renameButton : undefined}
-                      onClick={() => {
-                        ask(null)
-                        setRenaming(s.id)
-                        setRenamed(s.id)
-                      }}
-                    >
-                      Rename
-                    </button>
-                    <button type="button" onClick={() => ask(s.id)}>
-                      Delete
-                    </button>
-                  </>
+                  <span className="replay-title">
+                    <Link to={`/replay/${s.id}`} className="replay-name" title={s.name}>
+                      {s.name}
+                    </Link>
+                  </span>
                 )}
-              </li>
-            )
-          })}
+                <span className="muted small">Opened {when(s.opened)}</span>
+              </div>
+              {renaming === s.id ? null : deleting === s.id ? (
+                <fieldset className="replay-delete">
+                  <legend>Delete this Replay?</legend>
+                  {madeLinks(s.shares).length > 0 && (
+                    <label className="small">
+                      <input
+                        type="checkbox"
+                        checked={stopLinks}
+                        onChange={(e) => setStopLinks(e.target.checked)}
+                      />{' '}
+                      {stopOffer(madeLinks(s.shares).length)}
+                    </label>
+                  )}
+                  <button type="button" onClick={() => ask(null)}>
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="danger"
+                    onClick={() => void remove(s)}
+                    disabled={stopBusy}
+                  >
+                    Delete
+                  </button>
+                  {stopFailed && (
+                    <p className="problem error small" role="alert">
+                      {stopFailed}
+                    </p>
+                  )}
+                </fieldset>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    ref={renamed === s.id ? renameButton : undefined}
+                    onClick={() => {
+                      ask(null)
+                      setRenaming(s.id)
+                      setRenamed(s.id)
+                    }}
+                  >
+                    Rename
+                  </button>
+                  <button type="button" onClick={() => ask(s.id)}>
+                    Delete
+                  </button>
+                </>
+              )}
+            </li>
+          ))}
         </ul>
       )}
     </section>

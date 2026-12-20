@@ -111,7 +111,7 @@ describe('Live log import', () => {
     expect(screen.queryByRole('region', { name: 'Import question' })).not.toBeInTheDocument()
   })
 
-  it('lists an import at its questions as Importing, and its row continues the questions', async () => {
+  it('lists an import at its questions by its title only, and its row continues the questions', async () => {
     renderReplay()
     const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
     pickSample(live, /Festival Lead/)
@@ -125,7 +125,7 @@ describe('Live log import', () => {
     // Named from the decks: 4 Applin, the most of your Pokémon, at its highest evolution in
     // the decklist, Dipplin.
     const row = await screen.findByRole('listitem', { name: /^Dipplin vs .+ - / })
-    expect(row).toHaveTextContent(`Importing, question 1 of ${count}`)
+    expect(row).not.toHaveTextContent('Importing')
     fireEvent.click(within(row).getByRole('link'))
     const again = await screen.findByRole('region', { name: 'Import question' })
     expect(again).toHaveTextContent(prompt)
