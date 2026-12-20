@@ -1,6 +1,6 @@
 // An import question (docs/live-import.md, Question screen): the banner that replaces the
-// toolbar, and the panel that takes the board's place for options that aren't cards on the
-// board (a print).
+// toolbar, and the panel floating over the board for options that aren't cards on the board
+// (a print).
 import { useId, type ReactNode } from 'react'
 import { useBalancedGrid } from '../components/useBalancedGrid.ts'
 import type { Pick } from '../game/types/Pick'
@@ -176,7 +176,7 @@ export function ImportIntro({
   )
 }
 
-/** A question answered off the board, in the board's place: its actions on top, in reach
+/** A question answered off the board, floating over it: its actions on top, in reach
  *  above a long list of options. The banner already shows the question, so the title is
  *  shown only with `heading` (a step within the question). */
 export function QuestionPanel({
@@ -191,7 +191,7 @@ export function QuestionPanel({
   children: ReactNode
 }) {
   return (
-    <section className="question-panel cut" aria-label={title}>
+    <section className="question-panel cut floating" aria-label={title}>
       {(heading || actions) && (
         <div className="question-panel-bar">
           {heading && <h2>{title}</h2>}

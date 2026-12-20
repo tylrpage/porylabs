@@ -81,8 +81,13 @@ count.
   the game exactly (owner, 2026-11-30). A skipped pick is the player's answer like any
   other, so the record still holds no guess the player didn't make. The samples return when the import is
   started over. The caption row above the board keeps captioning actions.
-- The board shows the game just before the action in question. You can scrub back, never
-  past the question (later picks may still change). The timeline marks the question's
+- The board shows the game just before the action in question. A print question (a card
+  question whose options are prints, and the opponent's prints question) shows it just
+  after the action instead, with the card in question drawn as a question mark over its
+  name where the action put it, outlined (owner, 2026-12-19): the board, the log and the
+  close-up never show the print the record uses for now, and the knowledge (the opponent's
+  deck list) is as just before the action. You can scrub back, never past the question
+  (later picks may still change). The timeline marks the question's
   place with a question mark (its tooltip is the question). The Log column / Log sheet works as
   usual, up to the question.
 - **Which card on the board:** the options get the usual highlight outline plus a "Pick"
@@ -91,12 +96,14 @@ count.
   an attached card (which Energy moved, which Tool or Energy was activated) asks whose it
   was: its options are the Pokémon holding one ("Which Pokémon was Basic Grass Energy moved
   from?"), never a panel of identical attached cards.
-- **Anything else** (a print, a prize): a panel in the board's place (owner, round 6),
-  with the options as card images in a balanced grid, so the banner, the scrub buttons and
-  the Log column stay in reach. Its sticky top bar holds its actions (Back to your prizes). The banner's **Show board** switches to the board, with the card in
-  question outlined at the question when the board can show it (where it is just before the
-  action, or its deck if the action draws or searches it; your prizes for the prize
-  question); **Show question** switches back, selection kept. Each question opens on its
+- **Anything else** (a print, a prize): a panel floating over the board, inset so the board
+  shows round it (owner, 2026-12-19; was in the board's place), never a modal dialog, with
+  the options as card images in a balanced grid, so the banner, the scrub buttons and the
+  Log column stay in reach. Its sticky top bar holds its actions (Back to your prizes). The
+  banner's **Show board** hides it, with the card in question outlined at the question when
+  the board can show it (the question mark of a print question; for a copy, where it is just
+  before the action, or its deck if the action draws or searches it; your prizes for the
+  prize question); **Show question** brings it back, selection kept. Each question opens on its
   panel. Tapping an option opens its close-up with Confirm beside the card (below it on a
   narrow screen), as on the board.
 - Confirming a different option replaces the pick. **Next** is disabled until something is
@@ -109,8 +116,9 @@ count.
 
 Asked first, once per opponent's card name that would get a print question for two or more
 copies (owner, 2026-11-27; on the Lucario log four "Which Charcadet was it?" with five prints
-each): "Which Charcadet prints did the opponent play?", with "Pick every one you saw. One
-settles all their Charcadet questions." The options are every print that fits the whole game
+each): "Which Charcadet prints did the opponent play?", with "Pick every one you saw your
+opponent play. Turning off **Hide Card IDs From Export** in PTCG Live avoids this question
+next time." (the setting's hint: owner, 2026-12-19). The options are every print that fits the whole game
 for at least one copy. It's **multi-select**: tapping an option opens its close-up, whose
 button (**Add** / **Remove**) puts it in or out of the picks; Next works once one is picked
 and the picks fit. "Pick every one you saw" means the opponent played only those prints

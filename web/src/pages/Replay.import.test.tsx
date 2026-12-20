@@ -473,11 +473,13 @@ describe('Live log import', () => {
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
     await startQuestions()
 
-    // A print question: the banner, and the options in the board's place.
+    // A print question: the banner, and the options floating over the board.
     // Each question remounts the viewer, so the banner is found again each time.
     await screen.findByRole('region', { name: 'Import question' })
     const banner = () => screen.getByRole('region', { name: 'Import question' })
     expect(banner()).toHaveTextContent('Which Applin was it?')
+    expect(screen.getByRole('region', { name: 'Which Applin was it?' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Hand' })).toBeInTheDocument()
     expect(banner()).toHaveTextContent(/1 of \d/)
     const next = () => within(banner()).getByRole('button', { name: /^(Next|Finish)$/ })
     expect(next()).toBeDisabled()
@@ -489,14 +491,17 @@ describe('Live log import', () => {
     expect(next()).toBeEnabled()
     fireEvent.click(next())
 
-    // The board instead of the options, with where the Applin in question is (the deck it's
-    // drawn from) outlined.
+    // The board without the options, just after the action in question: the Applin it drew
+    // is outlined in the hand, as a question mark (never the print the record uses for now).
     expect(banner()).toHaveTextContent(/2 of \d/)
     fireEvent.click(within(banner()).getByRole('button', { name: 'Show board' }))
     expect(screen.queryByRole('region', { name: 'Which Applin was it?' })).toBeNull()
-    expect(
-      screen.getAllByRole('button', { name: /^Deck: \d+ cards, in question$/ }).length,
-    ).toBeGreaterThan(0)
+    const asked = within(screen.getByRole('list', { name: 'Hand' })).getAllByRole('button', {
+      name: 'Applin, in question',
+    })
+    expect(asked.length).toBeGreaterThan(0)
+    expect(asked[0].querySelector('.rc-question')).not.toBeNull()
+    expect(asked[0].querySelector('img')).toBeNull()
 
     // Back keeps the first answer, and opens on the options again.
     fireEvent.click(within(banner()).getByRole('button', { name: 'Back' }))

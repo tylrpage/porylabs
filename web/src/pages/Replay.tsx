@@ -104,6 +104,7 @@ import {
   type ReplayNote,
 } from '../replay/replay.ts'
 import ShownDialog from '../replay/ShownDialog.tsx'
+import { maskNode, maskState, questionPrint } from '../replay/questionPrint.ts'
 import { buildSteps, cardName, turnSpans, type LogStep, type TurnSpan } from '../replay/steps.ts'
 import { Player, Text } from '../replay/Text.tsx'
 import Timeline from '../replay/Timeline.tsx'
@@ -840,7 +841,12 @@ function ImportSteps({
         : []
     const step: BannerStep = {
       prompt: printsQuestion.prompt,
-      line: 'Pick every one you saw your opponent play.',
+      line: (
+        <>
+          Pick every one you saw your opponent play. Turning off{' '}
+          <strong>Hide Card IDs From Export</strong> in PTCG Live avoids this question next time.
+        </>
+      ),
       index: at,
       count,
       ready: picked.length > 0 && picksFit,
@@ -852,7 +858,7 @@ function ImportSteps({
       },
       skipping: skipActive,
     }
-    // The board stops just before the first copy in question.
+    // The board stops just after the first copy in question, which shows as a question mark.
     const nodes = result.questions.filter((q) => covered(q.key)).map((q) => q.node)
     return (
       <>
@@ -865,6 +871,7 @@ function ImportSteps({
           report={report}
           step={step}
           stopAt={nodes.length > 0 ? Math.min(...nodes) : undefined}
+          asksPrint={printsQuestion.options}
           notes={stopNote}
           panel={{
             highlight: { prints: printsQuestion.options },
@@ -941,6 +948,9 @@ function ImportSteps({
           step={step}
           asking={asking}
           stopAt={question.node}
+          asksPrint={
+            question.options.every((o) => typeof o === 'string') ? question.options : undefined
+          }
           notes={stopNote}
         />
       </>
@@ -1045,6 +1055,7 @@ function Viewer({
   step,
   asking,
   stopAt,
+  asksPrint,
   openAtEnd,
   notes,
   replayNotes,
@@ -1066,6 +1077,9 @@ function Viewer({
   asking?: Asking
   /** The game stops just before this node (later picks may still change) and opens there. */
   stopAt?: number
+  /** A print question: the game stops just after `stopAt` instead, with the copies of these
+   *  prints its action moves shown as a question mark (the record's print is only for now). */
+  asksPrint?: string[]
   /** Opens at the end of the main line (the prize question shows the whole game). */
   openAtEnd?: boolean
   /** Shown above the board. */
@@ -1074,8 +1088,8 @@ function Viewer({
   replayNotes?: { notes: ReplayNote[]; onChange(notes: ReplayNote[]): void }
   /** The Replay's goals (Replay.goals); without this they last only while the page is open. */
   replayGoals?: { goals: ReplayGoal[]; onChange(goals: ReplayGoal[]): void }
-  /** A question answered off the board (the prints and prize questions): it takes the
-   *  board's place, and the banner switches between the two. `highlight` is what the board
+  /** A question answered off the board (the prints and prize questions): it floats over the
+   *  board, and the banner's Show board hides it. `highlight` is what the board
    *  outlines at the question: the copies of these prints the action in question moves, or
    *  your prizes. */
   panel?: QuestionPanelSpec
@@ -1142,8 +1156,8 @@ function Viewer({
   const mLine = useMemo(() => {
     const full = lineThrough(shown, tip)
     const end = stopAt === undefined ? -1 : full.indexOf(stopAt)
-    return end < 0 ? full : full.slice(0, end)
-  }, [shown, tip, stopAt])
+    return end < 0 ? full : full.slice(0, asksPrint ? end + 1 : end)
+  }, [shown, tip, stopAt, asksPrint])
   // A line of a goal's tree on the board (docs/replay-viewer.md, "The line tree"): its own
   // record, never the Replay's. `linePos` is how many of its actions have happened.
   const [lineShown, setLineShown] = useState<LineShown | null>(null)
@@ -1160,11 +1174,31 @@ function Viewer({
   }, [lineShown])
   const line = lineView ? lineView.path : mLine
 
+  // As a string, so a new list each render doesn't redo the fold.
+  const askedKey = asksPrint?.join('\n') ?? null
   // The state before any action, then after each one; stops at the first action that fails.
-  const mainFolds = useMemo(
-    () => foldLine(solver, shown, mLine, owners),
-    [shown, owners, mLine, solver],
-  )
+  // At a print question, the cards in question show as a question mark, in the log too.
+  const { mainFolds, asked, mRecord } = useMemo(() => {
+    const folded = foldLine(solver, shown, mLine, owners)
+    const none = { mainFolds: folded, asked: [] as number[], mRecord: shown }
+    const n = folded.states.length
+    if (askedKey === null || stopAt === undefined || mLine.at(-1) !== stopAt || n < 2) return none
+    const prints = askedKey.split('\n')
+    const after = folded.states[n - 1]
+    const ids = [...focusOf(shown.nodes[stopAt].action, folded.states[n - 2], after).touched]
+      .filter((id) => prints.includes(after.cards[id]?.card ?? ''))
+      .sort((a, b) => a - b)
+    if (ids.length === 0) return none
+    const print = questionPrint(cardName(db, prints[0]))
+    return {
+      mainFolds: {
+        ...folded,
+        states: [...folded.states.slice(0, -1), maskState(after, ids, print)],
+      },
+      asked: ids,
+      mRecord: maskNode(shown, stopAt, ids, print),
+    }
+  }, [shown, owners, mLine, solver, askedKey, stopAt, db])
   const lineFolds = useMemo(
     () => lineView && foldLine(solver, lineView.record, lineView.path, null),
     [lineView, solver],
@@ -1185,12 +1219,15 @@ function Viewer({
   const start = newGame ? 'New game from your decklist' : 'Start of the game'
   // What the board, log and timeline show: the line's record while a line is open.
   const dShown = lineView?.record ?? shown
-  const steps = useMemo(() => buildSteps(db, dShown, line, states), [db, dShown, line, states])
+  const steps = useMemo(
+    () => buildSteps(db, lineView?.record ?? mRecord, line, states),
+    [db, lineView, mRecord, line, states],
+  )
   const spans = useMemo(() => turnSpans(steps), [steps])
   // The Replay's own line, for the analysis at the goal's node.
   const mSteps = useMemo(
-    () => (lineView ? buildSteps(db, shown, mLine, mStates) : steps),
-    [lineView, db, shown, mLine, mStates, steps],
+    () => (lineView ? buildSteps(db, mRecord, mLine, mStates) : steps),
+    [lineView, db, mRecord, mLine, mStates, steps],
   )
   const mSpans = useMemo(() => (lineView ? turnSpans(mSteps) : spans), [lineView, mSteps, spans])
 
@@ -1227,9 +1264,12 @@ function Viewer({
           at > 0 ? line[at - 1] : undefined,
           lineView.record.viewpoint === 'all' ? 'both' : lineView.record.viewpoint,
         )
+      // At a print question, as just before its action: after it, the opponent's deck list
+      // could name the print the record uses for now.
+      const known = asked.length > 0 && at === last ? at - 1 : at
       return solver.knowledge(
         record,
-        at > 0 ? line[at - 1] : undefined,
+        known > 0 ? line[known - 1] : undefined,
         view === 'all' ? 'both' : view,
       )
     } catch (e) {
@@ -1238,7 +1278,7 @@ function Viewer({
       const side = (p: number) => ({ prizes: state.players[p].prizes.map((id) => ({ id })) })
       return { players: [side(0), side(1)] } satisfies Knowledge
     }
-  }, [record, lineView, line, at, view, state, solver])
+  }, [record, lineView, line, at, last, asked, view, state, solver])
   // The bottom player: the record's viewpoint, or Player 1 for an all-seeing one.
   const bottom = dShown.viewpoint === 'all' ? 0 : dShown.viewpoint
   // In a new game from your decklist the passive opponent's cards are unknown: before any
@@ -1448,8 +1488,16 @@ function Viewer({
   const highlightKey =
     highlight === undefined ? null : highlight === 'prizes' ? 'prizes' : highlight.prints.join('\n')
   // What the board outlines at the question, when it can: the cards in question.
+  const lastSeen = steps.at(-1)?.focus.seen
   const questionFocus = useMemo((): Focus | null => {
     if (highlightKey === null || !atQuestion) return null
+    // A print question: the cards shown as a question mark, where the action put them.
+    if (asked.length > 0)
+      return {
+        touched: new Set(asked),
+        decks: new Set(),
+        seen: (lastSeen ?? []).filter((s) => s.id !== null && asked.includes(s.id)),
+      }
     if (highlightKey === 'prizes')
       return { touched: new Set(atQuestion.players[bottom].prizes), decks: new Set(), seen: [] }
     if (stopAt === undefined || !shown.nodes[stopAt]) return null
@@ -1471,7 +1519,7 @@ function Viewer({
     } catch {
       return null
     }
-  }, [highlightKey, atQuestion, bottom, stopAt, shown, solver])
+  }, [highlightKey, atQuestion, asked, lastSeen, bottom, stopAt, shown, solver])
   const boardPick: BoardPick | null =
     onBoard && at === last
       ? {
@@ -1665,18 +1713,18 @@ function Viewer({
       )}
       <div className={wide ? 'replay-body horizontal' : 'replay-body vertical'}>
         <div className="replay-stage">
-          {questionPanel && !boardShown ? (
-            questionPanel.content
-          ) : (
-            <div className="board-wrap">
-              {noteBar}
-              <Board
-                bottom={bottom}
-                onlyNamed={onlyNamed}
-                caption={<Caption step={current} newGame={newGame} />}
-              />
-            </div>
-          )}
+          <div className="board-wrap">
+            {noteBar}
+            <Board
+              bottom={bottom}
+              onlyNamed={onlyNamed}
+              caption={<Caption step={current} newGame={newGame} />}
+            />
+            {/* Floating over the board, which shows round it (Show board hides it). */}
+            {questionPanel && !boardShown && (
+              <div className="question-float">{questionPanel.content}</div>
+            )}
+          </div>
           <div className="replay-controls">
             <Timeline
               steps={steps}

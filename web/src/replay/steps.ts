@@ -1,6 +1,7 @@
 // What the viewer shows for each action of the line: the log entry, its timeline markers,
 // and what it did to the board.
 import type { CardDb } from '../cards/db.ts'
+import { questionName } from './questionPrint.ts'
 import {
   childrenOf,
   Describer,
@@ -139,5 +140,7 @@ export function partsText(db: CardDb, parts: Part[]): string {
 
 export function cardName(db: CardDb, print: string | null): string {
   if (print === null) return 'unknown card'
+  const inQuestion = questionName(print)
+  if (inQuestion !== null) return inQuestion
   return db.cardOfPrint(print)?.name ?? db.printLabel(print)
 }

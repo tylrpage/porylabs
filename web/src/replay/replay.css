@@ -640,6 +640,20 @@ input.replay-title {
   color: var(--muted);
 }
 
+/* A card whose print an import question asks about: a question mark over its name, in the
+   question banner's cyan. */
+.rc-question {
+  background: color-mix(in oklch, var(--you) 18%, var(--surface));
+  border: 2px dashed var(--you-line);
+}
+
+.rc-mark {
+  font-size: 48cqi;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--you-line);
+}
+
 /* An empty card spot; any label inside sits in the middle. */
 .slot {
   display: flex;
@@ -1893,9 +1907,20 @@ input.replay-title {
 
 /* A question answered off the board takes the board's place (same size, so nothing shifts
    when switching), scrolling inside it, its title and actions kept on top. */
+/* A question's panel floats over the board (not a modal dialog: the banner, the scrub buttons
+   and the log stay in reach), inset so the board shows round it. */
+.question-float {
+  position: absolute;
+  z-index: 6;
+  inset: 1.5rem max(1.5rem, calc((100% - 56rem) / 2));
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .question-panel {
   flex: 1;
-  min-height: 14rem;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0 0.75rem 0.75rem;
