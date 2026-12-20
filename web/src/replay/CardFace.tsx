@@ -121,8 +121,8 @@ function BlankFace({ card, print }: { card: Card | undefined; print: string }) {
 }
 
 /**
- * Our own card back: the polygonal p from `assets/monogram.svg` (the owner's design on the
- * card's 63:88 canvas), inlined so its classes take the site's colours, on a field coloured
+ * Our own card back: the wordmark's p, placed on the card's 63:88 canvas in
+ * `assets/monogram.svg`, inlined so its classes take the site's colours, on a field coloured
  * by the seat of the area it's in (cardBack.css).
  */
 export function CardBack() {

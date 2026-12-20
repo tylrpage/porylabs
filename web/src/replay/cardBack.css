@@ -64,6 +64,6 @@
   stroke: var(--back-edge);
   stroke-opacity: 1;
   /* In the file's units, so the line scales with the card: 1.5px on a card 9rem wide. */
-  stroke-width: 2.2;
+  stroke-width: 1.58;
   stroke-linejoin: round;
 }
