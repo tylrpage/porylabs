@@ -353,16 +353,23 @@ a {
 
 /* The theme toggle (ThemeToggle.tsx): a switch at the header's right end, after the tabs. A
    cut-corner slot with a thumb, cut and filled like the primary button, a little bigger than
-   the slot so it stands out over it: left for light, right for dark. The free half shows the
-   scheme in use, a sun or a moon. Sizes in em, from the toggle's font size. */
+   the slot so it stands out over it: left for light, right for dark. The free part of the
+   slot shows the scheme in use, a sun or a moon, with --pad all round it. Sizes in em, from
+   the toggle's font size; positions are from the slot's inside edge, 1px in from its border. */
 .theme-toggle {
-  --slot-w: 3em;
-  --thumb-w: 1.6em;
+  --icon: 1em;
+  --pad: 0.3em;
+  --free: calc(var(--icon) + 2 * var(--pad));
+  --thumb-w: 1.8em;
+  /* How far the thumb reaches past the slot's border, at the end and top and bottom. */
   --overhang: 0.12em;
+  --overhang-y: 0.2em;
+  /* The slot's inside width: the thumb's part of it plus the free part. */
+  --slot-w: calc(var(--free) + var(--thumb-w) - var(--overhang) - 1px);
   position: relative;
   flex: none;
-  width: var(--slot-w);
-  height: 1.45em;
+  width: calc(var(--slot-w) + 2px);
+  height: calc(var(--free) + 2px);
   padding: 0;
   font-size: 0.85rem;
   color: var(--muted);
@@ -372,30 +379,28 @@ a {
   --edge: var(--accent);
   --fill: var(--accent);
   position: absolute;
-  top: calc(-1px - 0.2em);
-  bottom: calc(-1px - 0.2em);
+  top: calc(-1px - var(--overhang-y));
+  bottom: calc(-1px - var(--overhang-y));
   left: calc(-1px - var(--overhang));
   width: var(--thumb-w);
   transition: transform 0.15s ease;
 }
 .theme-toggle[aria-checked='true'] .theme-toggle-thumb {
-  transform: translateX(calc(var(--slot-w) - var(--thumb-w) + 2 * var(--overhang)));
+  transform: translateX(calc(var(--slot-w) + 2px + 2 * var(--overhang) - var(--thumb-w)));
 }
 .theme-toggle:hover .theme-toggle-thumb {
   --fill: var(--accent-line);
   --edge: var(--accent-line);
 }
-/* The icon centred in the half the thumb leaves free. */
 .theme-toggle .icon {
   position: absolute;
-  top: 50%;
-  width: 1em;
-  height: 1em;
-  translate: -50% -50%;
-  left: calc((var(--thumb-w) - var(--overhang) + var(--slot-w)) / 2 - 1px);
+  top: var(--pad);
+  left: calc(var(--thumb-w) - var(--overhang) - 1px + var(--pad));
+  width: var(--icon);
+  height: var(--icon);
 }
 .theme-toggle[aria-checked='true'] .icon {
-  left: calc((var(--slot-w) - var(--thumb-w) + var(--overhang)) / 2 - 1px);
+  left: var(--pad);
 }
 @media (prefers-reduced-motion: reduce) {
   .theme-toggle-thumb {
