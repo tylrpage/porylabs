@@ -114,6 +114,17 @@ A Replay exported from the browser: plain versioned JSON, `<name>.porylabs.json`
 is kept elsewhere or shared; replaced the copy-and-paste code.
 _Avoid_: code, save
 
+**Share link**:
+A short link (`/s/<id>`) to a frozen copy of a Replay file kept on porylabs' server. Opening
+it saves that copy as a Saved Replay, unless this browser already holds it unedited. Sharing
+again after a change makes a new link; the old one keeps working.
+_Avoid_: share code, permalink, live link (it never follows later edits)
+
+**Stop sharing**:
+Deleting a share link from the server with its secret token, kept only in the browser that
+made it. Copies already opened stay with whoever opened them.
+_Avoid_: unshare, revoke
+
 **Menu bar**:
 The bar over an open Replay, in place of the site header: logo, the Replay's name, File, View,
 Report, and the site nav under a ☰.
@@ -277,7 +288,7 @@ _Avoid_: Explore, what-if, sandbox (playing on freely is not a feature)
 
 **Replay**:
 A shareable bundle: a record, the goals set at its nodes (each with its horizon) and notes. It
-holds no results: whoever opens it reruns them. Shared as a Replay file.
+holds no results: whoever opens it reruns them. Shared as a Replay file or a share link.
 _Avoid_: Study (its old name), review, analysis, annotation (for the bundle)
 
 **Note**:

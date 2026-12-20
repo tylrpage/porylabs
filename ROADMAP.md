@@ -155,6 +155,18 @@ out", "The menu bar", "Report", "Hidden for now" and "Goals and notes".
 - ☐ Deck and Odds hidden: the nav is Replays and About (reachable by typed address until M6.4)
 [Tickets](https://github.com/tylrpage/porylabs/issues?q=milestone%3AM6.3)
 
+## M6.5 — Share links ☐ (before M6.4)
+Settled with the owner (2026-12-20); the spec is `docs/replay-viewer.md`, "Share links",
+[ADR 0015](docs/adr/0015-share-links-on-the-server.md). Moved up from M12.
+- ☐ Replay files of any older version open, through one migration step per version
+- ☐ The server: a Pages Function and D1 database storing shared Replay files, with stop
+  tokens, last-opened dates, rate limit and size caps; a script clears out links unopened
+  for a long time
+- ☐ File ▸ Share link…: the dialog (create, copy, open at this position, stop sharing,
+  earlier links); Delete offers to stop a Replay's links
+- ☐ Opening `/s/<id>`: an unedited Replay already here opens, otherwise a new copy is saved
+- ☐ Link previews (the Replay's name) for Discord and others; About's privacy note
+
 ## M6.4 — Replays home ☐
 - ☐ Your Replays, the home page since M6.3, gets its real design; the Deck and Odds pages go
   away, and what they keep moves into a Replay (perhaps a page within it, since a Replay has your deck).
@@ -266,7 +278,7 @@ lists are only a test set.
 - ☐ Tool to record a real game into the M3 format (manual entry UI first)
 - PTCG Live log import moved up to M3.5; "Odds from here" is M6. The old M9 (mid-game
   analysis) is now M6–M8: analysis always runs on a node of a full record
-- ☐ Shareable replay links
+- Shareable replay links moved up to M6.5
 
 ## Later
 - ☐ A "before / after rotation" toggle on the site (the data already supports it; from M1)

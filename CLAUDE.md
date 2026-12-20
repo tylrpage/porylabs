@@ -106,7 +106,9 @@ merge commit, never pushing): `docs/parallel-sessions.md`.
   is published.
 - Sharing: decklists encoded in the URL (lz-string), no server. Replays (record + goals +
   notes) are saved in the browser and shared as Replay files (M6.3); reports go to a free D1
-  database through a Pages Function. Short share links come later.
+  database through a Pages Function. Share links (M6.5, [ADR 0015](docs/adr/0015-share-links-on-the-server.md))
+  store a frozen Replay file in a second D1 database (`porylabs-shares`) under a short random
+  id; old Replay file versions must always open (one migration step per version).
 
 ## Specs (read the relevant one before working in its area)
 - `docs/game-format.md`: game record = initial state + event log, folded; hidden

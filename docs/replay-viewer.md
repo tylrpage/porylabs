@@ -336,7 +336,7 @@ the list), the **Replay's name** (click to rename in place, in the same field as
 then menus:
 
 - **File**, grouped as desktop File menus are, with a line between groups: **New** (the New
-  dialog) | **Export** | **Rename**, **Change answers** (imports only), **Delete** (asks first,
+  dialog) | **Export**, **Share link…** (M6.5, "Share links") | **Rename**, **Change answers** (imports only), **Delete** (asks first,
   then the list) | **Exit** (the list, as the logo does).
 - **View** (all-seeing records only): Viewpoint.
 - **Report** (below), at the right end beside the ☰, always filled in the tertiary pink with a
@@ -419,6 +419,96 @@ the dashboard; the build's Node version is `web/.node-version`). Locally,
 `npx wrangler d1 execute porytools-reports --local` and `wrangler pages dev` use a copy under
 `web/.wrangler/`. `npm run reports` pulls new reports into files the `analysis-report` skill
 reads.
+
+### Share links (M6.5)
+
+Settled with the owner on 2026-12-20; why on the server, not in the URL:
+[ADR 0015](adr/0015-share-links-on-the-server.md). A **share link** is a short link to a
+frozen copy of a Replay: whoever opens it gets that copy saved in their browser as a Saved
+Replay. No accounts: anyone with the link can open it.
+
+- **What's shared:** exactly what File ▸ Export writes (the Replay file: name, record, goals,
+  notes, and an import's anonymized log, deck and answers). An import at its questions can be
+  shared, as it can be exported. The position the Replay was left at, its star and its share
+  links' tokens are never in it.
+- **The link:** `porylabs.com/s/<id>`, the id about 11 random base62 characters (unguessable),
+  and `?at=<node>` when it opens at a position (below).
+- **A snapshot:** a link always opens the Replay as it was when shared. Editing afterwards
+  doesn't change it; sharing again after a change makes a new link and the old one keeps
+  working.
+- **Its content's fingerprint:** a hash of the Replay file without its name. Renaming,
+  starring and the position left at don't change it; the record, goals, notes and an import's
+  answers do. (A plain JS hash, not `crypto.subtle`, which an `http://` LAN address for phone
+  debugging doesn't have.)
+- **Kept with the Saved Replay** (in this browser, never in a Replay file): `shares`, one per
+  link it was shared as or opened from, each with the link's id, the fingerprint of what was
+  shared and when; a link this browser made also keeps its secret **token**, which stops it.
+
+**File ▸ Share link…** sits beside Export, on every Replay and import, and opens the **Share
+link** dialog:
+
+- It says what gets sent before anything is: "Share link uploads a copy of this Replay to
+  porylabs: its game, goals and notes, and an import's log (both usernames replaced), deck and
+  answers. Anyone with the link can open a copy. Editing this Replay afterwards doesn't change
+  it." **Create link** (primary) uploads it.
+- When this Replay already has a link this browser made whose fingerprint matches its content
+  now, the dialog shows that link at once and uploads nothing.
+- Made, it shows the link in a read-only field with **Copy** ("Copied" for a moment), and a
+  checkbox **Open at this position (your turn 3)**, off by default, the position in the
+  player's own turn count; ticked, the link gains `?at=<node>` (the start: no `?at`). Ticking
+  it changes only the link, not what's shared.
+- **Stop sharing** beside the link deletes it from porylabs, after asking in the dialog
+  ("Anyone who opens this link will get 'not found'. Copies already opened stay theirs.").
+- **Earlier links to this Replay (2)**: links this browser made for earlier contents, each
+  with when it was made and its own Stop sharing; folded by default.
+- Errors say why: "Couldn't reach porylabs: you may be offline.", "Too many links made in the
+  last minute. Try again shortly.", "This Replay is too big to share. Export it instead."
+- A dialog, not a copy straight to the clipboard: Safari refuses a clipboard write that waits
+  on a network request.
+
+**Opening a link** (`/s/<id>`): "Opening a shared Replay…", then:
+
+- If a Saved Replay holds this link and its content still matches the link's fingerprint
+  (unedited since it was shared or opened), that Replay opens. Otherwise, edited or never
+  opened here, the link's copy is saved as a new Saved Replay under the sharer's name (the
+  sharer opening their own link after editing gets a copy too). The new one holds the link,
+  without a token.
+- The address becomes `/replay/<id>` (replacing `/s/…`, so Back doesn't open it again), at
+  `?at`'s node when given and in the record, else the start; with no `?at`, a Replay that
+  already existed opens where it was left.
+- Storage full or unavailable: it opens unsaved, with the usual message (Getting in and out).
+- Errors, on the page with a link to Your Replays: "This link doesn't exist, or its sharer
+  stopped sharing it.", "Couldn't reach porylabs: you may be offline.", and the Replay file's
+  own refusals (a newer version, goals this version can't read).
+
+**Delete** of a Replay holding links this browser made asks "Also stop sharing its 2 links?"
+(a checkbox, ticked) in its confirmation, since their tokens go with it.
+
+**Old links keep opening.** `readReplayFile` brings a file of any older version up to the
+current one through a chain of steps, one per version (v2 → v3, v3 → v4, …); each format
+change adds its step and a test that opens a kept fixture file of the old version. Only
+version 2 exists so far, so the chain starts empty.
+
+**The server** (Pages Functions under `web/functions/`, a new D1 database `porylabs-shares`
+bound as `SHARES`, separate from reports):
+
+- `POST /api/share`: the Replay file gzipped. Refused: over 1 MB as sent or 5 MB unzipped
+  (413), not a `porylabs-replay` (400), past a rate limit per visitor (a hashed IP, as reports
+  do; 429). Stored: id, the Replay's name (its own column, for the preview), the gzipped
+  file, the token's SHA-256 (never the token), created and last-opened dates. Returns the id
+  and the token.
+- `GET /api/share/<id>`: the gzipped file, or 404. Sets last-opened to today (day precision,
+  written only when it changes). No edge caching, so Stop sharing takes effect at once.
+- `DELETE /api/share/<id>` with the token: 204; 404 for a wrong token or no such link alike.
+- `/s/<id>` serves the app's page with `og:title` set to the Replay's name and
+  `og:description` "A Pokémon TCG Replay on porylabs", so Discord and others show a preview;
+  an unknown id gets the plain page.
+- Links are kept forever. Clearing out is by hand: a script deletes links not opened in a
+  given time (e.g. 12 months), run when the owner chooses; nothing expires by itself.
+- About's **Privacy** note adds that Share link uploads a copy anyone with the link can open,
+  kept until its sharer stops sharing it (or the owner clears out links unopened for a long
+  time), with no account, name or IP address kept with it.
+- Preview deployments use the same database as production, as reports do.
 
 ### Hidden for now (M6.3)
 
