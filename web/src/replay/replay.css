@@ -1907,25 +1907,66 @@ input.replay-title {
 
 /* A question answered off the board takes the board's place (same size, so nothing shifts
    when switching), scrolling inside it, its title and actions kept on top. */
-/* A question's options fold down from the banner over the board's column, like the note
-   bar, reaching the middle line (measured) so your side stays in view. Never a modal dialog:
-   the banner, the scrub buttons and the log stay in reach. */
-.question-banner {
+/* A question's options fold out of the banner like the note bar (`.note-bar`): one box with
+   the banner's cut corners and cyan, starting at the banner's top behind it (its padding
+   keeps the options below the banner's line) and reaching down over the opponent's side
+   (measured). Never a modal dialog: the scrub buttons and the log stay in reach. */
+.question-banner.folds {
   position: relative;
   z-index: 6;
+  cursor: pointer;
+}
+
+/* Open: the options' box draws the banner too, so the banner draws nothing of its own. */
+.question-banner.open {
+  background: none;
+}
+
+/* The tap target: the whole banner, behind its buttons; its text lets taps through. */
+.question-banner > .banner-fold {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  padding: 0;
+  background: none;
+  outline: none;
+}
+
+.question-banner.folds .question-text,
+.question-banner.folds .question-count,
+.banner-chevron {
+  pointer-events: none;
+}
+
+/* Hover or keyboard focus: an outline round the banner, as on the note bar's line. */
+.question-banner.folds:not(.open):has(> .banner-fold:is(:hover, :focus-visible)) {
+  --edge: var(--accent-line);
+}
+
+.banner-chevron {
+  color: var(--muted);
 }
 
 .question-fold-panel {
   position: absolute;
-  top: 100%;
+  z-index: -2;
+  top: 0;
   left: 0;
   right: 0;
   display: flex;
   flex-direction: column;
-  height: 24rem;
-  min-height: 16rem;
+  height: 20rem;
+  --edge: var(--you-line);
+  --fill: color-mix(in oklch, var(--you) 18%, var(--surface));
   font-size: 1rem;
+  cursor: auto;
   filter: drop-shadow(0 0.3rem 0.6rem color-mix(in srgb, var(--text) 18%, transparent));
+}
+
+/* On the cyan, the panel's sticky bar takes the cyan too, square (the box has the corner). */
+.question-fold-panel .question-panel-bar {
+  background: var(--fill);
+  clip-path: none;
 }
 
 .question-panel {

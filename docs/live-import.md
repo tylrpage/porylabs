@@ -75,7 +75,7 @@ count.
   in one style for every kind of question: Back, the question ("Which N's Zorua evolved?")
   with its Live log line in smaller text, the count ("2 of 5"), **Return to question** (back to
   the question's place after scrubbing; shown only away from it, with its explanation on
-  hover or keyboard focus; owner, 2026-12-18), **Show the options** / **Fold the options** (panel questions only), **Skip** (card and prints questions), and Next. Skip picks the first option as the panel shows it and moves on; on a
+  hover or keyboard focus; owner, 2026-12-18), **Skip** (card and prints questions), and Next; on panel questions, a ▾ / ▴ at its end (the options fold out of the banner, below). Skip picks the first option as the panel shows it and moves on; on a
   prints question, the first print and then the next ones until the game fits. Its
   explanation shows on hover or keyboard focus: for players who don't care about recreating
   the game exactly (owner, 2026-11-30). A skipped pick is the player's answer like any
@@ -96,16 +96,18 @@ count.
   an attached card (which Energy moved, which Tool or Energy was activated) asks whose it
   was: its options are the Pokémon holding one ("Which Pokémon was Basic Grass Energy moved
   from?"), never a panel of identical attached cards.
-- **Anything else** (a print, a prize): the options fold down from the banner over the
-  board's column, like the note bar (owner, 2026-12-19; was a panel in the board's place,
-  with the banner's Show board / Show question), reaching the board's middle line so your
-  side stays in view; never a modal dialog, with the options as card images in a balanced
-  grid, so the banner, the scrub buttons and the Log column stay in reach. The banner's
-  **Fold the options** ▴ / **Show the options** ▾ folds and unfolds them. The panel's sticky
-  top bar holds its actions (Back to your prizes). Folded, the board shows the card in
-  question outlined at the question when it can (the question mark of a print question; for
-  a copy, where it is just before the action, or its deck if the action draws or searches
-  it; your prizes for the prize question); unfolding keeps the selection.
+- **Anything else** (a print, a prize): the options fold out of the banner like the note bar
+  (owner, 2026-12-19; was a panel in the board's place, with the banner's Show board / Show
+  question): one box with the banner's width, cut corners and cyan, reaching down over the
+  opponent's side to the middle of their Active Spot (at least a row of cards), so the
+  caption and your side stay in view. Never a modal dialog, so the scrub buttons and the Log
+  column stay in reach. The options are card images in a balanced grid. A tap on the banner
+  (anywhere but its buttons) unfolds them or folds them, and a tap anywhere else folds them
+  (not in a close-up or other dialog); hovering the folded banner outlines it, as on the note
+  bar. The panel's sticky top bar holds its actions (Back to your prizes). Folded, the board
+  shows the card in question outlined at the question when it can (the question mark of a
+  print question; for a copy, where it is just before the action, or its deck if the action
+  draws or searches it; your prizes for the prize question); unfolding keeps the selection.
   Each question opens unfolded. Tapping an option opens its close-up with Confirm beside the card (below it on a
   narrow screen), as on the board.
 - Confirming a different option replaces the pick. **Next** is disabled until something is

@@ -2,6 +2,7 @@
 // toolbar, and the panel that folds down from it over the board for options that aren't cards
 // on the board (a print).
 import {
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -17,6 +18,10 @@ import type { Question } from '../game/types/Question'
 import CardFace from './CardFace.tsx'
 import { useViewer } from './context.ts'
 import { cardName } from './steps.ts'
+
+const cls = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
+/** The least the options reach below the banner, so a row of cards always shows. */
+const MIN_BELOW = 176
 
 /** One step of an import (the prize question or a card question), as the banner shows it. */
 export interface BannerStep {
@@ -45,8 +50,8 @@ export interface Asking {
   confirm(pick: Pick): void
 }
 
-/** A question answered off the board: its options fold down from the banner over the board,
- *  like the note bar. */
+/** A question answered off the board: its options fold out of the banner over the board,
+ *  like the note bar: a tap on the banner unfolds them, a tap anywhere else folds them. */
 export interface BannerOptions {
   open: boolean
   onOpen(open: boolean): void
@@ -71,11 +76,40 @@ export function QuestionBanner({
 }) {
   const last = step.index === step.count - 1
   const banner = useRef<HTMLElement>(null)
-  const place = useOptionsPlace(banner, options?.open ?? false)
+  const open = options?.open ?? false
+  const place = useOptionsPlace(banner, open)
+  const onOpen = options?.onOpen
+  // A tap anywhere but the banner and its options folds them (not in a dialog: a close-up
+  // opened from an option, or Report).
+  useEffect(() => {
+    if (!open || !onOpen) return
+    const away = (e: PointerEvent) => {
+      const t = e.target
+      if (!(t instanceof Element) || banner.current?.contains(t) || t.closest('dialog')) return
+      onOpen(false)
+    }
+    document.addEventListener('pointerdown', away)
+    return () => document.removeEventListener('pointerdown', away)
+  }, [open, onOpen])
   const tip = useId()
   const goTip = useId()
   return (
-    <section ref={banner} className="question-banner cut" aria-label="Import question">
+    <section
+      ref={banner}
+      className={cls('question-banner cut', options && 'folds', open && 'open')}
+      aria-label="Import question"
+    >
+      {/* The whole banner, behind its buttons and text: a tap on it unfolds the options (or
+          folds them). */}
+      {options && (
+        <button
+          type="button"
+          className="banner-fold"
+          aria-expanded={open}
+          aria-label={open ? 'Fold the options' : 'Show the options'}
+          onClick={() => options.onOpen(!open)}
+        />
+      )}
       {/* On the first question, Back returns to the intro. */}
       <button type="button" onClick={step.back}>
         Back
@@ -105,16 +139,6 @@ export function QuestionBanner({
           </span>
         </span>
       )}
-      {options && (
-        <button
-          type="button"
-          aria-expanded={options.open}
-          onClick={() => options.onOpen(!options.open)}
-        >
-          {options.open ? 'Fold the options' : 'Show the options'}{' '}
-          <span aria-hidden="true">{options.open ? '▴' : '▾'}</span>
-        </button>
-      )}
       {step.skip && (
         <span className="banner-tip-wrap">
           <button
@@ -142,8 +166,15 @@ export function QuestionBanner({
       >
         {last ? 'Finish' : 'Next'}
       </button>
-      {options?.open && (
-        <div className="question-fold-panel" style={place ?? undefined}>
+      {options && (
+        <span className="banner-chevron" aria-hidden="true">
+          {open ? '▴' : '▾'}
+        </span>
+      )}
+      {/* The banner and its options are one box: the options' box starts at the banner's top,
+          behind it, as the note bar's does. */}
+      {open && options && (
+        <div className="question-fold-panel cut" style={place ?? undefined}>
           {options.content}
         </div>
       )}
@@ -152,9 +183,11 @@ export function QuestionBanner({
 }
 
 /**
- * Where the options hang from the banner: over the board's column (not the log's), down to
- * the board's middle line, so your side stays in view. Measured, since the board takes
- * whatever height is spare; unmeasured (no layout), the CSS size.
+ * The options' box: from the banner's top (its padding keeps the options below the banner's
+ * own line) down over the opponent's side of the board, to the middle of their Active Spot,
+ * so their Active, the caption and your side stay in view (as the note bar stops at their
+ * Bench). Measured, since
+ * the board takes whatever height is spare; unmeasured (no layout), the CSS size.
  */
 function useOptionsPlace(banner: RefObject<HTMLElement | null>, open: boolean) {
   const [place, setPlace] = useState<CSSProperties | null>(null)
@@ -163,18 +196,12 @@ function useOptionsPlace(banner: RefObject<HTMLElement | null>, open: boolean) {
     const page = el?.parentElement
     if (!open || !el || !page) return
     const measure = () => {
-      const stage = page.querySelector('.replay-stage')
-      const mid = page.querySelector('.board .mid')
-      if (!stage || !mid) return setPlace(null)
+      const active = page.querySelector('.board .area.top .active-row')
       const b = el.getBoundingClientRect()
-      const s = stage.getBoundingClientRect()
-      const m = mid.getBoundingClientRect()
-      const height = m.top + m.height / 2 - b.bottom
-      setPlace({
-        left: s.left - b.left,
-        width: s.width,
-        ...(height > 0 ? { height } : {}),
-      })
+      if (!active) return setPlace({ paddingTop: b.height })
+      const a = active.getBoundingClientRect()
+      const below = Math.max(MIN_BELOW, a.top + a.height / 2 - b.bottom)
+      setPlace({ paddingTop: b.height, height: b.height + below })
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return
@@ -247,7 +274,7 @@ export function QuestionPanel({
   children: ReactNode
 }) {
   return (
-    <section className="question-panel cut" aria-label={title}>
+    <section className="question-panel" aria-label={title}>
       {(heading || actions) && (
         <div className="question-panel-bar">
           {heading && <h2>{title}</h2>}
