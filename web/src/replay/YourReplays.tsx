@@ -221,7 +221,7 @@ export default function YourReplays() {
       <div className="your-replays-bar">
         <button
           type="button"
-          className={list?.length === 0 ? 'primary' : undefined}
+          className={list?.length === 0 ? 'blue primary' : 'blue'}
           onClick={() => setNewOpen(true)}
         >
           New

@@ -324,7 +324,8 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   filled in the text colour, the selected tab and the current page are a grey cut shape with
   bold text, the current log entry a grey row (`--selected`). The one gold is `--mark`, for
   the log's note and goal icons (owner, 2026-12-17). Cyan is kept for your seat
-  in the replay, so it never means "selected". Status colours use the seat hues: good is
+  in the replay, so it never means "selected". The one exception is the Replays page's New
+  button, in the question banner's cyan tint (`button.blue`; owner, 2026-12-19). Status colours use the seat hues: good is
   cyan, bad is pink. Neutrals are a pure grey, untinted, written with hue `none` so that
   `color-mix()` in OKLCH keeps the other colour's hue (a grey at hue 0 turned cyan mixes
   purple).

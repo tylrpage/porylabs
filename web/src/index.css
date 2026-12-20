@@ -461,6 +461,19 @@ button.danger:hover {
   --edge: var(--tertiary-text);
 }
 
+/* The Replays page's New: the question banner's tint, a cyan edge round a light wash of your
+   seat's cyan (owner, 2026-12-19). */
+button.blue {
+  --edge: var(--you-line);
+  --fill: color-mix(in oklch, var(--you) 18%, var(--surface));
+  color: var(--text);
+}
+
+button.blue:hover {
+  --edge: var(--you-text);
+  --fill: color-mix(in oklch, var(--you) 30%, var(--surface));
+}
+
 button:disabled {
   cursor: default;
   opacity: 0.55;
