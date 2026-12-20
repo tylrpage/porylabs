@@ -11,6 +11,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
+import { flushSync } from 'react-dom'
 import { useBalancedGrid } from '../components/useBalancedGrid.ts'
 import type { Pick } from '../game/types/Pick'
 import type { PrintsQuestion } from '../game/types/PrintsQuestion'
@@ -213,7 +214,8 @@ function useOptionsPlace(banner: RefObject<HTMLElement | null>, open: boolean, g
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(measure)
+    // Before the page is painted, as the options' grid is (useBalancedGrid).
+    const observer = new ResizeObserver(() => flushSync(measure))
     observer.observe(page)
     observer.observe(el)
     return () => observer.disconnect()

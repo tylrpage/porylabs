@@ -416,7 +416,11 @@ className="button-name cut">Skip</span>`, not bold, so the reader knows what to 
   re-sizes the grid: keep the scrollbar's room with `scrollbar-gutter: stable`, or measure
   the room without it), and its card size must not jump at a threshold (a fallback that
   switches to a different rule, like "as many as fit at the minimum, then grown to the
-  width"); shrink to the minimum first, then scroll. Test it by resizing the window slowly.
+  width"); shrink to the minimum first, then scroll. And the new size lands before the
+  page is painted: a resize callback that sets React state renders a frame late, so a
+  narrowing window paints the old, too-wide row wrapped into extra rows; wrap the
+  callback's measure in `flushSync`. Test it by resizing the window slowly, narrower as
+  well as wider.
 - **A name edits the same way wherever it is edited** (owner, 2026-12-17): the name becomes
   a field in place, focused and selected; Enter or clicking away saves, Escape cancels,
   spaces at either end are trimmed, and an empty name keeps the old one. No Save or Cancel

@@ -2,6 +2,7 @@
 // (docs/ux-guidelines.md, General). The grid is a centred, wrapping flex row; this picks the
 // item width.
 import { useLayoutEffect, useState, type CSSProperties } from 'react'
+import { flushSync } from 'react-dom'
 
 const CARD_RATIO = 337 / 245
 
@@ -218,15 +219,18 @@ export function useBalancedGrid<T extends HTMLElement>(
       )
     }
     measure()
+    // On a resize, the new sizes reach the page before it's painted: rendered later, a
+    // narrower window painted the old, too-wide row for a frame, wrapped into extra rows.
+    const resized = () => flushSync(measure)
     // jsdom (tests) has no ResizeObserver; the window's resize covers most changes anyway.
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resized)
     observer?.observe(el)
     // In a fold-out, its height too (the list's own size doesn't follow it).
     if (el.closest('.question-fold-panel') && el.parentElement) observer?.observe(el.parentElement)
-    window.addEventListener('resize', measure)
+    window.addEventListener('resize', resized)
     return () => {
       observer?.disconnect()
-      window.removeEventListener('resize', measure)
+      window.removeEventListener('resize', resized)
     }
   }, [el, count, min, max, gap, label, rowsKey])
 
