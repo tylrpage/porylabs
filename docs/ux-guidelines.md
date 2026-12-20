@@ -401,6 +401,10 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
 
 ## General
 
+- **A fold's line shows the pointer cursor** (owner, 2026-12-20): every `<summary>` gets
+  `cursor: pointer` from one rule in `index.css`, so hovering its text says a click opens it.
+  Don't set it again per fold.
+
 - **Buttons are the same height as dropdowns and text boxes** (same vertical padding and
   border, and `line-height: normal`, which Firefox forces on dropdowns and text boxes), so a
   row of controls lines up instead of looking ragged.

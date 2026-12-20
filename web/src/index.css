@@ -175,6 +175,11 @@ a {
   color: var(--accent-text);
 }
 
+/* A fold's line shows it can be clicked. */
+summary {
+  cursor: pointer;
+}
+
 .shell {
   min-height: 100vh;
   display: flex;
@@ -754,7 +759,6 @@ select option {
 }
 
 .deck-input summary {
-  cursor: pointer;
   font-weight: 600;
   margin-bottom: 0.5rem;
 }

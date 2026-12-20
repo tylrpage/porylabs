@@ -220,10 +220,6 @@ input.replay-title {
   position: relative;
 }
 
-.replay-problems summary {
-  cursor: pointer;
-}
-
 .replay-problems ul {
   position: absolute;
   z-index: 15;
@@ -2348,7 +2344,6 @@ input.replay-title {
 
 /* Outs, Not considered, card support: one collapsed line each. */
 .goal-more summary {
-  cursor: pointer;
   color: var(--muted);
 }
 
