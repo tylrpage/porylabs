@@ -1335,18 +1335,29 @@ input.replay-title {
   filter: drop-shadow(0 0 1px var(--surface)) drop-shadow(0 0 1px var(--surface));
 }
 
-/* Goal: a ring above the bar, centred on its node; over a note's icon when the node has
-   both, so both show without leaving the node. */
+/* Goal: a hollow hexagon above the bar, centred on its node; over a note's icon when the
+   node has both, so both show without leaving the node. The outline and the hole are two
+   clipped layers; the halo is on the mark so the clip doesn't cut it. */
 .tl-mark.goal {
-  top: -0.52rem;
-  width: 0.63rem;
-  height: 0.63rem;
-  border: 2px solid var(--accent-line);
-  border-radius: 50%;
+  top: -0.6rem;
+  width: 0.82rem;
+  height: 0.95rem;
+  filter: drop-shadow(0 0 1px var(--surface)) drop-shadow(0 0 1px var(--surface));
+}
+.tl-mark.goal::before,
+.tl-mark.goal::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: var(--accent-line);
+}
+.tl-mark.goal::after {
+  inset: 2.3px 2px;
   background: var(--surface);
 }
 .tl-mark.goal.over-note {
-  top: -1.44rem;
+  top: -1.52rem;
 }
 
 .tl-handle {
