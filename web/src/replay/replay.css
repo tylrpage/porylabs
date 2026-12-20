@@ -1270,26 +1270,40 @@ input.replay-title {
   transform: translateX(-50%);
 }
 
-/* Knock Out: a dot above the bar in the colour of whose Pokémon it was. */
+/* Knock Out: an X above the bar in the colour of whose Pokémon it was. */
 .tl-mark.ko {
-  top: -0.5rem;
-  width: 0.75rem;
-  height: 0.75rem;
-  border: 2px solid var(--surface);
-  border-radius: 50%;
+  top: -0.6rem;
+  width: 0.9rem;
+  height: 0.9rem;
+  filter: drop-shadow(0 0 1px var(--surface)) drop-shadow(0 0 1px var(--surface));
+}
+.tl-mark.ko::before,
+.tl-mark.ko::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 1.5px);
+  left: -10%;
+  width: 120%;
+  height: 3px;
+  border-radius: 1.5px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.tl-mark.ko::after {
+  transform: rotate(-45deg);
 }
 .tl-mark.ko.side-a {
-  background: var(--you-line);
+  color: var(--you-line);
 }
 .tl-mark.ko.side-b {
-  background: var(--opp-line);
+  color: var(--opp-line);
 }
 
 /* Branch: a diamond below the bar. */
 .tl-mark.branch {
-  bottom: -0.45rem;
-  width: 0.6rem;
-  height: 0.6rem;
+  bottom: -0.52rem;
+  width: 0.69rem;
+  height: 0.69rem;
   border: 2px solid var(--surface);
   background: var(--text);
   transform: translateX(-50%) rotate(45deg);
@@ -1297,42 +1311,42 @@ input.replay-title {
 
 /* Note: the note icon above the bar, as in the log and the note bar. */
 .tl-mark.note {
-  top: -0.6rem;
+  top: -0.69rem;
   display: flex;
   color: var(--mark);
 }
 
 .tl-mark.note .icon {
-  width: 0.95rem;
-  height: 0.95rem;
+  width: 1.09rem;
+  height: 1.09rem;
   filter: drop-shadow(0 0 1px var(--surface)) drop-shadow(0 0 1px var(--surface));
 }
 
 /* An import question: a question mark above the bar, where the board stops for it. */
 .tl-mark.question {
-  top: -0.7rem;
+  top: -0.8rem;
   display: flex;
   color: var(--accent-line);
 }
 
 .tl-mark.question .icon {
-  width: 1rem;
-  height: 1rem;
+  width: 1.15rem;
+  height: 1.15rem;
   filter: drop-shadow(0 0 1px var(--surface)) drop-shadow(0 0 1px var(--surface));
 }
 
 /* Goal: a ring above the bar, centred on its node; over a note's icon when the node has
    both, so both show without leaving the node. */
 .tl-mark.goal {
-  top: -0.45rem;
-  width: 0.55rem;
-  height: 0.55rem;
+  top: -0.52rem;
+  width: 0.63rem;
+  height: 0.63rem;
   border: 2px solid var(--accent-line);
   border-radius: 50%;
   background: var(--surface);
 }
 .tl-mark.goal.over-note {
-  top: -1.25rem;
+  top: -1.44rem;
 }
 
 .tl-handle {
