@@ -402,7 +402,7 @@ input.replay-title {
 
 /* Every row of the board has a fixed height in card sizes, so the areas keep one size all
    game (hands arriving, highlights, conditions). The areas share whatever height is left
-   over; --cw is the largest card width that fits: about 8.5 card widths plus fixed room
+   over; --cw is the largest card width that fits: about 9.2 card widths plus fixed room
    (hand scroll bar and outlines, strip padding, the middle line) top to bottom, and across a
    full five-card Bench at full size (--across). A Bench past five (a Stadium allows more)
    doesn't widen the board: that side's Bench goes to two rows of small cards (.bench-row).
@@ -417,8 +417,12 @@ input.replay-title {
   /* Card widths across: board and area padding, prize column, two column gaps, the pile
      column, and five Bench cards with their gaps. */
   --across: calc(0.16 + 0.2 + 1.25 + 0.6 + var(--pile-col) + 5 + 4 * 0.12);
-  --cw: min(calc(100cqw / var(--across)), calc((100cqh - 30px - var(--mid-h)) / 8.5));
+  --cw: min(calc(100cqw / var(--across)), calc((100cqh - 30px - var(--mid-h)) / 9.2));
   --ch: calc(var(--cw) * 337 / 245);
+  /* Each area's share of the height left over when the width sets --cw (a narrow board):
+     some of it goes between the middle line and the Active and between the Active and the
+     Bench (see .mat), the rest between the mat and the hand. None on a wide board. */
+  --spare: max(0px, (100cqh - 30px - var(--mid-h) - var(--cw) * 9.2) / 2);
   /* The board's card width, kept as a length where a crowded Bench changes --cw. */
   --board-cw: var(--cw);
   /* Your hand's cards: a little smaller than the board's, so the hand reads as apart from
@@ -509,9 +513,16 @@ input.replay-title {
 }
 
 /* Both mats use the same columns, so the two Active Spots line up. The pile column widens on
-   both sides when either player has a Lost Zone. */
+   both sides when either player has a Lost Zone. Room the Tools need: from the middle line,
+   so an Active's Tool peeks out clear of it, and between the rows, so a Benched Pokémon's
+   Tool stays clear of the Active; and on the hand's side, so a full discard pile's side stays
+   clear of the hand. A narrow board adds some of its spare height by the middle line and
+   between the rows (owner, 2026-12-19). */
 .mat {
+  --mid-room: calc(var(--cw) * 0.09 + var(--spare) * 0.25);
+  --hand-room: calc(var(--cw) * 0.18);
   flex: none;
+  padding-block: var(--mid-room) var(--hand-room);
   display: grid;
   grid-template-columns: calc(var(--cw) * 1.25) minmax(0, 1fr) calc(var(--cw) * var(--pile-col));
   grid-template-rows: var(--ch) var(--ch);
@@ -519,7 +530,7 @@ input.replay-title {
     'prizes active deck'
     'prizes bench discard';
   column-gap: calc(var(--cw) * 0.3);
-  row-gap: calc(var(--cw) * 0.15);
+  row-gap: calc(var(--cw) * 0.27 + var(--spare) * 0.3);
   /* A full pile's thickness (see .pile), and how much further from the middle line the
      discard pile sits than a row below the deck, so a full deck's side stays clear of it. */
   --pile-t: calc(var(--cw) * 0.18);
@@ -532,6 +543,7 @@ input.replay-title {
 /* The top player is mirrored top to bottom: Active nearest the middle line. Prizes stay on
    the left and the piles on the right, as on the bottom. */
 .area.top .mat {
+  padding-block: var(--hand-room) var(--mid-room);
   grid-template-areas:
     'prizes bench discard'
     'prizes active deck';
@@ -740,7 +752,7 @@ input.replay-title {
 .mon-tool {
   position: absolute;
   z-index: -2;
-  top: calc(-15% - var(--i) * 6%);
+  top: calc(-12% - var(--i) * 6%);
   left: 18%;
   width: 100%;
 }
@@ -874,10 +886,10 @@ input.replay-title {
 }
 /* The stack starts clear of the Stadium, which reaches over the middle line into both areas. */
 .area.bottom .prizes {
-  margin-top: max(0px, calc(var(--stadium-reach) - var(--cw) * 0.02));
+  margin-top: max(0px, calc(var(--stadium-reach) - var(--cw) * 0.02 - var(--mid-room)));
 }
 .area.top .prizes {
-  margin-bottom: max(0px, calc(var(--stadium-reach) - var(--cw) * 0.02));
+  margin-bottom: max(0px, calc(var(--stadium-reach) - var(--cw) * 0.02 - var(--mid-room)));
 }
 
 .fan {

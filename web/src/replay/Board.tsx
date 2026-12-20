@@ -129,7 +129,8 @@ function PlayerArea({
 
 // How a Bench past five is laid out (replay.css, .mat[data-bench-rows]): one row, or two
 // rows of four that grow into the spare height between the mat and the hand (the mat's
-// margin, since it sits against the middle line), whichever gives the bigger cards, never
+// margin, since it sits against the middle line, and its padding on the hand's side, there
+// for the discard pile), whichever gives the bigger cards, never
 // bigger than the board's. The column is measured on the Active's row (the same column). The
 // Bench never changes the mat's size or the column, so measuring doesn't feed back.
 // Card widths for the Bench's gaps match replay.css: 0.12 across, 0.08 between rows.
@@ -147,7 +148,11 @@ function useBenchLayout(count: number) {
       }
       const style = getComputedStyle(mat)
       const cw = parseFloat(style.getPropertyValue('--cw')) || 0
-      const room = (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0)
+      const handRoom = area.classList.contains('top') ? style.paddingTop : style.paddingBottom
+      const room =
+        (parseFloat(style.marginTop) || 0) +
+        (parseFloat(style.marginBottom) || 0) +
+        (parseFloat(handRoom) || 0)
       const width = column.clientWidth - 1
       const ch = (cw * 337) / 245
       const oneRow = Math.min(cw, width / (count + (count - 1) * 0.12))
