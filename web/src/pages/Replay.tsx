@@ -1679,6 +1679,7 @@ function Viewer({
                 setQuestionOpen(o)
               },
               content: questionPanel.content,
+              grid: questionPanel.highlight === 'prizes',
             }
           }
           toQuestion={{

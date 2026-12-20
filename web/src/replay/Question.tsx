@@ -56,6 +56,9 @@ export interface BannerOptions {
   open: boolean
   onOpen(open: boolean): void
   content: ReactNode
+  /** The options as a grid reaching down to the middle of your Bench, so they all show without
+   *  scrolling sideways (the prize question: the board isn't what it asks about). */
+  grid?: boolean
 }
 
 /** Back to the question's place on the board, from wherever the timeline was moved. */
@@ -77,7 +80,8 @@ export function QuestionBanner({
   const last = step.index === step.count - 1
   const banner = useRef<HTMLElement>(null)
   const open = options?.open ?? false
-  const place = useOptionsPlace(banner, open)
+  const grid = options?.grid ?? false
+  const place = useOptionsPlace(banner, open, grid)
   const onOpen = options?.onOpen
   // A tap anywhere but the banner and its options folds them (not in a dialog: a close-up
   // opened from an option, or Report).
@@ -174,7 +178,7 @@ export function QuestionBanner({
       {/* The banner and its options are one box: the options' box starts at the banner's top,
           behind it, as the note bar's does. */}
       {open && options && (
-        <div className="question-fold-panel cut" style={place ?? undefined}>
+        <div className={cls('question-fold-panel cut', grid && 'grid')} style={place ?? undefined}>
           {options.content}
         </div>
       )}
@@ -186,29 +190,34 @@ export function QuestionBanner({
  * The options' box: from the banner's top (its padding keeps the options below the banner's
  * own line) down over the opponent's side of the board, to the middle of their Active Spot,
  * so their Active, the caption and your side stay in view (as the note bar stops at their
- * Bench). Measured, since
- * the board takes whatever height is spare; unmeasured (no layout), the CSS size.
+ * Bench); with `grid`, to the middle of your Bench, so more options fit. Measured, since the board takes whatever
+ * height is spare, and again when the banner's own height changes (its text wraps);
+ * unmeasured (no layout), the CSS size.
  */
-function useOptionsPlace(banner: RefObject<HTMLElement | null>, open: boolean) {
+function useOptionsPlace(banner: RefObject<HTMLElement | null>, open: boolean, grid: boolean) {
   const [place, setPlace] = useState<CSSProperties | null>(null)
   useLayoutEffect(() => {
     const el = banner.current
     const page = el?.parentElement
     if (!open || !el || !page) return
     const measure = () => {
-      const active = page.querySelector('.board .area.top .active-row')
       const b = el.getBoundingClientRect()
-      if (!active) return setPlace({ paddingTop: b.height })
-      const a = active.getBoundingClientRect()
-      const below = Math.max(MIN_BELOW, a.top + a.height / 2 - b.bottom)
+      const stop = page.querySelector(
+        grid ? '.board .area.bottom .bench-row' : '.board .area.top .active-row',
+      )
+      if (!stop) return setPlace({ paddingTop: b.height })
+      const a = stop.getBoundingClientRect()
+      const end = a.top + a.height / 2
+      const below = Math.max(MIN_BELOW, end - b.bottom)
       setPlace({ paddingTop: b.height, height: b.height + below })
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(measure)
     observer.observe(page)
+    observer.observe(el)
     return () => observer.disconnect()
-  }, [banner, open])
+  }, [banner, open, grid])
   return place
 }
 

@@ -104,7 +104,10 @@ count.
   caption and your side stay in view. Never a modal dialog, so the scrub buttons and the Log
   column stay in reach. The options are card images in one row, scaled to fit the fold-out (sideways scrolling
   only past the smallest size), centred in their height; never a grid that re-wraps as the
-  width changes. A tap on the banner
+  width changes. The prize question is the exception (owner, 2026-12-20): its fold-out reaches
+  to the middle of your Bench and lays its cards out in a grid, as big as fits with all of them
+  in view (scrolling down, never sideways, only past the smallest size); its panel's heading
+  sits at the top, close under the banner's line. A tap on the banner
   (anywhere but its buttons) unfolds them or folds them, and a tap anywhere else folds them
   (not in a close-up or other dialog); hovering the folded banner outlines it, as on the note
   bar. The panel's sticky top bar holds its actions (Back to your prizes). Folded, the board

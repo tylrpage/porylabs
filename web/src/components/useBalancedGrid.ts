@@ -1,7 +1,7 @@
 // Option grids with rows as equal as possible and a short last row centred
 // (docs/ux-guidelines.md, General). The grid is a centred, wrapping flex row; this picks the
 // item width.
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useLayoutEffect, useState, type CSSProperties } from 'react'
 
 const CARD_RATIO = 337 / 245
 
@@ -77,6 +77,11 @@ export function rowLayout(
 
 /** The least a card in a question fold-out's row shrinks to before the row scrolls. */
 const ROW_MIN = 56
+/** The least a card in a grid fold-out shrinks to before the grid scrolls down: small, as
+ *  all the options in view matter more there than their size (a close-up shows each). */
+const GRID_MIN = 40
+/** A grid fold-out's label room: three lines, as a name wraps under a card that small. */
+const GRID_LABEL = 58
 
 /** The height left for `list` in `box` (its scroll container): the box's content height less
  *  everything else in it and the list's own margins and padding. */
@@ -106,7 +111,10 @@ function heightLeft(list: HTMLElement, box: HTMLElement): number {
  * the list and `itemStyle` to each item. The height available is what's left of the window below the
  * list's top inside its dialog, so the whole grid fits without scrolling when it can. In a
  * question's fold-out (`.question-fold-panel`) the options are always one row, scaled to fit
- * the fold-out's height (ignoring `rows`): a grid there re-wrapped as the width changed.
+ * the fold-out's height (ignoring `rows`): a grid there re-wrapped as the width changed. A
+ * grid fold-out (`.question-fold-panel.grid`, the prize question) is tall enough for a grid:
+ * the balanced layout in the fold-out's height, any row count (ignoring `rows`), shrinking
+ * cards to `GRID_MIN` before it scrolls (down, never sideways).
  */
 export function useBalancedGrid<T extends HTMLElement>(
   count: number,
@@ -115,17 +123,36 @@ export function useBalancedGrid<T extends HTMLElement>(
   const { min = 112, max = 200, gap = 10, label = 36 } = opts
   // A fresh array each render would re-run the effect; key it by its contents.
   const rowsKey = opts.rows?.join(',') ?? ''
-  const ref = useRef<T>(null)
+  // A callback ref, so a list that appears later (or a new one in its place) is measured too.
+  const [el, ref] = useState<T | null>(null)
   const [layout, setLayout] = useState<GridLayout | null>(null)
   const [listWidth, setListWidth] = useState(0)
 
   useLayoutEffect(() => {
-    const el = ref.current
     if (!el) return
     const measure = () => {
       const width = el.clientWidth
       if (width === 0) return
-      const box = el.closest('.question-fold-panel') && el.parentElement
+      const fold = el.closest('.question-fold-panel')
+      const box = fold && el.parentElement
+      if (box && fold.classList.contains('grid')) {
+        const next = balancedLayout(count, width, heightLeft(el, box), {
+          min: GRID_MIN,
+          max,
+          gap,
+          label: Math.max(label, GRID_LABEL),
+        })
+        setListWidth(width)
+        setLayout((old) =>
+          old &&
+          old.columns === next.columns &&
+          old.rows === next.rows &&
+          Math.abs(old.width - next.width) < 0.5
+            ? old
+            : next,
+        )
+        return
+      }
       if (box) {
         const next = rowLayout(count, width, heightLeft(el, box), {
           min: ROW_MIN,
@@ -173,7 +200,7 @@ export function useBalancedGrid<T extends HTMLElement>(
       observer?.disconnect()
       window.removeEventListener('resize', measure)
     }
-  }, [count, min, max, gap, label, rowsKey])
+  }, [el, count, min, max, gap, label, rowsKey])
 
   const itemStyle: CSSProperties | undefined = layout
     ? { width: `${Math.floor(layout.width)}px` }

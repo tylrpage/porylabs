@@ -2027,10 +2027,32 @@ input.replay-title {
   padding-block: 0.5rem;
 }
 
-/* The panel's sticky bar takes the options' colour, square (the box has the corner). */
+/* A grid fold-out (the prize question) wraps its options into rows, all in view
+   (useBalancedGrid sizes them to the box); past the smallest size it scrolls down. */
+.question-fold-panel.grid .list-cards.option-cards {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+
+/* Cards that small can be narrower than a long word in a name. */
+.question-fold-panel.grid .list-name {
+  overflow-wrap: anywhere;
+}
+
+/* The panel's sticky bar takes the options' colour, square (the box has the corner), and
+   stays at the top, close under the banner's line: only the options below it are centred. */
 .question-fold-panel .question-panel-bar {
   background: var(--options-bg);
   clip-path: none;
+  padding-top: 0.4rem;
+}
+
+.question-fold-panel > .question-panel:has(> .question-panel-bar) {
+  justify-content: flex-start;
+}
+
+.question-fold-panel > .question-panel:has(> .question-panel-bar) > .list-cards {
+  margin-block: auto;
 }
 
 .question-panel {
