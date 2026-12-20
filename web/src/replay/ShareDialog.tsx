@@ -110,9 +110,9 @@ export default function ShareDialog({ from, onClose }: { from: ShareFrom; onClos
     <Dialog label={SHARE_TITLE} className="paste share" onClose={onClose}>
       <h2>{SHARE_TITLE}</h2>
       <p className="small">
-        Share link uploads a copy of this Replay to porylabs: its game, goals and notes, and an
-        import&apos;s log (both usernames replaced), deck and answers. Anyone with the link can open
-        a copy. Editing this Replay afterwards doesn&apos;t change it.
+        Share link uploads a copy of this Replay to porylabs&apos; database: the game, goals, notes,
+        and an import&apos;s log (with usernames replaced). Anyone with the link can open a copy.
+        Editing this Replay afterwards doesn&apos;t change the link&apos;s copy.
       </p>
       {url && link && (
         <Stopping link={link} onStopped={stopped}>

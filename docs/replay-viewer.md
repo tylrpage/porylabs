@@ -448,9 +448,9 @@ Replay. No accounts: anyone with the link can open it.
 link** dialog:
 
 - It says what gets sent before anything is: "Share link uploads a copy of this Replay to
-  porylabs: its game, goals and notes, and an import's log (both usernames replaced), deck and
-  answers. Anyone with the link can open a copy. Editing this Replay afterwards doesn't change
-  it." **Create link** (primary) uploads it.
+  porylabs' database: the game, goals, notes, and an import's log (with usernames replaced).
+  Anyone with the link can open a copy. Editing this Replay afterwards doesn't change the
+  link's copy." **Create link** (primary) uploads it.
 - When this Replay already has a link this browser made whose fingerprint matches its content
   now, the dialog shows that link at once and uploads nothing.
 - Made, it shows the link in a read-only field with **Copy** ("Copied" for a moment), and a
