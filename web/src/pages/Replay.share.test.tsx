@@ -103,7 +103,7 @@ describe('File ▸ Share link…', () => {
     await openGame()
     openShare()
     expect(shareDialog()).toHaveTextContent(
-      "Share link uploads a copy of this Replay to porylabs' database: the game, goals, notes, and an import's log (with usernames replaced). Anyone with the link can open a copy. Editing this Replay afterwards doesn't change the link's copy.",
+      "Share link uploads a copy of this Replay to porylabs' database: the game, goals, notes, decklist, and an import's log (with usernames replaced). Anyone with the link can open a copy. Editing this Replay afterwards doesn't change the link's copy.",
     )
     expect(within(shareDialog()).queryByRole('textbox', { name: 'Link' })).toBeNull()
     expect(sent).toHaveLength(0)
