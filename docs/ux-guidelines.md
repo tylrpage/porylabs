@@ -227,7 +227,7 @@ Replays and notes".
   Away from an open Replay, the site header has the same Report button (and About has it in
   its text), opening the same dialog with only what you write and the site's version
   (owner, 2026-12-19). It looks the same everywhere (`replay/report.css`): just the flag icon,
-  named Report, its hover saying what it's for (owner, 2026-12-19).
+  named Report, its tip saying what it's for (owner, 2026-12-19).
 - **A node's note is read and written on the board** (owner, 2026-12-17): the note bar at its
   top, like a slide's speaker notes; the log only marks and jumps (a glimpse on hover, as on
   the timeline).
@@ -433,7 +433,8 @@ className="button-name cut">Skip</span>`, not bold, so the reader knows what to 
   like ⏭ or ▶ draw from each device's fonts, and iOS turns some into colour emoji, so the
   same button looks different per device. SVG in `currentColor` looks the same everywhere.
 - **Icon-only buttons show their name on hover and keyboard focus, plus the keyboard
-  shortcut (muted) if there is one** (`replay/ScrubButton.tsx`). Icons alone don't say
+  shortcut (muted) if there is one**, in our own tip (`.hover-tip`; `replay/ScrubButton.tsx`,
+  the Report button), never the browser's `title`. Icons alone don't say
   what they do, and the tip teaches the shortcuts. Hover only on mouse screens, since a
   tap would leave it stuck open; screen readers get `aria-label` and `aria-keyshortcuts`.
 - **A page loads only what it shows** (owner, 2026-11-29). The replay viewer doesn't load

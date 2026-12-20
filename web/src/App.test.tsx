@@ -49,7 +49,8 @@ describe('site shell', () => {
   it("Report says on hover it's for feedback too; a suggestion or other asks what's on your mind", async () => {
     renderAt('/')
     const button = within(screen.getByRole('banner')).getByRole('button', { name: 'Report' })
-    expect(button).toHaveAttribute('title', 'Report a problem or share feedback')
+    expect(button).toHaveAccessibleDescription('Report a problem or share feedback')
+    expect(button).not.toHaveAttribute('title')
     fireEvent.click(button)
     const dialog = await screen.findByRole('dialog', { name: 'Report a problem or share feedback' })
     const kind = within(dialog).getByRole('combobox', { name: 'What kind?' })

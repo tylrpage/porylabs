@@ -1373,18 +1373,11 @@ input.replay-title {
   display: inline-flex;
 }
 
+/* The tip's look is .hover-tip (index.css); here, above the button and centred. */
 .scrub-tip {
-  display: none;
-  position: absolute;
   bottom: calc(100% + 0.35rem);
   left: 50%;
-  z-index: 10;
-  --cut: 0.3rem;
-  padding: 0.2rem 0.5rem;
-  font-size: 0.8rem;
-  white-space: nowrap;
   transform: translateX(-50%);
-  pointer-events: none;
 }
 
 /* The first button's tip would hang off the left edge if centred. */

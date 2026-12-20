@@ -438,6 +438,22 @@ h3 {
   outline: none;
 }
 
+/* An icon-only button's tip (docs/ux-guidelines.md, "Icon-only buttons"): its name, and a
+   shortcut if any, in a small floating box. Hidden until its button says otherwise (hover on
+   mouse screens, keyboard focus); each button places it. */
+.hover-tip {
+  display: none;
+  position: absolute;
+  z-index: 10;
+  --cut: 0.3rem;
+  padding: 0.2rem 0.5rem;
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: normal;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 /* A floating box (tooltips, the import's status): a shadow that follows the cut. */
 .cut.floating {
   filter: drop-shadow(0 2px 5px rgb(0 0 0 / 0.18));

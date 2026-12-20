@@ -20,6 +20,26 @@
   --fill: var(--tertiary);
 }
 
+/* The tip (.hover-tip, index.css) below the button, its right edge on the button's: the button
+   sits at the top right of the header and the menu bar. */
+.report-button {
+  position: relative;
+}
+
+.report-tip {
+  top: calc(100% + 0.35rem);
+  right: 0;
+}
+
+@media (hover: hover) {
+  .report-button:hover .report-tip {
+    display: block;
+  }
+}
+.report-button:focus-visible .report-tip {
+  display: block;
+}
+
 .report-button .icon {
   display: inline-block;
   width: 1.27em;
