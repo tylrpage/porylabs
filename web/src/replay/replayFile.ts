@@ -15,7 +15,17 @@ const LEGACY_FORMAT = 'porytools-replay'
 const isRecordFormat = (format: unknown) =>
   format === 'porylabs-game' || format === 'porytools-game'
 /** Version 1 was the Replay code's JSON; files start at 2. */
-const VERSION = 2
+const FIRST_VERSION = 2
+
+/** One step of the chain: a file's JSON at one version, brought to the next. It returns the
+ *  file as the next version writes it; the chain sets `version` itself. */
+export type ReplayFileStep = (file: Record<string, unknown>) => Record<string, unknown>
+
+/** The chain that brings an older file up to the current version (docs/replay-viewer.md,
+ *  "Old links keep opening"): `STEPS[i]` brings version `2 + i` to `3 + i`, so the current
+ *  version is one past the last step. A format change appends its step here. */
+const STEPS: readonly ReplayFileStep[] = []
+const VERSION = FIRST_VERSION + STEPS.length
 
 export type ReadFile = { name: string | null; session: Session } | { error: string }
 
@@ -73,8 +83,9 @@ const UNREADABLE_GOALS = {
   error: 'This Replay has goals this version of porylabs can’t read, so it can’t be opened here.',
 }
 
-/** A Replay file's text read back, or why it can't be opened. */
-export function readReplayFile(text: string): ReadFile {
+/** A Replay file's text read back, or why it can't be opened. A file of an older version
+ *  runs each step from its version up to the current one first; tests supply their own. */
+export function readReplayFile(text: string, steps: readonly ReplayFileStep[] = STEPS): ReadFile {
   let value: Record<string, unknown> | null
   try {
     value = JSON.parse(text.replace(/^﻿/, ''))
@@ -92,11 +103,14 @@ export function readReplayFile(text: string): ReadFile {
     typeof value.version !== 'number'
   )
     return NOT_FILE
-  if (value.version > VERSION)
+  const current = FIRST_VERSION + steps.length
+  if (value.version > current)
     return {
       error: 'This Replay file is from a newer version of porylabs and can’t be opened here.',
     }
-  if (value.version !== VERSION) return NOT_FILE
+  if (!Number.isInteger(value.version) || value.version < FIRST_VERSION) return NOT_FILE
+  for (let v = value.version; v < current; v++)
+    value = { ...steps[v - FIRST_VERSION](value), version: v + 1 }
   const name = typeof value.name === 'string' && value.name.trim() ? value.name.trim() : null
   const record = value.record as GameRecord | undefined
   const hasRecord = isRecordFormat(record?.format)

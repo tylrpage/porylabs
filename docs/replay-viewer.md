@@ -487,7 +487,21 @@ link** dialog:
 **Old links keep opening.** `readReplayFile` brings a file of any older version up to the
 current one through a chain of steps, one per version (v2 → v3, v3 → v4, …); each format
 change adds its step and a test that opens a kept fixture file of the old version. Only
-version 2 exists so far, so the chain starts empty.
+version 2 exists so far, so the chain starts empty. A file of a newer version is refused, as
+before.
+
+To change the format (`web/src/replay/replayFile.ts`):
+
+1. Before changing the writer, keep a file of the version about to go: write one with
+   today's code (a real finished import with goals and notes, as
+   `web/src/replay/fixtures/replay-v2.porylabs.json` is) and save it beside it as
+   `replay-v<N>.porylabs.json`. Kept files are never rewritten.
+2. Append the step to `STEPS`: a function from a file's JSON at version N to the JSON
+   version N + 1 writes. It changes only what the new version changed; the chain sets
+   `version`. The current version is one past the last step, so the writer moves up with it.
+3. Change the writer and reader for the new format, and add a test that the new kept file
+   opens. The test that opens every older kept file must still pass: each runs every step
+   after its version, in order.
 
 **The server** (Pages Functions under `web/functions/`, a new D1 database `porylabs-shares`
 bound as `SHARES`, separate from reports):

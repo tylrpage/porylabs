@@ -8,7 +8,13 @@ import lucarioLog from '../../../solver/tests/fixtures/live/mlucario-ceruledge.t
 import lucarioDeck from '../../../solver/tests/fixtures/live/mlucario-ceruledge.deck.txt?raw'
 import { anonymizeLog, type Session } from './session.ts'
 import type { ReplayGoal } from './replay.ts'
-import { exportFileName, readReplayFile, writeReplayFile } from './replayFile.ts'
+import keptV2 from './fixtures/replay-v2.porylabs.json?raw'
+import {
+  exportFileName,
+  readReplayFile,
+  writeReplayFile,
+  type ReplayFileStep,
+} from './replayFile.ts'
 
 // A record with a branch (the solver's turn 1, with a branch).
 const record = JSON.parse(solverOpening) as GameRecord
@@ -146,6 +152,62 @@ describe('Replay files', () => {
     const value = { ...JSON.parse(writeReplayFile('A', replay)), version: 3 }
     expect(readReplayFile(JSON.stringify(value))).toEqual({
       error: 'This Replay file is from a newer version of porylabs and can’t be opened here.',
+    })
+  })
+
+  it('opens the kept version 2 file: its record, goals and notes', () => {
+    // The file every future version must still read: a real finished import, written by
+    // version 2. Never rewrite it; a format change adds a step that brings it up.
+    const read = readReplayFile(keptV2)
+    if ('error' in read) throw new Error(read.error)
+    expect(read.name).toBe('Grookey and Dipplin · kept v2 file')
+    const session = read.session
+    if (session.kind !== 'import') throw new Error('not a finished import')
+    expect(session.stage).toBe('done')
+    expect(session.notes).toEqual([
+      { node: null, text: 'Before the opening hand' },
+      { node: 4, text: 'Should I have kept Grookey back?' },
+    ])
+    expect(session.goals?.map((g) => [g.node, g.horizon, g.rows[0][0].part])).toEqual([
+      [4, 'thisTurn', 'inHand'],
+      [null, 'yourTurn1', 'inPlay'],
+    ])
+    // The record the import made rides beside it, as written.
+    expect(JSON.parse(keptV2).record.nodes).toHaveLength(105)
+  })
+
+  describe('older versions, through one step per version', () => {
+    // Steps the test supplies: version 2 → 3 renames notes to remarks, 3 → 4 renames them back.
+    const ran: string[] = []
+    const steps: ReplayFileStep[] = [
+      ({ notes, ...file }) => (ran.push('2→3'), { ...file, remarks: notes }),
+      ({ remarks, ...file }) => (ran.push('3→4'), { ...file, notes: remarks }),
+    ]
+    const at = (version: number) =>
+      JSON.stringify({ ...JSON.parse(writeReplayFile('A', replay)), version })
+
+    it('runs each step from the file’s version up to the current one, in order', () => {
+      ran.length = 0
+      expect(readReplayFile(at(2), steps)).toEqual({ name: 'A', session: replay })
+      expect(ran).toEqual(['2→3', '3→4'])
+      ran.length = 0
+      const fromThree = { ...JSON.parse(at(3)), remarks: replay.replay.notes }
+      delete fromThree.notes
+      expect(readReplayFile(JSON.stringify(fromThree), steps)).toEqual({
+        name: 'A',
+        session: replay,
+      })
+      expect(ran).toEqual(['3→4'])
+    })
+
+    it('runs no step for the current version, and refuses a newer one as before', () => {
+      ran.length = 0
+      expect(readReplayFile(at(4), steps)).toEqual({ name: 'A', session: replay })
+      expect(ran).toEqual([])
+      expect(readReplayFile(at(5), steps)).toEqual({
+        error: 'This Replay file is from a newer version of porylabs and can’t be opened here.',
+      })
+      expect(ran).toEqual([])
     })
   })
 
