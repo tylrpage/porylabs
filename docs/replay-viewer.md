@@ -496,6 +496,19 @@ shortly." About's Privacy note gains a second paragraph with the line below.
   stopped sharing it.", "Couldn't reach porylabs: you may be offline.", and the Replay file's
   own refusals (a newer version, goals this version can't read).
 
+Built (M6.5 04, `OpenShareLink` in `web/src/pages/Replay.tsx`, the rest in
+`web/src/replay/openShare.ts`): the Saved Replays are checked first, so a copy that is
+already here opens without the network (offline too, and after its sharer stopped sharing).
+A Saved Replay matches when one of its `shares` has the link's id and the fingerprint of its
+content now; a finished import's fingerprint takes the record it makes, imported again, as
+Share link does. Several matching: the most recently opened. Otherwise `GET /api/share/<id>`
+(gzip unzipped; a body that isn't gzip is read as it is), read by `readReplayFile`; the new
+Saved Replay keeps `{ id, fingerprint, when }`, the fingerprint of its content as read. A
+file with no name gets one as a new Replay does. `?at` counts only as a whole number below
+the record's node count (an import at its questions has none: the start); it is written as
+the Saved Replay's position before the address changes. A server answer other than 404 says
+"The shared Replay couldn't be loaded. Try again shortly."
+
 **Delete** of a Replay holding links this browser made asks "Also stop sharing its 2 links?"
 (a checkbox, ticked) in its confirmation, since their tokens go with it.
 

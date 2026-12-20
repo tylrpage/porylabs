@@ -130,10 +130,26 @@ export async function savedReplay(): Promise<Replay> {
 }
 
 /** Opens the app at this path, as a visit would: by default the Replay seeded last, or the
- *  start options when none is. */
-export function openReplay(path = seeded ? `/replay/${seeded}` : '/replay/new') {
-  router = createMemoryRouter([{ path: '*', element: <App /> }], { initialEntries: [path] })
+ *  start options when none is. `before` are the pages visited before it, for Back. */
+export function openReplay(
+  path = seeded ? `/replay/${seeded}` : '/replay/new',
+  before: string[] = [],
+) {
+  router = createMemoryRouter([{ path: '*', element: <App /> }], {
+    initialEntries: [...before, path],
+  })
   return render(<RouterProvider router={router} />)
+}
+
+/** The address the page shows (path and query). */
+export function currentAddress(): string {
+  const location = router?.state.location
+  return location ? `${location.pathname}${location.search}` : ''
+}
+
+/** Every Saved Replay, as saved, most recently opened first. */
+export function allSaved(): Promise<any[]> {
+  return listReplays()
 }
 
 let router: ReturnType<typeof createMemoryRouter> | null = null

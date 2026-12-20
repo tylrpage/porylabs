@@ -24,8 +24,8 @@ export default function App() {
         <Route path="odds" element={<Odds />} />
         {/* `/replay` alone goes home, to the list of Replays. */}
         <Route path="replay" element={<Navigate to="/" replace />} />
-        {/* The start options (`/replay/new`), and a Saved Replay. */}
-        {['replay/new', 'replay/:id'].map((path) => (
+        {/* The start options (`/replay/new`), a Saved Replay, and a share link. */}
+        {['replay/new', 'replay/:id', 's/:link'].map((path) => (
           <Route
             key={path}
             path={path}

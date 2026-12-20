@@ -11,7 +11,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { loadCardDbWithSupport, SUPPORT_DATA_VERSION, type CardDb } from '../cards/db.ts'
 import { useCardDb } from '../cards/useCardDb.ts'
 import { analysisCards, analysisRunner } from '../game/analysis.ts'
@@ -69,7 +69,8 @@ import type { ReportImport } from '../replay/report.ts'
 import ReportDialog from '../replay/ReportDialog.tsx'
 import SaveProblem from '../replay/SaveProblem.tsx'
 import { useOpenNew } from '../replay/useOpenNew.ts'
-import { mainsPictures, sessionMains } from '../replay/replayName.ts'
+import { mainsPictures, sessionMains, sessionName } from '../replay/replayName.ts'
+import { fetchShare, linkNode, sessionFingerprint, unedited } from '../replay/openShare.ts'
 import Log from '../replay/Log.tsx'
 import { NoteBar } from '../replay/NoteBox.tsx'
 import PrizePanel from '../replay/PrizePanel.tsx'
@@ -87,6 +88,9 @@ import { anonymizer, withoutLiveIds, type Session } from '../replay/session.ts'
 import {
   deleteReplay,
   getReplay,
+  listReplays,
+  newSavedReplay,
+  saveNewReplay,
   saveReplay,
   unsavedReplay,
   type ImportProgress,
@@ -153,11 +157,67 @@ function checkRecord(record: GameRecord, solver: Solver): Parsed {
 /** What `/replay` shows: the start options (`/replay/new`, or no id), or the Saved Replay
  *  with this id. */
 function Loader({ db, solver }: { db: CardDb; solver: Solver }) {
-  const { id } = useParams()
+  const { id, link } = useParams()
+  if (link) return <OpenShareLink key={link} link={link} db={db} solver={solver} />
   return id ? (
     <SavedReplayPage key={id} id={id} db={db} solver={solver} />
   ) : (
     <NewReplay db={db} solver={solver} />
+  )
+}
+
+/** A share link (`/s/<id>`, docs/replay-viewer.md, "Opening a link"): the Saved Replay that
+ *  holds it unedited opens, else the link's copy is saved as a new one under the sharer's
+ *  name. Either opens at `/replay/<id>` in this page's place (so Back doesn't open the link
+ *  again), at `?at`'s node when given (the start when the record has no such node); with no
+ *  `?at`, a Replay that already existed opens where it was left. */
+function OpenShareLink({ link, db, solver }: { link: string; db: CardDb; solver: Solver }) {
+  const navigate = useNavigate()
+  const at = useSearchParams()[0].get('at')
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    const open = (id: string) => live && navigate(`/replay/${id}`, { replace: true })
+    void (async () => {
+      const found = unedited(solver, db, await listReplays(), link)
+      if (!live) return
+      if (found) {
+        if (at !== null) await saveReplay({ ...found.saved, at: linkNode(at, found.record) })
+        return open(found.saved.id)
+      }
+      const fetched = await fetchShare(link)
+      if (!live) return
+      if ('error' in fetched) return setError(fetched.error)
+      const { session } = fetched
+      const now = new Date()
+      const name = fetched.name ?? sessionName(solver, db, session, now)
+      const { fingerprint, record } = sessionFingerprint(solver, db, name, session)
+      const saved: SavedReplay = {
+        ...newSavedReplay(session, name, now),
+        at: linkNode(at, record),
+        shares: [{ id: link, fingerprint, when: now.getTime() }],
+      }
+      await saveNewReplay(saved)
+      open(saved.id)
+    })()
+    return () => {
+      live = false
+    }
+  }, [link, at, db, solver, navigate])
+  return (
+    <>
+      <MenuBar />
+      {error ? (
+        <>
+          <p className="problem error">{error}</p>
+          <p>
+            <Link to="/">Your Replays</Link>
+          </p>
+        </>
+      ) : (
+        <p className="muted">Opening a shared Replay…</p>
+      )}
+    </>
   )
 }
 
