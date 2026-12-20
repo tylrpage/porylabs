@@ -30,10 +30,10 @@ describe('site shell', () => {
     renderAt('/about')
     const privacy = screen.getByRole('heading', { level: 2, name: 'Privacy' }).nextElementSibling
     expect(privacy).toHaveTextContent(
-      'Nothing you do here leaves your browser unless you press Send report in the Report dialog or Create link in the Share link dialog.',
+      'Nothing you do here leaves your browser unless you send a report or create a replay share link.',
     )
     expect(privacy?.nextElementSibling).toHaveTextContent(
-      "Create link uploads a copy of the Replay that anyone with the link can open. It is kept until you stop sharing it (or the site's owner clears out links nobody has opened for a long time), with no account, name or IP address kept with it.",
+      'Create link uploads a copy of the Replay that anyone with the link can open. It is kept until you stop sharing it; no account, name, or IP address is kept with it.',
     )
   })
 
