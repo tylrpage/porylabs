@@ -583,6 +583,13 @@ production and preview in `web/wrangler.toml`, with its own migrations in
 `npx wrangler d1 migrations apply porylabs-shares --remote` before the deploy that uses them
 (`--local` for the copy `wrangler pages dev` uses), from `web/`.
 
+Built (M6.5 06, `web/functions/s/[id].ts`): the page is the app's own (`ASSETS` fetch of `/`),
+with `og:title` (the stored name, HTML-escaped; "Shared Replay" for a Replay stored without
+one), `og:description` and `og:type` `website` added just before `</head>`, nothing else
+changed, served `Cache-Control: no-store`. An unknown id, or a database that doesn't answer,
+gets the page exactly as Pages serves it. A preview reads only the name and doesn't set last
+opened: link checkers fetch it, people don't open it.
+
 ### Hidden for now (M6.3)
 
 The nav is **Replays** (home, the list) and **About**. `/deck` and `/odds` work only by typed
