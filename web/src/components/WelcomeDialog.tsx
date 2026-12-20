@@ -1,9 +1,10 @@
-// The welcome dialog: shown on a first visit, on whatever page it lands on. Sick! or its ✕
+// The welcome dialog: shown on a first visit, on whatever page it lands on. Sick or its ✕
 // (or Escape, or the backdrop, the same close) hides it for good, kept in localStorage; so
 // does following one of its links.
 import { useState } from 'react'
 import { Link } from 'react-router'
 import Dialog from '../replay/Dialog.tsx'
+import Wordmark from './Wordmark.tsx'
 
 export const WELCOMED_KEY = 'welcomed'
 
@@ -31,31 +32,28 @@ export default function WelcomeDialog() {
     <Dialog label="Welcome!" className="welcome" onClose={close}>
       <h2>Welcome!</h2>
       <p>
-        porylabs aims to be the best tool for reviewing your Pokémon TCG games and getting better at
-        them. At any point in a game, see everything you could have known, the odds of reaching the
-        goal you pick, and the lines that get you there.
+        <span className="brand inline">
+          <Wordmark />
+        </span>{' '}
+        aims to provide you with the best tools possible to improve at the game by reviewing your
+        matches.
       </p>
+      <ul>
+        <li>Identify and annotate critical moments</li>
+        <li>See what public and inferred knowledge was available at each step</li>
+        <li>Calculate lines towards desired plays (work in progress)</li>
+      </ul>
       <p>
-        Read{' '}
+        Read the{' '}
         <Link to="/about" onClick={close}>
           About
         </Link>{' '}
-        for the features on the way, how the project is built, and how to reach me.
+        page to learn more about the site.
       </p>
-      <p>
-        Or jump in:{' '}
-        <Link to="/replay/new" onClick={close}>
-          import one of your PTCG Live games
-        </Link>
-        , or{' '}
-        <Link to="/" onClick={close}>
-          open the sample Replay
-        </Link>{' '}
-        in Your Replays.
-      </p>
+      <p>Or jump in by opening our sample replay, or importing your own.</p>
       <div className="welcome-actions">
         <button type="button" className="primary" onClick={close}>
-          Sick!
+          Sick
         </button>
       </div>
     </Dialog>

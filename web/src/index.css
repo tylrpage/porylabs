@@ -132,8 +132,14 @@ dialog {
   margin: -0.25rem -0.25rem 0 0.5rem;
 }
 
-.dialog.welcome p {
+.dialog.welcome p,
+.dialog.welcome ul {
   margin: 0 0 0.75rem;
+}
+
+/* The wordmark in running text: the text's size. */
+.brand.inline {
+  font-size: inherit;
 }
 
 .welcome-actions {
