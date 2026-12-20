@@ -19,7 +19,7 @@ export default function About() {
       </p>
       <p>
         Everything runs in your browser: there are no accounts, and your Replays stay in your
-        browser unless you export them as a file.
+        browser unless you export them as a file or create a share link.
       </p>
       <h2>Feedback, Reports, and Community</h2>
       <p>
@@ -41,16 +41,15 @@ export default function About() {
       </p>
       <h2>Privacy</h2>
       <p>
-        Nothing you do here leaves your browser unless you press Send report in the Report dialog or
-        Create link in the Share link dialog. The Report dialog tells you exactly what it sends, and
-        the report is kept in porylabs&apos; reports database so the site&apos;s owners can fix the
-        problem. The site counts visits with Cloudflare Web Analytics, which uses no cookies.
+        Nothing you do here leaves your browser unless you send a report or create a replay share
+        link. The Report dialog tells you exactly what info is sent, and the report is kept in
+        porylabs&apos; reports database so the site&apos;s owners can fix the problem.
       </p>
       <p>
         Create link uploads a copy of the Replay that anyone with the link can open. It is kept
-        until you stop sharing it (or the site&apos;s owner clears out links nobody has opened for a
-        long time), with no account, name or IP address kept with it.
+        until you stop sharing it; no account, name, or IP address is kept with it.
       </p>
+      <p>The site counts visits with Cloudflare Web Analytics, which uses no cookies.</p>
     </>
   )
 }
