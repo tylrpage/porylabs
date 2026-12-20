@@ -6,19 +6,9 @@
 // visitor's send past RATE_LIMIT within RATE_WINDOW_MS (429). A visitor is a hash of their IP
 // address, kept only in `sends` and only for the window; the report itself is stored as sent.
 
-/** The few D1 calls this function makes (the full types are @cloudflare/workers-types). */
-export interface D1Database {
-  prepare(sql: string): D1PreparedStatement
-  batch(statements: D1PreparedStatement[]): Promise<D1Result[]>
-}
-interface D1PreparedStatement {
-  bind(...values: unknown[]): D1PreparedStatement
-  first<T>(): Promise<T | null>
-  run(): Promise<D1Result>
-}
-interface D1Result {
-  meta: { last_row_id: number }
-}
+import { json, visitorOf, type D1Database } from '../_lib/server.ts'
+
+export type { D1Database }
 
 export interface Env {
   REPORTS: D1Database
@@ -35,19 +25,7 @@ const REPORT_FORMAT = 'porylabs-report'
 /** Pages still open from before the rename to porylabs send this. */
 const LEGACY_REPORT_FORMAT = 'porytools-report'
 
-const json = (status: number, body: object, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json', ...headers },
-  })
-
 const tooBig = () => json(413, { error: 'tooBig' })
-
-async function visitorOf(request: Request): Promise<string> {
-  const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown'
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip))
-  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('')
-}
 
 function isReport(text: string): boolean {
   try {

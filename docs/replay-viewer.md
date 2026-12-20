@@ -524,6 +524,23 @@ bound as `SHARES`, separate from reports):
   time), with no account, name or IP address kept with it.
 - Preview deployments use the same database as production, as reports do.
 
+Built (M6.5 02, `web/functions/api/share/`): `index.ts` takes the POST, `[id].ts` the GET
+and DELETE; the helpers both functions share (D1 types, JSON answers, the hashed visitor) are
+in `web/functions/_lib/server.ts`. The body is the gzipped Replay file
+(`Content-Type: application/gzip`), stored and served back byte for byte; GET answers it as
+`application/gzip` (no `Content-Encoding`, so the browser unzips it itself) with
+`Cache-Control: no-store`. POST answers 201 `{ id, token }`: the id 11 base62 characters, the
+token 22 (both from `crypto.getRandomValues`, uniform). It refuses over 1,000,000 bytes sent
+or 5,000,000 unzipped (413, `tooBig`), a body that isn't gzip, UTF-8 JSON with `format`
+`porylabs-replay` (400, `notAReplay`), and an 11th share within a minute from one visitor
+(429, `tooMany`, `Retry-After: 60`). DELETE takes the token as `Authorization: Bearer
+<token>`; a wrong or missing token and an unknown id get the same 404 (`notFound`). Dates are
+UTC days (`YYYY-MM-DD`). The D1 database is `porylabs-shares`, bound as `SHARES` for
+production and preview in `web/wrangler.toml`, with its own migrations in
+`web/migrations-shares/` (`migrations_dir`), applied with
+`npx wrangler d1 migrations apply porylabs-shares --remote` before the deploy that uses them
+(`--local` for the copy `wrangler pages dev` uses), from `web/`.
+
 ### Hidden for now (M6.3)
 
 The nav is **Replays** (home, the list) and **About**. `/deck` and `/odds` work only by typed

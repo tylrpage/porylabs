@@ -11,3 +11,11 @@ compatibility_date = "2026-11-23"
 binding = "REPORTS"
 database_name = "porytools-reports"
 database_id = "715c7105-ce8a-4fe5-ad02-e38d4fe94550"
+
+# The shares database (docs/replay-viewer.md, "Share links (M6.5)", "The server"), bound to
+# production and preview alike, with its own migrations in migrations-shares/.
+[[d1_databases]]
+binding = "SHARES"
+database_name = "porylabs-shares"
+database_id = "0e52acc8-e59b-46c6-98e0-05916fcfb0ac"
+migrations_dir = "migrations-shares"

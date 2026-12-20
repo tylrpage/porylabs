@@ -2,8 +2,7 @@
 // POST /api/report (functions/api/report.ts; docs/replay-viewer.md, "Report (M6.3)") against an
 // in-memory D1 from Miniflare with the real migrations: a report is stored as sent, one over
 // the cap is refused, and a burst from one visitor is rate-limited.
-import { readdirSync, readFileSync } from 'node:fs'
-import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
+import type { Miniflare } from 'miniflare'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   MAX_REPORT_BYTES,
@@ -12,33 +11,16 @@ import {
   RATE_WINDOW_MS,
   type D1Database,
 } from '../../functions/api/report.ts'
+import { memoryD1, type MemoryD1 } from '../memoryD1.ts'
 
 const migrations = new URL('../../migrations/', import.meta.url)
 
 let mf: Miniflare
 /** Miniflare's D1 (the test's queries); the function sees it as its own D1Database. */
-let db: Awaited<ReturnType<Miniflare['getD1Database']>>
+let db: MemoryD1
 
 beforeEach(async () => {
-  mf = new Miniflare(
-    convertV4MiniflareOptions({
-      modules: true,
-      script: 'export default {}',
-      d1Databases: ['REPORTS'],
-    }),
-  )
-  db = await mf.getD1Database('REPORTS')
-  for (const file of readdirSync(migrations).sort()) {
-    const sql = readFileSync(new URL(file, migrations), 'utf8')
-    // D1's exec runs one statement per line; the migrations' statements span lines.
-    for (const statement of sql
-      .replace(/--.*$/gm, '')
-      .split(';')
-      .map((s) => s.trim())
-      .filter(Boolean)) {
-      await db.prepare(statement).run()
-    }
-  }
+  ;({ mf, db } = await memoryD1('REPORTS', migrations))
 })
 
 afterEach(async () => {
