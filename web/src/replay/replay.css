@@ -1963,18 +1963,24 @@ input.replay-title {
   filter: drop-shadow(0 0.3rem 0.6rem color-mix(in srgb, var(--text) 18%, transparent));
 }
 
+/* The options under a line that parts them from the banner's, centred in their height (at
+   the top once they overflow, so none are cut off). */
+.question-fold-panel > .question-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  padding-bottom: 0;
+  border-top: 1px solid color-mix(in oklch, var(--you-line) 60%, var(--fill));
+}
+
+.question-fold-panel .option-cards {
+  margin-block: 0.75rem;
+}
+
 /* On the cyan, the panel's sticky bar takes the cyan too, square (the box has the corner). */
 .question-fold-panel .question-panel-bar {
   background: var(--fill);
   clip-path: none;
-}
-
-.question-panel {
-  padding-right: 2.1rem;
-}
-
-.question-fold-panel > button.note-chevron {
-  z-index: 5;
 }
 
 .question-panel {
