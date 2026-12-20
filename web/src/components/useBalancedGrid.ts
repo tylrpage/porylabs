@@ -75,6 +75,34 @@ export function rowLayout(
   return { columns: n, rows: 1, width: Math.max(min, Math.min(max, across, tall)) }
 }
 
+/**
+ * `count` card-shaped items in `width` × `height` px, all in view: the row count that gives
+ * the biggest cards fitting both ways, up to `max`. Under `min`, cards stay at `min`, as many
+ * across as fit, and the grid scrolls down. Unlike `balancedLayout`'s fallback, the size
+ * follows the space smoothly (a jump makes the cards flicker on resize).
+ */
+export function fitLayout(
+  count: number,
+  width: number,
+  height: number,
+  { min, max, gap, label }: { min: number; max: number; gap: number; label: number },
+): GridLayout {
+  const n = Math.max(1, count)
+  let best: GridLayout = { columns: n, rows: 1, width: 0 }
+  for (let rows = 1; rows <= n; rows++) {
+    const columns = Math.ceil(n / rows)
+    if (Math.ceil(n / columns) !== rows) continue
+    const across = (width - gap * (columns - 1)) / columns
+    const tall = ((height - gap * (rows - 1)) / rows - label) / CARD_RATIO
+    const w = Math.min(max, across, tall)
+    if (w > best.width + 0.5) best = { columns, rows, width: w }
+  }
+  if (best.width >= min) return best
+  const fit = Math.max(1, Math.min(n, Math.floor((width + gap) / (min + gap))))
+  const rows = Math.ceil(n / fit)
+  return { columns: Math.ceil(n / rows), rows, width: min }
+}
+
 /** The least a card in a question fold-out's row shrinks to before the row scrolls. */
 const ROW_MIN = 56
 /** The least a card in a grid fold-out shrinks to before the grid scrolls down: small, as
@@ -136,7 +164,7 @@ export function useBalancedGrid<T extends HTMLElement>(
       const fold = el.closest('.question-fold-panel')
       const box = fold && el.parentElement
       if (box && fold.classList.contains('grid')) {
-        const next = balancedLayout(count, width, heightLeft(el, box), {
+        const next = fitLayout(count, width, heightLeft(el, box), {
           min: GRID_MIN,
           max,
           gap,

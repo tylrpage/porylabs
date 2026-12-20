@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { balancedLayout, rowLayout } from './useBalancedGrid'
+import { balancedLayout, fitLayout, rowLayout } from './useBalancedGrid'
 
 const opts = { min: 100, max: 400, gap: 10, label: 30 }
 
@@ -34,5 +34,32 @@ describe('rowLayout', () => {
   })
   it('never shrinks a card under min (the row scrolls instead)', () => {
     expect(rowLayout(30, 600, 400, opts)).toEqual({ columns: 30, rows: 1, width: 56 })
+  })
+})
+
+describe('fitLayout', () => {
+  const opts = { min: 40, max: 200, gap: 10, label: 58 }
+  it('picks the row count with the biggest cards that all fit', () => {
+    // Wide and short: one row of six; narrow and tall: 2 across, 3 down.
+    expect(fitLayout(6, 1200, 300, opts)).toMatchObject({ columns: 6, rows: 1 })
+    expect(fitLayout(6, 400, 900, opts)).toMatchObject({ columns: 2, rows: 3 })
+  })
+  it('shrinks the cards smoothly as the width changes, never jumping (no flicker on resize)', () => {
+    // Seen at the prize question: 81px cards at 360px wide, 40px at 365px.
+    for (const [n, height] of [
+      [6, 230],
+      [17, 230],
+      [17, 600],
+    ]) {
+      let last = fitLayout(n, 200, height, opts).width
+      for (let width = 201; width <= 1400; width++) {
+        const w = fitLayout(n, width, height, opts).width
+        expect(Math.abs(w - last)).toBeLessThan(2)
+        last = w
+      }
+    }
+  })
+  it('stops at min, then scrolls down with as many across as fit', () => {
+    expect(fitLayout(30, 300, 100, opts)).toEqual({ columns: 6, rows: 5, width: 40 })
   })
 })

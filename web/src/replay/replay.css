@@ -2034,6 +2034,12 @@ input.replay-title {
   overflow-x: visible;
 }
 
+/* The scrollbar's room is kept whether it shows or not: one that came and went changed the
+   width the grid is sized from, and the cards flickered on resize (docs/ux-guidelines.md). */
+.question-fold-panel.grid > .question-panel {
+  scrollbar-gutter: stable;
+}
+
 /* Cards that small can be narrower than a long word in a name. */
 .question-fold-panel.grid .list-name {
   overflow-wrap: anywhere;

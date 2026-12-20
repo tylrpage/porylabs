@@ -407,9 +407,16 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
 className="button-name cut">Skip</span>`, not bold, so the reader knows what to look for.
 - **Grids of options keep rows as equal as possible, with a short last row centred**
   (`useBalancedGrid`): 7 options go 4 + 3, never 5 + 2, even when the cards shrink to fit
-  the height and more would fit across. The prize question is always 3×2 or 2×3 (never one
-  row of 6), whichever gives the bigger cards on that screen; other grids may use any even
-  shape. A ragged last row hanging off the left looks unfinished.
+  the height and more would fit across. A ragged last row hanging off the left looks
+  unfinished. In the prize question's fold-out the grid takes any even shape (one row of 6
+  on a wide, short fold-out), whichever shows all the cards biggest (owner, 2026-12-20).
+- **A layout sized from the space never changes that space, and its size follows the space
+  smoothly** (owner, 2026-12-20; the import fold-out's grid flickered on resize twice). A
+  grid sized to fit its box must not flip a scrollbar on and off (that narrows the box and
+  re-sizes the grid: keep the scrollbar's room with `scrollbar-gutter: stable`, or measure
+  the room without it), and its card size must not jump at a threshold (a fallback that
+  switches to a different rule, like "as many as fit at the minimum, then grown to the
+  width"); shrink to the minimum first, then scroll. Test it by resizing the window slowly.
 - **A name edits the same way wherever it is edited** (owner, 2026-12-17): the name becomes
   a field in place, focused and selected; Enter or clicking away saves, Escape cancels,
   spaces at either end are trimmed, and an empty name keeps the old one. No Save or Cancel
