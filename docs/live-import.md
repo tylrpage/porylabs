@@ -98,8 +98,8 @@ count.
   from?"), never a panel of identical attached cards.
 - **Anything else** (a print, a prize): the options fold out of the banner like the note bar
   (owner, 2026-12-19; was a panel in the board's place, with the banner's Show board / Show
-  question): one box with the banner's width and cut corners, cyan behind the banner's part and the
-  page's near white (`--bg`) behind the options, under a line, reaching down over the
+  question): one box with the banner's width and cut corners, cyan behind the banner's part and a faint cyan
+  (your side of the board's tint) behind the options, under a line, reaching down over the
   opponent's side to the middle of their Active Spot (at least a row of cards), so the
   caption and your side stay in view. Never a modal dialog, so the scrub buttons and the Log
   column stay in reach. The options are card images in a balanced grid, centred in their height. A tap on the banner

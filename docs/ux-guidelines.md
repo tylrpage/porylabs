@@ -122,7 +122,7 @@ contain` (`-x` for rows that only scroll sideways, so a vertical wheel over a wi
   top (under the menu bar) for every question; when the answer is a card instance, its
   options are highlighted on the board, and anything else (a print, a prize) goes in a
   **panel that folds out of the banner** like the note bar (owner, 2026-12-19): one box
-  with the banner's width and corners, cyan only behind the banner's part (the options sit on the page's near white), down over the opponent's side only, so it's
+  with the banner's width and corners, cyan only behind the banner's part (the options sit on a faint cyan, your side of the board's tint), down over the opponent's side only, so it's
   clear there's a board to look at. A tap on the banner unfolds it, a tap elsewhere folds it,
   hover outlines the folded banner, and a ▾ / ▴ says which; no button for it. Never a modal
   dialog, so the banner's Back / Next, the scrub buttons and the log column stay in reach. The board outlines the card in question when it can (aria "in question"). A question about a card's print shows the board just
