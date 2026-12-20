@@ -154,8 +154,9 @@ contain` (`-x` for rows that only scroll sideways, so a vertical wheel over a wi
   prizes), sticky, so they're in reach without scrolling past the options. The panel
   doesn't repeat the banner's question as a heading (it costs lines on a phone), only a
   step within it ("What was this prize?").
-- **A close-up with options puts them beside the card** (Confirm, Make unknown), as Live
-  lays out a selected card; below it only where there's no room (narrow phones).
+- **A close-up's option goes at the top, centred, in line with the ✕** (Confirm, Add, Make
+  unknown; `Dialog`'s `head` row, which stays put while the dialog scrolls). What's under
+  the card (Evolved from, Attached) sits below a line per group, centred.
 - **Large tinted areas use opaque colours** (the tint mixed with the colour beneath), not
   transparency: Chrome can draw low-alpha backgrounds as faint uneven tiles.
 - **A pile whose contents are partly known shows them in groups** (owner, 2026-11-30). The

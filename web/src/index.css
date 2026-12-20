@@ -125,6 +125,35 @@ dialog {
   margin: -0.25rem -0.25rem 0 0.5rem;
 }
 
+/* A head row: its content centred, the ✕ at the right; it stays put while the dialog
+   scrolls. */
+.dialog-head {
+  position: sticky;
+  /* Sticky offsets count from inside the dialog's padding. */
+  top: -1rem;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  /* Up through the dialog's top padding, so nothing scrolls past above it. */
+  margin: -1rem 0 0.75rem;
+  padding-top: 1rem;
+  background: var(--surface);
+}
+
+.dialog-head-main {
+  grid-column: 2;
+}
+
+.dialog-head .dialog-close {
+  grid-column: 3;
+  justify-self: end;
+  position: static;
+  float: none;
+  margin: 0;
+}
+
 .dialog.welcome p,
 .dialog.welcome ul {
   margin: 0 0 0.75rem;

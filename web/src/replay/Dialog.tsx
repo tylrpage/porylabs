@@ -3,16 +3,19 @@ import { useLatest } from './hooks.ts'
 
 /**
  * A modal dialog (native `<dialog>`): closes with its ✕ button, Escape, or a tap on the
- * backdrop. Dialogs opened from a dialog stack on top of it.
+ * backdrop. Dialogs opened from a dialog stack on top of it. `head` goes in a row with the ✕,
+ * centred.
  */
 export default function Dialog({
   label,
   className,
+  head,
   onClose,
   children,
 }: {
   label: string
   className?: string
+  head?: ReactNode
   onClose: () => void
   children: ReactNode
 }) {
@@ -53,10 +56,23 @@ export default function Dialog({
       className={className ? `dialog cut ${className}` : 'dialog cut'}
       aria-label={label}
     >
-      <button type="button" className="dialog-close" aria-label="Close" onClick={onClose}>
-        ✕
-      </button>
+      {head === undefined ? (
+        closeButton(onClose)
+      ) : (
+        <div className="dialog-head">
+          <div className="dialog-head-main">{head}</div>
+          {closeButton(onClose)}
+        </div>
+      )}
       {children}
     </dialog>
+  )
+}
+
+function closeButton(onClose: () => void) {
+  return (
+    <button type="button" className="dialog-close" aria-label="Close" onClick={onClose}>
+      ✕
+    </button>
   )
 }

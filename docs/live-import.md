@@ -111,8 +111,8 @@ count.
   shows the card in question outlined at the question when it can (the question mark of a
   print question; for a copy, where it is just before the action, or its deck if the action
   draws or searches it; your prizes for the prize question); unfolding keeps the selection.
-  Each question opens unfolded. Tapping an option opens its close-up with Confirm beside the card (below it on a
-  narrow screen), as on the board.
+  Each question opens unfolded. Tapping an option opens its close-up with Confirm at the top, by the ✕,
+  as on the board.
 - Confirming a different option replaces the pick. **Next** is disabled until something is
   confirmed, then drawn strongly highlighted. On the last question it's "Finish".
 - **Back** returns to earlier questions. Changing an answer re-runs inference; later

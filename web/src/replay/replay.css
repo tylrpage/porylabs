@@ -1635,15 +1635,28 @@ input.replay-title {
   min-height: min(28rem, calc(100dvh - 2rem));
 }
 
-/* A gap under the ✕, so the card (which clears it) doesn't touch it. */
-.closeup .dialog-close {
-  margin-bottom: 0.5rem;
-}
-
 .closeup-card {
   width: min(22rem, calc(100vw - 5rem), calc((100dvh - 9.5rem) * 245 / 337));
   margin: 0 auto;
-  clear: both;
+}
+
+/* What's under the card (evolved from, attached): each group below a line, centred. */
+.closeup .list-section {
+  margin-top: 1rem;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--border);
+  text-align: center;
+}
+
+.closeup .list-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.closeup .list-cards > li {
+  flex: none;
+  width: 6rem;
 }
 
 .closeup-card .rc {
@@ -2076,13 +2089,7 @@ input.replay-title {
   margin-top: 0.75rem;
 }
 
-.closeup-confirm {
-  display: flex;
-  justify-content: center;
-  margin-top: 0.6rem;
-}
-
-.closeup-confirm .primary {
+.dialog-head .primary {
   min-width: 8rem;
 }
 
@@ -2125,41 +2132,6 @@ input.replay-title {
 .option-status {
   display: block;
   color: var(--muted);
-}
-
-/* A close-up with options: they sit beside the card, or below it on a narrow screen. */
-.closeup.with-options {
-  max-width: min(44rem, calc(100vw - 2rem));
-}
-
-.closeup.with-options .closeup-body {
-  clear: both;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.closeup.with-options .closeup-card {
-  width: min(22rem, calc(100vw - 17rem), calc((100dvh - 5.5rem) * 245 / 337));
-  margin: 0;
-}
-
-.closeup.with-options .closeup-confirm {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.5rem;
-  margin: 0;
-}
-
-@media (max-width: 36rem) {
-  .closeup.with-options .closeup-body {
-    flex-direction: column;
-    gap: 0.6rem;
-  }
-
-  .closeup.with-options .closeup-card {
-    width: min(22rem, calc(100vw - 5rem), calc((100dvh - 9.5rem) * 245 / 337));
-  }
 }
 
 .option-cards .list-name {
