@@ -121,11 +121,11 @@ contain` (`-x` for rows that only scroll sideways, so a vertical wheel over a wi
 - **Questions about the board are answered on the board.** One banner style at the very
   top (under the menu bar) for every question; when the answer is a card instance, its
   options are highlighted on the board, and anything else (a print, a prize) goes in a
-  **panel that folds down over the board** like the note bar (owner, 2026-12-19): a line at
-  the board's top folds and unfolds it, so it's clear there's a board to look at; unfolded it
-  reaches the middle line. Never a modal dialog, so the banner's Back / Next, the scrub
-  buttons and the log column stay in reach. Folded, the line says what's picked; the board
-  outlines the card in question when it can (aria "in question"). A question about a card's print shows the board just
+  **panel that folds down from the banner** over the board like the note bar (owner,
+  2026-12-19): the banner's **Fold the options** / **Show the options** folds and unfolds
+  it, so it's clear there's a board to look at; unfolded it reaches the board's middle line.
+  Never a modal dialog, so the banner's Back / Next, the scrub buttons and the log column
+  stay in reach. The board outlines the card in question when it can (aria "in question"). A question about a card's print shows the board just
   after the action, with that card as a question mark over its name: the question is about
   the card you see, never the board before it. Each question opens unfolded. Picking never happens on a bare tap:
   tap opens the close-up as everywhere, and the close-up has **Confirm** for options. The

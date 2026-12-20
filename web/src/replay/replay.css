@@ -1907,11 +1907,12 @@ input.replay-title {
 
 /* A question answered off the board takes the board's place (same size, so nothing shifts
    when switching), scrolling inside it, its title and actions kept on top. */
-/* A question's options fold down over the board like the note bar (`.note-bar`), reaching
-   the middle line (measured) so your side stays in view. Never a modal dialog: the banner,
-   the scrub buttons and the log stay in reach. */
-.question-fold {
-  --note-pad: var(--note-pad-y) 2.1rem var(--note-pad-y) 0.75rem;
+/* A question's options fold down from the banner over the board's column, like the note
+   bar, reaching the middle line (measured) so your side stays in view. Never a modal dialog:
+   the banner, the scrub buttons and the log stay in reach. */
+.question-banner {
+  position: relative;
+  z-index: 6;
 }
 
 .question-fold-panel {
@@ -1923,6 +1924,7 @@ input.replay-title {
   flex-direction: column;
   height: 24rem;
   min-height: 16rem;
+  font-size: 1rem;
   filter: drop-shadow(0 0.3rem 0.6rem color-mix(in srgb, var(--text) 18%, transparent));
 }
 

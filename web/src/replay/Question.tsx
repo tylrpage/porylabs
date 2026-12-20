@@ -1,7 +1,15 @@
 // An import question (docs/live-import.md, Question screen): the banner that replaces the
-// toolbar, and the panel that folds down over the board for options that aren't cards on the
-// board (a print).
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+// toolbar, and the panel that folds down from it over the board for options that aren't cards
+// on the board (a print).
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { useBalancedGrid } from '../components/useBalancedGrid.ts'
 import type { Pick } from '../game/types/Pick'
 import type { PrintsQuestion } from '../game/types/PrintsQuestion'
@@ -37,6 +45,14 @@ export interface Asking {
   confirm(pick: Pick): void
 }
 
+/** A question answered off the board: its options fold down from the banner over the board,
+ *  like the note bar. */
+export interface BannerOptions {
+  open: boolean
+  onOpen(open: boolean): void
+  content: ReactNode
+}
+
 /** Back to the question's place on the board, from wherever the timeline was moved. */
 export interface ToQuestion {
   /** The board is at the question already. */
@@ -47,15 +63,19 @@ export interface ToQuestion {
 export function QuestionBanner({
   step,
   toQuestion,
+  options,
 }: {
   step: BannerStep
   toQuestion?: ToQuestion
+  options?: BannerOptions
 }) {
   const last = step.index === step.count - 1
+  const banner = useRef<HTMLElement>(null)
+  const place = useOptionsPlace(banner, options?.open ?? false)
   const tip = useId()
   const goTip = useId()
   return (
-    <section className="question-banner cut" aria-label="Import question">
+    <section ref={banner} className="question-banner cut" aria-label="Import question">
       {/* On the first question, Back returns to the intro. */}
       <button type="button" onClick={step.back}>
         Back
@@ -85,6 +105,16 @@ export function QuestionBanner({
           </span>
         </span>
       )}
+      {options && (
+        <button
+          type="button"
+          aria-expanded={options.open}
+          onClick={() => options.onOpen(!options.open)}
+        >
+          {options.open ? 'Fold the options' : 'Show the options'}{' '}
+          <span aria-hidden="true">{options.open ? '▴' : '▾'}</span>
+        </button>
+      )}
       {step.skip && (
         <span className="banner-tip-wrap">
           <button
@@ -112,8 +142,47 @@ export function QuestionBanner({
       >
         {last ? 'Finish' : 'Next'}
       </button>
+      {options?.open && (
+        <div className="question-fold-panel" style={place ?? undefined}>
+          {options.content}
+        </div>
+      )}
     </section>
   )
+}
+
+/**
+ * Where the options hang from the banner: over the board's column (not the log's), down to
+ * the board's middle line, so your side stays in view. Measured, since the board takes
+ * whatever height is spare; unmeasured (no layout), the CSS size.
+ */
+function useOptionsPlace(banner: RefObject<HTMLElement | null>, open: boolean) {
+  const [place, setPlace] = useState<CSSProperties | null>(null)
+  useLayoutEffect(() => {
+    const el = banner.current
+    const page = el?.parentElement
+    if (!open || !el || !page) return
+    const measure = () => {
+      const stage = page.querySelector('.replay-stage')
+      const mid = page.querySelector('.board .mid')
+      if (!stage || !mid) return setPlace(null)
+      const b = el.getBoundingClientRect()
+      const s = stage.getBoundingClientRect()
+      const m = mid.getBoundingClientRect()
+      const height = m.top + m.height / 2 - b.bottom
+      setPlace({
+        left: s.left - b.left,
+        width: s.width,
+        ...(height > 0 ? { height } : {}),
+      })
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(page)
+    return () => observer.disconnect()
+  }, [banner, open])
+  return place
 }
 
 /** Before the first question (docs/live-import.md, Question screen, "The intro"): what a log
@@ -163,74 +232,7 @@ export function ImportIntro({
   )
 }
 
-/**
- * A question's options, folded down over the board like the note bar (docs/live-import.md,
- * Question screen): unfolded, they reach down to the middle line, so your side stays in view;
- * folded, one line at the top of the board says what's picked. Sits first inside
- * `.board-wrap`, which holds the board. Opens unfolded.
- */
-export function QuestionFold({
-  open,
-  onOpen,
-  summary,
-  children,
-}: {
-  open: boolean
-  onOpen(open: boolean): void
-  /** The folded line: what's picked so far. */
-  summary: string
-  children: ReactNode
-}) {
-  const bar = useRef<HTMLElement>(null)
-  const [reach, setReach] = useState<number | null>(null)
-  // How far down it reaches below the line: to the middle line (the caption), measured, since the board
-  // takes whatever height is spare. Unmeasured (no layout), the CSS height.
-  useLayoutEffect(() => {
-    const el = bar.current
-    const wrap = el?.parentElement
-    if (!open || !el || !wrap) return
-    const measure = () => {
-      const mid = wrap.querySelector('.board .mid')
-      if (!mid) return setReach(null)
-      const m = mid.getBoundingClientRect()
-      const middle = m.top + m.height / 2 - el.getBoundingClientRect().bottom
-      setReach(middle > 0 ? middle : null)
-    }
-    measure()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(measure)
-    observer.observe(wrap)
-    return () => observer.disconnect()
-  }, [open])
-  return (
-    <section ref={bar} className="note-bar question-fold" aria-label="Options">
-      {/* One line, folded or not (the board never moves): it folds and unfolds the options,
-          which hang below it. */}
-      <button
-        type="button"
-        className="note-strip"
-        aria-expanded={open}
-        aria-label={open ? 'Fold the options' : `Show the options. ${summary}`}
-        onClick={() => onOpen(!open)}
-      >
-        <span className="note-first">
-          <strong>{open ? 'Fold the options' : 'Show the options'}</strong>{' '}
-          <span className="muted">· {summary}</span>
-        </span>
-        <span className="note-chevron" aria-hidden="true">
-          {open ? '▴' : '▾'}
-        </span>
-      </button>
-      {open && (
-        <div className="question-fold-panel" style={reach === null ? undefined : { height: reach }}>
-          {children}
-        </div>
-      )}
-    </section>
-  )
-}
-
-/** A question answered off the board, folded down over it: its actions on top, in reach
+/** A question answered off the board, folded down from the banner: its actions on top, in reach
  *  above a long list of options. The banner already shows the question, so the title is
  *  shown only with `heading` (a step within the question). */
 export function QuestionPanel({
