@@ -899,13 +899,23 @@ input.replay-title {
   grid-area: prizes;
   position: relative;
   align-self: stretch;
+  --prize-shift: calc(var(--cw) * 0.2);
 }
-/* The stack starts clear of the Stadium, which reaches over the middle line into both areas. */
+/* The stack starts clear of the Stadium, which reaches over the middle line into both areas,
+   with a little room between them (owner, 2026-12-19). The whole stack moves away from the
+   middle line by that room, its far end into the mat's padding on the hand's side, so the
+   cards keep their spacing. */
 .area.bottom .prizes {
-  margin-top: max(0px, calc(var(--stadium-reach) - var(--cw) * 0.02 - var(--mid-room)));
+  margin-top: calc(
+    max(0px, calc(var(--stadium-reach) - var(--cw) * 0.02 - var(--mid-room))) + var(--prize-shift)
+  );
+  margin-bottom: calc(var(--prize-shift) * -1);
 }
 .area.top .prizes {
-  margin-bottom: max(0px, calc(var(--stadium-reach) - var(--cw) * 0.02 - var(--mid-room)));
+  margin-bottom: calc(
+    max(0px, calc(var(--stadium-reach) - var(--cw) * 0.02 - var(--mid-room))) + var(--prize-shift)
+  );
+  margin-top: calc(var(--prize-shift) * -1);
 }
 
 .fan {
