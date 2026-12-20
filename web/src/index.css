@@ -46,15 +46,8 @@
   /* How far --glow reaches past the card: its spread plus its blur. A row that clips or
      scrolls pads this much, so the glow isn't cut off at its edge. */
   --glow-room: 0.85rem;
-  /* The line under the site header and the menu bar: cyan for two thirds, then pink, split by
-     one 45° cut like the cut corners, each mixed halfway into the page so the line stays quiet. */
+  /* The line under the site header and the menu bar (.site-header, below). */
   --header-line-width: 3px;
-  --header-line: linear-gradient(
-      135deg,
-      color-mix(in oklab, var(--you-line) 55%, var(--bg)) 0 66.7%,
-      color-mix(in oklab, var(--opp-line) 55%, var(--bg)) 66.7%
-    )
-    bottom / 100% var(--header-line-width) no-repeat;
   /* How far a cut corner reaches along each edge (.cut and friends, below). */
   --cut: 0.55rem;
 
@@ -211,7 +204,21 @@ a {
   justify-content: space-between;
   gap: 0.5rem 1.5rem;
   padding: 0.8rem 0 calc(0.8rem + var(--header-line-width));
-  background: var(--header-line);
+}
+
+/* The line under the site header and the menu bar: cyan, then pink, split by one 45° cut like
+   the cut corners, each mixed halfway into the page so the line stays quiet. The split sits in
+   a gap of the page under it (useHeaderSplit sets --header-split): between Report and the
+   page links here, between the board and the log pane under an open Replay; else at two
+   thirds. */
+.site-header,
+.menu-bar {
+  background: linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--you-line) 55%, var(--bg)) 0 var(--header-split, 66.7%),
+      color-mix(in oklab, var(--opp-line) 55%, var(--bg)) var(--header-split, 66.7%)
+    )
+    bottom / 100% var(--header-line-width) no-repeat;
 }
 
 /* The replay board wants every pixel of height: a thinner header there. */

@@ -1,8 +1,10 @@
+import { useRef } from 'react'
 import { Link, Outlet, useLocation, useMatch } from 'react-router'
 import Disclaimer from './Disclaimer.tsx'
 import SiteNav from './SiteNav.tsx'
 import { SiteReportButton, SiteReportProvider } from './SiteReport.tsx'
 import ThemeSelect from './ThemeSelect.tsx'
+import { useHeaderSplit } from './useHeaderSplit.ts'
 import WelcomeDialog from './WelcomeDialog.tsx'
 import Wordmark from './Wordmark.tsx'
 
@@ -17,16 +19,7 @@ export default function Layout() {
     <SiteReportProvider>
       <div className={wide ? 'shell wide' : 'shell'}>
         <div className="screen">
-          {header && (
-            <header className="site-header">
-              <Link to="/" className="brand">
-                <Wordmark />
-              </Link>
-              <SiteReportButton />
-              <SiteNav />
-              <ThemeSelect />
-            </header>
-          )}
+          {header && <SiteHeader />}
           <main>
             <Outlet />
           </main>
@@ -40,5 +33,20 @@ export default function Layout() {
         <WelcomeDialog />
       </div>
     </SiteReportProvider>
+  )
+}
+
+function SiteHeader() {
+  const bar = useRef<HTMLElement>(null)
+  useHeaderSplit(bar, '.site-header .report-button', '.site-header .site-nav')
+  return (
+    <header className="site-header" ref={bar}>
+      <Link to="/" className="brand">
+        <Wordmark />
+      </Link>
+      <SiteReportButton />
+      <SiteNav />
+      <ThemeSelect />
+    </header>
   )
 }

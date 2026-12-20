@@ -16,6 +16,7 @@ import { Link, useNavigate } from 'react-router'
 import Wordmark from '../components/Wordmark.tsx'
 import SiteNav from '../components/SiteNav.tsx'
 import ThemeSelect from '../components/ThemeSelect.tsx'
+import { useHeaderSplit } from '../components/useHeaderSplit.ts'
 import ReportButton from './ReportButton.tsx'
 import type { GameRecord } from '../game/solver.ts'
 import type { Viewer as Seen } from '../game/types/Viewer'
@@ -54,6 +55,8 @@ export default function MenuBar({ replay }: { replay?: ReplayMenus }) {
   const [newOpen, setNewOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const navigate = useNavigate()
+  const bar = useRef<HTMLElement>(null)
+  useHeaderSplit(bar, '.replay-stage', '.replay-log')
   // Grouped as desktop File menus are: create, save out, this Replay's own, leave.
   const file: MenuEntry[] = replay
     ? [
@@ -99,7 +102,7 @@ export default function MenuBar({ replay }: { replay?: ReplayMenus }) {
     : []
 
   return (
-    <header className="menu-bar">
+    <header className="menu-bar" ref={bar}>
       <Link to="/" className="brand">
         <Wordmark />
       </Link>
