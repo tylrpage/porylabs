@@ -690,6 +690,14 @@ input.replay-title {
 .replay-page .mon.hit {
   box-shadow: none;
 }
+/* A question-mark card (an import's card in question) keeps its dashed edge: only the glow's
+   blur, without the solid ring. */
+.replay-page .hit:has(.rc-question) {
+  --glow: 0 0 0.7rem 0.15rem var(--you);
+}
+.replay-page .side-b .hit:has(.rc-question) {
+  --glow: 0 0 0.7rem 0.15rem var(--opp);
+}
 /* A Pokémon's glow is drawn in front of the Tools peeking out from behind it (z-index -2),
    which would cover a shadow on .mon-card itself. */
 .replay-page .mon.hit .mon-card::after {
