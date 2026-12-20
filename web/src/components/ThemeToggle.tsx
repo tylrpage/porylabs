@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
+import Icon from '../replay/Icons.tsx'
 
-// Light or Dark. Until one is picked the page follows the device's setting
-// (`color-scheme: light dark` on :root) and the control shows that scheme. A pick sets
+// A Light/Dark switch. Until it's flipped the page follows the device's setting
+// (`color-scheme: light dark` on :root) and the switch shows that scheme. A flip sets
 // `data-theme` on <html>, which pins the scheme, and is kept in localStorage; index.html
 // applies it before the first paint so the page doesn't flash.
 type Theme = 'light' | 'dark'
@@ -31,11 +32,11 @@ function apply(theme: Theme) {
   document.documentElement.dataset.theme = theme
 }
 
-export default function ThemeSelect() {
+export default function ThemeToggle() {
   const [choice, setChoice] = useState(pinned)
   const [deviceTheme, setDeviceTheme] = useState(device)
 
-  // While nothing is picked, keep the control in step with the device's setting.
+  // While nothing is picked, keep the switch in step with the device's setting.
   useEffect(() => {
     if (choice || typeof matchMedia !== 'function') return
     const query = matchMedia(DARK_QUERY)
@@ -44,19 +45,28 @@ export default function ThemeSelect() {
     return () => query.removeEventListener('change', update)
   }, [choice])
 
+  const tip = useId()
+  const dark = (choice ?? deviceTheme) === 'dark'
   return (
-    <select
-      className="theme-select"
-      aria-label="Theme"
-      value={choice ?? deviceTheme}
-      onChange={(e) => {
-        const next = e.target.value as Theme
+    <button
+      type="button"
+      role="switch"
+      className="theme-toggle"
+      aria-label="Dark theme"
+      aria-checked={dark}
+      aria-describedby={tip}
+      onClick={() => {
+        const next = dark ? 'light' : 'dark'
         setChoice(next)
         apply(next)
       }}
     >
-      <option value="light">Light</option>
-      <option value="dark">Dark</option>
-    </select>
+      <span className="theme-toggle-thumb cut" aria-hidden="true" />
+      <Icon name="sun" />
+      <Icon name="moon" />
+      <span id={tip} className="hover-tip theme-tip cut floating" aria-hidden="true">
+        {dark ? 'Switch to light' : 'Switch to dark'}
+      </span>
+    </button>
   )
 }

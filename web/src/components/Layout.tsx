@@ -4,7 +4,7 @@ import Disclaimer from './Disclaimer.tsx'
 import { PlainPageContext } from './plainPage.ts'
 import SiteNav from './SiteNav.tsx'
 import { SiteReportButton, SiteReportProvider } from './SiteReport.tsx'
-import ThemeSelect from './ThemeSelect.tsx'
+import ThemeToggle from './ThemeToggle.tsx'
 import { useHeaderSplit } from './useHeaderSplit.ts'
 import WelcomeDialog from './WelcomeDialog.tsx'
 import Wordmark from './Wordmark.tsx'
@@ -53,7 +53,7 @@ function SiteHeader() {
       </Link>
       <SiteReportButton />
       <SiteNav />
-      <ThemeSelect />
+      <ThemeToggle />
     </header>
   )
 }

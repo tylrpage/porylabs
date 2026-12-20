@@ -341,7 +341,7 @@ then menus:
 - **View** (all-seeing records only): Viewpoint.
 - **Report** (below), at the right end beside the ☰, always filled in the tertiary pink with a
   flag icon so it's easy to find (owner, 2026-12-18).
-- A **☰** at the right end holds the nav links and the theme picker.
+- A **☰** at the right end holds the nav links and the theme toggle.
 
 During the import's questions the bar shows too; its Report replaces the banner's Report a
 problem.

@@ -66,7 +66,7 @@
   background: var(--bg);
 }
 
-/* The header's theme control (ThemeSelect.tsx) pins a scheme; without it, the device's. */
+/* The header's theme toggle (ThemeToggle.tsx) pins a scheme; without it, the device's. */
 :root[data-theme='light'] {
   color-scheme: light;
 }
@@ -351,13 +351,66 @@ a {
   color: var(--muted);
 }
 
-/* The theme control sits at the header's right end, after the tabs, and small. */
-.site-header .theme-select {
+/* The theme toggle (ThemeToggle.tsx): a switch at the header's right end, after the tabs. A
+   cut-corner track with the sun and the moon at its ends, and a thumb, cut and filled like
+   the primary button, that slides over the scheme in use. Its icon turns --on-accent. */
+.theme-toggle {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.3rem;
   font-size: 0.85rem;
+  color: var(--muted);
 }
-.shell.wide .site-header .theme-select {
-  padding-top: 0.05rem;
-  padding-bottom: 0.05rem;
+.theme-toggle .icon {
+  position: relative;
+  width: 1.2em;
+  height: 1.2em;
+  transition: color 0.15s;
+}
+.theme-toggle[aria-checked='false'] .icon:first-of-type,
+.theme-toggle[aria-checked='true'] .icon:last-of-type {
+  color: var(--on-accent);
+}
+.theme-toggle-thumb {
+  --cut: 0.35rem;
+  --edge: var(--accent);
+  --fill: var(--accent);
+  position: absolute;
+  top: 0.1rem;
+  bottom: 0.1rem;
+  left: 0.1rem;
+  /* One icon's slot: its width plus the padding round it, less the track's inset. */
+  width: calc(1.2em + 0.4rem);
+  transition: transform 0.15s ease;
+}
+.theme-toggle[aria-checked='true'] .theme-toggle-thumb {
+  /* Over the moon: one icon and the gap along. */
+  transform: translateX(calc(1.2em + 0.3rem));
+}
+.theme-toggle:hover .theme-toggle-thumb {
+  --fill: var(--accent-line);
+  --edge: var(--accent-line);
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle-thumb,
+  .theme-toggle .icon {
+    transition: none;
+  }
+}
+.theme-tip {
+  top: calc(100% + 0.35rem);
+  right: 0;
+}
+@media (hover: hover) {
+  .theme-toggle:hover .theme-tip {
+    display: block;
+  }
+}
+.theme-toggle:focus-visible .theme-tip {
+  display: block;
 }
 
 main {

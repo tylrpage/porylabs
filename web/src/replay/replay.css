@@ -202,6 +202,15 @@ input.replay-title {
   flex-direction: column;
 }
 
+/* The theme toggle under the nav, at its own width, its tip opening rightward from it. */
+.site-menu-panel .theme-toggle {
+  align-self: flex-start;
+}
+.site-menu-panel .theme-tip {
+  right: auto;
+  left: 0;
+}
+
 .dialog.new-replay {
   width: min(47rem, calc(100vw - 2rem));
   max-width: none;

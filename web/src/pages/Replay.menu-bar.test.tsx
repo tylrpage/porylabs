@@ -80,7 +80,7 @@ describe('The menu bar', () => {
     expect(screen.queryByRole('button', { name: 'File' })).toBeNull()
   })
 
-  it('opens the ☰ on the nav and the theme picker; Escape closes it back to the ☰', async () => {
+  it('opens the ☰ on the nav and the theme toggle; Escape closes it back to the ☰', async () => {
     allSeeing()
     openReplay()
     await opened()
@@ -90,7 +90,7 @@ describe('The menu bar', () => {
     expect(burger).toHaveAttribute('aria-expanded', 'true')
     const nav = screen.getByRole('navigation', { name: 'Main' })
     expect(within(nav).getByRole('link', { name: 'About' })).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'Theme' })).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Dark theme' })).toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: 'Replays' })).toHaveFocus()
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull()

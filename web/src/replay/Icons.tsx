@@ -20,11 +20,18 @@ const paths = {
   nextTurn: 'M11.5 3h2v10h-2zM2.5 3v10L7 8zM7 3v10l4.5-5z',
   // A question mark: the dot here, the hook stroked (below). An import question's place.
   question: 'M6.8 13.2a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0z',
+  // A disc with eight rays (stroked, below), and a crescent: the theme toggle's two ends.
+  sun: 'M5.2 8a2.8 2.8 0 1 0 5.6 0a2.8 2.8 0 1 0-5.6 0z',
+  moon: 'M9.5 2.2A6 6 0 1 0 13.6 10.2A5.3 5.3 0 0 1 9.5 2.2z',
 }
 
 /** Icons drawn partly as a stroke, over their filled path. */
-const strokes: Partial<Record<keyof typeof paths, string>> = {
-  question: 'M5.2 5.6a2.8 2.8 0 1 1 3.9 2.6c-.7.3-1.1.9-1.1 1.6v.4',
+const strokes: Partial<Record<keyof typeof paths, { d: string; width: number }>> = {
+  question: { d: 'M5.2 5.6a2.8 2.8 0 1 1 3.9 2.6c-.7.3-1.1.9-1.1 1.6v.4', width: 2.2 },
+  sun: {
+    d: 'M8 1.2v1.4M8 13.4v1.4M1.2 8h1.4M13.4 8h1.4M3.2 3.2l1 1M11.8 11.8l1 1M3.2 12.8l1-1M11.8 4.2l1-1',
+    width: 1.5,
+  },
 }
 
 export type IconName = keyof typeof paths
@@ -43,10 +50,10 @@ export default function Icon({ name, label }: { name: IconName; label?: string }
       <path d={paths[name]} fill="currentColor" />
       {strokes[name] && (
         <path
-          d={strokes[name]}
+          d={strokes[name].d}
           fill="none"
           stroke="currentColor"
-          strokeWidth={2.2}
+          strokeWidth={strokes[name].width}
           strokeLinecap="round"
         />
       )}

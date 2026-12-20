@@ -339,7 +339,8 @@ at `/dev/style`, which stays the reference; rules land here as they're picked.
   `color-mix()` in OKLCH keeps the other colour's hue (a grey at hue 0 turned cyan mixes
   purple).
 - **Light and dark follow the device unless the player picks one.** The header's theme
-  control (Light, Dark) shows the device's scheme until the player picks one; a pick pins
+  toggle (`ThemeToggle.tsx`, a switch: sun and moon, a thumb sliding over the scheme in use)
+  shows the device's scheme until the player flips it; a flip pins
   it with `data-theme` on `<html>`, kept in localStorage and applied in `index.html` before
   the first paint, and there is no way back to following the device. Every colour is a
   `light-dark()` token, so a pinned scheme needs no other CSS.

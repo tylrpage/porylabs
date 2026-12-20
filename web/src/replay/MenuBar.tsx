@@ -1,7 +1,7 @@
 // The menu bar over an open Replay (docs/replay-viewer.md, "The menu bar (M6.3)"), in place of
 // the site header: the logo (home), the Replay's favorite star and name (renames in place), File
 // (New | Export, Share link… | Rename, Change answers, Delete | Exit), View (all-seeing records
-// only), Report, and a ☰ with the site's nav and the theme picker.
+// only), Report, and a ☰ with the site's nav and the theme toggle.
 import {
   lazy,
   Suspense,
@@ -15,7 +15,7 @@ import {
 import { Link, useNavigate } from 'react-router'
 import Wordmark from '../components/Wordmark.tsx'
 import SiteNav from '../components/SiteNav.tsx'
-import ThemeSelect from '../components/ThemeSelect.tsx'
+import ThemeToggle from '../components/ThemeToggle.tsx'
 import { useHeaderSplit } from '../components/useHeaderSplit.ts'
 import ReportButton from './ReportButton.tsx'
 import type { GameRecord } from '../game/solver.ts'
@@ -367,7 +367,7 @@ function Menu({ label, items }: { label: string; items: MenuEntry[] }) {
   )
 }
 
-/** The ☰ at the bar's right end: the site's nav and the theme picker. Escape or a click
+/** The ☰ at the bar's right end: the site's nav and the theme toggle. Escape or a click
  *  elsewhere closes it. */
 function SiteMenu() {
   const [open, setOpen] = useState(false)
@@ -411,7 +411,7 @@ function SiteMenu() {
           }}
         >
           <SiteNav />
-          <ThemeSelect />
+          <ThemeToggle />
         </div>
       )}
     </div>
