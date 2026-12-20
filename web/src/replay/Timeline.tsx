@@ -1,5 +1,5 @@
 // The timeline: a bar of turn segments in each player's colour, with Knock Out and branch
-// markers and a draggable position line. It is a real slider for keyboard and screen readers.
+// markers (stacked on a node above the bar) and a draggable position line. It is a real slider for keyboard and screen readers.
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { useViewer } from './context.ts'
 import Icon from './Icons.tsx'
@@ -7,6 +7,14 @@ import type { LogStep, TurnSpan } from './steps.ts'
 import { noteGlimpse, type NoteAt } from './replay.ts'
 
 const LONG_PRESS = 450
+
+/** The height, in rem, each kind of mark takes in a node's stack above the bar. */
+const STACK_HEIGHT: Record<string, number | undefined> = {
+  ko: 0.9,
+  goal: 0.95,
+  note: 1.09,
+  question: 1.15,
+}
 
 export default function Timeline({
   steps,
@@ -50,36 +58,34 @@ export default function Timeline({
     return Math.max(0, Math.min(cells - 1, Math.floor(((x - r.left) / r.width) * cells)))
   }
 
-  const markers: { pos: number; text: string; kind: string; side?: string }[] = []
-  const startNote = notes?.get(null)
-  if (startNote !== undefined)
-    markers.push({ pos: 0, text: `Note: ${noteGlimpse(startNote)}`, kind: 'note' })
-  const startGoals = goals?.get(null)
-  if (startGoals !== undefined)
-    markers.push({
-      pos: 0,
-      text: `Goal: ${startGoals}`,
-      kind: startNote !== undefined ? 'goal over-note' : 'goal',
-    })
+  const markers: { pos: number; text: string; kind: string; side?: string; lift?: number }[] =
+    []
+  const addNode = (pos: number, node: NoteAt, ko?: LogStep['ko']) => {
+    if (ko) markers.push({ pos, text: ko.text, kind: 'ko', side: v.side(ko.owner) })
+    const goal = goals?.get(node)
+    if (goal !== undefined) markers.push({ pos, text: `Goal: ${goal}`, kind: 'goal' })
+    const note = notes?.get(node)
+    if (note !== undefined) markers.push({ pos, text: `Note: ${noteGlimpse(note)}`, kind: 'note' })
+  }
+  addNode(0, null)
   steps.forEach((s, i) => {
-    if (s.ko) markers.push({ pos: i + 1, text: s.ko.text, kind: 'ko', side: v.side(s.ko.owner) })
-    const note = notes?.get(s.node)
-    if (note !== undefined)
-      markers.push({ pos: i + 1, text: `Note: ${noteGlimpse(note)}`, kind: 'note' })
-    const goal = goals?.get(s.node)
-    if (goal !== undefined)
-      markers.push({
-        pos: i + 1,
-        text: `Goal: ${goal}`,
-        kind: note !== undefined ? 'goal over-note' : 'goal',
-      })
+    addNode(i + 1, s.node, s.ko)
     if (lineStart?.pos === i + 1)
       markers.push({ pos: i + 1, text: lineStart.label, kind: 'branch' })
     if (s.branches.length)
       markers.push({ pos: i + 1, text: s.branches.map((b) => b.label).join(', '), kind: 'branch' })
   })
-
   if (question) markers.push({ pos: question.pos, text: question.text, kind: 'question' })
+
+  // Marks above the bar on one node stack up from it, in the order pushed: Knock Out,
+  // goal, note, question. Each is lifted by the heights of those under it.
+  const stacked = new Map<number, number>()
+  for (const m of markers) {
+    const h = STACK_HEIGHT[m.kind]
+    if (h === undefined) continue
+    m.lift = stacked.get(m.pos) ?? 0
+    stacked.set(m.pos, m.lift + h)
+  }
 
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
     dragging.current = true
@@ -135,7 +141,7 @@ export default function Timeline({
           <span
             key={i}
             className={`tl-mark ${m.kind}${m.side ? ` side-${m.side}` : ''}`}
-            style={{ left: left(m.pos) } as CSSProperties}
+            style={{ left: left(m.pos), '--lift': `${m.lift ?? 0}rem` } as CSSProperties}
             onPointerEnter={(e) => e.pointerType === 'mouse' && showTip(m.text, m.pos)}
             onPointerLeave={(e) => e.pointerType === 'mouse' && setTip(null)}
             onPointerDown={(e) => {

@@ -1270,9 +1270,12 @@ input.replay-title {
   transform: translateX(-50%);
 }
 
+/* The marks above the bar stack up on their node (Knock Out, goal, note, question from the
+   bar up); --lift is the height of those under a mark, from the timeline. */
+
 /* Knock Out: an X above the bar in the colour of whose Pokémon it was. */
 .tl-mark.ko {
-  top: -0.6rem;
+  top: calc(-0.42rem - var(--lift, 0rem));
   width: 0.9rem;
   height: 0.9rem;
   filter: drop-shadow(0 0 1px var(--surface)) drop-shadow(0 0 1px var(--surface));
@@ -1311,7 +1314,7 @@ input.replay-title {
 
 /* Note: the note icon above the bar, as in the log and the note bar. */
 .tl-mark.note {
-  top: -0.69rem;
+  top: calc(-0.51rem - var(--lift, 0rem));
   display: flex;
   color: var(--mark);
 }
@@ -1324,7 +1327,7 @@ input.replay-title {
 
 /* An import question: a question mark above the bar, where the board stops for it. */
 .tl-mark.question {
-  top: -0.8rem;
+  top: calc(-0.62rem - var(--lift, 0rem));
   display: flex;
   color: var(--accent-line);
 }
@@ -1335,11 +1338,10 @@ input.replay-title {
   filter: drop-shadow(0 0 1px var(--surface)) drop-shadow(0 0 1px var(--surface));
 }
 
-/* Goal: a hollow hexagon above the bar, centred on its node; over a note's icon when the
-   node has both, so both show without leaving the node. The outline and the hole are two
+/* Goal: a hollow hexagon above the bar, centred on its node. The outline and the hole are two
    clipped layers; the halo is on the mark so the clip doesn't cut it. */
 .tl-mark.goal {
-  top: -0.6rem;
+  top: calc(-0.42rem - var(--lift, 0rem));
   width: 0.82rem;
   height: 0.95rem;
   filter: drop-shadow(0 0 1px var(--surface)) drop-shadow(0 0 1px var(--surface));
@@ -1355,9 +1357,6 @@ input.replay-title {
 .tl-mark.goal::after {
   inset: 2.3px 2px;
   background: var(--surface);
-}
-.tl-mark.goal.over-note {
-  top: -1.52rem;
 }
 
 .tl-handle {
