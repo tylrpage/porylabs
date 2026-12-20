@@ -81,6 +81,61 @@ export async function createShare(
   return { error: 'failed' }
 }
 
+/** The links this browser made (those with a token, which stops them). */
+export function madeLinks(shares: readonly ShareLink[] | undefined): ShareLink[] {
+  return (shares ?? []).filter((s) => s.token !== undefined)
+}
+
+/** Why a link wasn't stopped. */
+export type StopError = 'offline' | 'failed'
+
+/** Stops a link this browser made: deletes it from porylabs with its token. A link the
+ *  server no longer has (404: stopped elsewhere, or cleared out) counts as stopped, since
+ *  nothing opens at it any more. */
+export async function stopShare(link: ShareLink): Promise<'stopped' | { error: StopError }> {
+  let response: Response
+  try {
+    response = await fetch(`/api/share/${encodeURIComponent(link.id)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${link.token ?? ''}` },
+    })
+  } catch {
+    return { error: 'offline' }
+  }
+  return response.ok || response.status === 404 ? 'stopped' : { error: 'failed' }
+}
+
+/** Stops every link this browser made in `shares`, one after another. `left` is `shares`
+ *  without the ones stopped; `error` is the first failure, or null when all stopped. */
+export async function stopMadeLinks(
+  shares: readonly ShareLink[] | undefined,
+): Promise<{ left: ShareLink[]; error: StopError | null }> {
+  let left = [...(shares ?? [])]
+  let error: StopError | null = null
+  for (const link of madeLinks(shares)) {
+    const result = await stopShare(link)
+    if (result === 'stopped') left = left.filter((s) => s !== link)
+    else error ??= result.error
+  }
+  return { left, error }
+}
+
+/** Why a stop failed, said to the player. */
+export const STOP_FAILED: Record<StopError, string> = {
+  offline: "Couldn't reach porylabs: you may be offline.",
+  failed: "The link couldn't be stopped. Try again shortly.",
+}
+
+/** Why Delete stopped short: a link it couldn't stop, so the Replay (and its token) stays. */
+export function deleteFailed(error: StopError): string {
+  return `${STOP_FAILED[error]} The Replay wasn't deleted.`
+}
+
+/** Delete's offer to stop a Replay's links ("Also stop sharing its 2 links?"). */
+export function stopOffer(n: number): string {
+  return `Also stop sharing its ${n} ${n === 1 ? 'link' : 'links'}?`
+}
+
 /** The link on this site: `/s/<id>`, with `?at=<node>` when it opens past the start. */
 export function shareUrl(origin: string, id: string, at: number | null): string {
   return `${origin}/s/${id}${at === null ? '' : `?at=${at}`}`

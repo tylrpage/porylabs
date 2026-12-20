@@ -71,6 +71,7 @@ import SaveProblem from '../replay/SaveProblem.tsx'
 import { useOpenNew } from '../replay/useOpenNew.ts'
 import { mainsPictures, sessionMains, sessionName } from '../replay/replayName.ts'
 import { fetchShare, linkNode, sessionFingerprint, unedited } from '../replay/openShare.ts'
+import { deleteFailed, stopMadeLinks } from '../replay/share.ts'
 import Log from '../replay/Log.tsx'
 import { NoteBar } from '../replay/NoteBox.tsx'
 import PrizePanel from '../replay/PrizePanel.tsx'
@@ -351,12 +352,29 @@ function SavedReplayPage({ id, db, solver }: { id: string; db: CardDb; solver: S
           onRename: (renamed) => latest.current && save({ ...latest.current, name: renamed }),
           favorite: !!favorite,
           onFavorite: (on) => latest.current && save({ ...latest.current, favorite: on }),
-          onDelete: () => void deleteReplay(id).then(() => navigate('/')),
+          onDelete: async (stopLinks) => {
+            if (stopLinks && latest.current) {
+              const { left, error } = await stopMadeLinks(latest.current.shares)
+              if (error) {
+                save({ ...latest.current, shares: left })
+                return deleteFailed(error)
+              }
+            }
+            await deleteReplay(id)
+            void navigate('/')
+            return null
+          },
           share: {
             shares: shares ?? [],
             onShared: (link) =>
               latest.current &&
               save({ ...latest.current, shares: [...(latest.current.shares ?? []), link] }),
+            onStopped: (stopped) =>
+              latest.current &&
+              save({
+                ...latest.current,
+                shares: (latest.current.shares ?? []).filter((s) => s.id !== stopped),
+              }),
             // A position only on a board of the record the file holds: a Replay, or a finished
             // import (an import at its questions has none yet).
             position: () => {

@@ -1,18 +1,24 @@
 // File ▸ Share link… (docs/replay-viewer.md, "Share links (M6.5)"): says what gets sent, and
 // Create link uploads the Replay file and shows the link with Copy. A Replay whose content
 // this browser already shared, unchanged since, shows that link at once and uploads nothing.
+// Stop sharing (asked first, in the dialog) deletes a link this browser made; Earlier links,
+// folded, lists the others it made, each with its own Stop sharing.
 // A dialog, not a copy straight to the clipboard: Safari refuses a clipboard write that waits
 // on a network request.
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import Dialog from './Dialog.tsx'
 import './share.css'
 import {
   createShare,
   madeLinkFor,
+  madeLinks,
   shareUrl,
+  stopShare,
+  STOP_FAILED,
   turnWords,
   type ShareError,
   type ShareLink,
+  type StopError,
 } from './share.ts'
 
 export const SHARE_TITLE = 'Share link'
@@ -37,6 +43,8 @@ export interface ShareFrom {
   shares: readonly ShareLink[]
   /** Keeps a link just made with the Saved Replay. */
   onShared(link: ShareLink): void
+  /** Forgets a link stopped (and its token) from the Saved Replay. */
+  onStopped(id: string): void
   /** The node the board shows and its turn, when the Replay has a record past its start. */
   position: { node: number; turn: string } | null
 }
@@ -44,9 +52,12 @@ export interface ShareFrom {
 type Making = 'idle' | 'making' | ShareError
 
 export default function ShareDialog({ from, onClose }: { from: ShareFrom; onClose(): void }) {
-  const [link, setLink] = useState<ShareLink | null>(() =>
-    madeLinkFor(from.shares, from.fingerprint),
-  )
+  // The Saved Replay's links, as this dialog made and stopped them.
+  const [shares, setShares] = useState<readonly ShareLink[]>(from.shares)
+  const link = madeLinkFor(shares, from.fingerprint)
+  const earlier = madeLinks(shares)
+    .filter((s) => s !== link)
+    .sort((a, b) => b.when - a.when)
   const [making, setMaking] = useState<Making>('idle')
   const [atPosition, setAtPosition] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -67,9 +78,14 @@ export default function ShareDialog({ from, onClose }: { from: ShareFrom; onClos
       when: Date.now(),
       token: result.token,
     }
-    setLink(made)
+    setShares((all) => [...all, made])
     setMaking('idle')
     from.onShared(made)
+  }
+  const stopped = (id: string) => {
+    setShares((all) => all.filter((s) => s.id !== id))
+    setAtPosition(false)
+    from.onStopped(id)
   }
   const url =
     link &&
@@ -98,34 +114,39 @@ export default function ShareDialog({ from, onClose }: { from: ShareFrom; onClos
         import&apos;s log (both usernames replaced), deck and answers. Anyone with the link can open
         a copy. Editing this Replay afterwards doesn&apos;t change it.
       </p>
-      {url && (
-        <>
-          <div className="share-link">
-            <label htmlFor={fieldId} className="visually-hidden">
-              Link
-            </label>
-            <input
-              id={fieldId}
-              type="text"
-              readOnly
-              value={url}
-              onFocus={(e) => e.currentTarget.select()}
-            />
-            <button type="button" className="primary" onClick={() => void copy()}>
-              {copied ? 'Copied' : 'Copy'}
-            </button>
-          </div>
-          {from.position && (
-            <label className="small share-at">
-              <input
-                type="checkbox"
-                checked={atPosition}
-                onChange={(e) => setAtPosition(e.target.checked)}
-              />{' '}
-              Open at this position ({turnWords(from.position.turn)})
-            </label>
+      {url && link && (
+        <Stopping link={link} onStopped={stopped}>
+          {(stopButton) => (
+            <>
+              <div className="share-link">
+                <label htmlFor={fieldId} className="visually-hidden">
+                  Link
+                </label>
+                <input
+                  id={fieldId}
+                  type="text"
+                  readOnly
+                  value={url}
+                  onFocus={(e) => e.currentTarget.select()}
+                />
+                <button type="button" className="primary" onClick={() => void copy()}>
+                  {copied ? 'Copied' : 'Copy'}
+                </button>
+                {stopButton}
+              </div>
+              {from.position && (
+                <label className="small share-at">
+                  <input
+                    type="checkbox"
+                    checked={atPosition}
+                    onChange={(e) => setAtPosition(e.target.checked)}
+                  />{' '}
+                  Open at this position ({turnWords(from.position.turn)})
+                </label>
+              )}
+            </>
           )}
-        </>
+        </Stopping>
       )}
       {making !== 'idle' && making !== 'making' && (
         <p className="problem error small" role="alert">
@@ -144,6 +165,92 @@ export default function ShareDialog({ from, onClose }: { from: ShareFrom; onClos
           </button>
         </div>
       )}
+      {earlier.length > 0 && (
+        <details className="share-earlier small">
+          <summary>Earlier links to this Replay ({earlier.length})</summary>
+          <ul>
+            {earlier.map((s) => (
+              <li key={s.id}>
+                <Stopping link={s} onStopped={stopped}>
+                  {(stopButton) => (
+                    <div className="share-earlier-link">
+                      <span className="share-earlier-url">
+                        {shareUrl(window.location.origin, s.id, null)}
+                      </span>
+                      <span className="muted">Made {madeWhen(s.when)}</span>
+                      {stopButton}
+                    </div>
+                  )}
+                </Stopping>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </Dialog>
+  )
+}
+
+/** When a link was made, as Your Replays says when a Replay was opened. */
+const madeWhen = (ms: number) =>
+  new Date(ms).toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+
+type Stop = 'idle' | 'asking' | 'stopping' | StopError
+
+/** A link's Stop sharing: the button (placed by `children`), then, under it, the question
+ *  it asks first and why a stop failed. */
+function Stopping({
+  link,
+  onStopped,
+  children,
+}: {
+  link: ShareLink
+  onStopped(id: string): void
+  children(stopButton: ReactNode): ReactNode
+}) {
+  const [stop, setStop] = useState<Stop>('idle')
+  const legendId = useId()
+  const doStop = async () => {
+    setStop('stopping')
+    const result = await stopShare(link)
+    if (result === 'stopped') return onStopped(link.id)
+    setStop(result.error)
+  }
+  const button = (
+    <button type="button" onClick={() => setStop('asking')} disabled={stop === 'stopping'}>
+      {stop === 'stopping' ? 'Stopping…' : 'Stop sharing'}
+    </button>
+  )
+  return (
+    <>
+      {children(button)}
+      {stop === 'asking' && (
+        <fieldset className="share-stop" aria-labelledby={legendId}>
+          <legend id={legendId}>Stop sharing this link?</legend>
+          <p className="small">
+            Anyone who opens this link will get &apos;not found&apos;. Copies already opened stay
+            theirs.
+          </p>
+          <div className="paste-actions">
+            <button type="button" onClick={() => setStop('idle')}>
+              Cancel
+            </button>
+            <button type="button" className="danger" onClick={() => void doStop()}>
+              Stop sharing
+            </button>
+          </div>
+        </fieldset>
+      )}
+      {(stop === 'offline' || stop === 'failed') && (
+        <p className="problem error small" role="alert">
+          {STOP_FAILED[stop]}
+        </p>
+      )}
+    </>
   )
 }

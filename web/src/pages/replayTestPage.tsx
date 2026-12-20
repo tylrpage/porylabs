@@ -38,16 +38,17 @@ export interface SeedReplay {
   goals?: ReplayGoal[]
 }
 
-function seed(session: Session): string {
+function seed(session: Session, shares?: ShareLink[]): string {
   const saved = newSavedReplay(session, plainName(new Date()))
   seeded = saved.id
-  void saveReplay(saved)
+  void saveReplay(shares ? { ...saved, shares } : saved)
   return saved.id
 }
 
-/** Saves this Replay as a Saved Replay, the one the next `openReplay()` opens; returns its id. */
-export function seedReplay(replay: SeedReplay): string {
-  return seed({ kind: 'replay', replay: replay as Replay })
+/** Saves this Replay as a Saved Replay, the one the next `openReplay()` opens; returns its id.
+ *  `shares`: the links it holds. */
+export function seedReplay(replay: SeedReplay, shares?: ShareLink[]): string {
+  return seed({ kind: 'replay', replay: replay as Replay }, shares)
 }
 
 /** Opens one of the sample records (game/samples.ts) as a Saved Replay, from a fresh visit. */

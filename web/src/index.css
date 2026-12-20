@@ -1147,6 +1147,25 @@ section h2 {
   padding: 0;
 }
 
+/* Delete's offer to stop the Replay's share links, or why a stop failed: the question takes
+   its own line under the row, and wraps. */
+.replay-row:has(> .replay-delete label, > .replay-delete .problem) {
+  flex-wrap: wrap;
+}
+
+.replay-row > .replay-delete:has(label, .problem) {
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  white-space: normal;
+}
+
+.replay-delete .problem {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: right;
+}
+
 /* The favorite star left of a tile's pictures, and left of the Replay's name on the menu bar:
    a bare star, no button shape, its corners slightly round. A grey outline until pressed;
    hovering fills it washed out; pressed, it fills. In light mode a filled star keeps the grey

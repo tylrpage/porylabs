@@ -20,3 +20,50 @@
   justify-content: flex-end;
   margin-top: 0.5rem;
 }
+
+/* Stop sharing's question, under the link it stops. */
+.share-stop {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+}
+
+.share-stop legend {
+  padding: 0 0.25rem;
+}
+
+.share-stop p {
+  margin: 0 0 0.5rem;
+}
+
+.dialog.share .share-stop .paste-actions {
+  margin-top: 0;
+}
+
+/* Earlier links to this Replay: folded, one line each. */
+.share-earlier {
+  margin-top: 0.75rem;
+}
+
+.share-earlier ul {
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.share-earlier li + li {
+  margin-top: 0.4rem;
+}
+
+.share-earlier-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+}
+
+.share-earlier-url {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

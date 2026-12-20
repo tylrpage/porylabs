@@ -19,6 +19,7 @@ import CardFace, { CardBack } from './CardFace.tsx'
 import { useCardDb } from '../cards/useCardDb.ts'
 import type { CardDb } from '../cards/db.ts'
 import { readReplayFile } from './replayFile.ts'
+import { deleteFailed, madeLinks, stopMadeLinks, stopOffer } from './share.ts'
 
 // Split off, so the home page downloads the solver only when New opens.
 const NewDialog = lazy(() => import('./NewDialog.tsx'))
@@ -186,10 +187,29 @@ export default function YourReplays() {
       live = false
     }
   }, [])
-  const remove = (id: string) => {
+  // Delete's offer to stop the links this browser made (ticked), and why a stop failed.
+  const [stopLinks, setStopLinks] = useState(true)
+  const [stopBusy, setStopBusy] = useState(false)
+  const [stopFailed, setStopFailed] = useState<string | null>(null)
+  const ask = (id: string | null) => {
+    setDeleting(id)
+    setStopLinks(true)
+    setStopFailed(null)
+  }
+  const remove = async (saved: SavedReplay) => {
+    if (stopLinks && madeLinks(saved.shares).length > 0) {
+      setStopBusy(true)
+      setStopFailed(null)
+      const { left, error } = await stopMadeLinks(saved.shares)
+      setStopBusy(false)
+      if (error) {
+        change(saved, { shares: left })
+        return setStopFailed(deleteFailed(error))
+      }
+    }
     setDeleting(null)
-    setList((l) => l && l.filter((s) => s.id !== id))
-    void deleteReplay(id)
+    setList((l) => l && l.filter((s) => s.id !== saved.id))
+    void deleteReplay(saved.id)
   }
   const change = (saved: SavedReplay, change: Partial<SavedReplay>) => {
     const next = { ...saved, ...change }
@@ -310,12 +330,32 @@ export default function YourReplays() {
                 {renaming === s.id ? null : deleting === s.id ? (
                   <fieldset className="replay-delete">
                     <legend>Delete this Replay?</legend>
-                    <button type="button" onClick={() => setDeleting(null)}>
+                    {madeLinks(s.shares).length > 0 && (
+                      <label className="small">
+                        <input
+                          type="checkbox"
+                          checked={stopLinks}
+                          onChange={(e) => setStopLinks(e.target.checked)}
+                        />{' '}
+                        {stopOffer(madeLinks(s.shares).length)}
+                      </label>
+                    )}
+                    <button type="button" onClick={() => ask(null)}>
                       Cancel
                     </button>
-                    <button type="button" className="danger" onClick={() => remove(s.id)}>
+                    <button
+                      type="button"
+                      className="danger"
+                      onClick={() => void remove(s)}
+                      disabled={stopBusy}
+                    >
                       Delete
                     </button>
+                    {stopFailed && (
+                      <p className="problem error small" role="alert">
+                        {stopFailed}
+                      </p>
+                    )}
                   </fieldset>
                 ) : (
                   <>
@@ -323,14 +363,14 @@ export default function YourReplays() {
                       type="button"
                       ref={renamed === s.id ? renameButton : undefined}
                       onClick={() => {
-                        setDeleting(null)
+                        ask(null)
                         setRenaming(s.id)
                         setRenamed(s.id)
                       }}
                     >
                       Rename
                     </button>
-                    <button type="button" onClick={() => setDeleting(s.id)}>
+                    <button type="button" onClick={() => ask(s.id)}>
                       Delete
                     </button>
                   </>

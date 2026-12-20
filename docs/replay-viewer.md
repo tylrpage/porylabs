@@ -512,6 +512,20 @@ the Saved Replay's position before the address changes. A server answer other th
 **Delete** of a Replay holding links this browser made asks "Also stop sharing its 2 links?"
 (a checkbox, ticked) in its confirmation, since their tokens go with it.
 
+Built (M6.5 05, Stop sharing in `ShareDialog.tsx`, `stopShare` and `stopMadeLinks` in
+`share.ts`): Stop sharing sits after Copy and opens its question under the link ("Stop sharing
+this link?", Cancel and a pink Stop sharing); stopped, the link and its token leave the Saved
+Replay and the dialog offers Create link again. `DELETE /api/share/<id>` with
+`Authorization: Bearer <token>`; a 404 counts as stopped (nothing opens there any more: stopped
+elsewhere, or cleared out), any other refusal says "The link couldn't be stopped. Try again
+shortly." and no answer at all "Couldn't reach porylabs: you may be offline."; either keeps the
+link. Earlier links are every link with a token except the one shown, newest first, each its
+link and "Made Mar 5, 2:30 PM" (as Your Replays says Opened). Delete's checkbox ("Also stop
+sharing its 1 link?" for one) shows only with links that have a token, in File ▸ Delete… and
+in Your Replays' row; ticked, Delete stops them one by one first, and when one fails nothing is
+deleted: the Saved Replay keeps the links it couldn't stop (the stopped ones go) and the
+question says why, adding "The Replay wasn't deleted."
+
 **Old links keep opening.** `readReplayFile` brings a file of any older version up to the
 current one through a chain of steps, one per version (v2 → v3, v3 → v4, …); each format
 change adds its step and a test that opens a kept fixture file of the old version. Only

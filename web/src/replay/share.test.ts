@@ -3,7 +3,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import type { Session } from './session.ts'
-import { contentFingerprint, createShare, shareUrl, turnWords } from './share.ts'
+import {
+  contentFingerprint,
+  createShare,
+  shareUrl,
+  stopMadeLinks,
+  stopShare,
+  turnWords,
+} from './share.ts'
 import type { Replay } from './replay.ts'
 
 const record = JSON.parse(tinyDeck)
@@ -92,6 +99,60 @@ describe('createShare', () => {
       throw new TypeError('Failed to fetch')
     })
     expect(await createShare('{}')).toEqual({ error: 'offline' })
+  })
+})
+
+describe('stopping a link', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const answer = (status: number | 'offline') => {
+    const sent: { url: string; init: RequestInit }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        sent.push({ url, init })
+        if (status === 'offline') throw new TypeError('Failed to fetch')
+        return new Response(status === 204 ? null : '{}', { status })
+      }),
+    )
+    return sent
+  }
+  const link = { id: 'abc', fingerprint: 'f', when: 1, token: 'tok' }
+
+  it('deletes /api/share/<id> with its token', async () => {
+    const sent = answer(204)
+    expect(await stopShare(link)).toBe('stopped')
+    expect(sent[0].url).toBe('/api/share/abc')
+    expect(sent[0].init.method).toBe('DELETE')
+    expect(new Headers(sent[0].init.headers).get('Authorization')).toBe('Bearer tok')
+  })
+
+  it.each([
+    [404, 'stopped'],
+    [500, { error: 'failed' }],
+    [429, { error: 'failed' }],
+    ['offline', { error: 'offline' }],
+  ] as const)('answered %s is %j', async (status, result) => {
+    answer(status)
+    expect(await stopShare(link)).toEqual(result)
+  })
+
+  it("stops only the links this browser made, keeping those it couldn't stop", async () => {
+    const sent: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        sent.push(url)
+        return new Response(null, { status: url.endsWith('/bad') ? 500 : 204 })
+      }),
+    )
+    const opened = { id: 'opened', fingerprint: 'f', when: 1 }
+    const bad = { ...link, id: 'bad' }
+    expect(await stopMadeLinks([link, opened, bad])).toEqual({
+      left: [opened, bad],
+      error: 'failed',
+    })
+    expect(sent).toEqual(['/api/share/abc', '/api/share/bad'])
   })
 })
 

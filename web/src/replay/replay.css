@@ -2096,6 +2096,12 @@ input.replay-title {
   margin: 0 0 0.75rem;
 }
 
+/* Delete's offer to stop the Replay's share links. */
+.dialog.confirm .delete-stop {
+  display: block;
+  margin: 0 0 0.75rem;
+}
+
 .dialog.confirm .paste-actions {
   gap: 0.4rem;
 }

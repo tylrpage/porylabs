@@ -28,7 +28,7 @@ import { downloadJson } from './download.ts'
 import type { Session } from './session.ts'
 import { exportFileName, writeReplayFile } from './replayFile.ts'
 import ShareDialog, { type ShareFrom } from './ShareDialog.tsx'
-import { contentFingerprint } from './share.ts'
+import { contentFingerprint, madeLinks, stopOffer } from './share.ts'
 
 // Split off with the import zones it shows.
 const NewDialog = lazy(() => import('./NewDialog.tsx'))
@@ -39,14 +39,19 @@ export interface ReplayMenus {
   onRename(name: string): void
   favorite: boolean
   onFavorite(favorite: boolean): void
-  onDelete(): void
+  /** Deletes the Replay, first stopping the links this browser made when `stopLinks`; a
+   *  stop that failed keeps it and answers why. */
+  onDelete(stopLinks: boolean): Promise<string | null>
   /** A finished import: back to its questions. */
   changeAnswers?: () => void
   /** What File ▸ Export writes: the session, and for a finished import the record it made. */
   exportSession?: () => { session: Session; made?: GameRecord }
   /** File ▸ Share link… (beside Export, so only with `exportSession`): the Saved Replay's
-   *  links, keeping a new one, and the position the board shows when it opens. */
-  share?: Pick<ShareFrom, 'shares' | 'onShared'> & { position(): ShareFrom['position'] }
+   *  links, keeping a new one and forgetting a stopped one, and the position the board shows
+   *  when it opens. Delete asks about the links it holds. */
+  share?: Pick<ShareFrom, 'shares' | 'onShared' | 'onStopped'> & {
+    position(): ShareFrom['position']
+  }
   /** An all-seeing record: whose view the board shows. */
   view?: { value: Seen; onChange(view: Seen): void }
   /** Opens the report dialog for what's open. */
@@ -92,6 +97,7 @@ export default function MenuBar({ replay }: { replay?: ReplayMenus }) {
                           fingerprint: contentFingerprint(replay.name, session, made),
                           shares: share.shares,
                           onShared: share.onShared,
+                          onStopped: share.onStopped,
                           position: share.position(),
                         })
                       },
@@ -157,21 +163,52 @@ export default function MenuBar({ replay }: { replay?: ReplayMenus }) {
       {sharing && (
         <ShareDialog key={sharing.fingerprint} from={sharing} onClose={() => setSharing(null)} />
       )}
-      {deleting && replay && (
-        <Dialog label="Delete this Replay?" className="confirm" onClose={() => setDeleting(false)}>
-          <h2>Delete this Replay?</h2>
-          <p>&ldquo;{replay.name}&rdquo; and its goals and notes go from this browser.</p>
-          <div className="paste-actions">
-            <button type="button" onClick={() => setDeleting(false)}>
-              Cancel
-            </button>
-            <button type="button" className="danger" onClick={replay.onDelete}>
-              Delete
-            </button>
-          </div>
-        </Dialog>
-      )}
+      {deleting && replay && <DeleteDialog replay={replay} onClose={() => setDeleting(false)} />}
     </header>
+  )
+}
+
+/** File ▸ Delete…'s question; with links this browser made, it offers to stop them too. */
+function DeleteDialog({ replay, onClose }: { replay: ReplayMenus; onClose(): void }) {
+  const made = madeLinks(replay.share?.shares).length
+  const [stopLinks, setStopLinks] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
+  const remove = async () => {
+    setBusy(true)
+    setFailed(null)
+    const why = await replay.onDelete(made > 0 && stopLinks)
+    setBusy(false)
+    setFailed(why)
+  }
+  return (
+    <Dialog label="Delete this Replay?" className="confirm" onClose={onClose}>
+      <h2>Delete this Replay?</h2>
+      <p>&ldquo;{replay.name}&rdquo; and its goals and notes go from this browser.</p>
+      {made > 0 && (
+        <label className="delete-stop">
+          <input
+            type="checkbox"
+            checked={stopLinks}
+            onChange={(e) => setStopLinks(e.target.checked)}
+          />{' '}
+          {stopOffer(made)}
+        </label>
+      )}
+      {failed && (
+        <p className="problem error small" role="alert">
+          {failed}
+        </p>
+      )}
+      <div className="paste-actions">
+        <button type="button" onClick={onClose}>
+          Cancel
+        </button>
+        <button type="button" className="danger" onClick={() => void remove()} disabled={busy}>
+          Delete
+        </button>
+      </div>
+    </Dialog>
   )
 }
 
