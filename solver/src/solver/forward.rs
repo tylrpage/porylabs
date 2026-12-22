@@ -8,9 +8,10 @@
 //! draw's group is one count of each relevant card and of each kind of ignored cards; hands in
 //! a group differ only by cards that are alike for the rest of the turn, so one stands for all.
 //!
-//! **Deeper one draw at a time.** The search first looks at lines with no draw, then one, then
-//! two; a draw past the depth counts as a miss. So every depth's odds are a floor, right for
-//! the lines it covers, and the last depth, where nothing was cut off, is the answer.
+//! **The likeliest hands first.** A line goes through another draw only while it is likely
+//! enough to get there; past that it is valued by the plays that need no draw. Each pass lets
+//! less likely lines through (`reach`), so every pass's odds are a floor, and the pass where no
+//! draw was cut off is the answer.
 //!
 //! **Bounds.** A position is only worked out as far as it can matter: `least` is what it has to
 //! beat, and once it can't, any value at most `least` will do. The ceiling (`ceiling.rs`) is
@@ -46,15 +47,16 @@ pub struct Odds {
     pub odds: f64,
     /// The search finished: no line of relevant plays does better.
     pub whole: bool,
-    /// Each depth finished, in order.
+    /// Each pass finished, in order.
     pub floors: Vec<Floor>,
     pub work: Work,
 }
 
-/// The odds of the lines with at most `draws` chance steps, and the positions searched by then.
+/// The best odds found once every line at least this likely went through its draws, and the
+/// positions searched by then.
 #[derive(Clone, Copy, Debug)]
 pub struct Floor {
-    pub draws: u32,
+    pub least_likely: f64,
     pub odds: f64,
     pub positions: u64,
 }
@@ -94,16 +96,25 @@ struct Kept {
     odds: f64,
     /// `odds` is the value; if not, the value is at most `odds`.
     exact: bool,
-    /// The draws left when it was worked out.
-    depth: u32,
-    /// No draw was cut off below it: it holds at any depth.
+    /// The reach left when it was worked out.
+    reach: f64,
+    /// No draw was cut off below it: it holds at any reach.
     whole: bool,
+    /// The best odds any pass found: the position is worth at least this.
+    floor: f64,
 }
 
 impl Kept {
-    /// Whether it says all that is asked at this depth of a position that has to beat `least`.
-    fn answers(&self, depth: u32, least: f64) -> bool {
-        (self.whole || self.depth == depth) && (self.exact || self.odds <= least)
+    /// Whether it holds with this reach left: more reach only finds better lines, and their odds
+    /// are a floor here too.
+    fn holds_at(&self, reach: f64) -> bool {
+        self.whole || self.reach >= reach
+    }
+
+    /// Whether it says all that is asked, with this reach left, of a position that has to beat
+    /// `least`.
+    fn answers(&self, reach: f64, least: f64) -> bool {
+        self.holds_at(reach) && (self.exact || self.odds <= least)
     }
 }
 
@@ -116,31 +127,25 @@ const ASK_EVERY: u64 = 256;
 const CEILING_TRIES: u64 = 100;
 const CEILING_WORTH: u64 = 50;
 const CEILING_AGAIN: u64 = 32;
+/// How much further each pass reaches, in halvings. After a pass that took less than `GROWING`
+/// times the one before it, the step doubles.
+const REACH_STEP: f64 = 1.5;
+const GROWING: f64 = 1.5;
+/// The reach left is rounded down to this, so that positions met again share their value.
+const REACH_GRID: f64 = 0.5;
 /// The first number of a draw's key, which no position's key starts with.
 const DRAW: u32 = u32::MAX;
-
-/// Why the search left off before the end.
-enum Halt {
-    /// `stop` said so.
-    Stopped,
-    Error(SolveError),
-}
-
-impl From<SolveError> for Halt {
-    fn from(e: SolveError) -> Halt {
-        Halt::Error(e)
-    }
-}
 
 struct Forward<'a, 'f> {
     search: Search<'a>,
     keys: Keys<'a>,
     relevance: Relevance<'a>,
     table: RefCell<HashMap<Key, Kept>>,
-    /// The best play found from a position, tried first at the next depth.
+    /// The best play found from a position, tried first on the next pass.
     first: RefCell<HashMap<Key, Key>>,
-    /// The draws the search may still go through here.
-    depth: Cell<u32>,
+    /// How much less likely the line may still get here and go through another draw, in
+    /// halvings: 0 is no draw left.
+    reach: Cell<f64>,
     /// A draw was cut off in the part being worked out.
     cut: Cell<bool>,
     positions: Cell<u64>,
@@ -158,11 +163,13 @@ struct Forward<'a, 'f> {
     playing: Cell<usize>,
     plays: RefCell<Vec<(String, u64, Draws)>>,
     stop: &'f dyn Fn(u64) -> bool,
+    /// `stop` said so: what is left is worth the floors found so far.
+    stopped: Cell<bool>,
 }
 
 /// The odds of the question's goal by the end of this turn. `stop` is asked every so many
 /// positions, with how many were searched: true ends the search with the floor found so far.
-/// `on_floor` hears each depth as it is finished.
+/// `on_floor` hears each pass as it is finished.
 pub fn forward(
     question: &Question,
     stop: &dyn Fn(u64) -> bool,
@@ -210,7 +217,7 @@ pub fn forward(
         search,
         table: RefCell::default(),
         first: RefCell::default(),
-        depth: Cell::new(0),
+        reach: Cell::new(0.0),
         cut: Cell::new(false),
         positions: Cell::new(0),
         repeats: Cell::new(0),
@@ -222,30 +229,38 @@ pub fn forward(
         playing: Cell::new(0),
         plays: RefCell::new(vec![("the start".into(), 0, Draws::default())]),
         stop,
+        stopped: Cell::new(false),
     };
     let mut out = Odds::default();
-    for draws in 0.. {
-        forward.depth.set(draws);
+    let (mut reach, mut step, mut last) = (0.0, REACH_STEP, 0);
+    loop {
+        let before = forward.positions.get();
+        forward.reach.set(reach);
         forward.cut.set(false);
         forward.playing.set(0);
-        match forward.value(&s, -1.0) {
-            Ok(odds) => {
-                let floor = Floor {
-                    draws,
-                    odds,
-                    positions: forward.positions.get(),
-                };
-                out.odds = out.odds.max(odds);
-                out.floors.push(floor);
-                on_floor(&floor);
-                if !forward.cut.get() {
-                    out.whole = true;
-                    break;
-                }
-            }
-            Err(Halt::Stopped) => break,
-            Err(Halt::Error(e)) => return Err(e),
+        out.odds = out.odds.max(forward.value(&s, -1.0)?);
+        let floor = Floor {
+            least_likely: (-reach).exp2(),
+            odds: out.odds,
+            positions: forward.positions.get(),
+        };
+        out.floors.push(floor);
+        on_floor(&floor);
+        out.whole = !forward.cut.get();
+        if out.whole || forward.stopped.get() {
+            break;
         }
+        let took = forward.positions.get() - before;
+        // Hardly more than the pass before: what is left are lines too unlikely to be many.
+        step = match took as f64 > GROWING * last as f64 {
+            true => REACH_STEP,
+            false => 2.0 * step,
+        };
+        reach = match reach {
+            0.0 => REACH_GRID,
+            _ => reach + step,
+        };
+        last = took;
     }
     out.work = forward.work();
     Ok(Found::Odds(out))
@@ -285,29 +300,43 @@ impl<'a> Forward<'a, '_> {
         }
     }
 
-    fn count(&self) -> Result<(), Halt> {
+    fn count(&self) {
         let n = self.positions.get() + 1;
         self.positions.set(n);
         self.plays.borrow_mut()[self.playing.get()].1 += 1;
         if n.is_multiple_of(ASK_EVERY) && (self.stop)(n) {
-            return Err(Halt::Stopped);
+            self.stopped.set(true);
         }
-        Ok(())
+    }
+
+    /// The best odds any pass found from here, for a search that is out of time: with draws left
+    /// or without.
+    fn found_before(&self, s: &Session<'a>) -> f64 {
+        if self.search.holds(s) {
+            return 1.0;
+        }
+        let of = |draws: bool| {
+            let relevant = self.relevance.at(s, draws);
+            let kept = self.kept(self.position_key(s, &relevant).as_ref());
+            kept.map_or(0.0, |kept| kept.floor)
+        };
+        of(true).max(of(false))
     }
 
     /// The position's odds, playing the best line: exact when above `least`, else a number
     /// that is at most `least` and at least the odds.
-    fn value(&self, s: &Session<'a>, least: f64) -> Result<f64, Halt> {
-        self.count()?;
+    fn value(&self, s: &Session<'a>, least: f64) -> Result<f64, SolveError> {
+        self.count();
         if s.state().turn > self.search.last_turn {
             return Ok(self.search.checked(s));
         }
         let me = self.search.player;
         match s.pause() {
+            Pause::Commands(p) if *p == me && self.stopped.get() => Ok(self.found_before(s)),
             Pause::Commands(p) if *p == me => self.commands(s, least),
             Pause::Commands(_) => Ok(self.search.checked(s)),
             Pause::Ended => Ok(0.0),
-            Pause::Stopped(e) => Err(SolveError::Engine(e.clone()).into()),
+            Pause::Stopped(e) => Err(SolveError::Engine(e.clone())),
             Pause::Choice(choice) if choice.player == me => self.picks(s, choice, least),
             Pause::Choice(choice) => {
                 let mut sum = 0.0;
@@ -337,7 +366,7 @@ impl<'a> Forward<'a, '_> {
 
     /// What matters here, checked against what the line's last draw took as alike.
     fn relevant(&self, s: &Session<'a>) -> Rc<Relevant> {
-        let relevant = self.relevance.at(s, self.depth.get() > 0);
+        let relevant = self.relevance.at(s, self.reach.get() > 0.0);
         for (dealt, then) in &*self.dealt.borrow() {
             let pair = (*dealt, Rc::as_ptr(then), Rc::as_ptr(&relevant));
             if !Rc::ptr_eq(then, &relevant)
@@ -351,7 +380,7 @@ impl<'a> Forward<'a, '_> {
     }
 
     /// The player's own turn to play.
-    fn commands(&self, s: &Session<'a>, least: f64) -> Result<f64, Halt> {
+    fn commands(&self, s: &Session<'a>, least: f64) -> Result<f64, SolveError> {
         if self.search.holds(s) {
             return Ok(1.0);
         }
@@ -360,18 +389,18 @@ impl<'a> Forward<'a, '_> {
         }
         let relevant = self.relevant(s);
         let key = self.position_key(s, &relevant);
-        // The most it can be worth at this depth.
+        // The most it can be worth with this reach left.
         let mut most = 1.0f64;
-        let depth = self.depth.get();
+        let reach = self.reach.get();
         if let Some(kept) = self.kept(key.as_ref()) {
-            if kept.answers(depth, least) {
+            if kept.answers(reach, least) {
                 return Ok(self.met_before(kept));
             }
-            if kept.whole || kept.depth == depth {
+            if kept.holds_at(reach) {
                 most = kept.odds;
             }
         }
-        // The most it can be worth at any depth. It takes long to work out, so only where it
+        // The most it can be worth at any reach. It takes long to work out, so only where it
         // often ends the search, or once a play has odds to compare with it.
         let known = Cell::new(None);
         let ceiling = || match known.get() {
@@ -385,7 +414,7 @@ impl<'a> Forward<'a, '_> {
         if self.try_ceiling() && ceiling() <= least.max(0.0) {
             self.bounded.set(self.bounded.get() + 1);
             self.ceilings.borrow_mut()[self.playing.get()].1 += 1;
-            self.keep(key, ceiling(), ceiling() <= 0.0, true);
+            self.keep(key, ceiling(), ceiling() <= 0.0, true, reach);
             return Ok(ceiling());
         }
         // The plays that only draw aren't tried without a draw left: cut off.
@@ -394,8 +423,14 @@ impl<'a> Forward<'a, '_> {
         let odds = self.best_play(s, &relevant, &enough, least, key.as_ref())?;
         // Nothing deeper beats the ceiling.
         let whole = !self.cut.get() || (odds > 0.0 && odds >= ceiling() - NEAR);
+        // Out of time partway: the best of what this pass and the ones before it found.
+        if self.stopped.get() {
+            self.cut.set(true);
+            let floor = self.kept(key.as_ref()).map_or(0.0, |kept| kept.floor);
+            return Ok(odds.max(floor));
+        }
         self.cut.set(outer || !whole);
-        self.keep(key, odds, odds > least || odds <= 0.0, whole);
+        self.keep(key, odds, odds > least || odds <= 0.0, whole, reach);
         Ok(odds)
     }
 
@@ -438,18 +473,18 @@ impl<'a> Forward<'a, '_> {
         kept.odds
     }
 
-    fn keep(&self, key: Option<Key>, odds: f64, exact: bool, whole: bool) {
+    fn keep(&self, key: Option<Key>, odds: f64, exact: bool, whole: bool, reach: f64) {
         if let Some(key) = key {
-            let depth = self.depth.get();
-            self.table.borrow_mut().insert(
-                key,
-                Kept {
-                    odds,
-                    exact,
-                    depth,
-                    whole,
-                },
-            );
+            let mut table = self.table.borrow_mut();
+            let before = table.get(&key).map_or(0.0, |kept| kept.floor);
+            let kept = Kept {
+                odds,
+                exact,
+                reach,
+                whole,
+                floor: if exact { odds.max(before) } else { before },
+            };
+            table.insert(key, kept);
         }
     }
 
@@ -460,7 +495,7 @@ impl<'a> Forward<'a, '_> {
         enough: &dyn Fn(f64) -> bool,
         least: f64,
         key: Option<&Key>,
-    ) -> Result<f64, Halt> {
+    ) -> Result<f64, SolveError> {
         let state = s.state();
         let table = self.keys.table(s);
         let mut plays: Vec<(Key, Command)> = {
@@ -598,7 +633,7 @@ impl<'a> Forward<'a, '_> {
     }
 
     /// The player's own choice within a play.
-    fn picks(&self, s: &Session<'a>, choice: &Choice, least: f64) -> Result<f64, Halt> {
+    fn picks(&self, s: &Session<'a>, choice: &Choice, least: f64) -> Result<f64, SolveError> {
         let sets = match choice.only_answer() {
             Some(one) => vec![one],
             None => self.pick_sets(s, choice),
@@ -684,9 +719,9 @@ impl<'a> Forward<'a, '_> {
 
     /// A draw of the player's, or which of their cards are prizes: the average over its groups,
     /// the likeliest first.
-    fn draw(&self, s: &Session<'a>, chance: &Chance, count: u32, least: f64) -> Result<f64, Halt> {
-        let depth = self.depth.get();
-        if depth == 0 {
+    fn draw(&self, s: &Session<'a>, chance: &Chance, count: u32, least: f64) -> Result<f64, SolveError> {
+        let reach = self.reach.get();
+        if reach <= 0.0 || self.stopped.get() {
             self.cut.set(true);
             return Ok(0.0);
         }
@@ -695,34 +730,50 @@ impl<'a> Forward<'a, '_> {
             _ => Dealt::Drawn,
         };
         // Its groups go by what matters after it.
-        self.depth.set(depth - 1);
-        let relevant = self.relevant(s);
-        self.depth.set(depth);
-        let key = self.draw_key(s, chance, &relevant, dealt);
-        if let Some(kept) = self.kept(key.as_ref()).filter(|k| k.answers(depth, least)) {
+        let mut relevant = self.relevant(s);
+        let mut key = self.draw_key(s, chance, &relevant, dealt);
+        if let Some(kept) = self.kept(key.as_ref()).filter(|k| k.answers(reach, least)) {
             return Ok(self.met_before(kept));
         }
-        let classes = classes(relevant.alike(dealt), chance);
-        let kinds = classes.len();
-        let mut groups = groups_of(chance, classes, count);
+        let list = |relevant: &Relevant| {
+            profile!("forward: list groups");
+            let classes = classes(relevant.alike(dealt), chance);
+            let kinds = classes.len();
+            let mut groups = groups_of(chance, classes, count);
+            (groups.next_counted(), groups, kinds)
+        };
+        let (mut next, mut groups, mut kinds) = list(&relevant);
+        // The likeliest group comes first: if none leaves a draw, they go by what matters without
+        // one, and so for any reach that leaves none.
+        let likeliest = next.as_ref().map_or(1.0, |(_, p, _)| *p);
+        let last = reach_after(reach, likeliest) <= 0.0;
+        let mut holds = reach;
+        if last {
+            holds = reach.max(REACH_GRID - likeliest.log2() - NEAR);
+            self.reach.set(0.0);
+            relevant = self.relevant(s);
+            self.reach.set(reach);
+            if relevant.more_with_draws {
+                key = self.draw_key(s, chance, &relevant, dealt);
+                if let Some(kept) = self.kept(key.as_ref()).filter(|k| k.answers(reach, least)) {
+                    return Ok(self.met_before(kept));
+                }
+                (next, groups, kinds) = list(&relevant);
+            }
+        }
         let playing = self.playing.get();
         let outer = self.cut.replace(false);
-        self.depth.set(depth - 1);
         let before = self.dealt.borrow().clone();
         self.dealt.borrow_mut().retain(|(d, _)| *d != dealt);
         self.dealt.borrow_mut().push((dealt, relevant.clone()));
         let (mut sum, mut left, mut played, mut exact) = (0.0, 1.0f64, 0, true);
-        loop {
-            let next = {
-                profile!("forward: list groups");
-                groups.next_counted()
-            };
-            let Some((outcome, p, _)) = next else { break };
+        while let Some((outcome, p, _)) = next {
             played += 1;
             left = (left - p).max(0.0);
             // What this group has to beat for the draw to beat `least` with every later one won.
             let needed = (least - sum - left) / p;
             self.playing.set(playing);
+            self.reach.set(if last { 0.0 } else { reach_after(reach, p) });
             let odds = self.value(&after(s, |n| n.call(outcome).is_ok()), needed)?;
             sum += p * odds;
             if odds <= needed {
@@ -730,8 +781,10 @@ impl<'a> Forward<'a, '_> {
                 exact = false;
                 break;
             }
+            profile!("forward: list groups");
+            next = groups.next_counted();
         }
-        self.depth.set(depth);
+        self.reach.set(reach);
         self.dealt.replace(before);
         {
             let mut plays = self.plays.borrow_mut();
@@ -744,7 +797,11 @@ impl<'a> Forward<'a, '_> {
         let whole = !self.cut.get();
         self.cut.set(outer || !whole);
         let sum = super::at_most_1(sum);
-        self.keep(key, sum, exact, whole);
+        if self.stopped.get() {
+            self.cut.set(true);
+            return Ok(sum);
+        }
+        self.keep(key, sum, exact, whole, holds);
         Ok(sum)
     }
 
@@ -783,6 +840,11 @@ fn classes(alike: &[Vec<Print>], chance: &Chance) -> Vec<Vec<(Print, u32)>> {
     }
     apart.extend(kinds.into_iter().filter(|kind| !kind.is_empty()));
     apart
+}
+
+/// The reach left after a chance step's outcome of these odds.
+fn reach_after(reach: f64, p: f64) -> f64 {
+    (((reach + p.log2()) / REACH_GRID).floor() * REACH_GRID).max(0.0)
 }
 
 /// The session after a command, answer or outcome the engine offered.

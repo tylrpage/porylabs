@@ -555,7 +555,7 @@ _Avoid_: thin target, junk card, non-out (too wide: most non-outs are no search'
 
 **Forward search**:
 The solver on trial beside the line rules: it tries every relevant play in every order on the
-engine and averages over every draw, one more draw deep at a time.
+engine and averages over every draw, the likeliest hands first.
 _Avoid_: brute force
 
 **Relevant** / **ignored** (cards and plays):

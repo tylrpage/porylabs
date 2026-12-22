@@ -3957,16 +3957,18 @@ finds it, so which Items are prized no longer splits anything. The search checks
 itself: `Work::told_apart` lists cards a draw took as alike that a later position told
 apart. It must be empty.
 
-**Depth.** The search looks at lines with no draw, then at most one, then two, and so on. A draw
-past the depth counts as a miss, so each depth's odds are a floor. The first depth with nothing
-cut off is the answer. Where no draw is left, a card that only draws can't matter, so it is
-ignored there, and the last draw's groups are few; such a position counts as cut off.
+**The likeliest hands first.** A line goes through another draw only while it is likely enough to
+get there. Past that it is valued by the plays that need no draw, where a card that only draws
+can't matter and is ignored. Each pass lets less likely lines through, so every pass's odds are
+a floor, and the pass where no draw was cut off is the answer. A search that is out of time
+keeps what its last pass found and takes the earlier passes' odds for the rest, so its number is
+a floor too (`tests/forward.rs` cuts real questions off partway and checks it).
 
 **Left out**, all of which can only lower the odds: a play whose only gain is a thinner deck,
 and the prizes a Knock Out by an Ability would give.
 
 **Checks** (`tests/forward.rs`): against the exhaustive search, wherever both finish. On every
-second node of the wide run (281 compared, 2026-12-21) it was never above, and equal but at up to
+node of the wide run both finish (569, 2026-12-21) it was never above, and equal but at up to
 three known nodes, where thinning the deck before Lillie's Determination does better. "X is
 Active" goals on real nodes have their own test.
 

@@ -25,6 +25,21 @@ const THINNED: [(&str, usize); 3] = [
     ("mlucario-ceruledge", 97),
 ];
 
+/// What is wrong with a search cut off partway: every floor it gives, on the way and at the
+/// end, is at most the exact odds, and they never fall.
+fn cut_off_claims_too_much(question: &Question, exact: f64) -> Option<String> {
+    [1, 300, 1_000, 3_000].into_iter().find_map(|most| {
+        let mut floors = Vec::new();
+        let found = forward(question, &|n| n >= most, &mut |floor| floors.push(floor.odds)).unwrap();
+        if let Found::Odds(odds) = found {
+            floors.push(odds.odds);
+        }
+        let over = floors.iter().any(|floor| *floor > exact + 1e-9);
+        let falls = floors.windows(2).any(|w| w[1] < w[0]);
+        (over || falls).then(|| format!("cut off at {most}: {floors:?}, exactly {exact}"))
+    })
+}
+
 fn active(name: &str) -> Goal {
     Goal::InPlay {
         cards: CardGroup {
@@ -101,10 +116,16 @@ fn against_the_exhaustive_search(every: usize, most: u64) -> (usize, Vec<String>
                     let Some(odds) = searched(&question, most) else {
                         continue;
                     };
+                    let claim = cut_off_claims_too_much(&question, exhaustive);
                     let mut found = found.lock().unwrap();
                     found.0 += 1;
                     let thinned = THINNED.contains(&(at.game.as_str(), at.node));
                     let right = (odds - exhaustive).abs() < 1e-9 || (thinned && odds < exhaustive);
+                    if let Some(wrong) = claim {
+                        found
+                            .1
+                            .push(format!("{} {} {:?}: {wrong}", at.game, at.node, at.goal));
+                    }
                     if !right {
                         found.1.push(format!(
                             "{} {} {:?}: {odds}, the exhaustive search {exhaustive}",
@@ -168,6 +189,9 @@ fn who_is_active_has_the_exhaustive_searchs_odds() {
                     continue;
                 };
                 compared += 1;
+                if let Some(claim) = cut_off_claims_too_much(&question, exhaustive) {
+                    wrong.push(format!("{game} {node} {name}: {claim}"));
+                }
                 if (odds - exhaustive).abs() > 1e-9 {
                     wrong.push(format!(
                         "{game} {node} {name}: {odds}, the exhaustive search {exhaustive}"

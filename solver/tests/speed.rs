@@ -235,9 +235,21 @@ fn details(ran: &Ran, expected: Option<&Expected>) -> String {
     let floors: Vec<String> = odds
         .floors
         .iter()
-        .map(|f| format!("{} draws {:.2}% ({})", f.draws, f.odds * 100.0, f.positions))
+        .map(|f| {
+            format!(
+                "1 in {:.0}: {:.2}% ({})",
+                1.0 / f.least_likely,
+                f.odds * 100.0,
+                f.positions
+            )
+        })
         .collect();
-    writeln!(out, "  - Depths finished: {}", floors.join(", ")).unwrap();
+    writeln!(
+        out,
+        "  - Passes finished (lines this likely): {}",
+        floors.join(", ")
+    )
+    .unwrap();
     let work = &odds.work;
     writeln!(
         out,
