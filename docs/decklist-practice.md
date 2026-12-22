@@ -29,6 +29,20 @@ designed 2026-12-21, not built. **(owner)** marks what the owner decided; the re
   and when they were last refreshed.
 - States: loading, can't connect (with Try again), no questions for this archetype.
 
+## Which cards are shown (owner: like what is seen first in a game)
+
+The cards look like what an opponent has shown by about their second turn. In 28 real games (the
+importer's test logs, 2026-12-21), opponents had shown a median of 6 different cards by the end of
+their first turn, 9 by their second and 12 by their third. By their first turn those were Basic
+Pokémon 35%, Items 24%, Energy 19%, Supporters 10%, Stage 1 4%, Stadiums 4%, Stage 2 3%, Tools 2%.
+
+- About 7 different cards, drawn from the list with roughly that mix of kinds.
+- Always at least one Basic Pokémon: a game can't start without one.
+- An evolved Pokémon only with the Pokémon it evolves from (or its Basic and Rare Candy).
+
+The mix is for all decks together: 28 games are too few to say what each deck shows first, and
+most are one player's opponents. Finished replays could sharpen it later.
+
 ## Difficulty (owner: rate questions by the kinds of cards shown)
 
 An archetype question is made to a difficulty, by choosing which cards to show:
@@ -37,7 +51,9 @@ An archetype question is made to a difficulty, by choosing which cards to show:
 |---|---|---|
 | Easy | Pokémon, one of them in the archetype's name where there is one, and its basic Energy types | Four choices |
 | Medium | Pokémon and Trainers, none named in the archetype | Typing |
-| Hard | Only Trainers | Typing |
+| Hard | Trainers, and one Basic Pokémon that many archetypes play | Typing |
+
+Hard was first only Trainers (owner); the Basic keeps it like a real game (proposed).
 
 Checked on 250 later lists (2026-12-21), by how often the model named the archetype: 7 Pokémon
 92%, any 7 cards 87%, 7 Trainers 76%, 5 Trainers 70%, and 5 Trainers with the basic Energy types
@@ -114,5 +130,5 @@ Proposed home: a scheduled GitHub Action, with a Cloudflare token as a repo secr
 
 ## Later
 
-A daily set of 10 for everyone; a page of deck facts per archetype; showing cards in the order
-players really reveal them, learned from replays.
+A daily set of 10 for everyone; a page of deck facts per archetype; what each archetype shows
+first, learned from replays.
