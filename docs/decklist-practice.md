@@ -7,7 +7,8 @@ designed 2026-12-21, not built. **(owner)** marks what the owner decided; the re
 ## The page
 
 - "Decklist practice" (owner) at `/decklist-practice`, in the site nav. Endless: one practice question at a time, with a streak (owner).
-- **Shows** about 7 cards of a real deck as card pictures, with ×N for copies seen.
+- **Shows** some cards of a real deck as card pictures, with ×N for copies seen: as many as the
+  question needs (below).
 - **Asks** one of:
 
 | Kind | Asks | Answered by |
@@ -36,9 +37,16 @@ importer's test logs, 2026-12-21), opponents had shown a median of 6 different c
 their first turn, 9 by their second and 12 by their third. By their first turn those were Basic
 Pokémon 35%, Items 24%, Energy 19%, Supporters 10%, Stage 1 4%, Stadiums 4%, Stage 2 3%, Tools 2%.
 
-- About 7 different cards, drawn from the list with roughly that mix of kinds.
+- Drawn from the list with roughly that mix of kinds.
+- **As many as the question needs** (owner): cards are added one at a time until the model is
+  confident of the answer, so every question can be worked out from what it shows. An easy one
+  then gets a couple more. At most 10; a list still unclear by then makes no question.
 - Always at least one Basic Pokémon: a game can't start without one.
 - An evolved Pokémon only with the Pokémon it evolves from (or its Basic and Rare Candy).
+
+Tried on 300 later lists (a Basic first, then different cards in that mix; confident is 95%): half
+needed 5 cards or fewer, 80% needed 10 or fewer, and the model was right 99% of the time once
+confident. Three were enough for Snover, Kyogre and Water Energy (Mega Abomasnow).
 
 The mix is for all decks together: 28 games are too few to say what each deck shows first, and
 most are one player's opponents. Finished replays could sharpen it later.
