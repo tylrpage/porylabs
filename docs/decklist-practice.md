@@ -15,14 +15,14 @@ designed 2026-12-21, not built. **(owner)** marks what the owner decided; the re
 | Archetype, easy | Which deck is this? | Four choices, the wrong ones similar decks (owner) |
 | Archetype, hard | Which deck is this? | Typing, then picking from every archetype (owner) |
 | Staple count | How many copies of this card? | 0 to 4 (owner) |
-| Energy count | How many basic Metal Energy? or: how many Energy in all? (owner) | A number; one off still counts as right |
+| Energy count | How many basic Metal Energy? or: how many Energy in all? (owner) | A number |
 | Count from a fact | The same, where a card shown changes the usual answer | 0 to 4 |
 
   The page never says that a count question rests on a fact: spotting that is the skill.
 - **After an answer:** right or wrong, the right answer, and **why** (owner), then Next. For a
   count from a fact, the why is the deck fact: "Blaziken ex decks rarely play Crushing Hammer:
   6%, against 48% of all Dragapult decks." For a staple: "94% of Dragapult decks play exactly 1."
-  For Energy, the usual count and the range: "Usually 16: 95% of Mega Excadrill decks play 15 to 17."
+  For Energy, the usual count and the range: "87% of Mega Excadrill decks play 15 or 16."
 - **Streak:** right answers in a row, and the best one, kept in this browser. No accounts.
 - **Filter:** all decks, or one archetype (which then asks only count questions); and difficulty.
 - Says where the questions come from ("Based on recent online tournament decks from Limitless"),
@@ -48,14 +48,21 @@ A staple or Energy count is easy, a count from a deck fact is hard. Once the pag
 often players get a question right could rate it better, but that needs answers sent to the
 server, so not in the first version.
 
-## Energy counts
+## Which counts are right (owner: the more a count varies, the more wiggle room)
 
-Basic Energy goes well above 4, so 0 to 4 doesn't fit: Mega Excadrill usually plays 16 Metal, Mega
-Rayquaza 10 Fire. Exact counts also vary within an archetype. Over the 30 most played archetypes,
-the usual count of a basic type was exact in 80% or more of lists for 13 of 39 types, but within
-one for 29 of 39 (all Energy together: 7 and 26 of 30). So one off is right, and an Energy
-question is asked only where 80% or more of the archetype's lists are within one of the usual
-count.
+The **right counts** are the narrowest run of counts that 80% of the archetype's lists play (for a
+count from a deck fact, of its lists with that card). Dragapult's Ultra Ball: 3 only. Mega
+Rayquaza's Boss's Orders: 2 or 3, which 98% play. The why shows the run and its share.
+
+- **Not asked when the run is too wide to teach anything:** more than 2 counts for a card, more
+  than 3 for basic Energy (first cut). Mega Excadrill's Judge runs from 0 to 3.
+- Not asked when the run holds both 0 and more: "none or one" is a card some builds skip.
+- The count in the list shown must be among the right counts.
+
+In archetypes with 60 or more entries, for cards at least half the lists play (2026-12-21): of 647
+counts, 300 have one right count, 262 two, 85 more. Of 38 basic Energy counts: 15, 15 and 8.
+Basic Energy goes well above 4 (Mega Excadrill plays 15 or 16 Metal), so it is answered with a
+number, not 0 to 4.
 
 ## Deck facts
 
@@ -75,8 +82,8 @@ list counts once, and keeps one only if:
 2. Find the deck facts.
 3. Write practice questions from well-known lists (first cut: played 5 times or more, in an
    archetype with 60 or more entries). A question is kept only when the model is confident and
-   agrees with the list, and its why is clear: a count is a staple's (80% or more of the
-   archetype play that number), an Energy count (above), or backed by a deck fact.
+   agrees with the list, and its why is clear: a count has right counts narrow enough
+   to ask (above), with or without a deck fact behind it.
 4. Check the new set (enough questions, enough archetypes), then swap it in at once. If anything
    fails, yesterday's set stays.
 
