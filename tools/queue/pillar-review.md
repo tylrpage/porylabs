@@ -29,7 +29,8 @@ session has no access to the issues: skip them, and the overlap part, when the p
   usual sign.
 - A card or board in the rule itself rather than in the seams as an example (pillar 5).
 - A solver rule for a combination of words, or a second description of a word beside the one
-  that exists (pillar 8: the engine plays the combination).
+  that exists (pillar 8: the engine plays the combination). The same rule about a kind of fact
+  written in two places (pillar 8).
 - Relevance doing more than saying what can still matter: building a line, ordering plays,
   giving odds (ADR 0017). Anything new built on the line rules or the map of ways.
 

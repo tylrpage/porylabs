@@ -13,7 +13,7 @@ Decided (owner grill, 2026-12-11, #129): the pillars below are the solver's desi
 **all solver work follows them strictly**.
 
 **Reworded for the forward search, then audited** (owner, 2026-12-21,
-[ADR 0017](0017-the-forward-search.md)): the pillars no longer name the map of ways, 4 was folded into 5,
+[ADR 0017](0017-the-forward-search.md)): the pillars no longer name the map of ways, 4 was folded into 5 and 8,
 and 9 and 10 are new. Earlier wording is in git history. Work on the line rules or the map, while the site
 still runs them, reads "relevance" as "the map".
 
@@ -28,21 +28,22 @@ still runs them, reads "relevance" as "the map".
 3. **Relevance proposes, the engine decides.** A card is judged by what its effect does on this
    board, never by its kind, a feature of its card file, or a test over the whole decklist.
    Whether a play is allowed now, what it costs and what it does are the engine's alone.
-4. *(Folded into 5 on 2026-12-21; the number stays free, since tickets and code cite pillars by
-   number.)*
+4. *(Folded into 5 and 8 on 2026-12-21; the number stays free, since tickets and code cite
+   pillars by number.)*
 5. **The solver knows no card, goal or deck.** It only knows kinds of fact (where a card is,
-   who is Active, what is attached), and holds each rule about them once. What a card does
-   reaches it only through the descriptions of the card's words (pillar 8). A goal only says
-   which facts it wants. So a new card changes nothing in the solver.
+   who is Active, what is attached). What a card does reaches it only through the descriptions
+   of the card's words (pillar 8). A goal only says which facts it wants. So a new card changes
+   nothing in the solver.
 6. **"Can't" needs a reason that no card can change.** When in doubt, try it. A card or play is
    left out, or counted together with others, only when nothing the player could still do this
    turn makes it matter. A rule of the game is not reason enough: cards change rules (evolving
    on the turn a Pokémon was played, moving Prize cards). One exception (owner, 2026-12-21):
    plays that only thin the deck are left out until they are built.
 7. **A special case needs the owner's OK**, with the general rule it stands in for named.
-8. **Each card word is described once, and that is all the solver learns about cards.** This is
-   how pillar 5 works. A card file says what its card does in words (the card DSL's) such as
-   "discard" and "search". Each word has one description, read from the same fields the engine
+8. **Everything is written once.** Each card word has one description, and that is all the
+   solver learns about cards: this is how pillar 5 works. Each rule the solver has about a kind
+   of fact is written once too. A card file says what its card does in words (the card DSL's)
+   such as "discard" and "search". A word's description is read from the same fields the engine
    runs, for every value they can hold: what it moves, what it changes and what it needs. The
    solver has no rule for a combination of words, because the engine plays it. A word, or a
    value of one, that isn't read is **not known**: it may matter, and it goes on the one list
