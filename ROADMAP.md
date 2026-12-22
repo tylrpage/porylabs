@@ -175,7 +175,20 @@ Settled with the owner (2026-12-20); the spec is `docs/replay-viewer.md`, "Share
   rewritten then. Old `/deck` and `/odds` links are removed, not redirected (no outside users
   yet)
 
-## M6c — The map of ways ☐ (paused until M6.4)
+## M6d — The forward search ☐
+Spec: `docs/solver.md`, "The forward search"; [ADR 0017](docs/adr/0017-the-forward-search.md);
+[ADR 0009](docs/adr/0009-solver-pillars.md) (the solver's pillars). Replaces the line rules and the map of
+ways: a graph walked back from the goal says what can still matter, and a search plays it on the engine.
+
+In order: one description per card word, with its list and checks; long draw chains; the cards the test
+lines and test decks need (a goal for total Energy with them); plays that only thin the deck. Then the
+owner approves the switch, and the line rules and the map are removed.
+[Tickets](https://github.com/tylrpage/porylabs/issues?q=milestone%3AM6d)
+
+## M6c — The map of ways (stopped, replaced by M6d)
+**Stopped 2026-12-21** ([ADR 0017](docs/adr/0017-the-forward-search.md)): its open tickets are closed at the
+switch. The plan as it was:
+
 Spec: `docs/solver.md`, "The map of ways"; [ADR 0009](docs/adr/0009-solver-pillars.md) (the
 solver's pillars), [ADR 0010](docs/adr/0010-the-map-of-ways.md),
 [ADR 0011](docs/adr/0011-the-odds-are-a-range.md) (owner grill, 2026-12-11),

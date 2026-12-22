@@ -4,6 +4,9 @@ status: proposed
 
 # The map reads plays, word by word
 
+**The map it was for is replaced** ([ADR 0017](0017-the-forward-search.md), 2026-12-21). Its reading of plays, word by
+word, goes on as the one description relevance reads.
+
 **Proposed, not decided.** Grilled by Claude without the owner on 2026-12-13 (#179), at the
 owner's request, with a fresh agent answering as the owner from the recorded decisions. The
 owner reviews it; "For the owner" at the end lists what only the owner can settle. Tickets

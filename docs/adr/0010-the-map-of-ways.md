@@ -1,5 +1,8 @@
 # The map of ways
 
+**Replaced** by the forward search ([ADR 0017](0017-the-forward-search.md), 2026-12-21). The map never ran on
+the site; its code goes at the switch.
+
 After ADRs 0005 and 0008 the ways to a goal were read by five separate pieces of code
 (`outs::required`, `PiecesTracked`, `BoardWays`, `WaysLeft` with `Rules::thin_costs`, and the
 card-file classification `thin::change` / `lowers_for` / `free_effect`), each knowing things

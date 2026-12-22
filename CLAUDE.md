@@ -135,16 +135,18 @@ merge commit, never pushing): `docs/parallel-sessions.md`.
   ([ADR 0008](docs/adr/0008-goal-parts-declare-pieces.md), decided, being built). The M6 expectimax is only the tests' reference: never run automatically
   when it takes over a minute; a bigger run needs the owner's OK and a time estimate.
   **The pillars** ([ADR 0009](docs/adr/0009-solver-pillars.md); owner, critical): all solver
-  work follows them strictly. Read them before any solver change: one map, a way is anything
-  that makes a piece true, a card judged by what its effect does on this board (the map
+  work follows them strictly. Read them before any solver change: one relevance, a play matters
+  by what it brings about, a card judged by what its effect does on this board (relevance
   proposes, the engine decides), rules written once per kind of fact, card knowledge only in
-  card files, propose freely and value exactly, a special case needs the owner's OK. A solver
-  change says how each new condition is decided (its "read from" line).
-  **The map of ways** (M6c, decided, being built; [ADR 0010](docs/adr/0010-the-map-of-ways.md),
-  `docs/solver.md`, "The map of ways"): one graph of pieces and ways per analysis question
-  replaces the line rules' separate readers, and the answer becomes a range from a floor to a
-  ceiling ([ADR 0011](docs/adr/0011-the-odds-are-a-range.md)), never sampled; a chance step's
-  groups start coarse and split only as far as a line needs ([ADR 0012](docs/adr/0012-draw-groups-split-on-demand.md)).
+  card files, when in doubt try it and value exactly, a special case needs the owner's OK, every
+  DSL word described once. A solver change says how each new condition is decided (its "read from"
+  line).
+  **The forward search** (M6d, decided, being built; [ADR 0017](docs/adr/0017-the-forward-search.md),
+  `docs/solver.md`, "The forward search"): relevance, a graph walked back from the goal, says what can
+  still matter; the search plays it all on the engine, likeliest hands first, and the answer is "at
+  least X%", rising, never sampled. It replaces the line rules, which the site runs until the owner
+  approves the switch, and the map of ways (M6c, stopped: don't build on it). A chance step's groups
+  start coarse and split only as far as a line needs ([ADR 0012](docs/adr/0012-draw-groups-split-on-demand.md)).
 - Turns are one global number internally; the UI always shows the player's own count.
 
 ## Cards

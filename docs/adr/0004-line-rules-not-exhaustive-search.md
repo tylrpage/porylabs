@@ -1,5 +1,8 @@
 # Line rules, not an exhaustive search
 
+**To be replaced** by the forward search ([ADR 0017](0017-the-forward-search.md), 2026-12-21). The site runs
+the line rules until the owner approves the switch.
+
 The solver was an expectimax over every legal engine command, with speed-ups that each
 proved a branch away (M6 10 to 34). It was exact by construction, and no line could be
 missed. On real turns it never finished: node 44 of the Lucario sample ("Solrock and Riolu in

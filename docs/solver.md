@@ -3933,7 +3933,9 @@ reads that are plainly a limit of the game and reads that need the owner's judgm
 
 ## The forward search (on trial)
 
-`forward.rs` and `relevance.rs`; this turn's goals only so far.
+`forward.rs` and `relevance.rs`; this turn's goals only so far. Decided on 2026-12-21 to replace the
+line rules and the map of ways ([ADR 0017](adr/0017-the-forward-search.md)); the site runs the line rules
+until the owner approves the switch.
 
 **Two parts.** **Relevance** walks a graph back from the goal and answers one question: can
 this card, or this play, matter to the goal for the rest of this turn? The **forward search**
