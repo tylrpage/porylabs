@@ -131,8 +131,11 @@ any card that neither draws, searches nor is a piece of the line.
 
   | Deck | Play it first | Keep it |
   |---|---|---|
-  | 14 cards | **20.95%** | 18.83% |
+  | 13 cards | **25.35%** (145/572) | 21.84% (159/728) |
   | 20 cards | 7.93% | **8.60%** |
+  | 13 cards, only 1 Mega Venusaur ex | 15.15% | **16.18%** |
 
-- **Filled in:** Bulbasaur in hand, the deck. The game's goal was also to attack that turn: that
+  Playing it first is right up to 16 cards; from 17 it's better kept, by a hair at first.
+
+- **Filled in:** Bulbasaur in hand, what the deck holds (13 cards is the owner's guess). The game's goal was also to attack that turn: that
   adds 4 Grass Energy on your other Pokémon (Solar Transfer moves them) and a way to the Active Spot.
