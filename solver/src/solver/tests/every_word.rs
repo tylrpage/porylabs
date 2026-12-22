@@ -874,10 +874,8 @@ pub(super) fn board_for(
             let two = defs()
                 .map(|d| d.print)
                 .find(|p| card_of(p).stage.as_deref() == Some("Stage 2") && *p != FILLER);
-            let own = placed.iter().map(|(p, _)| *p);
-            let own = own
-                .filter(|p| card_of(p).stage.as_deref() == Some("Stage 2"))
-                .next();
+            let mut own = placed.iter().map(|(p, _)| *p);
+            let own = own.find(|p| card_of(p).stage.as_deref() == Some("Stage 2"));
             let two = own.or(two);
             if let Some(two) = two {
                 let basic = stack(two)[0];

@@ -29,6 +29,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
 use super::describe::{At, Change, Fires, GAME, How, Lasting, Limit, Move, Needs, NotKnown, Play, Reader};
+use super::facts::ANY;
 use super::{Goal, Place};
 use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, CardDef};
@@ -64,6 +65,8 @@ struct Turn<'a> {
     evolvable: BTreeSet<&'a str>,
     /// The names of the player's Pokémon in play.
     in_play: BTreeSet<&'a str>,
+    /// Those of them that more than one has.
+    several: BTreeSet<&'a str>,
     /// The names of every card of their stacks: what a devolved or returned Pokémon gives.
     stacked: BTreeSet<&'a str>,
     /// Cards are in a known place in the player's deck (its top or bottom).
@@ -134,9 +137,9 @@ pub(super) struct Relevant {
     pub(super) roomy: Vec<&'static Filter>,
     /// Who is Active matters.
     pub(super) active: bool,
-    /// A play other than the retreat may bring a Benched Pokémon into the Active Spot, so what is
-    /// attached to it on the Bench may pay its Retreat Cost there.
-    pub(super) switches: bool,
+    /// The Benched Pokémon that a play other than the retreat may bring into the Active Spot, while
+    /// the retreat is still to be made: what is attached to one on the Bench may pay for it there.
+    pub(super) brought_in: Vec<&'static Filter>,
     /// Which Pokémon Energy is attached to matters.
     pub(super) energy: bool,
     /// The hand's size matters (a draw "until you have"): every play that empties it does.
@@ -439,19 +442,14 @@ fn is_open_cost(m: &Move) -> bool {
     m.whose.yours() && m.from == At::Hand && !in_play(m.to) && m.cards.is_any() && m.how == How::Chosen
 }
 
-/// Whether the play may bring one of the player's Benched Pokémon into the Active Spot: a switch,
-/// or the Active taken out of play.
-fn brings_in(play: &Play) -> bool {
-    let brings = |m: &Move| {
-        let switches = m.from == At::Bench && m.to == At::Active;
-        m.whose.yours() && (switches || leaves_play(m))
-    };
-    play.does.moves.iter().any(brings)
+/// Whether the move brings one of the player's Benched Pokémon into the Active Spot.
+fn switches(m: &Move) -> bool {
+    m.whose.yours() && m.from == At::Bench && m.to == At::Active
 }
 
-/// Whether the move takes a Pokémon out of play.
+/// Whether the move takes a whole Pokémon out of play, not a card off one.
 fn leaves_play(m: &Move) -> bool {
-    is_pokemon_spot(m.from) && !in_play(m.to)
+    is_pokemon_spot(m.from) && m.from != At::Stack && !in_play(m.to)
 }
 
 /// Whether the move is a choice of the player's own cards from their deck.
@@ -656,6 +654,11 @@ impl<'a> Relevance<'a> {
                 .map(|(_, c)| c.name.as_str())
                 .collect(),
             in_play: mine().map(|(_, c)| c.name.as_str()).collect(),
+            several: {
+                let mut seen = BTreeSet::new();
+                let names = mine().map(|(_, c)| c.name.as_str());
+                names.filter(|name| !seen.insert(*name)).collect()
+            },
             stacked: mine()
                 .flat_map(|(pk, _)| &pk.stack)
                 .filter_map(|&id| card(id).map(|c| c.name.as_str()))
@@ -812,45 +815,92 @@ impl<'a> Relevance<'a> {
             in_play: own(&w.in_play),
             plays: own(&w.plays),
             active: w.active,
-            switches: w.active && self.runs_left(now, &w).iter().any(|run| brings_in(run)),
+            brought_in: self.brought_in(now, &w),
             energy: w.energy,
             hand_size: w.hand_size,
         }
     }
 
+    /// `Relevant::brought_in`: by a switch, or by the Active leaving play. A Pokémon that takes
+    /// itself out of play has to be the Active, or what it evolves from: to become it first takes
+    /// one of the others here, or the retreat.
+    fn brought_in(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> Vec<&'static Filter> {
+        let retreats = |play: &&Play| play.at == At::Active && play.does.moves.iter().any(switches);
+        let mut out: Vec<&'static Filter> = Vec::new();
+        if !w.active || !now.game.iter().any(|play| retreats(&*play)) {
+            return out;
+        }
+        let active = now.active.and_then(|p| self.cards.of_print(p));
+        let is_active = |i: usize| {
+            let card = self.prints[i].2;
+            let on_it = |from: &str| active.is_some_and(|a| a.name == from);
+            let onto = |(_, to): &(At, At)| self.evolves_from(*to, card, now).any(on_it);
+            on_it(&card.name) || now.arrives[i].iter().any(onto)
+        };
+        for run in self.runs_left(now, w) {
+            for m in run.does.moves.iter().filter(|m| m.whose.yours()) {
+                let this = || m.how != How::This || run.of.is_none_or(is_active);
+                let brings = match switches(m) {
+                    true => m.cards,
+                    false if leaves_play(m) && this() => &ANY,
+                    false => continue,
+                };
+                if !out.contains(&brings) {
+                    out.push(brings);
+                }
+            }
+        }
+        out
+    }
+
     /// Whether this Pokémon in play is wanted there, or may evolve into one that is.
     fn becomes_wanted(&self, print: &str, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
         let name = self.cards.of_print(print).map(|c| c.name.as_str());
-        w.in_play.contains(print) || name.is_some_and(|name| self.evolves_away(name, now, w))
+        w.in_play.contains(print) || name.is_some_and(|name| self.evolves_into(name, now, w, |_| true))
     }
 
-    /// Whether a card wanted in play may be put on a Pokémon of this name.
-    fn evolves_away(&self, name: &str, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
+    /// Whether a card wanted in play that is so may be put on a Pokémon of this name.
+    fn evolves_into(&self, name: &str, now: &Now<'a, '_>, w: &Wants<'a>, is: impl Fn(&Card) -> bool) -> bool {
         self.prints
             .iter()
             .zip(&now.arrives)
             .any(|((print, _, card, _), arrives)| {
                 let onto = |(_, to): &(At, At)| self.evolves_from(*to, card, now).any(|from| from == name);
-                w.in_play.contains(print) && arrives.iter().any(onto)
+                w.in_play.contains(print) && is(card) && arrives.iter().any(onto)
             })
     }
 
-    /// Whether a play may end that a Pokémon of this name is in play, or on the Bench if `bench`:
-    /// it evolves, is devolved, leaves play or becomes the Active. A need that holds now is
-    /// then still wanted: a draw before it has to tell another such Pokémon apart.
-    fn may_go(&self, name: &str, bench: bool, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
+    /// Whether a play may end that a Pokémon of this name in play (on the Bench if `bench`) is
+    /// `so`: it leaves play, becomes the Active, or evolves or is devolved into one that isn't. A
+    /// need that holds by it now is then still wanted: a draw before that has to tell another such
+    /// Pokémon apart.
+    fn may_end(
+        &self,
+        name: &str,
+        bench: bool,
+        now: &Now<'a, '_>,
+        w: &Wants<'a>,
+        so: impl Fn(&Card) -> bool,
+    ) -> bool {
+        let isnt = |c: &Card| !so(c);
+        let named = |name: &str| self.cards.named(name);
+        let below = || named(name).into_iter().filter_map(|c| c.evolves_from.as_deref());
         let takes = |m: &Move, run: &Run| {
             let this = |i: usize| self.prints[i].2.name == name;
             let which = match m.how {
                 How::This => run.of.is_some_and(this),
-                _ => self.cards.named(name).iter().any(|c| m.cards.passes(c)),
+                _ => named(name).iter().any(|c| m.cards.passes(c)),
             };
-            m.whose.yours() && which && (leaves_play(m) || m.from == At::Stack)
+            let devolves = || m.from == At::Stack && below().any(|name| named(name).iter().any(|c| isnt(c)));
+            m.whose.yours() && which && (leaves_play(m) || devolves())
         };
-        let runs = || now.runs.iter().flatten().chain(&now.stadium_runs);
-        (bench && w.active)
-            || self.evolves_away(name, now, w)
-            || runs().any(|run| run.does.moves.iter().any(|m| takes(m, run)))
+        let mut runs = now.runs.iter().flatten().chain(&now.stadium_runs);
+        // One is Active at a time: with two that are so in play, one stays on the Bench.
+        let such = now.in_play.iter().filter(|n| named(n).iter().any(|c| so(c)));
+        let alone = such.clone().count() < 2 && !such.into_iter().any(|n| now.several.contains(n));
+        (bench && w.active && alone)
+            || self.evolves_into(name, now, w, isnt)
+            || runs.any(|run| run.does.moves.iter().any(|m| takes(m, run)))
     }
 
     /// Adds what this card gives and needs, by what is wanted so far.
@@ -1347,12 +1397,12 @@ impl<'a> Relevance<'a> {
     }
 
     /// Adds what makes this so, nothing if it is so already and no play may undo it
-    /// (`may_go`).
+    /// (`may_end`).
     fn want(&self, needs: &Needs, now: &Now<'a, '_>, w: &mut Wants<'a>) {
         match needs {
             Needs::Named { name, bench } => {
                 let there = if *bench { &now.benched } else { &now.in_play };
-                if !there.contains(name) || self.may_go(name, *bench, now, w) {
+                if !there.contains(name) || self.may_end(name, *bench, now, w, |c| c.name == *name) {
                     self.want_in_play(now, w, |c| c.name == *name);
                 }
             }
@@ -1372,7 +1422,8 @@ impl<'a> Relevance<'a> {
             Needs::Passing { filter, bench } => {
                 let there = if *bench { &now.benched } else { &now.in_play };
                 let is = |name: &&str| self.cards.named(name).iter().any(|c| filter.passes(c));
-                let stays = |name: &&&str| is(name) && !self.may_go(name, *bench, now, w);
+                let stays =
+                    |name: &&&str| is(name) && !self.may_end(name, *bench, now, w, |c| filter.passes(c));
                 if !there.iter().any(|name| stays(&name)) {
                     self.want_in_play(now, w, |c| filter.passes(c));
                 }

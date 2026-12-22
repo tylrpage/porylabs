@@ -591,8 +591,11 @@ impl<'a> Forward<'a, '_> {
             Command::AttachEnergy { card, onto } => {
                 let me = &state.players[self.search.player as usize];
                 let active = me.active.as_ref().is_some_and(|pk| pk.stack.contains(onto));
+                let on = me.bench.iter().find(|pk| pk.stack.contains(onto));
+                let top = on.and_then(|pk| s.card(*pk.stack.last()?));
+                let comes_in = |card| relevant.brought_in.iter().any(|which| which.passes(card));
                 relevant.energy
-                    || (relevant.active && (active || relevant.switches))
+                    || (relevant.active && (active || top.is_some_and(comes_in)))
                     || is(*card, &relevant.plays)
             }
             Command::UseAbility { pokemon } => {

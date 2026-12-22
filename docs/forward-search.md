@@ -22,8 +22,9 @@ No rule proposes a line, so there is no line rule to miss one.
 **Relevance.** The goal's cards are wanted. A play that can bring something wanted helps, and
 what it needs (the Pokémon with the Ability, "if you have Solrock in play", the Energy a cost
 discards, a Pokémon a switch can bring in, room for a Tool) is wanted in turn, until nothing more
-joins. A condition that already holds wants nothing, unless a play may end it (the Pokémon it names
-evolves, devolves, leaves play, or has to be on the Bench and may become Active): then the draws
+joins. A condition that already holds wants nothing, unless a play may end it: the Pokémon it holds by
+leaves play, evolves or is devolved into one it doesn't hold by, or has to be on the Bench and may become
+Active with no other such Pokémon in play. Then the draws
 before that play have to tell another such card apart. It errs towards relevant: a card wrongly relevant costs time, one wrongly ignored makes the
 odds too low, never too high.
 
@@ -83,9 +84,9 @@ either while an effect moves cards between Pokémon (`Returns::between`).
   from there, to somewhere it couldn't go from where it was. A shuffle moves the deck's known
   top and bottom cards in among the others, so it helps a draw while there are any.
 - A change helps when what it changes is wanted, or when an Ability it takes away is in the way.
-- While who is Active matters and a play other than the retreat may bring a Benched Pokémon in, an
-  Energy attached to it on the Bench may matter: it pays the Retreat Cost there, and may not be in
-  the hand any more by then.
+- While who is Active matters, the retreat is still to be made and another play may bring a
+  Benched Pokémon in (a switch that takes it, or the Active leaving play), an Energy attached to it on
+  the Bench may matter: it pays the Retreat Cost there, and may not be in the hand any more by then.
 - When the opponent takes the Active's Abilities away, who is Active matters if the Active is
   wanted in play, or may evolve into a Pokémon that is.
 - Evolving a Pokémon takes away its Special Conditions and gives it the new card's Retreat Cost,
