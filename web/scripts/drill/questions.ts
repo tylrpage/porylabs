@@ -1,7 +1,7 @@
 // Writes decklist drilling's questions (docs/decklist-drilling.md) from the lists saved by
 // tools/deck-reading/fetch.mjs: a real, well-known list, the cards of it that are shown, and the
 // archetypes that are right from those cards, or the counts that are right for its archetype
-// (`counts.ts`). The same lists and seed give the same questions.
+// (`counts.ts`), or for those of its lists that play a card shown (`facts.ts`). The same lists and seed give the same questions.
 
 import { type CardDb, nameKey } from '../../src/cards/db.ts'
 import type { Card, PokemonCard } from '../../src/cards/types.ts'
@@ -13,12 +13,22 @@ import {
 } from '../decklists/standings.ts'
 import { type CountShare, type CountTopic, countTopics } from './counts.ts'
 import {
+  type DeckFact,
+  type Evidence,
+  factArchetype,
+  type FactTopic,
+  factTopics,
+  findFacts,
+} from './facts.ts'
+import {
   archetypeOdds,
   type ArchetypeOdds,
   candidates,
+  ENOUGH_ENTRIES,
   isArchetype,
   listKey,
   newestDate,
+  RECENT_DAYS,
   rightAnswers,
 } from './model.ts'
 
@@ -34,8 +44,9 @@ export interface ShownCard {
 export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const
 export type Difficulty = (typeof DIFFICULTIES)[number]
 
-/** What one build writes as many of each: an archetype question by its difficulty, or a count. */
-export const SORTS = [...DIFFICULTIES, 'count', 'energy'] as const
+/** What one build writes as many of each: an archetype question by its difficulty, a count, or a
+ *  count from a deck fact. */
+export const SORTS = [...DIFFICULTIES, 'count', 'energy', 'fact'] as const
 export type Sort = (typeof SORTS)[number]
 
 /** "Which deck is this?" */
@@ -57,9 +68,12 @@ export interface ArchetypeQuestion {
 
 /** "How many copies of this card does this deck play?", of a named archetype. */
 export interface CountQuestion {
-  /** `energy` asks about one basic Energy, or all Energy together. */
-  type: 'count' | 'energy'
-  difficulty: 'easy'
+  /** `energy` asks about one basic Energy, or all Energy together. `fact` asks where a card shown
+   *  changes the usual count, which the page never says before the answer. */
+  type: 'count' | 'energy' | 'fact'
+  /** Hard for a `fact`, else easy. */
+  difficulty: 'easy' | 'hard'
+  /** For a `fact`, "Dragapult" for every Dragapult build. */
   archetype: string
   /** The name counted, all kinds together, or `ALL_ENERGY`. */
   card: string
@@ -70,8 +84,15 @@ export interface CountQuestion {
   /** The right counts, a run from the lowest. */
   answers: number[]
   why: string
-  /** The share of the archetype's lists that play each count: how the question was made. */
+  /** The share of the archetype's lists that play each count: how the question was made. For a
+   *  `fact`, of those with its other card. */
   spread: CountShare[]
+  /** A `fact`'s card that is shown and changes the count: its name, or a kind's print. */
+  otherCard?: string
+  /** Set when only the kind in `kinds` is counted, not every kind of the name. */
+  oneKind?: true
+  /** What the deck fact rests on. A `fact` without it is the rule of one ACE SPEC per deck. */
+  evidence?: { older: Evidence; newer: Evidence }
 }
 
 export type DrillQuestion = ArchetypeQuestion | CountQuestion
@@ -85,16 +106,14 @@ const MOST_ANSWERS = 3
 /** Different cards an easy question shows beyond what it needs. */
 const EXTRA_CARDS = 2
 const WRONG_CHOICES = 3
+/** Of the counts another card changes, at most this share teach the rule on ACE SPECs. */
+const RULE_SHARE = 0.2
 /** A Basic many archetypes play is in this share of the archetypes asked about, */
 const MANY_ARCHETYPES = 0.25
 /** each playing it in this share of its lists. */
 const PLAYS_IT = 0.1
-/** An archetype is asked about from this many entries, */
-const ENOUGH_ENTRIES = 60
-/** and from its lists that this many entries played. */
+/** An archetype is asked about from its lists that this many entries played. */
 const WELL_KNOWN = 5
-/** Archetypes come up as often as they were played this recently. */
-const RECENT_DAYS = 14
 /** Hands drawn from one list before it can't be asked about, */
 const HANDS = 20
 /** and lists tried from one archetype before another is picked, so one that is harder to ask
@@ -183,6 +202,20 @@ function lineOf(card: PokemonCard, deck: Deck): PokemonCard[] | undefined {
   const from = [...deck.keys()].find((c) => c.kind === 'pokemon' && c.name === card.evolvesFrom)
   const line = from && lineOf(from as PokemonCard, deck)
   return line && [...line, card]
+}
+
+/** The Basic, Rare Candy and this Stage 2, for a deck that skips the Stage 1. */
+function candyLineOf(card: PokemonCard, deck: Deck, db: CardDb): Card[] | undefined {
+  const cards = [...deck.keys()]
+  const candy = cards.find((c) => c.name === RARE_CANDY)
+  if (card.stage !== 'Stage 2' || !candy) return undefined
+  const from = new Set(
+    db
+      .cardsByName(card.evolvesFrom!)
+      .flatMap((c) => (c.kind === 'pokemon' && c.evolvesFrom ? [c.evolvesFrom] : [])),
+  )
+  const basic = cards.find((c) => from.has(c.name))
+  return basic && [basic, candy, card]
 }
 
 /** What a hand is drawn from. */
@@ -323,11 +356,16 @@ function mostAlike(archetype: string, averages: Map<string, Map<string, number>>
 /** The question's identity: its deck, its difficulty or what it counts, and the cards shown, in
  *  any order. Marks saved before 2026-12-22 have no difficulty. */
 export const questionKey = (
-  q: Pick<DrillQuestion, 'archetype' | 'cards'> & { difficulty?: Difficulty; card?: string },
+  q: Pick<DrillQuestion, 'archetype' | 'cards'> & {
+    difficulty?: Difficulty
+    card?: string
+  } & Partial<Pick<CountQuestion, 'kinds' | 'otherCard' | 'oneKind'>>,
 ) =>
   [
     q.archetype,
     q.card === undefined ? (q.difficulty ?? '') : `count ${q.card}`,
+    ...(q.otherCard === undefined ? [] : [`with ${q.otherCard}`]),
+    ...(q.oneKind ? [`kind ${q.kinds?.join()}`] : []),
     ...q.cards.map((c) => `${c.count} ${c.print}`).sort(),
   ].join('|')
 
@@ -397,7 +435,7 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
   /** A question about one of the list's counts, or undefined if it has none to ask. */
   const askCount = (
     list: SavedList,
-    type: CountQuestion['type'],
+    type: 'count' | 'energy',
     random: () => number,
   ): CountQuestion | undefined => {
     const { archetype } = list
@@ -423,6 +461,81 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
       answers,
       why,
       spread,
+    }))
+  }
+
+  const found = findFacts(byDate, db)
+  const ofBuilds = Map.groupBy(entries, (e) => factArchetype(e.archetype))
+  const topicsFromFacts = new Map<string, FactTopic[]>()
+  const factTopicsOf = (archetype: string): FactTopic[] => {
+    const made =
+      topicsFromFacts.get(archetype) ??
+      factTopics(
+        archetype,
+        (ofBuilds.get(archetype) ?? []).map((e) => e.list),
+        found.facts.filter((f) => f.archetype === archetype),
+        db,
+      )
+    topicsFromFacts.set(archetype, made)
+    return made
+  }
+
+  /** A question about a count that another card of the list changes, with that card shown: by a deck
+   *  fact, or by the rule of one ACE SPEC per deck. */
+  const askFact = (
+    list: SavedList,
+    by: 'fact' | 'rule',
+    random: () => number,
+  ): CountQuestion | undefined => {
+    if (!isArchetype(list.archetype)) return undefined
+    const archetype = factArchetype(list.archetype)
+    const askable = factTopicsOf(archetype).filter((t) => {
+      const own = t.ownCount(list)
+      return (t.fact ? 'fact' : 'rule') === by && own !== undefined && t.answers.includes(own)
+    })
+    if (!askable.length) return undefined
+    // Each fact as likely, however many pairs of its cards can be asked about.
+    const facts = [...Map.groupBy(askable, (t) => t.fact).values()]
+    const topic = pick(
+      pick(facts, () => 1, random),
+      () => 1,
+      random,
+    )
+    const deck = deckOf(list, db)
+    const copies = ([, { copies }]: [Card, { copies: number }]) => copies
+    const [given] = pick(
+      [...deck].filter(([c]) => topic.isGiven(c)),
+      copies,
+      random,
+    )
+    // The card, and what explains it in play. A game starts with a Basic, so one is always shown.
+    const basics = [...deck].filter(
+      ([c]) => c.kind === 'pokemon' && c.stage === 'Basic' && !topic.hides(c),
+    )
+    const opening: Card[] | undefined =
+      given.kind === 'pokemon'
+        ? (lineOf(given, deck) ?? candyLineOf(given, deck, db))
+        : basics.length
+          ? [pick(basics, copies, random)[0], given]
+          : undefined
+    if (!opening || opening.some((c) => c.name === topic.card)) return undefined
+    const drawn: Deck = new Map([...deck].filter(([c]) => opening.includes(c) || !topic.hides(c)))
+    const any = () => true
+    const hand: Hand = { opening, first: any, rest: any, energy: [], extra: EXTRA_CARDS }
+    const { card, kinds, answers, why, spread, otherCard, oneKind, link } = topic
+    return draw(hand, drawn, db, random, (shown) => ({
+      type: 'fact',
+      difficulty: 'hard',
+      archetype,
+      card,
+      kinds,
+      cards: shown.map(([c, count]) => ({ print: c.id, name: c.name, count })),
+      answers,
+      why,
+      spread,
+      otherCard,
+      ...(oneKind && { oneKind }),
+      ...(link && { evidence: { older: link.older, newer: link.newer } }),
     }))
   }
 
@@ -481,20 +594,23 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
         .map((e) => e.list),
     }))
     .filter((a) => a.known.length > 0 && a.played > 0)
-  return { archetypes, askArchetype, askCount }
+  return { archetypes, askArchetype, askCount, askFact, ...found }
 }
 
 /** How many questions one archetype gave, of each sort, and how often it was picked. */
 export type Gave = { archetype: string } & Record<Sort, { made: number; tried: number }>
 
 /** Up to `count` different questions of each sort: fewer when the lists don't have that
- *  many to ask. */
+ *  many to ask. With the deck facts found, and how many links the newer lists didn't bear out. */
 export function writeQuestions(
   tournaments: SavedTournament[],
   db: CardDb,
   { seed, count }: { seed: number; count: number },
-): { questions: DrillQuestion[]; gave: Gave[] } {
-  const { archetypes, askArchetype, askCount } = questionWriter(tournaments, db)
+): { questions: DrillQuestion[]; gave: Gave[]; facts: DeckFact[]; failed: number } {
+  const { archetypes, askArchetype, askCount, askFact, facts, failed } = questionWriter(
+    tournaments,
+    db,
+  )
   const none = () => ({ made: 0, tried: 0 })
   const decks = archetypes.map((a) => {
     const gave: Gave = {
@@ -504,6 +620,7 @@ export function writeQuestions(
       hard: none(),
       count: none(),
       energy: none(),
+      fact: none(),
     }
     return { ...a, gave }
   })
@@ -511,6 +628,7 @@ export function writeQuestions(
   const questions = new Map<string, DrillQuestion>()
   for (const sort of decks.length ? SORTS : []) {
     let made = 0
+    let rules = 0
     for (let picks = 0; made < count && picks < count * 3; picks++) {
       const { known, gave } = pick(decks, (a) => a.played, random)
       gave[sort].tried++
@@ -518,16 +636,20 @@ export function writeQuestions(
         // An entry, not a distinct list: a list comes up as often as it was played.
         const list = pick(known, () => 1, random)
         const question =
-          sort === 'count' || sort === 'energy'
-            ? askCount(list, sort, random)
-            : askArchetype(list, sort, random)
+          sort === 'fact'
+            ? ((rules + 1 <= RULE_SHARE * (made + 1) ? askFact(list, 'rule', random) : undefined) ??
+              askFact(list, 'fact', random))
+            : sort === 'count' || sort === 'energy'
+              ? askCount(list, sort, random)
+              : askArchetype(list, sort, random)
         if (!question || questions.has(questionKey(question))) continue
         questions.set(questionKey(question), question)
+        if (question.type === 'fact' && !question.evidence) rules++
         gave[sort].made++
         made++
         break
       }
     }
   }
-  return { questions: [...questions.values()], gave: decks.map((d) => d.gave) }
+  return { questions: [...questions.values()], gave: decks.map((d) => d.gave), facts, failed }
 }

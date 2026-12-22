@@ -13,6 +13,11 @@ const MISS = -3
 
 const DAY = 864e5
 
+/** An archetype is asked about from this many entries. */
+export const ENOUGH_ENTRIES = 60
+/** What was played this recently sets how often an archetype comes up, and tests its deck facts. */
+export const RECENT_DAYS = 14
+
 /** Limitless's name for the decks it doesn't sort: no archetype, so never asked or offered. */
 const UNSORTED = 'Other'
 

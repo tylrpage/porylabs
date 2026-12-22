@@ -7,6 +7,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { CardDb } from '../../src/cards/db.ts'
+import type { DeckFact, Evidence, FactLink } from './facts.ts'
 import type { ArchetypeOdds } from './model.ts'
 import { ALL_ENERGY, type CountShare, countsText } from './counts.ts'
 import {
@@ -85,6 +86,7 @@ const LABEL: Record<Sort, string> = {
   hard: 'Hard',
   count: 'Card count',
   energy: 'Energy count',
+  fact: 'Count from a fact',
 }
 
 /** What a question asks, and what it shows under the cards. */
@@ -112,16 +114,29 @@ const spreadLine = (spread: CountShare[]) =>
     .map(({ count, share }) => `${count}: ${share < 0.005 ? 'under 1%' : percent(share)}`)
     .join(', ')
 
+/** "20 lists, 5% of them against 48% of all 160". */
+const evidenceLine = ({ lists, share, of, all }: Evidence) =>
+  `${lists} lists, ${percent(share)} of them against ${percent(all)} of all ${of}`
+
 function countParts(q: CountQuestion, db: CardDb): Shown {
-  const either =
-    q.kinds.length > 2 ? ', of any kind,' : q.kinds.length > 1 ? ', of either kind,' : ''
+  const either = q.oneKind
+    ? ' of this kind'
+    : q.kinds.length > 2
+      ? ', of any kind,'
+      : q.kinds.length > 1
+        ? ', of either kind,'
+        : ''
   const what = q.card === ALL_ENERGY ? 'Energy in all' : `${q.card}${either}`
   const kinds = q.kinds.map((print) => picture({ print, name: q.card, count: 1 }, db)).join('')
   const counted = kinds ? `<p>Counted:</p>\n<ul class="cards">${kinds}</ul>\n` : ''
+  const other = q.otherCard && (db.cardOfPrint(q.otherCard)?.name ?? q.otherCard)
+  const rests = q.evidence
+    ? ` The deck fact rests on ${evidenceLine(q.evidence.older)}; in newer lists: ${evidenceLine(q.evidence.newer)}.`
+    : ''
   return {
     asks: `How many ${what} does this ${q.archetype} deck play?`,
     right: `${counted}<p>Right: <strong>${countsText(q.answers)}</strong></p>`,
-    made: `Lists that play each count: ${spreadLine(q.spread)}.`,
+    made: `Lists ${other ? `with ${escape(other)} ` : ''}that play each count: ${spreadLine(q.spread)}.${rests}`,
   }
 }
 
@@ -172,19 +187,51 @@ for (const section of document.querySelectorAll('section')) {
 }
 `
 
-/** Links to every question and to each sort's. */
-function filters(questions: DrillQuestion[], chosen: Sort | undefined): string {
+/** What a fact says of two cards, and the lists that say it. */
+const factLine = (way: DeckFact['way'], { given, other, older, newer }: FactLink) =>
+  `<li>With ${escape(given.label)}, ${way === 'together' ? 'nearly always' : 'rarely'} ${escape(other.label)}. Found in ${evidenceLine(older)}. Newer: ${evidenceLine(newer)}.</li>`
+
+/** Every deck fact by archetype, with the lists it rests on and how it did in the newer ones. */
+function factsPage(questions: DrillQuestion[], facts: DeckFact[]): string {
+  const sections = [...Map.groupBy(facts, (f) => f.archetype)].map(([archetype, all]) => {
+    const items = all.map(({ way, cards, links }) => {
+      const names = escape(cards.map((c) => c.label).join(', '))
+      const says = way === 'together' ? 'come together' : 'rarely together'
+      return `<h3>${names}: ${says}</h3>\n<ul>${links.map((l) => factLine(way, l)).join('\n')}</ul>`
+    })
+    return `<h2>${escape(archetype)} (${all.length})</h2>\n${items.join('\n')}`
+  })
+  return document(
+    `${facts.length} deck facts`,
+    `${filters(questions, facts, 'facts')}
+<p>Each share is of the lists with the first card that play the second, against all the archetype's lists. A list played many times counts once, and a newer list is one the older ones don't have.</p>
+${sections.join('\n')}`,
+  )
+}
+
+/** Links to every question, to each sort's, and to the deck facts. */
+function filters(
+  questions: DrillQuestion[],
+  facts: DeckFact[],
+  chosen: Sort | 'facts' | undefined,
+): string {
   const link = (sort: Sort | undefined) => {
     const count = questions.filter((q) => !sort || sortOf(q) === sort).length
     const href = sort ? `/?sort=${sort}` : '/'
     const current = sort === chosen ? ' aria-current="page"' : ''
     return `<a href="${href}"${current}>${sort ? LABEL[sort] : 'All'} (${count})</a>`
   }
-  return `<nav aria-label="Sort of question">${[undefined, ...SORTS].map(link).join(' ')}</nav>`
+  return `<nav aria-label="Sort of question">${[undefined, ...SORTS].map(link).join(' ')} <a href="/facts"${chosen === 'facts' ? ' aria-current="page"' : ''}>Deck facts (${facts.length})</a></nav>`
 }
 
 /** The page: this build's questions, then marked ones from earlier builds, of one sort or of all. */
-function page(all: DrillQuestion[], marks: BadMark[], db: CardDb, sort: Sort | undefined): string {
+function page(
+  all: DrillQuestion[],
+  facts: DeckFact[],
+  marks: BadMark[],
+  db: CardDb,
+  sort: Sort | undefined,
+): string {
   const wanted = (q: SheetQuestion) => !sort || sortOf(q) === sort
   const questions = all.filter(wanted)
   const markOf = new Map(marks.map((m) => [questionKey(m.question), m]))
@@ -194,12 +241,23 @@ function page(all: DrillQuestion[], marks: BadMark[], db: CardDb, sort: Sort | u
     section(q, String(i + 1), markOf.get(questionKey(q)), db),
   )
   const marked = earlier.map((m) => section(m.question, `Marked ${m.markedAt.slice(0, 10)}`, m, db))
+  return document(
+    `${questions.length} questions`,
+    `${filters(all, facts, sort)}
+<p>Would each be a fair question, with the right answers right? Mark the bad ones and say why: marks save as you make them, for the next session to read.</p>
+${sections.join('\n')}
+${marked.length ? `<h1>Marked in earlier sheets</h1>\n${marked.join('\n')}` : ''}`,
+  )
+}
+
+/** A page of the sheet around its HTML. */
+function document(title: string, body: string): string {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>porylabs drill sheet: ${questions.length} questions</title>
+<title>porylabs drill sheet: ${title}</title>
 <style>
 body { font: 15px/1.5 system-ui, sans-serif; max-width: 980px; margin: 2rem auto; padding: 0 1rem; color: #222; background: #fff; }
 section { border-top: 1px solid #ccc; padding: 1rem 0; }
@@ -211,16 +269,14 @@ p { margin: .5rem 0; }
 .mark { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
 .mark textarea { font: inherit; width: 24rem; max-width: 100%; vertical-align: middle; }
 section:has(input:checked) { background: #fdeeee; }
-nav { display: flex; gap: 1rem; } nav a[aria-current] { font-weight: bold; color: inherit; text-decoration: none; }
+h3 { font-size: 1rem; margin: 1rem 0 0; } h3 + ul { margin: 0; }
+nav { display: flex; flex-wrap: wrap; gap: .25rem 1rem; } nav a[aria-current] { font-weight: bold; color: inherit; text-decoration: none; }
 footer { border-top: 1px solid #ccc; padding-top: 1rem; }
 </style>
 </head>
 <body>
-<h1>Drill sheet: ${questions.length} questions</h1>
-${filters(all, sort)}
-<p>Would each be a fair question, with the right answers right? Mark the bad ones and say why: marks save as you make them, for the next session to read.</p>
-${sections.join('\n')}
-${marked.length ? `<h1>Marked in earlier sheets</h1>\n${marked.join('\n')}` : ''}
+<h1>Drill sheet: ${title}</h1>
+${body}
 <footer>Not affiliated with Nintendo, The Pokémon Company, Creatures or GAME FREAK. Card images link to TCGdex. Lists from Limitless.</footer>
 <script>${SCRIPT}</script>
 </body>
@@ -234,8 +290,14 @@ async function readBody(req: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString('utf8')
 }
 
-/** Serves the sheet at `/` and saves marks sent to `/mark` in `marksFile`. */
-export function sheetServer(questions: DrillQuestion[], db: CardDb, marksFile: string): Server {
+/** Serves the sheet at `/`, its deck facts at `/facts`, and saves marks sent to `/mark` in
+ *  `marksFile`. */
+export function sheetServer(
+  questions: DrillQuestion[],
+  facts: DeckFact[],
+  db: CardDb,
+  marksFile: string,
+): Server {
   readMarks(marksFile)
   // Every question a page may have open: a mark taken back can be made again.
   const known = new Map<string, SheetQuestion>(questions.map((q) => [questionKey(q), q]))
@@ -264,7 +326,9 @@ export function sheetServer(questions: DrillQuestion[], db: CardDb, marksFile: s
         if (json && mark(body)) send(200, 'text/plain', 'saved')
         else send(400, 'text/plain', 'not a question on this sheet')
       } else if (req.method === 'GET' && pathname === '/') {
-        send(200, 'text/html', page(questions, readMarks(marksFile), db, sort))
+        send(200, 'text/html', page(questions, facts, readMarks(marksFile), db, sort))
+      } else if (req.method === 'GET' && pathname === '/facts') {
+        send(200, 'text/html', factsPage(questions, facts))
       } else send(404, 'text/plain', 'not found')
     } catch (e) {
       send(500, 'text/plain', String(e))

@@ -2,7 +2,7 @@
 
 The page where a player practises reading a deck from a few of its cards (M10). Why it is built
 this way, and the model behind it: [ADR 0016](adr/0016-decklist-drilling-from-real-lists.md). Status:
-designed 2026-12-21; the model, the archetype and count questions, and the drill sheet are built
+designed 2026-12-21; the model, the archetype and count questions, the deck facts with their questions, and the drill sheet are built
 (`web/scripts/drill/`), the page isn't. **(owner)** marks what the owner decided; the rest is proposed.
 
 ## The page
@@ -254,7 +254,8 @@ What the first count questions settle (proposed):
 a page on this computer only, for the owner to judge: the cards, the right answers with their
 odds, the why, and the other archetypes' odds or the spread of counts. It isn't part of the site. `-- --seed 2` gives
 other questions, `-- --count 40` more (of each sort; 20 if not given). Links at the top
-show one sort at a time: easy, medium and hard archetype questions, card counts, Energy counts. The build prints how many questions each archetype gave, of the times it was
+show one sort at a time: easy, medium and hard archetype questions, card counts, Energy counts, counts from a fact. Another link (`/facts`) lists every deck fact, with the lists it
+rests on and how it did in the newer ones. The build prints how many questions each archetype gave, of the times it was
 picked. The lists come from `node tools/deck-reading/fetch.mjs`.
 
 A bad question is marked with a note. Marks are saved at once in `drill-marks.json` at the repo's
@@ -279,6 +280,31 @@ list counts once, and keeps one only if:
 - **it also holds in newer lists** it wasn't found in. 83 of 102 did in the first try;
 - it isn't an evolution line, or two ACE SPECs. "One ACE SPEC per deck" is taught as a rule,
   with its own why.
+
+On 2026-12-21, 46 tournaments gave 79 facts over 11 archetypes, 76 of which a count question can ask about;
+75 more links didn't hold in the newer lists.
+
+What the first facts settle (proposed; `web/scripts/drill/facts.ts`):
+- **Newer lists** are those of the last 14 days that no older list is a copy of. A link holds in them
+  when at least 5 have the card, the odds still move 20 points the same way, and they end at 20% or
+  less, or 80% or more.
+- **Which archetypes:** those with 60 or more entries. "Dragapult" and every "Dragapult ..." count as one, and
+  the question says "this Dragapult deck".
+- **An evolution line** is two Pokémon where one evolves into the other, at any distance. Two that evolve from the
+  same one (Dudunsparce and Dudunsparce ex) can make a fact.
+- **One fact from many links:** cards that nearly always come with each other are a group, evolution lines
+  too. All that a group brings is one fact, and so is a group and another it is rarely with. An evolution
+  line is told by its last Pokémon: "with Blaziken ex", not "with Torchic". A fact about a kind is
+  left out where its name says the same.
+- **The why's shares** are of every list played, like the right counts, so they differ a little from
+  the sheet's list of facts, which counts a copied list once.
+- **Asked only when the card changes the right counts**, and when they are few enough. 0 can be right.
+  Basic Energy keeps its wider run.
+- **Cards shown:** the fact's card with all it evolves from (or its Basic and Rare Candy), then others up to 5. The
+  fact's other cards, and the evolution line of what is counted, aren't shown unless the card needs them.
+- **A fact about a kind** asks how many "of this kind", with its picture.
+- **The ACE SPEC rule** is asked where more than one in five of the archetype's lists play the other ACE SPEC, and
+  is at most one in five of these questions, since it is one thing to learn.
 
 ## The daily job
 

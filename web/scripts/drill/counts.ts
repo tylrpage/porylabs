@@ -25,7 +25,7 @@ export interface CountShare {
 }
 
 /** The share of the lists that play each count, the lowest count first. */
-function spreadOf(counts: number[]): CountShare[] {
+export function spreadOf(counts: number[]): CountShare[] {
   return [...Map.groupBy(counts, (n) => n)]
     .map(([count, all]) => ({ count, share: all.length / counts.length }))
     .sort((a, b) => a.count - b.count)
@@ -74,7 +74,7 @@ export interface CountTopic {
   ownCount: (list: SavedList) => number | undefined
 }
 
-const percent = (x: number): string => `${Math.round(100 * x)}%`
+export const percent = (x: number): string => `${Math.round(100 * x)}%`
 
 const isEnergy = (name: string, db: CardDb) => db.cardsByName(name)[0]?.kind === 'energy'
 
@@ -83,7 +83,7 @@ export const countsText = (counts: number[]): string =>
   counts.length === 1 ? `${counts[0]}` : `${counts.slice(0, -1).join(', ')} or ${counts.at(-1)}`
 
 /** An Ability or attack only this kind has, which players call it by, or else its print. */
-function kindLabel(kind: Card, others: Card[], db: CardDb): string {
+export function kindLabel(kind: Card, others: Card[], db: CardDb): string {
   const texts = (c: Card) =>
     c.kind === 'pokemon' ? [...c.abilities, ...c.attacks].map((t) => t.name) : []
   const theirs = new Set(others.flatMap(texts))
@@ -91,7 +91,11 @@ function kindLabel(kind: Card, others: Card[], db: CardDb): string {
 }
 
 /** The kinds of a name to show, the usual one first, and the why's words on those some add to it. */
-function kindsOf(name: string, lists: SavedList[], db: CardDb): { shown: string[]; why: string } {
+export function kindsOf(
+  name: string,
+  lists: SavedList[],
+  db: CardDb,
+): { shown: string[]; why: string } {
   const having = lists
     .map((list) => {
       const copies = new Map<Card, number>()

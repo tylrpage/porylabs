@@ -419,7 +419,7 @@ describe('what each archetype gave', () => {
     const { questions, gave } = writeQuestions(FIELD, db, { seed: 1, count: 30 })
     expect(gave.map((g) => g.archetype).toSorted()).toEqual(Object.keys(DECKS).toSorted())
     for (const g of gave)
-      for (const s of ['easy', 'medium', 'hard', 'count', 'energy'] as const)
+      for (const s of ['easy', 'medium', 'hard', 'count', 'energy', 'fact'] as const)
         expect(g[s].made).toBe(
           questions.filter((q) => q.archetype === g.archetype && sortOf(q) === s).length,
         )
@@ -574,5 +574,141 @@ describe('an Energy count question', () => {
       () => 0,
     )
     expect(about(countsOf(field, alakazam(PSYCHIC), 'energy'))).toEqual(['Basic Psychic Energy'])
+  })
+})
+
+// 60 older lists and 40 newer. A third play Blaziken ex and its line, and of those one in ten also
+// plays 4 Crushing Hammer; of the others three in four play 4.
+describe('a count from a deck fact', () => {
+  const BASE = { Dreepy: 4, Drakloak: 4, 'Dragapult ex': 3, 'Poké Pad': 4, Switch: 2, Crispin: 2 }
+  const LINE = { Torchic: 2, Combusken: 1, 'Blaziken ex': 2 }
+  const HAMMER = { 'Crushing Hammer': 4 }
+  const WITH = { ...BASE, ...LINE }
+  /** Told apart by their Energy. */
+  const field = (made: (i: number) => Record<string, number>, build: (i: number) => string) => {
+    const lists = (n: number, from: number) =>
+      Array.from({ length: n }, (_, i) =>
+        list(build(i), { ...made(i), 'Psychic Energy': from + i + 1 }),
+      )
+    return [on('2026-11-20', ...lists(60, 0)), on('2026-12-20', ...lists(40, 100))]
+  }
+  const hammers = (i: number) =>
+    i % 3 === 0 ? { ...WITH, ...(i % 30 === 0 && HAMMER) } : { ...BASE, ...(i % 4 !== 1 && HAMMER) }
+  const builds = (i: number) => (i % 3 ? 'Dragapult' : 'Dragapult Blaziken')
+  const asked = (tournaments: SavedTournament[], of: SavedList, by: 'fact' | 'rule' = 'fact') => {
+    const writer = questionWriter(tournaments, db)
+    const made = Array.from({ length: 60 }, (_, seed) => writer.askFact(of, by, seeded(seed)))
+    return made.filter((q) => q !== undefined)
+  }
+  const blaziken = list('Dragapult Blaziken', { ...WITH, 'Psychic Energy': 7 })
+  const questions = asked(field(hammers, builds), blaziken)
+
+  it("takes the right counts from the archetype's lists with the fact's card, all builds", () => {
+    expect(questions).toHaveLength(60)
+    for (const q of questions)
+      expect(q).toMatchObject({
+        type: 'fact',
+        difficulty: 'hard',
+        archetype: 'Dragapult',
+        card: 'Crushing Hammer',
+        otherCard: 'Blaziken ex',
+        answers: [0],
+      })
+    // 4 of the 34 lists with it play Crushing Hammer (i = 0 and 30, in both), so 12%.
+    const others = [60, 40].flatMap((n) =>
+      Array.from({ length: n }, (_, i) => i).filter((i) => i % 3 && i % 4 !== 1),
+    ).length
+    expect(questions[0].why).toBe(
+      `Dragapult decks with Blaziken ex rarely play Crushing Hammer: 12%, against ${others + 4}% of all Dragapult decks.`,
+    )
+    expect(questions[0].spread.map((s) => s.count)).toEqual([0, 4])
+  })
+
+  it("shows the fact's card and what it evolves from, never what is counted", () => {
+    for (const q of questions) {
+      expect(names(q).slice(0, 3)).toEqual(['Torchic', 'Combusken', 'Blaziken ex'])
+      expect(q.cards).toHaveLength(5)
+      expect(names(q)).not.toContain('Crushing Hammer')
+    }
+  })
+
+  it('is not asked of a list without the card, or whose own count is not right', () => {
+    const tournaments = field(hammers, builds)
+    expect(asked(tournaments, list('Dragapult', { ...BASE, 'Psychic Energy': 7 }))).toEqual([])
+    const odd = list('Dragapult Blaziken', { ...WITH, ...HAMMER, 'Psychic Energy': 7 })
+    expect(asked(tournaments, odd)).toEqual([])
+  })
+
+  it('names all of the cards that come together, and shows none of the others', () => {
+    const GROUP = { 'Terapagos ex': 1, 'Glass Trumpet': 3, 'Area Zero Underdepths': 2 }
+    const grouped = field(
+      (i) => ({ ...BASE, ...(i % 3 === 0 && GROUP) }),
+      () => 'Mega Rayquaza',
+    )
+    const made = asked(grouped, list('Mega Rayquaza', { ...BASE, ...GROUP, 'Psychic Energy': 7 }))
+    expect(made.length).toBeGreaterThan(0)
+    for (const q of made) {
+      for (const name of Object.keys(GROUP)) expect(q.why).toContain(name)
+      expect(names(q).filter((n) => n in GROUP)).toEqual([q.otherCard])
+      expect(q.answers).toEqual([GROUP[q.card as keyof typeof GROUP]])
+      expect(names(q).some((n) => n === 'Dreepy' || n === 'Terapagos ex')).toBe(true)
+    }
+    const trumpet = made.find((q) => q.card === 'Glass Trumpet' && q.otherCard === 'Terapagos ex')!
+    expect(trumpet.why).toContain(
+      'nearly always play Glass Trumpet: 100%, against 34% of all Mega Rayquaza decks. With it, 100% play exactly 3.',
+    )
+  })
+
+  it('counts one kind where the fact is about one', () => {
+    const abra = (print: string) => ({ name: 'Abra', print, count: 4 })
+    const made = (i: number, energy: number): SavedList => {
+      const rest = {
+        ...BASE,
+        ...(i % 3 === 0 && { 'Fezandipiti ex': 1 }),
+        'Psychic Energy': energy,
+      }
+      const l = list('Alakazam', rest)
+      return { ...l, cards: [...l.cards, abra(i % 3 ? ABRA.usual : ABRA.teleporter)] }
+    }
+    const lists = (n: number, from: number) =>
+      Array.from({ length: n }, (_, i) => made(i, from + i))
+    const kinds = asked(
+      [on('2026-11-20', ...lists(60, 1)), on('2026-12-20', ...lists(40, 101))],
+      made(0, 7),
+    )
+    const q = kinds.find((k) => k.card === 'Abra')!
+    expect(q).toMatchObject({ oneKind: true, kinds: [ABRA.teleporter], answers: [4] })
+    expect(q.why).toContain('nearly always play Teleporter Abra')
+  })
+
+  it('teaches one ACE SPEC per deck as a rule', () => {
+    const aces = field(
+      (i) => ({ ...BASE, [i % 3 ? 'Unfair Stamp' : "Hero's Cape"]: 1 }),
+      () => 'Mega Rayquaza',
+    )
+    const made = asked(
+      aces,
+      list('Mega Rayquaza', { ...BASE, "Hero's Cape": 1, 'Psychic Energy': 7 }),
+      'rule',
+    )
+    expect(made.length).toBeGreaterThan(0)
+    for (const q of made) {
+      expect(q).toMatchObject({ card: 'Unfair Stamp', otherCard: "Hero's Cape", answers: [0] })
+      expect(q.why).toBe("A deck can play only one ACE SPEC card, and this one plays Hero's Cape.")
+      expect(q.evidence).toBeUndefined()
+      expect(names(q)).toContain("Hero's Cape")
+    }
+  })
+
+  it('is about the rule at most one time in five', () => {
+    // Every list can be asked about both.
+    const both = field(
+      (i) => ({ ...hammers(i), [i % 2 ? 'Unfair Stamp' : "Hero's Cape"]: 1 }),
+      () => 'Dragapult',
+    ).map((t) => ({ ...t, lists: t.lists.flatMap((l) => times(5, l)) }))
+    const { questions } = writeQuestions(both, db, { seed: 1, count: 20 })
+    const facts = questions.filter((q) => q.type !== 'archetype').filter((q) => q.type === 'fact')
+    expect(facts).toHaveLength(20)
+    expect(facts.filter((q) => !q.evidence)).toHaveLength(4)
   })
 })

@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { CardDb } from '../../src/cards/db.ts'
 import type { CardData } from '../../src/cards/types.ts'
+import type { DeckFact } from './facts.ts'
 import {
   type ArchetypeQuestion,
   type CountQuestion,
@@ -81,6 +82,39 @@ const ENERGY: CountQuestion = {
   ],
 }
 
+const FACT: DeckFact = {
+  archetype: 'Dragapult',
+  way: 'apart',
+  cards: [
+    { listName: 'Blaziken ex', label: 'Blaziken ex' },
+    { listName: 'Crushing Hammer', label: 'Crushing Hammer' },
+  ],
+  links: [
+    {
+      given: { listName: 'Blaziken ex', label: 'Blaziken ex' },
+      other: { listName: 'Crushing Hammer', label: 'Crushing Hammer' },
+      older: { lists: 93, share: 0.05, of: 491, all: 0.47 },
+      newer: { lists: 33, share: 0.09, of: 156, all: 0.38 },
+    },
+  ],
+}
+const HAMMER: CountQuestion = {
+  type: 'fact',
+  difficulty: 'hard',
+  archetype: 'Dragapult',
+  card: 'Crushing Hammer',
+  kinds: ['POR-71'],
+  otherCard: 'Blaziken ex',
+  cards: [shown('Torchic'), shown('Combusken'), shown('Blaziken ex')],
+  answers: [0],
+  why: 'Dragapult decks with Blaziken ex rarely play Crushing Hammer.',
+  spread: [
+    { count: 0, share: 0.94 },
+    { count: 4, share: 0.06 },
+  ],
+  evidence: FACT.links[0],
+}
+
 let dir: string
 let file: string
 let close: () => Promise<void> = async () => {}
@@ -96,7 +130,7 @@ afterEach(async () => {
 /** Builds the sheet from these questions and serves it, in place of the one before. */
 async function build(...questions: DrillQuestion[]) {
   await close()
-  const server = sheetServer(questions, db, file)
+  const server = sheetServer(questions, [FACT], db, file)
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
   close = () => new Promise((done) => server.close(() => done()))
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`
@@ -139,6 +173,31 @@ describe('the drill sheet', () => {
     expect(energy).toContain('5: under 1%, 6: 12%, 7: 88%')
     expect(energy).toContain('<strong>7, 8 or 9</strong>')
     expect(energy).not.toContain('Abra')
+  })
+
+  it('shows a count from a fact: asked like any other, with what the fact rests on below', async () => {
+    const html = await (await build(DRAGAPULT, HAMMER)).page('?sort=fact')
+    expect(html).toContain('How many Crushing Hammer does this Dragapult deck play?')
+    expect(html).toContain('<strong>0</strong>')
+    expect(html).toContain('Lists with Blaziken ex that play each count: 0: 94%, 4: 6%.')
+    expect(html).toContain('93 lists, 5% of them against 47% of all 491')
+    expect(html).toContain('33 lists, 9% of them against 38% of all 156')
+  })
+
+  it('asks for one kind where the fact is about one', async () => {
+    const one: CountQuestion = { ...HAMMER, card: 'Abra', kinds: ['TWM-80'], oneKind: true }
+    const html = await (await build(one)).page()
+    expect(html).toContain('How many Abra of this kind does this Dragapult deck play?')
+  })
+
+  it('lists every deck fact with the lists it rests on and how it did in the newer ones', async () => {
+    const sheet = await build(DRAGAPULT)
+    expect(await sheet.page()).toContain('<a href="/facts">Deck facts (1)</a>')
+    const html = await sheet.page('facts')
+    expect(html).toContain('Dragapult (1)')
+    expect(html).toContain('With Blaziken ex, rarely Crushing Hammer.')
+    expect(html).toContain('Found in 93 lists, 5% of them against 47% of all 491')
+    expect(html).toContain('Newer: 33 lists, 9% of them against 38% of all 156')
   })
 
   it('marks one of two count questions with the same cards', async () => {
@@ -217,7 +276,7 @@ describe('the drill sheet', () => {
 
   it('never overwrites a marks file it cannot read', async () => {
     writeFileSync(file, '[{"note": ')
-    expect(() => sheetServer([DRAGAPULT], db, file)).toThrow(/drill-marks\.json/)
+    expect(() => sheetServer([DRAGAPULT], [], db, file)).toThrow(/drill-marks\.json/)
     expect(readFileSync(file, 'utf8')).toBe('[{"note": ')
   })
 })
