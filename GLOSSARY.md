@@ -553,6 +553,16 @@ drawn"), and the line tree shows that where it tells entries apart. After the tu
 possible draw nothing is thinnable.
 _Avoid_: thin target, junk card, non-out (too wide: most non-outs are no search's)
 
+**Forward search**:
+The solver on trial beside the line rules: it tries every relevant play in every order on the
+engine and averages over every draw, one more draw deep at a time.
+_Avoid_: brute force
+
+**Relevant** / **ignored** (cards and plays):
+Relevant: it can matter to the goal for the rest of this turn, by the graph walked back from the
+goal. Ignored: everything else. Ignored cards of one **kind** are alike for the rest of the turn,
+and a draw counts them together.
+
 **Line**:
 One sequence of play that reaches (or tries to reach) a goal, shown as a game record.
 _Avoid_: path, combo, sequence

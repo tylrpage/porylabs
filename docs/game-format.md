@@ -311,6 +311,11 @@ on the table). The card-effect authoring skill (M4) points here.
 
 ### Queries (from table + history)
 
+**Settled history** (`State::settle`, `game/past.rs`): a solver asks these queries of thousands of
+positions a few actions past one node. Settling a state works out once what the queries read of
+the history so far, for the rest of that turn. It is not a stored fact: every query answers the
+same with it and without (tested on real games).
+
 **Fixed for the turn** (#138): whether the query's answer can change during the turn. One
 that reads only earlier turns' history is fixed (nothing during a turn writes them). A card
 condition of only fixed queries (`Condition::is_fixed_for_the_turn`, `fixed_for_the_turn`)

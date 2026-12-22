@@ -7,11 +7,12 @@
 //! cards they are, so like the solver it counts them as available.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::super::action::{ActionKind, ChangeKind, DeckPos};
+use super::super::action::{Action, ActionKind, ChangeKind, DeckPos};
 use super::super::fold::{apply_change, begin_action, face_down_now, finish_action};
 use super::super::project::project;
 use super::super::queries::has_seen_deck;
@@ -67,40 +68,11 @@ pub(super) fn own_deck(
         }
         _ => record,
     };
-    let (seen, known, weights) = walk(seen_record, decklist, node, player)?;
-    if has_seen_deck(&seen, player, seen.turn) {
-        return Ok(Some((
-            after_deck_search(decklist, &seen, truth, player),
-            PrizeWeights::default(),
-        )));
+    let mut walk = Walk::new(seen_record, player);
+    for i in node.map(|n| seen_record.path_to(n)).unwrap_or_default() {
+        walk.step(i, &seen_record.nodes[i].action, decklist)?;
     }
-    let me = &seen.players[player as usize];
-    let unseen = pool_and_prizes(decklist, &seen, player);
-    let in_order = |counts: &BTreeMap<&str, u32>| in_decklist_order(decklist, counts);
-    let unknown_prizes = me.prizes.len() as u32;
-    if unknown_prizes == 0 {
-        // No prizes set yet: the pool is known.
-        let own = OwnDeck {
-            known_in_deck: in_order(&unseen),
-            ..OwnDeck::default()
-        };
-        return Ok(Some((own, PrizeWeights::default())));
-    }
-    let mut in_deck: BTreeMap<&str, u32> = BTreeMap::new();
-    for (print, n) in &unseen {
-        let k = known.get(*print).copied().unwrap_or(0).min(*n);
-        in_deck.insert(print, k);
-    }
-    let either: BTreeMap<&str, u32> = unseen.iter().map(|(p, n)| (*p, n - in_deck[p])).collect();
-    let known_count: u32 = in_deck.values().sum();
-    let own = OwnDeck {
-        known_in_deck: in_order(&in_deck),
-        not_seen_yet: in_order(&either),
-        unnamed_prizes: 0,
-        split_deck: me.deck.count.saturating_sub(known_count),
-        split_prizes: unknown_prizes,
-    };
-    Ok(Some((own, weights)))
+    Ok(Some(walk.own_deck(decklist, truth)))
 }
 
 /// The deck pool and prizes together: the decklist less every other card of theirs they know
@@ -157,53 +129,123 @@ pub(crate) fn after_deck_search(decklist: &Contents, seen: &State, truth: &State
     }
 }
 
-/// Folds the player's view of the record to `node`, counting per print the cards they saw
-/// go into their deck pool since their prizes were set, less one for each card of that print
-/// they saw leave the pool (it may have been the known one), and one of every print for a
+/// The player's view of the record folded action by action, counting per print the cards they
+/// saw go into their deck pool since their prizes were set, less one for each card of that
+/// print they saw leave the pool (it may have been the known one), and one of every print for a
 /// card leaving unseen. A certain lower bound, never a guess. Alongside, the prizes' weights
 /// (`PrizeWeights`), exact.
-fn walk(
-    record: &Record,
-    decklist: &Contents,
-    node: Option<usize>,
+#[derive(Clone, Debug)]
+pub(crate) struct Walk {
     player: Player,
-) -> Result<(State, BTreeMap<Print, u32>, PrizeWeights), RecordError> {
-    let mut state = State::new_game(&record.start);
-    let mut known: BTreeMap<Print, u32> = BTreeMap::new();
-    let mut weights = Weights::default();
-    let mut prizes_set = false;
-    let path = node.map(|n| record.path_to(n)).unwrap_or_default();
-    for i in path {
-        let action = &record.nodes[i].action;
-        begin_action(&mut state, i, action)?;
-        let face_down = face_down_now(&state);
+    state: State,
+    known: BTreeMap<Print, u32>,
+    weights: Weights,
+    prizes_set: bool,
+}
+
+impl Walk {
+    /// At the start of `record`, as `player` saw it.
+    pub(crate) fn new(record: &Record, player: Player) -> Walk {
+        Walk {
+            player,
+            state: State::new_game(&record.start),
+            known: BTreeMap::new(),
+            weights: Weights::default(),
+            prizes_set: false,
+        }
+    }
+
+    /// The next action, node `i` of the record.
+    pub(crate) fn step(
+        &mut self,
+        i: usize,
+        action: &Arc<Action>,
+        decklist: &Contents,
+    ) -> Result<(), RecordError> {
+        let Walk {
+            player,
+            state,
+            known,
+            weights,
+            prizes_set,
+        } = self;
+        let player = *player;
+        begin_action(state, i, action)?;
+        let face_down = face_down_now(state);
         for (c, change) in action.changes.iter().enumerate() {
             let prizes_before = state.players[player as usize].prizes.clone();
-            if prizes_set {
-                count(&state, &change.kind, player, &mut known);
-                weights.before(&state, &change.kind, player, decklist);
+            if *prizes_set {
+                count(state, &change.kind, player, known);
+                weights.before(state, &change.kind, player, decklist);
             }
-            apply_change(&mut state, change, face_down).map_err(|message| RecordError {
+            apply_change(state, change, face_down).map_err(|message| RecordError {
                 node: Some(i),
                 change: Some(c),
                 message,
             })?;
-            if prizes_set {
-                weights.after(&state, &prizes_before, player);
+            if *prizes_set {
+                weights.after(state, &prizes_before, player);
             }
         }
-        finish_action(&mut state, i, action)?;
+        finish_action(state, i, action)?;
         if matches!(action.kind, ActionKind::SetPrizes { player: p } if p == player) {
-            prizes_set = true;
+            *prizes_set = true;
         }
+        Ok(())
     }
-    let prizes = state.players[player as usize].prizes.len();
-    Ok((state, known, weights.done(prizes)))
+
+    pub(crate) fn player(&self) -> Player {
+        self.player
+    }
+
+    /// The table as the player saw it.
+    pub(crate) fn state(&self) -> &State {
+        &self.state
+    }
+
+    /// The player's own deck here, with the prizes' weights. `truth`: the table as the record
+    /// holds it.
+    pub(crate) fn own_deck(&self, decklist: &Contents, truth: &State) -> (OwnDeck, PrizeWeights) {
+        let (seen, player) = (&self.state, self.player);
+        if has_seen_deck(seen, player, seen.turn) {
+            return (
+                after_deck_search(decklist, seen, truth, player),
+                PrizeWeights::default(),
+            );
+        }
+        let me = &seen.players[player as usize];
+        let unseen = pool_and_prizes(decklist, seen, player);
+        let in_order = |counts: &BTreeMap<&str, u32>| in_decklist_order(decklist, counts);
+        let unknown_prizes = me.prizes.len() as u32;
+        if unknown_prizes == 0 {
+            // No prizes set yet: the pool is known.
+            let own = OwnDeck {
+                known_in_deck: in_order(&unseen),
+                ..OwnDeck::default()
+            };
+            return (own, PrizeWeights::default());
+        }
+        let mut in_deck: BTreeMap<&str, u32> = BTreeMap::new();
+        for (print, n) in &unseen {
+            let k = self.known.get(*print).copied().unwrap_or(0).min(*n);
+            in_deck.insert(print, k);
+        }
+        let either: BTreeMap<&str, u32> = unseen.iter().map(|(p, n)| (*p, n - in_deck[p])).collect();
+        let known_count: u32 = in_deck.values().sum();
+        let own = OwnDeck {
+            known_in_deck: in_order(&in_deck),
+            not_seen_yet: in_order(&either),
+            unnamed_prizes: 0,
+            split_deck: me.deck.count.saturating_sub(known_count),
+            split_prizes: unknown_prizes,
+        };
+        (own, self.weights.done(me.prizes.len()))
+    }
 }
 
 /// The prizes' weights as the walk goes: each print's that went back into the deck, and the
 /// prizes that left with their print not yet seen.
-#[derive(Default)]
+#[derive(Clone, Debug, Default)]
 struct Weights {
     uneven: BTreeMap<Print, Vec<f64>>,
     left_prizes: Vec<Id>,
@@ -287,13 +329,14 @@ impl Weights {
         });
     }
 
-    fn done(self, prizes: usize) -> PrizeWeights {
+    fn done(&self, prizes: usize) -> PrizeWeights {
         PrizeWeights(
             self.uneven
-                .into_iter()
-                .map(|(print, mut weights)| {
+                .iter()
+                .map(|(print, weights)| {
+                    let mut weights = weights.clone();
                     weights.resize(prizes + 1, 0.0);
-                    (print, weights)
+                    (print.clone(), weights)
                 })
                 .collect(),
         )

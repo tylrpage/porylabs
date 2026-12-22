@@ -304,6 +304,11 @@ impl Cards {
         self.by_print.get(print).map(|&i| &self.cards[i])
     }
 
+    /// The print as the card data holds it, for a reader that keeps it as long as the data.
+    pub fn print_kept(&self, print: &str) -> Option<&str> {
+        self.by_print.get_key_value(print).map(|(kept, _)| kept.as_str())
+    }
+
     /// The card a PTCG Live log's Live ID names: "sv6-5_38" is SFA-38 (set "sv6pt5" in the
     /// card data, number 38); anything after the number ("me1_12_ph") is a variant of the
     /// same print. `None` for a set or print the card data doesn't have.

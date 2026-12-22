@@ -86,10 +86,14 @@ const INERT: u32 = u32::MAX - 6;
 /// Irrelevant cards' classes.
 const IRRELEVANT_BASICS: u32 = INERT - 0x10000;
 const IRRELEVANT_OTHERS: u32 = INERT - 0x10001;
-/// The prints a draw of the line rules counts together as harmless (`Keys::merging`).
+/// The prints a draw of the line rules counts together as harmless (`Keys::merging`), and the
+/// forward search's kinds of ignored cards (`Keys::merging_kinds`), one class each from here
+/// down.
 const MERGED: u32 = IRRELEVANT_OTHERS - 1;
+/// The most kinds of merged prints.
+pub(super) const MOST_KINDS: usize = 64;
 /// The lowest class number: prints are interned below it.
-const CLASSES: u32 = MERGED;
+const CLASSES: u32 = MERGED - MOST_KINDS as u32;
 
 /// Which of the turn player's cards are alike now.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -151,8 +155,8 @@ pub(super) struct Keys<'a> {
     before_search: bool,
     /// Irrelevant cards are alike too.
     irrelevant: bool,
-    /// Prints one class for now (`merging`).
-    merged: RefCell<Vec<u32>>,
+    /// Prints that share a class for now, with that class (`merging_kinds`).
+    merged: RefCell<Vec<(u32, u32)>>,
 }
 
 /// One Pokémon in play, described by print and by what the rules read about it.
@@ -260,7 +264,23 @@ impl<'a> Keys<'a> {
     /// turn player's `merged` prints one class wherever they are: the prints a draw of the
     /// line rules counts together as harmless (M6a 11, `rules.rs`, `draw_key`).
     pub(super) fn merging(&self, s: &Session, player: Player, merged: &[String]) -> Option<Key> {
-        let interned: Vec<u32> = merged.iter().map(|print| self.named(print)).collect();
+        self.merging_kinds(s, player, &[merged])
+    }
+
+    /// As `merging`, with each kind of prints a class of its own (at most `MOST_KINDS`).
+    pub(super) fn merging_kinds<K: AsRef<[String]>>(
+        &self,
+        s: &Session,
+        player: Player,
+        kinds: &[K],
+    ) -> Option<Key> {
+        assert!(kinds.len() <= MOST_KINDS);
+        let interned: Vec<(u32, u32)> = kinds
+            .iter()
+            .zip(0..)
+            .flat_map(|(kind, i)| kind.as_ref().iter().map(move |print| (print, MERGED - i)))
+            .map(|(print, class)| (self.named(print), class))
+            .collect();
         let before = self.merged.replace(interned);
         let key = self.position(s, player);
         self.merged.replace(before);
@@ -269,8 +289,8 @@ impl<'a> Keys<'a> {
 
     /// The class of an interned print of the turn player's: its alike class, or itself.
     fn class(&self, print: u32, mode: Mode) -> u32 {
-        if self.merged.borrow().contains(&print) {
-            return MERGED;
+        if let Some((_, class)) = self.merged.borrow().iter().find(|(p, _)| *p == print) {
+            return *class;
         }
         let Some((needs, _)) = &self.alike else {
             return print;

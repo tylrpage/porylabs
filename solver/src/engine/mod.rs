@@ -49,7 +49,7 @@ use crate::card_data::{Card, Cards};
 use crate::game::action::Zone;
 use crate::game::action::{Action, ActionKind, Change, ChangeKind, Coin, ConditionKind, Note};
 use crate::game::fold::{apply_change, begin_action, face_down_now, finish_action};
-use crate::game::knowledge::{OwnDeck, PrizeWeights, after_deck_search, own_deck_with_weights};
+use crate::game::knowledge::{OwnDeck, PrizeWeights, Walk, after_deck_search};
 use crate::game::queries::has_seen_deck;
 use crate::game::record::{
     Contents, FORMAT, Node, PLACEHOLDER, PlayerInfo, Source, Start, StartDeck, StartPlayer, VERSION,
@@ -1142,6 +1142,8 @@ pub struct Session<'c> {
     rng: Rng,
     /// The cards the command being played (or the last one) read (`reads`).
     reads: RefCell<Reads>,
+    /// The own-deck walk to one point of the record (`settle`), with how many actions it has.
+    settled: Option<Arc<(usize, Walk)>>,
     /// A table built from a log (`on_table`): a card whose print isn't known could be any
     /// card, so it passes every filter.
     hidden_may_be_any: bool,
@@ -1187,6 +1189,7 @@ impl Clone for Session<'_> {
             steps,
             rng,
             reads,
+            settled,
             hidden_may_be_any,
         } = self;
         let record = {
@@ -1212,6 +1215,7 @@ impl Clone for Session<'_> {
             steps: *steps,
             rng: rng.clone(),
             reads: reads.clone(),
+            settled: settled.clone(),
             hidden_may_be_any: *hidden_may_be_any,
         }
     }
@@ -1301,6 +1305,7 @@ impl<'c> Session<'c> {
             steps: 0,
             rng: Rng::new(seed),
             reads: RefCell::default(),
+            settled: None,
             hidden_may_be_any: false,
         };
         session.run();
@@ -1348,6 +1353,7 @@ impl<'c> Session<'c> {
             steps: 0,
             rng: Rng::new(0),
             reads: RefCell::default(),
+            settled: None,
             hidden_may_be_any: true,
         }
     }
@@ -2059,6 +2065,26 @@ impl<'c> Session<'c> {
         Ok(Some(pause))
     }
 
+    /// Works out once what later reads of the game so far need (`State::settle`, and the
+    /// player's own-deck walk): for playing many short lines from here. Nothing answers
+    /// differently for it.
+    pub fn settle(&mut self) -> Result<(), crate::game::RecordError> {
+        self.state.settle();
+        self.settled = None;
+        let Viewer::Player(player) = self.record.viewpoint else {
+            return Ok(());
+        };
+        if let Some(decklist) = &self.record.start.players[player as usize].deck.contents {
+            let path = self.at.map(|n| self.record.path_to(n)).unwrap_or_default();
+            let mut walk = Walk::new(&self.record, player);
+            for &i in &path {
+                walk.step(i, &self.record.nodes[i].action, decklist)?;
+            }
+            self.settled = Some(Arc::new((path.len(), walk)));
+        }
+        Ok(())
+    }
+
     /// The id the next card made gets: every card made from here on (a card coming off the
     /// deck's untracked pool, a search's or a draw's) has an id at least this.
     pub fn next_card_id(&self) -> Id {
@@ -2091,21 +2117,28 @@ impl<'c> Session<'c> {
                     )
                 }));
         }
-        let mut record = self.record.clone();
-        let node = match &self.building {
-            Some(Building { action }) => {
-                let index = self.node_index();
-                record.nodes.push(Node {
-                    parent: self.parent_for(index),
-                    label: None,
-                    called: false,
-                    action: Arc::new(action.clone()),
-                });
-                Some(index)
-            }
-            None => self.at,
+        let Some(decklist) = &self.record.start.players[player as usize].deck.contents else {
+            return Ok(None);
         };
-        own_deck_with_weights(&record, node, player).map_err(record_error)
+        // The record is the player's: what they saw is all it holds.
+        let path = self.at.map(|n| self.record.path_to(n)).unwrap_or_default();
+        let settled = self
+            .settled
+            .as_deref()
+            .filter(|(n, walk)| walk.player() == player && *n <= path.len());
+        let (from, mut walk) = match settled {
+            Some((n, walk)) => (*n, walk.clone()),
+            None => (0, Walk::new(&self.record, player)),
+        };
+        for &i in &path[from..] {
+            walk.step(i, &self.record.nodes[i].action, decklist)
+                .map_err(record_error)?;
+        }
+        if let Some(Building { action }) = &self.building {
+            walk.step(self.node_index(), &Arc::new(action.clone()), decklist)
+                .map_err(record_error)?;
+        }
+        Ok(Some(walk.own_deck(decklist, walk.state())))
     }
 
     /// The chance of `count` cards from the pool of the player's deck when the session

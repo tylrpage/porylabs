@@ -20,6 +20,11 @@ range: "The map of ways" below, [ADR 0009](adr/0009-solver-pillars.md) (the pill
 work follows), [ADR 0010](adr/0010-the-map-of-ways.md), [ADR 0011](adr/0011-the-odds-are-a-range.md).
 Until it has taken over, the sections on line rules describe the solver the site runs.
 
+**On trial: the forward search** (2026-12-21). "The forward search" below: a search over the
+real engine that tries only what the goal's graph calls relevant. It sits beside the line
+rules and the site doesn't run it. If it is fast enough it replaces the line rules and the map
+of ways' lines; its speed report decides.
+
 ## One flow
 
 The solver always answers "odds of reaching this goal from this node". Setup odds are the
@@ -3925,6 +3930,47 @@ and after, as for every solver ticket.
 **The first ticket** is ADR 0009's by-kind count: the test and its first list, sorted into
 reads that are plainly a limit of the game and reads that need the owner's judgment (built:
 `solver/tests/by_kind_reads.md`).
+
+## The forward search (on trial)
+
+`forward.rs` and `relevance.rs`; this turn's goals only so far.
+
+**Two parts.** **Relevance** walks a graph back from the goal and answers one question: can
+this card, or this play, matter to the goal for the rest of this turn? The **forward search**
+then tries every relevant play the engine allows, in any order, and averages over every draw.
+No rule proposes a line, so there is no line rule to miss one.
+
+**Relevance.** The goal's cards are wanted. A play that can bring something wanted helps, and
+what it needs (the Pokémon with the Ability, "if you have Solrock in play", the Energy a cost
+discards) is wanted in turn, until nothing more joins. A condition that already holds wants
+nothing. Read from: each card file's effects, conditions and continuous effects, sorted by
+name with no catch-all, so a new DSL word doesn't compile until it is sorted. It errs towards
+relevant: a card wrongly relevant costs time, one wrongly ignored makes the odds too low, never
+too high.
+
+**Merging.** Every other card is **ignored**, and a draw counts ignored cards by **kind**:
+cards of a kind are alike for the rest of the turn. A play that makes more than one search
+(Hilda) may have room for ignored cards beside a wanted one, so the kinds are split by which of
+those searches find them, and only those searches take ignored cards. The search checks the
+claim itself: `Work::told_apart` lists cards a draw took as alike that a later position told
+apart. It must be empty.
+
+**Depth.** The search looks at lines with no draw, then at most one, then two, and so on. A draw
+past the depth counts as a miss, so each depth's odds are a floor. The first depth with nothing
+cut off is the answer. Where no draw is left, a card that only draws can't matter, so it is
+ignored there, and the last draw's groups are few; such a position counts as cut off.
+
+**Left out**, all of which can only lower the odds: a play whose only gain is a thinner deck,
+and the prizes a Knock Out by an Ability would give.
+
+**Checks** (`tests/forward.rs`): against the exhaustive search, wherever both finish. On every
+second node of the wide run (281 compared, 2026-12-21) it was never above, and equal but at up to
+three known nodes, where thinning the deck before Lillie's Determination does better. "X is
+Active" goals on real nodes have their own test.
+
+**The speed report** (`tests/speed.rs`, by hand): which questions are over the target time, which
+search more than when last kept, whose positions cost more than usual, and which plays and draws
+make the positions. The target is 20 s; it is a target, not a cap.
 
 ## The line tree
 

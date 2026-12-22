@@ -29,6 +29,7 @@ use crate::profile::profile;
 
 mod ceiling;
 mod facts;
+pub mod forward;
 mod groups;
 mod inert;
 mod key;
@@ -40,12 +41,13 @@ mod pieces;
 pub mod positions;
 mod progress;
 mod reach;
+mod relevance;
 mod report;
 pub(crate) mod rules;
 mod sure_outs;
 mod table;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod thin;
 mod trace;
 mod usable;
@@ -623,6 +625,7 @@ fn open<'a>(
     )?;
     // Prize cards never count toward a goal (`docs/solver.md`): the player takes theirs unseen.
     s.take_prizes_unseen();
+    s.settle().map_err(SolveError::Record)?;
     let turn = s.state().turn;
     let last_turn = match horizon {
         Horizon::NextTurn => turn + 2,

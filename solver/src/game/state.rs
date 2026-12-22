@@ -35,6 +35,10 @@ pub struct State {
     pub result: Option<GameResult>,
     /// The actions so far: the path from the start to this state.
     pub history: Vec<Step>,
+    /// What the queries already read of the history (`past.rs`).
+    #[serde(skip)]
+    #[ts(skip)]
+    pub(super) past: super::past::Past,
 }
 
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
@@ -206,6 +210,7 @@ impl State {
             stadium: Vec::new(),
             result: None,
             history: Vec::new(),
+            past: Default::default(),
         }
     }
 

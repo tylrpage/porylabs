@@ -14,8 +14,8 @@ use super::record::{Id, Player, Print, Record, RecordError, Viewer};
 mod opponent_deck;
 mod own_deck;
 pub use opponent_deck::{OpponentDeck, opponent_deck};
-pub(crate) use own_deck::after_deck_search;
 pub use own_deck::{OwnDeck, PrizeWeights};
+pub(crate) use own_deck::{Walk, after_deck_search};
 
 /// What the viewer knew at a node, per player (index = player).
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]

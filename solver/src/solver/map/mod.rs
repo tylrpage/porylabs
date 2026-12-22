@@ -15,7 +15,7 @@
 //! - The dump (`dump`): the map and every line tried, as text, for debugging.
 
 mod catalogue;
-mod chance;
+pub(crate) mod chance;
 mod failures;
 mod graph;
 pub(crate) mod holes;

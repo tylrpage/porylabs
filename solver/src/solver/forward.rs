@@ -1,0 +1,788 @@
+//! The forward search (`docs/solver.md`, "The forward search"): the odds of a goal by the end
+//! of this turn, by trying the plays that can matter (`relevance.rs`) on the real engine and
+//! averaging over every draw. No rule proposes a line: a line is whatever order of relevant
+//! plays the engine allows.
+//!
+//! **Never over-claims.** Each decision is worth its best tried play and each draw the average
+//! of its groups, every one played on the engine from a position the player could be in. A
+//! draw's group is one count of each relevant card and of each kind of ignored cards; hands in
+//! a group differ only by cards that are alike for the rest of the turn, so one stands for all.
+//!
+//! **Deeper one draw at a time.** The search first looks at lines with no draw, then one, then
+//! two; a draw past the depth counts as a miss. So every depth's odds are a floor, right for
+//! the lines it covers, and the last depth, where nothing was cut off, is the answer.
+//!
+//! **Bounds.** A position is only worked out as far as it can matter: `least` is what it has to
+//! beat, and once it can't, any value at most `least` will do. The ceiling (`ceiling.rs`) is
+//! the most any position can be worth.
+//!
+//! This turn's goals only so far; other horizons are the line rules'.
+
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::rc::Rc;
+
+use super::key::{Key, Keys};
+use super::map::chance::groups_of;
+use super::relevance::{Relevance, Relevant};
+use super::{Horizon, Opened, Question, Search, SolveError, SpeedUps, open};
+use crate::cards;
+use crate::engine::{Chance, ChanceKind, Choice, ChoiceKind, Command, Effect, Pause, Pick, Session};
+use crate::game::record::Contents;
+use crate::game::{Id, Print};
+use crate::profile::profile;
+
+/// What the forward search answers.
+#[derive(Clone, Debug)]
+pub enum Found {
+    /// The goal holds at the node.
+    AlreadyTrue,
+    Odds(Odds),
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Odds {
+    /// The best odds found: the answer when `whole`, else a floor ("at least").
+    pub odds: f64,
+    /// The search finished: no line of relevant plays does better.
+    pub whole: bool,
+    /// Each depth finished, in order.
+    pub floors: Vec<Floor>,
+    pub work: Work,
+}
+
+/// The odds of the lines with at most `draws` chance steps, and the positions searched by then.
+#[derive(Clone, Copy, Debug)]
+pub struct Floor {
+    pub draws: u32,
+    pub odds: f64,
+    pub positions: u64,
+}
+
+/// What the search spent its positions on.
+#[derive(Clone, Debug, Default)]
+pub struct Work {
+    pub positions: u64,
+    /// Positions met before, by another order of the same plays.
+    pub repeats: u64,
+    /// Positions dropped by a bound before any play was tried.
+    pub bounded: u64,
+    /// Cards that a draw took as alike and a later position of the line told apart, by print:
+    /// where the odds could be off. None is right.
+    pub told_apart: Vec<String>,
+    /// Positions by the play that led to them (the positions of its own choices and draws,
+    /// and the one after it).
+    pub plays: BTreeMap<String, u64>,
+    /// Draws by the play that made them.
+    pub draws: BTreeMap<String, Draws>,
+}
+
+/// One play's draws.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Draws {
+    pub times: u64,
+    /// Groups played, over all of them.
+    pub groups: u64,
+    /// The most kinds of cards one was split by, and the most groups it had.
+    pub kinds: usize,
+    pub widest: u64,
+}
+
+/// A position's value as kept in the table.
+#[derive(Clone, Copy)]
+struct Kept {
+    odds: f64,
+    /// `odds` is the value; if not, the value is at most `odds`.
+    exact: bool,
+    /// The draws left when it was worked out.
+    depth: u32,
+    /// No draw was cut off below it: it holds at any depth.
+    whole: bool,
+}
+
+impl Kept {
+    /// Whether it says all that is asked at this depth of a position that has to beat `least`.
+    fn answers(&self, depth: u32, least: f64) -> bool {
+        (self.whole || self.depth == depth) && (self.exact || self.odds <= least)
+    }
+}
+
+/// A rounding error's room when comparing odds.
+const NEAR: f64 = 1e-9;
+/// How often `stop` is asked, in positions.
+const ASK_EVERY: u64 = 256;
+/// The ceiling is worked out first at this many positions of a play, then while it ends the
+/// search at one in `CEILING_WORTH`, and at one in `CEILING_AGAIN` whatever it did.
+const CEILING_TRIES: u64 = 100;
+const CEILING_WORTH: u64 = 50;
+const CEILING_AGAIN: u64 = 32;
+/// The first number of a draw's key, which no position's key starts with.
+const DRAW: u32 = u32::MAX;
+
+/// Why the search left off before the end.
+enum Halt {
+    /// `stop` said so.
+    Stopped,
+    Error(SolveError),
+}
+
+impl From<SolveError> for Halt {
+    fn from(e: SolveError) -> Halt {
+        Halt::Error(e)
+    }
+}
+
+struct Forward<'a, 'f> {
+    search: Search<'a>,
+    keys: Keys<'a>,
+    relevance: Relevance<'a>,
+    table: RefCell<HashMap<Key, Kept>>,
+    /// The best play found from a position, tried first at the next depth.
+    first: RefCell<HashMap<Key, Key>>,
+    /// The draws the search may still go through here.
+    depth: Cell<u32>,
+    /// A draw was cut off in the part being worked out.
+    cut: Cell<bool>,
+    positions: Cell<u64>,
+    repeats: Cell<u64>,
+    bounded: Cell<u64>,
+    /// What mattered at the last draw of the line, and every pair of such a draw and a later
+    /// position checked (`Relevant::tells_apart`).
+    drawn: RefCell<Option<Rc<Relevant>>>,
+    checked: RefCell<HashSet<(*const Relevant, *const Relevant)>>,
+    told_apart: RefCell<BTreeSet<String>>,
+    /// By play: how often the ceiling was worked out first, how often it ended the search, and
+    /// how often it was asked for (`try_ceiling`).
+    ceilings: RefCell<Vec<(u64, u64, u64)>>,
+    /// The play being resolved, and each play's positions and draws, by number.
+    playing: Cell<usize>,
+    plays: RefCell<Vec<(String, u64, Draws)>>,
+    stop: &'f dyn Fn(u64) -> bool,
+}
+
+/// The odds of the question's goal by the end of this turn. `stop` is asked every so many
+/// positions, with how many were searched: true ends the search with the floor found so far.
+/// `on_floor` hears each depth as it is finished.
+pub fn forward(
+    question: &Question,
+    stop: &dyn Fn(u64) -> bool,
+    on_floor: &mut dyn FnMut(&Floor),
+) -> Result<Found, SolveError> {
+    assert!(
+        question.horizon == Horizon::ThisTurn,
+        "the forward search answers this turn's goals only"
+    );
+    let speed_ups = SpeedUps {
+        alike_cards: false,
+        inert_cards: false,
+        out_classes: false,
+        ..SpeedUps::ALL
+    };
+    let (search, s) = match open(
+        question.cards,
+        question.record,
+        question.node,
+        question.goal,
+        question.horizon,
+        question.going,
+        speed_ups,
+        u64::MAX,
+    )? {
+        Opened::AlreadyTrue => return Ok(Found::AlreadyTrue),
+        Opened::Search(search, s) => (search, s),
+    };
+    let keys = Keys::classes(
+        question.cards,
+        search.needs.clone(),
+        search.player,
+        search.last_turn,
+        false,
+        None,
+    );
+    let prints = own_cards(&search, &s);
+    let named = prints
+        .iter()
+        .filter_map(|(print, n)| question.cards.print_kept(print).map(|print| (print, *n)));
+    let relevance = Relevance::new(question.cards, question.goal, search.player, named);
+    let forward = Forward {
+        keys,
+        relevance,
+        search,
+        table: RefCell::default(),
+        first: RefCell::default(),
+        depth: Cell::new(0),
+        cut: Cell::new(false),
+        positions: Cell::new(0),
+        repeats: Cell::new(0),
+        bounded: Cell::new(0),
+        drawn: RefCell::default(),
+        ceilings: RefCell::default(),
+        checked: RefCell::default(),
+        told_apart: RefCell::default(),
+        playing: Cell::new(0),
+        plays: RefCell::new(vec![("the start".into(), 0, Draws::default())]),
+        stop,
+    };
+    let mut out = Odds::default();
+    for draws in 0.. {
+        forward.depth.set(draws);
+        forward.cut.set(false);
+        forward.playing.set(0);
+        match forward.value(&s, -1.0) {
+            Ok(odds) => {
+                let floor = Floor {
+                    draws,
+                    odds,
+                    positions: forward.positions.get(),
+                };
+                out.odds = out.odds.max(odds);
+                out.floors.push(floor);
+                on_floor(&floor);
+                if !forward.cut.get() {
+                    out.whole = true;
+                    break;
+                }
+            }
+            Err(Halt::Stopped) => break,
+            Err(Halt::Error(e)) => return Err(e),
+        }
+    }
+    out.work = forward.work();
+    Ok(Found::Odds(out))
+}
+
+/// The player's cards by print: their decklist, or what the record shows of them without one.
+fn own_cards(search: &Search, s: &Session) -> Contents {
+    if let Some(list) = &search.reacher.decklist {
+        return list.clone();
+    }
+    let state = s.state();
+    let mut out: Contents = Vec::new();
+    let mine = state.cards.values().filter(|c| c.owner == search.player);
+    for print in mine.filter_map(|c| c.card.as_ref()) {
+        match out.iter_mut().find(|(p, _)| p == print) {
+            Some(entry) => entry.1 += 1,
+            None => out.push((print.clone(), 1)),
+        }
+    }
+    out
+}
+
+impl<'a> Forward<'a, '_> {
+    fn work(&self) -> Work {
+        let plays = self.plays.borrow();
+        Work {
+            positions: self.positions.get(),
+            repeats: self.repeats.get(),
+            bounded: self.bounded.get(),
+            told_apart: self.told_apart.borrow().iter().cloned().collect(),
+            plays: plays.iter().map(|(name, n, _)| (name.clone(), *n)).collect(),
+            draws: plays
+                .iter()
+                .filter(|(_, _, d)| d.times > 0)
+                .map(|(name, _, d)| (name.clone(), *d))
+                .collect(),
+        }
+    }
+
+    fn count(&self) -> Result<(), Halt> {
+        let n = self.positions.get() + 1;
+        self.positions.set(n);
+        self.plays.borrow_mut()[self.playing.get()].1 += 1;
+        if n.is_multiple_of(ASK_EVERY) && (self.stop)(n) {
+            return Err(Halt::Stopped);
+        }
+        Ok(())
+    }
+
+    /// The position's odds, playing the best line: exact when above `least`, else a number
+    /// that is at most `least` and at least the odds.
+    fn value(&self, s: &Session<'a>, least: f64) -> Result<f64, Halt> {
+        self.count()?;
+        if s.state().turn > self.search.last_turn {
+            return Ok(self.search.checked(s));
+        }
+        let me = self.search.player;
+        match s.pause() {
+            Pause::Commands(p) if *p == me => self.commands(s, least),
+            Pause::Commands(_) => Ok(self.search.checked(s)),
+            Pause::Ended => Ok(0.0),
+            Pause::Stopped(e) => Err(SolveError::Engine(e.clone()).into()),
+            Pause::Choice(choice) if choice.player == me => self.picks(s, choice, least),
+            Pause::Choice(choice) => {
+                let mut sum = 0.0;
+                for (picks, p) in super::their_answers(choice)? {
+                    sum += p * self.value(&after(s, |n| n.answer(&picks).is_ok()), -1.0)?;
+                }
+                Ok(sum)
+            }
+            Pause::Chance(chance) => match chance.kind {
+                ChanceKind::Cards { player, count } | ChanceKind::Prizes { player, count }
+                    if player == me =>
+                {
+                    self.draw(s, chance, count, least)
+                }
+                _ => {
+                    let mut sum = 0.0;
+                    let playing = self.playing.get();
+                    for (outcome, p) in self.search.all_outcomes(s, chance) {
+                        self.playing.set(playing);
+                        sum += p * self.value(&after(s, |n| n.call(outcome).is_ok()), -1.0)?;
+                    }
+                    Ok(sum)
+                }
+            },
+        }
+    }
+
+    /// What matters here, checked against what the line's last draw took as alike.
+    fn relevant(&self, s: &Session<'a>) -> Rc<Relevant> {
+        let relevant = self.relevance.at(s, self.depth.get() > 0);
+        if let Some(drawn) = &*self.drawn.borrow()
+            && !Rc::ptr_eq(drawn, &relevant)
+            && self
+                .checked
+                .borrow_mut()
+                .insert((Rc::as_ptr(drawn), Rc::as_ptr(&relevant)))
+            && let Some(cards) = relevant.tells_apart(drawn)
+        {
+            self.told_apart.borrow_mut().extend(cards.iter().cloned());
+        }
+        relevant
+    }
+
+    /// The player's own turn to play.
+    fn commands(&self, s: &Session<'a>, least: f64) -> Result<f64, Halt> {
+        if self.search.holds(s) {
+            return Ok(1.0);
+        }
+        if !self.search.reacher.possible(self.search.goal, s.state()) {
+            return Ok(0.0);
+        }
+        let relevant = self.relevant(s);
+        let key = self.position_key(s, &relevant);
+        // The most it can be worth at this depth.
+        let mut most = 1.0f64;
+        let depth = self.depth.get();
+        if let Some(kept) = self.kept(key.as_ref()) {
+            if kept.answers(depth, least) {
+                return Ok(self.met_before(kept));
+            }
+            if kept.whole || kept.depth == depth {
+                most = kept.odds;
+            }
+        }
+        // The most it can be worth at any depth. It takes long to work out, so only where it
+        // often ends the search, or once a play has odds to compare with it.
+        let known = Cell::new(None);
+        let ceiling = || match known.get() {
+            Some(ceiling) => ceiling,
+            None => {
+                let ceiling = self.search.ceiling(s).unwrap_or(1.0);
+                known.set(Some(ceiling));
+                ceiling
+            }
+        };
+        if self.try_ceiling() && ceiling() <= least.max(0.0) {
+            self.bounded.set(self.bounded.get() + 1);
+            self.ceilings.borrow_mut()[self.playing.get()].1 += 1;
+            self.keep(key, ceiling(), ceiling() <= 0.0, true);
+            return Ok(ceiling());
+        }
+        // The plays that only draw aren't tried without a draw left: cut off.
+        let outer = self.cut.replace(relevant.more_with_draws);
+        let enough = |odds: f64| odds >= most - NEAR || odds >= ceiling() - NEAR;
+        let odds = self.best_play(s, &relevant, &enough, least, key.as_ref())?;
+        // Nothing deeper beats the ceiling.
+        let whole = !self.cut.get() || (odds > 0.0 && odds >= ceiling() - NEAR);
+        self.cut.set(outer || !whole);
+        self.keep(key, odds, odds > least || odds <= 0.0, whole);
+        Ok(odds)
+    }
+
+    /// The position's key, ignored cards by kind. The kinds go by what is in the key and by
+    /// whether a draw is left.
+    fn position_key(&self, s: &Session, relevant: &Relevant) -> Option<Key> {
+        let mut key = self
+            .keys
+            .merging_kinds(s, self.search.player, &relevant.ignored)?;
+        key.push(relevant.more_with_draws as u32);
+        Some(key)
+    }
+
+    /// Whether to work out the ceiling before any play is tried: by how often it ended the
+    /// search so far after the same play. It only decides the time spent, never the odds.
+    fn try_ceiling(&self) -> bool {
+        let playing = self.playing.get();
+        let mut ceilings = self.ceilings.borrow_mut();
+        if ceilings.len() <= playing {
+            ceilings.resize(playing + 1, (0, 0, 0));
+        }
+        let (tried, ended, asked) = &mut ceilings[playing];
+        *asked += 1;
+        let worth =
+            *tried < CEILING_TRIES || *ended * CEILING_WORTH >= *tried || asked.is_multiple_of(CEILING_AGAIN);
+        *tried += worth as u64;
+        worth
+    }
+
+    fn kept(&self, key: Option<&Key>) -> Option<Kept> {
+        self.table.borrow().get(key?).copied()
+    }
+
+    /// A value from the table, its draws cut off counted as cut off here.
+    fn met_before(&self, kept: Kept) -> f64 {
+        self.repeats.set(self.repeats.get() + 1);
+        if !kept.whole {
+            self.cut.set(true);
+        }
+        kept.odds
+    }
+
+    fn keep(&self, key: Option<Key>, odds: f64, exact: bool, whole: bool) {
+        if let Some(key) = key {
+            let depth = self.depth.get();
+            self.table.borrow_mut().insert(
+                key,
+                Kept {
+                    odds,
+                    exact,
+                    depth,
+                    whole,
+                },
+            );
+        }
+    }
+
+    fn best_play(
+        &self,
+        s: &Session<'a>,
+        relevant: &Relevant,
+        enough: &dyn Fn(f64) -> bool,
+        least: f64,
+        key: Option<&Key>,
+    ) -> Result<f64, Halt> {
+        let state = s.state();
+        let table = self.keys.table(s);
+        let mut plays: Vec<(Key, Command)> = {
+            profile!("forward: the plays");
+            let mut seen: HashSet<Key> = HashSet::new();
+            s.legal_commands()
+                .into_iter()
+                .filter(|(command, legal)| legal.is_ok() && self.worth_trying(s, relevant, command))
+                .map(|(command, _)| (self.play_class(s, relevant, &table, &command), command))
+                .filter(|(class, _)| seen.insert(class.clone()))
+                .collect()
+        };
+        let first = key.and_then(|k| self.first.borrow().get(k).cloned());
+        plays.sort_by_key(|(class, command)| {
+            let hint = self.search.reacher.hint(self.search.goal, state, command);
+            (first.as_ref() != Some(class), std::cmp::Reverse(hint))
+        });
+        let mut best = 0.0f64;
+        for (class, command) in plays {
+            self.playing.set(self.play_number(s, &command));
+            let odds = self.value(&after(s, |n| n.submit(command).is_ok()), best.max(least))?;
+            if odds > best {
+                best = odds;
+                if let Some(key) = key {
+                    self.first.borrow_mut().insert(key.clone(), class);
+                }
+            }
+            if best > 0.0 && enough(best) {
+                break;
+            }
+        }
+        Ok(best)
+    }
+
+    /// The number the play's work is counted under, by the card played.
+    fn play_number(&self, s: &Session, command: &Command) -> usize {
+        let name = |id: Id| s.card(id).map_or("?", |c| c.name.as_str());
+        let words = match command {
+            Command::PlayCard { card } => format!("play {}", name(*card)),
+            Command::PlayBasic { card } => format!("bench {}", name(*card)),
+            Command::AttachEnergy { card, .. } => format!("attach {}", name(*card)),
+            Command::Evolve { card, .. } => format!("evolve into {}", name(*card)),
+            Command::UseAbility { pokemon } => {
+                let state = s.state();
+                let me = &state.players[self.search.player as usize];
+                let top = me
+                    .active
+                    .iter()
+                    .chain(&me.bench)
+                    .find(|pk| pk.stack.contains(pokemon))
+                    .and_then(|pk| pk.stack.last());
+                format!("Ability of {}", name(*top.unwrap_or(pokemon)))
+            }
+            Command::Retreat { .. } => "retreat".into(),
+            Command::UseStadium => "use the Stadium".into(),
+            Command::PlaceStart { .. } | Command::Attack { .. } | Command::EndTurn => format!("{command:?}"),
+        };
+        let mut plays = self.plays.borrow_mut();
+        plays.iter().position(|(w, ..)| *w == words).unwrap_or_else(|| {
+            plays.push((words, 0, Draws::default()));
+            plays.len() - 1
+        })
+    }
+
+    /// Whether the play can matter (`relevance.rs`). Ending the turn and attacking come after
+    /// the goal is checked.
+    fn worth_trying(&self, s: &Session, relevant: &Relevant, command: &Command) -> bool {
+        let state = s.state();
+        if relevant.hand_size && !matches!(command, Command::EndTurn | Command::Attack { .. }) {
+            return true;
+        }
+        let is = |id: Id, set: &BTreeSet<Print>| state.print_of(id).is_some_and(|p| set.contains(p));
+        match command {
+            Command::PlayBasic { card } | Command::Evolve { card, .. } => is(*card, &relevant.in_play),
+            Command::PlayCard { card } => is(*card, &relevant.plays),
+            Command::AttachEnergy { card, onto } => {
+                let me = &state.players[self.search.player as usize];
+                let active = me.active.as_ref().is_some_and(|pk| pk.stack.contains(onto));
+                relevant.energy || (relevant.active && active) || is(*card, &relevant.plays)
+            }
+            Command::UseAbility { pokemon } => {
+                let me = &state.players[self.search.player as usize];
+                me.active
+                    .iter()
+                    .chain(&me.bench)
+                    .find(|pk| pk.stack.contains(pokemon))
+                    .is_some_and(|pk| is(pk.stack[pk.stack.len() - 1], &relevant.in_play))
+            }
+            Command::Retreat { .. } => relevant.active,
+            Command::UseStadium => state.stadium.iter().any(|&id| {
+                s.card(id)
+                    .and_then(|c| cards::of(&c.id))
+                    .is_some_and(|d| d.stadium_use.is_some())
+            }),
+            Command::PlaceStart { .. } => true,
+            Command::EndTurn | Command::Attack { .. } => false,
+        }
+    }
+
+    /// The play's class: of plays in one class, one is tried. Attaching an Energy only for
+    /// what attaching it does, every Pokémon that doesn't matter in play is alike.
+    fn play_class(
+        &self,
+        s: &Session,
+        relevant: &Relevant,
+        table: &super::key::Table,
+        command: &Command,
+    ) -> Key {
+        let state = s.state();
+        if let Command::AttachEnergy { card, onto } = command
+            && !relevant.energy
+            && !relevant.active
+        {
+            let me = &state.players[self.search.player as usize];
+            let matters = me
+                .active
+                .iter()
+                .chain(&me.bench)
+                .find(|pk| pk.stack.contains(onto))
+                .and_then(|pk| state.print_of(*pk.stack.last()?))
+                .is_some_and(|p| relevant.in_play.contains(p));
+            // What it sets off depends on the Pokémon too (`AttachTrigger::onto`).
+            let fires = s.card(*card).zip(s.card(*onto)).is_some_and(|(card, onto)| {
+                matches!(cards::of(&card.id).map(|d| &d.effect),
+                    Some(cards::CardEffect::Energy(e))
+                        if e.on_attach.as_ref().is_some_and(|t| t.onto.as_ref().is_none_or(|f| f.passes(onto))))
+            });
+            if !matters {
+                let mut class = self.keys.card(state, table, *card);
+                class.extend([DRAW, fires as u32]);
+                return class;
+            }
+        }
+        self.keys.command(state, table, command)
+    }
+
+    /// The player's own choice within a play.
+    fn picks(&self, s: &Session<'a>, choice: &Choice, least: f64) -> Result<f64, Halt> {
+        let sets = match choice.only_answer() {
+            Some(one) => vec![one],
+            None => self.pick_sets(s, choice),
+        };
+        let mut best = 0.0f64;
+        let playing = self.playing.get();
+        for picks in sets {
+            self.playing.set(playing);
+            best = best.max(self.value(&after(s, |n| n.answer(&picks).is_ok()), best.max(least))?);
+            if best >= 1.0 {
+                break;
+            }
+        }
+        Ok(best)
+    }
+
+    /// The answers worth trying: one per set of classes. A search the ignored kinds are split by
+    /// takes as many ignored cards as it has room for beside the wanted ones (a thinner deck,
+    /// for nothing), any other as few as it can, and a discard takes ignored cards first.
+    fn pick_sets(&self, s: &Session<'a>, choice: &Choice) -> Vec<Vec<Pick>> {
+        let relevant = self.relevant(s);
+        let state = s.state();
+        let table = self.keys.table(s);
+        let me = &state.players[self.search.player as usize];
+        // The kind of a card that is ignored where it is.
+        let ignored = |pick: &Pick| -> Option<usize> {
+            let print = match pick {
+                Pick::Print(print) => print.as_str(),
+                Pick::Card(id) if me.hand.contains(id) || me.discard.contains(id) => state.print_of(*id)?,
+                _ => return None,
+            };
+            relevant
+                .ignored
+                .iter()
+                .position(|kind| kind.iter().any(|p| p == print))
+        };
+        let classes: Vec<Key> = choice
+            .options
+            .iter()
+            .map(|pick| match ignored(pick) {
+                Some(kind) => vec![DRAW, kind as u32],
+                None => self.keys.pick(state, &table, pick),
+            })
+            .collect();
+        let mut sets = match choice.only.is_empty() {
+            true => super::pick_sets_by_class(&choice.options, &classes, choice.min, choice.max),
+            false => super::only_by_class(choice, &classes),
+        };
+        let count = |set: &[Pick]| set.iter().filter(|pick| ignored(pick).is_some()).count();
+        match choice.kind {
+            ChoiceKind::Search => {
+                let roomy = matches!(s.effects_ahead().next(),
+                    Some(Effect::Search { filter, .. }) if relevant.roomy.contains(&filter));
+                let class_of =
+                    |pick: &Pick| choice.options.iter().position(|o| o == pick).map(|i| &classes[i]);
+                let wanted = |set: &[Pick]| {
+                    let mut wanted: Vec<_> = set
+                        .iter()
+                        .filter(|p| ignored(p).is_none())
+                        .map(class_of)
+                        .collect();
+                    wanted.sort();
+                    wanted
+                };
+                // How many ignored cards go with each choice of wanted ones.
+                let mut taken: HashMap<Vec<Option<&Key>>, usize> = HashMap::new();
+                for set in &sets {
+                    let n = count(set);
+                    let taken = taken.entry(wanted(set)).or_insert(n);
+                    *taken = if roomy { n.max(*taken) } else { n.min(*taken) };
+                }
+                sets.retain(|set| count(set) == taken[&wanted(set)]);
+                sets.sort_by_key(|set| std::cmp::Reverse(set.len()));
+            }
+            ChoiceKind::Discard => {
+                let most = sets.iter().map(|set| count(set)).max().unwrap_or(0);
+                sets.retain(|set| count(set) == most);
+            }
+            _ => {}
+        }
+        sets
+    }
+
+    /// A draw of the player's, or which of their cards are prizes: the average over its groups,
+    /// the likeliest first.
+    fn draw(&self, s: &Session<'a>, chance: &Chance, count: u32, least: f64) -> Result<f64, Halt> {
+        let depth = self.depth.get();
+        if depth == 0 {
+            self.cut.set(true);
+            return Ok(0.0);
+        }
+        // Its groups go by what matters after it.
+        self.depth.set(depth - 1);
+        let relevant = self.relevant(s);
+        self.depth.set(depth);
+        let key = self.draw_key(s, chance, &relevant);
+        if let Some(kept) = self.kept(key.as_ref()).filter(|k| k.answers(depth, least)) {
+            return Ok(self.met_before(kept));
+        }
+        let classes = classes(&relevant, chance);
+        let kinds = classes.len();
+        let mut groups = groups_of(chance, classes, count);
+        let playing = self.playing.get();
+        let outer = self.cut.replace(false);
+        self.depth.set(depth - 1);
+        let before = self.drawn.replace(Some(relevant.clone()));
+        let (mut sum, mut left, mut played, mut exact) = (0.0, 1.0f64, 0, true);
+        loop {
+            let next = {
+                profile!("forward: list groups");
+                groups.next_counted()
+            };
+            let Some((outcome, p, _)) = next else { break };
+            played += 1;
+            left = (left - p).max(0.0);
+            // What this group has to beat for the draw to beat `least` with every later one won.
+            let needed = (least - sum - left) / p;
+            self.playing.set(playing);
+            let odds = self.value(&after(s, |n| n.call(outcome).is_ok()), needed)?;
+            sum += p * odds;
+            if odds <= needed {
+                sum += left;
+                exact = false;
+                break;
+            }
+        }
+        self.depth.set(depth);
+        self.drawn.replace(before);
+        {
+            let mut plays = self.plays.borrow_mut();
+            let draws = &mut plays[playing].2;
+            draws.times += 1;
+            draws.groups += played;
+            draws.kinds = draws.kinds.max(kinds);
+            draws.widest = draws.widest.max(played);
+        }
+        let whole = !self.cut.get();
+        self.cut.set(outer || !whole);
+        let sum = super::at_most_1(sum);
+        self.keep(key, sum, exact, whole);
+        Ok(sum)
+    }
+
+    /// The draw's key: the position, the draw with its pool by class, and the steps left of the
+    /// play.
+    fn draw_key(&self, s: &Session, chance: &Chance, relevant: &Relevant) -> Option<Key> {
+        profile!("forward: draw key");
+        let mut key: Key = vec![DRAW];
+        key.extend(self.position_key(s, relevant)?);
+        let mut chance = chance.clone();
+        for (i, kind) in relevant.ignored.iter().enumerate() {
+            let of_kind = |print: &str| kind.iter().any(|p| p == print);
+            let n: u32 = chance
+                .pool
+                .iter()
+                .filter(|(p, _)| of_kind(p))
+                .map(|(_, n)| n)
+                .sum();
+            chance.pool.retain(|(p, _)| !of_kind(p));
+            chance.pool.push((i.to_string(), n));
+        }
+        key.extend(format!("{chance:?}|{}", s.work_left()).bytes().map(u32::from));
+        Some(key)
+    }
+}
+
+/// The draw's pool by class: each print that matters, then each kind of ignored cards.
+fn classes(relevant: &Rc<Relevant>, chance: &Chance) -> Vec<Vec<(Print, u32)>> {
+    let mut apart = Vec::new();
+    let mut kinds: Vec<Vec<(Print, u32)>> = vec![Vec::new(); relevant.ignored.len()];
+    for (print, n) in &chance.pool {
+        match relevant.ignored.iter().position(|kind| kind.contains(print)) {
+            Some(i) => kinds[i].push((print.clone(), *n)),
+            None => apart.push(vec![(print.clone(), *n)]),
+        }
+    }
+    apart.extend(kinds.into_iter().filter(|kind| !kind.is_empty()));
+    apart
+}
+
+/// The session after a command, answer or outcome the engine offered.
+fn after<'a>(s: &Session<'a>, play: impl FnOnce(&mut Session<'a>) -> bool) -> Session<'a> {
+    let mut next = s.clone();
+    assert!(play(&mut next), "the engine offered it");
+    next
+}
