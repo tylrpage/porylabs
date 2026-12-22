@@ -149,7 +149,8 @@ Pokémon that share a name but differ, such as the two Dunsparce, are **kinds** 
   (in 10% or more of its lists with that name) and asks how many "of either kind", so no answer
   is wrong over which one. The model's odds use names too.
 - **No question asks which kind** (owner): knowing the deck plays Shaymin is knowing which Shaymin.
-- **Tech kinds go in the why:** a kind that some lists add is named with its share. "4 Abra. 30% of
+- **Tech kinds go in the why:** a kind that 3% or more of the archetype's lists add is named
+  with its share. "4 Abra. 30% of
   lists play one of them as the Teleporter Abra."
 - **Deck facts may be about a kind**, on either side: "with this card, the deck plays the other
   Annihilape".
