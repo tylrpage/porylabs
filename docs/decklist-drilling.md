@@ -17,7 +17,7 @@ designed 2026-12-21, not built. **(owner)** marks what the owner decided; the re
 | Archetype, hard | Which deck is this? | Typing, then picking from every archetype (owner) |
 | Staple count | How many copies of this card? | 0 to 4 (owner) |
 | Energy count | How many basic Metal Energy? or: how many Energy in all? (owner) | A number |
-| Which kind | Which Alakazam does this deck play? | One of the kinds shown, or both |
+| Tech (proposed) | Which of these is this deck likely to play? | Four choices, one right |
 | Count from a fact | The same, where a card shown changes the usual answer | 0 to 4 |
 
   The page never says that a count question rests on a fact: spotting that is the skill.
@@ -140,7 +140,7 @@ tournaments, among archetypes with enough lists to ask about. No damping: the mo
 Dragapult, was 9.5% of entries (2026-12-08 to 22), and the top five 38%. The page doesn't show the
 weights or any share of the field. Someone preparing for a rarer deck uses the filter.
 
-## Prints and kinds (owner: count kinds together, and ask about them where there is a pattern)
+## Prints and kinds (owner: count kinds together)
 
 Prints with the same text (Boss's Orders, basic Energy) are one card, as in the rest of the site.
 Pokémon that share a name but differ, such as the two Dunsparce, are **kinds** of that name.
@@ -148,9 +148,7 @@ Pokémon that share a name but differ, such as the two Dunsparce, are **kinds** 
 - **Counts are of the name, all kinds together.** The question shows every kind the archetype plays
   (in 10% or more of its lists with that name) and asks how many "of either kind", so no answer
   is wrong over which one. The model's odds use names too.
-- **Which kind?** is a question of its own: the kinds are shown, and the player picks one of them,
-  or both. Asked only where one answer holds 80% of the lists. Kinds are told apart by their
-  attacks and Abilities, never by set code.
+- **No question asks which kind** (owner): knowing the deck plays Shaymin is knowing which Shaymin.
 - **Tech kinds go in the why:** a kind that some lists add is named with its share. "4 Abra. 30% of
   lists play one of them as the Teleporter Abra."
 - **Deck facts may be about a kind**, on either side: "with this card, the deck plays the other
@@ -168,6 +166,26 @@ were played in more than one kind. For the 76 pairs of archetype and name played
 
 Totals stay steady while the kinds vary (Mega Lucario's Dunsparce: 2 or 3 in all, split many ways),
 which is why the count is of the name.
+
+## Tech questions (proposed)
+
+A **tech** is a card that 5 to 40% of an archetype's lists play. Two questions, both with four
+choices:
+
+- **What goes with it?** The cards shown include a tech, and the player picks the card that usually
+  comes with it: "This Mega Rayquaza deck shows Glass Trumpet. Which is it likely to play too?"
+  Terapagos ex; the other choices are techs of the same archetype that rarely come with it. The
+  link is a deck fact, checked in newer lists like the rest.
+- **What might it play?** "Which of these do some Dragapult decks play?" Dudunsparce ex (37%); the
+  other choices are cards popular in other decks that this one almost never plays. It teaches
+  what to watch for when nothing has given it away.
+
+Tried on the 22 archetypes with 60 or more distinct lists before 2026-12-10: 312 techs, 217 of them
+nearly always one copy. 63 links between a tech and another card at least doubled its odds, to half
+or more; 40 held in later lists.
+Many are groups that come together: Terapagos ex, Glass Trumpet and Area Zero Underdepths in Mega
+Rayquaza; Piplup, Empoleon ex and Rare Candy in Mega Excadrill. A group is one deck fact, and the
+why names all of it.
 
 ## Which answers are right (owner: an answer is right when it isn't wrong)
 
@@ -227,7 +245,7 @@ other endpoints.
 
 | Field | Holds |
 |---|---|
-| type | archetype, count, Energy count, which kind, or count from a deck fact |
+| type | archetype, count, Energy count, tech, or count from a deck fact |
 | archetype | the deck it is about |
 | card | the card counted; empty for an archetype question |
 | other card | the deck fact's other card, else empty |
