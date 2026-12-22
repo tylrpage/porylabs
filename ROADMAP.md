@@ -244,7 +244,11 @@ Later:
   input to the analysis, never stored in the record (`docs/adr/0001-no-guesses-in-records.md`)
 - ☐ Opponent combo odds ("Boss's Orders + 2 Energy next turn"), marked "based on an assumed
   list"
-- ☐ Guessing the opponent's list from meta data: see Open questions
+- ☐ Reading the opponent's deck ([ADR 0016](docs/adr/0016-reading-the-opponents-deck-on-the-server.md);
+  owner, 2026-12-21): add the cards you've seen, get what else is likely and how many copies.
+  First a local accuracy test (predict newer lists from older ones), then a separate page.
+  Later: a practice mode, archetype labels on Replays, and copies left in the replay view
+- ☐ Ask Limitless about using results derived from their API, before that page launches
 
 ## Card coverage (continuous, from M4) ☐
 - ☐ Meta ranking: a build step ranks card names by play in `data/test-decklists.json`, ships
@@ -265,8 +269,8 @@ Later:
 - ☐ The M3.5 importer's per-card table moves into the card files
 
 ## M11 — Real-deck regression suite (internal) ☐
-The site never shows meta data or decklists: users import their own lists. Real tournament
-lists are only a test set.
+The site never shows decklists: users import their own. Here, real tournament lists are only a
+test set (their other use is M10, ADR 0016).
 - ☐ CI runs the native solver over the test decklists: no crashes, results stable across
   changes, a performance budget per deck
 - ☐ Report which cards in the test decklists are unsupported, to steer card coverage
@@ -291,10 +295,6 @@ lists are only a test set.
 ---
 
 ## Open questions
-- Guessing an opponent's list from meta data (M10): conflicts with "no meta information or
-  other people's decklists" in `CLAUDE.md`. Likely shape: data on how card counts relate,
-  without players, placements or shares, used only to suggest fills. Needs its own planning
-  session (owner, 2026-11-30).
 - Basic Energy spellings seen: PTCG Live `Basic {G} Energy SVE 1`, Limitless
   `Psychic Energy MEE`.
 - Does pokemon-tcg-data add the next set (likely January)? If not, switch new sets to

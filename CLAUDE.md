@@ -12,9 +12,11 @@ odds from a decklist are the same flow from node 0 of a new record; the odds pag
 the quick calculator. No free-play "Explore" mode ([ADR 0003](docs/adr/0003-analysis-not-explore.md)).
 
 Out of scope for now (needs strong bots): matchup tables, practice opponents, full
-win-probability game review. Never in scope: meta information or other people's decklists.
-Real tournament decklists (from Limitless) are only an internal test set; store just the
-decklists, not players, placements or meta shares.
+win-probability game review. Not what the site is for: showing decklists, placements or meta
+shares. Tournament decklists (from Limitless) have two uses: an internal test set (just the
+decklists), and reading the opponent's deck (M10,
+[ADR 0016](docs/adr/0016-reading-the-opponents-deck-on-the-server.md)), which may show archetype
+names and card odds, never a list. Never store player names.
 
 Milestones and their plans live in `ROADMAP.md` (high level, no tickets); tickets are GitHub
 issues. Update the roadmap when a milestone's status or plan changes, and this file as
@@ -84,7 +86,8 @@ merge commit, never pushing): `docs/parallel-sessions.md`.
 
 ## Constraints
 - **Standard format only.** Legality from a configurable list of regulation marks.
-- Near-zero running costs: static site, all compute client-side, no backend at first.
+- Near-zero running costs: static site, compute client-side. The exceptions run on Cloudflare's
+  free tier: reports, share links, and reading the opponent's deck (ADR 0016, decided, not built).
 - Non-commercial fan site. Never host card images: previews link to TCGdex's CDN, with a
   pokemontcg.io fallback (never Scrydex), one URL per card in `cards.json`. Every page
   carries the "not affiliated with Nintendo / The Pokémon Company / Creatures / GAME FREAK"
