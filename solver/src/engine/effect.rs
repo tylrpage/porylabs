@@ -12,8 +12,9 @@ use crate::cards::{self, Ability, CardEffect, PokemonEffect, Script};
 use crate::game::action::{ActionKind, ChangeKind, Coin, ConditionKind, DeckPos, NewCard, Seen, Zone};
 use crate::game::fold::with_known_cards;
 use crate::game::queries::{
-    abilities_used_this_turn, ability_named_used_this_turn, bench_limit, has_seen_deck, prizes_remaining,
-    stadium_played_this_turn, stadium_used_this_turn, supporter_played_this_turn, tool_limit, unseen,
+    abilities_used_this_turn, ability_named_used_this_turn, bench_limit, going_firsts_first_turn,
+    has_seen_deck, prizes_remaining, stadium_played_this_turn, stadium_used_this_turn,
+    supporter_played_this_turn, tool_limit, unseen,
 };
 use crate::game::record::Contents;
 use crate::game::{Id, Player};
@@ -726,8 +727,7 @@ pub(super) fn check_play(s: &Session, player: Player, card: Id) -> Result<(), Re
         return Ok(());
     }
     if data.is_supporter() {
-        // Global turn 1 is the first player's first turn.
-        if s.state.turn == 1 && !script(s, card).first_turn_going_first {
+        if going_firsts_first_turn(&s.state) && !script(s, card).first_turn_going_first {
             return Err(Reason::FirstTurnGoingFirst);
         }
         if supporter_played_this_turn(&s.state, s.cards, player) {

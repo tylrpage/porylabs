@@ -158,6 +158,11 @@ pub fn ability_named_used_this_turn(state: &State, cards: &Cards, player: Player
         .any(|c| c.abilities.iter().any(|a| a.name.contains(part)))
 }
 
+/// Whether it is the first turn of the player going first: they can't attack or play a Supporter.
+pub fn going_firsts_first_turn(state: &State) -> bool {
+    state.turn == 1
+}
+
 /// Whether the player has attached an Energy from their hand this turn (the once-per-turn
 /// attachment, an `attachEnergy` action). Energy attached by effects doesn't count.
 pub fn energy_attached_this_turn(state: &State, player: Player) -> bool {

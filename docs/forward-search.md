@@ -41,13 +41,14 @@ what must hold. Every field of a card file is named there, so a new condition, l
 field doesn't compile until it is described. Relevance names none of them. How each is read:
 
 - **What must hold** (a Pokémon or a Stadium of a name, the Active, an Energy or a Tool attached,
-  room) is wanted. What an earlier turn decided is asked of the engine, and a play that fails it is
+  room, a Pokémon the effect or trigger can apply to) is wanted. What an earlier turn decided is asked of the engine, and a play that fails it is
   out. The Prize cards left change only by a Knock Out (below). What an earlier step of the play must have
   done is a move of the play, and its cards are wanted.
 - **The cards a play moves** are wanted where it takes them from: a cost's cards in the hand, a Pokémon
-  that passes on the Bench for a switch. A cost of any cards wants none while the hand has enough;
-  when it is too small, a play that leaves more cards in the hand than it takes helps. The
-  cards such a play finds are told apart from the draw on.
+  that passes on the Bench for a switch. While a play that helps has a cost of any
+  cards, every play that leaves more cards in the hand than it takes helps too: the hand may have
+  enough cards but none to spare. An Ability that runs when its card is played from the hand takes that card
+  as well (Meowth ex's search leaves no more than before), unless the card is wanted in play anyway.
 - **Limits** are the engine's queries (`Limit::reached`). A limit on each Pokémon is a new one for a
   Pokémon that comes into play.
 
@@ -55,9 +56,10 @@ field doesn't compile until it is described. Relevance names none of them. How e
 play whose limits aren't reached and whose needs could hold puts its cards into play, over and over until
 nothing more joins. Which Pokémon may evolve is the engine's answer, for each in play now and for one
 put into play or evolved this turn (`Session::could_evolve_once_put_into_play`, `could_evolve_twice`).
-A goal's Pokémon that can't get into play this way is a final 0%. A card that changes when a
-Pokémon may evolve (Forest of Vitality) changes the engine's rule and adds a `Change`, which relevance
-doesn't compile without reading. A card attached in play isn't gone while something takes cards from the
+A goal's Pokémon that can't get into play this way is a final 0%. Those answers are for
+the board as it is, and for any Pokémon alike. A card that changes when a Pokémon may evolve (Forest of
+Vitality) has no card file yet, so it is named as not known; its ticket has to make the two
+queries ask about the Pokémon, and relevance count a play that can still lift the rule. A card attached in play isn't gone while something takes cards from the
 discard pile, since the retreat discards Energy (`Returns::attached`; the ceiling and the
 exhaustive search read it too).
 
@@ -77,7 +79,8 @@ part of a card that uses it (an Ability, an attack, a Trainer's or Energy's text
 relevance leaves it out, the rest of the card counts, and the answer names it
 (`Odds::not_supported`; `this_turn` is false for an attack or a trigger of the opponent's turn, which
 no goal of this turn could see). When such a part runs by itself on another play (an attach
-trigger), or a Stadium in play does, no two cards are counted as alike.
+trigger), or a Stadium in play does, no two cards are counted as alike. A card with text and no card
+file is named the same way, part by part.
 
 **Known but for a Knock Out.** Damage counters placed or moved, and a change of HP (as it starts or
 ends), may Knock Out a Pokémon, and Prize cards are taken for it. That isn't read as a gain:

@@ -15,8 +15,8 @@ use std::cmp::Ordering;
 use crate::cards::{self, Script};
 use crate::game::action::{ActionKind, ChangeKind, Coin, ConditionKind, EndReason, Loc, Zone};
 use crate::game::queries::{
-    bench_limit, devolved_this_turn, energy_attached_this_turn, paralysis_ends, play_turns,
-    retreated_this_turn,
+    bench_limit, devolved_this_turn, energy_attached_this_turn, going_firsts_first_turn, paralysis_ends,
+    play_turns, retreated_this_turn,
 };
 use crate::game::state::Conditions;
 use crate::game::{Id, Player, Viewer};
@@ -646,8 +646,7 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
             if active_attack(s, player, attack).is_none() {
                 return Err(Reason::NotAnOption);
             }
-            // Global turn 1 is the first player's first turn.
-            if s.state.turn == 1 {
+            if going_firsts_first_turn(&s.state) {
                 return Err(Reason::FirstTurnGoingFirst);
             }
             stopped_by_condition(s, player)?;

@@ -49,8 +49,6 @@ struct Turn<'a> {
     /// The engine would let a Pokémon put into play now evolve this turn, and one evolved now.
     new_may_evolve: bool,
     evolved_may_evolve: bool,
-    /// The cards in the player's hand, no more than the most a cost could want.
-    hand: usize,
     /// The player has at most one Benched Pokémon.
     small_bench: bool,
     /// The cards attached to the player's Pokémon, by the decklist's print.
@@ -93,6 +91,10 @@ struct Now<'a, 't> {
     /// The moves into play each of the player's prints may still make, from where to where, in
     /// the order of `Relevance::prints`. A Pokémon already in play that moves isn't one.
     arrives: Vec<Vec<(At, At)>>,
+    /// The plays that can still be made: the game's own, each print's, and the Stadium in play's.
+    game: Vec<&'static Play<'static>>,
+    runs: Vec<Vec<Run>>,
+    stadium_runs: Vec<Run>,
 }
 
 impl<'a> std::ops::Deref for Now<'a, '_> {
@@ -184,20 +186,16 @@ struct Wants<'a> {
     their_bench: bool,
     /// Where a play that helps needs room.
     room: Vec<At>,
-    /// A play that helps discards cards of any kind from the hand, and there are too few now: a
-    /// play that brings any helps.
-    any_card: bool,
-    /// Such a play may run short later in the turn: the plays that leave more cards in the hand
-    /// than they take from it, and what they find, are told apart.
+    /// A play that helps discards cards of any kind from the hand: a play that leaves more cards
+    /// there than it takes helps, since the hand may have too few to spare.
     open_cost: bool,
-    fodder: BTreeSet<&'a str>,
     /// The moves out of the deck and the discard pile that bring something wanted: what makes a
     /// card worth putting there.
     takes: Vec<Move<'static>>,
 }
 
 impl Wants<'_> {
-    fn size(&self) -> [usize; 13] {
+    fn size(&self) -> [usize; 11] {
         [
             self.loose.len(),
             self.in_play.len(),
@@ -209,9 +207,7 @@ impl Wants<'_> {
             self.their_bench as usize,
             self.takes.len(),
             self.room.len(),
-            self.any_card as usize,
             self.open_cost as usize,
-            self.fodder.len(),
         ]
     }
 }
@@ -289,6 +285,22 @@ impl Text {
     }
 }
 
+/// The parts with text of a card that has no card file.
+fn no_card_file(card: &Card) -> Vec<NotSupported> {
+    let part = |part: Option<&str>, this_turn| NotSupported {
+        card: card.id.clone(),
+        part: part.map(String::from),
+        what: "what it does: it has no card file",
+        this_turn,
+    };
+    let abilities = card.abilities.iter().map(|a| part(Some(&a.name), true));
+    let attacks = card.attacks.iter().filter(|a| !a.text.is_empty());
+    let attacks = attacks.map(|a| part(Some(&a.name), false));
+    // A Trainer's or Special Energy's text is the whole card's.
+    let whole = (card.kind != Kind::Pokemon && !card.basic).then(|| part(None, true));
+    abilities.chain(attacks).chain(whole).collect()
+}
+
 pub(super) struct Relevance<'a> {
     cards: &'a Cards,
     reader: Reader,
@@ -304,8 +316,6 @@ pub(super) struct Relevance<'a> {
     /// The limits of the plays here, and the needs only an earlier turn decides.
     limits: BTreeSet<Limit>,
     fixed: Vec<Condition>,
-    /// The most cards of any kind a play here discards from the hand.
-    most_discarded: usize,
     goal: &'a Goal,
     player: Player,
     /// The player's prints: how many of each, the card and its card file.
@@ -371,10 +381,13 @@ fn wants_in_play(goal: &Goal, print: &str, card: &Card) -> bool {
 }
 
 /// A play of a card's text.
+#[derive(Clone)]
 struct Run {
     text: Rc<Text>,
     /// Which of the text's plays.
     which: usize,
+    /// The player's print whose text it is: the index in `Relevance::prints`.
+    of: Option<usize>,
 }
 
 impl std::ops::Deref for Run {
@@ -404,10 +417,9 @@ fn same_place(a: At, b: At) -> bool {
     std::mem::discriminant(&a) == std::mem::discriminant(&b)
 }
 
-/// How many cards of any kind of the player's choice the move takes from their hand.
-fn open_cost(m: &Move) -> u32 {
-    let open = m.whose.yours() && m.from == At::Hand && !in_play(m.to) && m.cards.is_any();
-    if open && m.how == How::Chosen { m.most } else { 0 }
+/// Whether the move takes cards of any kind, of the player's choice, from their hand.
+fn is_open_cost(m: &Move) -> bool {
+    m.whose.yours() && m.from == At::Hand && !in_play(m.to) && m.cards.is_any() && m.how == How::Chosen
 }
 
 /// Whether the move is a choice of the player's own cards from their deck.
@@ -446,7 +458,6 @@ impl<'a> Relevance<'a> {
             fires_knock_out: false,
             limits: BTreeSet::new(),
             fixed: Vec::new(),
-            most_discarded: 0,
             goal,
             player,
             prints,
@@ -457,7 +468,6 @@ impl<'a> Relevance<'a> {
         let plays = || texts.iter().flat_map(|text| &text.plays);
         let moves = || plays().flat_map(|play| &play.does.moves);
         out.places = moves().any(places);
-        out.most_discarded = moves().map(open_cost).max().unwrap_or(0) as usize;
         out.limits = plays()
             .chain(GAME.iter())
             .flat_map(|play| &play.limits)
@@ -499,7 +509,14 @@ impl<'a> Relevance<'a> {
             .filter_map(|&id| self.cards.of_print(state.print_of(id)?));
         let mut out: Vec<NotSupported> = Vec::new();
         for card in self.prints.iter().map(|(_, _, card, _)| *card).chain(on_table) {
-            let Some(def) = cards::of(&card.id) else { continue };
+            let Some(def) = cards::of(&card.id) else {
+                for one in no_card_file(card) {
+                    if !out.contains(&one) {
+                        out.push(one);
+                    }
+                }
+                continue;
+            };
             let ability = card.abilities.first().map(|a| a.name.clone());
             let text = self.text(def);
             let of_text = text.not_known.iter().map(|n| (ability.clone(), *n, true));
@@ -582,8 +599,6 @@ impl<'a> Relevance<'a> {
                 .collect(),
             new_may_evolve: s.could_evolve_once_put_into_play(),
             evolved_may_evolve: s.could_evolve_twice(),
-            // The card played isn't one of them.
-            hand: me.hand.len().min(self.most_discarded + 1),
             small_bench: me.bench.len() <= 1,
             attached: mine()
                 .flat_map(|(pk, _)| &pk.attached)
@@ -642,10 +657,18 @@ impl<'a> Relevance<'a> {
         let mut now = Now {
             turn,
             arrives: vec![Vec::new(); self.prints.len()],
+            game: Vec::new(),
+            runs: Vec::new(),
+            stadium_runs: Vec::new(),
         };
         loop {
+            now.game = GAME.iter().filter(|play| self.usable(play, None, &now)).collect();
+            now.runs = (0..self.prints.len()).map(|i| self.runs(&now, i)).collect();
+            now.stadium_runs = self.stadium_runs(&now);
+            let runs = now.runs.iter().flatten().chain(&now.stadium_runs);
+            let plays = now.game.iter().copied().chain(runs.map(|run| &**run));
             let mut joins: Vec<(usize, (At, At))> = Vec::new();
-            for m in self.moves_left(&now) {
+            for m in plays.flat_map(|play| &play.does.moves) {
                 let already_there = in_play(m.from) && m.from != At::Stack;
                 if !m.whose.yours() || !in_play(m.to) || already_there {
                     continue;
@@ -655,7 +678,7 @@ impl<'a> Relevance<'a> {
                     if m.cards.passes(card)
                         && !now.arrives[i].contains(&arrival)
                         && !joins.contains(&(i, arrival))
-                        && self.lands(&m, card, &now)
+                        && self.lands(m, card, &now)
                     {
                         joins.push((i, arrival));
                     }
@@ -668,21 +691,6 @@ impl<'a> Relevance<'a> {
                 now.arrives[i].push(arrival);
             }
         }
-    }
-
-    /// Every move of a play that can still be made.
-    fn moves_left(&self, now: &Now<'a, '_>) -> Vec<Move<'static>> {
-        let game = GAME.iter().filter(|play| self.usable(play, None, now));
-        let mut out: Vec<Move> = game.flat_map(|play| &play.does.moves).copied().collect();
-        for i in 0..self.prints.len() {
-            out.extend(self.runs(now, i).iter().flat_map(|run| run.does.moves.clone()));
-        }
-        out.extend(
-            self.stadium_runs(now)
-                .iter()
-                .flat_map(|run| run.does.moves.clone()),
-        );
-        out
     }
 
     /// Whether the move can put the card there: on a Pokémon that may evolve into it, by the
@@ -776,19 +784,15 @@ impl<'a> Relevance<'a> {
         if w.in_play.contains(print) && !(covered && !self.goal.may_tell_apart(print, card)) {
             w.loose.insert(print);
         }
-        for play in GAME.iter().filter(|play| self.usable(play, None, now)) {
+        for play in &now.game {
             self.played_by_the_rules(play, now, i, w);
         }
         let Some(def) = def else { return };
-        for run in self.runs(now, i) {
-            if w.open_cost && self.gains(&run, now) {
-                w.fodder.insert(print);
-                w.loose.insert(print);
-            }
-            if !self.helps(&run, now, w) {
+        for run in &now.runs[i] {
+            if !self.helps(run, run.of, now, w) {
                 continue;
             }
-            self.needs(&run, now, w);
+            self.needs(run, now, w);
             w.plays.insert(print);
             if run.at == At::InPlay {
                 w.in_play.insert(print);
@@ -863,14 +867,14 @@ impl<'a> Relevance<'a> {
     /// Adds what the game's plays with no card from the hand (the retreat) and the Stadium in
     /// play, whoever's it is, give and need.
     fn on_the_table(&self, now: &Now<'a, '_>, w: &mut Wants<'a>) {
-        for play in GAME.iter().filter(|play| play.at != At::Hand) {
-            if self.usable(play, None, now) && self.helps(play, now, w) {
+        for play in now.game.iter().filter(|play| play.at != At::Hand) {
+            if self.helps(play, None, now, w) {
                 self.needs(play, now, w);
             }
         }
-        for run in self.stadium_runs(now) {
-            if self.helps(&run, now, w) {
-                self.needs(&run, now, w);
+        for run in &now.stadium_runs {
+            if self.helps(run, run.of, now, w) {
+                self.needs(run, now, w);
             }
         }
         for text in self.texts_of(&now.stadium) {
@@ -892,6 +896,7 @@ impl<'a> Relevance<'a> {
                 let run = Run {
                     text: text.clone(),
                     which,
+                    of: None,
                 };
                 if run.at == At::Stadium && self.usable(&run, None, now) {
                     out.push(run);
@@ -913,6 +918,7 @@ impl<'a> Relevance<'a> {
         let run = |which| Run {
             text: text.clone(),
             which,
+            of: Some(i),
         };
         (0..text.plays.len())
             .map(run)
@@ -974,7 +980,7 @@ impl<'a> Relevance<'a> {
             // The table changes with the plays, and the engine says when it holds.
             Needs::ThisActive
             | Needs::ThisHas(_)
-            | Needs::ThisIs(_)
+            | Needs::Passing { .. }
             | Needs::HandSize
             | Needs::Bench(_)
             | Needs::Room(_)
@@ -1012,21 +1018,33 @@ impl<'a> Relevance<'a> {
             })
     }
 
-    /// Whether the play leaves more cards in the hand than it takes from it.
-    fn gains(&self, play: &Play<'static>, now: &Now<'a, '_>) -> bool {
-        let of = |is: &dyn Fn(&Move) -> bool| {
+    /// Whether the play leaves more cards in the hand than it takes from it. A play that runs when
+    /// its card (`of`) comes from the hand takes that card too, unless the card is wanted there
+    /// anyway.
+    fn gains(&self, play: &Play<'static>, of: Option<usize>, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
+        let takes_its_card = match play.fires {
+            Some(Fires::Moved {
+                from: Some(At::Hand),
+                to,
+            }) => match to {
+                At::Attached(_) => !(w.energy || w.active),
+                _ => of.is_none_or(|i| !w.in_play.contains(self.prints[i].0)),
+            },
+            _ => play.at == At::Hand,
+        };
+        let most = |is: &dyn Fn(&Move) -> bool| {
             let moves = play.does.moves.iter().filter(|m| m.whose.yours() && is(m));
             moves.fold(0u32, |sum, m| sum.saturating_add(m.most))
         };
-        let gained = of(&|m| m.to == At::Hand && (now.draws || !draws(m)));
-        gained > of(&|m| m.from == At::Hand).saturating_add((play.at == At::Hand) as u32)
+        let gained = most(&|m| m.to == At::Hand && (now.draws || !draws(m)));
+        gained > most(&|m| m.from == At::Hand).saturating_add(takes_its_card as u32)
     }
 
     /// Whether making this play can bring something wanted.
-    fn helps(&self, play: &Play<'static>, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
+    fn helps(&self, play: &Play<'static>, of: Option<usize>, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
         play.does.moves.iter().any(|m| self.move_helps(m, now, w))
             || play.does.changes.iter().any(|c| self.gives(*c, now, w))
-            || (w.any_card && self.gains(play, now))
+            || (w.open_cost && self.gains(play, of, now, w))
     }
 
     /// Whether a move brings something wanted: a card to where it is wanted, or one out of the way.
@@ -1199,11 +1217,7 @@ impl<'a> Relevance<'a> {
             self.want(needs, now, w);
         }
         for m in play.does.moves.iter().filter(|m| m.whose.yours()) {
-            let cost = open_cost(m) as usize;
-            if cost > 0 {
-                w.open_cost = true;
-                w.any_card |= now.hand < cost + (play.at == At::Hand) as usize;
-            }
+            w.open_cost |= is_open_cost(m);
             // Any card pays an open cost; a cost that asks for a kind wants cards of it.
             let pays = m.from == At::Hand && !in_play(m.to) && !m.cards.is_any();
             let attaches = matches!(m.to, At::Attached(_)) && !in_play(m.from) && (w.energy || w.active);
@@ -1266,9 +1280,10 @@ impl<'a> Relevance<'a> {
                 w.energy |= self.prints.iter().any(|(_, _, c, _)| energy(c) && passing(c));
                 self.want_played(w, |c| passing(c) && !energy(c));
             }
-            Needs::ThisIs(filter) => {
+            Needs::Passing { filter, bench } => {
+                let there = if *bench { &now.benched } else { &now.in_play };
                 let is = |name: &&str| self.cards.named(name).iter().any(|c| filter.passes(c));
-                if !now.in_play.iter().any(is) {
+                if !there.iter().any(is) {
                     self.want_in_play(now, w, |c| filter.passes(c));
                 }
             }
@@ -1385,14 +1400,14 @@ impl<'a> Relevance<'a> {
         Some(kinds)
     }
 
-    /// The plays that may still run this turn: those that help or may pay a cost, of the card
+    /// The plays that may still run this turn: those that help, of the card
     /// being played now, and of the Stadium in play.
     fn runs_left(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> Vec<Run> {
-        let mut out = self.stadium_runs(now);
+        let mut out = now.stadium_runs.clone();
         for (i, (print, _, _, def)) in self.prints.iter().enumerate() {
             let Some(def) = def else { continue };
-            if w.plays.contains(print) || w.fodder.contains(print) {
-                out.extend(self.runs(now, i));
+            if w.plays.contains(print) {
+                out.extend(now.runs[i].iter().cloned());
             }
             if now.pending.contains(print)
                 && let Some(script) = def.effect.script()
@@ -1400,7 +1415,11 @@ impl<'a> Relevance<'a> {
                 let text = self.text(def);
                 let is = |play: &Play| play.script.is_some_and(|s| std::ptr::eq(s, script));
                 let which = text.plays.iter().position(is);
-                out.extend(which.map(|which| Run { text, which }));
+                out.extend(which.map(|which| Run {
+                    text,
+                    which,
+                    of: Some(i),
+                }));
             }
         }
         out
@@ -1411,7 +1430,7 @@ impl<'a> Relevance<'a> {
     fn roomy_searches(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> Vec<&'static Filter> {
         let mut out: Vec<&'static Filter> = Vec::new();
         for run in self.runs_left(now, w) {
-            let pays = w.open_cost && self.gains(&run, now);
+            let pays = w.open_cost && self.gains(&run, run.of, now, w);
             let finds = |m: &&Move| m.to == At::Hand && (searches_deck(m) || (pays && searches_to_hand(m)));
             let moves = run.does.moves.iter().filter(finds);
             let searches: Vec<(&'static Filter, u32)> = moves.map(|m| (m.cards, m.most)).collect();

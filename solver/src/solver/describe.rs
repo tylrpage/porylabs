@@ -33,8 +33,8 @@ use crate::engine::{
 };
 use crate::game::action::{ConditionKind, Zone};
 use crate::game::queries::{
-    ability_named_used_this_turn, energy_attached_this_turn, retreated_this_turn, stadium_played_this_turn,
-    stadium_used_this_turn, supporter_played_this_turn,
+    ability_named_used_this_turn, energy_attached_this_turn, going_firsts_first_turn, retreated_this_turn,
+    stadium_played_this_turn, stadium_used_this_turn, supporter_played_this_turn,
 };
 use crate::game::{Id, Player};
 
@@ -185,8 +185,9 @@ pub(crate) enum Needs<'a> {
     ThisActive,
     /// That Pokémon has a card that passes attached (of which type an Energy is: the engine's).
     ThisHas(&'a Filter),
-    /// That Pokémon itself passes.
-    ThisIs(&'a Filter),
+    /// A Pokémon of the player's that passes is in play, on the Bench if `bench`: the one whose
+    /// text it is or that it is attached to, or one the text acts on.
+    Passing { filter: &'a Filter, bench: bool },
     /// How many cards are in the player's hand.
     HandSize,
     /// How many Pokémon that side has on the Bench.
@@ -243,7 +244,7 @@ impl Limit {
                 supporter_played_this_turn(state, cards, player)
                     || state.players[player as usize].pending.iter().any(pending)
             }
-            Limit::NotTurn1 => state.turn == 1,
+            Limit::NotTurn1 => going_firsts_first_turn(state),
             Limit::ItemsLockedOut => s.lockouts(player).items,
             Limit::Attachment => energy_attached_this_turn(state, player),
             Limit::StadiumCard => stadium_played_this_turn(state, cards, player),
@@ -466,13 +467,7 @@ impl Reader {
     pub(crate) fn continuous(self, effect: &ContinuousEffect) -> Lasting<'_> {
         let ContinuousEffect {
             source,
-            target:
-                Target {
-                    role,
-                    // Which Pokémon it changes: errs towards relevant, any of that side's.
-                    filter: _,
-                    is,
-                },
+            target: Target { role, filter, is },
             condition,
             holder_is,
             when,
@@ -484,7 +479,14 @@ impl Reader {
             InPlay::EnergyAttached => Needs::ThisHas(&ENERGIES),
         };
         let mut needs: Vec<Needs> = holder_is.iter().chain(is).copied().map(state).collect();
-        needs.extend(condition.as_ref().map(Needs::ThisIs));
+        needs.extend(condition.as_ref().map(passing));
+        // One of the player's own that it changes; the opponent's they can't put into play.
+        let (own, on_their_active) = match role {
+            Role::Holder | Role::YourPokemon | Role::EachPokemonInPlay => (true, false),
+            Role::OpponentsActive => (false, true),
+            Role::Opponent => (false, false),
+        };
+        needs.extend(filter.as_ref().filter(|_| own).map(passing));
         let does = match self.hidden == Some(Word::of_continuous(effect)) {
             true => Does::not_known(HIDDEN),
             false => self.reading(*when, changed(kind)),
@@ -502,10 +504,7 @@ impl Reader {
             changes: does.changes,
             not_known: does.not_known,
             needs,
-            on_their_active: match role {
-                Role::OpponentsActive => true,
-                Role::Holder | Role::YourPokemon | Role::EachPokemonInPlay | Role::Opponent => false,
-            },
+            on_their_active,
         }
     }
 
@@ -593,13 +592,16 @@ impl Reader {
                 provides: _,
                 on_attach,
             }) => {
-                // Which Pokémon it fires on: errs towards relevant.
-                let play = |AttachTrigger { onto: _, script }: &'static AttachTrigger| Play {
-                    fires: Some(Fires::Moved {
-                        from: Some(At::Hand),
-                        to: At::Attached(On::Any),
-                    }),
-                    ..self.play(At::Attached(On::Any), script)
+                let play = |AttachTrigger { onto, script }: &'static AttachTrigger| {
+                    let mut play = self.play(At::Attached(On::Any), script);
+                    play.needs.extend(onto.as_ref().map(passing));
+                    Play {
+                        fires: Some(Fires::Moved {
+                            from: Some(At::Hand),
+                            to: At::Attached(On::Any),
+                        }),
+                        ..play
+                    }
                 };
                 out.plays.extend(on_attach.as_ref().map(play));
             }
@@ -780,8 +782,7 @@ impl Reader {
                 from,
                 filter,
                 to,
-                // Which Pokémon may take it: the engine's.
-                onto: _,
+                onto,
             } => {
                 let on = match to {
                     Zone::Active => On::Active,
@@ -801,7 +802,12 @@ impl Reader {
                 };
                 match from {
                     Zone::Discard => {
-                        Does::moves([yours(filter, At::Discard, At::Attached(on), How::Chosen, 1)])
+                        Does::moves([yours(filter, At::Discard, At::Attached(on), How::Chosen, 1)]).needing([
+                            Needs::Passing {
+                                filter: onto,
+                                bench: on == On::Benched,
+                            },
+                        ])
                     }
                     Zone::Hand
                     | Zone::Deck
@@ -826,8 +832,9 @@ impl Reader {
             )]),
             // `filter` is the Pokémon's top card: the cards moved are the Evolution cards on it, and
             // the card under them is the Pokémon in play again. It loses its Special Conditions.
-            Effect::Devolve { filter: _ } => Does {
+            Effect::Devolve { filter } => Does {
                 changes: vec![Change::SpecialConditions],
+                needs: vec![passing(filter)],
                 ..Does::moves([
                     yours(&EVOLUTIONS, At::Stack, At::Hand, How::Chosen, u32::MAX),
                     yours(&ANY, At::Stack, At::InPlay, How::Chosen, 1),
@@ -874,6 +881,10 @@ impl Reader {
             Effect::Unclassified => Does::not_known("a kind of effect nobody has read"),
         }
     }
+}
+
+fn passing(filter: &Filter) -> Needs<'_> {
+    Needs::Passing { filter, bench: false }
 }
 
 fn put_onto_bench(on: &PutOntoBench) -> Fires<'_> {

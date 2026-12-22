@@ -19,6 +19,9 @@ const NIGHT_STRETCHER: &str = "ASC-196"; // Item: a Pokémon or Basic Energy fro
 const WATER_3: &str = "SSP-48"; // Black Kyurem ex: Basic, Water, Retreat Cost 3 or more
 const WATER_1: &str = "TWM-56"; // Froakie: Basic, Water, Retreat Cost 1
 const MEGA_KANGASKHAN_EX: &str = "MEG-104"; // Run Errand: while Active, draw 2
+const TELEPATHIC_PSYCHIC_ENERGY: &str = "POR-88"; // on a Psychic Pokémon: 2 Basic Psychic Pokémon to the Bench
+const LATIAS_EX: &str = "SSP-76"; // Basic, Psychic
+const MEOWTH_EX: &str = "POR-62"; // Basic; Benched from the hand, a Supporter from the deck
 const AIR_BALLOON: &str = "ASC-181"; // Tool: Retreat Cost 2 less
 const TOOL_SCRAPPER: &str = "ASC-212"; // Item: discards up to 2 Tools in play
 const SURFING_BEACH: &str = "MEG-129"; // switches your Active Water Pokémon with a Benched one
@@ -134,6 +137,78 @@ fn a_cost_with_too_few_cards_in_hand_wants_any_cards() {
     assert_eq!(odds.odds, 1.0);
 }
 
+/// The hand is Ultra Ball, Hilda, Riolu and Makuhita, and the goal keeps the last two: there are
+/// enough cards for the cost, but not to spare, so Hilda is played first for two that are.
+#[test]
+fn a_cost_wants_cards_to_spare_not_only_enough() {
+    let deck = contents(&[
+        (ABRA, 4),
+        (RIOLU, 1),
+        (MAKUHITA, 1),
+        (ULTRA_BALL, 1),
+        (HILDA, 1),
+        (FIGHTING, 6),
+        (SOLROCK, 7),
+        (HARIYAMA, 9),
+    ]);
+    let hand = [ABRA, ABRA, ABRA, ABRA, ULTRA_BALL, HILDA, RIOLU];
+    let mut s = your_turn_1_going_second(deck, &hand, 3, &[HARIYAMA; 6], MAKUHITA);
+    next_turn(&mut s, FIGHTING);
+    let abra = active(&s);
+    attach(&mut s, FIGHTING, abra);
+    let goal = Goal::And {
+        parts: vec![in_hand(RIOLU, 1), in_hand(MAKUHITA, 1), in_hand(SOLROCK, 1)],
+    };
+    // Unless the 5 Energy left are all prized: 6 of the 21 cards not seen are prizes.
+    let odds = searched(&s, &goal, None).odds;
+    assert!(close(odds, 1.0 - 16.0 / choose(21, 6)), "{odds}");
+}
+
+/// Telepathic Psychic Energy searches only when attached to a Psychic Pokémon, and none is in play:
+/// Abra is Benched for it. With only a Fighting Pokémon to Bench, never.
+#[test]
+fn a_trigger_wants_a_pokemon_it_fires_on() {
+    let at = |basic: &'static str| {
+        let deck = contents(&[
+            (RIOLU, 1),
+            (basic, 1),
+            (TELEPATHIC_PSYCHIC_ENERGY, 1),
+            (HARIYAMA, 6),
+            (LATIAS_EX, 7),
+            (FIGHTING, 4),
+        ]);
+        let hand = [
+            RIOLU,
+            basic,
+            TELEPATHIC_PSYCHIC_ENERGY,
+            HARIYAMA,
+            HARIYAMA,
+            HARIYAMA,
+            HARIYAMA,
+        ];
+        let mut s = your_turn_1_going_second(deck, &hand, 0, &[LATIAS_EX; 6], HARIYAMA);
+        next_turn(&mut s, HARIYAMA);
+        searched(&s, &in_play(LATIAS_EX, Place::InPlay), None).odds
+    };
+    assert!(at(ABRA) > 0.0);
+    assert_eq!(at(MAKUHITA), 0.0);
+}
+
+/// Forest of Vitality lets a Pokémon evolve the turn it was played, and has no card file: what it
+/// does is left out, so a 0 that may rest on it names it.
+#[test]
+fn a_card_with_no_card_file_is_named() {
+    let s = board(&[RIOLU], &[BLANK_ITEM, MAKUHITA], [ABRA, ABRA]);
+    let odds = searched(&s, &in_play(HARIYAMA, Place::InPlay), None);
+    let named: Vec<_> = odds
+        .not_supported
+        .iter()
+        .filter(|n| n.this_turn)
+        .map(|n| n.card.as_str())
+        .collect();
+    assert_eq!((odds.odds, named), (0.0, vec![BLANK_ITEM]));
+}
+
 /// The only Fighting Energy is on Abra, the Active: retreating discards it, and Night Stretcher
 /// takes it back.
 #[test]
@@ -175,4 +250,34 @@ fn a_pokemon_the_engine_wont_let_evolve_is_a_final_0() {
     let odds = searched(&now, &goal, None);
     assert_eq!((odds.odds, odds.whole), (0.0, true));
     assert!(odds.work.positions < 5, "{}", odds.work.positions);
+}
+
+/// Last-Ditch Catch finds a Supporter when Meowth ex is Benched from the hand. The goal wants
+/// Meowth ex in play anyway, so the Supporter is one card more: with Hariyama it pays for Ultra
+/// Ball, and Riolu is kept. At least 1 of the 7 Boss's Orders and of the 7 Solrock isn't prized.
+#[test]
+fn a_pokemon_wanted_in_play_pays_a_cost_with_what_it_finds() {
+    let deck = contents(&[
+        (ABRA, 4),
+        (RIOLU, 1),
+        (MEOWTH_EX, 1),
+        (ULTRA_BALL, 1),
+        (HARIYAMA, 7),
+        (FIGHTING, 1),
+        (BOSSS_ORDERS, 7),
+        (SOLROCK, 7),
+    ]);
+    let hand = [ABRA, ABRA, ABRA, ABRA, ULTRA_BALL, MEOWTH_EX, RIOLU];
+    let mut s = your_turn_1_going_second(deck, &hand, 3, &[HARIYAMA; 6], HARIYAMA);
+    next_turn(&mut s, FIGHTING);
+    let abra = active(&s);
+    attach(&mut s, FIGHTING, abra);
+    let goal = Goal::And {
+        parts: vec![
+            in_play(MEOWTH_EX, Place::InPlay),
+            in_hand(RIOLU, 1),
+            in_hand(SOLROCK, 1),
+        ],
+    };
+    assert_eq!(searched(&s, &goal, None).odds, 1.0);
 }
