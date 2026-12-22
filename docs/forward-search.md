@@ -127,7 +127,9 @@ yet; one that does says so in its description, and the bound follows. The odds a
 every small board of the word and pair checks is searched both ways, and real nodes are
 (`solver/src/solver/tests/bound.rs`). Measured on 2026-12-22: the attack costs, the Energy and the discard pile
 that the line rules' ceiling (`ceiling.rs`) also reads ended no more positions, nor did its check of whether a
-card can still come to the hand (`reach.rs`), so the search uses neither.
+card can still come to the hand (`reach.rs`), so the search uses neither. Each use of the bound pays on a few questions: without the
+first, "2 Riolu and Makuhita" at Lucario 26 takes 152,000 positions, not 68,000; without the second, "Riolu" at
+Lucario 23 takes 12 positions with it and isn't finished after 180,000.
 
 **The likeliest hands first.** A line goes through another draw only while it is likely enough to
 get there. Past that it is valued by the plays that need no draw, where a card that only draws

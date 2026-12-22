@@ -94,7 +94,7 @@ fn counted<'a>(goal: &'a Goal, parts: &mut Vec<&'a Goal>) -> Counted {
 
 /// The player's prizes at a position, each counted once whether they know it or not: how many copies of each named print may be among
 /// them, of how many cards, and how many are.
-struct Prizes {
+struct Prized {
     named: Vec<u32>,
     unseen: u32,
     prizes: u32,
@@ -158,12 +158,12 @@ impl<'a> Bound<'a> {
             }
         }
         let stays = |named: &Named| !out_of_prizes.iter().any(|p| p == named.print);
-        let Some(unknown) = self.unknown(state, own) else {
+        let Some(among) = self.prized(state, own) else {
             return 1.0;
         };
-        if unknown.prizes == unknown.unseen {
+        if among.prizes == among.unseen {
             // All of them are prizes.
-            for (named, n) in self.named.iter().zip(&unknown.named) {
+            for (named, n) in self.named.iter().zip(&among.named) {
                 if stays(named) {
                     in_sets(&mut there, named.sets, |count| count.saturating_sub(*n));
                 }
@@ -171,9 +171,9 @@ impl<'a> Bound<'a> {
             return if self.counted.met(&there) { 1.0 } else { 0.0 };
         }
         let mut fewest = there.clone();
-        for (named, n) in self.named.iter().zip(&unknown.named) {
+        for (named, n) in self.named.iter().zip(&among.named) {
             if stays(named) {
-                let most = (*n).min(unknown.prizes);
+                let most = (*n).min(among.prizes);
                 in_sets(&mut fewest, named.sets, |count| count.saturating_sub(most));
             }
         }
@@ -183,27 +183,20 @@ impl<'a> Bound<'a> {
         if !self.counted.met(&there) {
             return 0.0;
         }
-        let prized = self.classes(&unknown, own, &stays);
+        let prized = self.classes(&among, own, &stays);
         let (mut met, mut all) = (0.0, 0.0);
         let mut taken = vec![0u32; prized.len()];
         let mut left = there.clone();
-        splits(
-            &prized,
-            0,
-            unknown.prizes,
-            1.0,
-            &mut taken,
-            &mut |weight, taken| {
-                all += weight;
-                left.copy_from_slice(&there);
-                for ((sets, ..), n) in prized.iter().zip(taken) {
-                    in_sets(&mut left, *sets, |count| count.saturating_sub(*n));
-                }
-                if self.counted.met(&left) {
-                    met += weight;
-                }
-            },
-        );
+        splits(&prized, 0, among.prizes, 1.0, &mut taken, &mut |weight, taken| {
+            all += weight;
+            left.copy_from_slice(&there);
+            for ((sets, ..), n) in prized.iter().zip(taken) {
+                in_sets(&mut left, *sets, |count| count.saturating_sub(*n));
+            }
+            if self.counted.met(&left) {
+                met += weight;
+            }
+        });
         if all == 0.0 { 1.0 } else { met / all }
     }
 
@@ -211,11 +204,11 @@ impl<'a> Bound<'a> {
     /// of them prized.
     fn classes(
         &self,
-        unknown: &Prizes,
+        among: &Prized,
         own: Option<&(OwnDeck, PrizeWeights)>,
         stays: &dyn Fn(&Named) -> bool,
     ) -> Vec<(u32, u32, Vec<f64>)> {
-        let most = unknown.prizes;
+        let most = among.prizes;
         let even = |n: u32| -> Vec<f64> { (0..=most).map(|k| choose(n, k)).collect() };
         let mut classes: Vec<(u32, u32, Vec<f64>)> = Vec::new();
         let mut add =
@@ -227,8 +220,8 @@ impl<'a> Bound<'a> {
                 None => classes.push((sets, n, weights)),
             };
         let listed = own.map_or(&[][..], |(_, weights)| &weights.0);
-        let mut others = unknown.unseen;
-        for (named, &n) in self.named.iter().zip(&unknown.named) {
+        let mut others = among.unseen;
+        for (named, &n) in self.named.iter().zip(&among.named) {
             if n > 0 && !listed.iter().any(|(p, _)| p == named.print) {
                 others -= n;
                 add(if stays(named) { named.sets } else { 0 }, n, even(n));
@@ -259,7 +252,7 @@ impl<'a> Bound<'a> {
     }
 
     /// `None` when the record doesn't say what the player knows of their deck.
-    fn unknown(&self, state: &State, own: Option<&(OwnDeck, PrizeWeights)>) -> Option<Prizes> {
+    fn prized(&self, state: &State, own: Option<&(OwnDeck, PrizeWeights)>) -> Option<Prized> {
         let me = &state.players[self.player as usize];
         let of = |list: &Contents| -> Vec<u32> {
             let n = |named: &Named| list.iter().find(|(p, _)| p == named.print).map_or(0, |(_, n)| *n);
@@ -269,7 +262,7 @@ impl<'a> Bound<'a> {
         let Some(pool) = &me.deck.contents else {
             let (own, _) = own?;
             let (known, unseen) = (of(&own.known_in_deck), of(&own.not_seen_yet));
-            return Some(Prizes {
+            return Some(Prized {
                 named: known.iter().zip(&unseen).map(|(a, b)| a + b).collect(),
                 unseen: size(&own.known_in_deck) + size(&own.not_seen_yet),
                 prizes: if own.not_seen_yet.is_empty() {
@@ -298,7 +291,7 @@ impl<'a> Bound<'a> {
             *n = n.saturating_sub(in_deck);
         }
         let prizes = all.saturating_sub(size(pool));
-        Some(Prizes {
+        Some(Prized {
             named,
             unseen: prizes,
             prizes,
