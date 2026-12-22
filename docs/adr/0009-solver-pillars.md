@@ -12,41 +12,45 @@ and Claude.
 Decided (owner grill, 2026-12-11, #129): the pillars below are the solver's design rules, and
 **all solver work follows them strictly**.
 
-**Reworded for the forward search** (owner, 2026-12-21, [ADR 0017](0017-the-forward-search.md)):
-pillars 1, 2, 3, 6 and 8 named the map of ways; their earlier wording is in git history. Work on
-the line rules or the map, while the site still runs them, reads "relevance" as "the map".
+**Reworded for the forward search, then audited** (owner, 2026-12-21,
+[ADR 0017](0017-the-forward-search.md)): the pillars no longer name the map of ways, 4 was folded into 5,
+and 9 and 10 are new. Earlier wording is in git history. Work on the line rules or the map, while the site
+still runs them, reads "relevance" as "the map".
 
-1. **One relevance.** Everything that asks "what can still matter" (the plays tried, the cards
-   counted together, the outs shown) reads the same relevance
-   ([ADR 0017](0017-the-forward-search.md)).
-2. **A play matters by what it brings about**, whatever it comes from: a Trainer, an Ability,
-   an attach trigger, or an action of the game (bench, evolve, the turn's attachment, the
-   retreat).
-3. **A card is judged by what its effect does on this board**, never by its kind, a feature of
-   its card file, or a test over the whole decklist. **Relevance proposes, the engine decides:**
-   relevance reads what each effect's own text asks for and does (Night Stretcher needs a card
-   in the discard pile; a retreat needs its cost paid, by the rulebook). It holds nothing
-   about what other cards or rules do to that play (an effect that prevents evolving, a cost
-   another card raises). Those are the engine's: the play is proposed, the engine is asked,
-   and a refused play isn't made.
-4. **Rules belong to kinds of fact**, never to a goal, a card or a deck, and are written once.
-5. **Card knowledge lives only in card files.** The solver grows by DSL word and by kind of
-   fact, never by card.
-6. **When in doubt, try it; value exactly.** Relevance decides what is tried, and doubt counts
-   as relevant. The odds come only from the engine and the chance steps, and nothing is merged
-   or left out except by a fact of the turn that no later play undoes. One exception (owner,
-   2026-12-21): plays that only thin the deck are left out until they are built.
+1. **One relevance.** Everything that asks "what can still happen or matter this turn" (the
+   plays tried, the cards counted together, the best odds still possible, the outs shown) reads
+   the same relevance.
+2. **Judge a play by its effect, not its source.** A Trainer, an Ability, an attach trigger and
+   an action of the game (bench, evolve, the turn's attachment, the retreat) count the same
+   when they do the same. Every effect that helps counts: one that gets a piece of the goal,
+   makes another play possible, or clears what stops one (a Stadium played over the one that
+   raises a cost).
+3. **Relevance proposes, the engine decides.** A card is judged by what its effect does on this
+   board, never by its kind, a feature of its card file, or a test over the whole decklist.
+   Whether a play is allowed now, what it costs and what it does are the engine's alone.
+4. *(Folded into 5 on 2026-12-21; the number stays free, since tickets and code cite pillars by
+   number.)*
+5. **The solver knows no card, goal or deck.** Card knowledge lives only in card files and in
+   the descriptions of the words they use. A goal only says which facts it wants. The solver
+   knows kinds of fact (where a card is, who is Active, what is attached) and holds each rule
+   about them once. A new card changes nothing in it.
+6. **"Can't" needs a reason that no card can change.** When in doubt, try it. A card or play is
+   left out, or counted together with others, only when nothing the player could still do this
+   turn makes it matter. A rule of the game is not reason enough: cards change rules (evolving
+   on the turn a Pokémon was played, moving Prize cards). One exception (owner, 2026-12-21):
+   plays that only thin the deck are left out until they are built.
 7. **A special case needs the owner's OK**, with the general rule it stands in for named.
-8. **Every DSL word is described once, from its own fields** (owner, 2026-12-12; reworded
-   2026-12-21). A card file says everything a card does in DSL words, and each word's
-   description says what that is: cards moved from one place to another (a search, an
-   attachment, a discard, a draw), something the play needs (a cost, a condition), a limit
-   (once a turn), a change to something the engine judges (a Retreat Cost), an amount taken
-   from another step. It comes from the word's own fields, the ones the engine runs, for
-   every value they can hold, never from a list of the combinations met so far ("an
-   attachment from the discard pile to the Bench"). The solver has no rule for a combination
-   of words: the engine plays it. A word, or a value of one, that isn't read is **not known**:
-   it counts as one that may matter, and is on the one list of how every word is read.
+8. **Every DSL word is described once, from its own fields**, the ones the engine runs, for
+   every value they can hold: what it moves, what it changes, what it needs. The solver has no
+   rule for a combination of words: the engine plays it. A word, or a value of one, that isn't
+   read is **not known**: it may matter, and it is on the one list of how every word is read.
+9. **The odds are never too high, and never use what the player can't know.** Every number
+   shown is odds a real line reaches: "at least X%" until the search is finished, exact after.
+   Draws are chance, searches are choices, the prizes are unknown until the player could know
+   them, and the deck's order is unknown after a shuffle. No sampling and no estimates.
+10. **Speed never changes the answer.** 20 seconds is the target. A speed-up gives the same
+    finished odds as with it off, a test shows it, and it stays only if the measured time pays
+    for it.
 
 **How a session checks itself.**
 - **The "read from" line.** For every condition a solver change adds, the ticket and the built

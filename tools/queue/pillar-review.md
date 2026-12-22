@@ -24,10 +24,10 @@ session has no access to the issues: skip them, and the overlap part, when the p
 
 *Judging a card or a play*
 - A rule narrowed by zone, place, route, name, card, deck, goal or kind where the DSL word's
-  own fields or the engine on this board would decide it (pillars 3, 4 and 8). Lists of places
+  own fields or the engine on this board would decide it (pillars 2, 3, 5 and 8). Lists of places
   or combinations ("from the hand, the discard pile or the deck", "a Stadium in play") are the
   usual sign.
-- A card or board in the rule itself rather than in the seams as an example (pillars 4 and 5).
+- A card or board in the rule itself rather than in the seams as an example (pillar 5).
 - A solver rule for a combination of words, or a second description of a word beside the one
   that exists (pillar 8: the engine plays the combination).
 - Relevance doing more than saying what can still matter: building a line, ordering plays,
@@ -37,14 +37,19 @@ session has no access to the issues: skip them, and the overlap part, when the p
 - A word, value, need or action not read that ends up as "can't matter": a catch-all, an empty
   list, a default. It must count as one that may matter, and be on the list (pillar 6, "No
   silent dead ends").
+- A "can't" that rests on a rule of the game or on what no card does today ("it can't evolve this
+  turn", "nothing moves a Prize card"): a card can change it (pillar 6). Look hardest at whatever
+  gives a final 0%.
 - An exception, a "known limit", or a test helper for one board (pillar 7 unless the owner has
   OK'd it, naming the general rule). Leaving out plays that only thin the deck is OK'd; calling
   a difference thinning without a test that decides it is not.
 
 *The odds*
 - Anything that could make the odds too high: hands or positions counted together, or a play
-  left out, for a reason that isn't a fact of the turn no later play undoes (pillar 6; for a
-  chance step's groups, ADR 0012's conditions).
+  left out, for a reason that isn't a fact of the turn no later play undoes (pillar 9; for a
+  chance step's groups, ADR 0012's conditions). Anything that uses what the player can't know.
+- A speed-up with no test that the finished odds are the same with it off, or no measured time (pillar
+  10).
 
 *The checks*
 - A check that can't fail: a reference that reads the same descriptions as the code under test,
