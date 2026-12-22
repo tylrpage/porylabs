@@ -48,6 +48,13 @@ A staple or Energy count is easy, a count from a deck fact is hard. Once the pag
 often players get a question right could rate it better, but that needs answers sent to the
 server, so not in the first version.
 
+## Which archetypes come up (owner: weight towards the popular ones)
+
+With no archetype filter, an archetype comes up as often as it is played in recent
+tournaments, among archetypes with enough lists to ask about. No damping: the most played,
+Dragapult, was 9.5% of entries (2026-12-08 to 22), and the top five 38%. The page doesn't show the
+weights or any share of the field. Someone preparing for a rarer deck uses the filter.
+
 ## Which counts are right (owner: the more a count varies, the more wiggle room)
 
 The **right counts** are the narrowest run of counts that 80% of the archetype's lists play (for a
