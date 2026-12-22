@@ -1,6 +1,5 @@
-//! The holes list (ADR 0009, pillar 8, "The holes list"; ADR 0013): every type the card DSL
-//! builds, every zone the engine has for a card, and every rule of the game that moves cards
-//! without a play, sorted once, by exhaustive matches with no catch-all: a new variant or field
+//! The map of ways' holes (ADR 0013): every type the card DSL builds and every zone the engine
+//! has for a card, sorted once, by exhaustive matches with no catch-all: a new variant or field
 //! doesn't compile until it is sorted here. Each value is one of:
 //!
 //! - **read**, and as what: a move, a need, a limit, a change to a piece the engine judges, an
@@ -9,8 +8,7 @@
 //!   the answer names it: for the decklist (the map can't see the line anywhere, so a decklist
 //!   holding the word counts a case not judged yet at the root and the ceiling is the goal's,
 //!   #180), where a line meets it (the way is on the map, and a line that reaches it is a case
-//!   not judged yet: #198, `Unjudged`), or by the word it sits in (a condition, a rule of the
-//!   game);
+//!   not judged yet: #198, `Unjudged`), or by the word it sits in (a condition);
 //! - **nothing the map needs**, with the reason: it changes nothing a piece or a way is about.
 //!
 //! A word read for only some of the values its fields hold is a hole for the others. A word is
@@ -18,8 +16,9 @@
 //! (`source_played_this_turn`): an attack ends the turn, a damaged trigger fires during the
 //! opponent's turn, so the catalogue doesn't walk them.
 //!
-//! The catalogue's holes for a decklist (`holes_of`) are read from here. The list, by DSL word
-//! as card files write it, is `holes.md` beside this file, written by this module's test.
+//! Only the map of ways reads this, until it is deleted (ADR 0017): the catalogue's holes for a
+//! decklist (`holes_of`). The list of how every card word is read is `words.md`, written from the
+//! descriptions (`describe.rs`).
 
 use crate::cards::dsl::AttackRules;
 use crate::cards::{
@@ -149,60 +148,6 @@ fn place_sort(place: Place) -> Sort {
         }
         Place::NotYet(what) => Hole(ByWord, what),
         Place::Nowhere(why) => Nothing(why),
-    }
-}
-
-// ---- rules of the game that move cards without a play ---------------------------------------
-
-/// A rule of the game that moves cards without being a play.
-#[cfg_attr(not(test), allow(dead_code))]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Rule {
-    /// A Pokémon Knocked Out goes with its cards to its owner's discard pile.
-    KnockOut,
-    /// Prize cards into the hand of the player who Knocked Out a Pokémon.
-    PrizesTaken,
-    /// A Benched Pokémon to the Active Spot when the Active leaves play.
-    Promotion,
-    /// The draw at the start of a turn.
-    TurnDraw,
-    /// Setup: the opening hands, mulligans, the Active and Bench placed, the Prize cards set.
-    Setup,
-    /// Pokémon Checkup between turns (its Knock Outs are `KnockOut`).
-    Checkup,
-}
-
-#[cfg(test)]
-const RULES: [Rule; 6] = [
-    Rule::KnockOut,
-    Rule::PrizesTaken,
-    Rule::Promotion,
-    Rule::TurnDraw,
-    Rule::Setup,
-    Rule::Checkup,
-];
-
-#[cfg_attr(not(test), allow(dead_code))]
-pub(crate) fn rule(rule: Rule) -> Sort {
-    match rule {
-        Rule::KnockOut => Hole(
-            ByWord,
-            "the Pokémon and its cards to its owner's discard pile: named by the word whose damage \
-             brings it (`damage_counters`, `self_damage`, `damage_for_each`)",
-        ),
-        Rule::PrizesTaken => Hole(
-            ByWord,
-            "Prize cards into the hand, a place the map has no piece for yet: named by the word \
-             whose damage brings the Knock Out",
-        ),
-        Rule::Promotion => Read(
-            Move,
-            "a Benched Pokémon to the Active Spot, with a move of the player's Active out of play \
-             (an Ability's own Pokémon)",
-        ),
-        Rule::TurnDraw => Nothing("before any play of the turn: the position the map starts from holds it"),
-        Rule::Setup => Nothing("before the first turn"),
-        Rule::Checkup => Nothing("between turns, after the turn the map is about"),
     }
 }
 
@@ -1013,6 +958,3 @@ pub(crate) fn holes_of(def: &CardDef) -> Vec<&'static str> {
     }
     out
 }
-
-#[cfg(test)]
-mod list;

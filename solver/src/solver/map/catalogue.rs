@@ -99,9 +99,8 @@ pub(crate) struct Entry {
     pub(crate) moves: Vec<Moved>,
 }
 
-/// A hole of a decklist's card (ADR 0009, "No silent dead ends", "The holes list"): a word of
-/// its card file the holes list sorts as not read yet, named for the decklist
-/// (`holes::holes_of`), or a print not in the card data. Never a way; the answer names it as
+/// A hole of a decklist's card (ADR 0009, "No silent dead ends"): a word of its card file that
+/// `holes.rs` sorts as not read yet, named for the decklist (`holes::holes_of`), or a print not in the card data. Never a way; the answer names it as
 /// not judged yet.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Unread {
@@ -275,7 +274,7 @@ struct Read<'a> {
 }
 
 /// An entry for each effect of the script (costs, then steps, and each mode's steps) that
-/// moves something the map reads (what it doesn't read yet is in the holes list).
+/// moves something the map reads (what it doesn't read yet is in `holes.rs`).
 fn read(script: &Script, source: &Source, needs: &[Piece], out: &mut Read) {
     for effect in script.costs.iter().chain(&script.steps) {
         walk(effect, source, needs, &mut Vec::new(), out);

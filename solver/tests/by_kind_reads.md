@@ -19,7 +19,7 @@ items, `` - `read` (count): reason ``. The test checks every summary's counts ag
 reads under it, so they can't drift.
 
 <details>
-<summary><b>A limit of the game</b> (140 places, 179 reads)</summary>
+<summary><b>A limit of the game</b> (138 places, 177 reads)</summary>
 
 Reads that are a limit or a fact of the game (the turn's Supporter, attachment and Stadium play, Bench spots, Tool slots, a card's printed stage), the goal's own words, the card file's shape, or proposals the engine decides.
 
@@ -155,19 +155,6 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 - `CardEffect::Pokemon(_)` (1): The holes list sorts the card file's shape (`card!`'s keys, exhaustively, #199): which part of a card file a word is written in, never a judgment of a card on the board.
 - `CardEffect::Stadium` (1): The holes list sorts the card file's shape (`card!`'s keys, exhaustively, #199): which part of a card file a word is written in, never a judgment of a card on the board.
 - `CardEffect::Supporter(_)` (1): The holes list sorts the card file's shape (`card!`'s keys, exhaustively, #199): which part of a card file a word is written in, never a judgment of a card on the board.
-- `CardEffect::Tool` (1): The holes list sorts the card file's shape (`card!`'s keys, exhaustively, #199): which part of a card file a word is written in, never a judgment of a card on the board.
-
-</details>
-
-</details>
-
-<details>
-<summary><code>map/holes/list.rs</code> (2 places, 2 reads)</summary>
-
-<details>
-<summary><code>words</code> (2 reads)</summary>
-
-- `CardEffect::Stadium` (1): The holes list sorts the card file's shape (`card!`'s keys, exhaustively, #199): which part of a card file a word is written in, never a judgment of a card on the board.
 - `CardEffect::Tool` (1): The holes list sorts the card file's shape (`card!`'s keys, exhaustively, #199): which part of a card file a word is written in, never a judgment of a card on the board.
 
 </details>

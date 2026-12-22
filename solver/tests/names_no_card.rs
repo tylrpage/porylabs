@@ -1,0 +1,335 @@
+//! The naming test (ADR 0009, pillar 5; ADR 0017): the forward search and relevance name no card
+//! and no word of a card file. What a card does reaches them only through its description
+//! (`src/solver/describe.rs`).
+//!
+//! Read from the two files' code (comments may give examples). Not allowed there:
+//!
+//! - **a card**: a name of the card data, in an identifier or a string, in any case
+//!   (`HILDA`, `is_rare_candy`, "Rare Candy"); an Ability's or attack's name the same way (one of a
+//!   single word only as a whole string: "Return" is also a word of Rust); a print ("MEG-125");
+//! - **a word**: a value of a type a card file is written in (`Effect::Draw`,
+//!   `Property::Tera`, `CardEffect::Item`), by path, by `*` or under another name; a field of a card file
+//!   but its name, print and review (`def.stadium_use`); and anything of `crate::cards` but the
+//!   lookup of a card file (`cards::of`), to hand to the description.
+//!
+//! The types and the fields are read from the source, so a new one is covered.
+
+mod common;
+
+use std::collections::BTreeSet;
+use std::path::Path;
+
+const FILES: [&str; 2] = ["src/solver/forward.rs", "src/solver/relevance.rs"];
+
+/// Where the types card files are written in are declared.
+const WORDS: [&str; 6] = [
+    "src/engine/effect.rs",
+    "src/engine/continuous.rs",
+    "src/engine/trigger.rs",
+    "src/engine/lockout.rs",
+    "src/cards/dsl.rs",
+    "src/cards/mod.rs",
+];
+
+/// All the two files may take from `crate::cards`.
+const LOOKUP: [&str; 3] = ["of", "CardDef", "self"];
+
+/// The fields of a card file that say which card it is.
+const IDENTITY: [&str; 3] = ["name", "print", "review"];
+
+fn source(path: &str) -> String {
+    let at = Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
+    std::fs::read_to_string(&at).unwrap_or_else(|e| panic!("{}: {e}", at.display()))
+}
+
+/// A token of the code: an identifier, a string's text, or one other character.
+#[derive(Clone, Debug, PartialEq)]
+enum Token {
+    Ident(String),
+    Text(String),
+    Mark(char),
+}
+
+impl Token {
+    fn is(&self, mark: char) -> bool {
+        *self == Token::Mark(mark)
+    }
+
+    fn ident(&self) -> Option<&str> {
+        match self {
+            Token::Ident(name) => Some(name),
+            Token::Text(_) | Token::Mark(_) => None,
+        }
+    }
+}
+
+/// The code's tokens with their lines, without comments.
+fn tokens(code: &str) -> Vec<(usize, Token)> {
+    let mut out = Vec::new();
+    for (i, line) in code.lines().enumerate() {
+        let mut rest = line;
+        while let Some(c) = rest.chars().next() {
+            if rest.starts_with("//") {
+                break;
+            }
+            let ident = |c: char| c.is_alphanumeric() || c == '_';
+            let (token, len) = if c == '"' {
+                let mut escaped = false;
+                let end = rest[1..].find(|c| {
+                    let ends = c == '"' && !escaped;
+                    escaped = c == '\\' && !escaped;
+                    ends
+                });
+                let end = end.map_or(rest.len(), |end| end + 1);
+                (Token::Text(rest[1..end].to_string()), (end + 1).min(rest.len()))
+            } else if ident(c) {
+                let end = rest.find(|c| !ident(c)).unwrap_or(rest.len());
+                (Token::Ident(rest[..end].to_string()), end)
+            } else {
+                (Token::Mark(c), c.len_utf8())
+            };
+            if !token.is(' ') {
+                out.push((i + 1, token));
+            }
+            rest = &rest[len..];
+        }
+    }
+    out
+}
+
+/// A name's words, in lower case: `is_rare_candy`, `RareCandy` and "Rare Candy" have the same two.
+/// An apostrophe is no gap ("Boss's" is `bosss`), and an accent is dropped.
+fn words(name: &str) -> Vec<String> {
+    let mut out = vec![String::new()];
+    let mut last_lower = false;
+    for c in name.chars().filter(|c| !matches!(c, '\'' | '’')) {
+        let c = match c {
+            'é' | 'è' | 'ê' => 'e',
+            'É' => 'E',
+            c => c,
+        };
+        if !c.is_alphanumeric() || (c.is_uppercase() && last_lower) {
+            out.push(String::new());
+        }
+        last_lower = c.is_lowercase() || c.is_numeric();
+        if c.is_alphanumeric() {
+            out.last_mut().unwrap().extend(c.to_lowercase());
+        }
+    }
+    out.retain(|w| !w.is_empty());
+    out
+}
+
+fn holds(text: &[String], name: &[String]) -> bool {
+    !name.is_empty() && text.windows(name.len()).any(|part| part == name)
+}
+
+/// The names of the types declared in the text, and the fields of the struct called `of`.
+fn declared(text: &str, of: &str) -> (BTreeSet<String>, BTreeSet<String>) {
+    let (mut types, mut fields) = (BTreeSet::new(), BTreeSet::new());
+    let mut inside = false;
+    for line in text.lines() {
+        for kind in ["pub enum ", "pub struct "] {
+            if let Some(rest) = line.strip_prefix(kind) {
+                let name: String = rest.chars().take_while(|c| c.is_alphanumeric()).collect();
+                inside = name == of;
+                types.insert(name);
+            }
+        }
+        if line == "}" {
+            inside = false;
+        }
+        if inside
+            && let Some(field) = line.trim().strip_prefix("pub ")
+            && let Some((name, _)) = field.split_once(':')
+        {
+            fields.insert(name.to_string());
+        }
+    }
+    (types, fields)
+}
+
+struct Names {
+    /// The card names, and the Ability and attack names, each with its words.
+    cards: Vec<(String, Vec<String>)>,
+    parts: Vec<(String, Vec<String>)>,
+    prints: BTreeSet<String>,
+    types: BTreeSet<String>,
+    fields: BTreeSet<String>,
+}
+
+fn names() -> Names {
+    let cards = common::cards();
+    let listed = |names: BTreeSet<String>| names.into_iter().map(|n| (n.clone(), words(&n))).collect();
+    let parts = cards.iter().flat_map(|c| {
+        let abilities = c.abilities.iter().map(|a| a.name.clone());
+        abilities.chain(c.attacks.iter().map(|a| a.name.clone()))
+    });
+    let (mut types, mut fields) = (BTreeSet::new(), BTreeSet::new());
+    for file in WORDS {
+        let (t, f) = declared(&source(file), "CardDef");
+        types.extend(t);
+        fields.extend(f);
+    }
+    // The card file itself, looked up to be described; its fields are looked at one by one.
+    types.remove("CardDef");
+    fields.retain(|f| !IDENTITY.contains(&f.as_str()));
+    Names {
+        cards: listed(cards.iter().map(|c| c.name.clone()).collect()),
+        parts: listed(parts.collect()),
+        prints: cards.iter().flat_map(|c| c.prints.clone()).collect(),
+        types,
+        fields,
+    }
+}
+
+/// What the code names that it may not, with the line.
+fn named(code: &str, names: &Names) -> Vec<String> {
+    let tokens = tokens(code);
+    let mut out = Vec::new();
+    let mut found = |line: usize, what: String| {
+        let one = format!("{line}: {what}");
+        if !out.contains(&one) {
+            out.push(one);
+        }
+    };
+    let mark = |i: usize, c: char| tokens.get(i).is_some_and(|(_, t)| t.is(c));
+    let ident = |i: usize| tokens.get(i).and_then(|(_, t)| t.ident());
+    for (i, (line, token)) in tokens.iter().enumerate() {
+        let (text, quoted) = match token {
+            Token::Ident(text) => (text, false),
+            Token::Text(text) => (text, true),
+            Token::Mark(_) => continue,
+        };
+        let has = words(text);
+        for (name, _) in names.cards.iter().filter(|(_, w)| holds(&has, w)) {
+            found(*line, format!("the card {name:?}"));
+        }
+        for (name, w) in &names.parts {
+            if (w.len() > 1 && holds(&has, w)) || (quoted && text == name) {
+                found(*line, format!("the Ability or attack {name:?}"));
+            }
+        }
+        if quoted {
+            let print = |part: &&str| names.prints.contains(*part);
+            for part in text
+                .split(|c: char| !(c.is_alphanumeric() || c == '-'))
+                .filter(print)
+            {
+                found(*line, format!("the print {part:?}"));
+            }
+            continue;
+        }
+        let path = mark(i + 1, ':') && mark(i + 2, ':');
+        if names.types.contains(text) && (path || ident(i + 1) == Some("as")) {
+            found(
+                *line,
+                format!("a word: `{text}::{}`", ident(i + 3).unwrap_or("…")),
+            );
+        }
+        if names.fields.contains(text) && i > 0 && mark(i - 1, '.') && !mark(i + 1, '(') {
+            found(*line, format!("a card file's field: `.{text}`"));
+        }
+        if text == "CardDef" && mark(i + 1, '{') {
+            found(*line, "a card file's fields: `CardDef { … }`".to_string());
+        }
+        if text == "cards" && ident(i + 1) == Some("as") {
+            found(*line, "`cards` under another name".to_string());
+        }
+        if text == "cards" && path {
+            // `cards::x`, or each of `cards::{x, y::z}`.
+            let taken: Vec<&str> = match mark(i + 3, '{') {
+                false => ident(i + 3).into_iter().collect(),
+                true => {
+                    let list = (i + 4..tokens.len()).take_while(|&j| !mark(j, '}'));
+                    let first = |j: &usize| mark(j - 1, '{') || mark(j - 1, ',');
+                    list.filter(first).filter_map(ident).collect()
+                }
+            };
+            for one in taken.iter().filter(|one| !LOOKUP.contains(one)) {
+                found(*line, format!("`cards::{one}`"));
+            }
+            if mark(i + 3, '*') {
+                found(*line, "`cards::*`".to_string());
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn the_forward_search_and_relevance_name_no_card_and_no_word() {
+    let names = names();
+    let mut wrong = Vec::new();
+    for file in FILES {
+        wrong.extend(named(&source(file), &names).iter().map(|n| format!("{file}:{n}")));
+    }
+    assert!(
+        wrong.is_empty(),
+        "the solver knows no card and no word (ADR 0009, pillar 5): read it from the description \
+         (`describe.rs`) or ask the engine.\n{}",
+        wrong.join("\n")
+    );
+}
+
+/// Each way to name one is found, in either file's code.
+#[test]
+fn a_card_a_print_or_a_word_written_into_them_is_found() {
+    let names = names();
+    let cases = [
+        ("if card.name == \"Hilda\" {}", "the card \"Hilda\""),
+        (
+            "let a = matches!(name, \"Boss’s Orders\");",
+            "the card \"Boss's Orders\"",
+        ),
+        ("fn is_rare_candy() {}", "the card \"Rare Candy\""),
+        ("use crate::keys::POKE_PAD;", "the card \"Poké Pad\""),
+        ("struct NightStretcherTurn;", "the card \"Night Stretcher\""),
+        (
+            "Limit::Named(\"Lunar Cycle\")",
+            "the Ability or attack \"Lunar Cycle\"",
+        ),
+        ("let print = \"MEG-125\";", "the print \"MEG-125\""),
+        ("if let Effect::Draw { .. } = e {}", "a word: `Effect::Draw`"),
+        ("use crate::engine::Effect::*;", "a word: `Effect::…`"),
+        (
+            "use crate::engine::{Session, Effect as E};",
+            "a word: `Effect::…`",
+        ),
+        ("Condition::DrewCards => {}", "a word: `Condition::DrewCards`"),
+        ("Restriction::NoAceSpec => {}", "a word: `Restriction::NoAceSpec`"),
+        (
+            "cards::CardEffect::Energy(e) => {}",
+            "a word: `CardEffect::Energy`",
+        ),
+        (
+            "if def.stadium_use.is_some() {}",
+            "a card file's field: `.stadium_use`",
+        ),
+        (
+            "let CardDef { effect, .. } = def;",
+            "a card file's fields: `CardDef { … }`",
+        ),
+        ("let a = crate::cards::dsl::draw(1);", "`cards::dsl`"),
+        ("use crate::cards::{self, CardDef, dsl::draw};", "`cards::dsl`"),
+        ("use crate::cards as c;", "`cards` under another name"),
+        ("let s = cards::attach_script(card);", "`cards::attach_script`"),
+    ];
+    for file in FILES {
+        let code = source(file);
+        let before = named(&code, &names);
+        let line = code.lines().count() + 1;
+        for (added, what) in cases {
+            let after = named(&format!("{}\n{added}\n", code.trim_end_matches('\n')), &names);
+            let new: Vec<&String> = after.iter().filter(|n| !before.contains(n)).collect();
+            assert!(
+                new.contains(&&format!("{line}: {what}")),
+                "{file}: {added}: {new:?}"
+            );
+        }
+        // Examples in comments, and the lookup, are fine.
+        let fine =
+            "// Hilda (MEG-125) is an `Effect::Search`.\nlet def = cards::of(&card.id);\nlet p = def.print;";
+        assert_eq!(named(&format!("{code}\n{fine}\n"), &names), before, "{file}");
+    }
+}

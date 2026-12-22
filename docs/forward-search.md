@@ -33,11 +33,17 @@ size, the Bench's). There is no catch-all: a new word, or a new field of one, do
 it is described. Relevance matches on no effect word, only on these moves, changes and needs; the
 map of ways' moves come from here too.
 
+**The list of how every word is read** is `solver/src/solver/words.md`, for the owner: a row for each
+value of each public word's fields, written from the descriptions by a test
+(`solver/src/solver/tests/words.rs`), the ones not known first. The test fails when the list is stale or a
+public word has no row. That relevance and the search name no card and no word is a test too
+(`solver/tests/names_no_card.rs`): they may look a card file up, only to have it described.
+
 **What a play needs is described once too**, in the same file and one form (`Play`): where its card
 is used from, what fires it (a move of the card), its limits, what must hold, and its costs and
 steps. The game's own actions are plays in that form (`GAME`): Benching, evolving, the turn's
 attachment, a Tool, a Stadium, the retreat. A lasting effect (`Lasting`) has where its card has to be, what it changes and
-what must hold. Every field of a card file is named there, so a new condition, limit, trigger or
+what must hold; an attack's own cost text is one. Every field of a card file is named there, so a new condition, limit, trigger or
 field doesn't compile until it is described. Relevance names none of them. How each is read:
 
 - **What must hold** (a Pokémon or a Stadium of a name, the Active, an Energy or a Tool attached,

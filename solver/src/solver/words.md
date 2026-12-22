@@ -1,0 +1,1295 @@
+# How every card word is read
+
+Every word of the card DSL, as card files write it (the `card!` keys and every `pub fn` of
+`solver/src/cards/dsl.rs`), as the forward search's relevance reads it
+([ADR 0009](../../../docs/adr/0009-solver-pillars.md), "One list of how every word is read";
+[the forward search](../../../docs/forward-search.md)). Written by the test in `tests/words.rs` from the
+descriptions in `describe.rs`: don't edit it by hand. The test fails when this file is stale or a
+public word has no row.
+
+Each row is a value of the word's fields, and what its description says:
+
+- the cards it **moves**, what it **changes**, what it **needs** or reads, and, for a play, where it is
+  used from, what sets it off and its limits;
+- **nothing**, and why;
+- **not known**: what is missing. The part of a card that uses it isn't supported: it is left out and the
+  answer names it. Where the rest of the part counts, only what it may bring besides is named.
+
+What a card may do now, what it costs and which cards it takes at least are the engine's.
+
+**163 words: 99 read, 54 needing nothing, 10 not known for some value** (6 of those only for what they may bring besides what is read).
+
+## Not known
+
+- `whenever_put_onto_bench` a script that moves or changes something: **not known**, though the rest of the part counts: what it does each time a Pokémon is put onto a Bench
+- `discard` from `Deck`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Discard`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
+- `search` `Hand` to anywhere, `Deck` to anywhere else, `DeckTop` to anywhere, `DeckBottom` to anywhere, `Active` to anywhere, `Bench` to anywhere, `Discard` to anywhere else, `Prizes` to anywhere, `LostZone` to anywhere, `Stadium` to anywhere, `Pending` to anywhere, `Stack` to anywhere, `Attached` to anywhere: **not known**: cards moved from or to a place the engine doesn't move them for this word
+- `attach` `Hand` to anywhere, `Deck` to anywhere, `DeckTop` to anywhere, `DeckBottom` to anywhere, `Active` to anywhere, `Bench` to anywhere, `Prizes` to anywhere, `LostZone` to anywhere, `Stadium` to anywhere, `Pending` to anywhere, `Stack` to anywhere, `Attached` to anywhere: **not known**: cards moved from or to a place the engine doesn't move them for this word
+- `during_this_turn` `hp` (more), `hp` (more) for the opponent's Active, `hp` (less), `hp` (less) for the opponent's Active: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
+- `unclassified`: **not known**: a kind of effect nobody has read
+- `damage_counters`: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
+- `damage_counters_for_each`: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
+- `move_damage_counters`: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
+- `hp` more, less: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
+
+## Every word
+
+<details>
+<summary><b>The card (<code>card!</code>)</b> (20 words: 11 read, 8 needing nothing, 1 not known for some value)</summary>
+
+The keys of a card file: what kind of play each part of the card is.
+
+<details>
+<summary><code>ability</code>: read</summary>
+
+- used from: in play
+
+</details>
+
+<details>
+<summary><code>any_players</code>: nothing</summary>
+
+- nothing: whose Bench: it is read as one that may run
+
+</details>
+
+<details>
+<summary><code>attack</code>: nothing</summary>
+
+- nothing: an attack's own text, run after this turn's goal is checked; a word in it that isn't known is still named, as the attack's
+
+</details>
+
+<details>
+<summary><code>continuous</code>: read</summary>
+
+- changes a Retreat Cost; in force while its card is: in play
+
+</details>
+
+<details>
+<summary><code>during_their_turn</code>: nothing</summary>
+
+- nothing: in whose turn: it is read as one that may run
+
+</details>
+
+<details>
+<summary><code>energy</code>: read</summary>
+
+- `energy:` in `card!`: nothing: how it pays a cost is the engine's: any Energy card counts as one that may pay
+- `energy()`, a filter: a card that is `Energy`
+
+</details>
+
+<details>
+<summary><code>if_holder</code>: nothing</summary>
+
+- nothing: it runs when the opponent's attack damages its Pokémon, after this turn; a word in it that isn't known is still named
+
+</details>
+
+<details>
+<summary><code>item</code>: read</summary>
+
+- `item:` in `card!`: used from: the hand; limit: not while Items are locked out
+- `item()`, a filter: a card that is `Item`
+
+</details>
+
+<details>
+<summary><code>name</code>: nothing</summary>
+
+- nothing: which card it is: a card's text is described the same whatever its name
+
+</details>
+
+<details>
+<summary><code>once_during_each_players_turn</code>: read</summary>
+
+- used from: the Stadium's place; limit: the Stadium in play once a turn
+
+</details>
+
+<details>
+<summary><code>onto</code>: read</summary>
+
+- runs when its card moves: the hand → attached to a Pokémon; needs a card that is `Pokemon` and `Stage(Basic)` in play
+
+</details>
+
+<details>
+<summary><code>print</code>: nothing</summary>
+
+- nothing: which card it is: a card's text is described the same whatever its name
+
+</details>
+
+<details>
+<summary><code>put_onto_bench</code>: read</summary>
+
+- runs when a card that is `Pokemon` and `Stage(Basic)` is put onto a Bench
+
+</details>
+
+<details>
+<summary><code>review</code>: nothing</summary>
+
+- nothing: which card it is: a card's text is described the same whatever its name
+
+</details>
+
+<details>
+<summary><code>stadium</code>: read</summary>
+
+- changes a Retreat Cost; in force while its card is: the Stadium's place
+
+</details>
+
+<details>
+<summary><code>supporter</code>: read</summary>
+
+- `supporter:` in `card!`: used from: the hand; limit: one Supporter a turn; limit: not on the first turn of the player going first
+- `supporter()`, a filter: a card that is `Supporter`
+
+</details>
+
+<details>
+<summary><code>tool</code>: read</summary>
+
+- changes a Retreat Cost; in force while its card is: attached to a Pokémon
+
+</details>
+
+<details>
+<summary><code>when_attached_from_hand</code>: read</summary>
+
+- runs when its card moves: the hand → attached to a Pokémon
+
+</details>
+
+<details>
+<summary><code>when_damaged_by_an_attack</code>: nothing</summary>
+
+- nothing: it runs when the opponent's attack damages its Pokémon, after this turn; a word in it that isn't known is still named
+
+</details>
+
+<details>
+<summary><code>whenever_put_onto_bench</code>: not known for some values</summary>
+
+- a script that moves or changes something: **not known**, though the rest of the part counts: what it does each time a Pokémon is put onto a Bench
+- a script that does neither: runs when a card that is `Pokemon` and `Stage(Basic)` is put onto a Bench
+
+</details>
+
+</details>
+
+<details>
+<summary><b>Scripts and Abilities</b> (17 words: 9 read, 8 needing nothing, 0 not known for some value)</summary>
+
+The shape of a script or an Ability: its conditions, costs, steps, limits and triggers.
+
+<details>
+<summary><code>choose_one</code>: nothing</summary>
+
+- nothing: a choice; each mode's steps are read on their own
+
+</details>
+
+<details>
+<summary><code>does_nothing_unless</code>: nothing</summary>
+
+- nothing: an attack's own text, run after this turn's goal is checked; a word in it that isn't known is still named, as the attack's
+
+</details>
+
+<details>
+<summary><code>flip_a_coin</code>: nothing</summary>
+
+- nothing: a chance; what heads does is read on its own
+
+</details>
+
+<details>
+<summary><code>if_heads</code>: nothing</summary>
+
+- nothing: a chance; what heads does is read on its own
+
+</details>
+
+<details>
+<summary><code>knocks_out_itself</code>: nothing</summary>
+
+- nothing: a mark another card's restriction reads: the engine's
+
+</details>
+
+<details>
+<summary><code>may</code>: nothing</summary>
+
+- nothing: the player's choice, which the engine asks
+
+</details>
+
+<details>
+<summary><code>not_affected_by_effects_on_opponents_active</code>: nothing</summary>
+
+- nothing: an attack's own text, run after this turn's goal is checked; a word in it that isn't known is still named, as the attack's
+
+</details>
+
+<details>
+<summary><code>not_affected_by_weakness_or_resistance</code>: nothing</summary>
+
+- nothing: an attack's own text, run after this turn's goal is checked; a word in it that isn't known is still named, as the attack's
+
+</details>
+
+<details>
+<summary><code>once_per_turn</code>: read</summary>
+
+- used from: in play; limit: once a turn for each Pokémon
+
+</details>
+
+<details>
+<summary><code>only_if</code>: read</summary>
+
+- `only_if(discard(Hand, 2))`: moves any card (yours), chosen, at most 2: the hand → the discard pile
+
+</details>
+
+<details>
+<summary><code>only_one_per_turn_named</code>: read</summary>
+
+- used from: in play; limit: one Ability a turn with X in its name
+
+</details>
+
+<details>
+<summary><code>provided</code>: read</summary>
+
+- `provided(in_play_named("X"))`: needs a Pokémon named X in play
+
+</details>
+
+<details>
+<summary><code>then</code>: read</summary>
+
+- `draw(1).then(shuffle_deck())`: moves any card (yours), whichever come off the deck, at most 1: the deck → the hand; moves any card (yours), every one: a known place in the deck → the deck
+
+</details>
+
+<details>
+<summary><code>usable_on_your_first_turn_going_first</code>: read</summary>
+
+- used from: the hand; limit: one Supporter a turn
+
+</details>
+
+<details>
+<summary><code>when</code>: read</summary>
+
+- `when(in_play_named("X"), …)`: needs a Pokémon named X in play
+- `.when(stadium_in_play("X"))` on a continuous effect: changes a Retreat Cost; in force while its card is: attached to a Pokémon; needs the Stadium X in play
+- `.when(filter)` on what an Energy provides: nothing: how it pays a cost is the engine's: any Energy card counts as one that may pay
+
+</details>
+
+<details>
+<summary><code>when_played_from_hand_to_bench</code>: read</summary>
+
+- runs when its card moves: the hand → the Bench
+
+</details>
+
+<details>
+<summary><code>when_played_from_hand_to_evolve</code>: read</summary>
+
+- runs when its card moves: the hand → on top of the Pokémon it evolves from
+
+</details>
+
+</details>
+
+<details>
+<summary><b>Moves of cards</b> (25 words: 19 read, 1 needing nothing, 5 not known for some value)</summary>
+
+The effects that move cards.
+
+<details>
+<summary><code>attach</code>: not known for some values</summary>
+
+- `Hand` to anywhere, `Deck` to anywhere, `DeckTop` to anywhere, `DeckBottom` to anywhere, `Active` to anywhere, `Bench` to anywhere, `Prizes` to anywhere, `LostZone` to anywhere, `Stadium` to anywhere, `Pending` to anywhere, `Stack` to anywhere, `Attached` to anywhere: **not known**: cards moved from or to a place the engine doesn't move them for this word
+- `Discard` to `Active`: moves a card that is `Energy` (yours), chosen, at most 1: the discard pile → attached to the Active; needs a card that is `Pokemon` in play
+- `Discard` to `Bench`: moves a card that is `Energy` (yours), chosen, at most 1: the discard pile → attached to a Benched Pokémon; needs a card that is `Pokemon` on the Bench
+- `Discard` to anywhere else: moves a card that is `Energy` (yours), chosen, at most 1: the discard pile → attached to a Pokémon; needs a card that is `Pokemon` in play
+
+</details>
+
+<details>
+<summary><code>devolve</code>: read</summary>
+
+- moves a card that is `Pokemon` and `Evolution` (yours), chosen: under or on a Pokémon, in its stack → the hand; moves any card (yours), chosen, at most 1: under or on a Pokémon, in its stack → in play; changes the Active's Special Conditions; needs a card that is `Pokemon` in play
+
+</details>
+
+<details>
+<summary><code>discard</code>: not known for some values</summary>
+
+- from `Hand`: moves any card (yours), chosen, at most 1: the hand → the discard pile
+- from `Deck`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Discard`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
+
+</details>
+
+<details>
+<summary><code>discard_tools_in_play</code>: read</summary>
+
+- moves a card that is `Tool` (either player's), chosen, at most 2: attached to a Pokémon → the discard pile
+
+</details>
+
+<details>
+<summary><code>discard_your_hand</code>: read</summary>
+
+- moves any card (yours), every one: the hand → the discard pile
+
+</details>
+
+<details>
+<summary><code>draw</code>: read</summary>
+
+- moves any card (yours), whichever come off the deck, at most 2: the deck → the hand
+
+</details>
+
+<details>
+<summary><code>draw_until</code>: read</summary>
+
+- moves any card (yours), whichever come off the deck: the deck → the hand; reads the hand's size
+
+</details>
+
+<details>
+<summary><code>during_this_turn</code>: not known for some values</summary>
+
+- `attack_cost` (more), `attack_cost` (more) for the opponent's Active, `attack_cost` (less), `attack_cost` (less) for the opponent's Active, `attack_cost` (set), `attack_cost` (set) for the opponent's Active: changes an attack's cost
+- `retreat_cost` (more), `retreat_cost` (more) for the opponent's Active, `retreat_cost` (less), `retreat_cost` (less) for the opponent's Active, `retreat_cost` (set), `retreat_cost` (set) for the opponent's Active: changes a Retreat Cost
+- `damage_done`, `damage_done` for the opponent's Active, `damage_taken`, `damage_taken` for the opponent's Active, `prevent_damage_from_attacks`, `prevent_damage_from_attacks` for the opponent's Active, `prevent_all_damage_from_attacks`, `prevent_all_damage_from_attacks` for the opponent's Active, `prevent_effects_of_attacks`, `prevent_effects_of_attacks` for the opponent's Active, `weakness` (none), `weakness` (none) for the opponent's Active, `weakness` (a type), `weakness` (a type) for the opponent's Active, `resistance` (none), `resistance` (none) for the opponent's Active, `resistance` (a type), `resistance` (a type) for the opponent's Active: nothing: an attack's damage, and the turn ends with the attack
+- `attack_twice`, `attack_twice` for the opponent's Active: nothing: the goal is checked before the first attack
+- `hp` (more), `hp` (more) for the opponent's Active, `hp` (less), `hp` (less) for the opponent's Active: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
+- `prize_cards`, `prize_cards` for the opponent's Active: nothing: how many Prize cards a Knock Out gives: named by what Knocks Out
+- `no_abilities`, `no_abilities` for the opponent's Active, `no_abilities_except`, `no_abilities_except` for the opponent's Active, `no_knock_out_itself_abilities`, `no_knock_out_itself_abilities` for the opponent's Active: takes Abilities away
+- `cant_play_ace_spec`, `cant_play_ace_spec` for the opponent's Active: stops ACE SPEC cards
+- `no_special_conditions`, `no_special_conditions` for the opponent's Active: changes the Active's Special Conditions
+
+</details>
+
+<details>
+<summary><code>each_player</code>: read</summary>
+
+- on a draw: moves any card (yours), whichever come off the deck, at most 4: the deck → the hand; moves any card (the opponent's), whichever come off the deck, at most 4: the deck → the hand
+- on a shuffle of the hand: moves any card (either player's), every one: the hand → the deck; moves any card (either player's), every one: a known place in the deck → the deck
+
+</details>
+
+<details>
+<summary><code>evolve_skipping_stage_1</code>: read</summary>
+
+- moves a card that is `Pokemon` and `Stage(Stage2)` (yours), chosen, at most 1: the hand → on top of a Basic Pokémon two stages below
+
+</details>
+
+<details>
+<summary><code>for_each</code>: read</summary>
+
+- `opponents_benched_pokemon()`: moves any card (yours), whichever come off the deck: the deck → the hand; reads how many are on the Bench (the opponent's)
+- `card_discarded()`: moves any card (yours), whichever come off the deck: the deck → the hand
+
+</details>
+
+<details>
+<summary><code>hand_to_bottom_of_deck</code>: read</summary>
+
+- `Yours`: moves any card (yours), every one: the hand → a known place in the deck
+- `Opponents`: moves any card (the opponent's), every one: the hand → a known place in the deck
+
+</details>
+
+<details>
+<summary><code>instead</code>: read</summary>
+
+- moves any card (yours), whichever come off the deck, at most 8: the deck → the hand; needs a number of Prize cards left, which only a Knock Out changes this turn
+
+</details>
+
+<details>
+<summary><code>move_between_your_pokemon</code>: read</summary>
+
+- moves a card that is `Energy` (yours), chosen, at most 1: attached to a Pokémon → attached to a Pokémon
+
+</details>
+
+<details>
+<summary><code>of</code>: read</summary>
+
+- on a discard: moves a card that is `Energy` (yours), chosen, at most 1: the hand → the discard pile
+- on a switch: moves a card that is `Pokemon` and `Stage(Basic)` (yours), chosen, at most 1: the Bench → the Active Spot; moves any card (yours), every one, at most 1: the Active Spot → the Bench
+
+</details>
+
+<details>
+<summary><code>of_active</code>: read</summary>
+
+- moves any card (yours), chosen, at most 1: the Bench → the Active Spot; moves a card that is `Pokemon` and `Stage(Basic)` (yours), every one, at most 1: the Active Spot → the Bench
+
+</details>
+
+<details>
+<summary><code>opponent_draws</code>: read</summary>
+
+- moves any card (the opponent's), whichever come off the deck, at most 3: the deck → the hand
+
+</details>
+
+<details>
+<summary><code>reveal</code>: nothing</summary>
+
+- nothing: what the opponent sees: nothing the goal or a play reads
+
+</details>
+
+<details>
+<summary><code>search</code>: not known for some values</summary>
+
+- `Hand` to anywhere, `Deck` to anywhere else, `DeckTop` to anywhere, `DeckBottom` to anywhere, `Active` to anywhere, `Bench` to anywhere, `Discard` to anywhere else, `Prizes` to anywhere, `LostZone` to anywhere, `Stadium` to anywhere, `Pending` to anywhere, `Stack` to anywhere, `Attached` to anywhere: **not known**: cards moved from or to a place the engine doesn't move them for this word
+- `Deck` to `Hand`: moves any card (yours), chosen, at most 1: the deck → the hand
+- `Deck` to `Bench`: moves any card (yours), chosen, at most 1: the deck → the Bench
+- `Deck` to `Discard`: moves any card (yours), chosen, at most 1: the deck → the discard pile
+- `Discard` to `Hand`: moves any card (yours), chosen, at most 1: the discard pile → the hand
+- `Discard` to `Deck`: moves any card (yours), chosen, at most 1: the discard pile → the deck
+
+</details>
+
+<details>
+<summary><code>shuffle_deck</code>: read</summary>
+
+- moves any card (yours), every one: a known place in the deck → the deck
+
+</details>
+
+<details>
+<summary><code>shuffle_hand_into_deck</code>: read</summary>
+
+- moves any card (yours), every one: the hand → the deck; moves any card (yours), every one: a known place in the deck → the deck
+
+</details>
+
+<details>
+<summary><code>shuffle_this_pokemon_into_deck</code>: read</summary>
+
+- moves any card (yours), of the Pokémon whose text it is: in play → the deck; moves any card (yours), of the Pokémon whose text it is: under or on a Pokémon, in its stack → the deck; moves any card (yours), of the Pokémon whose text it is: attached to a Pokémon → the deck; moves any card (yours), every one: a known place in the deck → the deck
+
+</details>
+
+<details>
+<summary><code>switch_active</code>: read</summary>
+
+- moves any card (yours), chosen, at most 1: the Bench → the Active Spot; moves any card (yours), every one, at most 1: the Active Spot → the Bench
+
+</details>
+
+<details>
+<summary><code>switch_in_opponents_benched</code>: read</summary>
+
+- moves any card (the opponent's), chosen, at most 1: the Bench → the Active Spot; moves any card (the opponent's), every one, at most 1: the Active Spot → the Bench
+
+</details>
+
+<details>
+<summary><code>unclassified</code>: not known</summary>
+
+- **not known**: a kind of effect nobody has read
+
+</details>
+
+</details>
+
+<details>
+<summary><b>Amounts</b> (9 words: 5 read, 4 needing nothing, 0 not known for some value)</summary>
+
+How many cards a step takes, or what an amount counts.
+
+<details>
+<summary><code>any_number</code>: read</summary>
+
+- moves any card (yours), chosen: the hand → the discard pile
+
+</details>
+
+<details>
+<summary><code>card_discarded</code>: read</summary>
+
+- moves any card (yours), whichever come off the deck: the deck → the hand
+
+</details>
+
+<details>
+<summary><code>cards_in_your_hand</code>: nothing</summary>
+
+- in `damage_for_each`, in `damage_counters_for_each`: nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
+
+</details>
+
+<details>
+<summary><code>coin_heads</code>: nothing</summary>
+
+- in `damage_for_each`: nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
+
+</details>
+
+<details>
+<summary><code>exactly</code>: read</summary>
+
+- `exactly(2)`: moves any card (yours), chosen, at most 2: the hand → the discard pile
+
+</details>
+
+<details>
+<summary><code>heads_until_tails</code>: nothing</summary>
+
+- in `damage_for_each`: nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
+
+</details>
+
+<details>
+<summary><code>opponents_benched_pokemon</code>: read</summary>
+
+- moves any card (yours), whichever come off the deck: the deck → the hand; reads how many are on the Bench (the opponent's)
+
+</details>
+
+<details>
+<summary><code>prize_cards_your_opponent_took</code>: nothing</summary>
+
+- in `damage_for_each`, in `damage_counters_for_each`: nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
+
+</details>
+
+<details>
+<summary><code>up_to</code>: read</summary>
+
+- `up_to(2)`: moves any card (yours), chosen, at most 2: the hand → the discard pile
+
+</details>
+
+</details>
+
+<details>
+<summary><b>Conditions</b> (12 words: 12 read, 0 needing nothing, 0 not known for some value)</summary>
+
+What a `provided`, a `when`, an `instead` or a continuous effect's `.when` checks.
+
+<details>
+<summary><code>drew_any</code>: read</summary>
+
+- needs an earlier step of the play to have moved a card: the deck → the hand
+
+</details>
+
+<details>
+<summary><code>in_play_named</code>: read</summary>
+
+- needs a Pokémon named X in play
+
+</details>
+
+<details>
+<summary><code>knocked_out_during_opponents_last_turn</code>: read</summary>
+
+- needs what an earlier turn decided, asked of the engine: `KnockedOutLastTurn`
+
+</details>
+
+<details>
+<summary><code>on_bench</code>: read</summary>
+
+- needs a Pokémon named X on the Bench
+
+</details>
+
+<details>
+<summary><code>opponent_has_prizes</code>: read</summary>
+
+- needs a number of Prize cards left, which only a Knock Out changes this turn
+
+</details>
+
+<details>
+<summary><code>opponent_has_prizes_at_most</code>: read</summary>
+
+- needs a number of Prize cards left, which only a Knock Out changes this turn
+
+</details>
+
+<details>
+<summary><code>prizes_remaining</code>: read</summary>
+
+- needs a number of Prize cards left, which only a Knock Out changes this turn
+
+</details>
+
+<details>
+<summary><code>put_any_in_deck</code>: read</summary>
+
+- needs an earlier step of the play to have moved a card: the hand → a known place in the deck
+
+</details>
+
+<details>
+<summary><code>stadium_in_play</code>: read</summary>
+
+- needs the Stadium X in play
+
+</details>
+
+<details>
+<summary><code>this_pokemon_has_energy</code>: read</summary>
+
+- `Grass`, `Fire`, `Water`, `Lightning`, `Psychic`, `Fighting`, `Darkness`, `Metal`, `Dragon`, `Colorless`: needs on its Pokémon a card that is `Energy`
+
+</details>
+
+<details>
+<summary><code>this_pokemon_is_active</code>: read</summary>
+
+- needs its Pokémon Active
+
+</details>
+
+<details>
+<summary><code>you_switched</code>: read</summary>
+
+- needs an earlier step of the play to have moved a card: the Bench → the Active Spot
+
+</details>
+
+</details>
+
+<details>
+<summary><b>Filters</b> (18 words: 18 read, 0 needing nothing, 0 not known for some value)</summary>
+
+Which cards a step takes or a need asks for: passed on as written, and whether a card passes is the engine's.
+
+<details>
+<summary><code>ancient</code>: read</summary>
+
+- a card that is `Ancient`
+
+</details>
+
+<details>
+<summary><code>any_card</code>: read</summary>
+
+- any card
+
+</details>
+
+<details>
+<summary><code>basic_energy</code>: read</summary>
+
+- a card that is `BasicEnergy`
+
+</details>
+
+<details>
+<summary><code>basic_pokemon</code>: read</summary>
+
+- a card that is `Pokemon` and `Stage(Basic)`
+
+</details>
+
+<details>
+<summary><code>evolution_pokemon</code>: read</summary>
+
+- a card that is `Pokemon` and `Evolution`
+
+</details>
+
+<details>
+<summary><code>ex</code>: read</summary>
+
+- a card that is `Ex`
+
+</details>
+
+<details>
+<summary><code>except_named</code>: read</summary>
+
+- a card that is `NotNamed("X")`
+
+</details>
+
+<details>
+<summary><code>hp_at_most</code>: read</summary>
+
+- a card that is `HpAtMost(70)`
+
+</details>
+
+<details>
+<summary><code>not_of_type</code>: read</summary>
+
+- `Grass`: a card that is `NotOfType(Grass)`
+- `Fire`: a card that is `NotOfType(Fire)`
+- `Water`: a card that is `NotOfType(Water)`
+- `Lightning`: a card that is `NotOfType(Lightning)`
+- `Psychic`: a card that is `NotOfType(Psychic)`
+- `Fighting`: a card that is `NotOfType(Fighting)`
+- `Darkness`: a card that is `NotOfType(Darkness)`
+- `Metal`: a card that is `NotOfType(Metal)`
+- `Dragon`: a card that is `NotOfType(Dragon)`
+- `Colorless`: a card that is `NotOfType(Colorless)`
+
+</details>
+
+<details>
+<summary><code>of_stage</code>: read</summary>
+
+- `Basic`: a card that is `Stage(Basic)`
+- `Stage1`: a card that is `Stage(Stage1)`
+- `Stage2`: a card that is `Stage(Stage2)`
+
+</details>
+
+<details>
+<summary><code>of_trainer</code>: read</summary>
+
+- a card that is `Trainers("X")`
+
+</details>
+
+<details>
+<summary><code>of_type</code>: read</summary>
+
+- `Grass`: a card that is `OfType(Grass)`
+- `Fire`: a card that is `OfType(Fire)`
+- `Water`: a card that is `OfType(Water)`
+- `Lightning`: a card that is `OfType(Lightning)`
+- `Psychic`: a card that is `OfType(Psychic)`
+- `Fighting`: a card that is `OfType(Fighting)`
+- `Darkness`: a card that is `OfType(Darkness)`
+- `Metal`: a card that is `OfType(Metal)`
+- `Dragon`: a card that is `OfType(Dragon)`
+- `Colorless`: a card that is `OfType(Colorless)`
+
+</details>
+
+<details>
+<summary><code>or</code>: read</summary>
+
+- a card that is `Pokemon`, or a card that is `Energy`
+
+</details>
+
+<details>
+<summary><code>pokemon</code>: read</summary>
+
+- a card that is `Pokemon`
+
+</details>
+
+<details>
+<summary><code>pokemon_tool</code>: read</summary>
+
+- a card that is `Tool`
+
+</details>
+
+<details>
+<summary><code>stadium_card</code>: read</summary>
+
+- a card that is `Stadium`
+
+</details>
+
+<details>
+<summary><code>tera</code>: read</summary>
+
+- a card that is `Tera`
+
+</details>
+
+<details>
+<summary><code>without_rule_box</code>: read</summary>
+
+- a card that is `NoRuleBox`
+
+</details>
+
+</details>
+
+<details>
+<summary><b>Damage, Special Conditions and the next turn</b> (23 words: 1 read, 19 needing nothing, 3 not known for some value)</summary>
+
+What an attack or an effect does to Pokémon rather than to where cards are.
+
+<details>
+<summary><code>active_pokemon</code>: nothing</summary>
+
+- `Yours`, `Opponents`: nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
+
+</details>
+
+<details>
+<summary><code>benched_pokemon</code>: nothing</summary>
+
+- `Yours`, `Opponents`: nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
+
+</details>
+
+<details>
+<summary><code>damage_counters</code>: not known</summary>
+
+- **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
+
+</details>
+
+<details>
+<summary><code>damage_counters_for_each</code>: not known</summary>
+
+- **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
+
+</details>
+
+<details>
+<summary><code>damage_for_each</code>: nothing</summary>
+
+- nothing: an attack's damage, and the turn ends with the attack
+
+</details>
+
+<details>
+<summary><code>defending_cant_attack_next_turn</code>: nothing</summary>
+
+- nothing: an attack's, in force during a later turn
+
+</details>
+
+<details>
+<summary><code>defending_cant_retreat_next_turn</code>: nothing</summary>
+
+- nothing: an attack's, in force during a later turn
+
+</details>
+
+<details>
+<summary><code>during_opponents_next_turn</code>: nothing</summary>
+
+- nothing: an attack's, in force during a later turn
+
+</details>
+
+<details>
+<summary><code>during_your_next_turn</code>: nothing</summary>
+
+- nothing: an attack's, in force during a later turn
+
+</details>
+
+<details>
+<summary><code>from_1_pokemon</code>: nothing</summary>
+
+- nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
+
+</details>
+
+<details>
+<summary><code>move_damage_counters</code>: not known</summary>
+
+- **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
+
+</details>
+
+<details>
+<summary><code>on_attacking_pokemon</code>: nothing</summary>
+
+- nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
+
+</details>
+
+<details>
+<summary><code>on_opponents_active</code>: nothing</summary>
+
+- nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
+
+</details>
+
+<details>
+<summary><code>on_opponents_benched_in_any_way</code>: nothing</summary>
+
+- nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
+
+</details>
+
+<details>
+<summary><code>on_that_pokemon</code>: nothing</summary>
+
+- nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
+
+</details>
+
+<details>
+<summary><code>on_the_defending_pokemon</code>: nothing</summary>
+
+- nothing: an attack's, in force during a later turn
+
+</details>
+
+<details>
+<summary><code>opponent_cant_play_items_next_turn</code>: nothing</summary>
+
+- nothing: an attack's, in force during a later turn
+
+</details>
+
+<details>
+<summary><code>opponents_active_is_now</code>: nothing</summary>
+
+- `Asleep`, `Confused`, `Paralyzed`, `Poisoned`, `Burned`: nothing: no goal or play of the player's reads the opponent's Special Conditions
+
+</details>
+
+<details>
+<summary><code>pokemon_in_play</code>: nothing</summary>
+
+- `Yours`, `Opponents`: nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
+
+</details>
+
+<details>
+<summary><code>self_damage</code>: nothing</summary>
+
+- nothing: an attack's damage, and the turn ends with the attack
+
+</details>
+
+<details>
+<summary><code>this_pokemon_cant_attack_next_turn</code>: nothing</summary>
+
+- nothing: an attack's, in force during a later turn
+
+</details>
+
+<details>
+<summary><code>this_pokemon_cant_use_next_turn</code>: nothing</summary>
+
+- nothing: an attack's, in force during a later turn
+
+</details>
+
+<details>
+<summary><code>your_active_is_now</code>: read</summary>
+
+- `Asleep`, `Confused`, `Paralyzed`: changes the Active's Special Conditions
+- `Poisoned`, `Burned`: nothing: damage between turns
+
+</details>
+
+</details>
+
+<details>
+<summary><b>Continuous effects</b> (39 words: 24 read, 14 needing nothing, 1 not known for some value)</summary>
+
+Modifiers and restrictions of a card in play, or of a play "during this turn".
+
+<details>
+<summary><code>and</code>: nothing</summary>
+
+- nothing: how it pays a cost is the engine's: any Energy card counts as one that may pay
+
+</details>
+
+<details>
+<summary><code>attack_cost</code>: read</summary>
+
+- more, less, set: changes an attack's cost; in force while its card is: attached to a Pokémon
+
+</details>
+
+<details>
+<summary><code>attack_damage</code>: nothing</summary>
+
+- nothing: how many Prize cards a Knock Out gives: named by what Knocks Out
+
+</details>
+
+<details>
+<summary><code>attack_twice</code>: nothing</summary>
+
+- nothing: the goal is checked before the first attack
+
+</details>
+
+<details>
+<summary><code>cant_play_ace_spec</code>: read</summary>
+
+- stops ACE SPEC cards; in force while its card is: attached to a Pokémon
+
+</details>
+
+<details>
+<summary><code>damage_done</code>: nothing</summary>
+
+- nothing: an attack's damage, and the turn ends with the attack
+
+</details>
+
+<details>
+<summary><code>damage_taken</code>: nothing</summary>
+
+- nothing: an attack's damage, and the turn ends with the attack
+
+</details>
+
+<details>
+<summary><code>each_pokemon_in_play</code>: read</summary>
+
+- changes a Retreat Cost; in force while its card is: attached to a Pokémon
+
+</details>
+
+<details>
+<summary><code>has_a_tool_attached</code>: read</summary>
+
+- changes a Retreat Cost; in force while its card is: attached to a Pokémon; needs on its Pokémon a card that is `Tool`
+
+</details>
+
+<details>
+<summary><code>has_energy_attached</code>: read</summary>
+
+- changes a Retreat Cost; in force while its card is: attached to a Pokémon; needs on its Pokémon a card that is `Energy`
+
+</details>
+
+<details>
+<summary><code>holder</code>: read</summary>
+
+- changes a Retreat Cost; in force while its card is: attached to a Pokémon
+
+</details>
+
+<details>
+<summary><code>hp</code>: not known</summary>
+
+- more, less: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
+
+</details>
+
+<details>
+<summary><code>if_knocked_out_by</code>: nothing</summary>
+
+- nothing: how many Prize cards a Knock Out gives: named by what Knocks Out
+
+</details>
+
+<details>
+<summary><code>in_the_active_spot</code>: read</summary>
+
+- changes a Retreat Cost; in force while its card is: attached to a Pokémon; needs its Pokémon Active
+
+</details>
+
+<details>
+<summary><code>less</code>: read</summary>
+
+- in `retreat_cost`: changes a Retreat Cost; in force while its card is: attached to a Pokémon
+- in `attack_cost`: changes an attack's cost; in force while its card is: attached to a Pokémon
+
+</details>
+
+<details>
+<summary><code>more</code>: read</summary>
+
+- in `retreat_cost`: changes a Retreat Cost; in force while its card is: attached to a Pokémon
+- in `attack_cost`: changes an attack's cost; in force while its card is: attached to a Pokémon
+
+</details>
+
+<details>
+<summary><code>no_abilities</code>: read</summary>
+
+- takes Abilities away; in force while its card is: attached to a Pokémon
+
+</details>
+
+<details>
+<summary><code>no_abilities_except</code>: read</summary>
+
+- takes Abilities away; in force while its card is: attached to a Pokémon
+
+</details>
+
+<details>
+<summary><code>no_knock_out_itself_abilities</code>: read</summary>
+
+- takes Abilities away; in force while its card is: attached to a Pokémon
+
+</details>
+
+<details>
+<summary><code>no_special_conditions</code>: read</summary>
+
+- changes the Active's Special Conditions; in force while its card is: attached to a Pokémon
+
+</details>
+
+<details>
+<summary><code>of_attack</code>: read</summary>
+
+- changes an attack's cost; in force while its card is: the Active Spot
+
+</details>
+
+<details>
+<summary><code>opponents_active</code>: read</summary>
+
+- changes a Retreat Cost; for the opponent's Active; in force while its card is: attached to a Pokémon
+
+</details>
+
+<details>
+<summary><code>prevent_all_damage_from_attacks</code>: nothing</summary>
+
+- nothing: an attack's damage, and the turn ends with the attack
+
+</details>
+
+<details>
+<summary><code>prevent_damage_from_attacks</code>: nothing</summary>
+
+- nothing: an attack's damage, and the turn ends with the attack
+
+</details>
+
+<details>
+<summary><code>prevent_effects_of_attacks</code>: nothing</summary>
+
+- nothing: an attack's damage, and the turn ends with the attack
+
+</details>
+
+<details>
+<summary><code>prize_cards</code>: nothing</summary>
+
+- nothing: how many Prize cards a Knock Out gives: named by what Knocks Out
+
+</details>
+
+<details>
+<summary><code>provides</code>: nothing</summary>
+
+- `Grass`, `Fire`, `Water`, `Lightning`, `Psychic`, `Fighting`, `Darkness`, `Metal`, `Dragon`, `Colorless`: nothing: how it pays a cost is the engine's: any Energy card counts as one that may pay
+
+</details>
+
+<details>
+<summary><code>resistance</code>: nothing</summary>
+
+- none, a type: nothing: an attack's damage, and the turn ends with the attack
+
+</details>
+
+<details>
+<summary><code>retreat_cost</code>: read</summary>
+
+- more, less, set: changes a Retreat Cost; in force while its card is: attached to a Pokémon
+
+</details>
+
+<details>
+<summary><code>set</code>: read</summary>
+
+- in `retreat_cost`: changes a Retreat Cost; in force while its card is: attached to a Pokémon
+- in `attack_cost`: changes an attack's cost; in force while its card is: attached to a Pokémon
+
+</details>
+
+<details>
+<summary><code>that</code>: read</summary>
+
+- on the player's Pokémon: changes a Retreat Cost; in force while its card is: attached to a Pokémon; needs a card that is `Pokemon` and `Stage(Basic)` in play
+- on the opponent's Active: changes a Retreat Cost; for the opponent's Active; in force while its card is: attached to a Pokémon
+
+</details>
+
+<details>
+<summary><code>that_is</code>: read</summary>
+
+- changes a Retreat Cost; in force while its card is: attached to a Pokémon; needs on its Pokémon a card that is `Energy`
+
+</details>
+
+<details>
+<summary><code>to</code>: read</summary>
+
+- changes a Retreat Cost; in force while its card is: attached to a Pokémon
+
+</details>
+
+<details>
+<summary><code>used_by</code>: nothing</summary>
+
+- nothing: how many Prize cards a Knock Out gives: named by what Knocks Out
+
+</details>
+
+<details>
+<summary><code>weakness</code>: nothing</summary>
+
+- none, a type: nothing: an attack's damage, and the turn ends with the attack
+
+</details>
+
+<details>
+<summary><code>when_holder</code>: read</summary>
+
+- changes a Retreat Cost; in force while its card is: attached to a Pokémon; needs a card that is `Pokemon` and `Stage(Basic)` in play
+
+</details>
+
+<details>
+<summary><code>while_holder</code>: read</summary>
+
+- changes a Retreat Cost; in force while its card is: attached to a Pokémon; needs its Pokémon Active
+
+</details>
+
+<details>
+<summary><code>your_opponent</code>: read</summary>
+
+- stops ACE SPEC cards; in force while its card is: attached to a Pokémon
+
+</details>
+
+<details>
+<summary><code>your_pokemon</code>: read</summary>
+
+- changes a Retreat Cost; in force while its card is: attached to a Pokémon
+
+</details>
+
+</details>
+
+## The game's own actions
+
+Plays in the same form as a card's (`GAME`).
+
+- used from: the hand; needs room: the Bench; moves a card that is `Pokemon` and `Stage(Basic)` (yours), chosen, at most 1: the hand → the Bench
+- used from: the hand; moves a card that is `Pokemon` and `Evolution` (yours), chosen, at most 1: the hand → on top of the Pokémon it evolves from
+- used from: the hand; limit: one Energy from the hand a turn; moves a card that is `Energy` (yours), chosen, at most 1: the hand → attached to a Pokémon
+- used from: the hand; needs room: attached to a Pokémon; moves a card that is `Tool` (yours), chosen, at most 1: the hand → attached to a Pokémon
+- used from: the hand; limit: one Stadium card a turn; moves a card that is `Stadium` (yours), chosen, at most 1: the hand → the Stadium's place; moves a card that is `Stadium` (either player's), every one, at most 1: the Stadium's place → the discard pile
+- used from: the Active Spot; limit: one retreat a turn; needs what this lets, asked of the engine: changes a Retreat Cost; needs what this lets, asked of the engine: changes the Active's Special Conditions; moves a card that is `Energy` (yours), chosen: attached to the Active → the discard pile; moves any card (yours), chosen, at most 1: the Bench → the Active Spot; moves any card (yours), every one, at most 1: the Active Spot → the Bench

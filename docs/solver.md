@@ -3164,24 +3164,19 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      ceiling, as an open group does, but valuing never changes it: the width compares the
      floor with the ceiling the open groups alone give, and with nothing open that could
      move the floor the range stops (`Stop::NotJudged`, when the ceiling is still above the
-     floor). **The holes list** (#199; ADR 0009, "The holes list"; ADR 0013) is one module,
+     floor). **The holes list** (#199; ADR 0013) is one module,
      `solver/src/solver/map/holes.rs`: every type the card DSL builds (effects, conditions,
      counts and amounts, filters' properties, triggers, Ability and script fields, continuous
-     effects with their kinds and targets, lockouts, the `card!` parts), every zone of the
-     engine (a place of the map, not a place yet, or no place a piece is about), and each rule
-     of the game that moves cards without a play (a Knock Out, Prize cards taken, the
-     promotion, the turn's draw, setup, Pokémon Checkup) is sorted there by exhaustive
+     effects with their kinds and targets, lockouts, the `card!` parts) and every zone of the
+     engine (a place of the map, not a place yet, or no place a piece is about) is sorted there by exhaustive
      matches with no catch-all: **read** (as a move, a need, a limit, a change to a piece the
      engine judges, an amount, a filter, steps, a place), **not read yet** (what is missing,
      for which values of its fields, and where the answer names it: for the decklist, where
      a line meets it, or by the word it is in), or **nothing the map needs** (why). A word is
      sorted for what it does wherever it is written; a part a card plays this turn (a
      Trainer, an Ability, the Stadium used, an attach trigger, what it does in play) is read
-     by the catalogue, an attack or a damaged trigger isn't (its source's reason). Its test
-     (`holes/list.rs`) writes `holes.md` beside it, a folding tree by DSL word as card files
-     write it, each row a value of the word's fields with its sort, and fails when the file
-     is stale or a `pub fn` of `dsl.rs` or a `card!` key has no row. Read it group → word →
-     rows; "not read yet (named for the decklist)" are the holes below.
+     by the catalogue, an attack or a damaged trigger isn't (its source's reason). The list for
+     reading is now the forward search's, `words.md` (#268, `docs/forward-search.md`).
      **A hole** (a word of a card of the player's decklist sorted not read yet and named for
      the decklist, `holes::holes_of` into `Catalogue::unread`) names no piece, so any line may
      pass through it: the first read, the root, counts it as a case not judged yet beside its

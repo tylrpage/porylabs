@@ -76,8 +76,12 @@ still runs them, reads "relevance" as "the map".
   it needs, nothing (and why), or not known. A test writes the list and fails when it is stale
   or a public word has no row. A session that adds a DSL word describes it in the same change,
   or says in its summary that it left it not known. A word read for only some of its values
-  ("a discard, from the hand") is not known for the others. Until M6d builds this list, the
-  map's own, `solver/src/solver/map/holes.md` (#199), is still kept by its test.
+  ("a discard, from the hand") is not known for the others. The list is `solver/src/solver/words.md`, written from the
+  descriptions by `solver/src/solver/tests/words.rs` (#268; it took the place of the map's holes
+  list).
+- **The solver names no card and no word.** `solver/tests/names_no_card.rs` reads the code of the
+  forward search and relevance and fails on a card's, an Ability's or an attack's name, a print, a word of
+  a card file or one of its fields.
 - **Checked against a search that reads no descriptions** (owner, 2026-12-21). The exhaustive
   search's usual speed-ups read the descriptions too, so one wrong description could mislead
   both searches. The checks of single words and of pairs run with those speed-ups off.

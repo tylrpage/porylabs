@@ -24,6 +24,7 @@ const LATIAS_EX: &str = "SSP-76"; // Basic, Psychic
 const MEOWTH_EX: &str = "POR-62"; // Basic; Benched from the hand, a Supporter from the deck
 const AIR_BALLOON: &str = "ASC-181"; // Tool: Retreat Cost 2 less
 const TOOL_SCRAPPER: &str = "ASC-212"; // Item: discards up to 2 Tools in play
+const LIVELY_STADIUM: &str = "SSP-180"; // Basic Pokémon get +30 HP
 const SURFING_BEACH: &str = "MEG-129"; // switches your Active Water Pokémon with a Benched one
 
 /// Your turn 2 going second: `pokemon` in play since last turn, the first Active; `hand` in
@@ -280,4 +281,19 @@ fn a_pokemon_wanted_in_play_pays_a_cost_with_what_it_finds() {
         ],
     };
     assert_eq!(searched(&s, &goal, None).odds, 1.0);
+}
+
+/// Fair Tackle {C}{C}{C} costs {C}{C} less while Lively Stadium is in play: with the Stadium
+/// and one Energy in hand it is paid, certain. The attack's own text wants the Stadium.
+#[test]
+fn an_attacks_own_cost_text_wants_what_its_condition_asks() {
+    let s = board(
+        &[STADIUM_DISCOUNT_POKEMON],
+        &[LIVELY_STADIUM, FIGHTING],
+        [HARIYAMA, HARIYAMA],
+    );
+    let goal = super::can_attack::can_attack(STADIUM_DISCOUNT_POKEMON, "Fair Tackle");
+    assert_eq!(searched(&s, &goal, None).odds, 1.0);
+    let hidden = Word::of_condition(Condition::StadiumInPlay("Lively Stadium"));
+    assert_eq!(searched(&s, &goal, Some(hidden)).odds, 0.0);
 }

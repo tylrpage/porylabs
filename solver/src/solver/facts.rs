@@ -71,8 +71,8 @@ pub(crate) enum Spot {
     Stadium,
 }
 
-/// The map's places a place of the description is: none for one the map doesn't have yet (its
-/// holes list says so).
+/// The map's places a place of the description is: none for one the map doesn't have yet
+/// (`map/holes.rs` says so).
 fn spots(at: At) -> &'static [Spot] {
     match at {
         At::Hand => &[Spot::Hand],
@@ -415,7 +415,7 @@ impl Effect {
     pub(crate) fn moves(&self) -> Vec<MoveFact<'_>> {
         let mut out = Vec::new();
         for m in describe(self).moves {
-            // The hand shuffled into the deck is on the map's holes list.
+            // The hand shuffled into the deck is one of the map's holes.
             if !m.whose.yours() || (m.from, m.to) == (At::Hand, At::Deck) {
                 continue;
             }

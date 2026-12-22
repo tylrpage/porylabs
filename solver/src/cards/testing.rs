@@ -221,6 +221,9 @@ pub const DISCARD_DRAW_ITEM: &str = "TEST-54";
 /// during your next turn; Jab does 10; Silence removes the Defending Pokémon's Abilities during
 /// the opponent's next turn.
 pub const LASTING_POKEMON: &str = "TEST-56";
+/// A test-only Basic Pokémon whose attack Fair Tackle {C}{C}{C} costs {C}{C} less while
+/// Lively Stadium is in play (`test_only/stadium_discount_test_pokemon.rs`).
+pub const STADIUM_DISCOUNT_POKEMON: &str = "TEST-57";
 
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
@@ -376,7 +379,11 @@ const TEST_ONLY_CARDS: &str = r#"[
         {"name": "Mark", "cost": [], "damage": "", "text": "During your next turn, the Defending Pokémon takes 30 more damage from attacks (after applying Weakness and Resistance)."},
         {"name": "Jab", "cost": [], "damage": "10", "text": ""},
         {"name": "Silence", "cost": [], "damage": "", "text": "During your opponent's next turn, the Defending Pokémon has no Abilities."}],
-     "retreat": 1, "rules": [], "id": "TEST-56"}
+     "retreat": 1, "rules": [], "id": "TEST-56"},
+    {"kind": "pokemon", "name": "Stadium Discount Test Pokémon", "stage": "Basic", "hp": 100, "types": ["Colorless"], "tags": [],
+     "abilities": [], "attacks": [
+       {"name": "Fair Tackle", "cost": ["Colorless", "Colorless", "Colorless"], "damage": "30", "text": "If Lively Stadium is in play, this attack costs {C}{C} less."}],
+     "retreat": 1, "rules": [], "id": "TEST-57"}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

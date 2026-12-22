@@ -282,8 +282,27 @@ pub(crate) struct Play<'a> {
     /// Its costs and steps as one. What a step's own text reads is in `does.needs`: the play can
     /// be made without it.
     pub(crate) does: Does<'a>,
-    /// The script it runs; `None` for an action of the game.
-    pub(crate) script: Option<&'a Script>,
+}
+
+impl Play<'_> {
+    /// Whether it moves or changes anything.
+    pub(crate) fn acts(&self) -> bool {
+        !self.does.moves.is_empty() || !self.does.changes.is_empty()
+    }
+
+    /// Whether it watches a Bench: it runs on another card's play.
+    pub(crate) fn watches(&self) -> bool {
+        matches!(self.fires, Some(Fires::Benched(_)))
+    }
+
+    /// What isn't known of a play that watches a Bench: what it moves and changes isn't read as a
+    /// gain of the play that sets it off.
+    pub(crate) fn watching_not_known(&self) -> Option<NotKnown> {
+        (self.watches() && self.acts()).then_some(NotKnown {
+            what: "what it does each time a Pokémon is put onto a Bench",
+            wholly: false,
+        })
+    }
 }
 
 /// A continuous effect: where its card has to be for it to be in force, what it changes and for
@@ -293,6 +312,8 @@ pub(crate) struct Lasting<'a> {
     pub(crate) at: At,
     pub(crate) changes: Vec<Change>,
     pub(crate) not_known: Option<NotKnown>,
+    /// Why, when it changes nothing (`Does::why`).
+    pub(crate) why: Option<&'static str>,
     pub(crate) needs: Vec<Needs<'a>>,
     /// It is for the opponent's Active, whichever it is.
     pub(crate) on_their_active: bool,
@@ -304,7 +325,7 @@ pub(crate) struct CardText<'a> {
     pub(crate) plays: Vec<Play<'a>>,
     pub(crate) lasting: Vec<Lasting<'a>>,
     /// What isn't known of the parts that never run before this turn's goal is checked: each
-    /// attack by its name, with its own continuous effects, and a trigger on the opponent's
+    /// attack by its name, with its own continuous effects not known, and a trigger on the opponent's
     /// damage.
     pub(crate) later: Vec<(Option<&'static str>, NotKnown)>,
 }
@@ -325,12 +346,18 @@ pub(crate) struct Does<'a> {
     pub(crate) changes: Vec<Change>,
     pub(crate) needs: Vec<Needs<'a>>,
     pub(crate) not_known: Option<NotKnown>,
+    /// Why it moves and changes nothing, when it is known not to: for the list of how every word
+    /// is read (`tests/words.rs`).
+    pub(crate) why: Option<&'static str>,
 }
 
 impl<'a> Does<'a> {
     /// Moves and changes nothing that a goal or a play of this turn is judged by, and why.
-    fn nothing(_why: &'static str) -> Does<'a> {
-        Does::default()
+    fn nothing(why: &'static str) -> Does<'a> {
+        Does {
+            why: Some(why),
+            ..Does::default()
+        }
     }
 
     fn moves(moves: impl IntoIterator<Item = Move<'a>>) -> Does<'a> {
@@ -407,6 +434,10 @@ pub(crate) struct Reader {
     pub(crate) hidden: Option<Word>,
 }
 
+#[cfg(test)]
+#[path = "tests/words.rs"]
+mod words;
+
 impl Reader {
     /// What the effect does, then each effect inside it, depth first.
     pub(crate) fn effect<'a>(self, effect: &'a Effect, out: &mut Vec<Does<'a>>) {
@@ -419,6 +450,7 @@ impl Reader {
                     changes: lasting.changes,
                     needs: lasting.needs,
                     not_known: lasting.not_known,
+                    why: lasting.why,
                     ..Does::default()
                 }
             }
@@ -503,6 +535,7 @@ impl Reader {
             },
             changes: does.changes,
             not_known: does.not_known,
+            why: does.why,
             needs,
             on_their_active,
         }
@@ -550,7 +583,6 @@ impl Reader {
             limits: Vec::new(),
             needs,
             does,
-            script: Some(script),
         }
     }
 
@@ -619,13 +651,18 @@ impl Reader {
             }));
         for effect in continuous {
             let lasting = self.continuous(effect);
-            match effect.source {
-                Source::Attack(name) => out.later.extend(lasting.not_known.map(|n| (Some(name), n))),
-                Source::Attached
-                | Source::Ability
-                | Source::Stadium
-                | Source::ThisTurn
-                | Source::LeftByAttack => out.lasting.push(lasting),
+            match (effect.source, lasting.not_known) {
+                (Source::Attack(name), Some(not_known)) => out.later.push((Some(name), not_known)),
+                // An attack's own cost counts before it is used: whether it can be is a goal.
+                (
+                    Source::Attack(_)
+                    | Source::Attached
+                    | Source::Ability
+                    | Source::Stadium
+                    | Source::ThisTurn
+                    | Source::LeftByAttack,
+                    _,
+                ) => out.lasting.push(lasting),
             }
         }
         if let Some(DamagedTrigger { holder: _, script }) = when_damaged {
@@ -925,7 +962,6 @@ pub(crate) static GAME: LazyLock<Vec<Play<'static>>> = LazyLock::new(|| {
         limits,
         needs,
         does: Does::moves(moves),
-        script: None,
     };
     vec![
         // A Basic Pokémon onto the Bench.

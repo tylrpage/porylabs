@@ -247,26 +247,19 @@ struct Text {
 impl Text {
     fn of(reader: Reader, def: &'static CardDef) -> Text {
         let text = reader.card(def);
-        let watches = |play: &Play| matches!(play.fires, Some(Fires::Benched(_)));
         let mut not_known: Vec<NotKnown> = text
             .plays
             .iter()
             .filter_map(|play| play.does.not_known)
             .chain(text.lasting.iter().filter_map(|lasting| lasting.not_known))
             .collect();
-        let acts = |play: &Play| !play.does.moves.is_empty() || !play.does.changes.is_empty();
-        let (watching, plays): (Vec<_>, Vec<_>) = text.plays.into_iter().partition(watches);
-        if watching.iter().any(acts) {
-            not_known.push(NotKnown {
-                what: "what it does each time a Pokémon is put onto a Bench",
-                wholly: false,
-            });
-        }
+        let (watching, plays): (Vec<_>, Vec<_>) = text.plays.into_iter().partition(Play::watches);
+        not_known.extend(watching.iter().find_map(Play::watching_not_known));
         let unread = |play: &Play| play.does.not_known.is_some_and(|n| n.wholly);
         let left_out = not_known.iter().any(|n| n.wholly);
         let fired = || plays.iter().filter(|play| play.fires.is_some());
-        let runs_unread = fired().any(|play| unread(play) || (left_out && acts(play)))
-            || watching.iter().any(|play| unread(play) || acts(play));
+        let runs_unread = fired().any(|play| unread(play) || (left_out && play.acts()))
+            || watching.iter().any(|play| unread(play) || play.acts());
         let fires_knock_out = fired().any(|play| play.does.not_known.is_some());
         let changes_hp = text.lasting.iter().any(|lasting| lasting.not_known.is_some());
         Text {
@@ -493,10 +486,14 @@ impl<'a> Relevance<'a> {
         text.clone()
     }
 
-    /// Whether the text of the card with this print is supported (a card with no card file has
-    /// none to run).
-    pub(super) fn supports(&self, print: &str) -> bool {
-        cards::of(print).is_none_or(|def| self.text(def).supported())
+    /// Whether the card with this print is a Stadium whose text the player may use while it is in
+    /// play, and that text is supported.
+    pub(super) fn used_in_play(&self, print: &str) -> bool {
+        let used = |play: &Play| play.at == At::Stadium && play.fires.is_none();
+        cards::of(print).is_some_and(|def| {
+            let text = self.text(def);
+            text.supported() && text.plays.iter().any(used)
+        })
     }
 
     /// The parts left out of the player's cards and of the cards in play, each once.
@@ -1409,11 +1406,10 @@ impl<'a> Relevance<'a> {
             if w.plays.contains(print) {
                 out.extend(now.runs[i].iter().cloned());
             }
-            if now.pending.contains(print)
-                && let Some(script) = def.effect.script()
-            {
+            if now.pending.contains(print) {
                 let text = self.text(def);
-                let is = |play: &Play| play.script.is_some_and(|s| std::ptr::eq(s, script));
+                // The one the player plays from the hand.
+                let is = |play: &Play| play.at == At::Hand && play.fires.is_none();
                 let which = text.plays.iter().position(is);
                 out.extend(which.map(|which| Run {
                     text,

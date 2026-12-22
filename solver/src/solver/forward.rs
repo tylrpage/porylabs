@@ -29,7 +29,6 @@ use super::map::chance::groups_of;
 pub use super::relevance::NotSupported;
 use super::relevance::{Dealt, Relevance, Relevant, searches_to_hand};
 use super::{Horizon, Opened, Question, Search, SolveError, SpeedUps, open};
-use crate::cards;
 use crate::engine::{Chance, ChanceKind, Choice, ChoiceKind, Command, Pause, Pick, Session};
 use crate::game::record::Contents;
 use crate::game::{Id, Print};
@@ -603,11 +602,10 @@ impl<'a> Forward<'a, '_> {
                     .is_some_and(|pk| is(pk.stack[pk.stack.len() - 1], &relevant.in_play))
             }
             Command::Retreat { .. } => relevant.active,
-            Command::UseStadium => state.stadium.iter().any(|&id| {
-                s.card(id)
-                    .and_then(|c| cards::of(&c.id))
-                    .is_some_and(|d| d.stadium_use.is_some() && self.relevance.supports(d.print))
-            }),
+            Command::UseStadium => {
+                let of = |&id: &Id| s.card(id).is_some_and(|c| self.relevance.used_in_play(&c.id));
+                state.stadium.iter().any(of)
+            }
             Command::PlaceStart { .. } => true,
             Command::EndTurn | Command::Attack { .. } => false,
         }
@@ -635,12 +633,8 @@ impl<'a> Forward<'a, '_> {
                 .find(|pk| pk.stack.contains(onto))
                 .and_then(|pk| state.print_of(*pk.stack.last()?))
                 .is_some_and(|p| relevant.in_play.contains(p));
-            // What it sets off depends on the Pokémon too (`AttachTrigger::onto`).
-            let fires = s.card(*card).zip(s.card(*onto)).is_some_and(|(card, onto)| {
-                matches!(cards::of(&card.id).map(|d| &d.effect),
-                    Some(cards::CardEffect::Energy(e))
-                        if e.on_attach.as_ref().is_some_and(|t| t.onto.as_ref().is_none_or(|f| f.passes(onto))))
-            });
+            // What it sets off depends on the Pokémon too.
+            let fires = s.attach_trigger_fires(self.search.player, *card, *onto);
             if !matters {
                 let mut class = self.keys.card(state, table, *card);
                 class.extend([DRAW, fires as u32]);

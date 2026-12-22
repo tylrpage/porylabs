@@ -49,6 +49,7 @@ pub mod search_2_item;
 pub mod sheltering_test_pokemon;
 pub mod shield_test_tool;
 pub mod soft_test_stadium;
+pub mod stadium_discount_test_pokemon;
 pub mod sturdy_test_pokemon;
 pub mod unclassified_item;
 pub mod waning_test_pokemon;
@@ -104,6 +105,7 @@ pub const ALL: &[fn() -> CardDef] = &[
     sheltering_test_pokemon::def,
     shield_test_tool::def,
     soft_test_stadium::def,
+    stadium_discount_test_pokemon::def,
     sturdy_test_pokemon::def,
     unclassified_item::def,
     waning_test_pokemon::def,

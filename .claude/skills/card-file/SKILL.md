@@ -468,6 +468,9 @@ card, unless no real card fits. Card-writer writes the rest of the batch.
    the engine's own query, and is a `Change`. A value you
    can't describe is `not_known` with what is missing (the card's part is then left out and
    named), never an empty description; one that does nothing says why (`nothing`).
+   Then give each new public word its rows in `solver/tests/words.rs`, one for each value of its
+   fields, and run `cargo test words` twice: the first run writes the list, `solver/words.md`. Name a
+   row left not known in your summary.
    **Solver facts** (`solver/facts.rs`, the line rules', until the switch): a new `Effect`
    variant fails to compile in `Effect::facts` and `Effect::inner`. Give it one arm: start from `..q` (does nothing the solver reads) and set
    each fact the effect has (each field's doc comment says what it means). Leave

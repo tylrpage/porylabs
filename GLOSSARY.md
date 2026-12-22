@@ -421,12 +421,11 @@ to start). The ceiling is above every line the map holds; a missed line can be a
 such a line, so with one the ceiling is the goal's ceiling at the node.
 _Avoid_: estimate, About, confidence interval, margin of error
 
-**Holes list**:
-Every word of the card DSL, every zone and every rule of the game that moves cards without a
-play, each sorted once as **read** (and as what), **not read yet** (a **hole**: what is
-missing, for which values) or **nothing the map needs** (why) (ADR 0009, pillar 8;
-`solver/src/solver/map/holes.md`, written by its test).
-_Avoid_: unsupported words, gaps list
+**Word list**:
+Every word of the card DSL with a row for each value its fields can hold, as relevance reads it: what
+it moves, changes and needs, **nothing** (and why), or **not known** (what is missing) (ADR 0009,
+pillar 8; `solver/src/solver/words.md`, written by its test).
+_Avoid_: holes list (the map of ways' own, gone), unsupported words, gaps list
 
 **Not answered yet**:
 A goal the line rules can't answer so far; the page shows "Not available yet".
