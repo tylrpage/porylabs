@@ -13,6 +13,13 @@
 //! less likely lines through (`reach`), so every pass's odds are a floor, and the pass where no
 //! draw was cut off is the answer.
 //!
+//! **Groups split on demand** (ADR 0012). Two kinds of passes take turns. A **coarse** pass starts a draw
+//! in few groups, by the goal's cards, and splits a group class by class while it is likely enough. A
+//! line counts for a whole group only when no play on it read a card the group counts together (the
+//! engine's report, `Session::reads`) and no later draw on it goes by one (`Unseen`). The other
+//! passes tell every class apart at once, and finish the search. What one kind finished, the other
+//! uses.
+//!
 //! **Bounds.** A position is only worked out as far as it can matter: `least` is what it has to
 //! beat, and once it can't, any value at most `least` will do. The bound (`bound.rs`) is the most
 //! a position can be worth, by where the goal's cards may be: a position it says can't beat
@@ -30,14 +37,14 @@ use ts_rs::TS;
 use super::bound::Bound;
 use super::describe::{Reader, describe};
 use super::key::{Key, Keys, own_deck};
-use super::map::chance::groups_of;
+use super::map::chance::{Groups, groups_of};
 pub use super::relevance::NotSupported;
 use super::relevance::{Dealt, Relevance, Relevant, searches_to_hand};
-use super::{Horizon, Opened, Question, Search, SolveError, SpeedUps, open};
-use crate::engine::{Chance, ChanceKind, Choice, ChoiceKind, Command, Pause, Pick, Session};
+use super::{Horizon, Opened, Question, Search, SolveError, SpeedUps, choose, open};
+use crate::engine::{Chance, ChanceKind, Choice, ChoiceKind, Command, Outcome, Pause, Pick, Session};
 use crate::game::knowledge::{OwnDeck, PrizeWeights};
 use crate::game::record::Contents;
-use crate::game::{Id, Print};
+use crate::game::{Id, Print, State};
 use crate::profile::profile;
 
 /// What the forward search answers.
@@ -146,6 +153,13 @@ struct Kept {
 }
 
 impl Kept {
+    fn at_least(self, floor: f64) -> Kept {
+        Kept {
+            floor: self.floor.max(floor),
+            ..self
+        }
+    }
+
     /// Whether it holds with this reach left: more reach only finds better lines, and their odds
     /// are a floor here too.
     fn holds_at(&self, reach: f64) -> bool {
@@ -159,6 +173,9 @@ impl Kept {
     }
 }
 
+/// A set of the player's prints, by their number in `Forward::prints`.
+type Prints = u64;
+
 /// A rounding error's room when comparing odds.
 const NEAR: f64 = 1e-9;
 /// How often `stop` is asked, in positions.
@@ -167,6 +184,14 @@ const ASK_EVERY: u64 = 256;
 /// times the one before it, the step doubles.
 const REACH_STEP: f64 = 1.5;
 const GROWING: f64 = 1.5;
+/// A coarse pass splits a group while the reach it leaves is over `SPLIT_LEAST`, less up to
+/// `SPLIT_WINS` for a class whose cards often win: groups below keep what every hand of them can do.
+const SPLIT_LEAST: f64 = 4.0;
+const SPLIT_WINS: f64 = 8.0;
+/// The coarse passes' positions: as many as the others' up to `COARSE_FIRST`, then one for each
+/// `COARSE_SHARE` of theirs.
+const COARSE_FIRST: u64 = 25_000;
+const COARSE_SHARE: u64 = 10;
 /// The reach left is rounded down to this, so that positions met again share their value.
 const REACH_GRID: f64 = 0.5;
 /// The first number of a draw's key, which no position's key starts with.
@@ -178,7 +203,13 @@ struct Forward<'a, 'f> {
     relevance: Relevance<'a>,
     /// `None`: a position may be worth anything.
     bound: Option<Bound<'a>>,
-    table: RefCell<HashMap<Key, Kept>>,
+    /// The values of the coarse passes, and of the others.
+    table: RefCell<HashMap<Key, [Option<Kept>; 2]>>,
+    /// This pass's draws start in few groups.
+    coarse: Cell<bool>,
+    /// The positions after which a coarse pass gives way.
+    until: Cell<u64>,
+    gave_way: Cell<bool>,
     /// The best play found from a position, tried first on the next pass.
     first: RefCell<HashMap<Key, Key>>,
     /// How much less likely the line may still get here and go through another draw, in
@@ -197,6 +228,12 @@ struct Forward<'a, 'f> {
     /// The play being resolved, and each play's positions and draws, by number.
     playing: Cell<usize>,
     plays: RefCell<Vec<(String, u64, Draws)>>,
+    /// The cards the groups of the line's draws count together, if any (ADR 0012).
+    unseen: RefCell<Option<Rc<Unseen>>>,
+    /// The player's prints, numbered.
+    prints: HashMap<Print, u32>,
+    /// How often a group with a card of this print known was won for certain, of how often it was tried.
+    wins: RefCell<HashMap<Print, (u32, u32)>>,
     stop: &'f dyn Fn(u64) -> bool,
     /// `stop` said so: what is left is worth the floors found so far.
     stopped: Cell<bool>,
@@ -220,11 +257,17 @@ pub(crate) struct With {
     pub(crate) reader: Reader,
     /// Without the bound: the finished odds are the same.
     pub(crate) no_bound: bool,
+    /// Every draw starts in all its groups: the finished odds are the same.
+    pub(crate) fine_groups: bool,
 }
 
 pub(crate) fn forward_with(
     question: &Question,
-    With { reader, no_bound }: With,
+    With {
+        reader,
+        no_bound,
+        fine_groups,
+    }: With,
     stop: &dyn Fn(u64) -> bool,
     on_floor: &mut dyn FnMut(&Floor),
 ) -> Result<Found, SolveError> {
@@ -272,6 +315,9 @@ pub(crate) fn forward_with(
         bound,
         search,
         table: RefCell::default(),
+        coarse: Cell::new(false),
+        until: Cell::new(u64::MAX),
+        gave_way: Cell::new(false),
         first: RefCell::default(),
         reach: Cell::new(0.0),
         cut: Cell::new(false),
@@ -283,45 +329,96 @@ pub(crate) fn forward_with(
         told_apart: RefCell::default(),
         playing: Cell::new(0),
         plays: RefCell::new(vec![("the start".into(), 0, Draws::default())]),
+        unseen: RefCell::default(),
+        prints: prints.iter().map(|(print, _)| print.clone()).zip(0..).collect(),
+        wins: RefCell::default(),
         stop,
         stopped: Cell::new(false),
     };
+    // A decklist has 60 cards; a record without one may show more prints than a set holds.
+    let fine_groups = fine_groups || forward.prints.len() > Prints::BITS as usize;
     let mut out = Odds {
         not_supported: forward.relevance.not_supported(&s),
         ..Odds::default()
     };
-    let (mut reach, mut step, mut last) = (0.0, REACH_STEP, 0);
+    // The passes whose draws start in few groups, and those that tell every card apart at once.
+    let (mut coarse, mut fine) = (Pass::default(), Pass::default());
     loop {
+        let room = fine
+            .positions
+            .min(COARSE_FIRST)
+            .max(fine.positions / COARSE_SHARE);
+        let is_coarse = !fine_groups && coarse.positions < room;
+        let pass = if is_coarse { &mut coarse } else { &mut fine };
         let before = forward.positions.get();
-        forward.reach.set(reach);
+        forward.coarse.set(is_coarse);
+        forward.until.set(if is_coarse {
+            before + room - pass.positions
+        } else {
+            u64::MAX
+        });
+        forward.gave_way.set(false);
+        forward.reach.set(pass.reach);
         forward.cut.set(false);
         forward.playing.set(0);
         out.odds = out.odds.max(forward.value(&s, -1.0)?);
+        let took = forward.positions.get() - before;
+        pass.positions += took;
         let floor = Floor {
-            least_likely: (-reach).exp2(),
+            least_likely: (-pass.reach).exp2(),
             odds: out.odds,
             positions: forward.positions.get(),
         };
         out.floors.push(floor);
         on_floor(&floor);
-        out.whole = !forward.cut.get();
-        if out.whole || forward.stopped.get() {
+        out.whole = !forward.cut.get() && !forward.stopped.get();
+        if out.whole || forward.stopped.get() && !forward.gave_way.get() {
             break;
         }
-        let took = forward.positions.get() - before;
-        // Hardly more than the pass before: what is left are lines too unlikely to be many.
-        step = match took as f64 > GROWING * last as f64 {
-            true => REACH_STEP,
-            false => 2.0 * step,
-        };
-        reach = match reach {
-            0.0 => REACH_GRID,
-            _ => reach + step,
-        };
-        last = took;
+        if forward.gave_way.get() {
+            forward.stopped.set(false);
+            continue;
+        }
+        pass.further(took);
     }
     out.work = forward.work();
     Ok(Found::Odds(out))
+}
+
+/// How far one kind of pass has got.
+struct Pass {
+    reach: f64,
+    step: f64,
+    /// What the last one took, and all of them.
+    last: u64,
+    positions: u64,
+}
+
+impl Default for Pass {
+    fn default() -> Pass {
+        Pass {
+            reach: 0.0,
+            step: REACH_STEP,
+            last: 0,
+            positions: 0,
+        }
+    }
+}
+
+impl Pass {
+    /// The next one's reach, after one that took this many positions.
+    fn further(&mut self, took: u64) {
+        // Hardly more than the pass before: what is left are lines too unlikely to be many.
+        self.step = match took as f64 > GROWING * self.last as f64 {
+            true => REACH_STEP,
+            false => 2.0 * self.step,
+        };
+        self.reach = match self.reach {
+            0.0 => REACH_GRID,
+            _ => self.reach + self.step,
+        };
+        self.last = took;
+    }
 }
 
 /// The player's cards by print: their decklist, or what the record shows of them without one.
@@ -364,6 +461,10 @@ impl<'a> Forward<'a, '_> {
         self.plays.borrow_mut()[self.playing.get()].1 += 1;
         if n.is_multiple_of(ASK_EVERY) && (self.stop)(n) {
             self.stopped.set(true);
+            self.gave_way.set(false);
+        } else if n >= self.until.get() && !self.stopped.get() {
+            self.stopped.set(true);
+            self.gave_way.set(true);
         }
     }
 
@@ -387,6 +488,11 @@ impl<'a> Forward<'a, '_> {
     /// that is at most `least` and at least the odds.
     fn value(&self, s: &Session<'a>, least: f64) -> Result<f64, SolveError> {
         self.count();
+        // The play that led here is over: is it a line of every hand of the group?
+        let over = matches!(s.pause(), Pause::Commands(_) | Pause::Ended);
+        if over && self.read_unseen(s) {
+            return Ok(0.0);
+        }
         if s.state().turn > self.search.last_turn {
             return Ok(self.search.checked(s));
         }
@@ -422,6 +528,11 @@ impl<'a> Forward<'a, '_> {
                 }
             },
         }
+    }
+
+    /// The set of this print alone. One that isn't among the player's is in every set.
+    fn number(&self, print: &str) -> Prints {
+        self.prints.get(print).map_or(Prints::MAX, |n| 1 << n)
     }
 
     /// What matters here, checked against what the line's last draw took as alike.
@@ -502,11 +613,29 @@ impl<'a> Forward<'a, '_> {
             .keys
             .merging_kinds(s, self.search.player, &relevant.ignored, own)?;
         key.push(relevant.more_with_draws as u32);
+        if let Some(unseen) = &*self.unseen.borrow() {
+            key.extend(self.unseen_key(s, unseen));
+        }
         Some(key)
     }
 
     fn kept(&self, key: Option<&Key>) -> Option<Kept> {
-        self.table.borrow().get(key?).copied()
+        let of = *self.table.borrow().get(key?)?;
+        let coarse = self.coarse.get() as usize;
+        let (mine, other) = (of[coarse], of[1 - coarse]);
+        // A value of the other kind of pass holds here when nothing was cut off below it.
+        match (mine, other) {
+            (Some(mine), Some(other)) if other.whole && !mine.whole => Some(other.at_least(mine.floor)),
+            (Some(mine), Some(other)) => Some(mine.at_least(other.floor)),
+            (Some(mine), None) => Some(mine),
+            (None, Some(other)) if other.whole => Some(other),
+            (None, other) => other.map(|other| Kept {
+                odds: 1.0,
+                exact: false,
+                reach: -1.0,
+                ..other
+            }),
+        }
     }
 
     /// A value from the table, its draws cut off counted as cut off here.
@@ -521,7 +650,8 @@ impl<'a> Forward<'a, '_> {
     fn keep(&self, key: Option<Key>, odds: f64, exact: bool, whole: bool, reach: f64) {
         if let Some(key) = key {
             let mut table = self.table.borrow_mut();
-            let before = table.get(&key).map_or(0.0, |kept| kept.floor);
+            let of = &mut table.entry(key).or_default()[self.coarse.get() as usize];
+            let before = of.map_or(0.0, |kept| kept.floor);
             let kept = Kept {
                 odds,
                 exact,
@@ -529,7 +659,7 @@ impl<'a> Forward<'a, '_> {
                 whole,
                 floor: if exact { odds.max(before) } else { before },
             };
-            table.insert(key, kept);
+            *of = Some(kept);
         }
     }
 
@@ -548,7 +678,9 @@ impl<'a> Forward<'a, '_> {
             let mut seen: HashSet<Key> = HashSet::new();
             s.legal_commands()
                 .into_iter()
-                .filter(|(command, legal)| legal.is_ok() && self.worth_trying(s, relevant, command))
+                .filter(|(command, legal)| {
+                    legal.is_ok() && !self.names_unseen(s, command) && self.worth_trying(s, relevant, command)
+                })
                 .map(|(command, _)| (self.play_class(s, relevant, &table, &command), command))
                 .filter(|(class, _)| seen.insert(class.clone()))
                 .collect()
@@ -714,8 +846,21 @@ impl<'a> Forward<'a, '_> {
                 .iter()
                 .position(|kind| kind.iter().any(|p| p == print))
         };
-        let classes: Vec<Key> = choice
+        // A pick of a card the group doesn't know isn't one every hand of it has.
+        let unseen = self.unseen.borrow().clone();
+        let known = |pick: &Pick| match (&unseen, pick) {
+            (None, _) => true,
+            (Some(unseen), Pick::Print(print)) => unseen.prints & self.number(print) == 0,
+            (Some(unseen), Pick::Card(id)) => !unseen.has(self, state, *id),
+            _ => true,
+        };
+        let options: Vec<Pick> = choice
             .options
+            .iter()
+            .filter(|pick| known(pick))
+            .cloned()
+            .collect();
+        let classes: Vec<Key> = options
             .iter()
             .map(|pick| match ignored(pick) {
                 Some(kind) => vec![DRAW, kind as u32],
@@ -723,8 +868,11 @@ impl<'a> Forward<'a, '_> {
             })
             .collect();
         let mut sets = match choice.only.is_empty() {
-            true => super::pick_sets_by_class(&choice.options, &classes, choice.min, choice.max),
-            false => super::only_by_class(choice, &classes),
+            true => super::pick_sets_by_class(&options, &classes, choice.min, choice.max),
+            false => {
+                let only = choice.only.iter().filter(|set| set.iter().all(known));
+                super::only_by_class(only, &options, &classes)
+            }
         };
         let count = |set: &[Pick]| set.iter().filter(|pick| ignored(pick).is_some()).count();
         match choice.kind {
@@ -734,8 +882,7 @@ impl<'a> Forward<'a, '_> {
                     let mut found = moves.iter().filter(|m| searches_to_hand(m));
                     found.any(|m| relevant.roomy.contains(&m.cards))
                 });
-                let class_of =
-                    |pick: &Pick| choice.options.iter().position(|o| o == pick).map(|i| &classes[i]);
+                let class_of = |pick: &Pick| options.iter().position(|o| o == pick).map(|i| &classes[i]);
                 let wanted = |set: &[Pick]| {
                     let mut wanted: Vec<_> = set
                         .iter()
@@ -782,14 +929,10 @@ impl<'a> Forward<'a, '_> {
         if let Some(kept) = self.kept(key.as_ref()).filter(|k| k.answers(reach, least)) {
             return Ok(self.met_before(kept));
         }
-        let list = |relevant: &Relevant| {
-            profile!("forward: list groups");
-            let classes = classes(relevant.alike(dealt), chance);
-            let kinds = classes.len();
-            let mut groups = groups_of(chance, classes, count);
-            (groups.next_counted(), groups, kinds)
+        let Some(mut groups) = self.groups(s, chance, count, relevant.alike(dealt)) else {
+            return Ok(0.0);
         };
-        let (mut next, mut groups, mut kinds) = list(&relevant);
+        let mut next = groups.listed.next_counted();
         // The likeliest group comes first: if none leaves a draw, they go by what matters without
         // one, and so for any reach that leaves none.
         let likeliest = next.as_ref().map_or(1.0, |(_, p, _)| *p);
@@ -805,7 +948,10 @@ impl<'a> Forward<'a, '_> {
                 if let Some(kept) = self.kept(key.as_ref()).filter(|k| k.answers(reach, least)) {
                     return Ok(self.met_before(kept));
                 }
-                (next, groups, kinds) = list(&relevant);
+                groups = self
+                    .groups(s, chance, count, relevant.alike(dealt))
+                    .expect("the same deck");
+                next = groups.listed.next_counted();
             }
         }
         let playing = self.playing.get();
@@ -814,14 +960,22 @@ impl<'a> Forward<'a, '_> {
         self.dealt.borrow_mut().retain(|(d, _)| *d != dealt);
         self.dealt.borrow_mut().push((dealt, relevant.clone()));
         let (mut sum, mut left, mut played, mut exact) = (0.0, 1.0f64, 0, true);
-        while let Some((outcome, p, _)) = next {
-            played += 1;
+        while let Some((_, p, counts)) = next {
             left = (left - p).max(0.0);
             // What this group has to beat for the draw to beat `least` with every later one won.
             let needed = (least - sum - left) / p;
-            self.playing.set(playing);
-            self.reach.set(if last { 0.0 } else { reach_after(reach, p) });
-            let odds = self.value(&after(s, |n| n.call(outcome).is_ok()), needed)?;
+            let group = groups.first(&counts, p);
+            let most = self.most(s, &groups, &group, &relevant);
+            let odds = self.group(
+                s,
+                &groups,
+                &group,
+                (reach, last),
+                needed,
+                most,
+                playing,
+                &mut played,
+            )?;
             sum += p * odds;
             if odds <= needed {
                 sum += left;
@@ -829,9 +983,10 @@ impl<'a> Forward<'a, '_> {
                 break;
             }
             profile!("forward: list groups");
-            next = groups.next_counted();
+            next = groups.listed.next_counted();
         }
         self.reach.set(reach);
+        self.unseen.replace(groups.outer.clone());
         self.dealt.replace(before);
         // Its groups counted together cards that a draw later would tell apart: what a group is
         // worth, even by a bound, is only so without one.
@@ -843,7 +998,7 @@ impl<'a> Forward<'a, '_> {
             let draws = &mut plays[playing].2;
             draws.times += 1;
             draws.groups += played;
-            draws.kinds = draws.kinds.max(kinds);
+            draws.kinds = draws.kinds.max(groups.classes.len());
             draws.widest = draws.widest.max(played);
         }
         let whole = !self.cut.get();
@@ -855,6 +1010,236 @@ impl<'a> Forward<'a, '_> {
         }
         self.keep(key, sum, exact, whole, holds);
         Ok(sum)
+    }
+
+    /// The draw's groups; `None` when the group the line is in doesn't say how likely they are.
+    fn groups(
+        &self,
+        s: &Session<'a>,
+        chance: &Chance,
+        count: u32,
+        alike: &[Vec<Print>],
+    ) -> Option<DrawGroups> {
+        profile!("forward: list groups");
+        let (classes, apart) = classes(alike, chance);
+        let outer = self.unseen.borrow().clone();
+        let own: &[(Print, Vec<f64>)] = chance.unknown.as_ref().map_or(&[], |u| &u.weights.0);
+        let uneven = |print: &Print| own.iter().any(|(p, _)| p == print);
+        let hidden = |print: &Print| outer.as_ref().is_some_and(|o| o.prints & self.number(print) != 0);
+        if own.iter().any(|(p, _)| hidden(p)) {
+            return None;
+        }
+        let goal = |print: &Print| {
+            self.search
+                .cards
+                .of_print(print)
+                .is_none_or(|card| self.search.goal.may_tell_apart(print, card))
+        };
+        let any = |i: usize, is: &dyn Fn(&Print) -> bool| classes[i].iter().any(|(p, _)| is(p));
+        let all = 0..classes.len();
+        let stuck: Vec<usize> = all.clone().filter(|i| any(*i, &hidden)).collect();
+        let first: Vec<usize> = all
+            .clone()
+            .filter(|i| !stuck.contains(i))
+            .filter(|i| !self.coarse.get() || any(*i, &goal) || any(*i, &uneven))
+            .collect();
+        let mut rest: Vec<usize> = all.filter(|i| !stuck.contains(i) && !first.contains(i)).collect();
+        // Those that win most often are told apart first, ignored cards last.
+        let score = |i: usize| match i < apart {
+            true => self.win_rate(&classes[i]).unwrap_or(0.5),
+            false => -1.0,
+        };
+        rest.sort_by(|a, b| score(*b).total_cmp(&score(*a)));
+        if rest.len() < 2 && stuck.is_empty() || !self.coarse.get() {
+            rest.clear();
+        }
+        let first = if rest.is_empty() && stuck.is_empty() {
+            (0..classes.len()).collect()
+        } else {
+            first
+        };
+        let split = !(rest.is_empty() && stuck.is_empty());
+        let mut coarse: Vec<Vec<(Print, u32)>> = first.iter().map(|i| classes[*i].clone()).collect();
+        let together: Vec<(Print, u32)> = rest
+            .iter()
+            .chain(&stuck)
+            .flat_map(|i| classes[*i].clone())
+            .collect();
+        if !together.is_empty() {
+            coarse.push(together);
+        }
+        let me = &s.state().players[self.search.player as usize];
+        let out_of_deck = [
+            &me.hand,
+            &me.discard,
+            &me.lost_zone,
+            &me.pending,
+            &me.deck.top,
+            &me.deck.bottom,
+        ];
+        let on = me
+            .active
+            .iter()
+            .chain(&me.bench)
+            .flat_map(|pk| pk.stack.iter().chain(&pk.attached));
+        let mine = out_of_deck
+            .into_iter()
+            .flatten()
+            .chain(on)
+            .chain(&s.state().stadium)
+            .copied();
+        let seen = mine
+            .filter(|_| split)
+            .filter(|id| outer.as_ref().is_none_or(|o| !o.has(self, s.state(), *id)))
+            .collect();
+        Some(DrawGroups {
+            listed: groups_of(chance, coarse, count),
+            fine: split.then(|| groups_of(chance, classes.clone(), count)),
+            numbers: classes
+                .iter()
+                .map(|class| class.iter().fold(0, |all, (p, _)| all | self.number(p)))
+                .collect(),
+            classes,
+            first,
+            rest,
+            stuck,
+            outer,
+            seen: Rc::new(seen),
+        })
+    }
+
+    /// The most any hand of one of the draw's first groups can be worth (`bound.rs`): what the bound reads
+    /// is the same in all of them.
+    fn most(&self, s: &Session<'a>, groups: &DrawGroups, group: &Group, relevant: &Relevant) -> f64 {
+        let Some(bound) = self.bound.as_ref().filter(|_| group.together > 0) else {
+            return 1.0;
+        };
+        let outcome = groups.hand(group);
+        let hand = after(s, |n| n.call(outcome).is_ok());
+        own_deck(&hand, self.search.player).map_or(1.0, |own| {
+            bound.at(hand.state(), &relevant.out_of_prizes, own.as_ref())
+        })
+    }
+
+    /// A group's odds, as `value` gives them (`draw`): split, class by class, while it is likely enough,
+    /// and else the lines every hand of it has.
+    #[allow(clippy::too_many_arguments)]
+    fn group(
+        &self,
+        s: &Session<'a>,
+        groups: &DrawGroups,
+        group: &Group,
+        (reach, last): (f64, bool),
+        needed: f64,
+        most: f64,
+        playing: usize,
+        played: &mut u64,
+    ) -> Result<f64, SolveError> {
+        let left = if last { 0.0 } else { reach_after(reach, group.p) };
+        let hand = |unseen: Option<Rc<Unseen>>, left: f64, least: f64| {
+            self.playing.set(playing);
+            self.reach.set(left);
+            self.unseen.replace(unseen);
+            let outcome = groups.hand(group);
+            self.value(&after(s, |n| n.call(outcome).is_ok()), least)
+        };
+        let unseen = groups.unseen(group);
+        if group.together == 0 || group.rest.is_empty() {
+            *played += 1;
+            return hand(unseen, left, needed);
+        }
+        // Won for certain, without another draw, by a line every hand of it has?
+        let sure = |unseen: Option<Rc<Unseen>>| -> Result<Option<f64>, SolveError> {
+            let cut = self.cut.get();
+            let odds = hand(unseen, 0.0, most - 2.0 * NEAR)?;
+            self.cut.set(cut);
+            Ok((odds >= most - NEAR).then_some(odds))
+        };
+        let won = sure(unseen.clone())?;
+        if let Some(class) = group.new {
+            let mut wins = self.wins.borrow_mut();
+            let of = wins.entry(groups.classes[class][0].0.clone()).or_default();
+            of.0 += won.is_some() as u32;
+            of.1 += 1;
+        }
+        if let Some(odds) = won {
+            *played += 1;
+            return Ok(odds);
+        }
+        let rate = self.win_rate(&groups.classes[group.rest[0]]).unwrap_or(0.0);
+        if reach + group.p.log2() <= SPLIT_LEAST - SPLIT_WINS * rate {
+            *played += 1;
+            let odds = hand(unseen, left, needed)?;
+            self.cut.set(true);
+            return Ok(odds);
+        }
+        // What the groups so far fall short of 1 by: certain ones add nothing.
+        let mut short = 0.0;
+        for (sub, q) in groups.split(group) {
+            let needed = 1.0 - (1.0 - needed - short) / q;
+            let odds = self.group(s, groups, &sub, (reach, last), needed, most, playing, played)?;
+            short += q * (1.0 - odds);
+            if odds <= needed {
+                break;
+            }
+        }
+        Ok(1.0 - short)
+    }
+
+    /// How often a group was won for certain once a card of this class was known to be in it.
+    fn win_rate(&self, class: &[(Print, u32)]) -> Option<f64> {
+        let wins = self.wins.borrow();
+        let (won, tried) = wins.get(&class[0].0)?;
+        Some(*won as f64 / (*tried as f64 + 1.0))
+    }
+
+    /// Whether the play just made read a card the group doesn't know.
+    fn read_unseen(&self, s: &Session) -> bool {
+        let unseen = self.unseen.borrow();
+        let has = |unseen: &Rc<Unseen>| s.reads().iter().any(|id| unseen.has(self, s.state(), *id));
+        unseen.as_ref().is_some_and(has)
+    }
+
+    fn names_unseen(&self, s: &Session, command: &Command) -> bool {
+        let unseen = self.unseen.borrow();
+        let Some(unseen) = &*unseen else { return false };
+        match command {
+            Command::PlayBasic { card }
+            | Command::PlayCard { card }
+            | Command::AttachEnergy { card, .. }
+            | Command::Evolve { card, .. } => unseen.has(self, s.state(), *card),
+            _ => false,
+        }
+    }
+
+    /// What a position's key says of the cards its group doesn't know: which prints, and which
+    /// of the player's cards are ones of them.
+    fn unseen_key(&self, s: &Session, unseen: &Unseen) -> Key {
+        let state = s.state();
+        let me = &state.players[self.search.player as usize];
+        let mut key: Key = vec![DRAW, unseen.prints as u32, (unseen.prints >> 32) as u32];
+        let deck = &me.deck;
+        for pile in [
+            &me.hand,
+            &me.discard,
+            &me.lost_zone,
+            &me.pending,
+            &deck.top,
+            &deck.bottom,
+        ] {
+            key.push(DRAW);
+            let of = pile.iter().filter(|id| unseen.has(self, state, **id));
+            let mut of: Key = of
+                .map(|id| {
+                    state
+                        .print_of(*id)
+                        .map_or(DRAW, |p| self.number(p).trailing_zeros())
+                })
+                .collect();
+            of.sort_unstable();
+            key.extend(of);
+        }
+        key
     }
 
     /// The draw's key: the position, the draw with its pool by class, and the steps left of the
@@ -881,8 +1266,142 @@ impl<'a> Forward<'a, '_> {
     }
 }
 
-/// The draw's pool by class: each print that matters, then each kind of ignored cards.
-fn classes(alike: &[Vec<Print>], chance: &Chance) -> Vec<Vec<(Print, u32)>> {
+/// Cards that the groups of the line's draws count together: every hand of a group has other ones,
+/// so no play that read one is a line of the group.
+struct Unseen {
+    prints: Prints,
+    /// The player's cards known in every hand of the group, though of these prints.
+    seen: Rc<HashSet<Id>>,
+}
+
+impl Unseen {
+    fn has(&self, forward: &Forward, state: &State, id: Id) -> bool {
+        // One not in play or known any more, back in the deck, may have been any.
+        !self.seen.contains(&id)
+            && state.cards.get(&id).is_none_or(|card| {
+                let of = |print: &Print| self.prints & forward.number(print) != 0;
+                card.owner == forward.search.player && card.card.as_ref().is_none_or(of)
+            })
+    }
+}
+
+/// A draw's groups, split on demand.
+struct DrawGroups {
+    /// Every class of the pool that is kept apart at the finest.
+    classes: Vec<Vec<(Print, u32)>>,
+    /// The prints of each.
+    numbers: Vec<Prints>,
+    /// Those kept apart from the start, those that may be split off, in order, and those a draw
+    /// before this one counts together.
+    first: Vec<usize>,
+    rest: Vec<usize>,
+    stuck: Vec<usize>,
+    listed: Groups,
+    /// By every class, when `listed` isn't.
+    fine: Option<Groups>,
+    outer: Option<Rc<Unseen>>,
+    seen: Rc<HashSet<Id>>,
+}
+
+/// One of them: how many of each class told apart, and how many other cards.
+struct Group {
+    p: f64,
+    counts: Vec<u32>,
+    /// The classes it may be split by, in order.
+    rest: Vec<usize>,
+    together: u32,
+    /// It has a card of this class, that the group it is split from doesn't know.
+    new: Option<usize>,
+}
+
+impl DrawGroups {
+    fn size(&self, class: usize) -> u32 {
+        self.classes[class].iter().map(|(_, n)| n).sum()
+    }
+
+    /// A group as `listed` gives it.
+    fn first(&self, counts: &[u32], p: f64) -> Group {
+        let mut all = vec![0; self.classes.len()];
+        for (class, n) in self.first.iter().zip(counts) {
+            all[*class] = *n;
+        }
+        Group {
+            p,
+            new: None,
+            counts: all,
+            rest: self.rest.clone(),
+            together: counts.get(self.first.len()).copied().unwrap_or(0),
+        }
+    }
+
+    /// The cards the group counts together.
+    fn unseen(&self, group: &Group) -> Option<Rc<Unseen>> {
+        let left = match group.together {
+            0 => &[],
+            _ => &group.rest[..],
+        };
+        let outer = self.outer.as_ref().map_or(0, |outer| outer.prints);
+        let prints = left
+            .iter()
+            .chain(&self.stuck)
+            .fold(outer, |all, i| all | self.numbers[*i]);
+        (prints != 0).then(|| {
+            Rc::new(Unseen {
+                prints,
+                seen: self.seen.clone(),
+            })
+        })
+    }
+
+    /// One hand of the group.
+    fn hand(&self, group: &Group) -> Outcome {
+        let groups = self.fine.as_ref().unwrap_or(&self.listed);
+        groups.outcome(&self.counts(group)).expect("a group has a hand")
+    }
+
+    /// How many of each class it has: the cards it counts together are the ones that matter least.
+    fn counts(&self, group: &Group) -> Vec<u32> {
+        let mut counts = group.counts.clone();
+        let mut left = group.together;
+        for class in self.stuck.iter().chain(group.rest.iter().rev()) {
+            let n = left.min(self.size(*class));
+            counts[*class] = n;
+            left -= n;
+        }
+        counts
+    }
+
+    /// The group by how many it has of the next class, each with its chance in the group, the likeliest first.
+    fn split(&self, group: &Group) -> Vec<(Group, f64)> {
+        let (class, rest) = (group.rest[0], &group.rest[1..]);
+        let of = self.size(class);
+        let later = rest.iter().chain(&self.stuck);
+        let others: u32 = later.map(|i| self.size(*i)).sum();
+        let all = choose(of + others, group.together);
+        let mut out: Vec<(Group, f64)> = (0..=of.min(group.together))
+            .filter(|n| group.together - n <= others)
+            .map(|n| {
+                let q = choose(of, n) * choose(others, group.together - n) / all;
+                let mut counts = group.counts.clone();
+                counts[class] = n;
+                let group = Group {
+                    p: group.p * q,
+                    counts,
+                    rest: rest.to_vec(),
+                    together: group.together - n,
+                    new: (n > 0).then_some(class),
+                };
+                (group, q)
+            })
+            .collect();
+        out.sort_by(|a, b| b.1.total_cmp(&a.1));
+        out
+    }
+}
+
+/// The draw's pool by class: each print that matters, then each kind of ignored cards; and how
+/// many there are of the first.
+fn classes(alike: &[Vec<Print>], chance: &Chance) -> (Vec<Vec<(Print, u32)>>, usize) {
     let mut apart = Vec::new();
     let mut kinds: Vec<Vec<(Print, u32)>> = vec![Vec::new(); alike.len()];
     for (print, n) in &chance.pool {
@@ -891,8 +1410,9 @@ fn classes(alike: &[Vec<Print>], chance: &Chance) -> Vec<Vec<(Print, u32)>> {
             None => apart.push(vec![(print.clone(), *n)]),
         }
     }
+    let matter = apart.len();
     apart.extend(kinds.into_iter().filter(|kind| !kind.is_empty()));
-    apart
+    (apart, matter)
 }
 
 /// The reach left after a chance step's outcome of these odds.

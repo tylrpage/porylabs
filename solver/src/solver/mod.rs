@@ -1598,7 +1598,7 @@ impl<'a> Search<'a> {
             if choice.only.is_empty() {
                 pick_sets_by_class(&choice.options, &classes, choice.min, choice.max)
             } else {
-                only_by_class(choice, &classes)
+                only_by_class(&choice.only, &choice.options, &classes)
             }
         } else {
             answer_sets(choice)
@@ -1858,11 +1858,15 @@ pub(super) fn answer_sets(choice: &Choice) -> Vec<Vec<Pick>> {
 }
 
 /// A choice's `only` sets, one per set of classes (copies of a card alike).
-fn only_by_class(choice: &Choice, classes: &[Key]) -> Vec<Vec<Pick>> {
-    let class_of = |pick: &Pick| choice.options.iter().position(|o| o == pick).map(|i| &classes[i]);
+fn only_by_class<'p>(
+    only: impl IntoIterator<Item = &'p Vec<Pick>>,
+    options: &[Pick],
+    classes: &[Key],
+) -> Vec<Vec<Pick>> {
+    let class_of = |pick: &Pick| options.iter().position(|o| o == pick).map(|i| &classes[i]);
     let mut seen: Vec<Vec<Option<&Key>>> = Vec::new();
     let mut out = Vec::new();
-    for set in &choice.only {
+    for set in only {
         let mut key: Vec<Option<&Key>> = set.iter().map(class_of).collect();
         key.sort();
         if !seen.contains(&key) {

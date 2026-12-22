@@ -427,6 +427,11 @@ impl Groups {
         Some(out)
     }
 
+    /// One hand with these counts of each class.
+    pub(crate) fn outcome(&self, counts: &[u32]) -> Option<Outcome> {
+        self.draw.as_ref()?.outcome(counts)
+    }
+
     /// The classes the groups count (empty for a coin flip).
     pub(crate) fn classes(&self) -> &[Vec<(Print, u32)>] {
         self.draw.as_ref().map_or(&[], |d| &d.classes)

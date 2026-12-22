@@ -2,7 +2,7 @@
 
 The solver being built (M6d). Its rules are the pillars
 ([ADR 0009](adr/0009-solver-pillars.md)); why it replaces the older solvers is
-[ADR 0017](adr/0017-the-forward-search.md); how a chance step's groups are to split is
+[ADR 0017](adr/0017-the-forward-search.md); how a chance step's groups split is
 [ADR 0012](adr/0012-draw-groups-split-on-demand.md).
 
 **What else to read.** From `docs/solver.md` (370 KB, nearly all of it about the line rules and the map
@@ -140,6 +140,28 @@ a floor too (`tests/forward.rs` cuts real questions off partway and checks it). 
 count a card that only draws with the ignored ones is never the end of the search: a later pass
 tells it apart.
 
+**Groups split on demand** ([ADR 0012](adr/0012-draw-groups-split-on-demand.md)). Two kinds of passes take turns.
+A **coarse** pass starts each draw, and the look at the prizes, in few groups: by the classes the goal counts, and by
+cards seen going back into a deck the player doesn't know, whose chances are their own. Every other card counts together.
+
+- **When a line counts for the whole group**: no play on it read a card counted together (the engine's own report,
+  `Session::reads`; a card gone back into the deck since, that wasn't known before the draw, counts as one), no
+  choice on it takes one, and a later draw on it counts every class that has one together too. If such a card was
+  seen going back into a deck the player doesn't know, a later draw's chances aren't known and the line is dropped.
+- **Closing**: a group is done once a line of that kind, with no more draws, reaches the bound in it.
+- **Splitting**: otherwise it splits by how many it has of one more class, while it is likely enough (`SPLIT_LEAST`,
+  `SPLIT_WINS`). The classes whose cards most often closed a group come first. Past that it keeps the odds of the
+  lines all its hands have, a floor. So the search splits by what has won so far, not by the card one line asked for:
+  that was built and measured too (2026-12-22), and found no better odds on the five questions below.
+- **The other passes** tell every class apart at once, as the finest groups need fewer positions to finish: with coarse
+  passes alone "2 Riolu and Makuhita" at Lucario 26 took 236,000 positions, not 68,000. A coarse pass gives way
+  once the coarse ones have taken as many positions as the others (up to 25,000), then one for each 10 of theirs
+  (`COARSE_FIRST`, `COARSE_SHARE`). Either kind uses what the other finished.
+
+The finished odds are the same without coarse passes: every small board of the word and pair checks is searched both
+ways (2026-12-22: 172,631 questions), and a board where two hands of one group leave different decks for a later
+draw is worked by hand (`solver/src/solver/tests/draw_groups.rs`).
+
 **Left out**, all of which can only lower the odds: a play whose only gain is a thinner deck,
 and what isn't known (above).
 
@@ -197,6 +219,12 @@ answer from the site's solver. The solver as it was at the trial gives ADR 0017'
 tool too: the one that moved (alakazam-gengar 29, Dunsparce) is a search cut off at 20 s that gets
 less far than it did then. With thinning off and the 3 test lines: 166 level, 53 ahead, 6 behind (all six cut
 off at 20 s) and 2 with no answer.
+
+With coarse passes (the same day, thinning off, before and after): 164 level, not 166; 60 ahead, not 53; 1 behind, not 6; 190 of
+the 227 finish both times, with the same odds. The five questions behind for lack of time went past the site's solver:
+alakazam-gengar 30, Abra 63.4% to 86.4%, Kadabra and Abra 63.4% to 85.3%, Dunsparce and Alakazam 63.4% to 79.8% (the site's
+78.9%); alakazam-mlucario 70 61.4% to 80.2% (67.3%), 72 62.3% to 72.5% (71.0%). Of the 37 cut off, 20 are higher and 7
+lower: six by 0.01 to 0.5 points, and alakazam-dragapult 68, Kadabra and Dudunsparce, 33.9% to 28.3%.
 
 **Test lines.** `docs/test-lines.md` holds complicated lines from the owner with their exact odds,
 worked out apart from the solver. The ones whose cards all have card files are tests

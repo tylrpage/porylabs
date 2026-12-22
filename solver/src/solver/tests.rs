@@ -21,6 +21,7 @@ mod ceiling;
 mod described;
 mod discard_choice;
 mod draw_before_shuffle;
+mod draw_groups;
 mod drawing_abilities;
 mod draws_on_pieces;
 mod energy_attached;

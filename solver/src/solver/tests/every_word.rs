@@ -1164,6 +1164,12 @@ fn check(case: &Case, hide: bool, cap: u64, out: &Mutex<Checked>) {
             ..With::default()
         };
         let (without, _) = forward_odds(&question, no_bound);
+        // Nor does it matter whether a draw starts in few groups or in all of them.
+        let fine_groups = With {
+            fine_groups: true,
+            ..With::default()
+        };
+        let (fine, _) = forward_odds(&question, fine_groups);
         let lower = odds < most - 1e-9;
         // Worked out once, for the search and for each word hidden.
         let least = lower.then(|| without_thinning(&question, PLAIN, 20 * MOST));
@@ -1174,6 +1180,10 @@ fn check(case: &Case, hide: bool, cap: u64, out: &Mutex<Checked>) {
         if (odds - without).abs() > 1e-9 {
             now.wrong
                 .push(format!("{what}: {odds}, without the bound {without}"));
+        }
+        if (odds - fine).abs() > 1e-9 {
+            now.wrong
+                .push(format!("{what}: {odds}, with every group from the start {fine}"));
         }
         match least {
             _ if odds > most + 1e-9 => now.wrong.push(format!("{what}: {odds} over {most}")),
