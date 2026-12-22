@@ -139,6 +139,21 @@ tournaments, among archetypes with enough lists to ask about. No damping: the mo
 Dragapult, was 9.5% of entries (2026-12-08 to 22), and the top five 38%. The page doesn't show the
 weights or any share of the field. Someone preparing for a rarer deck uses the filter.
 
+## Cards are counted by name (owner: prints are interchangeable)
+
+Everywhere here a card is its name: in the model, the deck facts, the counts and the fields.
+
+- Prints with the same text (Boss's Orders, basic Energy) are one card, as in the rest of the site.
+- **Pokémon that share a name but differ count together too,** such as the two Dunsparce, played
+  mostly to evolve. A question asks how many Dunsparce in all, never how many of one kind, so no
+  answer is wrong over which one. In 2,176 recent lists (2026-12-21), 31 of Mega Lucario played
+  Dunsparce: 30 of them 2 or 3 in all, but split at least six ways between the two kinds. Counted
+  apart, the 80% rule would call most of those counts too varied to ask, or mark a fair answer wrong.
+- A picture shows the kind the list plays. When a count is asked of a name with more than one
+  kind, the question says "of any kind".
+- Which kind a deck plays can be a clue (Dragapult's is nearly always the same one), but the model
+  doesn't use it, so no question rests on it.
+
 ## Which answers are right (owner: an answer is right when it isn't wrong)
 
 A question can have several **right answers**: every one that is reasonable from the cards shown.
@@ -210,8 +225,9 @@ other endpoints.
 - **One set at a time:** each day's set holds about 5 questions for every thing it can ask, so any
   miss still relevant can come back with other cards. By the counts above that is roughly 500 to
   600 things and 3,000 questions. The set replaces the last; nothing older stays.
-- **Cards are saved by print** and looked up by any print of the card, since a card's id in
-  `cards.json` moves to its newest reprint (`data/README.md`). An archetype is Limitless's name for
+- **The card fields hold names.** The cards shown are saved by print, for their pictures, and looked
+  up by any print, since a card's id in `cards.json` moves to its newest reprint
+  (`data/README.md`). An archetype is Limitless's name for
   it: if they rename one, misses about it wait and are dropped like any other (above).
 - **Mixed drilling** (no filter) reads a ready-made batch of 20, one row, written by the job with the
   popular archetypes weighted. Picking at random from all 3,000 on each request would read them
@@ -228,7 +244,7 @@ request takes the cards seen in a game (ADR 0016).
 ## Needed before building
 
 - `tools/deck-reading/fetch.mjs` keeps card names only; pictures need the set and number, matched
-  to `cards.json`. Cards that share a name but differ (two Dunsparce) must also be told apart.
+  to `cards.json`.
 - Limitless calls some decks "Other": never asked as an archetype.
 - Ask Limitless before launch.
 
