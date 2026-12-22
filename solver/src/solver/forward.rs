@@ -919,6 +919,10 @@ impl<'a> Forward<'a, '_> {
             self.cut.set(true);
             return Ok(0.0);
         }
+        // The table doesn't say what the play read before its draw.
+        if self.read_unseen(s) {
+            return Ok(0.0);
+        }
         let dealt = match chance.kind {
             ChanceKind::Prizes { .. } => Dealt::Prized,
             _ => Dealt::Drawn,
@@ -1233,7 +1237,9 @@ impl<'a> Forward<'a, '_> {
                 .map(|id| {
                     state
                         .print_of(*id)
-                        .map_or(DRAW, |p| self.number(p).trailing_zeros())
+                        .and_then(|p| self.prints.get(p))
+                        .copied()
+                        .unwrap_or(DRAW)
                 })
                 .collect();
             of.sort_unstable();

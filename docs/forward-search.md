@@ -224,7 +224,9 @@ With coarse passes (the same day, thinning off, before and after): 164 level, no
 the 227 finish both times, with the same odds. The five questions behind for lack of time went past the site's solver:
 alakazam-gengar 30, Abra 63.4% to 86.4%, Kadabra and Abra 63.4% to 85.3%, Dunsparce and Alakazam 63.4% to 79.8% (the site's
 78.9%); alakazam-mlucario 70 61.4% to 80.2% (67.3%), 72 62.3% to 72.5% (71.0%). Of the 37 cut off, 20 are higher and 7
-lower: six by 0.01 to 0.5 points, and alakazam-dragapult 68, Kadabra and Dudunsparce, 33.9% to 28.3%.
+lower: six by 0.01 to 0.5 points, and alakazam-dragapult 68, Kadabra and Dudunsparce, 33.9% to 28.3%. Groups for each draw on those five, over all passes in 20 s, before
+and after (the four-card draw, which has the most): 570 to 69, 633 to 137, 787 to 176, 82 to 18 and 187 to 21. The
+full passes' own draws have as many as before.
 
 **Test lines.** `docs/test-lines.md` holds complicated lines from the owner with their exact odds,
 worked out apart from the solver. The ones whose cards all have card files are tests
