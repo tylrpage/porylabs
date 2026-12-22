@@ -12,7 +12,9 @@ use porylabs_solver::solver::{GoalOdds, Horizon, SolveError, SpeedUps, odds_with
 mod common;
 use common::cards;
 use common::solver::{import_log, in_hand_all};
-use common::wide_run::{FINGERPRINTS, GAMES, REFERENCE, Reference, fingerprint, kept, kept_fingerprints};
+use common::wide_run::{
+    FINGERPRINTS, GAMES, REFERENCE, Reference, fingerprint, kept, kept_fingerprints, stale_games,
+};
 
 /// Goals for cards in your deck at the node (each of up to 4 names, and each pair of them), if
 /// it's a node of your turn where you have a command. Before your first deck search, the
@@ -143,16 +145,6 @@ fn on_real_mid_turn_nodes_the_speed_ups_give_the_plain_searchs_odds() {
 
 /// The wide run's budget: each search gives up past this many positions.
 const WIDE_BUDGET: u64 = 20_000;
-
-/// The games whose card files changed since their run (`wide_run`): their kept odds may be
-/// out of date, so the tests on them skip these until they're rerun.
-fn stale_games(cards: &Cards) -> Vec<&'static str> {
-    let kept = kept_fingerprints();
-    GAMES
-        .into_iter()
-        .filter(|game| kept.get(*game) != Some(&fingerprint(&import_log(cards, game))))
-        .collect()
-}
 
 /// Every node of the wide run's games and every goal, the plain search beside the speed-ups,
 /// and rewrites their kept comparisons (`REFERENCE`) and card files' fingerprints

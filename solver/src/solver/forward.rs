@@ -23,6 +23,9 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
+use serde::Serialize;
+use ts_rs::TS;
+
 use super::describe::{Reader, describe};
 use super::key::{Key, Keys};
 use super::map::chance::groups_of;
@@ -54,6 +57,37 @@ pub struct Odds {
     /// of the search.
     pub not_supported: Vec<NotSupported>,
     pub work: Work,
+}
+
+/// The forward search's answer as `wasm::forward_search` gives it.
+#[derive(Serialize, TS, Clone, Debug, PartialEq)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[ts(export)]
+pub enum ForwardResult {
+    AlreadyTrue,
+    Odds {
+        /// The answer when `whole`, else a floor ("at least").
+        odds: f64,
+        whole: bool,
+        #[ts(type = "number")]
+        positions: u64,
+        /// `Work::told_apart`: none is right.
+        told_apart: Vec<String>,
+    },
+}
+
+impl From<Found> for ForwardResult {
+    fn from(found: Found) -> ForwardResult {
+        match found {
+            Found::AlreadyTrue => ForwardResult::AlreadyTrue,
+            Found::Odds(odds) => ForwardResult::Odds {
+                odds: odds.odds,
+                whole: odds.whole,
+                positions: odds.work.positions,
+                told_apart: odds.work.told_apart,
+            },
+        }
+    }
 }
 
 /// The best odds found once every line at least this likely went through its draws, and the

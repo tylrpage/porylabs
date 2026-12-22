@@ -44,11 +44,11 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       # Also writes the TS types (ts-rs) into web/src/game/types, the card support data into
-      # web/public/data, and the engine Samples into tests/fixtures.
+      # web/public/data, and the engine Samples and the test lines into tests/fixtures.
       - run: cargo test
       # The solver trace is compiled out without its feature; this keeps it building.
       - run: cargo test --features trace --lib solver::tests::trace
       - name: Generated TS types, card support data and the engine Samples are committed and current
         run: |
-          git add -N ../web/src/game/types ../web/public/data/card-support.json tests/fixtures/engine-*.json
-          git diff --exit-code -- ../web/src/game/types ../web/public/data/card-support.json tests/fixtures/engine-*.json
+          git add -N ../web/src/game/types ../web/public/data/card-support.json tests/fixtures/engine-*.json tests/fixtures/test-lines.json
+          git diff --exit-code -- ../web/src/game/types ../web/public/data/card-support.json tests/fixtures/engine-*.json tests/fixtures/test-lines.json

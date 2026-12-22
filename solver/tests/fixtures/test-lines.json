@@ -1,0 +1,1524 @@
+[
+  {
+    "goal": {
+      "attack": "Aura Jab",
+      "part": "canAttack",
+      "pokemon": "Mega Lucario ex"
+    },
+    "known": {
+      "odds": 0.0989429175475687
+    },
+    "label": "test line: 1, retreat for the Energy Lunar Cycle needs",
+    "node": 17,
+    "record": {
+      "format": "porylabs-game",
+      "nodes": [
+        {
+          "action": {
+            "call": "heads",
+            "caller": 0,
+            "changes": [
+              {
+                "result": "heads",
+                "type": "coinFlip"
+              }
+            ],
+            "type": "openingCoinFlip",
+            "winner": 0
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [],
+            "first": 1,
+            "player": 0,
+            "type": "chooseFirst"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-75",
+                    "id": 1
+                  },
+                  {
+                    "card": "MEG-76",
+                    "id": 2
+                  },
+                  {
+                    "card": "MEE-14",
+                    "id": 3
+                  },
+                  {
+                    "card": "POR-81",
+                    "id": 4
+                  },
+                  {
+                    "card": "SFA-61",
+                    "id": 5
+                  },
+                  {
+                    "card": "MEG-74",
+                    "id": 6
+                  },
+                  {
+                    "card": "MEG-114",
+                    "id": 7
+                  }
+                ],
+                "player": 0,
+                "type": "draw"
+              }
+            ],
+            "player": 0,
+            "type": "openingHand"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "id": 8
+                  },
+                  {
+                    "id": 9
+                  },
+                  {
+                    "id": 10
+                  },
+                  {
+                    "id": 11
+                  },
+                  {
+                    "id": 12
+                  },
+                  {
+                    "id": 13
+                  },
+                  {
+                    "id": 14
+                  }
+                ],
+                "player": 1,
+                "type": "draw"
+              }
+            ],
+            "player": 1,
+            "type": "openingHand"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  1
+                ],
+                "to": {
+                  "zone": "active"
+                },
+                "type": "move"
+              },
+              {
+                "cards": [
+                  2
+                ],
+                "to": {
+                  "zone": "bench"
+                },
+                "type": "move"
+              }
+            ],
+            "player": 0,
+            "type": "placeStart"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "placeholder",
+                    "id": 15
+                  }
+                ],
+                "player": 1,
+                "to": {
+                  "zone": "active"
+                },
+                "type": "fromDeck"
+              }
+            ],
+            "player": 1,
+            "type": "placeStart"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-73",
+                    "id": 16
+                  },
+                  {
+                    "card": "MEG-73",
+                    "id": 17
+                  },
+                  {
+                    "card": "MEG-73",
+                    "id": 18
+                  },
+                  {
+                    "card": "MEG-73",
+                    "id": 19
+                  },
+                  {
+                    "card": "MEG-73",
+                    "id": 20
+                  },
+                  {
+                    "card": "MEG-73",
+                    "id": 21
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "prizes"
+                },
+                "type": "fromDeck"
+              }
+            ],
+            "player": 0,
+            "type": "setPrizes"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "id": 22
+                  },
+                  {
+                    "id": 23
+                  },
+                  {
+                    "id": 24
+                  },
+                  {
+                    "id": 25
+                  },
+                  {
+                    "id": 26
+                  },
+                  {
+                    "id": 27
+                  }
+                ],
+                "player": 1,
+                "to": {
+                  "zone": "prizes"
+                },
+                "type": "fromDeck"
+              }
+            ],
+            "player": 1,
+            "type": "setPrizes"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": {
+                  "1": "MEG-75",
+                  "15": "placeholder",
+                  "2": "MEG-76"
+                },
+                "to": "all",
+                "type": "reveal"
+              }
+            ],
+            "type": "revealStart"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "id": 28
+                  }
+                ],
+                "player": 1,
+                "type": "draw"
+              }
+            ],
+            "player": 1,
+            "type": "startTurn"
+          }
+        },
+        {
+          "action": {
+            "changes": [],
+            "player": 1,
+            "type": "endTurn"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-73",
+                    "id": 29
+                  }
+                ],
+                "player": 0,
+                "type": "draw"
+              }
+            ],
+            "player": 0,
+            "type": "startTurn"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "card": 3,
+            "changes": [
+              {
+                "cards": [
+                  3
+                ],
+                "to": {
+                  "on": 1,
+                  "zone": "attached"
+                },
+                "type": "move"
+              }
+            ],
+            "onto": 1,
+            "player": 0,
+            "type": "attachEnergy"
+          }
+        },
+        {
+          "action": {
+            "changes": [],
+            "player": 0,
+            "type": "endTurn"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "id": 30
+                  }
+                ],
+                "player": 1,
+                "type": "draw"
+              }
+            ],
+            "player": 1,
+            "type": "startTurn"
+          }
+        },
+        {
+          "action": {
+            "changes": [],
+            "player": 1,
+            "type": "endTurn"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-114",
+                    "id": 31
+                  }
+                ],
+                "player": 0,
+                "type": "draw"
+              }
+            ],
+            "player": 0,
+            "type": "startTurn"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "card": 4,
+            "changes": [
+              {
+                "cards": [
+                  4
+                ],
+                "to": {
+                  "zone": "pending"
+                },
+                "type": "move"
+              },
+              {
+                "contents": [
+                  [
+                    "MEG-77",
+                    3
+                  ],
+                  [
+                    "MEE-14",
+                    8
+                  ],
+                  [
+                    "SFA-61",
+                    2
+                  ],
+                  [
+                    "ASC-187",
+                    3
+                  ],
+                  [
+                    "MEG-114",
+                    2
+                  ],
+                  [
+                    "MEG-73",
+                    27
+                  ]
+                ],
+                "player": 0,
+                "type": "lookAtDeck"
+              },
+              {
+                "player": 0,
+                "type": "shuffle"
+              },
+              {
+                "cards": [
+                  4
+                ],
+                "to": {
+                  "zone": "discard"
+                },
+                "type": "move"
+              }
+            ],
+            "player": 0,
+            "type": "playCard"
+          }
+        }
+      ],
+      "players": [
+        {
+          "decklist": [
+            [
+              "MEG-75",
+              1
+            ],
+            [
+              "MEG-76",
+              1
+            ],
+            [
+              "MEG-74",
+              1
+            ],
+            [
+              "POR-81",
+              1
+            ],
+            [
+              "MEG-77",
+              3
+            ],
+            [
+              "MEE-14",
+              9
+            ],
+            [
+              "SFA-61",
+              3
+            ],
+            [
+              "ASC-187",
+              3
+            ],
+            [
+              "MEG-114",
+              4
+            ],
+            [
+              "MEG-73",
+              34
+            ]
+          ]
+        },
+        {}
+      ],
+      "source": "solver",
+      "start": {
+        "players": [
+          {
+            "deck": {
+              "contents": [
+                [
+                  "MEG-75",
+                  1
+                ],
+                [
+                  "MEG-76",
+                  1
+                ],
+                [
+                  "MEG-74",
+                  1
+                ],
+                [
+                  "POR-81",
+                  1
+                ],
+                [
+                  "MEG-77",
+                  3
+                ],
+                [
+                  "MEE-14",
+                  9
+                ],
+                [
+                  "SFA-61",
+                  3
+                ],
+                [
+                  "ASC-187",
+                  3
+                ],
+                [
+                  "MEG-114",
+                  4
+                ],
+                [
+                  "MEG-73",
+                  34
+                ]
+              ],
+              "count": 60
+            }
+          },
+          {
+            "deck": {
+              "count": 60
+            }
+          }
+        ]
+      },
+      "version": 1,
+      "viewpoint": "all"
+    }
+  },
+  {
+    "goal": {
+      "attack": "Aura Jab",
+      "part": "canAttack",
+      "pokemon": "Mega Lucario ex"
+    },
+    "known": {
+      "odds": 0.0
+    },
+    "label": "test line: 1, with no Lunatone",
+    "node": 17,
+    "record": {
+      "format": "porylabs-game",
+      "nodes": [
+        {
+          "action": {
+            "call": "heads",
+            "caller": 0,
+            "changes": [
+              {
+                "result": "heads",
+                "type": "coinFlip"
+              }
+            ],
+            "type": "openingCoinFlip",
+            "winner": 0
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [],
+            "first": 1,
+            "player": 0,
+            "type": "chooseFirst"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-75",
+                    "id": 1
+                  },
+                  {
+                    "card": "MEG-76",
+                    "id": 2
+                  },
+                  {
+                    "card": "MEE-14",
+                    "id": 3
+                  },
+                  {
+                    "card": "POR-81",
+                    "id": 4
+                  },
+                  {
+                    "card": "SFA-61",
+                    "id": 5
+                  },
+                  {
+                    "card": "MEG-73",
+                    "id": 6
+                  },
+                  {
+                    "card": "MEG-114",
+                    "id": 7
+                  }
+                ],
+                "player": 0,
+                "type": "draw"
+              }
+            ],
+            "player": 0,
+            "type": "openingHand"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "id": 8
+                  },
+                  {
+                    "id": 9
+                  },
+                  {
+                    "id": 10
+                  },
+                  {
+                    "id": 11
+                  },
+                  {
+                    "id": 12
+                  },
+                  {
+                    "id": 13
+                  },
+                  {
+                    "id": 14
+                  }
+                ],
+                "player": 1,
+                "type": "draw"
+              }
+            ],
+            "player": 1,
+            "type": "openingHand"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  1
+                ],
+                "to": {
+                  "zone": "active"
+                },
+                "type": "move"
+              },
+              {
+                "cards": [
+                  2
+                ],
+                "to": {
+                  "zone": "bench"
+                },
+                "type": "move"
+              }
+            ],
+            "player": 0,
+            "type": "placeStart"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "placeholder",
+                    "id": 15
+                  }
+                ],
+                "player": 1,
+                "to": {
+                  "zone": "active"
+                },
+                "type": "fromDeck"
+              }
+            ],
+            "player": 1,
+            "type": "placeStart"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-73",
+                    "id": 16
+                  },
+                  {
+                    "card": "MEG-73",
+                    "id": 17
+                  },
+                  {
+                    "card": "MEG-73",
+                    "id": 18
+                  },
+                  {
+                    "card": "MEG-73",
+                    "id": 19
+                  },
+                  {
+                    "card": "MEG-73",
+                    "id": 20
+                  },
+                  {
+                    "card": "MEG-73",
+                    "id": 21
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "prizes"
+                },
+                "type": "fromDeck"
+              }
+            ],
+            "player": 0,
+            "type": "setPrizes"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "id": 22
+                  },
+                  {
+                    "id": 23
+                  },
+                  {
+                    "id": 24
+                  },
+                  {
+                    "id": 25
+                  },
+                  {
+                    "id": 26
+                  },
+                  {
+                    "id": 27
+                  }
+                ],
+                "player": 1,
+                "to": {
+                  "zone": "prizes"
+                },
+                "type": "fromDeck"
+              }
+            ],
+            "player": 1,
+            "type": "setPrizes"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": {
+                  "1": "MEG-75",
+                  "15": "placeholder",
+                  "2": "MEG-76"
+                },
+                "to": "all",
+                "type": "reveal"
+              }
+            ],
+            "type": "revealStart"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "id": 28
+                  }
+                ],
+                "player": 1,
+                "type": "draw"
+              }
+            ],
+            "player": 1,
+            "type": "startTurn"
+          }
+        },
+        {
+          "action": {
+            "changes": [],
+            "player": 1,
+            "type": "endTurn"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-73",
+                    "id": 29
+                  }
+                ],
+                "player": 0,
+                "type": "draw"
+              }
+            ],
+            "player": 0,
+            "type": "startTurn"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "card": 3,
+            "changes": [
+              {
+                "cards": [
+                  3
+                ],
+                "to": {
+                  "on": 1,
+                  "zone": "attached"
+                },
+                "type": "move"
+              }
+            ],
+            "onto": 1,
+            "player": 0,
+            "type": "attachEnergy"
+          }
+        },
+        {
+          "action": {
+            "changes": [],
+            "player": 0,
+            "type": "endTurn"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "id": 30
+                  }
+                ],
+                "player": 1,
+                "type": "draw"
+              }
+            ],
+            "player": 1,
+            "type": "startTurn"
+          }
+        },
+        {
+          "action": {
+            "changes": [],
+            "player": 1,
+            "type": "endTurn"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-114",
+                    "id": 31
+                  }
+                ],
+                "player": 0,
+                "type": "draw"
+              }
+            ],
+            "player": 0,
+            "type": "startTurn"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "card": 4,
+            "changes": [
+              {
+                "cards": [
+                  4
+                ],
+                "to": {
+                  "zone": "pending"
+                },
+                "type": "move"
+              },
+              {
+                "contents": [
+                  [
+                    "MEG-74",
+                    1
+                  ],
+                  [
+                    "MEG-77",
+                    3
+                  ],
+                  [
+                    "MEE-14",
+                    8
+                  ],
+                  [
+                    "SFA-61",
+                    2
+                  ],
+                  [
+                    "ASC-187",
+                    3
+                  ],
+                  [
+                    "MEG-114",
+                    2
+                  ],
+                  [
+                    "MEG-73",
+                    26
+                  ]
+                ],
+                "player": 0,
+                "type": "lookAtDeck"
+              },
+              {
+                "player": 0,
+                "type": "shuffle"
+              },
+              {
+                "cards": [
+                  4
+                ],
+                "to": {
+                  "zone": "discard"
+                },
+                "type": "move"
+              }
+            ],
+            "player": 0,
+            "type": "playCard"
+          }
+        }
+      ],
+      "players": [
+        {
+          "decklist": [
+            [
+              "MEG-75",
+              1
+            ],
+            [
+              "MEG-76",
+              1
+            ],
+            [
+              "MEG-74",
+              1
+            ],
+            [
+              "POR-81",
+              1
+            ],
+            [
+              "MEG-77",
+              3
+            ],
+            [
+              "MEE-14",
+              9
+            ],
+            [
+              "SFA-61",
+              3
+            ],
+            [
+              "ASC-187",
+              3
+            ],
+            [
+              "MEG-114",
+              4
+            ],
+            [
+              "MEG-73",
+              34
+            ]
+          ]
+        },
+        {}
+      ],
+      "source": "solver",
+      "start": {
+        "players": [
+          {
+            "deck": {
+              "contents": [
+                [
+                  "MEG-75",
+                  1
+                ],
+                [
+                  "MEG-76",
+                  1
+                ],
+                [
+                  "MEG-74",
+                  1
+                ],
+                [
+                  "POR-81",
+                  1
+                ],
+                [
+                  "MEG-77",
+                  3
+                ],
+                [
+                  "MEE-14",
+                  9
+                ],
+                [
+                  "SFA-61",
+                  3
+                ],
+                [
+                  "ASC-187",
+                  3
+                ],
+                [
+                  "MEG-114",
+                  4
+                ],
+                [
+                  "MEG-73",
+                  34
+                ]
+              ],
+              "count": 60
+            }
+          },
+          {
+            "deck": {
+              "count": 60
+            }
+          }
+        ]
+      },
+      "version": 1,
+      "viewpoint": "all"
+    }
+  },
+  {
+    "goal": {
+      "part": "and",
+      "parts": [
+        {
+          "atLeast": 1,
+          "cards": {
+            "names": [
+              "Mega Lucario ex"
+            ],
+            "prints": []
+          },
+          "part": "inHand"
+        },
+        {
+          "atLeast": 1,
+          "cards": {
+            "names": [
+              "Fighting Gong"
+            ],
+            "prints": []
+          },
+          "part": "inHand"
+        }
+      ]
+    },
+    "known": {
+      "odds": 0.13938297924811746
+    },
+    "label": "test line: 7, Ultra Ball before Lillie's Determination, with cards that have files",
+    "node": 12,
+    "record": {
+      "format": "porylabs-game",
+      "nodes": [
+        {
+          "action": {
+            "call": "heads",
+            "caller": 0,
+            "changes": [
+              {
+                "result": "heads",
+                "type": "coinFlip"
+              }
+            ],
+            "type": "openingCoinFlip",
+            "winner": 0
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [],
+            "first": 1,
+            "player": 0,
+            "type": "chooseFirst"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-75",
+                    "id": 1
+                  },
+                  {
+                    "card": "POR-81",
+                    "id": 2
+                  },
+                  {
+                    "card": "MEG-131",
+                    "id": 3
+                  },
+                  {
+                    "card": "MEG-119",
+                    "id": 4
+                  },
+                  {
+                    "card": "MEG-73",
+                    "id": 5
+                  },
+                  {
+                    "card": "MEG-73",
+                    "id": 6
+                  },
+                  {
+                    "card": "MEG-73",
+                    "id": 7
+                  }
+                ],
+                "player": 0,
+                "type": "draw"
+              }
+            ],
+            "player": 0,
+            "type": "openingHand"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "id": 8
+                  },
+                  {
+                    "id": 9
+                  },
+                  {
+                    "id": 10
+                  },
+                  {
+                    "id": 11
+                  },
+                  {
+                    "id": 12
+                  },
+                  {
+                    "id": 13
+                  },
+                  {
+                    "id": 14
+                  }
+                ],
+                "player": 1,
+                "type": "draw"
+              }
+            ],
+            "player": 1,
+            "type": "openingHand"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  1
+                ],
+                "to": {
+                  "zone": "active"
+                },
+                "type": "move"
+              }
+            ],
+            "player": 0,
+            "type": "placeStart"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "placeholder",
+                    "id": 15
+                  }
+                ],
+                "player": 1,
+                "to": {
+                  "zone": "active"
+                },
+                "type": "fromDeck"
+              }
+            ],
+            "player": 1,
+            "type": "placeStart"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-73",
+                    "id": 16
+                  },
+                  {
+                    "card": "MEG-73",
+                    "id": 17
+                  },
+                  {
+                    "card": "MEG-73",
+                    "id": 18
+                  },
+                  {
+                    "card": "MEG-73",
+                    "id": 19
+                  },
+                  {
+                    "card": "MEG-73",
+                    "id": 20
+                  },
+                  {
+                    "card": "MEG-73",
+                    "id": 21
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "prizes"
+                },
+                "type": "fromDeck"
+              }
+            ],
+            "player": 0,
+            "type": "setPrizes"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "id": 22
+                  },
+                  {
+                    "id": 23
+                  },
+                  {
+                    "id": 24
+                  },
+                  {
+                    "id": 25
+                  },
+                  {
+                    "id": 26
+                  },
+                  {
+                    "id": 27
+                  }
+                ],
+                "player": 1,
+                "to": {
+                  "zone": "prizes"
+                },
+                "type": "fromDeck"
+              }
+            ],
+            "player": 1,
+            "type": "setPrizes"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": {
+                  "1": "MEG-75",
+                  "15": "placeholder"
+                },
+                "to": "all",
+                "type": "reveal"
+              }
+            ],
+            "type": "revealStart"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "id": 28
+                  }
+                ],
+                "player": 1,
+                "type": "draw"
+              }
+            ],
+            "player": 1,
+            "type": "startTurn"
+          }
+        },
+        {
+          "action": {
+            "changes": [],
+            "player": 1,
+            "type": "endTurn"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-73",
+                    "id": 29
+                  }
+                ],
+                "player": 0,
+                "type": "draw"
+              }
+            ],
+            "player": 0,
+            "type": "startTurn"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "card": 2,
+            "changes": [
+              {
+                "cards": [
+                  2
+                ],
+                "to": {
+                  "zone": "pending"
+                },
+                "type": "move"
+              },
+              {
+                "contents": [
+                  [
+                    "MEG-77",
+                    10
+                  ],
+                  [
+                    "ASC-187",
+                    1
+                  ],
+                  [
+                    "MEG-73",
+                    35
+                  ]
+                ],
+                "player": 0,
+                "type": "lookAtDeck"
+              },
+              {
+                "player": 0,
+                "type": "shuffle"
+              },
+              {
+                "cards": [
+                  2
+                ],
+                "to": {
+                  "zone": "discard"
+                },
+                "type": "move"
+              }
+            ],
+            "player": 0,
+            "type": "playCard"
+          }
+        }
+      ],
+      "players": [
+        {
+          "decklist": [
+            [
+              "MEG-75",
+              1
+            ],
+            [
+              "POR-81",
+              1
+            ],
+            [
+              "MEG-131",
+              1
+            ],
+            [
+              "MEG-119",
+              1
+            ],
+            [
+              "MEG-77",
+              10
+            ],
+            [
+              "ASC-187",
+              1
+            ],
+            [
+              "MEG-73",
+              45
+            ]
+          ]
+        },
+        {}
+      ],
+      "source": "solver",
+      "start": {
+        "players": [
+          {
+            "deck": {
+              "contents": [
+                [
+                  "MEG-75",
+                  1
+                ],
+                [
+                  "POR-81",
+                  1
+                ],
+                [
+                  "MEG-131",
+                  1
+                ],
+                [
+                  "MEG-119",
+                  1
+                ],
+                [
+                  "MEG-77",
+                  10
+                ],
+                [
+                  "ASC-187",
+                  1
+                ],
+                [
+                  "MEG-73",
+                  45
+                ]
+              ],
+              "count": 60
+            }
+          },
+          {
+            "deck": {
+              "count": 60
+            }
+          }
+        ]
+      },
+      "version": 1,
+      "viewpoint": "all"
+    }
+  }
+]

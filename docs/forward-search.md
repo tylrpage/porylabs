@@ -170,6 +170,15 @@ out again with those plays left out, and the forward search may not be below tha
 search more than when last kept, whose positions cost more than usual, and which plays and draws
 make the positions. The target is 20 s; it is a target, not a cap.
 
+**Both solvers, in the browser's build** (`npm run both-solvers` from `web/`, by hand;
+`web/scripts/solvers/`). It asks the forward search and the site's solver the same questions in the
+WASM, each in a thread of its own, and says on which the forward search is ahead, level or behind, with the odds
+and the times (`solver/target/both-solvers.md`). The questions are the speed report's, with every 4th
+of the wide run's nodes, and the test lines that run. The forward search has 20 s a question, the
+site's solver 60 s (it has no odds until it is done), its thinning off; `--thinning noSearches` or `all`
+turns it on. Odds above the exact ones known for a question are named, as are known odds that are stale,
+which are not compared with. `--quick` asks two questions.
+
 **Test lines.** `docs/test-lines.md` holds complicated lines from the owner with their exact odds,
 worked out apart from the solver. The ones whose cards all have card files are tests
 (`solver/src/solver/tests/real_lines.rs`); the others wait for their cards.

@@ -22,13 +22,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use porylabs_solver::solver::forward::{Found, Odds, forward};
-use porylabs_solver::solver::{CardGroup, Expand, Goal, Horizon, Place, Question, SpeedUps, Thinning};
+use porylabs_solver::solver::{Expand, Horizon, Question, SpeedUps, Thinning};
 use serde::{Deserialize, Serialize};
 
 mod common;
+use common::questions::{Asked, From, questions};
 use common::report::Report;
-use common::solver::{import_log, in_hand_all};
-use common::wide_run::kept;
+use common::solver::import_log;
 
 const EXPECTED: &str = "tests/fixtures/speed-expected.json";
 const REPORT: &str = "target/speed-report.md";
@@ -39,21 +39,6 @@ const MORE: f64 = 1.25;
 const COSTLY: f64 = 3.0;
 /// Below this a run is too short to judge.
 const SHORT: f64 = 1.0;
-
-/// Where a question comes from.
-#[derive(Clone)]
-enum From {
-    /// A report fixture's job file, under `tests/fixtures/reports/`.
-    Report(&'static str),
-    /// A node of a real game under `tests/fixtures/live/`.
-    Node(String, usize, Goal),
-}
-
-#[derive(Clone)]
-struct Asked {
-    label: String,
-    from: From,
-}
 
 /// What a question searched when it was last kept.
 #[derive(Serialize, Deserialize, Clone, Copy)]
@@ -92,81 +77,6 @@ fn number(name: &str, otherwise: f64) -> f64 {
     std::env::var(name).map_or(otherwise, |v| {
         v.parse().unwrap_or_else(|_| panic!("{name}: a number"))
     })
-}
-
-fn active(name: &str) -> Goal {
-    Goal::InPlay {
-        cards: CardGroup {
-            names: vec![name.to_string()],
-            prints: Vec::new(),
-        },
-        at_least: 1,
-        place: Place::Active,
-    }
-}
-
-/// The hard goals (the ten of `tests/measure.rs`), "X is Active" on real nodes, then every
-/// `every`th node of the wide run, each name of its goal in hand.
-fn questions(every: usize) -> Vec<Asked> {
-    let mut out: Vec<Asked> = [
-        (
-            "Lucario 23, Riolu and Makuhita",
-            "lucario-node-23-riolu-and-makuhita.job.json",
-        ),
-        ("Lucario 23, Riolu", "lucario-node-23-riolu-many-groups.job.json"),
-        (
-            "Lucario 26, 2 Riolu and Makuhita",
-            "lucario-node-26-ultra-ball-prizes.job.json",
-        ),
-        ("Lucario 67, Unfair Stamp", "lucario-node-67-air-balloon.job.json"),
-        ("Festival Lead 25, 2 Applin", "flead-node-25-two-applin.job.json"),
-    ]
-    .map(|(label, job)| Asked {
-        label: format!("hard: {label}"),
-        from: From::Report(job),
-    })
-    .to_vec();
-    let node = |kind: &str, game: &str, node: usize, words: String, goal: Goal| Asked {
-        label: format!("{kind}: {game} {node}, {words}"),
-        from: From::Node(game.to_string(), node, goal),
-    };
-    for (game, n, names) in [
-        ("alakazam-dragapult", 37, &["Kadabra", "Dudunsparce"][..]),
-        ("alakazam-dragapult", 37, &["Abra", "Alakazam"]),
-        ("alakazam-mlucario", 119, &["Dunsparce", "Alakazam"]),
-        ("alakazam-mirror", 14, &["Abra"]),
-        ("alakazam-gengar", 30, &["Abra"]),
-    ] {
-        out.push(node("hard", game, n, names.join(" and "), in_hand_all(names)));
-    }
-    for (game, n, name) in [
-        ("mlucario-ceruledge", 23, "Riolu"),
-        ("mlucario-ceruledge", 47, "Mega Lucario ex"),
-        ("mlucario-ceruledge", 47, "Hariyama"),
-        ("mlucario-ceruledge", 47, "Makuhita"),
-        ("mlucario-ceruledge", 125, "Lunatone"),
-        ("mlucario-ceruledge", 149, "Hariyama"),
-        ("alakazam-hydrapple", 141, "Abra"),
-        ("alakazam-mirror", 109, "Genesect"),
-        ("alakazam-mirror", 109, "Alakazam"),
-        ("alakazam-mirror", 110, "Kadabra"),
-        ("alakazam-gengar", 146, "Alakazam"),
-    ] {
-        out.push(node("active", game, n, format!("{name} Active"), active(name)));
-    }
-    if every > 0 {
-        for k in kept().iter().step_by(every) {
-            let names: Vec<&str> = k.goal.iter().map(String::as_str).collect();
-            out.push(node(
-                "wide run",
-                &k.game,
-                k.node,
-                names.join(" and "),
-                in_hand_all(&names),
-            ));
-        }
-    }
-    out
 }
 
 fn run(asked: &Asked, stop: f64) -> Ran {

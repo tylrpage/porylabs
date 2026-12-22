@@ -10,9 +10,11 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use porylabs_solver::card_data::Cards;
 use porylabs_solver::game::Record;
 
 use super::read;
+use super::solver::import_log;
 
 /// The games of the wide run.
 pub const GAMES: [&str; 6] = [
@@ -91,4 +93,14 @@ pub fn fingerprint(record: &Record) -> String {
         .map(|(print, effect)| format!("{print}\n{effect}\n"))
         .collect();
     format!("{:016x}", fnv(&used))
+}
+
+/// The games whose card files changed since their run : their kept odds may be
+/// out of date, so the tests on them skip these until they're rerun.
+pub fn stale_games(cards: &Cards) -> Vec<&'static str> {
+    let kept = kept_fingerprints();
+    GAMES
+        .into_iter()
+        .filter(|game| kept.get(*game) != Some(&fingerprint(&import_log(cards, game))))
+        .collect()
 }

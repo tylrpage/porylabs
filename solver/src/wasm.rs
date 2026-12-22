@@ -174,6 +174,52 @@ pub fn line_tree(
     Ok(serde_json::to_string(&attempt)?)
 }
 
+#[wasm_bindgen]
+extern "C" {
+    /// A JS function asked, with the positions searched, whether to stop (`forward_search`).
+    pub type StopCallback;
+    #[wasm_bindgen(method, js_name = call)]
+    fn call(this: &StopCallback, this_arg: &JsValue, positions: f64) -> bool;
+}
+
+/// The forward search's answer (`docs/forward-search.md`) to a goal of this turn: a
+/// `ForwardResult` as JSON. `stop`, if given, is asked every few hundred positions; true ends
+/// the search with the floor found so far (there is no clock in the WASM, so the caller keeps
+/// the time). Other arguments as for `odds`. Only the tool that asks both solvers
+/// (`web/scripts/solvers/`) calls it until the switch (ADR 0017).
+#[wasm_bindgen]
+pub fn forward_search(
+    record: &str,
+    node: Option<u32>,
+    goal: &str,
+    cards: &str,
+    going: Option<String>,
+    stop: Option<StopCallback>,
+) -> Result<String, JsError> {
+    use crate::solver::forward::{ForwardResult, forward};
+    let going = parse_going(going)?;
+    let record = parse(record)?;
+    let goal: crate::solver::Goal = serde_json::from_str(goal)?;
+    let cards = crate::card_data::Cards::from_json(cards).map_err(|e| JsError::new(&e))?;
+    let question = crate::solver::Question {
+        cards: &cards,
+        record: &record,
+        node: node.map(|n| n as usize),
+        goal: &goal,
+        horizon: crate::solver::Horizon::ThisTurn,
+        going,
+        speed_ups: crate::solver::SpeedUps::ALL,
+        expand: crate::solver::Expand::SHOWN,
+        thinning: crate::solver::Thinning::None,
+    };
+    let stop = |positions: u64| {
+        stop.as_ref()
+            .is_some_and(|f| f.call(&JsValue::NULL, positions as f64))
+    };
+    let found = forward(&question, &stop, &mut |_| {}).map_err(|e| JsError::new(&e.to_string()))?;
+    Ok(serde_json::to_string(&ForwardResult::from(found))?)
+}
+
 /// The map of ways' answer (`docs/solver.md`, "The map of ways"), for the map page (`/dev/map`):
 /// arguments as for `odds`, with the settings the site's solver takes (`thinning` as for
 /// `line_tree`), stopping at `width` (0 to 1; `undefined`: `map::WIDTH`) or `max_positions`

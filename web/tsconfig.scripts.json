@@ -20,5 +20,5 @@
     "noFallthroughCasesInSwitch": true
   },
   "include": ["scripts", "functions"],
-  "exclude": ["scripts/repro"]
+  "exclude": ["scripts/repro", "scripts/solvers"]
 }

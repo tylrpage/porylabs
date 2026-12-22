@@ -5,6 +5,8 @@ the solver. Each has a position, a goal, the best line and its exact odds, worke
 card text apart from the solver, with the odds of the mistakes a solver could make.
 
 - A line whose cards all have card files is a test in `solver/src/solver/tests/real_lines.rs`.
+  The test also writes it to `solver/tests/fixtures/test-lines.json`, for the tool that asks both
+  solvers (`docs/forward-search.md`); add the line to `lines` there.
 - The others **wait** for the cards they name. The ticket that adds the last one turns the line
   into a test there.
 - **Filled in** lists what the owner didn't say and Claude chose. The owner corrects it.

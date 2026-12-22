@@ -1,6 +1,9 @@
 //! Real lines (`docs/test-lines.md`): positions the owner gave with the line a good player
 //! takes, each asked of the forward search. The expected odds are worked out from the card text
 //! alone. A line whose cards have no card file yet waits in the document.
+//!
+//! `lines` has them all, and a test writes them to `tests/fixtures/test-lines.json`, for the tool
+//! that asks both solvers in the browser's build (`web/scripts/solvers/`).
 
 use super::can_attack::{active, attach, benched, can_attack, decklist};
 use super::inert::{LUNATONE, SOLROCK, play_first};
@@ -10,6 +13,29 @@ use crate::solver::{Expand, Question, Thinning};
 
 const NIGHT_STRETCHER: &str = "SFA-61"; // Item: a Pokémon or Basic Energy from the discard pile
 const FIGHTING_GONG: &str = "ASC-187"; // Item: a Basic Fighting Energy or Basic Fighting Pokémon
+
+/// A line: the board it starts from (the end of the session's record), its goal, and its exact
+/// odds.
+struct Line {
+    name: &'static str,
+    board: Session<'static>,
+    goal: Goal,
+    odds: f64,
+}
+
+impl Line {
+    /// The forward search finishes with the line's odds.
+    fn check(&self) {
+        let found = searched(&self.board, &self.goal);
+        assert!(found.whole);
+        assert!((found.odds - self.odds).abs() < 1e-9, "{}", found.odds);
+    }
+}
+
+/// Every line.
+fn lines() -> [Line; 3] {
+    [retreat_for_the_energy(), no_lunatone(), ultra_ball_first()]
+}
 
 /// The forward search's odds at the end of the session's record.
 fn searched(s: &Session, goal: &Goal) -> Odds {
@@ -71,21 +97,23 @@ fn solrock_active_with_the_energy(lunatone: &'static str) -> Session<'static> {
 /// something for the attachment (a Fighting Energy, Fighting Gong or Night Stretcher).
 /// Of 45 cards, 3 are the first and 13 the second:
 /// 1 - (C(42,3) + C(32,3) - C(29,3)) / C(45,3) = 234/2365.
-#[test]
-fn retreating_for_the_energy_lunar_cycle_discards() {
-    let s = solrock_active_with_the_energy(LUNATONE);
-    let odds = searched(&s, &can_attack(MEGA_LUCARIO_EX, "Aura Jab"));
-    assert!(odds.whole);
-    assert!((odds.odds - 234.0 / 2365.0).abs() < 1e-9, "{}", odds.odds);
+fn retreat_for_the_energy() -> Line {
+    Line {
+        name: "1, retreat for the Energy Lunar Cycle needs",
+        board: solrock_active_with_the_energy(LUNATONE),
+        goal: can_attack(MEGA_LUCARIO_EX, "Aura Jab"),
+        odds: 234.0 / 2365.0,
+    }
 }
 
 /// The same with no Lunatone: nothing draws, so Mega Lucario ex never comes.
-#[test]
-fn without_lunatone_the_same_board_has_no_line() {
-    let s = solrock_active_with_the_energy(HARIYAMA);
-    let odds = searched(&s, &can_attack(MEGA_LUCARIO_EX, "Aura Jab"));
-    assert!(odds.whole);
-    assert_eq!(odds.odds, 0.0);
+fn no_lunatone() -> Line {
+    Line {
+        name: "1, with no Lunatone",
+        board: solrock_active_with_the_energy(HARIYAMA),
+        goal: can_attack(MEGA_LUCARIO_EX, "Aura Jab"),
+        odds: 0.0,
+    }
 }
 
 /// The choice of test line 7 with cards that have files: Ultra Ball could take Mega Lucario ex,
@@ -93,8 +121,7 @@ fn without_lunatone_the_same_board_has_no_line() {
 /// can't help. Going second with 6 Prize cards: draw 8. The deck's 46 hold 10 Mega Lucario ex and
 /// the 1 Fighting Gong wanted with it. Played first, the 8 come from 48 cards; kept, from 51
 /// with Ultra Ball an eleventh way to Mega Lucario ex: 531273/3811606 against 2560711/19295850.
-#[test]
-fn ultra_ball_before_lillies_determination_shuffles_its_card_back() {
+fn ultra_ball_first() -> Line {
     let deck = decklist(&[
         (SOLROCK, 1),
         (POKE_PAD, 1),
@@ -112,14 +139,55 @@ fn ultra_ball_before_lillies_determination_shuffles_its_card_back() {
         HARIYAMA,
         HARIYAMA,
     ];
-    let mut s = your_turn_1_going_second(deck, &hand, 0, &[HARIYAMA; 6], HARIYAMA);
-    play_first(&mut s, POKE_PAD);
-    let goal = Goal::And {
-        parts: vec![name_in_hand(MEGA_LUCARIO_EX), name_in_hand(FIGHTING_GONG)],
-    };
-    let odds = searched(&s, &goal);
-    assert!(odds.whole);
-    assert!((odds.odds - 531273.0 / 3811606.0).abs() < 1e-9, "{}", odds.odds);
+    let mut board = your_turn_1_going_second(deck, &hand, 0, &[HARIYAMA; 6], HARIYAMA);
+    play_first(&mut board, POKE_PAD);
+    Line {
+        name: "7, Ultra Ball before Lillie's Determination, with cards that have files",
+        board,
+        goal: Goal::And {
+            parts: vec![name_in_hand(MEGA_LUCARIO_EX), name_in_hand(FIGHTING_GONG)],
+        },
+        odds: 531273.0 / 3811606.0,
+    }
+}
+
+#[test]
+fn retreating_for_the_energy_lunar_cycle_discards() {
+    retreat_for_the_energy().check();
+}
+
+#[test]
+fn without_lunatone_the_same_board_has_no_line() {
+    no_lunatone().check();
+}
+
+#[test]
+fn ultra_ball_before_lillies_determination_shuffles_its_card_back() {
+    ultra_ball_first().check();
+}
+
+/// Writes every line to `tests/fixtures/test-lines.json`, committed, as `tests/both_solvers.rs`
+/// writes its questions.
+#[test]
+fn the_lines_are_written_for_both_solvers() {
+    let lines: Vec<_> = lines()
+        .iter()
+        .map(|line| {
+            let record = line.board.record();
+            serde_json::json!({
+                "label": format!("test line: {}", line.name),
+                "record": serde_json::from_str::<serde_json::Value>(&record.to_json()).unwrap(),
+                "node": record.main_line_end(),
+                "goal": line.goal,
+                "known": { "odds": line.odds },
+            })
+        })
+        .collect();
+    let json = serde_json::to_string_pretty(&lines).unwrap() + "\n";
+    let path = format!("{}/tests/fixtures/test-lines.json", env!("CARGO_MANIFEST_DIR"));
+    if std::fs::read_to_string(&path).ok().as_deref() != Some(json.as_str()) {
+        std::fs::write(&path, json).unwrap();
+    }
 }
 
 fn name_in_hand(print: &str) -> Goal {

@@ -2,6 +2,7 @@
 #![allow(dead_code)]
 
 pub mod engine;
+pub mod questions;
 pub mod solver;
 pub mod wide_run;
 
