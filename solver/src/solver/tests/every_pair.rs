@@ -18,13 +18,13 @@ use std::sync::Mutex;
 use super::can_attack::can_attack;
 use super::described::{in_play, label, lasting_words, parts, searched};
 use super::every_word::{
-    Board, Case, InPlayNow, MOST, Route, SILENT, Spot, Used, assert_right, board_for, can_start, card_of,
-    defs, effects, moves, on_threads, run, scripts,
+    Board, Case, InPlayNow, MOST, Route, SILENT, Spot, Used, Wants, assert_right, board_for, can_start,
+    card_of, defs, effects, moves, on_threads, run, scripts,
 };
 use super::inert::SOLROCK;
 use super::*;
 use crate::cards::{self, CardDef, CardEffect};
-use crate::engine::continuous::{Role, Source};
+use crate::engine::continuous::{Role, Source, in_force};
 use crate::engine::{Command, Condition, ContinuousKind, InPlay, Pause, Pick, Restriction};
 use crate::solver::{Place, answer_sets};
 
@@ -132,8 +132,7 @@ fn starts(a: &'static CardDef, b: &'static CardDef) -> Vec<(bool, Spot, Spot)> {
     // Each in the Active Spot takes the other's Ability away: a cycle the engine stops at
     // (`docs/engine.md`, "Ability removal").
     if [a, b].into_iter().all(removes_their_abilities) {
-        let facing = |at: Spot| matches!(at, Spot::Active | Spot::Opponents);
-        out.retain(|(_, x, y)| !(facing(*x) && facing(*y)));
+        out.retain(|(_, x, y)| !facing(*x, *y));
     }
     // The same places once, as a board where one moves the other if any is.
     let mut seen: Vec<(bool, Spot, Spot)> = Vec::new();
@@ -148,6 +147,47 @@ fn starts(a: &'static CardDef, b: &'static CardDef) -> Vec<(bool, Spot, Spot)> {
     seen
 }
 
+fn facing(x: Spot, y: Spot) -> bool {
+    [x, y]
+        .iter()
+        .all(|at| matches!(at, Spot::Active | Spot::Opponents))
+}
+
+/// Whether the two take each other back from the discard pile with nothing that limits how often:
+/// Items. Such a turn need never end, so no search plays all of it.
+fn endless(a: &CardDef, b: &CardDef) -> bool {
+    let back = |by: &CardDef, card: &CardDef| {
+        matches!(by.effect, CardEffect::Item(_)) && taken_from(card.print, by).contains(&Spot::Discard)
+    };
+    back(a, b) && back(b, a)
+}
+
+/// The boards of two cards left out, and why.
+fn left_out() -> Vec<String> {
+    let all = of_this_turn();
+    let name = |d: &CardDef| format!("{} ({})", card_of(d.print).name, d.print);
+    let mut out = Vec::new();
+    for (i, a) in all.iter().enumerate() {
+        for b in &all[i..] {
+            if [a, b].into_iter().all(|d| removes_their_abilities(d)) {
+                out.push(format!(
+                    "{} facing {}: each takes the other's Ability away, where the engine stops",
+                    name(a),
+                    name(b)
+                ));
+            }
+            if endless(a, b) {
+                out.push(format!(
+                    "{} with {}: each takes the other back, so the turn never ends",
+                    name(a),
+                    name(b)
+                ));
+            }
+        }
+    }
+    out
+}
+
 /// The card files with a text of this turn.
 fn of_this_turn() -> Vec<&'static CardDef> {
     defs().filter(|d| !words(d).is_empty()).collect()
@@ -155,12 +195,21 @@ fn of_this_turn() -> Vec<&'static CardDef> {
 
 /// Every board of two cards, the ones where one moves or changes the other first.
 fn cases() -> Vec<Case> {
+    of_cards(|a, b| a != b)
+}
+
+/// Every board of two copies of one card.
+fn copies() -> Vec<Case> {
+    of_cards(|a, b| a == b)
+}
+
+fn of_cards(which: impl Fn(&str, &str) -> bool) -> Vec<Case> {
     let all = of_this_turn();
     let mut out: Vec<(bool, Case)> = Vec::new();
     for (i, &a) in all.iter().enumerate() {
-        for &b in &all[i + 1..] {
+        for &b in &all[i..] {
             // A deck has one ACE SPEC card.
-            if [a, b].iter().all(|d| card_of(d.print).ace_spec) {
+            if !which(a.print, b.print) || [a, b].iter().all(|d| card_of(d.print).ace_spec) || endless(a, b) {
                 continue;
             }
             for (meet, at_a, at_b) in starts(a, b) {
@@ -218,18 +267,10 @@ fn line(s: &Session<'static>, cards: &[&'static str], mut ran: Vec<bool>, steps:
     *steps -= 1;
     let state = s.state();
     let print = |id| state.print_of(id);
-    let tops = || {
-        let all = state.players.iter().flat_map(|p| p.active.iter().chain(&p.bench));
-        all.map(|pk| *pk.stack.last().unwrap())
-    };
-    let attached = || {
-        let all = state.players.iter().flat_map(|p| p.active.iter().chain(&p.bench));
-        all.flat_map(|pk| pk.attached.iter().copied())
-    };
-    for (print_of, ran) in cards.iter().zip(&mut ran) {
-        let there = |id| print(id) == Some(*print_of);
-        let in_force = !cards::of(print_of).unwrap().continuous.is_empty();
-        *ran |= in_force && (tops().chain(attached()).any(there) || state.stadium.iter().copied().any(there));
+    for (i, print_of) in cards.iter().enumerate() {
+        // Two copies of a card are both in force only as two.
+        let copy = cards[..=i].iter().filter(|p| *p == print_of).count();
+        ran[i] |= in_force(s, print_of) >= copy;
     }
     if ran.iter().all(|ran| *ran) {
         return true;
@@ -242,7 +283,11 @@ fn line(s: &Session<'static>, cards: &[&'static str], mut ran: Vec<bool>, steps:
                 if legal.is_err() || matches!(command, Command::Attack { .. } | Command::EndTurn) {
                     continue;
                 }
-                let runs = runs(s, &command, cards);
+                let mut runs = runs(s, &command, cards);
+                // One play is of one of two copies.
+                if cards.len() == 2 && cards[0] == cards[1] && runs[0] {
+                    runs = vec![!ran[0], ran[0]];
+                }
                 let gains = runs.iter().zip(&ran).any(|(runs, ran)| *runs && !ran);
                 // Copies of a card are tried once.
                 let like = alike(s, &command);
@@ -340,6 +385,10 @@ fn every_word() -> BTreeSet<String> {
     all.map(|(text, _)| label(&text)).collect()
 }
 
+/// Munkidori: nothing in the rules stops two in one turn, but no board here has both used yet
+/// (issue #270).
+const OPEN: [&str; 1] = ["ASC-99"];
+
 /// Why no two cards with these words are both played in one turn, if the card files say.
 fn why_not(a: &str, b: &str) -> Option<&'static str> {
     let with = |word: &str| -> Vec<&'static CardDef> {
@@ -356,10 +405,29 @@ fn why_not(a: &str, b: &str) -> Option<&'static str> {
     if a.iter().chain(&b).all(supporter) {
         return Some("only Supporters have either, and one is played a turn");
     }
+    let stadium = |d: &&'static CardDef| card_of(d.print).is_stadium();
+    let another = |d: &&'static CardDef| Wants::of(d).stadium.is_some();
+    if (a.iter().all(stadium) && b.iter().all(another)) || (b.iter().all(stadium) && a.iter().all(another)) {
+        return Some("one is a Stadium's, the other needs another Stadium in play");
+    }
+    // One card file has both, so it takes two copies.
     if let ([a], [b]) = (&a[..], &b[..])
         && a.print == b.print
     {
-        return Some("only one card file has them: a word is on a board with itself where two have it");
+        if stadium(a) {
+            return Some("one Stadium has them, and one is in play at a time");
+        }
+        if let CardEffect::Pokemon(def) = &a.effect
+            && def
+                .ability
+                .as_ref()
+                .is_some_and(|ability| ability.one_per_turn_named.is_some())
+        {
+            return Some("one Ability has them, used once a turn however many have it");
+        }
+        if OPEN.contains(&a.print) {
+            return Some("OPEN: no board has two copies of the one card that has them both used");
+        }
     }
     None
 }
@@ -367,7 +435,11 @@ fn why_not(a: &str, b: &str) -> Option<&'static str> {
 /// The pairs of words no board has both of played on, and of the others how many.
 fn not_played() -> (usize, Vec<(String, String)>) {
     let every: Vec<String> = every_word().into_iter().collect();
-    let boards: Vec<Case> = super::every_word::cases().into_iter().chain(cases()).collect();
+    let boards: Vec<Case> = super::every_word::cases()
+        .into_iter()
+        .chain(cases())
+        .chain(copies())
+        .collect();
     let played: Mutex<BTreeSet<(String, String)>> = Mutex::default();
     on_threads(&boards, &|case| {
         let pairs = pairs_of(case);
@@ -429,7 +501,17 @@ fn every_two_words_are_both_played_on_a_board() {
     for (reason, pairs) in &why {
         println!("{reason}: {} {pairs:?}", pairs.len());
     }
+    println!("boards left out: {:#?}", left_out());
     assert!(!why.contains_key("NOT KNOWN"));
+}
+
+/// Every board of two copies of a card. Open: with two Dudunsparce, 17 questions' draws count cards
+/// as alike that a later position tells apart.
+#[test]
+#[ignore = "fails: two Dudunsparce (issue #270)"]
+fn two_copies_have_the_plain_references_odds() {
+    let out = run(&copies(), 1, false, MOST);
+    assert_right(&out);
 }
 
 /// Every board of two cards.
@@ -456,6 +538,9 @@ const RARE_CANDY: &str = "MEG-125";
 const WONDROUS_PATCH: &str = "PFL-94"; // Basic Psychic Energy, discard pile to a Benched Psychic Pokémon
 const ABRA: &str = "MEG-54"; // Basic, Psychic, Retreat Cost 1
 const PSYCHIC: &str = "MEE-5";
+const EEVEE: &str = "TWM-135"; // Basic, Colorless
+const UMBREON: &str = "30C-91"; // from Eevee, Darkness, Retreat Cost 1
+const DUDUNSPARCE: &str = "PRE-80"; // draws 3, then goes into the deck
 const FILLER: &str = "ASC-160";
 
 /// Each a Pokémon's stack and what is attached, the Active first; the deck is `deck` and 5 cards
@@ -572,4 +657,43 @@ fn a_condition_on_the_bench_still_wants_its_pokemon_when_a_switch_may_bring_it_i
     };
     let odds = odds(&b, &goal);
     assert!(close(odds, 2.0 / 7.0), "{odds}");
+}
+
+/// The Energy goes onto Eevee before Draw 4 Supporter shuffles the hand's other card (this turn's
+/// draw) into the deck of 6, and 4 of the 7 are drawn. With Umbreon, a Darkness Pokémon, Eevee
+/// evolves, Pecharunt ex brings it in and it retreats for {C}: 4 in 7.
+#[test]
+fn an_energy_goes_onto_a_benched_pokemon_that_evolves_before_the_switch() {
+    let b = board(
+        &[
+            (&[RIOLU], &[]),
+            (&[EEVEE], &[]),
+            (&[PECHARUNT_EX], &[]),
+            (&[MAKUHITA], &[]),
+        ],
+        &[DRAW_4_SUPPORTER, FIGHTING],
+        &[UMBREON],
+    );
+    let odds = odds(&b, &in_play(MAKUHITA, Place::Active));
+    assert!(close(odds, 4.0 / 7.0), "{odds}");
+}
+
+/// Dudunsparce draws 3 of the 7 and shuffles itself into the deck, so the Benched Abra is Active.
+/// Wondrous Patch, drawn, then needs another Abra for the Bench: both of the two in 3 of 7, 1 in 7.
+/// Who is Active matters to nothing else.
+#[test]
+fn a_condition_on_the_bench_still_wants_its_pokemon_when_the_active_may_leave() {
+    let mut b = board(
+        &[(&["PRE-79", DUDUNSPARCE], &[]), (&[ABRA], &[])],
+        &[],
+        &[ABRA, WONDROUS_PATCH],
+    );
+    b.discard = vec![PSYCHIC];
+    let goal = Goal::EnergyAttached {
+        pokemon: name(ABRA),
+        energy: None,
+        at_least: 1,
+    };
+    let odds = odds(&b, &goal);
+    assert!(close(odds, 1.0 / 7.0), "{odds}");
 }

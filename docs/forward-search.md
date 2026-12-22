@@ -24,7 +24,8 @@ what it needs (the Pokémon with the Ability, "if you have Solrock in play", the
 discards, a Pokémon a switch can bring in, room for a Tool) is wanted in turn, until nothing more
 joins. A condition that already holds wants nothing, unless a play may end it: the Pokémon it holds by
 leaves play, evolves or is devolved into one it doesn't hold by, or has to be on the Bench and may become
-Active with no other such Pokémon in play. Then the draws
+Active (who is Active matters, or a play may bring it in) with no other such Pokémon in play that stays so.
+A Stadium in play is wanted again too when an effect may take it away. Then the draws
 before that play have to tell another such card apart. It errs towards relevant: a card wrongly relevant costs time, one wrongly ignored makes the
 odds too low, never too high.
 
@@ -144,13 +145,19 @@ isn't brought from, and why. It also fails when hiding a word's description lowe
 and the word isn't in its list (`SILENT`; the reasons are in `tests/described.rs`), or is and does.
 
 **Every pair of card words is checked the same way** (`solver/src/solver/tests/every_pair.rs`): one
-board for each two card files with a text of this turn and each way they can start, each where it
+board for each two card files with a text of this turn, or two copies of one, and each way they can start, each where it
 is used from, or wherever the other's effects take a card like it from, those first. A continuous
 effect on the other side also starts as the opponent's own. That each two words are both played on
-some board is the engine's to say, and part of the suite; a pair that isn't is listed with why, worked out from
-the card files (one is only in attacks, only Supporters have them, one card file has them). The
+some board is the engine's to say, and part of the suite: a line of the turn where each card's text runs, or its
+continuous effect applies to something. That is decided by card, not by word: a card with two texts, or two
+modes, counts for the words of both. A pair that isn't is listed with why, worked out from the card files (one is only
+in attacks, only Supporters have them, each needs another Stadium, one Stadium or one once-a-turn Ability has both). The same
+test lists the boards left out: two that take each other's Ability away, where the engine stops, and two
+Items that take each other back from the discard pile, a turn that never ends. The
 suite asks the questions of one board in 60; the full run is by hand
 (`cargo test --lib every_pair_of -- --ignored --nocapture`, about 70 s for 13,400 boards).
+Two copies of one card are a run of their own (`two_copies_have`). It is open: with two Dudunsparce, a draw
+counts cards as alike that a later position tells apart (17 questions).
 
 **Lower only by thinning** is decided on the engine for any board (`solver/src/solver/by_thinning.rs`),
 with no list of boards or games. A play only thins when the reference's line after it, played

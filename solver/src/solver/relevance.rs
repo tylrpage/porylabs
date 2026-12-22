@@ -137,9 +137,10 @@ pub(super) struct Relevant {
     pub(super) roomy: Vec<&'static Filter>,
     /// Who is Active matters.
     pub(super) active: bool,
-    /// The Benched Pokémon that a play other than the retreat may bring into the Active Spot, while
-    /// the retreat is still to be made: what is attached to one on the Bench may pay for it there.
-    pub(super) brought_in: Vec<&'static Filter>,
+    /// The names of the Pokémon that a play other than the retreat may bring into the Active Spot,
+    /// as they are or once evolved, while the retreat is still to be made: what is attached to one
+    /// on the Bench may pay for it there.
+    pub(super) brought_in: BTreeSet<String>,
     /// Which Pokémon Energy is attached to matters.
     pub(super) energy: bool,
     /// The hand's size matters (a draw "until you have"): every play that empties it does.
@@ -815,21 +816,51 @@ impl<'a> Relevance<'a> {
             in_play: own(&w.in_play),
             plays: own(&w.plays),
             active: w.active,
-            brought_in: self.brought_in(now, &w),
+            brought_in: self.brought_in(now, &w).into_iter().map(String::from).collect(),
             energy: w.energy,
             hand_size: w.hand_size,
         }
     }
 
-    /// `Relevant::brought_in`: by a switch, or by the Active leaving play. A Pokémon that takes
-    /// itself out of play has to be the Active, or what it evolves from: to become it first takes
-    /// one of the others here, or the retreat.
-    fn brought_in(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> Vec<&'static Filter> {
-        let retreats = |play: &&Play| play.at == At::Active && play.does.moves.iter().any(switches);
-        let mut out: Vec<&'static Filter> = Vec::new();
-        if !w.active || !now.game.iter().any(|play| retreats(&*play)) {
-            return out;
+    /// `Relevant::brought_in`: while the retreat may still be made, the Pokémon in play or to come
+    /// that a play may bring in as they are, or as what they may evolve into.
+    fn brought_in(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> BTreeSet<&'a str> {
+        let retreats = |play: &Play| play.at == At::Active && play.does.moves.iter().any(switches);
+        if !w.active || !now.game.iter().any(|play| retreats(play)) {
+            return BTreeSet::new();
         }
+        let comes_in = self.comes_in(now, w);
+        let passes = |card: &Card| comes_in.iter().any(|which| which.passes(card));
+        let mut out: BTreeSet<&'a str> = self
+            .prints
+            .iter()
+            .filter(|p| passes(p.2))
+            .map(|p| p.2.name.as_str())
+            .collect();
+        loop {
+            let cards = self.prints.iter().zip(&now.arrives);
+            let from: Vec<&'a str> = cards
+                .filter(|(p, _)| out.contains(p.2.name.as_str()))
+                .flat_map(|(p, arrives)| {
+                    arrives
+                        .iter()
+                        .flat_map(move |(_, to)| self.evolves_from(*to, p.2, now))
+                })
+                .collect();
+            let before = out.len();
+            out.extend(from);
+            if out.len() == before {
+                return out;
+            }
+        }
+    }
+
+    /// The Benched Pokémon a play other than the retreat may bring into the Active Spot: by a
+    /// switch, or by the Active leaving play. A Pokémon that takes itself out of play has to be the
+    /// Active, or what it evolves from: to become it first takes one of the others here, or the
+    /// retreat.
+    fn comes_in(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> Vec<&'static Filter> {
+        let mut out: Vec<&'static Filter> = Vec::new();
         let active = now.active.and_then(|p| self.cards.of_print(p));
         let is_active = |i: usize| {
             let card = self.prints[i].2;
@@ -884,23 +915,40 @@ impl<'a> Relevance<'a> {
     ) -> bool {
         let isnt = |c: &Card| !so(c);
         let named = |name: &str| self.cards.named(name);
-        let below = || named(name).into_iter().filter_map(|c| c.evolves_from.as_deref());
-        let takes = |m: &Move, run: &Run| {
-            let this = |i: usize| self.prints[i].2.name == name;
-            let which = match m.how {
-                How::This => run.of.is_some_and(this),
-                _ => named(name).iter().any(|c| m.cards.passes(c)),
+        // It leaves play, or evolves or is devolved into one that isn't.
+        let leaves = |name: &str| {
+            let below = || named(name).into_iter().filter_map(|c| c.evolves_from.as_deref());
+            let takes = |m: &Move, run: &Run| {
+                let this = |i: usize| self.prints[i].2.name == name;
+                let which = match m.how {
+                    How::This => run.of.is_some_and(this),
+                    _ => named(name).iter().any(|c| m.cards.passes(c)),
+                };
+                let devolves =
+                    || m.from == At::Stack && below().any(|name| named(name).iter().any(|c| isnt(c)));
+                m.whose.yours() && which && (leaves_play(m) || devolves())
             };
-            let devolves = || m.from == At::Stack && below().any(|name| named(name).iter().any(|c| isnt(c)));
-            m.whose.yours() && which && (leaves_play(m) || devolves())
+            let mut runs = now.runs.iter().flatten().chain(&now.stadium_runs);
+            self.evolves_into(name, now, w, isnt)
+                || runs.any(|run| run.does.moves.iter().any(|m| takes(m, run)))
         };
-        let mut runs = now.runs.iter().flatten().chain(&now.stadium_runs);
-        // One is Active at a time: with two that are so in play, one stays on the Bench.
-        let such = now.in_play.iter().filter(|n| named(n).iter().any(|c| so(c)));
-        let alone = such.clone().count() < 2 && !such.into_iter().any(|n| now.several.contains(n));
-        (bench && w.active && alone)
-            || self.evolves_into(name, now, w, isnt)
-            || runs.any(|run| run.does.moves.iter().any(|m| takes(m, run)))
+        let becomes_active = || {
+            let comes_in = self.comes_in(now, w);
+            w.active
+                || named(name)
+                    .iter()
+                    .any(|c| comes_in.iter().any(|which| which.passes(c)))
+        };
+        // One is Active at a time: with two that are so and stay so in play, one stays on the Bench.
+        let alone = || {
+            let stay = now
+                .in_play
+                .iter()
+                .filter(|n| named(n).iter().any(|c| so(c)) && !leaves(n));
+            let stay: Vec<_> = stay.collect();
+            stay.len() < 2 && !stay.iter().any(|n| now.several.contains(*n))
+        };
+        leaves(name) || (bench && becomes_active() && alone())
     }
 
     /// Adds what this card gives and needs, by what is wanted so far.
@@ -1407,7 +1455,11 @@ impl<'a> Relevance<'a> {
                 }
             }
             Needs::Stadium(name) => {
-                if !self.stadium_is(name, now) {
+                // Another Stadium card can't end it for a need: one is played a turn, so this one
+                // couldn't follow it.
+                let goes = |run: &Run| run.does.moves.iter().any(|m| m.from == At::Stadium);
+                let may_go = now.runs.iter().flatten().chain(&now.stadium_runs).any(goes);
+                if !self.stadium_is(name, now) || may_go {
                     self.want_played(w, |c| c.name == *name);
                 }
             }

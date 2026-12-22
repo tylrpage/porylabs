@@ -274,6 +274,24 @@ struct Placed<'s> {
     holder: Option<Id>,
 }
 
+/// How many cards with this print have a continuous effect that applies to something now: a Pokémon
+/// in play or a player.
+#[cfg(test)]
+pub(crate) fn in_force(s: &Session, print: &str) -> usize {
+    let Some(def) = cards::of(print) else { return 0 };
+    let applied = |p: &Placed| {
+        def.continuous.iter().any(|e| std::ptr::eq(e, p.effect))
+            && (pokemon(s).any(|(whose, pk)| applies(s, p, whose, pk.stack[0]))
+                || [0, 1].into_iter().any(|player| applies_to_player(s, p, player)))
+    };
+    let on: std::collections::BTreeSet<Option<Id>> = in_play(s)
+        .iter()
+        .filter(|p| applied(p))
+        .map(|p| p.holder)
+        .collect();
+    on.len()
+}
+
 /// Every continuous effect in play, with its owner and holder: the Stadium's, then each
 /// Pokémon's (its Ability's and its attacks' own, then its attached cards'), both players,
 /// then this turn's (`this_turn`). An Ability's effects count whether or not the Ability was

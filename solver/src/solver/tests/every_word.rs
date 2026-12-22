@@ -263,12 +263,12 @@ pub(super) fn moves(e: &Effect) -> Vec<(Kinds, Filter)> {
 
 /// What a card's own text asks for on a board, to do something.
 #[derive(Default)]
-struct Wants {
+pub(super) struct Wants {
     /// Cards that pass, in these places.
     at: Vec<(Spot, Filter)>,
     /// A Pokémon of the name on the Bench.
     named: Vec<&'static str>,
-    stadium: Option<&'static str>,
+    pub(super) stadium: Option<&'static str>,
     energy: Option<crate::engine::Type>,
     their_prizes: Option<u32>,
     knocked_out: bool,
@@ -314,7 +314,7 @@ impl Wants {
         }
     }
 
-    fn of(def: &CardDef) -> Wants {
+    pub(super) fn of(def: &CardDef) -> Wants {
         let mut out = Wants::default();
         def.continuous.iter().for_each(|e| out.lasting(e));
         if let CardEffect::Energy(e) = &def.effect {
@@ -448,7 +448,12 @@ pub(super) struct Board {
 
 impl Board {
     fn bench(&mut self, stack: Vec<&'static str>) {
-        if self.pokemon.len() < 6 && !self.pokemon.iter().any(|p| p.stack == stack) {
+        self.bench_up_to(1, stack);
+    }
+
+    /// On the Bench, unless this many like it are in play already.
+    fn bench_up_to(&mut self, most: usize, stack: Vec<&'static str>) {
+        if self.pokemon.len() < 6 && self.pokemon.iter().filter(|p| p.stack == stack).count() < most {
             self.pokemon.push(InPlayNow {
                 stack,
                 attached: Vec::new(),
@@ -818,11 +823,15 @@ pub(super) fn board_for(
     let on_active = |(_, route): &(&str, Route)| matches!(route.0, Spot::Active | Spot::Stack);
     let mut active_taken = placed.len() > 1 && placed.iter().any(on_active);
     let as_active =
-        |b: &mut Board, taken: &mut bool, stack: Vec<&'static str>| match std::mem::replace(taken, true) {
+        |b: &mut Board, taken: &mut bool, most: usize, stack: Vec<&'static str>| match std::mem::replace(
+            taken, true,
+        ) {
             false => b.pokemon[0].stack = stack,
-            true => b.bench(stack),
+            true => b.bench_up_to(most, stack),
         };
-    for w in &wants {
+    let twice = placed.len() == 2 && placed[0].0 == placed[1].0;
+    for (i, w) in wants.iter().enumerate() {
+        let most = 1 + (twice && i == 1) as usize;
         for (at, filter) in &w.at {
             // Off a stack comes an Evolution card.
             let filter = match at {
@@ -852,7 +861,7 @@ pub(super) fn board_for(
                 }
                 Spot::Attached => b.pokemon[1].attached.push(found),
                 // The Active devolves: it wakes up and has another Retreat Cost.
-                Spot::Stack => as_active(&mut b, &mut active_taken, stack(found)),
+                Spot::Stack => as_active(&mut b, &mut active_taken, most, stack(found)),
                 _ => {}
             }
         }
@@ -881,7 +890,7 @@ pub(super) fn board_for(
                 let basic = stack(two)[0];
                 assert!(skips_stage_1(cards(), card_of(two), &card_of(basic).name));
                 // The Active evolves: it wakes up and has another Retreat Cost.
-                as_active(&mut b, &mut active_taken, vec![basic]);
+                as_active(&mut b, &mut active_taken, most, vec![basic]);
                 b.hand.extend((own != Some(two)).then_some(two));
             }
         }
@@ -914,8 +923,28 @@ pub(super) fn board_for(
         _ => card_of(print).evolves_from.is_some() && !asleep,
     });
     b.pokemon.truncate(6 - spots.count());
-    for (print, route) in &placed {
-        put(&mut b, print, route, brought, asleep);
+    for (i, (print, route)) in placed.iter().enumerate() {
+        // Two copies of a card are two Pokémon, or need two to evolve from.
+        let copies = placed[..=i].iter().filter(|(p, _)| p == print).count();
+        put(&mut b, print, route, brought, asleep && i == 0, copies);
+    }
+    if twice {
+        // One attachment a turn, so the second has its Energy; each has its Tool.
+        let print = placed[0].0;
+        let def = cards::of(print).unwrap();
+        let tool = def
+            .continuous
+            .iter()
+            .any(|e| e.holder_is == Some(crate::engine::InPlay::ToolAttached));
+        let energy = wants[0].energy.and_then(|t| {
+            let of_type = crate::cards::dsl::basic_energy().of_type(t);
+            passing(&of_type, &names)
+        });
+        let own = stack(print);
+        for (i, copy) in b.pokemon.iter_mut().filter(|p| p.stack == own).enumerate() {
+            copy.attached.extend(tool.then_some(HEAVY_TOOL));
+            copy.attached.extend(energy.filter(|_| i == 1));
+        }
     }
     // The questions: the cards there are to get, who is Active, what is attached and which
     // attacks can be used.
@@ -965,7 +994,14 @@ pub(super) fn board_for(
 }
 
 /// Puts a card where it starts.
-fn put(b: &mut Board, print: &'static str, route: &Route, brought: &[(&'static str, Used)], asleep: bool) {
+fn put(
+    b: &mut Board,
+    print: &'static str,
+    route: &Route,
+    brought: &[(&'static str, Used)],
+    asleep: bool,
+    copies: usize,
+) {
     let card = card_of(print);
     // The card itself. One that evolves has what it evolves from in play.
     let below = {
@@ -981,7 +1017,7 @@ fn put(b: &mut Board, print: &'static str, route: &Route, brought: &[(&'static s
         if !below.is_empty() {
             match asleep {
                 true => b.pokemon[0].stack = below.clone(),
-                false => b.bench(below.clone()),
+                false => b.bench_up_to(copies, below.clone()),
             }
         }
     };
@@ -996,7 +1032,7 @@ fn put(b: &mut Board, print: &'static str, route: &Route, brought: &[(&'static s
         }
         Spot::Bench => {
             b.pokemon.truncate(5);
-            b.bench(stack(print));
+            b.bench_up_to(copies, stack(print));
         }
         // Devolved, it goes back onto another.
         Spot::Stack => b.pokemon[0].stack = stack(print),

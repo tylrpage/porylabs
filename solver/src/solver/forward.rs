@@ -592,11 +592,10 @@ impl<'a> Forward<'a, '_> {
                 let me = &state.players[self.search.player as usize];
                 let active = me.active.as_ref().is_some_and(|pk| pk.stack.contains(onto));
                 let on = me.bench.iter().find(|pk| pk.stack.contains(onto));
-                let top = on.and_then(|pk| s.card(*pk.stack.last()?));
-                let comes_in = |card| relevant.brought_in.iter().any(|which| which.passes(card));
-                relevant.energy
-                    || (relevant.active && (active || top.is_some_and(comes_in)))
-                    || is(*card, &relevant.plays)
+                // Its top card, or what it may be devolved to.
+                let named = |id: &Id| s.card(*id).is_some_and(|c| relevant.brought_in.contains(&c.name));
+                let comes_in = on.is_some_and(|pk| pk.stack.iter().any(named));
+                relevant.energy || (relevant.active && (active || comes_in)) || is(*card, &relevant.plays)
             }
             Command::UseAbility { pokemon } => {
                 let me = &state.players[self.search.player as usize];
