@@ -295,9 +295,58 @@ summary {
   fill: transparent;
 }
 
-/* Report, then the nav, pushed to the right. */
-.site-header .report-button {
+/* Discord, Report, then the nav, pushed to the right. Discord sits as close to Report as the
+   nav's tabs sit to each other. */
+.site-header .discord-link {
   margin-left: auto;
+  margin-right: -1rem;
+}
+
+/* The Discord button: filled in Discord's own colour, which white text reads on in light and
+   dark, at the Report button's size. */
+.discord-link {
+  --discord: #5865f2;
+  --edge: var(--discord);
+  --fill: var(--discord);
+  --cut: 0.4rem;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.14rem 0.6rem;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  /* The icon's height, or the text would make it taller than Report. */
+  line-height: 1.4;
+  text-decoration: none;
+}
+.discord-link:hover {
+  --discord: #4752c4;
+}
+.discord-link:focus-visible {
+  --edge: var(--accent-text);
+  outline: none;
+}
+.discord-link .icon {
+  width: 1.4em;
+  height: 1.4em;
+}
+/* A narrow header has no room for the name; the ☰'s panel does. */
+@media (max-width: 38rem) {
+  .site-header .discord-name {
+    display: none;
+  }
+  .site-header .discord-link {
+    padding-inline: 0.45rem;
+  }
+}
+/* Narrower still, the nav takes the second row with the theme toggle, so the toggle never wraps
+   onto a row alone. */
+@media (max-width: 32rem) {
+  .site-header .site-nav {
+    flex: 1 0 60%;
+  }
 }
 
 /* About's Report button, in a sentence: the menu bar's button, centred on the line. */

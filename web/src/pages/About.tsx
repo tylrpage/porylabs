@@ -1,3 +1,4 @@
+import { DISCORD_INVITE } from '../components/discord.ts'
 import { SiteReportButton } from '../components/SiteReport.tsx'
 import Wordmark from '../components/Wordmark.tsx'
 
@@ -28,8 +29,8 @@ export default function About() {
         best tool it can be for the community, and I read all of your feedback.
       </p>
       <p>
-        And come join <a href="https://discord.gg/rW6bq4uwzd">our Discord</a> to discuss the website
-        or the Pokémon TCG.
+        And come join <a href={DISCORD_INVITE}>our Discord</a> to discuss the website or the Pokémon
+        TCG.
       </p>
       <h2>What&apos;s planned</h2>
       <ul>

@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useMatch } from 'react-router'
 import Disclaimer from './Disclaimer.tsx'
+import { DISCORD_INVITE } from './discord.ts'
+import DiscordLink from './DiscordLink.tsx'
 import { PlainPageContext } from './plainPage.ts'
 import SiteNav from './SiteNav.tsx'
 import { SiteReportButton, SiteReportProvider } from './SiteReport.tsx'
@@ -33,7 +35,7 @@ export default function Layout() {
             <Disclaimer />
             <p className="disclaimer">
               <a href="https://github.com/tylrpage/porylabs">Source code</a> under the GNU AGPL
-              v3.0.
+              v3.0. <a href={DISCORD_INVITE}>Join our Discord</a>.
             </p>
           </footer>
           <WelcomeDialog />
@@ -51,6 +53,7 @@ function SiteHeader() {
       <Link to="/" className="brand">
         <Wordmark />
       </Link>
+      <DiscordLink />
       <SiteReportButton />
       <SiteNav />
       <ThemeToggle />

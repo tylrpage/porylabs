@@ -14,6 +14,7 @@ import {
 } from 'react'
 import { Link, useNavigate } from 'react-router'
 import Wordmark from '../components/Wordmark.tsx'
+import DiscordLink from '../components/DiscordLink.tsx'
 import SiteNav from '../components/SiteNav.tsx'
 import ThemeToggle from '../components/ThemeToggle.tsx'
 import { useHeaderSplit } from '../components/useHeaderSplit.ts'
@@ -411,6 +412,7 @@ function SiteMenu() {
           }}
         >
           <SiteNav />
+          <DiscordLink />
           <ThemeToggle />
         </div>
       )}

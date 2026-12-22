@@ -91,6 +91,9 @@ describe('The menu bar', () => {
     const nav = screen.getByRole('navigation', { name: 'Main' })
     expect(within(nav).getByRole('link', { name: 'About' })).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Dark theme' })).toBeInTheDocument()
+    expect(
+      within(burger.parentElement!).getByRole('link', { name: 'Join our Discord' }),
+    ).toHaveAttribute('href', 'https://discord.gg/rW6bq4uwzd')
     expect(within(nav).getByRole('link', { name: 'Replays' })).toHaveFocus()
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull()

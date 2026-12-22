@@ -79,6 +79,18 @@ describe('site shell', () => {
     ).toBeInTheDocument()
   })
 
+  it('links the Discord from the header, the footer and About', () => {
+    renderAt('/about')
+    const invite = 'https://discord.gg/rW6bq4uwzd'
+    for (const place of ['banner', 'contentinfo'])
+      expect(
+        within(screen.getByRole(place)).getByRole('link', { name: 'Join our Discord' }),
+      ).toHaveAttribute('href', invite)
+    expect(
+      within(screen.getByRole('main')).getByRole('link', { name: 'our Discord' }),
+    ).toHaveAttribute('href', invite)
+  })
+
   it('has Replays and About in the nav, and nothing else', () => {
     renderAt('/about')
     const nav = screen.getByRole('navigation', { name: 'Main' })
