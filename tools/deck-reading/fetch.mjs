@@ -1,11 +1,15 @@
 // Fetches recent Standard tournament decklists from Limitless's public API into
 // data/.cache/limitless-api/ (not committed), for the accuracy test (ADR 0016).
-// Keeps card counts, date, placing and archetype name; player names are dropped before saving.
-// The API allows 50 requests per 5 minutes: one run sends at most `--budget` (default 45), and
-// a later run carries on with the tournaments it doesn't have yet.
+// Keeps each card's print and count, date, placing and archetype name; player names are dropped
+// before saving (web/scripts/decklists/standings.ts). Prints cards.json doesn't have are listed.
+// The API allows 50 requests per 5 minutes: one run sends at most `--budget` (default 45, never
+// over 50), and a run 5 minutes later carries on with the tournaments it doesn't have yet, or
+// has in an older form.
 //   node tools/deck-reading/fetch.mjs [--budget 45] [--days 42]
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { isCurrentForm, readStandings } from '../../web/scripts/decklists/standings.ts'
+import { CardDb } from '../../web/src/cards/db.ts'
 
 const API = 'https://play.limitlesstcg.com/api'
 const DIR = fileURLToPath(new URL('../../data/.cache/limitless-api/', import.meta.url))
@@ -13,7 +17,10 @@ const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`)
   return i < 0 ? fallback : Number(process.argv[i + 1])
 }
-let budget = arg('budget', 45)
+const db = new CardDb(
+  JSON.parse(readFileSync(new URL('../../web/public/data/cards.json', import.meta.url), 'utf8')),
+)
+let budget = Math.min(arg('budget', 45), 50)
 const since = Date.now() - arg('days', 42) * 864e5
 mkdirSync(DIR, { recursive: true })
 
@@ -40,7 +47,10 @@ for (let page = 1; page <= 6; page++) {
   tournaments.push(...batch)
   if (Date.parse(batch.at(-1).date) < since) break
 }
-// The biggest tournaments of each day first, so any budget covers the whole period evenly.
+const onDisk = (id) => existsSync(`${DIR}${id}.json`)
+const fetched = (id) => onDisk(id) && isCurrentForm(JSON.parse(readFileSync(`${DIR}${id}.json`, 'utf8')))
+// Tournaments saved in an older form first, then the biggest of each day, so any budget covers
+// the whole period evenly.
 const byDay = new Map()
 for (const t of tournaments) {
   const at = Date.parse(t.date)
@@ -52,27 +62,23 @@ const queue = [...byDay.values()]
   .flatMap((day) => day.sort((a, b) => b.players - a.players).map((t, rank) => ({ t, rank })))
   .sort((a, b) => a.rank - b.rank || b.t.players - a.t.players)
   .map(({ t }) => t)
-  .filter((t) => !existsSync(`${DIR}${t.id}.json`))
+  .filter((t) => !fetched(t.id))
+  .sort((a, b) => onDisk(b.id) - onDisk(a.id))
 console.log(`${tournaments.length} tournaments over ${byDay.size} days, ${queue.length} not fetched yet`)
 
 let saved = 0
+const unknown = new Set()
 async function worker() {
   while (budget > 0 && queue.length) {
     const t = queue.shift()
     const standings = await get(`/tournaments/${t.id}/standings`).catch((e) => console.log(String(e)))
     if (!standings) continue
-    const lists = standings
-      .filter((s) => s.decklist)
-      .map((s) => {
-        const cards = {}
-        for (const group of Object.values(s.decklist))
-          for (const c of group) cards[c.name] = (cards[c.name] ?? 0) + c.count
-        return { placing: s.placing, archetype: s.deck?.name ?? null, cards }
-      })
-      .filter((l) => Object.values(l.cards).reduce((a, b) => a + b, 0) === 60)
-    writeFileSync(`${DIR}${t.id}.json`, JSON.stringify({ date: t.date, players: standings.length, lists }))
+    const result = readStandings(t.date, standings, db)
+    for (const print of result.unknown) unknown.add(print)
+    writeFileSync(`${DIR}${t.id}.json`, JSON.stringify(result.saved))
     saved++
   }
 }
 await Promise.all([worker(), worker(), worker(), worker()])
 console.log(`saved ${saved} tournaments`)
+if (unknown.size) console.log(`${unknown.size} prints not in cards.json: ${[...unknown].sort().join(', ')}`)

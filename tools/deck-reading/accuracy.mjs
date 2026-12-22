@@ -6,6 +6,7 @@
 // tend to show first. Cards count as the same by name.
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { countsByName, isCurrentForm } from '../../web/scripts/decklists/standings.ts'
 
 const DIR = fileURLToPath(new URL('../../data/.cache/limitless-api/', import.meta.url))
 const i = process.argv.indexOf('--sample')
@@ -30,16 +31,19 @@ const shuffled = (xs) => {
 
 const names = new Map()
 const idOf = (n) => names.get(n) ?? (names.set(n, names.size), names.size - 1)
-const lists = readdirSync(DIR)
+const files = readdirSync(DIR)
   .filter((f) => f.endsWith('.json'))
-  .flatMap((f) => {
-    const t = JSON.parse(readFileSync(DIR + f, 'utf8'))
-    return t.lists.map((l) => {
-      const cards = Object.entries(l.cards).map(([n, c]) => [idOf(n), c]).sort((a, b) => a[0] - b[0])
-      const finish = l.placing > 0 ? 1 - (l.placing - 1) / t.players : 0
-      return { day: Date.parse(t.date) / 864e5, finish, cards, key: cards.join('|') }
-    })
+  .map((f) => JSON.parse(readFileSync(DIR + f, 'utf8')))
+const current = files.filter(isCurrentForm)
+if (current.length < files.length)
+  console.log(`${files.length - current.length} tournaments left out: saved in an older form, run fetch.mjs`)
+const lists = current.flatMap((t) => {
+  return t.lists.map((l) => {
+    const cards = Object.entries(countsByName(l.cards)).map(([n, c]) => [idOf(n), c]).sort((a, b) => a[0] - b[0])
+    const finish = l.placing > 0 ? 1 - (l.placing - 1) / t.players : 0
+    return { day: Date.parse(t.date) / 864e5, finish, cards, key: cards.join('|') }
   })
+})
 const K = names.size
 const day = (s) => Date.parse(s) / 864e5
 

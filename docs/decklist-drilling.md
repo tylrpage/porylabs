@@ -168,6 +168,11 @@ were played in more than one kind. For the 76 pairs of archetype and name played
 Totals stay steady while the kinds vary (Mega Lucario's Dunsparce: 2 or 3 in all, split many ways),
 which is why the count is of the name.
 
+**Saved lists** keep the print each card was played as, with its name and count
+(`web/scripts/decklists/standings.ts`, used by `tools/deck-reading/`). A print finds its card in
+`cards.json` only when the names agree too, since two sets can share a code. One that finds none
+is listed by the fetch, and its list is kept.
+
 ## Tech questions (owner: both)
 
 A **tech** is a card that 5 to 40% of an archetype's lists play. Two questions, both with four
@@ -277,8 +282,6 @@ request takes the cards seen in a game (ADR 0016).
 
 ## Needed before building
 
-- `tools/deck-reading/fetch.mjs` keeps card names only; pictures need the set and number, matched
-  to `cards.json`.
 - Limitless calls some decks "Other": never asked as an archetype.
 - Ask Limitless before launch.
 
