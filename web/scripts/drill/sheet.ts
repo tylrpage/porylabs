@@ -8,12 +8,21 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { CardDb } from '../../src/cards/db.ts'
 import type { ArchetypeOdds } from './model.ts'
-import { type DrillQuestion, questionKey, type ShownCard } from './questions.ts'
+import {
+  DIFFICULTIES,
+  type Difficulty,
+  type DrillQuestion,
+  questionKey,
+  type ShownCard,
+} from './questions.ts'
+
+type SheetQuestion = Omit<DrillQuestion, 'difficulty'> & { difficulty?: Difficulty }
 
 export interface BadMark {
   markedAt: string
   note: string
-  question: DrillQuestion
+  /** One marked before questions had a difficulty has none. */
+  question: SheetQuestion
 }
 
 /** The marks saved so far. Throws on a file it can't read, rather than start over and lose them. */
@@ -62,13 +71,15 @@ const oddsLine = (odds: ArchetypeOdds[], bold: boolean) =>
     })
     .join(', ')
 
-function section(q: DrillQuestion, title: string, mark: BadMark | undefined, db: CardDb): string {
+const LABEL: Record<Difficulty, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
+
+function section(q: SheetQuestion, title: string, mark: BadMark | undefined, db: CardDb): string {
   const right = new Set(q.answers.map((a) => a.archetype))
   const others = q.odds.filter((o) => !right.has(o.archetype))
   return `<section data-key="${escape(questionKey(q))}">
-<h2>${escape(title)}: Which deck is this?</h2>
+<h2>${escape(title)}${q.difficulty ? ` (${LABEL[q.difficulty]})` : ''}: Which deck is this?</h2>
 <ul class="cards">${q.cards.map((c) => picture(c, db)).join('')}</ul>
-<p>Right: ${oddsLine(q.answers, true)}</p>
+${q.choices ? `<p>Choices: ${escape(q.choices.join(', '))}</p>\n` : ''}<p>Right: ${oddsLine(q.answers, true)}</p>
 <p>Why: ${escape(q.why)}</p>
 <p class="made">The cards are from: ${escape(q.archetype)}. Not right: ${oddsLine(others, false) || 'nothing at 1% or more'}.</p>
 <div class="mark"><label><input type="checkbox"${mark ? ' checked' : ''}> Bad question</label>
@@ -109,11 +120,30 @@ for (const section of document.querySelectorAll('section')) {
 }
 `
 
-/** The page: this build's questions, then marked ones from earlier builds. */
-function page(questions: DrillQuestion[], marks: BadMark[], db: CardDb): string {
+/** Links to every question and to each difficulty's. */
+function filters(questions: DrillQuestion[], chosen: Difficulty | undefined): string {
+  const link = (difficulty: Difficulty | undefined) => {
+    const count = questions.filter((q) => !difficulty || q.difficulty === difficulty).length
+    const href = difficulty ? `/?difficulty=${difficulty}` : '/'
+    const current = difficulty === chosen ? ' aria-current="page"' : ''
+    return `<a href="${href}"${current}>${difficulty ? LABEL[difficulty] : 'All'} (${count})</a>`
+  }
+  return `<nav aria-label="Difficulty">${[undefined, ...DIFFICULTIES].map(link).join(' ')}</nav>`
+}
+
+/** The page: this build's questions, then marked ones from earlier builds, of one difficulty or
+ *  of all. */
+function page(
+  all: DrillQuestion[],
+  marks: BadMark[],
+  db: CardDb,
+  difficulty: Difficulty | undefined,
+): string {
+  const wanted = (q: SheetQuestion) => !difficulty || q.difficulty === difficulty
+  const questions = all.filter(wanted)
   const markOf = new Map(marks.map((m) => [questionKey(m.question), m]))
-  const here = new Set(questions.map(questionKey))
-  const earlier = marks.filter((m) => !here.has(questionKey(m.question)))
+  const here = new Set(all.map(questionKey))
+  const earlier = marks.filter((m) => !here.has(questionKey(m.question)) && wanted(m.question))
   const sections = questions.map((q, i) =>
     section(q, String(i + 1), markOf.get(questionKey(q)), db),
   )
@@ -135,11 +165,13 @@ p { margin: .5rem 0; }
 .mark { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
 .mark textarea { font: inherit; width: 24rem; max-width: 100%; vertical-align: middle; }
 section:has(input:checked) { background: #fdeeee; }
+nav { display: flex; gap: 1rem; } nav a[aria-current] { font-weight: bold; color: inherit; text-decoration: none; }
 footer { border-top: 1px solid #ccc; padding-top: 1rem; }
 </style>
 </head>
 <body>
 <h1>Drill sheet: ${questions.length} questions</h1>
+${filters(all, difficulty)}
 <p>Would each be a fair question, with the right answers right? Mark the bad ones and say why: marks save as you make them, for the next session to read.</p>
 ${sections.join('\n')}
 ${marked.length ? `<h1>Marked in earlier sheets</h1>\n${marked.join('\n')}` : ''}
@@ -160,7 +192,7 @@ async function readBody(req: IncomingMessage): Promise<string> {
 export function sheetServer(questions: DrillQuestion[], db: CardDb, marksFile: string): Server {
   readMarks(marksFile)
   // Every question a page may have open: a mark taken back can be made again.
-  const known = new Map(questions.map((q) => [questionKey(q), q]))
+  const known = new Map<string, SheetQuestion>(questions.map((q) => [questionKey(q), q]))
   const mark = (body: string): boolean => {
     const { key, bad, note } = JSON.parse(body) as { key: string; bad: boolean; note: string }
     const marks = readMarks(marksFile)
@@ -177,14 +209,16 @@ export function sheetServer(questions: DrillQuestion[], db: CardDb, marksFile: s
     const send = (status: number, type: string, text: string) =>
       res.writeHead(status, { 'Content-Type': `${type}; charset=utf-8` }).end(text)
     try {
+      const { pathname, searchParams } = new URL(req.url ?? '/', 'http://localhost')
+      const difficulty = DIFFICULTIES.find((d) => d === searchParams.get('difficulty'))
       if (req.method === 'POST' && req.url === '/mark') {
         // JSON only: a browser lets another site send a plain form here, but not JSON.
         const json = req.headers['content-type'] === 'application/json'
         const body = await readBody(req)
         if (json && mark(body)) send(200, 'text/plain', 'saved')
         else send(400, 'text/plain', 'not a question on this sheet')
-      } else if (req.method === 'GET' && req.url === '/') {
-        send(200, 'text/html', page(questions, readMarks(marksFile), db))
+      } else if (req.method === 'GET' && pathname === '/') {
+        send(200, 'text/html', page(questions, readMarks(marksFile), db, difficulty))
       } else send(404, 'text/plain', 'not found')
     } catch (e) {
       send(500, 'text/plain', String(e))

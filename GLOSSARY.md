@@ -632,6 +632,10 @@ Every answer to a drill question that is reasonable from the cards shown. There 
 any of them scores.
 _Avoid_: correct deck, the answer (as if there were one)
 
+**Difficulty** (of a drill question):
+Easy, medium or hard, set by which cards are shown, not by how players do.
+_Avoid_: level
+
 **Drill sheet**:
 The local page where the owner judges drill questions and marks the bad ones. Not on the site.
 _Avoid_: review sheet alone (that is the draft cards')

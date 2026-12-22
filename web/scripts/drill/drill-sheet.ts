@@ -1,9 +1,9 @@
 // Writes drill questions from the downloaded tournament lists and serves them on a local page
 // (`sheet.ts`) for the owner to judge. Fetch the lists first: node tools/deck-reading/fetch.mjs
 //
-//   npm run drill-sheet [-- --count 60 --seed 1 --port 5190]
+//   npm run drill-sheet [-- --count 20 --seed 1 --port 5190]
 //
-// Another seed gives other questions. Bad marks and their notes go to `drill-marks.json` at the
+// `count` is of each difficulty. Another seed gives other questions. Bad marks and their notes go to `drill-marks.json` at the
 // repo's root (not committed).
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -12,13 +12,13 @@ import { parseArgs } from 'node:util'
 import { CardDb } from '../../src/cards/db.ts'
 import type { CardData } from '../../src/cards/types.ts'
 import { isCurrentForm } from '../decklists/standings.ts'
-import { writeQuestions } from './questions.ts'
+import { DIFFICULTIES, writeQuestions } from './questions.ts'
 import { sheetServer } from './sheet.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../../..')
 const { values } = parseArgs({
   options: {
-    count: { type: 'string', default: '60' },
+    count: { type: 'string', default: '20' },
     seed: { type: 'string', default: '1' },
     port: { type: 'string', default: '5190' },
   },
@@ -43,7 +43,12 @@ if (!tournaments.length) {
 const db = new CardDb(
   JSON.parse(readFileSync(join(root, 'web/public/data/cards.json'), 'utf8')) as CardData,
 )
-const questions = writeQuestions(tournaments, db, { seed, count })
+const { questions, gave } = writeQuestions(tournaments, db, { seed, count })
+console.log('Questions each archetype gave, of the times it was picked:')
+for (const g of gave)
+  console.log(
+    `  ${g.archetype}: ${DIFFICULTIES.map((d) => `${d} ${g[d].made} of ${g[d].tried}`).join(', ')}`,
+  )
 const marks = join(root, 'drill-marks.json')
 sheetServer(questions, db, marks).listen(port, '127.0.0.1', () => {
   console.log(`${questions.length} questions from ${tournaments.length} tournaments`)

@@ -2,8 +2,8 @@
 // tools/deck-reading/fetch.mjs: a real, well-known list, the cards of it that are shown, and the
 // archetypes that are right from those cards. The same lists and seed give the same questions.
 
-import type { CardDb } from '../../src/cards/db.ts'
-import type { Card } from '../../src/cards/types.ts'
+import { type CardDb, nameKey } from '../../src/cards/db.ts'
+import type { Card, PokemonCard } from '../../src/cards/types.ts'
 import {
   cardOf,
   countsByName,
@@ -13,7 +13,6 @@ import {
 import {
   archetypeOdds,
   type ArchetypeOdds,
-  type Candidate,
   candidates,
   isArchetype,
   listKey,
@@ -29,15 +28,22 @@ export interface ShownCard {
   count: number
 }
 
+/** Set by which cards are shown (docs/decklist-drilling.md, "Difficulty"). */
+export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const
+export type Difficulty = (typeof DIFFICULTIES)[number]
+
 /** "Which deck is this?" */
 export interface DrillQuestion {
   type: 'archetype'
+  difficulty: Difficulty
   /** The archetype of the list the cards are from: one of the right answers. */
   archetype: string
-  /** In the order they were drawn. */
+  /** In the order they were drawn, an easy question's Energy last. */
   cards: ShownCard[]
   /** The right answers, likeliest first. */
   answers: ArchetypeOdds[]
+  /** An easy question's four archetypes by name, `archetype` the only right one. */
+  choices?: string[]
   why: string
   /** Every archetype at 1% or more, likeliest first: how the question was made. */
   odds: ArchetypeOdds[]
@@ -47,15 +53,24 @@ export interface DrillQuestion {
 const FEWEST_CARDS = 3
 const MOST_CARDS = 10
 const MOST_ANSWERS = 3
+/** Different cards an easy question shows beyond what it needs. */
+const EXTRA_CARDS = 2
+const WRONG_CHOICES = 3
+/** A Basic many archetypes play is in this share of the archetypes asked about, */
+const MANY_ARCHETYPES = 0.25
+/** each playing it in this share of its lists. */
+const PLAYS_IT = 0.1
 /** An archetype is asked about from this many entries, */
 const ENOUGH_ENTRIES = 60
 /** and from its lists that this many entries played. */
 const WELL_KNOWN = 5
 /** Archetypes come up as often as they were played this recently. */
 const RECENT_DAYS = 14
-/** Hands drawn from one archetype before another is picked, so one that is harder to ask about
- *  still comes up about as often as it is played. */
-const TRIES = 30
+/** Hands drawn from one list before it can't be asked about, */
+const HANDS = 20
+/** and lists tried from one archetype before another is picked, so one that is harder to ask
+ *  about still comes up about as often as it is played. */
+const LISTS = 5
 
 const DAY = 864e5
 
@@ -76,7 +91,7 @@ const mixKind = (card: Card): string =>
 const RARE_CANDY = 'Rare Candy'
 
 /** Numbers from 0 up to 1, the same ones for the same seed (mulberry32). */
-function seeded(seed: number): () => number {
+export function seeded(seed: number): () => number {
   let state = seed | 0
   return () => {
     state = (state + 0x6d2b79f5) | 0
@@ -121,46 +136,114 @@ function canShow(card: Card, shown: Set<string>, db: CardDb): boolean {
   )
 }
 
-/**
- * Draws copies from the deck, a Basic Pokémon first and then in the mix of a real game's first
- * turns, until the question can be asked: from 3 different cards, tried at each new one. A copy
- * of a card already shown adds to its count. Undefined if it still can't be asked at 10.
- */
-function draw(
+/** The word that says which Pokémon it is: "greninja" of Mega Greninja ex, "ogerpon" of Teal Mask
+ *  Ogerpon ex, "charizard" of Mega Charizard X ex. */
+function species(card: PokemonCard): string {
+  const words = nameKey(card.name).split(' ')
+  while (words.length > 1 && (words.at(-1) === 'ex' || words.at(-1)!.length === 1)) words.pop()
+  return words.at(-1)!
+}
+
+/** Whether the archetype's name has the Pokémon in it. */
+const isNamed = (card: Card, archetype: string): boolean =>
+  card.kind === 'pokemon' && nameKey(archetype).split(' ').includes(species(card))
+
+/** The Pokémon after all it evolves from, its Basic first. Undefined if the deck lacks one. */
+function lineOf(card: PokemonCard, deck: Deck): PokemonCard[] | undefined {
+  if (!card.evolvesFrom) return [card]
+  const from = [...deck.keys()].find((c) => c.kind === 'pokemon' && c.name === card.evolvesFrom)
+  const line = from && lineOf(from as PokemonCard, deck)
+  return line && [...line, card]
+}
+
+/** What a hand is drawn from. */
+interface Hand {
+  /** Shown from the start. When empty, the first card is a Basic that `first` allows. */
+  opening: Card[]
+  first: (card: Card) => boolean
+  rest: (card: Card) => boolean
+  /** Shown once each, after the others. */
+  energy: Card[]
+  /** Different cards to show beyond what the question needs. */
+  extra: number
+}
+
+/** The kinds of cards each difficulty shows. Undefined if the deck can't open a hand of it. */
+function handOf(
+  difficulty: Difficulty,
   archetype: string,
   deck: Deck,
-  lists: Candidate[],
+  manyPlay: (listName: string) => boolean,
+  random: () => number,
+): Hand | undefined {
+  const isTrainer = (card: Card) => card.kind === 'trainer'
+  const plain = { opening: [], energy: [], extra: 0 }
+  if (difficulty === 'hard')
+    return { ...plain, first: (c) => manyPlay(deck.get(c)!.listName), rest: isTrainer }
+  if (difficulty === 'medium') {
+    const unnamed = (c: Card) => c.kind === 'pokemon' && !isNamed(c, archetype)
+    return { ...plain, first: unnamed, rest: (c) => unnamed(c) || isTrainer(c) }
+  }
+  const cards = [...deck.keys()]
+  const isPokemon = (c: Card): c is PokemonCard => c.kind === 'pokemon'
+  const named = cards.filter(isPokemon).filter((c) => isNamed(c, archetype))
+  const lines = named.map((c) => lineOf(c, deck)).filter((line) => line !== undefined)
+  if (named.length && !lines.length) return undefined
+  return {
+    opening: named.length ? pick(lines, (l) => deck.get(l.at(-1)!)!.copies, random) : [],
+    first: isPokemon,
+    rest: isPokemon,
+    energy: cards.filter((c) => c.kind === 'energy' && c.basic),
+    extra: EXTRA_CARDS,
+  }
+}
+
+/**
+ * Draws copies from the deck, a Basic Pokémon first and then in the mix of a real game's first
+ * turns, until `ask` makes a question of them: from 3 different cards, tried at each new one,
+ * and then with the hand's extra cards. A copy of a card already shown adds to its count.
+ * Undefined if it still can't be asked at 10 cards, or with every card the hand can show.
+ */
+function draw<T>(
+  hand: Hand,
+  deck: Deck,
   db: CardDb,
   random: () => number,
-): Pick<DrillQuestion, 'cards' | 'answers' | 'odds'> | undefined {
-  const shown = new Map<Card, number>()
-  while (shown.size < MOST_CARDS) {
+  ask: (shown: [Card, number][]) => T | undefined,
+): T | undefined {
+  const shown = new Map<Card, number>(hand.opening.map((c) => [c, 1]))
+  const size = () => shown.size + hand.energy.length
+  const askNow = () =>
+    size() >= FEWEST_CARDS && size() <= MOST_CARDS
+      ? ask([...shown, ...hand.energy.map((c): [Card, number] => [c, 1])])
+      : undefined
+  let needed: number | undefined
+  let isNew = shown.size > 0
+  for (;;) {
+    if (isNew) {
+      const asked = askNow()
+      if (asked) needed ??= size()
+      if (asked && size() >= Math.min(needed! + hand.extra, MOST_CARDS)) return asked
+      if (size() >= MOST_CARDS) return undefined
+    }
     const names = new Set([...shown.keys()].map((c) => c.name))
     const byKind = new Map<string, [Card, number][]>()
+    let more = false
     for (const [card, { copies }] of deck) {
       const kind = mixKind(card)
       const left = copies - (shown.get(card) ?? 0)
-      if (left === 0 || (shown.size === 0 && kind !== 'Basic')) continue
-      if (canShow(card, names, db)) byKind.set(kind, [...(byKind.get(kind) ?? []), [card, left]])
+      const allowed = shown.size ? hand.rest(card) : kind === 'Basic' && hand.first(card)
+      if (left === 0 || !allowed || !canShow(card, names, db)) continue
+      byKind.set(kind, [...(byKind.get(kind) ?? []), [card, left]])
+      more ||= !shown.has(card)
     }
-    if (byKind.size === 0) return undefined
+    // Only copies of the cards shown are left: ask with those, if it can be.
+    if (!more) return shown.size ? askNow() : undefined
     const [, cards] = pick([...byKind], ([kind]) => MIX[kind], random)
     const [card] = pick(cards, ([, n]) => n, random)
-    const isNew = !shown.has(card)
+    isNew = !shown.has(card)
     shown.set(card, (shown.get(card) ?? 0) + 1)
-    if (!isNew || shown.size < FEWEST_CARDS) continue
-
-    const seen = [...shown].map(([c, count]) => ({ name: deck.get(c)!.listName, count }))
-    const odds = archetypeOdds(lists, seen)
-    const answers = rightAnswers(odds)
-    if (answers.length > MOST_ANSWERS || !answers.some((a) => a.archetype === archetype)) continue
-    return {
-      cards: [...shown].map(([c, count]) => ({ print: c.id, name: c.name, count })),
-      answers,
-      odds: odds.filter((o) => o.odds >= 0.01),
-    }
   }
-  return undefined
 }
 
 const percent = (x: number): string => `${Math.round(100 * x)}%`
@@ -196,16 +279,29 @@ function whyOf(cards: ShownCard[], deck: Deck, answers: ArchetypeOdds[], entries
   return `${odds} ${most.name} says the most: ${percent(most.here)} of ${either([...right])} lists play it, against ${percent(most.elsewhere)} of other decks' lists.`
 }
 
-/** The question's identity: its deck and the cards shown, in any order. */
-export const questionKey = ({ archetype, cards }: Pick<DrillQuestion, 'archetype' | 'cards'>) =>
-  [archetype, ...cards.map((c) => `${c.count} ${c.print}`).sort()].join('|')
+/** The archetypes by how many cards their average lists share with this one's, the most first. */
+function mostAlike(archetype: string, averages: Map<string, Map<string, number>>): string[] {
+  const own = averages.get(archetype) ?? new Map<string, number>()
+  const shared = (other: Map<string, number>) =>
+    [...own].reduce((sum, [name, n]) => sum + Math.min(n, other.get(name) ?? 0), 0)
+  return [...averages]
+    .filter(([name]) => name !== archetype)
+    .map(([name, average]) => ({ name, shared: shared(average) }))
+    .sort((a, b) => b.shared - a.shared || (a.name < b.name ? -1 : 1))
+    .map((a) => a.name)
+}
 
-/** Up to `count` different questions: fewer when the lists don't have that many to ask. */
-export function writeQuestions(
-  tournaments: SavedTournament[],
-  db: CardDb,
-  { seed, count }: { seed: number; count: number },
-): DrillQuestion[] {
+/** The question's identity: its deck, its difficulty and the cards shown, in any order. Marks
+ *  saved before 2026-12-22 have no difficulty. */
+export const questionKey = ({
+  archetype,
+  difficulty,
+  cards,
+}: Pick<DrillQuestion, 'archetype' | 'cards'> & { difficulty?: Difficulty }) =>
+  [archetype, difficulty ?? '', ...cards.map((c) => `${c.count} ${c.print}`).sort()].join('|')
+
+/** What questions are written from: every list's entry, and the archetypes with enough of them. */
+export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
   const byDate = tournaments.toSorted((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
   const lists = candidates(byDate)
   const recent = newestDate(byDate) - RECENT_DAYS * DAY
@@ -229,33 +325,124 @@ export function writeQuestions(
     const key = `${e.archetype}|${listKey(e.counts)}`
     plays.set(key, (plays.get(key) ?? 0) + 1)
   }
-  const archetypes = [...Map.groupBy(entries, (e) => e.archetype)]
+  const enough = [...Map.groupBy(entries, (e) => e.archetype)]
+    .filter(([, all]) => all.length >= ENOUGH_ENTRIES)
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+
+  /** Each archetype's average copies of a name, and how many archetypes play each name. */
+  const averages = new Map<string, Map<string, number>>()
+  const playedIn = new Map<string, number>()
+  for (const [name, all] of enough) {
+    const copies = new Map<string, number>()
+    const having = new Map<string, number>()
+    for (const { counts } of all)
+      for (const [card, n] of Object.entries(counts)) {
+        copies.set(card, (copies.get(card) ?? 0) + n / all.length)
+        having.set(card, (having.get(card) ?? 0) + 1)
+      }
+    averages.set(name, copies)
+    for (const [card, n] of having)
+      if (n / all.length >= PLAYS_IT) playedIn.set(card, (playedIn.get(card) ?? 0) + 1)
+  }
+  const manyPlay = (listName: string) =>
+    (playedIn.get(listName) ?? 0) >= MANY_ARCHETYPES * enough.length
+  const alike = new Map(enough.map(([name]) => [name, mostAlike(name, averages)]))
+
+  /** A question of this difficulty from the list, or undefined if it can't make one. */
+  const ask = (
+    list: SavedList,
+    difficulty: Difficulty,
+    random: () => number,
+  ): DrillQuestion | undefined => {
+    const { archetype } = list
+    if (!isArchetype(archetype)) return undefined
+    const deck = deckOf(list, db)
+    const askWith = (shown: [Card, number][]): DrillQuestion | undefined => {
+      // Medium is Pokémon and Trainers: not asked from Pokémon alone.
+      if (difficulty !== 'easy' && !shown.some(([c]) => c.kind === 'trainer')) return undefined
+      const odds = archetypeOdds(
+        lists,
+        shown.map(([c, count]) => ({ name: deck.get(c)!.listName, count })),
+      )
+      const answers = rightAnswers(odds)
+      const right = new Set(answers.map((a) => a.archetype))
+      if (answers.length > MOST_ANSWERS || !right.has(archetype)) return undefined
+      const wrong = (alike.get(archetype) ?? []).filter((a) => !right.has(a))
+      if (difficulty === 'easy' && wrong.length < WRONG_CHOICES) return undefined
+      const cards = shown.map(([c, count]) => ({ print: c.id, name: c.name, count }))
+      return {
+        type: 'archetype',
+        difficulty,
+        archetype,
+        cards,
+        answers,
+        ...(difficulty === 'easy' && {
+          choices: [archetype, ...wrong.slice(0, WRONG_CHOICES)].sort(),
+        }),
+        why: '',
+        odds: odds.filter((o) => o.odds >= 0.01),
+      }
+    }
+    for (let hands = 0; hands < HANDS; hands++) {
+      const hand = handOf(difficulty, archetype, deck, manyPlay, random)
+      const question = hand && draw(hand, deck, db, random, askWith)
+      if (question)
+        return { ...question, why: whyOf(question.cards, deck, question.answers, entries) }
+    }
+    return undefined
+  }
+
+  const archetypes = enough
     .map(([name, all]) => ({
       name,
-      entries: all.length,
+      /** Entries lately: how often it comes up. */
       played: all.filter((e) => e.date >= recent).length,
-      known: all.filter((e) => plays.get(`${name}|${listKey(e.counts)}`)! >= WELL_KNOWN),
+      /** Its well-known lists, each as many times as it was played. */
+      known: all
+        .filter((e) => plays.get(`${name}|${listKey(e.counts)}`)! >= WELL_KNOWN)
+        .map((e) => e.list),
     }))
-    .filter((a) => a.entries >= ENOUGH_ENTRIES && a.known.length > 0 && a.played > 0)
-    .sort((a, b) => (a.name < b.name ? -1 : 1))
-  if (!archetypes.length) return []
+    .filter((a) => a.known.length > 0 && a.played > 0)
+  return { archetypes, ask }
+}
 
+/** How many questions one archetype gave, of each difficulty, and how often it was picked. */
+export type Gave = { archetype: string } & Record<Difficulty, { made: number; tried: number }>
+
+/** Up to `count` different questions of each difficulty: fewer when the lists don't have that
+ *  many to ask. */
+export function writeQuestions(
+  tournaments: SavedTournament[],
+  db: CardDb,
+  { seed, count }: { seed: number; count: number },
+): { questions: DrillQuestion[]; gave: Gave[] } {
+  const { archetypes, ask } = questionWriter(tournaments, db)
+  const none = () => ({ made: 0, tried: 0 })
+  const decks = archetypes.map((a) => {
+    const gave: Gave = { archetype: a.name, easy: none(), medium: none(), hard: none() }
+    return { ...a, gave }
+  })
   const random = seeded(seed)
   const questions = new Map<string, DrillQuestion>()
-  for (let picks = 0; questions.size < count && picks < count * 3; picks++) {
-    const { name, known } = pick(archetypes, (a) => a.played, random)
-    for (let tries = 0; tries < TRIES; tries++) {
-      // An entry, not a distinct list: a list comes up as often as it was played.
-      const { list } = pick(known, () => 1, random)
-      const deck = deckOf(list, db)
-      const drawn = draw(name, deck, lists, db, random)
-      if (!drawn) continue
-      const key = questionKey({ archetype: name, cards: drawn.cards })
-      if (questions.has(key)) continue
-      const why = whyOf(drawn.cards, deck, drawn.answers, entries)
-      questions.set(key, { type: 'archetype', archetype: name, ...drawn, why })
-      break
+  for (const difficulty of decks.length ? DIFFICULTIES : []) {
+    let made = 0
+    for (let picks = 0; made < count && picks < count * 3; picks++) {
+      const { known, gave } = pick(decks, (a) => a.played, random)
+      gave[difficulty].tried++
+      for (let tries = 0; tries < LISTS; tries++) {
+        // An entry, not a distinct list: a list comes up as often as it was played.
+        const question = ask(
+          pick(known, () => 1, random),
+          difficulty,
+          random,
+        )
+        if (!question || questions.has(questionKey(question))) continue
+        questions.set(questionKey(question), question)
+        gave[difficulty].made++
+        made++
+        break
+      }
     }
   }
-  return [...questions.values()]
+  return { questions: [...questions.values()], gave: decks.map((d) => d.gave) }
 }

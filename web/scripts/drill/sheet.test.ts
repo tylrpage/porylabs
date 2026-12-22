@@ -21,6 +21,7 @@ const shown = (name: string, count = 1) => ({ print: db.cardsByName(name)[0].id,
 
 const DRAGAPULT: DrillQuestion = {
   type: 'archetype',
+  difficulty: 'medium',
   archetype: 'Dragapult',
   cards: [shown('Dreepy', 2), shown("Boss's Orders"), shown('Ultra Ball')],
   answers: [{ archetype: 'Dragapult', odds: 0.9 }],
@@ -32,10 +33,18 @@ const DRAGAPULT: DrillQuestion = {
 }
 const DUSKULL: DrillQuestion = {
   ...DRAGAPULT,
+  difficulty: 'hard',
   archetype: 'Dusknoir',
   cards: [shown('Duskull'), shown('Switch'), shown('Ultra Ball')],
   answers: [{ archetype: 'Dusknoir', odds: 0.85 }],
   why: 'Dusknoir 85%.',
+}
+
+const EASY: DrillQuestion = {
+  ...DRAGAPULT,
+  difficulty: 'easy',
+  cards: [shown('Dreepy'), shown('Drakloak'), shown('Dragapult ex')],
+  choices: ['Alakazam', 'Crustle', 'Dragapult', 'Mega Lucario'],
 }
 
 let dir: string
@@ -58,7 +67,7 @@ async function build(...questions: DrillQuestion[]) {
   close = () => new Promise((done) => server.close(() => done()))
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`
   return {
-    page: () => fetch(url).then((r) => r.text()),
+    page: (query = '') => fetch(url + query).then((r) => r.text()),
     mark: (q: DrillQuestion, bad: boolean, note: string, type = 'application/json') =>
       fetch(`${url}mark`, {
         method: 'POST',
@@ -79,6 +88,31 @@ describe('the drill sheet', () => {
     expect(html).toContain('Dreepy says the most.')
     expect(html).toContain('Boss&#39;s Orders')
     expect(html).toContain('Not affiliated with Nintendo')
+  })
+
+  it('shows one difficulty at a time, marked questions from earlier sheets too', async () => {
+    await (await build(DUSKULL)).mark(DUSKULL, true, 'From before')
+    const sheet = await build(DRAGAPULT, EASY)
+    const cards = (html: string) => html.match(/<section /g)?.length ?? 0
+    expect(cards(await sheet.page())).toBe(3)
+    const easy = await sheet.page('?difficulty=easy')
+    expect(cards(easy)).toBe(1)
+    expect(easy).toContain('Mega Lucario')
+    expect(easy).toContain('<a href="/?difficulty=easy" aria-current="page">Easy (1)</a>')
+    expect(easy).toContain('<a href="/">All (2)</a>')
+    const hard = await sheet.page('?difficulty=hard')
+    expect(cards(hard)).toBe(1)
+    expect(hard).toContain('From before')
+  })
+
+  it('still shows a mark saved before questions had a difficulty', async () => {
+    const { difficulty: _, ...old } = DRAGAPULT
+    const saved = [{ markedAt: '2026-12-21T00:00:00.000Z', note: 'An old one', question: old }]
+    writeFileSync(file, JSON.stringify(saved))
+    const sheet = await build(EASY)
+    expect(await sheet.page()).toContain('An old one')
+    expect(await sheet.mark(old as DrillQuestion, false, '')).toBe(200)
+    expect(await sheet.page()).not.toContain('An old one')
   })
 
   it('keeps a bad mark and its note when built again', async () => {

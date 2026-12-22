@@ -15,7 +15,7 @@ designed 2026-12-21; the model, the archetype questions and the drill sheet are 
 | Kind | Asks | Answered by |
 |---|---|---|
 | Archetype, easy | Which deck is this? | Four choices, the wrong ones similar decks (owner) |
-| Archetype, hard | Which deck is this? | Typing, then picking from every archetype (owner) |
+| Archetype, medium or hard | Which deck is this? | Typing, then picking from every archetype (owner) |
 | Staple count | How many copies of this card? | 0 to 4 (owner) |
 | Energy count | How many basic Metal Energy? or: how many Energy in all? (owner) | A number |
 | Tech (owner) | Which of these is this deck likely to play? | Four choices, one right |
@@ -126,6 +126,24 @@ An archetype question is made to a difficulty, by choosing which cards to show:
 
 A Basic is always shown, as in a real game (owner).
 
+What the first questions of each difficulty settle (proposed):
+- **Named in the archetype:** the archetype's name has the Pokémon's own name in it, whatever
+  form or owner either gives: Greninja ex in "Mega Greninja", Teal Mask Ogerpon ex in "Ogerpon
+  Meganium Hydrapple", but not N's Zekrom in "N's Zoroark". What it evolves from isn't named, so
+  a medium Dragapult question may show Dreepy.
+- **An easy question** opens with one named Pokémon and all it evolves from, and shows every
+  basic Energy type the list plays, once each. The Energy counts towards the 10 cards. Two more
+  Pokémon than it needs are added, or as many as the list has. A list that plays a named Pokémon it can't show
+  this way (by Rare Candy only) makes no easy question.
+- **A medium question** has at least one Trainer. Energy is in easy questions only.
+- **Many archetypes play it:** a quarter or more of the archetypes with 60 or more entries, each in
+  10% or more of its lists. Of 30 on 2026-12-21 that was Fezandipiti ex, Shaymin, Meowth ex, Budew,
+  Dunsparce, Latias ex, Munkidori, Mega Kangaskhan ex and Lillie's Clefairy ex. A list with none,
+  such as nearly every Rocket's Honchkrow, makes no hard question.
+- **Similar decks:** the wrong choices are the archetypes, of those with 60 or more entries, whose average
+  list shares the most cards with the right one's, copy for copy, leaving out every right answer.
+  Dragapult's nearest are the other Dragapult decks. The four are listed by name.
+
 Checked on 250 later lists (2026-12-21), by how often the model named the archetype: 7 Pokémon
 92%, any 7 cards 87%, 7 Trainers 76%, 5 Trainers 70%, and 5 Trainers with the basic Energy types
 82%. So the Energy types are a real hint.
@@ -224,7 +242,9 @@ number, not 0 to 4.
 `npm run drill-sheet` (from `web/`) writes questions from the downloaded lists and serves them on
 a page on this computer only, for the owner to judge: the cards, the right answers with their
 odds, the why, and the other archetypes' odds. It isn't part of the site. `-- --seed 2` gives
-other questions, `-- --count 100` more. The lists come from `node tools/deck-reading/fetch.mjs`.
+other questions, `-- --count 40` more (of each difficulty; 20 if not given). Links at the top
+show one difficulty at a time. The build prints how many questions each archetype gave, of the times it was
+picked. The lists come from `node tools/deck-reading/fetch.mjs`.
 
 A bad question is marked with a note. Marks are saved at once in `drill-marks.json` at the repo's
 root (not committed), each with its whole question, so they stay when the questions are rebuilt; one the
