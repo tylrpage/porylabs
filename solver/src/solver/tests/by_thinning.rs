@@ -3,6 +3,7 @@
 
 use super::can_attack::{active, attach};
 use super::described::in_play;
+use super::every_word::{Board, InPlayNow};
 use super::inert::{SOLROCK, contents, play_first};
 use super::*;
 
@@ -111,4 +112,44 @@ fn a_play_that_puts_wanted_cards_into_the_deck_isnt_thinning() {
     let by_hand = 1.0 - (9.0 * 8.0) / (14.0 * 13.0) * (13.0 * 12.0) / (15.0 * 14.0);
     assert!(close(exhaustive, by_hand), "{exhaustive}, {by_hand}");
     assert!(close(without, exhaustive), "{without}");
+}
+
+const MEOWTH_EX: &str = "POR-62"; // Basic; Benched from the hand, a Supporter from the deck
+const CARMINE: &str = "PRE-103"; // Supporter: discard your hand, draw 5
+const HILDA: &str = "WHT-84"; // Supporter: an Evolution Pokémon and an Energy from the deck
+
+/// Riolu Active, the prizes known, `hand` and this turn's draw in hand.
+fn riolu_with(hand: &[&'static str], deck: &[&'static str], knocked_out: bool) -> Session<'static> {
+    let board = Board {
+        pokemon: vec![InPlayNow {
+            stack: vec![RIOLU],
+            attached: Vec::new(),
+        }],
+        hand: hand.to_vec(),
+        deck: [deck, &[BLANK_STAGE_2; 5]].concat(),
+        knocked_out,
+        ..Board::default()
+    };
+    board.build()
+}
+
+/// Meowth ex finds the deck's only Supporter, which Carmine then discards with the rest of the hand:
+/// 5 of 6 cards drawn and not of 7. Each line discards its own whole hand.
+#[test]
+fn a_card_found_only_to_be_discarded_with_the_hand_thins() {
+    let s = riolu_with(&[MEOWTH_EX, CARMINE], &[SOLROCK, DRAW_4_SUPPORTER], false);
+    let (exhaustive, without) = both(&s, &in_hand(SOLROCK, 1));
+    assert!(close(exhaustive, 5.0 / 6.0), "{exhaustive}");
+    assert!(close(without, 5.0 / 7.0), "{without}");
+}
+
+/// Knock Out Stamp Item shuffles the hand in and draws 5. Hariyama or Hilda, who finds it, is
+/// among 5 of the 9, or of 8 with the Energy attached first. Without that the Energy may be in
+/// the deck, so Hilda's second search asks for it: the line takes none.
+#[test]
+fn a_choice_only_the_line_without_the_play_has_is_answered() {
+    let s = riolu_with(&[KNOCK_OUT_STAMP_ITEM, FIGHTING], &[HILDA, HARIYAMA], true);
+    let (exhaustive, without) = both(&s, &in_hand(HARIYAMA, 1));
+    assert!(close(exhaustive, 1.0 - 6.0 / 56.0), "{exhaustive}");
+    assert!(close(without, 1.0 - 21.0 / 126.0), "{without}");
 }

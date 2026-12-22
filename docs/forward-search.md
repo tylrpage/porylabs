@@ -22,7 +22,9 @@ No rule proposes a line, so there is no line rule to miss one.
 **Relevance.** The goal's cards are wanted. A play that can bring something wanted helps, and
 what it needs (the Pokémon with the Ability, "if you have Solrock in play", the Energy a cost
 discards, a Pokémon a switch can bring in, room for a Tool) is wanted in turn, until nothing more
-joins. A condition that already holds wants nothing. It errs towards relevant: a card wrongly relevant costs time, one wrongly ignored makes the
+joins. A condition that already holds wants nothing, unless a play may end it (the Pokémon it names
+evolves, devolves, leaves play, or has to be on the Bench and may become Active): then the draws
+before that play have to tell another such card apart. It errs towards relevant: a card wrongly relevant costs time, one wrongly ignored makes the
 odds too low, never too high.
 
 **What an effect does is described once** (`describe.rs`), from its own fields: the cards it
@@ -67,7 +69,8 @@ the board as it is, and for any Pokémon alike. A card that changes when a Poké
 Vitality) has no card file yet, so it is named as not known; its ticket has to make the two
 queries ask about the Pokémon, and relevance count a play that can still lift the rule. A card attached in play isn't gone while something takes cards from the
 discard pile, since the retreat discards Energy (`Returns::attached`; the ceiling and the
-exhaustive search read it too).
+exhaustive search read it too). For Energy a Pokémon is short of, one attached to another isn't gone
+either while an effect moves cards between Pokémon (`Returns::between`).
 
 - A move **helps** when it brings a wanted card to the hand or into play, changes who is Active or
   where Energy is when that matters, takes something in the way out of play, or makes room.
@@ -80,6 +83,11 @@ exhaustive search read it too).
   from there, to somewhere it couldn't go from where it was. A shuffle moves the deck's known
   top and bottom cards in among the others, so it helps a draw while there are any.
 - A change helps when what it changes is wanted, or when an Ability it takes away is in the way.
+- While who is Active matters and a play other than the retreat may bring a Benched Pokémon in, an
+  Energy attached to it on the Bench may matter: it pays the Retreat Cost there, and may not be in
+  the hand any more by then.
+- When the opponent takes the Active's Abilities away, who is Active matters if the Active is
+  wanted in play, or may evolve into a Pokémon that is.
 - Evolving a Pokémon takes away its Special Conditions and gives it the new card's Retreat Cost,
   by an effect or by the game's own evolving. So when who is Active matters, a card that would
   free a stuck Active or make it cheaper to retreat is wanted in play.
@@ -134,9 +142,19 @@ none that reads a description. The suite runs one board in twelve, but for its b
 isn't brought from, and why. It also fails when hiding a word's description lowers no board's odds
 and the word isn't in its list (`SILENT`; the reasons are in `tests/described.rs`), or is and does.
 
+**Every pair of card words is checked the same way** (`solver/src/solver/tests/every_pair.rs`): one
+board for each two card files with a text of this turn and each way they can start, each where it
+is used from, or wherever the other's effects take a card like it from, those first. A continuous
+effect on the other side also starts as the opponent's own. That each two words are both played on
+some board is the engine's to say, and part of the suite; a pair that isn't is listed with why, worked out from
+the card files (one is only in attacks, only Supporters have them, one card file has them). The
+suite asks the questions of one board in 60; the full run is by hand
+(`cargo test --lib every_pair_of -- --ignored --nocapture`, about 70 s for 13,400 boards).
+
 **Lower only by thinning** is decided on the engine for any board (`solver/src/solver/by_thinning.rs`),
 with no list of boards or games. A play only thins when the reference's line after it, played
-without it, still reaches the goal after every draw with which the line does, and leaves
+without it, still reaches the goal after every draw with which the line does (a choice that can't
+be answered the same, the player may answer in any way), and leaves
 no card more in the deck for a later draw. The reference's odds are then worked
 out again with those plays left out, and the forward search may not be below that.
 

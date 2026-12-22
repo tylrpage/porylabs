@@ -1,0 +1,575 @@
+//! Every pair of card words on small boards, against the plain reference (#270): `every_word.rs`'s
+//! boards and check, with two cards on each. The boards are made for every two card files whose
+//! text does something this turn, so each two words meet on as many boards as there are cards
+//! with them, and a new card or word joins by itself.
+//!
+//! **Where the two start**: each where it is used from, and each wherever the other's effects take
+//! a card like it from. Then one's word reads or changes what the other moves, and those boards
+//! come first. A continuous effect on the opponent's Pokémon or the opponent also has boards
+//! where it is the opponent's own, so that it is the player's plays it changes.
+//!
+//! **Whether both can be played in one turn** is the engine's to say (`both_run`): a line on
+//! one of the boards where both cards' texts run or are in force. A pair with none is listed with
+//! why, which `why_not` works out from the card files.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Mutex;
+
+use super::can_attack::can_attack;
+use super::described::{in_play, label, lasting_words, parts, searched};
+use super::every_word::{
+    Board, Case, InPlayNow, MOST, Route, SILENT, Spot, Used, assert_right, board_for, can_start, card_of,
+    defs, effects, moves, on_threads, run, scripts,
+};
+use super::inert::SOLROCK;
+use super::*;
+use crate::cards::{self, CardDef, CardEffect};
+use crate::engine::continuous::{Role, Source};
+use crate::engine::{Command, Condition, ContinuousKind, InPlay, Pause, Pick, Restriction};
+use crate::solver::{Place, answer_sets};
+
+/// The suite runs one board in this many.
+const PART: usize = 60;
+
+/// The most positions of a question in the suite.
+const MOST_IN_SUITE: u64 = 3_000;
+
+/// The words of a card's text that can matter before this turn's goal is checked.
+fn words(def: &'static CardDef) -> BTreeSet<String> {
+    let text = parts(def).into_iter().filter(|(_, this_turn, _)| *this_turn);
+    let costs = def
+        .continuous
+        .iter()
+        .filter(|e| matches!(e.source, Source::Attack(_)))
+        .flat_map(lasting_words);
+    let all = text.flat_map(|(_, _, words)| words).chain(costs);
+    all.map(|(text, _)| label(&text)).collect()
+}
+
+/// Where the card is when its text can be used at once, or is in force.
+fn ready(def: &CardDef) -> Vec<Spot> {
+    let CardEffect::Pokemon(p) = &def.effect else {
+        return vec![Spot::Hand];
+    };
+    if p.ability.as_ref().is_some_and(|a| a.trigger.is_some()) {
+        return vec![Spot::Hand];
+    }
+    let asks_active = scripts(def)
+        .iter()
+        .any(|(_, s)| s.conditions.contains(&Condition::ThisPokemonActive));
+    let while_active = def
+        .continuous
+        .iter()
+        .any(|e| e.holder_is == Some(InPlay::Active) || matches!(e.source, Source::Attack(_)));
+    let mut out = vec![Spot::Bench];
+    out.extend((asks_active || while_active).then_some(Spot::Active));
+    out
+}
+
+/// Whether an effect of it in force is for the other side: then it may be the opponent's.
+fn for_the_other_side(def: &CardDef) -> bool {
+    let mut effects = def.continuous.iter();
+    effects.any(|e| {
+        e.source == Source::Ability && matches!(e.target.role, Role::OpponentsActive | Role::Opponent)
+    })
+}
+
+/// Whether it takes away the Abilities of the Active across from it.
+fn removes_their_abilities(def: &'static CardDef) -> bool {
+    def.continuous.iter().any(|e| {
+        let removes = matches!(
+            &e.kind,
+            ContinuousKind::Restriction(Restriction::NoAbilities { .. })
+        );
+        removes && e.target.role == Role::OpponentsActive
+    })
+}
+
+/// The places `by`'s effects take cards like this one from, where it can start.
+fn taken_from(print: &str, by: &CardDef) -> BTreeSet<Spot> {
+    let card = card_of(print);
+    let used = scripts(by);
+    let moved = used.iter().flat_map(|(_, s)| effects(s)).flat_map(moves);
+    let passing = moved.filter(|(_, filter)| filter.passes(card));
+    let places = passing.map(|((from, ..), _)| from);
+    places.filter(|from| can_start(card, *from).is_ok()).collect()
+}
+
+/// The boards of two cards: whether one moves the other there, and where each starts.
+fn starts(a: &'static CardDef, b: &'static CardDef) -> Vec<(bool, Spot, Spot)> {
+    let stadiums = [a, b].iter().all(|d| card_of(d.print).is_stadium());
+    if stadiums {
+        // One card a turn: the other is in play already.
+        return vec![
+            (true, Spot::Stadium, Spot::Hand),
+            (true, Spot::Hand, Spot::Stadium),
+        ];
+    }
+    let mut out: Vec<(bool, Spot, Spot)> = Vec::new();
+    for at in ready(a) {
+        out.extend(ready(b).into_iter().map(|other| (false, at, other)));
+    }
+    for from in taken_from(a.print, b) {
+        out.extend(ready(b).into_iter().map(|at| (true, from, at)));
+    }
+    for from in taken_from(b.print, a) {
+        out.extend(ready(a).into_iter().map(|at| (true, at, from)));
+    }
+    // The opponent's, against the player's card wherever it is used, the Active Spot too.
+    let mine = |def: &'static CardDef| {
+        let mut at = ready(def);
+        if at.contains(&Spot::Bench) && !at.contains(&Spot::Active) {
+            at.push(Spot::Active);
+        }
+        at
+    };
+    if for_the_other_side(a) {
+        out.extend(mine(b).into_iter().map(|at| (true, Spot::Opponents, at)));
+    }
+    if for_the_other_side(b) {
+        out.extend(mine(a).into_iter().map(|at| (true, at, Spot::Opponents)));
+    }
+    // Each in the Active Spot takes the other's Ability away: a cycle the engine stops at
+    // (`docs/engine.md`, "Ability removal").
+    if [a, b].into_iter().all(removes_their_abilities) {
+        let facing = |at: Spot| matches!(at, Spot::Active | Spot::Opponents);
+        out.retain(|(_, x, y)| !(facing(*x) && facing(*y)));
+    }
+    // The same places once, as a board where one moves the other if any is.
+    let mut seen: Vec<(bool, Spot, Spot)> = Vec::new();
+    for one in out {
+        match seen.iter_mut().find(|s| (s.1, s.2) == (one.1, one.2)) {
+            Some(same) => same.0 |= one.0,
+            None => seen.push(one),
+        }
+    }
+    // One Active Spot.
+    seen.retain(|(_, x, y)| !([x, y].iter().all(|at| matches!(at, Spot::Active | Spot::Stack))));
+    seen
+}
+
+/// The card files with a text of this turn.
+fn of_this_turn() -> Vec<&'static CardDef> {
+    defs().filter(|d| !words(d).is_empty()).collect()
+}
+
+/// Every board of two cards, the ones where one moves or changes the other first.
+fn cases() -> Vec<Case> {
+    let all = of_this_turn();
+    let mut out: Vec<(bool, Case)> = Vec::new();
+    for (i, &a) in all.iter().enumerate() {
+        for &b in &all[i + 1..] {
+            // A deck has one ACE SPEC card.
+            if [a, b].iter().all(|d| card_of(d.print).ace_spec) {
+                continue;
+            }
+            for (meet, at_a, at_b) in starts(a, b) {
+                let placed: Vec<(&'static str, Route)> =
+                    vec![(a.print, (at_a, Vec::new())), (b.print, (at_b, Vec::new()))];
+                // Asleep too where both can be used at once, as for a card on its own.
+                for asleep in [false, true].into_iter().filter(|asleep| !(*asleep && meet)) {
+                    let mut case = board_for(placed.clone(), &[], asleep);
+                    case.goals.extend(both_goals(&case));
+                    out.push((!meet, case));
+                }
+            }
+        }
+    }
+    out.sort_by_key(|(later, _)| *later);
+    out.into_iter().map(|(_, case)| case).collect()
+}
+
+/// Two things at once, which both cards may be needed for: Solrock in the hand with Makuhita
+/// Active, and with each other card to get.
+fn both_goals(case: &Case) -> Vec<Goal> {
+    let solrock = in_hand(SOLROCK, 1);
+    let others = case
+        .goals
+        .iter()
+        .filter(|g| matches!(g, Goal::InHand { .. }) && **g != solrock)
+        .cloned();
+    let active = in_play(MAKUHITA, Place::Active);
+    [active]
+        .into_iter()
+        .chain(others)
+        .map(|other| Goal::And {
+            parts: vec![solrock.clone(), other],
+        })
+        .collect()
+}
+
+// ---- whether both can be played ------------------------------------------------------------------
+
+/// The most steps tried on one board for a line where both run.
+const STEPS: u32 = 4_000;
+
+/// Whether some line of the turn, played by the engine, has each of the cards' texts run or in
+/// force.
+fn both_run(case: &Case) -> bool {
+    let cards: Vec<&'static str> = case.cards.iter().map(|(p, _)| *p).collect();
+    let mut steps = STEPS;
+    line(&case.board.build(), &cards, vec![false; cards.len()], &mut steps)
+}
+
+fn line(s: &Session<'static>, cards: &[&'static str], mut ran: Vec<bool>, steps: &mut u32) -> bool {
+    if *steps == 0 {
+        return false;
+    }
+    *steps -= 1;
+    let state = s.state();
+    let print = |id| state.print_of(id);
+    let tops = || {
+        let all = state.players.iter().flat_map(|p| p.active.iter().chain(&p.bench));
+        all.map(|pk| *pk.stack.last().unwrap())
+    };
+    let attached = || {
+        let all = state.players.iter().flat_map(|p| p.active.iter().chain(&p.bench));
+        all.flat_map(|pk| pk.attached.iter().copied())
+    };
+    for (print_of, ran) in cards.iter().zip(&mut ran) {
+        let there = |id| print(id) == Some(*print_of);
+        let in_force = !cards::of(print_of).unwrap().continuous.is_empty();
+        *ran |= in_force && (tops().chain(attached()).any(there) || state.stadium.iter().copied().any(there));
+    }
+    if ran.iter().all(|ran| *ran) {
+        return true;
+    }
+    match s.pause() {
+        Pause::Commands(0) => {
+            let mut next = Vec::new();
+            let mut tried = Vec::new();
+            for (command, legal) in s.legal_commands() {
+                if legal.is_err() || matches!(command, Command::Attack { .. } | Command::EndTurn) {
+                    continue;
+                }
+                let runs = runs(s, &command, cards);
+                let gains = runs.iter().zip(&ran).any(|(runs, ran)| *runs && !ran);
+                // Copies of a card are tried once.
+                let like = alike(s, &command);
+                if !tried.contains(&like) {
+                    tried.push(like);
+                    next.push((!gains, command, runs));
+                }
+            }
+            next.sort_by_key(|(later, ..)| *later);
+            next.into_iter().any(|(_, command, runs)| {
+                let mut then = s.clone();
+                then.submit(command).unwrap();
+                let ran = ran.iter().zip(runs).map(|(a, b)| *a || b).collect();
+                line(&then, cards, ran, steps)
+            })
+        }
+        Pause::Choice(choice) => {
+            let answers = choice
+                .only_answer()
+                .map_or_else(|| answer_sets(choice), |one| vec![one]);
+            // The most cards first, and one that takes the other card before those.
+            let mut answers: Vec<(bool, usize, Vec<Pick>)> = answers
+                .into_iter()
+                .map(|picks| {
+                    let of_two = |p: &Pick| matches!(p, Pick::Card(id) if print(*id).is_some_and(|p| cards.contains(&p)));
+                    (!picks.iter().any(of_two), usize::MAX - picks.len(), picks)
+                })
+                .collect();
+            answers.sort_by_key(|(without, fewer, _)| (*without, *fewer));
+            answers.into_iter().take(12).any(|(.., picks)| {
+                let mut then = s.clone();
+                then.answer(&picks).is_ok() && line(&then, cards, ran.clone(), steps)
+            })
+        }
+        Pause::Chance(chance) => {
+            let mut outcomes = chance.outcomes();
+            let has = |o: &crate::engine::Outcome| match o {
+                crate::engine::Outcome::Cards(drawn) => drawn.iter().any(|p| cards.contains(&p.as_str())),
+                _ => false,
+            };
+            outcomes.sort_by_key(|(o, _)| !has(o));
+            outcomes.into_iter().take(4).any(|(outcome, _)| {
+                let mut then = s.clone();
+                then.call(outcome).unwrap();
+                line(&then, cards, ran.clone(), steps)
+            })
+        }
+        _ => false,
+    }
+}
+
+/// The command with each card as its print.
+fn alike(s: &Session, command: &Command) -> String {
+    let print = |id: &crate::game::Id| s.state().print_of(*id).map(String::from);
+    match command {
+        Command::PlayBasic { card } => format!("bench {:?}", print(card)),
+        Command::PlayCard { card } => format!("play {:?}", print(card)),
+        Command::AttachEnergy { card, onto } => format!("attach {:?} {onto}", print(card)),
+        Command::Evolve { card, onto } => format!("evolve {:?} {onto}", print(card)),
+        other => format!("{other:?}"),
+    }
+}
+
+/// Whether the command runs each card's text.
+fn runs(s: &Session, command: &Command, cards: &[&'static str]) -> Vec<bool> {
+    let state = s.state();
+    let of = |print: &&'static str| {
+        let is = |id: crate::game::Id| state.print_of(id) == Some(*print);
+        let def = cards::of(print).unwrap();
+        let used: Vec<Used> = scripts(def).into_iter().map(|(used, _)| used).collect();
+        let has = |u: Used| used.contains(&u);
+        match command {
+            Command::PlayCard { card } => is(*card) && has(Used::FromHand),
+            Command::AttachEnergy { card, .. } => is(*card) && has(Used::Attached),
+            Command::Evolve { card, .. } => is(*card) && has(Used::Played),
+            Command::PlayBasic { card } => {
+                (is(*card) && has(Used::Played))
+                    || (def.when_benched.is_some() && state.stadium.iter().copied().any(is))
+            }
+            Command::UseAbility { pokemon } => {
+                let mine = state.players[0].active.iter().chain(&state.players[0].bench);
+                let mut mine = mine.filter(|pk| pk.stack.contains(pokemon));
+                has(Used::InPlay) && mine.any(|pk| is(*pk.stack.last().unwrap()))
+            }
+            Command::UseStadium => has(Used::Stadium) && state.stadium.iter().copied().any(is),
+            _ => false,
+        }
+    };
+    cards.iter().map(of).collect()
+}
+
+/// Every word any card file has, those of attacks too.
+fn every_word() -> BTreeSet<String> {
+    let all = defs().flat_map(parts).flat_map(|(_, _, words)| words);
+    all.map(|(text, _)| label(&text)).collect()
+}
+
+/// Why no two cards with these words are both played in one turn, if the card files say.
+fn why_not(a: &str, b: &str) -> Option<&'static str> {
+    let with = |word: &str| -> Vec<&'static CardDef> {
+        let has = |d: &&&'static CardDef| words(d).contains(word);
+        of_this_turn().iter().filter(has).copied().collect()
+    };
+    let (a, b) = (with(a), with(b));
+    if a.is_empty() || b.is_empty() {
+        return Some(
+            "one is only in attacks, or in what runs in the opponent's turn: after the goal is checked",
+        );
+    }
+    let supporter = |d: &&'static CardDef| matches!(d.effect, CardEffect::Supporter(_));
+    if a.iter().chain(&b).all(supporter) {
+        return Some("only Supporters have either, and one is played a turn");
+    }
+    if let ([a], [b]) = (&a[..], &b[..])
+        && a.print == b.print
+    {
+        return Some("only one card file has them: a word is on a board with itself where two have it");
+    }
+    None
+}
+
+/// The pairs of words no board has both of played on, and of the others how many.
+fn not_played() -> (usize, Vec<(String, String)>) {
+    let every: Vec<String> = every_word().into_iter().collect();
+    let boards: Vec<Case> = super::every_word::cases().into_iter().chain(cases()).collect();
+    let played: Mutex<BTreeSet<(String, String)>> = Mutex::default();
+    on_threads(&boards, &|case| {
+        let pairs = pairs_of(case);
+        let new = !pairs.is_subset(&played.lock().unwrap());
+        if new && both_run(case) {
+            played.lock().unwrap().extend(pairs);
+        }
+    });
+    let played = played.into_inner().unwrap();
+    let mut not = Vec::new();
+    for (i, a) in every.iter().enumerate() {
+        for b in &every[i..] {
+            let pair = (a.clone(), b.clone());
+            if !played.contains(&pair) {
+                not.push(pair);
+            }
+        }
+    }
+    (played.len(), not)
+}
+
+/// The pairs of words a board has: one of each card's, or both of a card's on its own.
+fn pairs_of(case: &Case) -> BTreeSet<(String, String)> {
+    let of: Vec<BTreeSet<String>> = case
+        .cards
+        .iter()
+        .map(|(p, _)| words(cards::of(p).unwrap()))
+        .collect();
+    let (first, second) = (&of[0], of.last().unwrap());
+    let mut out = BTreeSet::new();
+    for a in first {
+        for b in second.iter().filter(|b| of.len() > 1 || *b != a) {
+            out.insert((a.min(b).clone(), a.max(b).clone()));
+        }
+    }
+    out
+}
+
+/// One board in `PART`; the rest by hand, below.
+#[test]
+fn a_pair_of_words_has_the_plain_references_odds() {
+    let out = run(&cases(), PART, false, MOST_IN_SUITE);
+    assert_right(&out);
+}
+
+/// Each two words are both played on some board, or it is known why they can't be.
+#[test]
+fn every_two_words_are_both_played_on_a_board() {
+    let (played, not) = not_played();
+    let mut why: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for (a, b) in &not {
+        let reason = why_not(a, b).unwrap_or("NOT KNOWN");
+        why.entry(reason).or_default().push(format!("{a} + {b}"));
+    }
+    println!(
+        "{played} pairs of words are both played on a board; {} aren't:",
+        not.len()
+    );
+    for (reason, pairs) in &why {
+        println!("{reason}: {} {pairs:?}", pairs.len());
+    }
+    assert!(!why.contains_key("NOT KNOWN"));
+}
+
+/// Every board of two cards.
+#[test]
+#[ignore = "the full run, by hand"]
+fn every_pair_of_words_has_the_plain_references_odds() {
+    let began = std::time::Instant::now();
+    let out = run(&cases(), 1, true, MOST);
+    println!("{} s", began.elapsed().as_secs());
+    out.print();
+    assert_right(&out);
+    assert!(out.too_big.is_empty(), "{:#?}", out.too_big);
+    let more: Vec<&str> = out.silent().into_iter().filter(|w| !SILENT.contains(w)).collect();
+    assert!(more.is_empty(), "words no board's odds fall without: {more:?}");
+}
+
+// ---- what the pairs found ---------------------------------------------------------------------
+
+const ENERGY_SWITCH: &str = "MEG-115"; // a Basic Energy from 1 of your Pokémon to another
+const PECHARUNT_EX: &str = "SFA-39"; // switches in a Benched Darkness Pokémon, not a Pecharunt ex
+const SABLEYE: &str = "TEF-107"; // Basic, Darkness, Retreat Cost 1
+const FLUTTER_MANE: &str = "PRE-43"; // Active: the opponent's Active has no Abilities
+const RARE_CANDY: &str = "MEG-125";
+const WONDROUS_PATCH: &str = "PFL-94"; // Basic Psychic Energy, discard pile to a Benched Psychic Pokémon
+const ABRA: &str = "MEG-54"; // Basic, Psychic, Retreat Cost 1
+const PSYCHIC: &str = "MEE-5";
+const FILLER: &str = "ASC-160";
+
+/// Each a Pokémon's stack and what is attached, the Active first; the deck is `deck` and 5 cards
+/// that do nothing here.
+fn board(
+    pokemon: &[(&[&'static str], &[&'static str])],
+    hand: &[&'static str],
+    deck: &[&'static str],
+) -> Board {
+    let of = |(stack, attached): &(&[&'static str], &[&'static str])| InPlayNow {
+        stack: stack.to_vec(),
+        attached: attached.to_vec(),
+    };
+    Board {
+        pokemon: pokemon.iter().map(of).collect(),
+        hand: hand.to_vec(),
+        deck: [deck, &[FILLER; 5]].concat(),
+        ..Board::default()
+    }
+}
+
+fn odds(board: &Board, goal: &Goal) -> f64 {
+    searched(&board.build(), goal, None).odds
+}
+
+/// Makuhita has an Energy. The one in hand goes onto Riolu, then Energy Switch moves the other
+/// there too: certain. An Energy already attached can still come to another Pokémon.
+#[test]
+fn an_energy_in_play_that_can_be_moved_counts_for_another_pokemon() {
+    let b = board(
+        &[(&[RIOLU], &[]), (&[MAKUHITA], &[FIGHTING])],
+        &[ENERGY_SWITCH, FIGHTING],
+        &[],
+    );
+    let goal = Goal::EnergyAttached {
+        pokemon: name(RIOLU),
+        energy: None,
+        at_least: 2,
+    };
+    assert_eq!(odds(&b, &goal), 1.0);
+}
+
+/// The Energy goes onto Hariyama before Draw 4 Supporter shuffles the hand's other card (this
+/// turn's draw) into the deck of 6, and 4 of the 7 are drawn. With the Devolve Item it is Makuhita with that Energy: Corkscrew Punch {F}.
+#[test]
+fn a_pokemon_that_may_devolve_carries_its_energy() {
+    let b = board(
+        &[(&[MAKUHITA, HARIYAMA], &[]), (&[RIOLU], &[])],
+        &[DRAW_4_SUPPORTER, FIGHTING],
+        &[DEVOLVE_ITEM],
+    );
+    let odds = odds(&b, &can_attack(MAKUHITA, "Corkscrew Punch"));
+    assert!(close(odds, 4.0 / 7.0), "{odds}");
+}
+
+/// Hand Reset Search Item discards the hand and finds Pecharunt ex, which brings Sableye in. The
+/// retreat then needs the Energy, so it goes onto Sableye on the Bench before the hand is
+/// discarded: certain.
+#[test]
+fn an_energy_goes_onto_a_benched_pokemon_that_a_switch_brings_in_later() {
+    let b = board(
+        &[(&[RIOLU], &[]), (&[SABLEYE], &[]), (&[MAKUHITA], &[])],
+        &[HAND_RESET_SEARCH_ITEM, FIGHTING],
+        &[PECHARUNT_EX],
+    );
+    assert_eq!(odds(&b, &in_play(MAKUHITA, Place::Active)), 1.0);
+}
+
+/// The opponent's Flutter Mane takes the Ability of the Active. The Basic that Rare Candy evolves
+/// is the Active, so it retreats first, and Evolve Draw 3 draws 3 of the 6.
+#[test]
+fn a_pokemon_that_evolves_leaves_the_active_spot_where_it_has_no_ability() {
+    let mut b = board(
+        &[(&[MAKUHITA], &[FIGHTING, FIGHTING]), (&[RIOLU], &[])],
+        &[RARE_CANDY, EVOLVE_DRAW_STAGE_2],
+        &[SOLROCK],
+    );
+    b.theirs = Some(FLUTTER_MANE);
+    let odds = odds(&b, &in_hand(SOLROCK, 1));
+    assert!(close(odds, 3.0 / 6.0), "{odds}");
+}
+
+/// Makuhita Draw Pokémon draws 2 while Makuhita is in play, and Makuhita evolves into Evolve Draw
+/// Pokémon, which draws 2: 4 of the 7. Once it has evolved another Makuhita is wanted, so the
+/// one in the deck is told apart from the start (`searched` checks it).
+#[test]
+fn a_condition_that_holds_until_a_pokemon_evolves_still_wants_its_pokemon() {
+    let b = board(
+        &[
+            (&[RIOLU], &[]),
+            (&[MAKUHITA], &[]),
+            (&[MAKUHITA_DRAW_POKEMON], &[]),
+        ],
+        &[EVOLVE_DRAW_POKEMON],
+        &[SOLROCK, MAKUHITA],
+    );
+    let odds = odds(&b, &in_hand(SOLROCK, 1));
+    assert!(close(odds, 4.0 / 7.0), "{odds}");
+}
+
+/// The same for a Pokémon that has to be on the Bench: Wondrous Patch takes Abra there, until the
+/// retreat brings it in. The draw of 2 of the 7 tells another Abra apart from a card that does
+/// nothing (`searched` checks it).
+#[test]
+fn a_condition_on_the_bench_still_wants_its_pokemon_when_a_switch_may_bring_it_in() {
+    let mut b = board(
+        &[(&[DRAW_2_POKEMON], &[]), (&[MAKUHITA], &[]), (&[ABRA], &[])],
+        &[WONDROUS_PATCH, FIGHTING],
+        &[ABRA, SOLROCK],
+    );
+    b.discard = vec![PSYCHIC];
+    let goal = Goal::And {
+        parts: vec![in_hand(SOLROCK, 1), in_play(MAKUHITA, Place::Active)],
+    };
+    let odds = odds(&b, &goal);
+    assert!(close(odds, 2.0 / 7.0), "{odds}");
+}

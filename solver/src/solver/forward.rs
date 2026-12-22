@@ -591,7 +591,9 @@ impl<'a> Forward<'a, '_> {
             Command::AttachEnergy { card, onto } => {
                 let me = &state.players[self.search.player as usize];
                 let active = me.active.as_ref().is_some_and(|pk| pk.stack.contains(onto));
-                relevant.energy || (relevant.active && active) || is(*card, &relevant.plays)
+                relevant.energy
+                    || (relevant.active && (active || relevant.switches))
+                    || is(*card, &relevant.plays)
             }
             Command::UseAbility { pokemon } => {
                 let me = &state.players[self.search.player as usize];

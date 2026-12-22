@@ -134,6 +134,9 @@ pub(super) struct Relevant {
     pub(super) roomy: Vec<&'static Filter>,
     /// Who is Active matters.
     pub(super) active: bool,
+    /// A play other than the retreat may bring a Benched Pokémon into the Active Spot, so what is
+    /// attached to it on the Bench may pay its Retreat Cost there.
+    pub(super) switches: bool,
     /// Which Pokémon Energy is attached to matters.
     pub(super) energy: bool,
     /// The hand's size matters (a draw "until you have"): every play that empties it does.
@@ -434,6 +437,21 @@ fn same_place(a: At, b: At) -> bool {
 /// Whether the move takes cards of any kind, of the player's choice, from their hand.
 fn is_open_cost(m: &Move) -> bool {
     m.whose.yours() && m.from == At::Hand && !in_play(m.to) && m.cards.is_any() && m.how == How::Chosen
+}
+
+/// Whether the play may bring one of the player's Benched Pokémon into the Active Spot: a switch,
+/// or the Active taken out of play.
+fn brings_in(play: &Play) -> bool {
+    let brings = |m: &Move| {
+        let switches = m.from == At::Bench && m.to == At::Active;
+        m.whose.yours() && (switches || leaves_play(m))
+    };
+    play.does.moves.iter().any(brings)
+}
+
+/// Whether the move takes a Pokémon out of play.
+fn leaves_play(m: &Move) -> bool {
+    is_pokemon_spot(m.from) && !in_play(m.to)
 }
 
 /// Whether the move is a choice of the player's own cards from their deck.
@@ -770,8 +788,9 @@ impl<'a> Relevance<'a> {
         }
         loop {
             let before = w.size();
-            // Its Ability is off only while it is Active, so who is Active matters.
-            if turn.active.is_some_and(|p| w.in_play.contains(p)) && self.abilities_off(turn) {
+            // Its Ability is off only while it is Active, so who is Active matters; also for one
+            // that a card wanted in play is put on.
+            if self.abilities_off(turn) && turn.active.is_some_and(|p| self.becomes_wanted(p, now, &w)) {
                 w.active = true;
             }
             for i in 0..self.prints.len() {
@@ -793,9 +812,45 @@ impl<'a> Relevance<'a> {
             in_play: own(&w.in_play),
             plays: own(&w.plays),
             active: w.active,
+            switches: w.active && self.runs_left(now, &w).iter().any(|run| brings_in(run)),
             energy: w.energy,
             hand_size: w.hand_size,
         }
+    }
+
+    /// Whether this Pokémon in play is wanted there, or may evolve into one that is.
+    fn becomes_wanted(&self, print: &str, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
+        let name = self.cards.of_print(print).map(|c| c.name.as_str());
+        w.in_play.contains(print) || name.is_some_and(|name| self.evolves_away(name, now, w))
+    }
+
+    /// Whether a card wanted in play may be put on a Pokémon of this name.
+    fn evolves_away(&self, name: &str, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
+        self.prints
+            .iter()
+            .zip(&now.arrives)
+            .any(|((print, _, card, _), arrives)| {
+                let onto = |(_, to): &(At, At)| self.evolves_from(*to, card, now).any(|from| from == name);
+                w.in_play.contains(print) && arrives.iter().any(onto)
+            })
+    }
+
+    /// Whether a play may end that a Pokémon of this name is in play, or on the Bench if `bench`:
+    /// it evolves, is devolved, leaves play or becomes the Active. A need that holds now is
+    /// then still wanted: a draw before it has to tell another such Pokémon apart.
+    fn may_go(&self, name: &str, bench: bool, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
+        let takes = |m: &Move, run: &Run| {
+            let this = |i: usize| self.prints[i].2.name == name;
+            let which = match m.how {
+                How::This => run.of.is_some_and(this),
+                _ => self.cards.named(name).iter().any(|c| m.cards.passes(c)),
+            };
+            m.whose.yours() && which && (leaves_play(m) || m.from == At::Stack)
+        };
+        let runs = || now.runs.iter().flatten().chain(&now.stadium_runs);
+        (bench && w.active)
+            || self.evolves_away(name, now, w)
+            || runs().any(|run| run.does.moves.iter().any(|m| takes(m, run)))
     }
 
     /// Adds what this card gives and needs, by what is wanted so far.
@@ -1262,7 +1317,7 @@ impl<'a> Relevance<'a> {
     fn bench_may_run_out(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
         let leaves = |run: &Run| {
             let mut moves = run.does.moves.iter();
-            moves.any(|m| m.whose.yours() && is_pokemon_spot(m.from) && !in_play(m.to))
+            moves.any(|m| m.whose.yours() && leaves_play(m))
         };
         let mut leaving = 0;
         for ((_, n, ..), runs) in self.prints.iter().zip(&now.runs) {
@@ -1291,13 +1346,13 @@ impl<'a> Relevance<'a> {
         }
     }
 
-    /// Adds what makes this so, nothing if it is so already: only the player's own play could undo
-    /// it.
+    /// Adds what makes this so, nothing if it is so already and no play may undo it
+    /// (`may_go`).
     fn want(&self, needs: &Needs, now: &Now<'a, '_>, w: &mut Wants<'a>) {
         match needs {
             Needs::Named { name, bench } => {
                 let there = if *bench { &now.benched } else { &now.in_play };
-                if !there.contains(name) {
+                if !there.contains(name) || self.may_go(name, *bench, now, w) {
                     self.want_in_play(now, w, |c| c.name == *name);
                 }
             }
@@ -1317,7 +1372,8 @@ impl<'a> Relevance<'a> {
             Needs::Passing { filter, bench } => {
                 let there = if *bench { &now.benched } else { &now.in_play };
                 let is = |name: &&str| self.cards.named(name).iter().any(|c| filter.passes(c));
-                if !there.iter().any(is) {
+                let stays = |name: &&&str| is(name) && !self.may_go(name, *bench, now, w);
+                if !there.iter().any(|name| stays(&name)) {
                     self.want_in_play(now, w, |c| filter.passes(c));
                 }
             }

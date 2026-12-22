@@ -385,7 +385,7 @@ impl Reacher<'_> {
                 n: 1,
             }
         };
-        // Only a Pokémon of that name carries it, or one that may evolve into one.
+        // Only a Pokémon of that name carries it, or one that may evolve into one, or devolve.
         let evolves = decklist.iter().any(|(print, _)| {
             self.cards
                 .of_print(print)
@@ -396,7 +396,9 @@ impl Reacher<'_> {
             .iter()
             .chain(&me.bench)
             .filter(|pk| {
-                evolves || self.count_atom(named, state, &pk.stack[pk.stack.len().saturating_sub(1)..]) > 0
+                let top = pk.stack.len().saturating_sub(1);
+                let stack = if self.returns.play { 0 } else { top };
+                evolves || self.count_atom(named, state, &pk.stack[stack..]) > 0
             })
             .map(|pk| {
                 pk.attached
@@ -580,7 +582,7 @@ impl Reacher<'_> {
     /// The atom's cards outside the prizes, counting the unknown prizes as outside: the
     /// decklist's, less the known prizes and the Lost Zone, less the discard pile when nothing
     /// takes a card from it, and (unless `in_play_counts`) less the cards in play when nothing
-    /// puts one back in the hand or deck.
+    /// puts one back in the hand or deck, or moves an Energy to another Pokémon.
     fn outside(&self, atom: Atom, state: &State, decklist: &Contents, in_play_counts: bool) -> u32 {
         let me = &state.players[self.player as usize];
         let copies: u32 = decklist
@@ -592,12 +594,15 @@ impl Reacher<'_> {
         if !self.returns.discard {
             gone += self.count_atom(atom, state, &me.discard);
         }
+        // Energy that a Pokémon is short of may be on another now.
+        let of_energy = matches!(atom, Atom::Provides(_) | Atom::Energy);
+        let attached_comes = self.returns.attached() || (of_energy && self.returns.between);
         if !in_play_counts {
             for pk in me.active.iter().chain(&me.bench) {
                 if !self.returns.play {
                     gone += self.count_atom(atom, state, &pk.stack);
                 }
-                if !self.returns.attached() {
+                if !attached_comes {
                     gone += self.count_atom(atom, state, &pk.attached);
                 }
             }

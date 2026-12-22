@@ -63,6 +63,7 @@ use crate::game::queries::{energy_attached_this_turn, supporter_played_this_turn
 use crate::game::record::Contents;
 use crate::game::{Id, Player, State};
 
+use super::describe::{At, Move, Reader};
 use super::facts;
 use super::usable::Shufflers;
 use super::{CardGroup, Goal};
@@ -182,6 +183,8 @@ pub(super) struct Reacher<'a> {
 pub(super) struct Returns {
     pub(super) discard: bool,
     pub(super) play: bool,
+    /// A card attached to one Pokémon can be moved to another, by the descriptions.
+    pub(super) between: bool,
 }
 
 impl Returns {
@@ -195,6 +198,7 @@ impl Returns {
         let mut found = Returns {
             discard: false,
             play: false,
+            between: false,
         };
         for (print, _) in list {
             let Some(def) = cards.of_print(print).and_then(|card| cards::of(&card.id)) else {
@@ -215,6 +219,11 @@ impl Returns {
             self.discard |= f.from_discard.is_some();
             self.play |= f.returns_from_play;
         }
+        let mut does = Vec::new();
+        Reader::default().effect(effect, &mut does);
+        let attached = |at: At| matches!(at, At::Attached(_));
+        let between = |m: &Move| m.whose.yours() && attached(m.from) && attached(m.to);
+        self.between |= does.iter().flat_map(|does| &does.moves).any(between);
     }
 }
 
@@ -225,6 +234,7 @@ impl<'a> Reacher<'a> {
             Returns {
                 discard: true,
                 play: true,
+                between: true,
             },
             |list| Returns::of(cards, list),
         );

@@ -83,7 +83,7 @@ fn asked(condition: Condition) -> (String, Word) {
 }
 
 /// The words of a continuous effect: what it changes, and the condition it holds under.
-fn lasting_words(e: &ContinuousEffect) -> Vec<(String, Word)> {
+pub(super) fn lasting_words(e: &ContinuousEffect) -> Vec<(String, Word)> {
     let kind = (format!("{:?}", e.kind), Word::of_continuous(e));
     [kind].into_iter().chain(e.when.map(asked)).collect()
 }

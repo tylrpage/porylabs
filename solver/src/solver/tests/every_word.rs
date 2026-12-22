@@ -20,13 +20,14 @@ use super::described::{NO_DIFFERENCE, in_play, label, parts};
 use super::inert::{SOLROCK, contents};
 use super::*;
 use crate::card_data::{Card, Kind};
-use crate::cards::{self, CardDef, CardEffect, Script};
+use crate::cards::{self, BenchTrigger, CardDef, CardEffect, Script};
 use crate::engine::continuous::Role;
 use crate::engine::{
-    Command, Condition, ContinuousEffect, Effect, Filter, Outcome, Pause, Trigger, Whose, skips_stage_1,
+    BenchedPokemon, Command, Condition, ContinuousEffect, Effect, Filter, Outcome, Pause, Trigger, Whose,
+    skips_stage_1,
 };
-use crate::game::Id;
 use crate::game::action::{ActionKind, ChangeKind, ConditionKind, DeckPos, Loc, NewCard, Zone};
+use crate::game::{Id, Player};
 use crate::solver::by_thinning::without_thinning;
 use crate::solver::describe::{Reader, Word};
 use crate::solver::forward::{Found, forward_reading};
@@ -42,13 +43,13 @@ const FILLER: &str = "ASC-160";
 const USUAL: [&str; 7] = [SOLROCK, MAKUHITA, FIGHTING, PSYCHIC, ABRA, HARIYAMA, POKE_PAD];
 
 /// The most positions of the plain reference's search of one question.
-const MOST: u64 = 60_000;
+pub(super) const MOST: u64 = 60_000;
 
 /// The suite runs one board in this many.
 const PART: usize = 12;
 
 /// The words whose hiding lowers no odds on any of these boards; why is in `NO_DIFFERENCE`.
-const SILENT: [&str; 22] = [
+pub(super) const SILENT: [&str; 22] = [
     "AttackDamage",
     "Counters",
     "DamageTaken",
@@ -88,7 +89,7 @@ const PLAIN: SpeedUps = SpeedUps {
 
 // ---- what the card files say ----------------------------------------------------------------
 
-fn card_of(print: &str) -> &'static Card {
+pub(super) fn card_of(print: &str) -> &'static Card {
     cards().of_print(print).unwrap_or_else(|| panic!("{print}"))
 }
 
@@ -97,13 +98,13 @@ fn every_card() -> impl Iterator<Item = &'static Card> {
 }
 
 /// Every card file. `cards::defs` makes them anew each time.
-fn defs() -> impl Iterator<Item = &'static CardDef> {
+pub(super) fn defs() -> impl Iterator<Item = &'static CardDef> {
     cards::defs().into_iter().map(|d| cards::of(d.print).unwrap())
 }
 
 /// Each script the player may run this turn, with what sets it off.
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Used {
+pub(super) enum Used {
     FromHand,
     /// An Ability used from play.
     InPlay,
@@ -113,7 +114,7 @@ enum Used {
     Stadium,
 }
 
-fn scripts(def: &CardDef) -> Vec<(Used, &Script)> {
+pub(super) fn scripts(def: &CardDef) -> Vec<(Used, &Script)> {
     let mut out = Vec::new();
     match &def.effect {
         CardEffect::Item(s) | CardEffect::Supporter(s) => out.push((Used::FromHand, s)),
@@ -132,7 +133,7 @@ fn scripts(def: &CardDef) -> Vec<(Used, &Script)> {
 }
 
 /// A script's effects, those inside others too.
-fn effects(script: &Script) -> Vec<&Effect> {
+pub(super) fn effects(script: &Script) -> Vec<&Effect> {
     fn walk<'a>(e: &'a Effect, out: &mut Vec<&'a Effect>) {
         out.push(e);
         for inner in e.inner() {
@@ -150,7 +151,7 @@ fn effects(script: &Script) -> Vec<&Effect> {
 
 /// A place a card moves from or to.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
-enum Spot {
+pub(super) enum Spot {
     Hand,
     Deck,
     DeckTop,
@@ -163,6 +164,8 @@ enum Spot {
     Attached,
     Stadium,
     Prizes,
+    /// The opponent's Active, for an effect on the other side (`every_pair.rs`).
+    Opponents,
 }
 
 const SPOTS: [Spot; 11] = [
@@ -192,10 +195,10 @@ fn spot(zone: Zone) -> Option<Spot> {
 }
 
 /// A kind of move of an effect: from where, to where, and whether by chance.
-type Kinds = (Spot, Spot, bool);
+pub(super) type Kinds = (Spot, Spot, bool);
 
 /// The player's cards an effect moves, by kind, each with which cards it may take.
-fn moves(e: &Effect) -> Vec<(Kinds, Filter)> {
+pub(super) fn moves(e: &Effect) -> Vec<(Kinds, Filter)> {
     let any = Filter::any;
     match e {
         Effect::Discard { from, filter, .. } => {
@@ -272,6 +275,8 @@ struct Wants {
     skips_stage_1: bool,
     /// Something to take off or put right: a Tool that raises a Retreat Cost.
     tool: bool,
+    /// Damage counters on one of the player's Pokémon.
+    counters: bool,
 }
 
 impl Wants {
@@ -316,6 +321,13 @@ impl Wants {
             let onto = e.on_attach.iter().filter_map(|t| t.onto.clone());
             out.at.extend(onto.map(|f| (Spot::Bench, f)));
         }
+        // A Pokémon to put onto the Bench it watches.
+        if let Some(BenchTrigger { on, .. }) = &def.when_benched {
+            let BenchedPokemon::Passing(filter) = &on.which else {
+                unreachable!("a card in play watches for others")
+            };
+            out.at.push((Spot::Hand, filter.clone()));
+        }
         for (_, script) in scripts(def) {
             script.conditions.iter().for_each(|c| out.condition(*c));
             for e in effects(script) {
@@ -327,6 +339,7 @@ impl Wants {
                     Effect::Attach { onto, .. } => out.at.push((Spot::Bench, onto.clone())),
                     Effect::EvolveSkippingStage1 => out.skips_stage_1 = true,
                     Effect::DiscardTools { .. } => out.tool = true,
+                    Effect::MoveCounters { .. } => out.counters = true,
                     _ => {}
                 }
             }
@@ -335,13 +348,13 @@ impl Wants {
     }
 }
 
-/// A card that passes: a usual one, else one with a card file, else any, not `but`.
-fn passing(filter: &Filter, but: &str) -> Option<&'static str> {
+/// A card that passes: a usual one, else one with a card file, else any, of none of the names in `but`.
+fn passing(filter: &Filter, but: &[&str]) -> Option<&'static str> {
     let usual = USUAL.iter().copied();
     let filed = defs().map(|d| d.print);
     let all = every_card().map(|c| c.id.as_str());
     let mut found = usual.chain(filed).chain(all);
-    found.find(|p| card_of(p).name != card_of(but).name && filter.passes(card_of(p)))
+    found.find(|p| !but.contains(&card_of(p).name.as_str()) && filter.passes(card_of(p)))
 }
 
 /// A card of the name, one with a card file first.
@@ -353,7 +366,7 @@ fn named(name: &str) -> &'static str {
 }
 
 /// What a Pokémon evolved from, its Basic first, and the card itself.
-fn stack(print: &'static str) -> Vec<&'static str> {
+pub(super) fn stack(print: &'static str) -> Vec<&'static str> {
     let mut out = vec![print];
     while let Some(from) = &card_of(out[0]).evolves_from {
         out.insert(0, named(from));
@@ -408,25 +421,29 @@ fn carrier(kind: Kinds, print: &str) -> Option<(&'static str, Used)> {
 
 /// A Pokémon in play since last turn: its stack from the Basic up, and what is attached.
 #[derive(Clone, Debug, Default)]
-struct InPlayNow {
-    stack: Vec<&'static str>,
-    attached: Vec<&'static str>,
+pub(super) struct InPlayNow {
+    pub(super) stack: Vec<&'static str>,
+    pub(super) attached: Vec<&'static str>,
 }
 
 /// Your turn 2 going second, the prizes known (6 fillers), the opponent with 2 Benched.
 #[derive(Clone, Debug, Default)]
-struct Board {
+pub(super) struct Board {
     /// The Active first.
-    pokemon: Vec<InPlayNow>,
-    stadium: Option<&'static str>,
-    hand: Vec<&'static str>,
-    discard: Vec<&'static str>,
-    deck: Vec<&'static str>,
-    top: Vec<&'static str>,
-    bottom: Vec<&'static str>,
-    asleep: bool,
-    their_prizes: Option<u32>,
-    knocked_out: bool,
+    pub(super) pokemon: Vec<InPlayNow>,
+    pub(super) stadium: Option<&'static str>,
+    pub(super) hand: Vec<&'static str>,
+    pub(super) discard: Vec<&'static str>,
+    pub(super) deck: Vec<&'static str>,
+    pub(super) top: Vec<&'static str>,
+    pub(super) bottom: Vec<&'static str>,
+    pub(super) asleep: bool,
+    /// The Active has a damage counter.
+    pub(super) damaged: bool,
+    pub(super) their_prizes: Option<u32>,
+    pub(super) knocked_out: bool,
+    /// The opponent's Active, a Basic, with a Tool. `None`: Makuhita.
+    pub(super) theirs: Option<&'static str>,
 }
 
 impl Board {
@@ -439,7 +456,7 @@ impl Board {
         }
     }
 
-    fn build(&self) -> Session<'static> {
+    pub(super) fn build(&self) -> Session<'static> {
         let mut list: Vec<&'static str> = vec![FILLER; 6 + 6 + 2];
         for p in &self.pokemon {
             list.extend(p.stack.iter().chain(&p.attached));
@@ -456,7 +473,12 @@ impl Board {
         let first = self.pokemon[0].stack[0];
         let hand = [first, FILLER, FILLER, FILLER, FILLER, FILLER, FILLER];
         // One print, so a draw of the opponent's has one outcome.
-        let theirs = contents(&[(MAKUHITA, 40)]);
+        let mut theirs = vec![(MAKUHITA, 40)];
+        let mut their_hand = [MAKUHITA; 7];
+        if let Some(active) = self.theirs {
+            theirs.extend([(active, 1), (GUARD_TOOL, 1)]);
+            their_hand[0] = active;
+        }
         let mut s = against(
             1,
             Side {
@@ -467,8 +489,8 @@ impl Board {
                 draw: FILLER,
             },
             Side {
-                deck: theirs,
-                hand: &[MAKUHITA; 7],
+                deck: contents(&theirs),
+                hand: &their_hand,
                 bench: 2,
                 prizes: &[MAKUHITA; 6],
                 draw: MAKUHITA,
@@ -493,6 +515,10 @@ impl Board {
         }
         if let Some(stadium) = self.stadium {
             deal.deal(stadium, Zone::Stadium);
+        }
+        if self.theirs.is_some() {
+            let on = s.state().players[1].active.as_ref().unwrap().stack[0];
+            deal.deal_to(1, GUARD_TOOL, Zone::Attached { on });
         }
         s = with_changes(&s, deal.changes);
         // The opponent's turn, then yours.
@@ -540,6 +566,12 @@ impl Board {
             let taken = s.state().players[1].prizes[..6 - left as usize].to_vec();
             deal.moved(taken, Zone::Hand);
         }
+        if self.damaged {
+            deal.changes.push(ChangeKind::Counters {
+                pokemon: bottoms[0],
+                count: 1,
+            });
+        }
         if self.asleep {
             deal.changes.push(ChangeKind::Condition {
                 pokemon: bottoms[0],
@@ -566,10 +598,14 @@ impl Deal {
     }
 
     fn deal(&mut self, print: &str, zone: Zone) -> Id {
+        self.deal_to(0, print, zone)
+    }
+
+    fn deal_to(&mut self, player: Player, print: &str, zone: Zone) -> Id {
         let id = self.next;
         self.next += 1;
         self.changes.push(ChangeKind::FromDeck {
-            player: 0,
+            player,
             cards: vec![NewCard {
                 id,
                 card: Some(print.into()),
@@ -591,39 +627,40 @@ impl Deal {
 // ---- the boards of a card ----------------------------------------------------------------------
 
 /// Where a card starts, and the kinds of move that bring it from there.
-type Route = (Spot, Vec<Kinds>);
+pub(super) type Route = (Spot, Vec<Kinds>);
 
-struct Case {
-    print: &'static str,
-    route: Route,
-    asleep: bool,
-    board: Board,
-    goals: Vec<Goal>,
+/// A board, and the questions asked on it.
+pub(super) struct Case {
+    /// The cards it is for, each with where it starts.
+    pub(super) cards: Vec<(&'static str, Route)>,
+    pub(super) asleep: bool,
+    pub(super) board: Board,
+    pub(super) goals: Vec<Goal>,
 }
 
 impl Case {
-    fn name(&self) -> String {
-        let (start, by) = &self.route;
+    pub(super) fn name(&self) -> String {
+        let cards: Vec<String> = self.cards.iter().map(|(p, r)| Self::placed(p, r)).collect();
+        let asleep = if self.asleep { ", the Active Asleep" } else { "" };
+        format!("{}{asleep}", cards.join(" with "))
+    }
+
+    fn placed(print: &str, (start, by): &Route) -> String {
         let by: Vec<String> = by
             .iter()
             .map(|(from, to, drawn)| format!("{from:?}→{to:?}{}", if *drawn { " (by chance)" } else { "" }))
             .collect();
-        let asleep = if self.asleep { ", the Active Asleep" } else { "" };
         let by = if by.is_empty() {
             String::new()
         } else {
             format!(" by {}", by.join(", "))
         };
-        format!(
-            "{} ({}) from {start:?}{by}{asleep}",
-            card_of(self.print).name,
-            self.print
-        )
+        format!("{} ({print}) from {start:?}{by}", card_of(print).name)
     }
 }
 
 /// Whether a card of this kind can be there, and if not, why.
-fn can_start(card: &Card, start: Spot) -> Result<(), &'static str> {
+pub(super) fn can_start(card: &Card, start: Spot) -> Result<(), &'static str> {
     let pokemon = card.kind == Kind::Pokemon;
     match start {
         Spot::Hand | Spot::Deck | Spot::DeckTop | Spot::DeckBottom | Spot::Discard => Ok(()),
@@ -633,6 +670,7 @@ fn can_start(card: &Card, start: Spot) -> Result<(), &'static str> {
         Spot::Stadium if card.is_stadium() => Ok(()),
         // A route only once an effect takes one (a Knock Out's Prize cards aren't read).
         Spot::Prizes => Ok(()),
+        Spot::Opponents => Err("only the boards of two cards have the opponent's own"),
         _ => Err("the rules never put a card of its kind there"),
     }
 }
@@ -717,18 +755,9 @@ fn left_out(print: &'static str) -> Vec<(Spot, Option<Kinds>, &'static str)> {
     out
 }
 
-/// The board for a route, and the questions asked on it.
+/// The board for a route: the card, and the cards that bring it.
 fn case(def: &'static CardDef, route: Route, asleep: bool) -> Case {
     let print = def.print;
-    let card = card_of(print);
-    let mut b = Board {
-        asleep,
-        // More than any one draw takes, so that a card more or fewer drawn changes the odds.
-        deck: [&[SOLROCK][..], &[FILLER; 7]].concat(),
-        hand: vec![FIGHTING],
-        ..Board::default()
-    };
-    let mut wants = vec![Wants::of(def)];
     let mut brought: Vec<(&'static str, Used)> = Vec::new();
     for kind in &route.1 {
         brought.extend(carrier(*kind, print));
@@ -738,10 +767,31 @@ fn case(def: &'static CardDef, route: Route, asleep: bool) -> Case {
         let searches = carriers((Spot::Deck, Spot::Hand, false));
         let other = searches
             .into_iter()
-            .find(|(d, _, f)| d.print != print && !f.passes(card));
+            .find(|(d, _, f)| d.print != print && !f.passes(card_of(print)));
         brought.extend(other.map(|(d, used, _)| (d.print, used)));
     }
-    wants.extend(brought.iter().map(|(p, _)| Wants::of(cards::of(p).unwrap())));
+    board_for(vec![(print, route)], &brought, asleep)
+}
+
+/// The board that has these cards where they start, `brought` ready to be used, and what the
+/// texts of all of them ask for; and the questions asked on it.
+pub(super) fn board_for(
+    placed: Vec<(&'static str, Route)>,
+    brought: &[(&'static str, Used)],
+    asleep: bool,
+) -> Case {
+    let names: Vec<&str> = placed.iter().map(|(p, _)| card_of(p).name.as_str()).collect();
+    let mut b = Board {
+        asleep,
+        // More than any one draw takes, so that a card more or fewer drawn changes the odds.
+        deck: [&[SOLROCK][..], &[FILLER; 7]].concat(),
+        hand: vec![FIGHTING],
+        ..Board::default()
+    };
+    // The opponent's asks nothing of the player's side.
+    let mine = placed.iter().filter(|(_, route)| route.0 != Spot::Opponents);
+    let texts = mine.map(|(p, _)| *p).chain(brought.iter().map(|(p, _)| *p));
+    let wants: Vec<Wants> = texts.map(|p| Wants::of(cards::of(p).unwrap())).collect();
     // The Active: one the texts ask for, the dearest to retreat, else Riolu (2).
     let active = wants
         .iter()
@@ -750,7 +800,9 @@ fn case(def: &'static CardDef, route: Route, asleep: bool) -> Case {
     let riolu = (RIOLU, card_of(RIOLU));
     let first = match active {
         Some((_, f)) if !f.passes(riolu.1) => every_card()
-            .filter(|c| c.stage.as_deref() == Some("Basic") && c.name != card.name && f.passes(c))
+            .filter(|c| {
+                c.stage.as_deref() == Some("Basic") && !names.contains(&c.name.as_str()) && f.passes(c)
+            })
             .max_by_key(|c| (c.retreat.unwrap_or(0), std::cmp::Reverse(&c.id)))
             .map_or(RIOLU, |c| c.id.as_str()),
         _ => riolu.0,
@@ -762,6 +814,14 @@ fn case(def: &'static CardDef, route: Route, asleep: bool) -> Case {
         attached: Vec::new(),
     });
     b.bench(vec![MAKUHITA]);
+    // The Active's own cards are put there for one text only; another's go onto the Bench.
+    let on_active = |(_, route): &(&str, Route)| matches!(route.0, Spot::Active | Spot::Stack);
+    let mut active_taken = placed.len() > 1 && placed.iter().any(on_active);
+    let as_active =
+        |b: &mut Board, taken: &mut bool, stack: Vec<&'static str>| match std::mem::replace(taken, true) {
+            false => b.pokemon[0].stack = stack,
+            true => b.bench(stack),
+        };
     for w in &wants {
         for (at, filter) in &w.at {
             // Off a stack comes an Evolution card.
@@ -773,7 +833,7 @@ fn case(def: &'static CardDef, route: Route, asleep: bool) -> Case {
                 }
                 _ => filter.clone(),
             };
-            let Some(found) = passing(&filter, print) else {
+            let Some(found) = passing(&filter, &names) else {
                 continue;
             };
             match at {
@@ -792,7 +852,7 @@ fn case(def: &'static CardDef, route: Route, asleep: bool) -> Case {
                 }
                 Spot::Attached => b.pokemon[1].attached.push(found),
                 // The Active devolves: it wakes up and has another Retreat Cost.
-                Spot::Stack => b.pokemon[0].stack = stack(found),
+                Spot::Stack => as_active(&mut b, &mut active_taken, stack(found)),
                 _ => {}
             }
         }
@@ -804,34 +864,38 @@ fn case(def: &'static CardDef, route: Route, asleep: bool) -> Case {
         }
         if let Some(t) = w.energy {
             let energy = crate::cards::dsl::basic_energy().of_type(t);
-            b.hand.extend(passing(&energy, print));
+            b.hand.extend(passing(&energy, &names));
         }
-        b.their_prizes = b.their_prizes.or(w.their_prizes);
+        // "3 or fewer" holds with the exact number another text asks for.
+        b.their_prizes = b.their_prizes.into_iter().chain(w.their_prizes).min();
         b.knocked_out |= w.knocked_out;
+        b.damaged |= w.counters;
         if w.skips_stage_1 {
             let two = defs()
                 .map(|d| d.print)
                 .find(|p| card_of(p).stage.as_deref() == Some("Stage 2") && *p != FILLER);
-            let two = if card.stage.as_deref() == Some("Stage 2") {
-                Some(print)
-            } else {
-                two
-            };
+            let own = placed.iter().map(|(p, _)| *p);
+            let own = own
+                .filter(|p| card_of(p).stage.as_deref() == Some("Stage 2"))
+                .next();
+            let two = own.or(two);
             if let Some(two) = two {
                 let basic = stack(two)[0];
                 assert!(skips_stage_1(cards(), card_of(two), &card_of(basic).name));
                 // The Active evolves: it wakes up and has another Retreat Cost.
-                b.pokemon[0].stack = vec![basic];
-                b.hand.extend((two != print).then_some(two));
+                as_active(&mut b, &mut active_taken, vec![basic]);
+                b.hand.extend((own != Some(two)).then_some(two));
             }
         }
         if w.tool {
             // 1 more than 1: too dear until the Tool is gone.
-            b.pokemon[0].stack = vec![ABRA];
+            if !std::mem::replace(&mut active_taken, true) {
+                b.pokemon[0].stack = vec![ABRA];
+            }
             b.pokemon[0].attached.push(HEAVY_TOOL);
         }
     }
-    for &(p, used) in &brought {
+    for &(p, used) in brought {
         match used {
             Used::FromHand | Used::Attached => b.hand.push(p),
             Used::InPlay => b.bench(stack(p)),
@@ -846,6 +910,65 @@ fn case(def: &'static CardDef, route: Route, asleep: bool) -> Case {
             }
         }
     }
+    let spots = placed.iter().filter(|(print, route)| match route.0 {
+        Spot::Bench => true,
+        Spot::Active | Spot::Opponents => false,
+        _ => card_of(print).evolves_from.is_some() && !asleep,
+    });
+    b.pokemon.truncate(6 - spots.count());
+    for (print, route) in &placed {
+        put(&mut b, print, route, brought, asleep);
+    }
+    // The questions: the cards there are to get, who is Active, what is attached and which
+    // attacks can be used.
+    let mut goals = Vec::new();
+    let elsewhere = placed
+        .iter()
+        .filter(|(_, route)| !matches!(route.0, Spot::Hand | Spot::Opponents));
+    goal_cards.extend(elsewhere.map(|(print, _)| *print));
+    goal_cards.dedup();
+    for p in &goal_cards {
+        goals.push(in_hand(p, 1));
+        if card_of(p).kind == Kind::Pokemon || card_of(p).is_stadium() {
+            goals.push(in_play(p, Place::InPlay));
+        }
+    }
+    let mine = || {
+        let of_mine = placed.iter().filter(|(_, route)| route.0 != Spot::Opponents);
+        of_mine.map(|(print, _)| *print)
+    };
+    benched.extend(mine().filter(|p| card_of(p).kind == Kind::Pokemon));
+    for p in &benched {
+        goals.push(in_play(p, Place::Active));
+        goals.push(Goal::EnergyAttached {
+            pokemon: name(p),
+            energy: None,
+            at_least: 2,
+        });
+    }
+    let actives: Vec<&str> = [first, MAKUHITA].into_iter().chain(mine()).collect();
+    for p in actives.iter().filter(|p| card_of(p).kind == Kind::Pokemon) {
+        for attack in &card_of(p).attacks {
+            goals.push(can_attack(p, &attack.name));
+        }
+    }
+    let mut seen = Vec::new();
+    goals.retain(|g| {
+        let new = !seen.contains(g);
+        seen.push(g.clone());
+        new
+    });
+    Case {
+        cards: placed,
+        asleep,
+        board: b,
+        goals,
+    }
+}
+
+/// Puts a card where it starts.
+fn put(b: &mut Board, print: &'static str, route: &Route, brought: &[(&'static str, Used)], asleep: bool) {
+    let card = card_of(print);
     // The card itself. One that evolves has what it evolves from in play.
     let below = {
         let mut below = if card.kind == Kind::Pokemon {
@@ -884,60 +1007,21 @@ fn case(def: &'static CardDef, route: Route, asleep: bool) -> Case {
             let along = route.1.first().is_some_and(|(_, to, _)| *to == Spot::Deck);
             let on = brought.first().filter(|_| along).map(|(p, _)| stack(p));
             let on = b.pokemon.iter().position(|p| Some(&p.stack) == on.as_ref());
-            b.pokemon[on.unwrap_or(0)].attached.push(print);
+            let tool = |p: &InPlayNow| p.attached.iter().any(|a| card_of(a).is_tool());
+            // One Tool on each Pokémon.
+            let free = b.pokemon.iter().position(|p| !card.is_tool() || !tool(p));
+            b.pokemon[on.or(free).unwrap_or(0)].attached.push(print);
         }
         Spot::Stadium => b.stadium = Some(print),
         Spot::Prizes => unimplemented!("an effect takes a Prize card: put {print} there"),
+        Spot::Opponents => b.theirs = Some(print),
     }
     if !matches!(route.0, Spot::Active | Spot::Bench) {
-        put_below(&mut b);
-    }
-    // The questions: the cards there are to get, who is Active, what is attached and which
-    // attacks can be used.
-    let mut goals = Vec::new();
-    if !matches!(route.0, Spot::Hand) {
-        goal_cards.push(print);
-    }
-    goal_cards.dedup();
-    for p in &goal_cards {
-        goals.push(in_hand(p, 1));
-        if card_of(p).kind == Kind::Pokemon || card_of(p).is_stadium() {
-            goals.push(in_play(p, Place::InPlay));
-        }
-    }
-    if card.kind == Kind::Pokemon {
-        benched.push(print);
-    }
-    for p in &benched {
-        goals.push(in_play(p, Place::Active));
-        goals.push(Goal::EnergyAttached {
-            pokemon: name(p),
-            energy: None,
-            at_least: 2,
-        });
-    }
-    let actives = [first, MAKUHITA, print];
-    for p in actives.iter().filter(|p| card_of(p).kind == Kind::Pokemon) {
-        for attack in &card_of(p).attacks {
-            goals.push(can_attack(p, &attack.name));
-        }
-    }
-    let mut seen = Vec::new();
-    goals.retain(|g| {
-        let new = !seen.contains(g);
-        seen.push(g.clone());
-        new
-    });
-    Case {
-        print,
-        route,
-        asleep,
-        board: b,
-        goals,
+        put_below(b);
     }
 }
 
-fn cases() -> Vec<Case> {
+pub(super) fn cases() -> Vec<Case> {
     let mut out = Vec::new();
     for def in defs() {
         for route in routes(def.print) {
@@ -954,17 +1038,33 @@ fn cases() -> Vec<Case> {
 // ---- the check ---------------------------------------------------------------------------------
 
 #[derive(Default)]
-struct Checked {
+pub(super) struct Checked {
     boards: usize,
     questions: usize,
     /// Of them, neither 0% nor 100%.
     open: usize,
     thinned: Vec<String>,
-    too_big: Vec<String>,
+    pub(super) too_big: Vec<String>,
     wrong: Vec<String>,
     /// Each word some board has, and whether the odds fall somewhere without it.
     words: BTreeMap<String, bool>,
     slow: Vec<(u128, String)>,
+}
+
+impl Checked {
+    /// The words no board's odds fall without.
+    pub(super) fn silent(&self) -> BTreeSet<&str> {
+        let silent = self.words.iter().filter(|(_, falls)| !**falls);
+        silent.map(|(word, _)| word.as_str()).collect()
+    }
+
+    /// The slowest questions, and the odds that are lower by thinning.
+    pub(super) fn print(&self) {
+        for (ms, what) in self.slow.iter().take(5) {
+            println!("{ms} ms: {what}");
+        }
+        println!("lower by thinning: {:#?}", self.thinned);
+    }
 }
 
 /// The forward search's finished odds with this word's description hidden, if any, and what is
@@ -985,9 +1085,9 @@ fn check(case: &Case, hide: bool, cap: u64, out: &Mutex<Checked>) {
     let s = case.board.build();
     let record = s.record().clone();
     out.lock().unwrap().boards += 1;
-    let def = cards::of(case.print).unwrap();
     let mut words: Vec<(String, Word)> = Vec::new();
-    for (text, word) in parts(def).into_iter().flat_map(|(_, _, w)| w) {
+    let defs = case.cards.iter().map(|(p, _)| cards::of(p).unwrap());
+    for (text, word) in defs.flat_map(parts).flat_map(|(_, _, w)| w) {
         if !words.iter().any(|(_, w)| *w == word) {
             words.push((label(&text), word));
         }
@@ -1066,23 +1166,17 @@ fn check(case: &Case, hide: bool, cap: u64, out: &Mutex<Checked>) {
     }
 }
 
-/// Every `every`th board.
-fn run(every: usize, hide: bool, cap: u64) -> Checked {
-    let count = cases().len();
-    let (next, out) = (AtomicUsize::new(0), Mutex::new(Checked::default()));
+/// Does it for each of them, on half the computer's threads.
+pub(super) fn on_threads<T: Sync>(all: &[T], each: &(dyn Fn(&T) + Sync)) {
+    let next = AtomicUsize::new(0);
     let threads = std::thread::available_parallelism()
         .map_or(4, |n| n.get() / 2)
         .max(1);
     std::thread::scope(|scope| {
         for _ in 0..threads {
             let work = || {
-                let cases = cases();
-                loop {
-                    let at = next.fetch_add(1, Ordering::SeqCst) * every;
-                    if at >= count {
-                        break;
-                    }
-                    check(&cases[at], hide, cap, &out);
+                while let Some(one) = all.get(next.fetch_add(1, Ordering::SeqCst)) {
+                    each(one);
                 }
             };
             std::thread::Builder::new()
@@ -1091,6 +1185,13 @@ fn run(every: usize, hide: bool, cap: u64) -> Checked {
                 .unwrap();
         }
     });
+}
+
+/// Every `every`th of the boards.
+pub(super) fn run(cases: &[Case], every: usize, hide: bool, cap: u64) -> Checked {
+    let out = Mutex::new(Checked::default());
+    let sample: Vec<&Case> = cases.iter().step_by(every).collect();
+    on_threads(&sample, &|case| check(case, hide, cap, &out));
     let mut out = out.into_inner().unwrap();
     out.slow.sort();
     out.slow.reverse();
@@ -1127,12 +1228,16 @@ fn a_card_that_only_draws_found_by_a_draw_is_played() {
     assert!(close(odds, by_hand), "{odds}, {by_hand}");
 }
 
+/// No odds are wrong, and few questions are too big to ask.
+pub(super) fn assert_right(out: &Checked) {
+    assert!(out.wrong.is_empty(), "{:#?}", out.wrong);
+    assert!(out.questions > 10 * out.too_big.len(), "{:#?}", out.too_big);
+}
+
 /// One board in `PART`; the rest by hand, below.
 #[test]
 fn a_card_by_a_route_has_the_plain_references_odds() {
-    let out = run(PART, false, MOST_IN_SUITE);
-    assert!(out.wrong.is_empty(), "{:#?}", out.wrong);
-    assert!(out.questions > 10 * out.too_big.len(), "{:#?}", out.too_big);
+    assert_right(&run(&cases(), PART, false, MOST_IN_SUITE));
 }
 
 /// Every board. Prints where each card isn't and why, and the odds that are lower by thinning.
@@ -1153,21 +1258,12 @@ fn every_card_by_every_route_has_the_plain_references_odds() {
         let some = cards.iter().take(8).copied().collect::<Vec<_>>().join(", ");
         println!("{what}: {} cards ({some}…)", cards.len());
     }
-    let out = run(1, true, MOST);
-    for (ms, what) in out.slow.iter().take(5) {
-        println!("{ms} ms: {what}");
-    }
-    println!("lower by thinning: {:#?}", out.thinned);
+    let out = run(&cases(), 1, true, MOST);
+    out.print();
     assert!(out.wrong.is_empty(), "{:#?}", out.wrong);
     assert!(out.too_big.is_empty(), "{:#?}", out.too_big);
-    let silent: BTreeSet<&str> = out
-        .words
-        .iter()
-        .filter(|(_, falls)| !**falls)
-        .map(|(w, _)| w.as_str())
-        .collect();
     assert_eq!(
-        silent,
+        out.silent(),
         BTreeSet::from(SILENT),
         "words no board's odds fall without"
     );

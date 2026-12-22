@@ -5,7 +5,8 @@
 //!
 //! **A play only thins** when the exhaustive search's line after it, played by the engine without
 //! it, still reaches the goal after every draw with which the line reaches it: every later
-//! play, pick and draw goes through the same, but for the ones the line can do without. Where
+//! play, pick and draw goes through the same, but for the ones the line can do without, and a
+//! pick that can't be the same is any the player could make there. Where
 //! the thinner deck ran out in a draw, the other one takes the same cards and more. A play that
 //! leaves a card more in the deck for a later draw doesn't only thin. Then nothing later needed a card the play moved, and all it changed is how
 //! likely each draw is. The same is asked of a pick that takes more cards than another answer.
@@ -246,6 +247,10 @@ impl<'a> Unthinned<'a> {
         let Pair { with, without, same } = &pair;
         // The line is in a play that the other one leaves out.
         let alone = self.mine(without) && !self.mine(with);
+        // A choice only the other one has: a search that finds something there and nothing here.
+        if self.asked(without).is_some() && self.asked(with).is_none() {
+            return self.answers_itself(&pair, with);
+        }
         match with.pause() {
             Pause::Commands(p) if *p == self.search.player => {
                 if !self.mine(without) {
@@ -280,15 +285,14 @@ impl<'a> Unthinned<'a> {
                 if alone {
                     return self.follows(pair.stepped(next, without.clone()));
                 }
-                match (without.pause(), picked(&picks, same)) {
-                    (Pause::Choice(other), Some(picks)) if other.kind == choice.kind => {
-                        let mut then = without.clone();
-                        match then.answer(&picks) {
-                            Ok(()) => self.follows(pair.stepped(next, then)),
-                            Err(_) => Ok(false),
-                        }
-                    }
-                    _ => Ok(false),
+                if self.asked(without).is_none_or(|other| other.kind != choice.kind) {
+                    return Ok(false);
+                }
+                let mut then = without.clone();
+                match picked(&picks, same).map(|picks| then.answer(&picks)) {
+                    Some(Ok(())) => self.follows(pair.stepped(next, then)),
+                    // Not the same cards: a hand discarded whole is another hand there.
+                    _ => self.answers_itself(&pair, &next),
                 }
             }
             Pause::Choice(choice) => {
@@ -329,6 +333,27 @@ impl<'a> Unthinned<'a> {
                 Ok(true)
             }
         }
+    }
+
+    /// The choice of the player's that the position waits on.
+    fn asked<'s>(&self, s: &'s Session<'a>) -> Option<&'s Choice> {
+        match s.pause() {
+            Pause::Choice(choice) if choice.player == self.search.player => Some(choice),
+            _ => None,
+        }
+    }
+
+    /// Whether the line, now at `with`, is followed from some answer of its own to the choice the
+    /// one without the play waits on: it is the player's line too.
+    fn answers_itself(&self, pair: &Pair<'a>, with: &Session<'a>) -> Result<bool, SolveError> {
+        let choice = self.asked(&pair.without).expect("it waits on one");
+        for picks in answers_of(choice) {
+            let then = answered(&pair.without, &picks);
+            if self.follows(pair.stepped(with.clone(), then))? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// The outcomes of the chance `without` waits on that have what this one of `chance` has: the

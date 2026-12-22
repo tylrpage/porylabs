@@ -23,6 +23,7 @@ mod draw_before_shuffle;
 mod drawing_abilities;
 mod draws_on_pieces;
 mod energy_attached;
+mod every_pair;
 mod every_word;
 mod folded_parts;
 mod free_thins;
