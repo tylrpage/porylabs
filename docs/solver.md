@@ -3951,8 +3951,10 @@ too high.
 **Merging.** Every other card is **ignored**, and a draw counts ignored cards by **kind**:
 cards of a kind are alike for the rest of the turn. A play that makes more than one search
 (Hilda) may have room for ignored cards beside a wanted one, so the kinds are split by which of
-those searches find them, and only those searches take ignored cards. The search checks the
-claim itself: `Work::told_apart` lists cards a draw took as alike that a later position told
+those searches find them, and only those searches take ignored cards. In the deck and the prizes
+more is alike: with no draw left that can help, a card there matters only if a search still
+finds it, so which Items are prized no longer splits anything. The search checks the claim
+itself: `Work::told_apart` lists cards a draw took as alike that a later position told
 apart. It must be empty.
 
 **Depth.** The search looks at lines with no draw, then at most one, then two, and so on. A draw

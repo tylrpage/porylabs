@@ -48,6 +48,10 @@ struct Turn<'a> {
     /// The cards being played now, and the Pokémon whose Ability is being used, by the
     /// decklist's print.
     pending: BTreeSet<&'a str>,
+    /// The steps left of the play being resolved draw, and the player's prints that a deck
+    /// search among them finds.
+    drawing: bool,
+    finding: BTreeSet<&'a str>,
     /// `Condition::KnockedOutLastTurn`.
     knocked_out: bool,
     /// The names of the player's Pokémon that used their Ability this turn.
@@ -82,6 +86,10 @@ pub(super) struct Relevant {
     /// kind: the cards of a kind are alike for the rest
     /// of the turn (`Relevance::kinds`).
     pub(super) ignored: Vec<Vec<Print>>,
+    /// With no draw left that can help, the prints alike in the deck and the prizes, by kind: a
+    /// card there matters only if a search still finds it, whatever it would do in the hand.
+    /// `None`: as `ignored`.
+    deck: Option<Vec<Vec<Print>>>,
     /// The searches the kinds are split by. Only these may take ignored cards: which cards of a
     /// kind another search finds depends on the card.
     pub(super) roomy: Vec<&'static Filter>,
@@ -93,22 +101,33 @@ pub(super) struct Relevant {
     pub(super) hand_size: bool,
 }
 
+/// Where the cards a chance step dealt went.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub(super) enum Dealt {
+    /// Into the hand.
+    Drawn,
+    /// Into the prizes, or left in the deck.
+    Prized,
+}
+
 impl Relevant {
-    /// The cards alike at `earlier` that are told apart here, if any: a draw at `earlier` dealt
-    /// one of them for all, so the odds from here on would be of that one.
-    pub(super) fn tells_apart<'r>(&self, earlier: &'r Relevant) -> Option<&'r [Print]> {
+    /// The prints alike where they were dealt, by kind.
+    pub(super) fn alike(&self, dealt: Dealt) -> &[Vec<Print>] {
+        match (dealt, &self.deck) {
+            (Dealt::Prized, Some(deck)) => deck,
+            _ => &self.ignored,
+        }
+    }
+
+    /// The cards alike at `earlier` that are told apart here, if any: a chance step at `earlier`
+    /// dealt one of them for all, so the odds from here on would be of that one.
+    pub(super) fn tells_apart<'r>(&self, earlier: &'r Relevant, dealt: Dealt) -> Option<&'r [Print]> {
         let alike = |kind: &&Vec<Print>| {
-            kind.len() < 2
-                || self
-                    .ignored
-                    .iter()
-                    .any(|now| kind.iter().all(|p| now.contains(p)))
+            let now = self.alike(dealt);
+            kind.len() < 2 || now.iter().any(|now| kind.iter().all(|p| now.contains(p)))
         };
-        earlier
-            .ignored
-            .iter()
-            .find(|kind| !alike(kind))
-            .map(Vec::as_slice)
+        let kinds = earlier.alike(dealt);
+        kinds.iter().find(|kind| !alike(kind)).map(Vec::as_slice)
     }
 }
 
@@ -208,6 +227,14 @@ fn with_inner<'e>(effect: &'e Effect, out: &mut Vec<&'e Effect>) {
     }
 }
 
+/// Whether the player draws by it.
+fn draws_cards(effect: &Effect) -> bool {
+    matches!(
+        effect,
+        Effect::Draw { .. } | Effect::DrawUntil { .. } | Effect::DrawFor { .. }
+    )
+}
+
 /// Every effect of a script, its costs first.
 fn effects(script: &Script) -> Vec<&Effect> {
     let mut out = Vec::new();
@@ -282,8 +309,18 @@ impl<'a> Relevance<'a> {
         let in_play = |p: &crate::game::state::PlayerState| {
             p.active.iter().chain(&p.bench).cloned().collect::<Vec<_>>()
         };
+        let deck_search = |e: &Effect, c: &Card| matches!(e, Effect::Search { from: Zone::Deck, filter, .. } if filter.passes(c));
+        let mut ahead = Vec::new();
+        s.effects_ahead().for_each(|e| with_inner(e, &mut ahead));
         Turn {
             draws,
+            drawing: ahead.iter().any(|e| draws_cards(e)),
+            finding: self
+                .prints
+                .iter()
+                .filter(|(_, _, c, _)| ahead.iter().any(|e| deck_search(e, c)))
+                .map(|(p, ..)| *p)
+                .collect(),
             supporter: supporter_played_this_turn(state, self.cards, self.player)
                 || me
                     .pending
@@ -365,9 +402,11 @@ impl<'a> Relevance<'a> {
         }
         let own = |set: &BTreeSet<&str>| set.iter().map(|p| p.to_string()).collect::<BTreeSet<Print>>();
         let roomy = self.roomy_searches(turn, &w);
+        let ignored = self.kinds(&roomy, &w);
         Relevant {
             more_with_draws: false,
-            ignored: self.kinds(&roomy, &w),
+            deck: self.deck_kinds(turn, &w, &ignored, &roomy),
+            ignored,
             roomy,
             in_play: own(&w.in_play),
             plays: own(&w.plays),
@@ -770,40 +809,92 @@ impl<'a> Relevance<'a> {
         kinds.into_iter().map(|(_, prints)| prints).collect()
     }
 
+    /// `Relevant::deck`: the ignored kinds, with the prints that matter but that no search left
+    /// finds joining one of the cards no roomy search takes.
+    fn deck_kinds(
+        &self,
+        turn: &Turn<'a>,
+        w: &Wants<'a>,
+        ignored: &[Vec<Print>],
+        roomy: &[&'static Filter],
+    ) -> Option<Vec<Vec<Print>>> {
+        let scripts = self.scripts_left(turn, w);
+        let steps = || scripts.iter().flat_map(|script| effects(script));
+        if w.hand_size || (turn.draws && (turn.drawing || steps().any(draws_cards))) {
+            return None;
+        }
+        let filters: Vec<&Filter> = steps()
+            .filter_map(|e| match e {
+                Effect::Search {
+                    from: Zone::Deck,
+                    filter,
+                    ..
+                } => Some(filter),
+                _ => None,
+            })
+            .collect();
+        let found =
+            |print: &str, card: &Card| turn.finding.contains(print) || filters.iter().any(|f| f.passes(card));
+        let mut lost: Vec<Print> = Vec::new();
+        let mut kinds: Vec<Vec<Print>> = Vec::new();
+        for kind in ignored {
+            // A kind is what the same roomy searches take: one of its cards speaks for all.
+            let card = kind.first().and_then(|p| self.cards.of_print(p));
+            match card.is_some_and(|c| roomy.iter().any(|f| f.passes(c))) {
+                true => kinds.push(kind.clone()),
+                false => lost.extend(kind.iter().cloned()),
+            }
+        }
+        let matter = self.prints.iter().filter(|(p, ..)| w.loose.contains(p));
+        lost.extend(
+            matter
+                .filter(|(p, _, c, _)| !found(p, c))
+                .map(|(p, ..)| p.to_string()),
+        );
+        kinds.push(lost);
+        Some(kinds)
+    }
+
+    /// The scripts that may still run this turn: those of the plays that help, and of the card
+    /// being played now.
+    fn scripts_left(&self, turn: &Turn<'a>, w: &Wants<'a>) -> Vec<&'static Script> {
+        let mut out: Vec<&'static Script> = Vec::new();
+        for (print, _, card, def) in &self.prints {
+            let Some(def) = def else { continue };
+            if w.plays.contains(print) {
+                out.extend(self.runs(turn, card, def).iter().map(|run| run.script));
+            }
+            if turn.pending.contains(print) {
+                out.extend(def.effect.script());
+            }
+        }
+        out
+    }
+
     /// The filters of the deck searches to the hand that one play makes for more than one card
     /// in all: those of the plays that help, and of the card being played now.
     fn roomy_searches(&self, turn: &Turn<'a>, w: &Wants<'a>) -> Vec<&'static Filter> {
         let mut out: Vec<&'static Filter> = Vec::new();
-        for (print, _, card, def) in &self.prints {
-            let Some(def) = def else { continue };
-            let mut scripts: Vec<&'static Script> = Vec::new();
-            if w.plays.contains(print) {
-                scripts.extend(self.runs(turn, card, def).iter().map(|run| run.script));
+        for script in self.scripts_left(turn, w) {
+            let searches: Vec<(&'static Filter, u32)> = effects(script)
+                .into_iter()
+                .filter_map(|e| match e {
+                    Effect::Search {
+                        from: Zone::Deck,
+                        to: Zone::Hand,
+                        filter,
+                        count,
+                        ..
+                    } => Some((filter, count.max)),
+                    _ => None,
+                })
+                .collect();
+            if searches.iter().fold(0u32, |sum, (_, n)| sum.saturating_add(*n)) < 2 {
+                continue;
             }
-            if turn.pending.contains(print) {
-                scripts.extend(def.effect.script());
-            }
-            for script in scripts {
-                let searches: Vec<(&'static Filter, u32)> = effects(script)
-                    .into_iter()
-                    .filter_map(|e| match e {
-                        Effect::Search {
-                            from: Zone::Deck,
-                            to: Zone::Hand,
-                            filter,
-                            count,
-                            ..
-                        } => Some((filter, count.max)),
-                        _ => None,
-                    })
-                    .collect();
-                if searches.iter().fold(0u32, |sum, (_, n)| sum.saturating_add(*n)) < 2 {
-                    continue;
-                }
-                for (filter, _) in searches {
-                    if !out.contains(&filter) {
-                        out.push(filter);
-                    }
+            for (filter, _) in searches {
+                if !out.contains(&filter) {
+                    out.push(filter);
                 }
             }
         }

@@ -24,7 +24,7 @@ use std::rc::Rc;
 
 use super::key::{Key, Keys};
 use super::map::chance::groups_of;
-use super::relevance::{Relevance, Relevant};
+use super::relevance::{Dealt, Relevance, Relevant};
 use super::{Horizon, Opened, Question, Search, SolveError, SpeedUps, open};
 use crate::cards;
 use crate::engine::{Chance, ChanceKind, Choice, ChoiceKind, Command, Effect, Pause, Pick, Session};
@@ -146,10 +146,10 @@ struct Forward<'a, 'f> {
     positions: Cell<u64>,
     repeats: Cell<u64>,
     bounded: Cell<u64>,
-    /// What mattered at the last draw of the line, and every pair of such a draw and a later
-    /// position checked (`Relevant::tells_apart`).
-    drawn: RefCell<Option<Rc<Relevant>>>,
-    checked: RefCell<HashSet<(*const Relevant, *const Relevant)>>,
+    /// What mattered at the line's last draw and its last look at the prizes, and every pair of
+    /// such a step and a later position checked (`Relevant::tells_apart`).
+    dealt: RefCell<Vec<(Dealt, Rc<Relevant>)>>,
+    checked: RefCell<HashSet<(Dealt, *const Relevant, *const Relevant)>>,
     told_apart: RefCell<BTreeSet<String>>,
     /// By play: how often the ceiling was worked out first, how often it ended the search, and
     /// how often it was asked for (`try_ceiling`).
@@ -215,7 +215,7 @@ pub fn forward(
         positions: Cell::new(0),
         repeats: Cell::new(0),
         bounded: Cell::new(0),
-        drawn: RefCell::default(),
+        dealt: RefCell::default(),
         ceilings: RefCell::default(),
         checked: RefCell::default(),
         told_apart: RefCell::default(),
@@ -338,15 +338,14 @@ impl<'a> Forward<'a, '_> {
     /// What matters here, checked against what the line's last draw took as alike.
     fn relevant(&self, s: &Session<'a>) -> Rc<Relevant> {
         let relevant = self.relevance.at(s, self.depth.get() > 0);
-        if let Some(drawn) = &*self.drawn.borrow()
-            && !Rc::ptr_eq(drawn, &relevant)
-            && self
-                .checked
-                .borrow_mut()
-                .insert((Rc::as_ptr(drawn), Rc::as_ptr(&relevant)))
-            && let Some(cards) = relevant.tells_apart(drawn)
-        {
-            self.told_apart.borrow_mut().extend(cards.iter().cloned());
+        for (dealt, then) in &*self.dealt.borrow() {
+            let pair = (*dealt, Rc::as_ptr(then), Rc::as_ptr(&relevant));
+            if !Rc::ptr_eq(then, &relevant)
+                && self.checked.borrow_mut().insert(pair)
+                && let Some(cards) = relevant.tells_apart(then, *dealt)
+            {
+                self.told_apart.borrow_mut().extend(cards.iter().cloned());
+            }
         }
         relevant
     }
@@ -691,21 +690,27 @@ impl<'a> Forward<'a, '_> {
             self.cut.set(true);
             return Ok(0.0);
         }
+        let dealt = match chance.kind {
+            ChanceKind::Prizes { .. } => Dealt::Prized,
+            _ => Dealt::Drawn,
+        };
         // Its groups go by what matters after it.
         self.depth.set(depth - 1);
         let relevant = self.relevant(s);
         self.depth.set(depth);
-        let key = self.draw_key(s, chance, &relevant);
+        let key = self.draw_key(s, chance, &relevant, dealt);
         if let Some(kept) = self.kept(key.as_ref()).filter(|k| k.answers(depth, least)) {
             return Ok(self.met_before(kept));
         }
-        let classes = classes(&relevant, chance);
+        let classes = classes(relevant.alike(dealt), chance);
         let kinds = classes.len();
         let mut groups = groups_of(chance, classes, count);
         let playing = self.playing.get();
         let outer = self.cut.replace(false);
         self.depth.set(depth - 1);
-        let before = self.drawn.replace(Some(relevant.clone()));
+        let before = self.dealt.borrow().clone();
+        self.dealt.borrow_mut().retain(|(d, _)| *d != dealt);
+        self.dealt.borrow_mut().push((dealt, relevant.clone()));
         let (mut sum, mut left, mut played, mut exact) = (0.0, 1.0f64, 0, true);
         loop {
             let next = {
@@ -727,7 +732,7 @@ impl<'a> Forward<'a, '_> {
             }
         }
         self.depth.set(depth);
-        self.drawn.replace(before);
+        self.dealt.replace(before);
         {
             let mut plays = self.plays.borrow_mut();
             let draws = &mut plays[playing].2;
@@ -745,12 +750,12 @@ impl<'a> Forward<'a, '_> {
 
     /// The draw's key: the position, the draw with its pool by class, and the steps left of the
     /// play.
-    fn draw_key(&self, s: &Session, chance: &Chance, relevant: &Relevant) -> Option<Key> {
+    fn draw_key(&self, s: &Session, chance: &Chance, relevant: &Relevant, dealt: Dealt) -> Option<Key> {
         profile!("forward: draw key");
         let mut key: Key = vec![DRAW];
         key.extend(self.position_key(s, relevant)?);
         let mut chance = chance.clone();
-        for (i, kind) in relevant.ignored.iter().enumerate() {
+        for (i, kind) in relevant.alike(dealt).iter().enumerate() {
             let of_kind = |print: &str| kind.iter().any(|p| p == print);
             let n: u32 = chance
                 .pool
@@ -767,11 +772,11 @@ impl<'a> Forward<'a, '_> {
 }
 
 /// The draw's pool by class: each print that matters, then each kind of ignored cards.
-fn classes(relevant: &Rc<Relevant>, chance: &Chance) -> Vec<Vec<(Print, u32)>> {
+fn classes(alike: &[Vec<Print>], chance: &Chance) -> Vec<Vec<(Print, u32)>> {
     let mut apart = Vec::new();
-    let mut kinds: Vec<Vec<(Print, u32)>> = vec![Vec::new(); relevant.ignored.len()];
+    let mut kinds: Vec<Vec<(Print, u32)>> = vec![Vec::new(); alike.len()];
     for (print, n) in &chance.pool {
-        match relevant.ignored.iter().position(|kind| kind.contains(print)) {
+        match alike.iter().position(|kind| kind.contains(print)) {
             Some(i) => kinds[i].push((print.clone(), *n)),
             None => apart.push(vec![(print.clone(), *n)]),
         }
