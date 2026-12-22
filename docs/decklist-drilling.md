@@ -17,7 +17,7 @@ designed 2026-12-21, not built. **(owner)** marks what the owner decided; the re
 | Archetype, hard | Which deck is this? | Typing, then picking from every archetype (owner) |
 | Staple count | How many copies of this card? | 0 to 4 (owner) |
 | Energy count | How many basic Metal Energy? or: how many Energy in all? (owner) | A number |
-| Tech (proposed) | Which of these is this deck likely to play? | Four choices, one right |
+| Tech (owner) | Which of these is this deck likely to play? | Four choices, one right |
 | Count from a fact | The same, where a card shown changes the usual answer | 0 to 4 |
 
   The page never says that a count question rests on a fact: spotting that is the skill.
@@ -167,7 +167,7 @@ were played in more than one kind. For the 76 pairs of archetype and name played
 Totals stay steady while the kinds vary (Mega Lucario's Dunsparce: 2 or 3 in all, split many ways),
 which is why the count is of the name.
 
-## Tech questions (proposed)
+## Tech questions (owner: both)
 
 A **tech** is a card that 5 to 40% of an archetype's lists play. Two questions, both with four
 choices:
