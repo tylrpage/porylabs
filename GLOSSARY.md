@@ -610,16 +610,16 @@ several turns.
 Allowed to see hidden information (deck order, prizes). The solver never is; a real player
 can't do it.
 
-## Decklist practice
+## Decklist drilling
 
-**Practice question**:
-One question on the Decklist practice page: some cards of a real deck, and either "which archetype?" or
+**Drill question**:
+One question on the Decklist drilling page: some cards of a real deck, and either "which archetype?" or
 "how many copies of this card?".
 _Avoid_: question alone (that is the import's), quiz
 
 **Deck fact**:
 How one card in a deck changes the odds of another, within an archetype, such as "Dragapult with
-Blaziken ex rarely plays Crushing Hammer". It is a practice question's why.
+Blaziken ex rarely plays Crushing Hammer". It is a drill question's why.
 _Avoid_: clue (that is the import's), insight, tell
 
 ## Cards

@@ -14,7 +14,7 @@ the quick calculator. No free-play "Explore" mode ([ADR 0003](docs/adr/0003-anal
 Out of scope for now (needs strong bots): matchup tables, practice opponents, full
 win-probability game review. Not what the site is for: showing decklists, placements or meta
 shares. Tournament decklists (from Limitless) have two uses: an internal test set (just the
-decklists), and decklist practice (M10, [ADR 0016](docs/adr/0016-decklist-practice-from-real-lists.md)),
+decklists), and decklist drilling (M10, [ADR 0016](docs/adr/0016-decklist-drilling-from-real-lists.md)),
 which may show archetype names, some of a deck's cards and card counts, never a whole list.
 Never store player names. No public tool takes the cards seen in a game and predicts the deck:
 it would help players cheat.
@@ -88,7 +88,7 @@ merge commit, never pushing): `docs/parallel-sessions.md`.
 ## Constraints
 - **Standard format only.** Legality from a configurable list of regulation marks.
 - Near-zero running costs: static site, compute client-side. The exceptions run on Cloudflare's
-  free tier: reports, share links, and decklist practice's questions (ADR 0016, decided, not built).
+  free tier: reports, share links, and decklist drilling's questions (ADR 0016, decided, not built).
 - Non-commercial fan site. Never host card images: previews link to TCGdex's CDN, with a
   pokemontcg.io fallback (never Scrydex), one URL per card in `cards.json`. Every page
   carries the "not affiliated with Nintendo / The Pokémon Company / Creatures / GAME FREAK"

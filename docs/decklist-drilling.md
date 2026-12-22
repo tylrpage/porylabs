@@ -1,12 +1,12 @@
-# Decklist practice
+# Decklist drilling
 
 The page where a player practises reading a deck from a few of its cards (M10). Why it is built
-this way, and the model behind it: [ADR 0016](adr/0016-decklist-practice-from-real-lists.md). Status:
+this way, and the model behind it: [ADR 0016](adr/0016-decklist-drilling-from-real-lists.md). Status:
 designed 2026-12-21, not built. **(owner)** marks what the owner decided; the rest is proposed.
 
 ## The page
 
-- "Decklist practice" (owner) at `/decklist-practice`, in the site nav. Endless: one practice question at a time, with a streak (owner).
+- "Decklist drilling" (owner) at `/decklist-drilling`, in the site nav. Endless: one drill question at a time, with a streak (owner).
 - **Shows** some cards of a real deck as card pictures, with ×N for copies seen: as many as the
   question needs (below).
 - **Asks** one of:
@@ -32,25 +32,25 @@ designed 2026-12-21, not built. **(owner)** marks what the owner decided; the re
 
 ## The score
 
-Three numbers on the page while practising (owner), and no other view of them: **right answers**,
+Three numbers on the page while drilling (owner), and no other view of them: **right answers**,
 **questions answered**, and the **current streak**. The first two are all-time. An answer counts
 once, when it is given; a question skipped or left open doesn't count.
 
 Kept in this browser only: no accounts, nothing sent to the server. The two totals are also saved
-by day, unseen, since that can't be worked out later if a history view is ever built.
+by day, unseen, since that can't be worked out later.
 
 ## Missed answers come back (owner: drill what was wrong until it is consistently right)
 
 This is spaced repetition: what was missed is asked again after growing gaps, until it sticks.
 
-- **What comes back is the knowledge, not the question.** Every practice question names the one thing it
+- **What comes back is the knowledge, not the question.** Every drill question names the one thing it
   teaches: recognising an archetype, a card's count in an archetype, or a deck fact. A miss brings
   back that thing with other cards shown, so the player learns the deck and not the picture.
 - **The gaps** (first cut): again about 5 questions later, then after 1, 3, 7 and 21 days. Right
   moves it to the next gap; wrong starts it over. Right after the last gap, it is learned and
   leaves the list.
 - Only missed things are tracked. Something right the first time isn't.
-- Things due are mixed in with new questions, at most about one in three, so practice stays varied. With
+- Things due are mixed in with new questions, at most about one in three, so drilling stays varied. With
   a filter on, only those that match it.
 - **Players aren't told** a question is a repeat, or how many are due (owner): it looks like any
   other, before and after the answer. The developer view shows it (below).
@@ -70,7 +70,7 @@ right answers in one sitting.
 
 ## Developer view (owner: see which questions appear, and why)
 
-`/dev/decklist-practice`: the same page with a panel beside each question. Like the other `/dev`
+`/dev/decklist-drilling`: the same page with a panel beside each question. Like the other `/dev`
 pages it is on the live site but linked from nowhere, so it works on the owner's phone with that
 browser's own history. It shows:
 
@@ -180,7 +180,7 @@ list counts once, and keeps one only if:
 1. Fetch new tournaments from Limitless's API (at most 50 requests per 5 minutes). Names of
    players are dropped before anything is saved.
 2. Find the deck facts.
-3. Write practice questions from well-known lists (first cut: played 5 times or more, in an
+3. Write drill questions from well-known lists (first cut: played 5 times or more, in an
    archetype with 60 or more entries). A question is kept only when it has few enough right
    answers and the list's own answer is one of them (above).
 4. Check the new set (enough questions, enough archetypes), then swap it in at once. If anything
@@ -193,7 +193,7 @@ Proposed home: a scheduled GitHub Action, with a Cloudflare token as a repo secr
 A D1 database of its own, like shares, with a Pages Function rate limited per visitor like the
 other endpoints.
 
-**Practice questions are found by what they are about** (owner: fields, not ids). One row each:
+**Drill questions are found by what they are about** (owner: fields, not ids). One row each:
 
 | Field | Holds |
 |---|---|
@@ -213,7 +213,7 @@ other endpoints.
 - **Cards are saved by print** and looked up by any print of the card, since a card's id in
   `cards.json` moves to its newest reprint (`data/README.md`). An archetype is Limitless's name for
   it: if they rename one, misses about it wait and are dropped like any other (above).
-- **Mixed practice** (no filter) reads a ready-made batch of 20, one row, written by the job with the
+- **Mixed drilling** (no filter) reads a ready-made batch of 20, one row, written by the job with the
   popular archetypes weighted. Picking at random from all 3,000 on each request would read them
   all, and spend D1's free 5 million daily reads in about 1,600 requests.
 
@@ -234,5 +234,5 @@ request takes the cards seen in a game (ADR 0016).
 
 ## Later
 
-A history view (right and answered by day; owner: low priority); a daily set of 10 for everyone; a page of deck facts per archetype; what each archetype shows
+A daily set of 10 for everyone; a page of deck facts per archetype; what each archetype shows
 first, learned from replays.
