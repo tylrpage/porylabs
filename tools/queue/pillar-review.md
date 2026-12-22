@@ -36,7 +36,7 @@ session has no access to the issues: skip them, and the overlap part, when the p
 
 *What isn't known*
 - A word, value, need or action not read that ends up as "can't matter": a catch-all, an empty
-  list, a default. It must be on the list, and its cards shown as not fully supported (pillar 6,
+  list, a default. It must be on the list, and the card's part shown as not supported (pillar 6,
   "No silent dead ends").
 - A "can't" that rests on a rule of the game or on what no card does today ("it can't evolve this
   turn", "nothing moves a Prize card") without checking whether a card in this game changes it

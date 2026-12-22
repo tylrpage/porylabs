@@ -41,7 +41,7 @@ EOF
 supported card (e.g. Meowth ex POR-62, `{"unsupported": ["Tuck Tail"]}`) shows as
 unsupported there; that's expected.
 
-**No partial card files** (owner, 2026-11-29: "There is no point in writing the card file if
+**No partial card files** (owner, 2026-11-29, and again 2026-12-21 for a file with only the Ability: "There is no point in writing the card file if
 it can't be fully supported"). Skip, and say so in your report, any card whose file can't
 make it fully supported (every Ability and every attack with text has an effect), and take
 the next one. That rules out a card with any part that needs a rules layer the engine hasn't

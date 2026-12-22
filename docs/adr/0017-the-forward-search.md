@@ -14,8 +14,8 @@ Decided (owner, 2026-12-21): the solver plays the game forward instead.
   chance step exactly. Cards that can't matter are counted together.
 - **One description per card word** ([ADR 0013](0013-the-map-reads-plays.md)'s reading, kept for relevance):
   what it moves, what it changes, what it needs, from its own fields. A word not read is "not known":
-  its cards aren't fully supported, so they are left out and the player is told. A new card made of words that exist needs a card file and nothing in the
-  solver.
+  the parts of cards that use it aren't supported, so they are ignored and the player is told which. A new
+  card made of words that exist needs a card file and nothing in the solver.
 - **Too cautious costs time, too bold costs odds.** A card wrongly counted as relevant makes the search
   slower. One wrongly ignored makes the odds too low. Neither makes them too high.
 - **The answer is "at least X%", rising.** The likeliest hands come first, so the number is a floor from the
@@ -24,6 +24,9 @@ Decided (owner, 2026-12-21): the solver plays the game forward instead.
   every word and pair of words agrees with an exhaustive search that reads no descriptions; and the solver
   names no card and no word.
 - **Plays that only thin the deck** come last. Until then the odds leave them out, and the page says so.
+
+**This turn only** (owner, 2026-12-21): the forward search answers goals for the turn the player is in, for now.
+Later turns wait.
 
 **The switch** waits for the owner: until then the site runs the line rules. After it there is no falling
 back to them, and the line rules and the map are deleted.
