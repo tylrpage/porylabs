@@ -39,8 +39,8 @@ session has no access to the issues: skip them, and the overlap part, when the p
   list, a default. It must be on the list, and its cards shown as not fully supported (pillar 6,
   "No silent dead ends").
 - A "can't" that rests on a rule of the game or on what no card does today ("it can't evolve this
-  turn", "nothing moves a Prize card"): a card can change it (pillar 6). Look hardest at whatever
-  gives a final 0%.
+  turn", "nothing moves a Prize card") without checking whether a card in this game changes it
+  (pillar 6). Look hardest at whatever gives a final 0%.
 - An exception, a "known limit", or a test helper for one board (pillar 7 unless the owner has
   OK'd it, naming the general rule). Leaving out plays that only thin the deck is OK'd; calling
   a difference thinning without a test that decides it is not.

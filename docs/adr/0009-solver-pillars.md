@@ -34,12 +34,14 @@ still runs them, reads "relevance" as "the map".
    who is Active, what is attached). What a card does reaches it only through the descriptions
    of the card's words (pillar 8). A goal only says which facts it wants. So a new card changes
    nothing in the solver.
-6. **"Can't" needs a reason that no card can change.** A goal is called impossible, or a
-   supported card or play is left out, only when nothing the player could still do this turn
-   changes that. A rule of the game is not reason enough: cards change rules (evolving on the
-   turn a Pokémon was played, moving Prize cards). A card that isn't fully supported is left
-   out, and the player is told which. One exception (owner, 2026-12-21): plays that only thin
-   the deck are left out until they are built.
+6. **"Can't" means nothing in this game can change it.** A goal is called impossible, or a
+   supported card or play is left out, only when no card the player could still use this turn,
+   and nothing in play on either side, changes that. Cards that aren't in this game don't
+   count. A rule of the game holds unless one of those cards changes it (evolving on the turn a
+   Pokémon was played, moving Prize cards), and the solver checks that each time: it never
+   assumes that no card does. A card that isn't fully supported is left out, and the player is
+   told which. One exception (owner, 2026-12-21): plays that only thin the deck are left out
+   until they are built.
 7. **A special case needs the owner's OK**, with the general rule it stands in for named.
 8. **Everything is written once.** Each card word has one description, and that is all the
    solver learns about cards: this is how pillar 5 works. Each rule the solver has about a kind

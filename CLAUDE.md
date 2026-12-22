@@ -137,7 +137,7 @@ merge commit, never pushing): `docs/parallel-sessions.md`.
   **The pillars** ([ADR 0009](docs/adr/0009-solver-pillars.md); owner, critical): all solver
   work follows them strictly. Read them before any solver change: one relevance; judge a
   play by its effect, not its source; relevance proposes, the engine decides; the solver knows no
-  card, goal or deck; "can't" needs a reason no card can change; a special case needs the owner's
+  card, goal or deck; "can't" means nothing in this game can change it; a special case needs the owner's
   OK; everything (each DSL word's description, each rule) is written once; the odds are never too high; speed never changes the answer. A solver change says how each new condition is decided (its "read from"
   line).
   **The forward search** (M6d, decided, being built; [ADR 0017](docs/adr/0017-the-forward-search.md),
