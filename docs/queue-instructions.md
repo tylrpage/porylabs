@@ -17,7 +17,7 @@ applies as always; this file says what changes when nobody is watching.
   building). If the ticket asks for a special case that a general rule would cover, build the
   general rule when it stays in the ticket's scope, else park and say so. A gap you find
   that breaks a pillar (a play judged by zone, route, name or kind; something not read that
-  counts as "can't matter") is parked as a question, never a default or a "known limit" (ADR
+  nothing names) is parked as a question, never a default or a "known limit" (ADR
   0009, "How a session checks itself").
 - **Odds that differ are findings.** The forward search is never above the exhaustive search,
   finished or cut off, and a change never lowers odds that weren't too high. When a check

@@ -13,8 +13,8 @@ Decided (owner, 2026-12-21): the solver plays the game forward instead.
 - **The forward search** tries every relevant play the engine allows, in any order, and averages every
   chance step exactly. Cards that can't matter are counted together.
 - **One description per card word** ([ADR 0013](0013-the-map-reads-plays.md)'s reading, kept for relevance):
-  what it moves, what it changes, what it needs, from its own fields. A word not read is "not known" and may
-  matter, so the card is tried. A new card made of words that exist needs a card file and nothing in the
+  what it moves, what it changes, what it needs, from its own fields. A word not read is "not known":
+  its cards aren't fully supported, so they are left out and the player is told. A new card made of words that exist needs a card file and nothing in the
   solver.
 - **Too cautious costs time, too bold costs odds.** A card wrongly counted as relevant makes the search
   slower. One wrongly ignored makes the odds too low. Neither makes them too high.

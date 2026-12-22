@@ -34,11 +34,12 @@ still runs them, reads "relevance" as "the map".
    who is Active, what is attached). What a card does reaches it only through the descriptions
    of the card's words (pillar 8). A goal only says which facts it wants. So a new card changes
    nothing in the solver.
-6. **"Can't" needs a reason that no card can change.** When in doubt, try it. A card or play is
-   left out, or counted together with others, only when nothing the player could still do this
-   turn makes it matter. A rule of the game is not reason enough: cards change rules (evolving
-   on the turn a Pokémon was played, moving Prize cards). One exception (owner, 2026-12-21):
-   plays that only thin the deck are left out until they are built.
+6. **"Can't" needs a reason that no card can change.** A goal is called impossible, or a
+   supported card or play is left out, only when nothing the player could still do this turn
+   changes that. A rule of the game is not reason enough: cards change rules (evolving on the
+   turn a Pokémon was played, moving Prize cards). A card that isn't fully supported is left
+   out, and the player is told which. One exception (owner, 2026-12-21): plays that only thin
+   the deck are left out until they are built.
 7. **A special case needs the owner's OK**, with the general rule it stands in for named.
 8. **Everything is written once.** Each card word has one description, and that is all the
    solver learns about cards: this is how pillar 5 works. Each rule the solver has about a kind
@@ -46,8 +47,8 @@ still runs them, reads "relevance" as "the map".
    such as "discard" and "search". A word's description is read from the same fields the engine
    runs, for every value they can hold: what it moves, what it changes and what it needs. The
    solver has no rule for a combination of words, because the engine plays it. A word, or a
-   value of one, that isn't read is **not known**: it may matter, and it goes on the one list
-   of how every word is read.
+   value of one, that isn't read is **not known**: it goes on the one list of how every word is
+   read, and its cards count as not fully supported (pillar 6).
 9. **The odds are never too high, and never use what the player can't know.** Every number
    shown is odds a real line reaches: "at least X%" until the search is finished, exact after.
    Draws are chance, searches are choices, the prizes are unknown until the player could know
@@ -61,11 +62,12 @@ still runs them, reads "relevance" as "the map".
   comment say how the code decides it: applied by the engine on this board, read from the
   card file by DSL word, or read by kind; and which existing rules answer the same question.
   The owner and the unblock session read it to spot a rule that breaks a pillar.
-- **No silent dead ends** (owner, 2026-12-11). What isn't read is "not known", never "can't
-  matter" and never an empty list or a catch-all. A card wrongly ignored never over-claims, so
-  a check that the odds aren't too high can't catch it; only a loud gap, or an equal answer
-  from a search that reads no descriptions, can. (Found in M6c 05–06: a card in the deck fell
-  to a catch-all and was dead, so Nest Ball benching Latias ex was never a way.)
+- **No silent dead ends** (owner, 2026-12-11; reworded 2026-12-21). What isn't read is named:
+  on the list, and as a card that isn't fully supported. It is never an empty list or a
+  catch-all that nobody sees. A card wrongly ignored never over-claims, so a check that the
+  odds aren't too high can't catch it; only a loud gap, or an equal answer from a search that
+  reads no descriptions, can. (Found in M6c 05–06: a card in the deck fell to a catch-all and
+  was dead, so Nest Ball benching Latias ex was never a way.)
 - **One list of how every word is read** (owner, 2026-12-12, as the holes list; ADR 0017). Every
   DSL word has a row for each value its fields can hold: what it moves, what it changes, what
   it needs, nothing (and why), or not known. A test writes the list and fails when it is stale
