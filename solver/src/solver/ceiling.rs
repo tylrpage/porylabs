@@ -590,9 +590,14 @@ impl Reacher<'_> {
         if !self.returns.discard {
             gone += self.count_atom(atom, state, &me.discard);
         }
-        if !in_play_counts && !self.returns.play {
+        if !in_play_counts {
             for pk in me.active.iter().chain(&me.bench) {
-                gone += self.count_atom(atom, state, &pk.stack) + self.count_atom(atom, state, &pk.attached);
+                if !self.returns.play {
+                    gone += self.count_atom(atom, state, &pk.stack);
+                }
+                if !self.returns.attached() {
+                    gone += self.count_atom(atom, state, &pk.attached);
+                }
             }
         }
         copies.saturating_sub(gone)

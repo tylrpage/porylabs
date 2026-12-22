@@ -1,29 +1,53 @@
-//! What each word of an effect does, described once, from its own fields (ADR 0009, pillar 8):
-//! the cards it moves (which, whose, from where, to where, chosen or drawn, how many), what it
-//! changes that the engine judges, and what its own text reads. The forward search's relevance
+//! What each play needs and does, described once, from the card file's own fields (ADR 0009,
+//! pillar 8). An effect: the cards it moves (which, whose, from where, to where, chosen or
+//! drawn, how many), what it changes that the engine judges, and what its own text reads. A
+//! play (`Play`): where its card is used from, what fires it, its limits, what must hold, and
+//! its effects; the game's own actions (`GAME`: Benching, evolving, the turn's attachment, the
+//! retreat, a Stadium, a Tool) are plays in the same form. The forward search's relevance
 //! and the map of ways' moves (`Effect::moves`) learn what a card does from here alone.
 //!
-//! **No catch-all.** Every match names every variant and every field, so a new word, or a new
-//! field of one, doesn't compile until it is described. A value nobody has read, or that the
+//! **No catch-all.** Every match names every variant and every field, so a new word, a new
+//! condition, trigger or limit, or a new field of one, doesn't compile until it is described. A value nobody has read, or that the
 //! engine can't run, is **not known**, with what is missing: the part of a card that uses it (an
 //! Ability, an attack, a Trainer's or Energy's text) isn't supported, so it is ignored and named
 //! (pillar 6, `relevance::NotSupported`). An effect that moves and changes nothing says why, here.
 //!
-//! A word is described for what it does wherever it is written; when its card may play it is
-//! relevance's to ask. The needs of a play (`Needs`) are only the ones an effect's own fields
-//! hold; a script's conditions and a continuous effect's are read where they are.
+//! Whether a limit is reached, and whether a Pokémon may evolve now, are the engine's to say
+//! (`Limit::reached`, `Session::can_evolve_now`).
 
 use std::mem::Discriminant;
 use std::sync::LazyLock;
 
 use super::facts::ANY;
-use crate::cards;
+use crate::card_data::{Card, Cards};
+use crate::cards::dsl::AttackRules;
+use crate::cards::{
+    self, Ability, AttachTrigger, BenchTrigger, CardDef, CardEffect, DamagedTrigger, EnergyEffect,
+    PokemonEffect, Script,
+};
+use crate::engine::continuous::{Source, Target};
 use crate::engine::{
-    Condition, ContinuousEffect, ContinuousKind, Count, Each, Effect, Filter, ModifierKind, Restriction,
-    Whose,
+    BenchOf, BenchedFrom, BenchedPokemon, Condition, ContinuousEffect, ContinuousKind, Count, Each, Effect,
+    Filter, InPlay, ModifierKind, Property, PutOntoBench, Restriction, Role, Session, Trigger, Whose,
+    skips_stage_1,
 };
 use crate::game::action::{ConditionKind, Zone};
+use crate::game::queries::{
+    ability_named_used_this_turn, energy_attached_this_turn, retreated_this_turn, stadium_played_this_turn,
+    stadium_used_this_turn, supporter_played_this_turn,
+};
+use crate::game::{Id, Player};
 
+fn with(property: Property) -> Filter {
+    Filter {
+        all: vec![property],
+        or: None,
+    }
+}
+
+static BASICS: LazyLock<Filter> = LazyLock::new(cards::dsl::basic_pokemon);
+static ENERGIES: LazyLock<Filter> = LazyLock::new(|| with(Property::Energy));
+static STADIUMS: LazyLock<Filter> = LazyLock::new(|| with(Property::Stadium));
 static EVOLUTIONS: LazyLock<Filter> = LazyLock::new(cards::dsl::evolution_pokemon);
 static STAGE_2S: LazyLock<Filter> =
     LazyLock::new(|| cards::dsl::pokemon().of_stage(crate::engine::Stage::Stage2));
@@ -64,6 +88,25 @@ pub(crate) enum On {
     Any,
 }
 
+/// Which Pokémon a card may be put on to evolve it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Onto {
+    /// The one it says it evolves from.
+    EvolvesFrom,
+    /// A Basic Pokémon two stages below it.
+    SkippingStage1,
+}
+
+impl Onto {
+    /// Whether `card` may be put on a Pokémon of this name.
+    pub(crate) fn takes(self, cards: &Cards, card: &Card, name: &str) -> bool {
+        match self {
+            Onto::EvolvesFrom => card.evolves_from.as_deref() == Some(name),
+            Onto::SkippingStage1 => skips_stage_1(cards, card, name),
+        }
+    }
+}
+
 /// Where a card is, for what an effect moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum At {
@@ -83,8 +126,11 @@ pub(crate) enum At {
     Stack,
     /// On top of a Pokémon in play, evolving it: it loses its Special Conditions and takes the new
     /// card's Retreat Cost (`Relevance::frees_the_active`, the game's own evolving too).
-    Evolving,
+    /// Only a Pokémon the engine lets evolve now.
+    Evolving(Onto),
     Attached(On),
+    /// The Stadium in play.
+    Stadium,
 }
 
 /// How the cards moved are settled.
@@ -128,14 +174,138 @@ pub(crate) enum Change {
     SpecialConditions,
 }
 
-/// What an effect's own fields read.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Needs {
-    Holds(Condition),
+/// A fact of the board or the turn that a play, a lasting effect or an effect's own text reads.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Needs<'a> {
+    /// A Pokémon of this name in play on the player's side, on the Bench if `bench`.
+    Named { name: &'static str, bench: bool },
+    /// The Stadium of this name in play.
+    Stadium(&'static str),
+    /// The Pokémon whose text it is, or the one it is attached to, is in the Active Spot.
+    ThisActive,
+    /// That Pokémon has a card that passes attached (of which type an Energy is: the engine's).
+    ThisHas(&'a Filter),
+    /// That Pokémon itself passes.
+    ThisIs(&'a Filter),
     /// How many cards are in the player's hand.
     HandSize,
     /// How many Pokémon that side has on the Bench.
     Bench(Side),
+    /// Free room there: a Bench spot, or a Pokémon that can take another Tool.
+    Room(At),
+    /// What this change decides lets the player: a Retreat Cost they can pay.
+    Judged(Change),
+    /// Only a Knock Out changes it during a turn: named by what may Knock Out (`NotKnown`).
+    Prizes,
+    /// Nothing changes it during a turn, and the engine says whether it holds
+    /// (`Condition::fixed_for_the_turn`).
+    Fixed(Condition),
+    /// An earlier step of the same play moved a card this way.
+    Earlier(At, At),
+}
+
+/// How often a play may be made, or a rule that stops it for the whole turn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) enum Limit {
+    /// One Supporter a turn.
+    Supporter,
+    /// Not on the turn of the player going first.
+    NotTurn1,
+    /// No Item cards, by the opponent's last attack.
+    ItemsLockedOut,
+    /// One Energy from the hand a turn.
+    Attachment,
+    /// One Stadium card a turn.
+    StadiumCard,
+    /// The Stadium in play, once a turn.
+    StadiumUse,
+    Retreat,
+    /// Each Pokémon, once a turn: one that comes into play has its own.
+    EachPokemon,
+    /// One Ability a turn with this in its name.
+    Named(&'static str),
+}
+
+impl Limit {
+    /// Whether it counts for each Pokémon on its own.
+    pub(crate) fn each_pokemon(self) -> bool {
+        self == Limit::EachPokemon
+    }
+
+    /// Whether the player can't make such a play again this turn, as the engine's queries say.
+    /// A limit for each Pokémon is never reached for all of them.
+    pub(crate) fn reached(self, s: &Session, player: Player) -> bool {
+        let (state, cards) = (s.state(), s.card_data());
+        let pending = |id: &Id| s.card(*id).is_some_and(Card::is_supporter);
+        match self {
+            // One being played counts.
+            Limit::Supporter => {
+                supporter_played_this_turn(state, cards, player)
+                    || state.players[player as usize].pending.iter().any(pending)
+            }
+            Limit::NotTurn1 => state.turn == 1,
+            Limit::ItemsLockedOut => s.lockouts(player).items,
+            Limit::Attachment => energy_attached_this_turn(state, player),
+            Limit::StadiumCard => stadium_played_this_turn(state, cards, player),
+            // Of the one in play: another put there has its own use.
+            Limit::StadiumUse => {
+                let used = |&id: &Id| stadium_used_this_turn(state, player, id);
+                state.stadium.iter().any(used) && Limit::StadiumCard.reached(s, player)
+            }
+            Limit::Retreat => retreated_this_turn(state, player),
+            Limit::EachPokemon => false,
+            Limit::Named(part) => ability_named_used_this_turn(state, cards, player, part),
+        }
+    }
+}
+
+/// What makes a play run by itself.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Fires<'a> {
+    /// The card whose text it is moves there (`from`: only from there).
+    Moved { from: Option<At>, to: At },
+    /// A Pokémon that passes is put onto a Bench while the card is in play.
+    Benched(&'a Filter),
+}
+
+/// A play: a card's text the player may run, or an action of the game.
+#[derive(Clone, Debug)]
+pub(crate) struct Play<'a> {
+    /// Where the card is used from. An action of the game: the hand, or in play.
+    pub(crate) at: At,
+    /// `None`: the player plays it.
+    pub(crate) fires: Option<Fires<'a>>,
+    pub(crate) limits: Vec<Limit>,
+    /// What must hold to play it.
+    pub(crate) needs: Vec<Needs<'a>>,
+    /// Its costs and steps as one. What a step's own text reads is in `does.needs`: the play can
+    /// be made without it.
+    pub(crate) does: Does<'a>,
+    /// The script it runs; `None` for an action of the game.
+    pub(crate) script: Option<&'a Script>,
+}
+
+/// A continuous effect: where its card has to be for it to be in force, what it changes and for
+/// whom, and what must hold.
+#[derive(Clone, Debug)]
+pub(crate) struct Lasting<'a> {
+    pub(crate) at: At,
+    pub(crate) changes: Vec<Change>,
+    pub(crate) not_known: Option<NotKnown>,
+    pub(crate) needs: Vec<Needs<'a>>,
+    /// It is for the opponent's Active, whichever it is.
+    pub(crate) on_their_active: bool,
+}
+
+/// A card file's text as described.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct CardText<'a> {
+    pub(crate) plays: Vec<Play<'a>>,
+    pub(crate) lasting: Vec<Lasting<'a>>,
+    /// What isn't known of the parts that never run before this turn's goal is checked: each
+    /// attack by its name, with its own continuous effects, and a trigger on the opponent's
+    /// damage.
+    pub(crate) later: Vec<(Option<&'static str>, NotKnown)>,
 }
 
 /// What is missing of an effect that isn't read.
@@ -152,7 +322,7 @@ pub(crate) struct NotKnown {
 pub(crate) struct Does<'a> {
     pub(crate) moves: Vec<Move<'a>>,
     pub(crate) changes: Vec<Change>,
-    pub(crate) needs: Vec<Needs>,
+    pub(crate) needs: Vec<Needs<'a>>,
     pub(crate) not_known: Option<NotKnown>,
 }
 
@@ -176,7 +346,7 @@ impl<'a> Does<'a> {
         }
     }
 
-    fn needing(mut self, needs: impl IntoIterator<Item = Needs>) -> Does<'a> {
+    fn needing(mut self, needs: impl IntoIterator<Item = Needs<'a>>) -> Does<'a> {
         self.needs.extend(needs);
         self
     }
@@ -207,11 +377,16 @@ pub(crate) enum Word {
     Effect(Discriminant<Effect>),
     Modifier(Discriminant<ModifierKind>),
     Restriction(Discriminant<Restriction>),
+    Condition(Discriminant<Condition>),
 }
 
 impl Word {
     pub(crate) fn of(effect: &Effect) -> Word {
         Word::Effect(std::mem::discriminant(effect))
+    }
+
+    pub(crate) fn of_condition(condition: Condition) -> Word {
+        Word::Condition(std::mem::discriminant(&condition))
     }
 
     pub(crate) fn of_continuous(effect: &ContinuousEffect) -> Word {
@@ -236,227 +411,580 @@ impl Reader {
     pub(crate) fn effect<'a>(self, effect: &'a Effect, out: &mut Vec<Does<'a>>) {
         out.push(match (self.hidden == Some(Word::of(effect)), effect) {
             (true, _) => Does::not_known(HIDDEN),
-            // It is the continuous effect it holds.
-            (false, Effect::ThisTurn(continuous)) => self.continuous(continuous),
-            (false, _) => describe(effect),
+            // It is the continuous effect it holds, in force from here on for the player.
+            (false, Effect::ThisTurn(continuous)) => {
+                let lasting = self.continuous(continuous);
+                Does {
+                    changes: lasting.changes,
+                    needs: lasting.needs,
+                    not_known: lasting.not_known,
+                    ..Does::default()
+                }
+            }
+            (false, _) => self.describe(effect),
         });
         for inner in effect.inner() {
             self.effect(inner, out);
         }
     }
 
-    pub(crate) fn continuous(self, effect: &ContinuousEffect) -> Does<'_> {
-        match self.hidden == Some(Word::of_continuous(effect)) {
-            true => Does::not_known(HIDDEN),
-            false => describe_continuous(effect),
+    /// What must hold for the condition to.
+    fn condition<'a>(self, condition: Condition) -> Result<Needs<'a>, NotKnown> {
+        if self.hidden == Some(Word::of_condition(condition)) {
+            return Err(NotKnown {
+                what: HIDDEN,
+                wholly: true,
+            });
+        }
+        Ok(match condition {
+            Condition::PrizesRemaining { whose: _, n: _ } | Condition::PrizesAtMost { whose: _, n: _ } => {
+                Needs::Prizes
+            }
+            Condition::KnockedOutLastTurn => Needs::Fixed(condition),
+            Condition::DrewCards => Needs::Earlier(At::Deck, At::Hand),
+            Condition::PutAnyInDeck => Needs::Earlier(At::Hand, At::PlaceInDeck),
+            Condition::Switched => Needs::Earlier(At::Bench, At::Active),
+            Condition::InPlayNamed { name, bench } => Needs::Named { name, bench },
+            Condition::StadiumInPlay(name) => Needs::Stadium(name),
+            Condition::ThisPokemonActive => Needs::ThisActive,
+            Condition::ThisPokemonHasEnergy(_) => Needs::ThisHas(&ENERGIES),
+        })
+    }
+
+    /// `does`, whose text reads the condition: not known when the condition isn't.
+    fn reading<'a>(self, condition: Option<Condition>, does: Does<'a>) -> Does<'a> {
+        match condition.map(|c| self.condition(c)) {
+            None => does,
+            Some(Ok(needs)) => does.needing([needs]),
+            Some(Err(not_known)) => Does {
+                not_known: Some(not_known),
+                ..does
+            },
         }
     }
-}
 
-/// What the effect does by itself (not the effects inside it).
-pub(crate) fn describe(effect: &Effect) -> Does<'_> {
-    let of = |whose: Side, cards, from, to, how, most| Move {
-        whose,
-        cards,
-        from,
-        to,
-        how,
-        most,
-    };
-    let yours = |cards, from, to, how, most| of(Side::Yours, cards, from, to, how, most);
-    let draws = |most| yours(&ANY, At::Deck, At::Hand, How::Drawn, most);
-    match effect {
-        Effect::Discard { from, count, filter } => match from {
-            Zone::Hand => Does::moves([yours(filter, At::Hand, At::Discard, chosen(*count), count.max)]),
-            Zone::Deck
-            | Zone::DeckTop
-            | Zone::DeckBottom
-            | Zone::Active
-            | Zone::Bench
-            | Zone::Discard
-            | Zone::Prizes
-            | Zone::LostZone
-            | Zone::Stadium
-            | Zone::Pending
-            | Zone::Stack { .. }
-            | Zone::Attached { .. } => Does::not_known(MOVED_ELSEWHERE),
-        },
-        Effect::Search {
-            from,
-            filter,
-            count,
-            to,
-            // What the opponent sees: nothing the goal reads.
-            reveal: _,
-        } => match searched(*from, *to) {
-            Some((from, to)) => Does::moves([yours(filter, from, to, chosen(*count), count.max)]),
-            None => Does::not_known(MOVED_ELSEWHERE),
-        },
-        // The cards of a known place join the others.
-        Effect::ShuffleDeck => Does::moves([yours(&ANY, At::PlaceInDeck, At::Deck, How::All, u32::MAX)]),
-        Effect::SwitchActive {
+    pub(crate) fn continuous(self, effect: &ContinuousEffect) -> Lasting<'_> {
+        let ContinuousEffect {
+            source,
+            target:
+                Target {
+                    role,
+                    // Which Pokémon it changes: errs towards relevant, any of that side's.
+                    filter: _,
+                    is,
+                },
+            condition,
+            holder_is,
+            when,
+            kind,
+        } = effect;
+        let state = |is: InPlay| match is {
+            InPlay::Active => Needs::ThisActive,
+            InPlay::ToolAttached => Needs::ThisHas(&TOOLS),
+            InPlay::EnergyAttached => Needs::ThisHas(&ENERGIES),
+        };
+        let mut needs: Vec<Needs> = holder_is.iter().chain(is).copied().map(state).collect();
+        needs.extend(condition.as_ref().map(Needs::ThisIs));
+        let does = match self.hidden == Some(Word::of_continuous(effect)) {
+            true => Does::not_known(HIDDEN),
+            false => self.reading(*when, changed(kind)),
+        };
+        needs.extend(does.needs);
+        Lasting {
+            at: match source {
+                Source::Attached => At::Attached(On::Any),
+                Source::Ability => At::InPlay,
+                Source::Stadium => At::Stadium,
+                // As the attack, or the card played, runs.
+                Source::Attack(_) | Source::LeftByAttack => At::Active,
+                Source::ThisTurn => At::Hand,
+            },
+            changes: does.changes,
+            not_known: does.not_known,
+            needs,
+            on_their_active: match role {
+                Role::OpponentsActive => true,
+                Role::Holder | Role::YourPokemon | Role::EachPokemonInPlay | Role::Opponent => false,
+            },
+        }
+    }
+
+    /// A script as a play of a card used from `at`.
+    fn play<'a>(self, at: At, script: &'a Script) -> Play<'a> {
+        let Script {
+            conditions,
+            costs,
+            steps,
+            rules:
+                AttackRules {
+                    unless,
+                    // How an attack's damage is worked out.
+                    no_weakness_or_resistance: _,
+                    no_effects_on_defending: _,
+                },
+            // A Supporter's own (`card`): no other play is stopped on turn 1.
+            first_turn_going_first: _,
+        } = script;
+        let mut all = Vec::new();
+        for effect in costs.iter().chain(steps) {
+            self.effect(effect, &mut all);
+        }
+        let mut does = Does::default();
+        let mut needs = Vec::new();
+        let mut missing = Vec::new();
+        for condition in conditions.iter().chain(unless) {
+            match self.condition(*condition) {
+                Ok(need) => needs.push(need),
+                Err(not_known) => missing.push(not_known),
+            }
+        }
+        for one in all {
+            does.moves.extend(one.moves);
+            does.changes.extend(one.changes);
+            does.needs.extend(one.needs);
+            missing.extend(one.not_known);
+        }
+        does.not_known = missing.iter().find(|n| n.wholly).or(missing.first()).copied();
+        Play {
+            at,
+            fires: None,
+            limits: Vec::new(),
+            needs,
+            does,
+            script: Some(script),
+        }
+    }
+
+    /// A card file's text: every play it gives, and every continuous effect.
+    pub(crate) fn card(self, def: &'static CardDef) -> CardText<'static> {
+        let CardDef {
+            name: _,
+            print: _,
+            review: _,
+            effect,
+            continuous,
+            when_damaged,
+            stadium_use,
+            when_benched,
+        } = def;
+        let mut out = CardText::default();
+        match effect {
+            CardEffect::Item(script) => out.plays.push(Play {
+                limits: vec![Limit::ItemsLockedOut],
+                ..self.play(At::Hand, script)
+            }),
+            CardEffect::Supporter(script) => {
+                let mut limits = vec![Limit::Supporter];
+                limits.extend((!script.first_turn_going_first).then_some(Limit::NotTurn1));
+                out.plays.push(Play {
+                    limits,
+                    ..self.play(At::Hand, script)
+                });
+            }
+            CardEffect::Pokemon(PokemonEffect { ability, attacks }) => {
+                out.plays.extend(ability.as_ref().map(|a| self.ability(a)));
+                for (name, script) in attacks {
+                    let not_known = self.play(At::Active, script).does.not_known;
+                    out.later.extend(not_known.map(|n| (Some(*name), n)));
+                }
+            }
+            CardEffect::Energy(EnergyEffect {
+                // How it pays a cost: the engine's.
+                provides: _,
+                on_attach,
+            }) => {
+                // Which Pokémon it fires on: errs towards relevant.
+                let play = |AttachTrigger { onto: _, script }: &'static AttachTrigger| Play {
+                    fires: Some(Fires::Moved {
+                        from: Some(At::Hand),
+                        to: At::Attached(On::Any),
+                    }),
+                    ..self.play(At::Attached(On::Any), script)
+                };
+                out.plays.extend(on_attach.as_ref().map(play));
+            }
+            // Attached or in play by an action of the game (`GAME`); what it does is below.
+            CardEffect::Tool | CardEffect::Stadium => {}
+        }
+        out.plays.extend(stadium_use.as_ref().map(|script| Play {
+            limits: vec![Limit::StadiumUse],
+            ..self.play(At::Stadium, script)
+        }));
+        out.plays
+            .extend(when_benched.as_ref().map(|BenchTrigger { on, script }| Play {
+                fires: Some(put_onto_bench(on)),
+                ..self.play(At::Stadium, script)
+            }));
+        for effect in continuous {
+            let lasting = self.continuous(effect);
+            match effect.source {
+                Source::Attack(name) => out.later.extend(lasting.not_known.map(|n| (Some(name), n))),
+                Source::Attached
+                | Source::Ability
+                | Source::Stadium
+                | Source::ThisTurn
+                | Source::LeftByAttack => out.lasting.push(lasting),
+            }
+        }
+        if let Some(DamagedTrigger { holder: _, script }) = when_damaged {
+            let not_known = self.play(At::Attached(On::Any), script).does.not_known;
+            out.later.extend(not_known.map(|n| (None, n)));
+        }
+        out
+    }
+
+    fn ability(self, ability: &'static Ability) -> Play<'static> {
+        let Ability {
+            once_per_turn,
+            trigger,
+            // The player's choice, which the engine asks.
+            may: _,
+            one_per_turn_named,
+            // What Damp reads: the engine's.
+            knocks_out_itself: _,
+            script,
+        } = ability;
+        let mut limits = Vec::new();
+        limits.extend(once_per_turn.then_some(Limit::EachPokemon));
+        limits.extend(one_per_turn_named.map(Limit::Named));
+        Play {
+            fires: trigger.as_ref().map(|trigger| match trigger {
+                Trigger::PutOntoBench(on) => put_onto_bench(on),
+                Trigger::PlayedFromHandToEvolve => Fires::Moved {
+                    from: Some(At::Hand),
+                    to: At::Evolving(Onto::EvolvesFrom),
+                },
+            }),
+            limits,
+            ..self.play(At::InPlay, script)
+        }
+    }
+
+    /// What the effect does by itself (not the effects inside it).
+    fn describe(self, effect: &Effect) -> Does<'_> {
+        let of = |whose: Side, cards, from, to, how, most| Move {
             whose,
-            filter,
-            active,
-        } => Does::moves([
-            of((*whose).into(), filter, At::Bench, At::Active, How::Chosen, 1),
-            of((*whose).into(), active, At::Active, At::Bench, How::All, 1),
-        ]),
-        Effect::ShuffleHandIntoDeck { each_player } => {
-            let whose = if *each_player { Side::Both } else { Side::Yours };
-            Does::moves([
-                of(whose, &ANY, At::Hand, At::Deck, How::All, u32::MAX),
-                of(whose, &ANY, At::PlaceInDeck, At::Deck, How::All, u32::MAX),
-            ])
-        }
-        Effect::EvolveSkippingStage1 => {
-            Does::moves([yours(&STAGE_2S, At::Hand, At::Evolving, How::Chosen, 1)])
-        }
-        Effect::Draw {
-            count,
-            instead,
-            each_player,
-        } => {
-            let most = instead.map_or(*count, |(_, n)| n.max(*count));
-            let mut moves = vec![draws(most)];
-            if *each_player {
-                moves.push(of(Side::Opponents, &ANY, At::Deck, At::Hand, How::Drawn, most));
-            }
-            Does::moves(moves).needing(instead.map(|(condition, _)| Needs::Holds(condition)))
-        }
-        // `then` is read on its own (`Effect::inner`).
-        Effect::When { condition, then: _ } => {
-            Does::nothing("it only asks a condition").needing([Needs::Holds(*condition)])
-        }
-        Effect::ShuffleThisPokemonIntoDeck => {
-            let this = |from| yours(&ANY, from, At::Deck, How::This, u32::MAX);
-            Does::moves([
-                this(At::InPlay),
-                this(At::Stack),
-                this(At::Attached(On::Any)),
-                yours(&ANY, At::PlaceInDeck, At::Deck, How::All, u32::MAX),
-            ])
-        }
-        Effect::SpecialCondition { whose, condition } => match (whose, condition) {
-            // The three replace each other: Confused in place of Asleep may retreat.
-            (Whose::Yours, ConditionKind::Asleep | ConditionKind::Confused | ConditionKind::Paralyzed) => {
-                Does::changes(Change::SpecialConditions)
-            }
-            (Whose::Yours, ConditionKind::Poisoned | ConditionKind::Burned) => {
-                Does::nothing("damage between turns")
-            }
-            (
-                Whose::Opponents,
-                ConditionKind::Asleep
-                | ConditionKind::Confused
-                | ConditionKind::Paralyzed
-                | ConditionKind::Poisoned
-                | ConditionKind::Burned,
-            ) => Does::nothing("no goal or play of the player's reads the opponent's Special Conditions"),
-        },
-        Effect::FlipCoin { heads: _ } => Does::nothing("a chance; what heads does is read on its own"),
-        Effect::DrawUntil { hand_size: _ } => Does::moves([draws(u32::MAX)]).needing([Needs::HandSize]),
-        Effect::DrawFor { count: _, each } => {
-            let draws = Does::moves([draws(u32::MAX)]);
-            match each {
-                Each::Benched(whose) => draws.needing([Needs::Bench((*whose).into())]),
-                // An earlier step of the same play, described there.
-                Each::Discarded => draws,
-            }
-        }
-        Effect::Attach {
+            cards,
             from,
-            filter,
             to,
-            // Which Pokémon may take it: the engine's.
-            onto: _,
-        } => {
-            let on = match to {
-                Zone::Active => On::Active,
-                Zone::Bench => On::Benched,
-                // The engine reads any other as "1 of your Pokémon".
-                Zone::Hand
-                | Zone::Deck
+            how,
+            most,
+        };
+        let yours = |cards, from, to, how, most| of(Side::Yours, cards, from, to, how, most);
+        let draws = |most| yours(&ANY, At::Deck, At::Hand, How::Drawn, most);
+        match effect {
+            Effect::Discard { from, count, filter } => match from {
+                Zone::Hand => Does::moves([yours(filter, At::Hand, At::Discard, chosen(*count), count.max)]),
+                Zone::Deck
                 | Zone::DeckTop
                 | Zone::DeckBottom
+                | Zone::Active
+                | Zone::Bench
                 | Zone::Discard
                 | Zone::Prizes
                 | Zone::LostZone
                 | Zone::Stadium
                 | Zone::Pending
                 | Zone::Stack { .. }
-                | Zone::Attached { .. } => On::Any,
-            };
-            match from {
-                Zone::Discard => Does::moves([yours(filter, At::Discard, At::Attached(on), How::Chosen, 1)]),
-                Zone::Hand
-                | Zone::Deck
-                | Zone::DeckTop
-                | Zone::DeckBottom
-                | Zone::Active
-                | Zone::Bench
-                | Zone::Prizes
-                | Zone::LostZone
-                | Zone::Stadium
-                | Zone::Pending
-                | Zone::Stack { .. }
                 | Zone::Attached { .. } => Does::not_known(MOVED_ELSEWHERE),
+            },
+            Effect::Search {
+                from,
+                filter,
+                count,
+                to,
+                // What the opponent sees: nothing the goal reads.
+                reveal: _,
+            } => match searched(*from, *to) {
+                Some((from, to)) => Does::moves([yours(filter, from, to, chosen(*count), count.max)]),
+                None => Does::not_known(MOVED_ELSEWHERE),
+            },
+            // The cards of a known place join the others.
+            Effect::ShuffleDeck => Does::moves([yours(&ANY, At::PlaceInDeck, At::Deck, How::All, u32::MAX)]),
+            Effect::SwitchActive {
+                whose,
+                filter,
+                active,
+            } => Does::moves([
+                of((*whose).into(), filter, At::Bench, At::Active, How::Chosen, 1),
+                of((*whose).into(), active, At::Active, At::Bench, How::All, 1),
+            ]),
+            Effect::ShuffleHandIntoDeck { each_player } => {
+                let whose = if *each_player { Side::Both } else { Side::Yours };
+                Does::moves([
+                    of(whose, &ANY, At::Hand, At::Deck, How::All, u32::MAX),
+                    of(whose, &ANY, At::PlaceInDeck, At::Deck, How::All, u32::MAX),
+                ])
             }
+            Effect::EvolveSkippingStage1 => Does::moves([yours(
+                &STAGE_2S,
+                At::Hand,
+                At::Evolving(Onto::SkippingStage1),
+                How::Chosen,
+                1,
+            )]),
+            Effect::Draw {
+                count,
+                instead,
+                each_player,
+            } => {
+                let most = instead.map_or(*count, |(_, n)| n.max(*count));
+                let mut moves = vec![draws(most)];
+                if *each_player {
+                    moves.push(of(Side::Opponents, &ANY, At::Deck, At::Hand, How::Drawn, most));
+                }
+                self.reading(instead.map(|(condition, _)| condition), Does::moves(moves))
+            }
+            // `then` is read on its own (`Effect::inner`).
+            Effect::When { condition, then: _ } => {
+                self.reading(Some(*condition), Does::nothing("it only asks a condition"))
+            }
+            Effect::ShuffleThisPokemonIntoDeck => {
+                let this = |from| yours(&ANY, from, At::Deck, How::This, u32::MAX);
+                Does::moves([
+                    this(At::InPlay),
+                    this(At::Stack),
+                    this(At::Attached(On::Any)),
+                    yours(&ANY, At::PlaceInDeck, At::Deck, How::All, u32::MAX),
+                ])
+            }
+            Effect::SpecialCondition { whose, condition } => match (whose, condition) {
+                // The three replace each other: Confused in place of Asleep may retreat.
+                (
+                    Whose::Yours,
+                    ConditionKind::Asleep | ConditionKind::Confused | ConditionKind::Paralyzed,
+                ) => Does::changes(Change::SpecialConditions),
+                (Whose::Yours, ConditionKind::Poisoned | ConditionKind::Burned) => {
+                    Does::nothing("damage between turns")
+                }
+                (
+                    Whose::Opponents,
+                    ConditionKind::Asleep
+                    | ConditionKind::Confused
+                    | ConditionKind::Paralyzed
+                    | ConditionKind::Poisoned
+                    | ConditionKind::Burned,
+                ) => Does::nothing("no goal or play of the player's reads the opponent's Special Conditions"),
+            },
+            Effect::FlipCoin { heads: _ } => Does::nothing("a chance; what heads does is read on its own"),
+            Effect::DrawUntil { hand_size: _ } => Does::moves([draws(u32::MAX)]).needing([Needs::HandSize]),
+            Effect::DrawFor { count: _, each } => {
+                let draws = Does::moves([draws(u32::MAX)]);
+                match each {
+                    Each::Benched(whose) => draws.needing([Needs::Bench((*whose).into())]),
+                    // An earlier step of the same play, described there.
+                    Each::Discarded => draws,
+                }
+            }
+            Effect::Attach {
+                from,
+                filter,
+                to,
+                // Which Pokémon may take it: the engine's.
+                onto: _,
+            } => {
+                let on = match to {
+                    Zone::Active => On::Active,
+                    Zone::Bench => On::Benched,
+                    // The engine reads any other as "1 of your Pokémon".
+                    Zone::Hand
+                    | Zone::Deck
+                    | Zone::DeckTop
+                    | Zone::DeckBottom
+                    | Zone::Discard
+                    | Zone::Prizes
+                    | Zone::LostZone
+                    | Zone::Stadium
+                    | Zone::Pending
+                    | Zone::Stack { .. }
+                    | Zone::Attached { .. } => On::Any,
+                };
+                match from {
+                    Zone::Discard => {
+                        Does::moves([yours(filter, At::Discard, At::Attached(on), How::Chosen, 1)])
+                    }
+                    Zone::Hand
+                    | Zone::Deck
+                    | Zone::DeckTop
+                    | Zone::DeckBottom
+                    | Zone::Active
+                    | Zone::Bench
+                    | Zone::Prizes
+                    | Zone::LostZone
+                    | Zone::Stadium
+                    | Zone::Pending
+                    | Zone::Stack { .. }
+                    | Zone::Attached { .. } => Does::not_known(MOVED_ELSEWHERE),
+                }
+            }
+            Effect::MoveAttached { filter } => Does::moves([yours(
+                filter,
+                At::Attached(On::Any),
+                At::Attached(On::Any),
+                How::Chosen,
+                1,
+            )]),
+            // `filter` is the Pokémon's top card: the cards moved are the Evolution cards on it, and
+            // the card under them is the Pokémon in play again. It loses its Special Conditions.
+            Effect::Devolve { filter: _ } => Does {
+                changes: vec![Change::SpecialConditions],
+                ..Does::moves([
+                    yours(&EVOLUTIONS, At::Stack, At::Hand, How::Chosen, u32::MAX),
+                    yours(&ANY, At::Stack, At::InPlay, How::Chosen, 1),
+                ])
+            },
+            Effect::HandToDeckBottom { whose } => Does::moves([of(
+                (*whose).into(),
+                &ANY,
+                At::Hand,
+                At::PlaceInDeck,
+                How::All,
+                u32::MAX,
+            )]),
+            Effect::OpponentDraws { count } => {
+                Does::moves([of(Side::Opponents, &ANY, At::Deck, At::Hand, How::Drawn, *count)])
+            }
+            Effect::DiscardTools { count } => Does::moves([of(
+                Side::Both,
+                &TOOLS,
+                At::Attached(On::Any),
+                At::Discard,
+                chosen(*count),
+                count.max,
+            )]),
+            Effect::Modes(_) => Does::nothing("a choice; each mode's steps are read on their own"),
+            Effect::ThisTurn(continuous) => changed(&continuous.kind),
+            Effect::Lockout(_) | Effect::Lasting(_) => {
+                Does::nothing("an attack's, in force during a later turn")
+            }
+            Effect::SelfDamage { amount: _ } | Effect::AttackDamage { per: _, count: _ } => {
+                Does::nothing("an attack's damage, and the turn ends with the attack")
+            }
+            Effect::Counters {
+                per: _,
+                count: _,
+                on: _,
+            }
+            | Effect::MoveCounters {
+                count: _,
+                from: _,
+                one_source: _,
+                to: _,
+            } => Does::may_knock_out(),
+            Effect::Unclassified => Does::not_known("a kind of effect nobody has read"),
         }
-        Effect::MoveAttached { filter } => Does::moves([yours(
-            filter,
-            At::Attached(On::Any),
-            At::Attached(On::Any),
-            How::Chosen,
-            1,
-        )]),
-        // `filter` is the Pokémon's top card: the cards moved are the Evolution cards on it, and
-        // the card under them is the Pokémon in play again. It loses its Special Conditions.
-        Effect::Devolve { filter: _ } => Does {
-            changes: vec![Change::SpecialConditions],
-            ..Does::moves([
-                yours(&EVOLUTIONS, At::Stack, At::Hand, How::Chosen, u32::MAX),
-                yours(&ANY, At::Stack, At::InPlay, How::Chosen, 1),
-            ])
-        },
-        Effect::HandToDeckBottom { whose } => Does::moves([of(
-            (*whose).into(),
-            &ANY,
-            At::Hand,
-            At::PlaceInDeck,
-            How::All,
-            u32::MAX,
-        )]),
-        Effect::OpponentDraws { count } => {
-            Does::moves([of(Side::Opponents, &ANY, At::Deck, At::Hand, How::Drawn, *count)])
-        }
-        Effect::DiscardTools { count } => Does::moves([of(
-            Side::Both,
-            &TOOLS,
-            At::Attached(On::Any),
-            At::Discard,
-            chosen(*count),
-            count.max,
-        )]),
-        Effect::Modes(_) => Does::nothing("a choice; each mode's steps are read on their own"),
-        Effect::ThisTurn(continuous) => describe_continuous(continuous),
-        Effect::Lockout(_) | Effect::Lasting(_) => Does::nothing("an attack's, in force during a later turn"),
-        Effect::SelfDamage { amount: _ } | Effect::AttackDamage { per: _, count: _ } => {
-            Does::nothing("an attack's damage, and the turn ends with the attack")
-        }
-        Effect::Counters {
-            per: _,
-            count: _,
-            on: _,
-        }
-        | Effect::MoveCounters {
-            count: _,
-            from: _,
-            one_source: _,
-            to: _,
-        } => Does::may_knock_out(),
-        Effect::Unclassified => Does::not_known("a kind of effect nobody has read"),
     }
+}
+
+fn put_onto_bench(on: &PutOntoBench) -> Fires<'_> {
+    let PutOntoBench {
+        // Whose Bench, and in whose turn: errs towards firing.
+        whose: BenchOf::Yours | BenchOf::Either,
+        which,
+        from,
+        when: _,
+    } = on;
+    match which {
+        BenchedPokemon::This => Fires::Moved {
+            from: match from {
+                BenchedFrom::PlayedFromHand => Some(At::Hand),
+                BenchedFrom::AnyZone => None,
+            },
+            to: At::Bench,
+        },
+        BenchedPokemon::Passing(filter) => Fires::Benched(filter),
+    }
+}
+
+/// The game's own actions, as plays: what the rulebook lets the player do with any card of the
+/// kind. The card played as a Trainer then goes to the discard pile, which is never a gain:
+/// what takes it from there puts it back where it was.
+pub(crate) static GAME: LazyLock<Vec<Play<'static>>> = LazyLock::new(|| {
+    let of = |cards, from, to, how| Move {
+        whose: Side::Yours,
+        cards,
+        from,
+        to,
+        how,
+        most: 1,
+    };
+    let play = |at, limits, needs, moves: Vec<Move<'static>>| Play {
+        at,
+        fires: None,
+        limits,
+        needs,
+        does: Does::moves(moves),
+        script: None,
+    };
+    vec![
+        // A Basic Pokémon onto the Bench.
+        play(
+            At::Hand,
+            Vec::new(),
+            vec![Needs::Room(At::Bench)],
+            vec![of(&BASICS, At::Hand, At::Bench, How::Chosen)],
+        ),
+        play(
+            At::Hand,
+            Vec::new(),
+            Vec::new(),
+            vec![of(
+                &EVOLUTIONS,
+                At::Hand,
+                At::Evolving(Onto::EvolvesFrom),
+                How::Chosen,
+            )],
+        ),
+        // The turn's Energy.
+        play(
+            At::Hand,
+            vec![Limit::Attachment],
+            Vec::new(),
+            vec![of(&ENERGIES, At::Hand, At::Attached(On::Any), How::Chosen)],
+        ),
+        // A Tool.
+        play(
+            At::Hand,
+            Vec::new(),
+            vec![Needs::Room(At::Attached(On::Any))],
+            vec![of(&TOOLS, At::Hand, At::Attached(On::Any), How::Chosen)],
+        ),
+        // A Stadium, in place of the one in play, whoever's.
+        play(
+            At::Hand,
+            vec![Limit::StadiumCard],
+            Vec::new(),
+            vec![
+                of(&STADIUMS, At::Hand, At::Stadium, How::Chosen),
+                Move {
+                    whose: Side::Both,
+                    ..of(&STADIUMS, At::Stadium, At::Discard, How::All)
+                },
+            ],
+        ),
+        // The retreat: the Active's Energy for its Retreat Cost.
+        play(
+            At::Active,
+            vec![Limit::Retreat],
+            vec![
+                Needs::Judged(Change::RetreatCost),
+                Needs::Judged(Change::SpecialConditions),
+            ],
+            vec![
+                Move {
+                    most: u32::MAX,
+                    ..of(&ENERGIES, At::Attached(On::Active), At::Discard, How::Chosen)
+                },
+                of(&ANY, At::Bench, At::Active, How::Chosen),
+                of(&ANY, At::Active, At::Bench, How::All),
+            ],
+        ),
+    ]
+});
+
+/// What the effect does by itself (not the effects inside it).
+pub(crate) fn describe(effect: &Effect) -> Does<'_> {
+    Reader::default().describe(effect)
 }
 
 fn chosen(count: Count) -> How {
@@ -505,17 +1033,8 @@ fn searched(from: Zone, to: Zone) -> Option<(At, At)> {
     }
 }
 
-/// What the continuous effect changes while it is in force. When it is, and for whom, is read
-/// from its other fields where that is asked (`Relevance::lasting_needs`) or is the engine's.
-fn describe_continuous(effect: &ContinuousEffect) -> Does<'_> {
-    let ContinuousEffect {
-        source: _,
-        target: _,
-        condition: _,
-        holder_is: _,
-        when: _,
-        kind,
-    } = effect;
+/// What a continuous effect changes while it is in force.
+fn changed<'a>(kind: &ContinuousKind) -> Does<'a> {
     const DAMAGE: &str = "an attack's damage, and the turn ends with the attack";
     match kind {
         ContinuousKind::Modifier(modifier) => match modifier {

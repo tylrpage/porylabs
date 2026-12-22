@@ -463,7 +463,9 @@ card, unless no real card fits. Card-writer writes the rest of the batch.
 2. **DSL** (`cards/dsl.rs`): the word, with its doc comment.
 3. **Description** (`solver/describe.rs`, ADR 0009 pillar 8): what the word moves, changes and
    needs, from its own fields, for every value the engine runs. A new `Effect`, `ModifierKind`
-   or `Restriction`, or a new field of one, doesn't compile until it is described. A value you
+   or `Restriction`, a new `Condition`, `Trigger` or limit, or a new field of a card file or one of
+   these, doesn't compile until it is described. A rule of the game a word changes is changed in
+   the engine's own query, and is a `Change`. A value you
    can't describe is `not_known` with what is missing (the card's part is then left out and
    named), never an empty description; one that does nothing says why (`nothing`).
    **Solver facts** (`solver/facts.rs`, the line rules', until the switch): a new `Effect`

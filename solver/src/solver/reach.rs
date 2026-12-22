@@ -185,6 +185,12 @@ pub(super) struct Returns {
 }
 
 impl Returns {
+    /// Whether a card attached to a Pokémon may come back: the retreat discards Energy, so also
+    /// by way of the discard pile.
+    pub(super) fn attached(self) -> bool {
+        self.play || self.discard
+    }
+
     pub(super) fn of(cards: &Cards, list: &Contents) -> Returns {
         let mut found = Returns {
             discard: false,
@@ -379,9 +385,12 @@ impl<'a> Reacher<'a> {
         if !self.returns.discard {
             gone += count(&me.discard);
         }
-        if !self.returns.play {
-            for pk in me.active.iter().chain(&me.bench) {
-                gone += count(&pk.stack) + count(&pk.attached);
+        for pk in me.active.iter().chain(&me.bench) {
+            if !self.returns.play {
+                gone += count(&pk.stack);
+            }
+            if !self.returns.attached() {
+                gone += count(&pk.attached);
             }
         }
         if copies.saturating_sub(gone) < at_least {

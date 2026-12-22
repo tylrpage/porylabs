@@ -1570,6 +1570,16 @@ impl<'c> Session<'c> {
         turn::can_evolve_now(self, onto).is_ok()
     }
 
+    /// Whether a Pokémon put into play now could evolve this turn (`turn::may_evolve`).
+    pub fn could_evolve_once_put_into_play(&self) -> bool {
+        turn::may_evolve(self, true, false).is_ok()
+    }
+
+    /// Whether a Pokémon evolved now could evolve again this turn (`turn::may_evolve`).
+    pub fn could_evolve_twice(&self) -> bool {
+        turn::may_evolve(self, false, true).is_ok()
+    }
+
     /// Whether the player's attached Energy pays their Active's Retreat Cost now
     /// (`turn::retreat_cost_paid`), whatever else stops a retreat.
     pub fn retreat_cost_paid(&self, player: Player) -> bool {

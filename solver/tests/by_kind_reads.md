@@ -19,7 +19,7 @@ items, `` - `read` (count): reason ``. The test checks every summary's counts ag
 reads under it, so they can't drift.
 
 <details>
-<summary><b>A limit of the game</b> (148 places, 187 reads)</summary>
+<summary><b>A limit of the game</b> (139 places, 178 reads)</summary>
 
 Reads that are a limit or a fact of the game (the turn's Supporter, attachment and Stadium play, Bench spots, Tool slots, a card's printed stage), the goal's own words, the card file's shape, or proposals the engine decides.
 
@@ -38,6 +38,26 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 
 - `Kind::Energy` (1): The goal's own words: the Energy atom is any Energy card.
 - `Kind::Pokemon` (1): The goal's own words: X is a Pokémon of the name the goal gives.
+
+</details>
+
+</details>
+
+<details>
+<summary><code>describe.rs</code> (3 places, 3 reads)</summary>
+
+<details>
+<summary><code>card</code> (2 reads)</summary>
+
+- `CardEffect::Stadium` (1): The card file's shape: a Stadium has no script of its own; its use and what it watches are read from `stadium_use` and `when_benched`.
+- `CardEffect::Tool` (1): The card file's shape: a Tool has no script; its lasting effects are read apart.
+
+</details>
+
+<details>
+<summary><code>reached</code> (1 read)</summary>
+
+- `is_supporter` (1): The turn's Supporter: one being played counts as played.
 
 </details>
 
@@ -285,56 +305,26 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>relevance.rs</code> (17 places, 17 reads)</summary>
+<summary><code>relevance.rs</code> (5 places, 5 reads)</summary>
 
 <details>
-<summary><code>card</code> (4 reads)</summary>
+<summary><code>played_by_the_rules</code> (1 read)</summary>
 
 - `Kind::Energy` (1): Any Energy card pays a Retreat Cost or an attack's cost: a rule of the game.
-- `Kind::Pokemon` (1): A Pokémon's lasting effect works only while it is in play, so its being in play matters.
-- `is_basic_pokemon` (1): A draw "for each" Benched Pokémon counts any Pokémon, and a Basic is what the player can Bench from the hand.
-- `is_stadium` (1): Playing a Stadium discards the one in play: a rule of the game.
 
 </details>
 
 <details>
-<summary><code>lasting_needs</code> (1 read)</summary>
+<summary><code>turn</code> (1 read)</summary>
 
-- `is_tool` (1): The effect's own words: it works while a Pokémon Tool is attached.
-
-</details>
-
-<details>
-<summary><code>may_come_into_play</code> (1 read)</summary>
-
-- `is_basic_pokemon` (1): A Pokémon that isn't Basic comes into play only by evolving: the card's printed stage.
-
-</details>
-
-<details>
-<summary><code>of</code> (2 reads)</summary>
-
-- `CardEffect::Stadium` (1): The card file's shape: a Stadium has no script of its own; its use and what it watches are read from `stadium_use` and `when_benched`.
-- `CardEffect::Tool` (1): The card file's shape: a Tool has no script; its lasting effects are read apart.
-
-</details>
-
-<details>
-<summary><code>runs</code> (5 reads)</summary>
-
-- `CardEffect::Energy(_)` (1): The card file's shape: after the turn's attachment, what attaching it does can't run.
-- `CardEffect::Item(_)` (1): The card file's shape: no limit of the turn on it.
-- `CardEffect::Stadium` (1): The card file's shape: no limit of the turn on what its text runs.
-- `CardEffect::Supporter(_)` (1): The card file's shape: after the turn's Supporter, a Supporter's script can't run.
-- `CardEffect::Tool` (1): The card file's shape: no limit of the turn on what its text runs.
-
-</details>
-
-<details>
-<summary><code>turn</code> (2 reads)</summary>
-
-- `is_supporter` (1): The turn's Supporter: one being played counts as played.
 - `is_tool` (1): The Tools in play, whose lasting effects may be in the way (each judged by its effect).
+
+</details>
+
+<details>
+<summary><code>want</code> (1 read)</summary>
+
+- `Kind::Energy` (1): The need's own words: "has an Energy attached" wants to know which Pokémon Energy is on.
 
 </details>
 

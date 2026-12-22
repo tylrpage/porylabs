@@ -56,6 +56,7 @@ mod map_ways;
 mod next_turn;
 mod out_classes;
 mod outs;
+mod plays;
 mod real_lines;
 mod recovery;
 mod report;

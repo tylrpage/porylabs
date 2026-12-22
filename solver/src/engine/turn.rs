@@ -716,20 +716,28 @@ fn stopped_by_condition(s: &Session, player: Player) -> Result<(), Reason> {
 /// Candy too): not on either player's first turn, not the turn it was put into play, and not
 /// twice in a turn.
 pub(super) fn can_evolve_now(s: &Session, onto: Id) -> Result<(), Reason> {
+    // `entered_play_turn` and `last_evolved_turn`, read in one pass.
+    let turns = play_turns(&s.state, onto);
+    let entered = turns.map(|(entered, _)| entered) == Some(s.state.turn);
+    let evolved = turns.and_then(|(_, evolved)| evolved) == Some(s.state.turn);
+    may_evolve(s, entered, evolved)?;
+    if devolved_this_turn(&s.state, onto) {
+        return Err(Reason::DevolvedThisTurn);
+    }
+    Ok(())
+}
+
+/// `can_evolve_now` of a Pokémon that was put into play this turn (`entered`), or evolved.
+pub(super) fn may_evolve(s: &Session, entered: bool, evolved: bool) -> Result<(), Reason> {
     // Global turns 1 and 2 are each player's first turn.
     if s.state.turn <= 2 {
         return Err(Reason::FirstTurn);
     }
-    // `entered_play_turn` and `last_evolved_turn`, read in one pass.
-    let turns = play_turns(&s.state, onto);
-    if turns.map(|(entered, _)| entered) == Some(s.state.turn) {
+    if entered {
         return Err(Reason::PutIntoPlayThisTurn);
     }
-    if turns.and_then(|(_, evolved)| evolved) == Some(s.state.turn) {
+    if evolved {
         return Err(Reason::EvolvedThisTurn);
-    }
-    if devolved_this_turn(&s.state, onto) {
-        return Err(Reason::DevolvedThisTurn);
     }
     Ok(())
 }

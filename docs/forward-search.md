@@ -21,8 +21,8 @@ No rule proposes a line, so there is no line rule to miss one.
 
 **Relevance.** The goal's cards are wanted. A play that can bring something wanted helps, and
 what it needs (the Pokémon with the Ability, "if you have Solrock in play", the Energy a cost
-discards) is wanted in turn, until nothing more joins. A condition that already holds wants
-nothing. It errs towards relevant: a card wrongly relevant costs time, one wrongly ignored makes the
+discards, a Pokémon a switch can bring in, room for a Tool) is wanted in turn, until nothing more
+joins. A condition that already holds wants nothing. It errs towards relevant: a card wrongly relevant costs time, one wrongly ignored makes the
 odds too low, never too high.
 
 **What an effect does is described once** (`describe.rs`), from its own fields: the cards it
@@ -31,11 +31,40 @@ the engine judges a play by (a Retreat Cost, an attack's cost, Abilities taken a
 stopped, the Active's Special Conditions), and what its fields **need** (a condition, the hand's
 size, the Bench's). There is no catch-all: a new word, or a new field of one, doesn't compile until
 it is described. Relevance matches on no effect word, only on these moves, changes and needs; the
-map of ways' moves come from here too. Conditions are still matched by name in `relevance.rs`.
+map of ways' moves come from here too.
+
+**What a play needs is described once too**, in the same file and one form (`Play`): where its card
+is used from, what fires it (a move of the card), its limits, what must hold, and its costs and
+steps. The game's own actions are plays in that form (`GAME`): Benching, evolving, the turn's
+attachment, a Tool, a Stadium, the retreat. A lasting effect (`Lasting`) has where its card has to be, what it changes and
+what must hold. Every field of a card file is named there, so a new condition, limit, trigger or
+field doesn't compile until it is described. Relevance names none of them. How each is read:
+
+- **What must hold** (a Pokémon or a Stadium of a name, the Active, an Energy or a Tool attached,
+  room) is wanted. What an earlier turn decided is asked of the engine, and a play that fails it is
+  out. The Prize cards left change only by a Knock Out (below). What an earlier step of the play must have
+  done is a move of the play, and its cards are wanted.
+- **The cards a play moves** are wanted where it takes them from: a cost's cards in the hand, a Pokémon
+  that passes on the Bench for a switch. A cost of any cards wants none while the hand has enough;
+  when it is too small, a play that leaves more cards in the hand than it takes helps. The
+  cards such a play finds are told apart from the draw on.
+- **Limits** are the engine's queries (`Limit::reached`). A limit on each Pokémon is a new one for a
+  Pokémon that comes into play.
+
+**What can still happen this turn** is worked out from the same descriptions, forward from the board: every
+play whose limits aren't reached and whose needs could hold puts its cards into play, over and over until
+nothing more joins. Which Pokémon may evolve is the engine's answer, for each in play now and for one
+put into play or evolved this turn (`Session::could_evolve_once_put_into_play`, `could_evolve_twice`).
+A goal's Pokémon that can't get into play this way is a final 0%. A card that changes when a
+Pokémon may evolve (Forest of Vitality) changes the engine's rule and adds a `Change`, which relevance
+doesn't compile without reading. A card attached in play isn't gone while something takes cards from the
+discard pile, since the retreat discards Energy (`Returns::attached`; the ceiling and the
+exhaustive search read it too).
 
 - A move **helps** when it brings a wanted card to the hand or into play, changes who is Active or
   where Energy is when that matters, takes something in the way out of play, or makes room.
-- A move into the deck or the discard pile helps when other moves that help take a wanted card on
+- A Tool or a Stadium leaving play helps when it is in the way, or a wanted Tool has no room.
+- A move into the deck or the discard pile (the retreat's cost too) helps when other moves that help take a wanted card on
   from there, to somewhere it couldn't go from where it was. A shuffle moves the deck's known
   top and bottom cards in among the others, so it helps a draw while there are any.
 - A change helps when what it changes is wanted, or when an Ability it takes away is in the way.
@@ -80,7 +109,8 @@ node of the wide run both finish (569, 2026-12-22) it was never above, and equal
 three known nodes, where thinning the deck before Lillie's Determination does better. "X is
 Active" goals on real nodes have their own test. Every card file's card on a small board, with each
 of its words' descriptions hidden in turn, is checked against a search that reads no
-description (`solver/src/solver/tests/described.rs`).
+description (`solver/src/solver/tests/described.rs`). Lines where one play has to meet another's
+condition or cost first are in `solver/src/solver/tests/plays.rs`.
 
 **The speed report** (`tests/speed.rs`, by hand): which questions are over the target time, which
 search more than when last kept, whose positions cost more than usual, and which plays and draws

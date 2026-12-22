@@ -9,7 +9,7 @@ use super::can_attack::{active, attach, benched};
 use super::inert::{SOLROCK, contents, play_first};
 use super::*;
 use crate::cards::{self, CardDef, CardEffect, Script};
-use crate::engine::{Effect, continuous::Source};
+use crate::engine::{Condition, ContinuousEffect, Effect, continuous::Source};
 use crate::game::action::{ChangeKind, ConditionKind, DeckPos};
 use crate::solver::describe::{Reader, Word};
 use crate::solver::forward::{Found, NotSupported, Odds, forward_reading};
@@ -44,7 +44,7 @@ fn question<'a>(record: &'a Record, goal: &'a Goal) -> Question<'a> {
 }
 
 /// The forward search's finished odds with this word hidden, if any.
-fn searched(s: &Session, goal: &Goal, hidden: Option<Word>) -> Odds {
+pub(super) fn searched(s: &Session, goal: &Goal, hidden: Option<Word>) -> Odds {
     let record = s.record().clone();
     match forward_reading(
         &question(&record, goal),
@@ -63,7 +63,7 @@ fn searched(s: &Session, goal: &Goal, hidden: Option<Word>) -> Odds {
     }
 }
 
-fn in_play(print: &str, place: Place) -> Goal {
+pub(super) fn in_play(print: &str, place: Place) -> Goal {
     Goal::InPlay {
         cards: CardGroup {
             names: vec![name(print)],
@@ -76,21 +76,38 @@ fn in_play(print: &str, place: Place) -> Goal {
 
 // ---- each word hidden in turn --------------------------------------------------------------
 
+/// A condition, as a word.
+fn asked(condition: Condition) -> (String, Word) {
+    (format!("if {condition:?}"), Word::of_condition(condition))
+}
+
+/// The words of a continuous effect: what it changes, and the condition it holds under.
+fn lasting_words(e: &ContinuousEffect) -> Vec<(String, Word)> {
+    let kind = (format!("{:?}", e.kind), Word::of_continuous(e));
+    [kind].into_iter().chain(e.when.map(asked)).collect()
+}
+
 /// The words of a script, those inside others too.
 fn words_of(script: &Script) -> BTreeMap<String, Word> {
     fn walk(effect: &Effect, out: &mut BTreeMap<String, Word>) {
         match effect {
-            Effect::ThisTurn(e) => {
-                out.insert(format!("{:?}", e.kind), Word::of_continuous(e));
+            Effect::ThisTurn(e) => out.extend(lasting_words(e)),
+            Effect::When { condition, then } => {
+                out.extend([asked(*condition)]);
+                walk(then, out);
             }
-            Effect::When { then, .. } => walk(then, out),
+            Effect::Draw {
+                instead: Some((condition, _)),
+                ..
+            } => out.extend([asked(*condition)]),
             Effect::FlipCoin { heads: Some(heads) } => walk(heads, out),
             Effect::Modes(modes) => modes.iter().flatten().for_each(|e| walk(e, out)),
             _ => {}
         }
         out.insert(format!("{effect:?}"), Word::of(effect));
     }
-    let mut out = BTreeMap::new();
+    let conditions = script.conditions.iter().chain(&script.rules.unless);
+    let mut out: BTreeMap<String, Word> = conditions.map(|c| asked(*c)).collect();
     script
         .costs
         .iter()
@@ -119,10 +136,10 @@ fn parts(def: &CardDef) -> Vec<(Option<String>, bool, BTreeMap<String, Word>)> {
     text.extend(def.stadium_use.iter().flat_map(words_of));
     text.extend(def.when_benched.iter().flat_map(|t| words_of(&t.script)));
     for e in &def.continuous {
-        let word = (format!("{:?}", e.kind), Word::of_continuous(e));
+        let words = lasting_words(e);
         match e.source {
-            Source::Attack(attack) => out.push((Some(attack.into()), false, BTreeMap::from([word]))),
-            _ => text.extend([word]),
+            Source::Attack(attack) => out.push((Some(attack.into()), false, words.into_iter().collect())),
+            _ => text.extend(words),
         }
     }
     out.extend(
@@ -167,7 +184,7 @@ fn small_board(card: &'static str, charged: bool) -> Session<'static> {
 }
 
 /// The plain search's odds, reading no description; `None` past the cap, or already true.
-fn plain(s: &Session, goal: &Goal) -> Option<f64> {
+pub(super) fn plain(s: &Session, goal: &Goal) -> Option<f64> {
     let record = s.record();
     let plain = SpeedUps {
         // Exact by what the engine does, not by a description: the same position twice.
@@ -283,7 +300,7 @@ const KNOCK_OUT: &str = "moves nothing; named for the Knock Out it may bring";
 const OPPONENTS: &str = "only the opponent's cards or Pokémon";
 
 /// The words whose hiding lowers no odds on the small boards, and why, or where they do.
-const NO_DIFFERENCE: [(&str, &str); 28] = [
+const NO_DIFFERENCE: [(&str, &str); 36] = [
     ("Devolve", ANOTHER_BOARD),
     ("DiscardTools", ANOTHER_BOARD),
     ("EvolveSkippingStage1", ANOTHER_BOARD),
@@ -324,10 +341,27 @@ const NO_DIFFERENCE: [(&str, &str); 28] = [
     ("Lasting", DAMAGE),
     ("Lockout", DAMAGE),
     ("Unclassified", "not known with nothing hidden"),
+    ("if DrewCards", ANOTHER_BOARD),
+    ("if Switched", "`plays::a_switch_wants_a_pokemon_it_can_bring_in`"),
+    (
+        "if ThisPokemonActive",
+        "`plays::an_ability_of_the_active_wants_its_pokemon_active`",
+    ),
+    (
+        "if KnockedOutLastTurn",
+        "none was Knocked Out here, so the play is out as it is",
+    ),
+    ("if PrizesAtMost", OPPONENTS),
+    ("if PutAnyInDeck", OPPONENTS),
+    ("if ThisPokemonHasEnergy", KNOCK_OUT),
+    ("if StadiumInPlay", DAMAGE),
 ];
 
 /// A word's name in a card file's data, a continuous effect's by its kind.
 fn label(text: &str) -> String {
+    if let Some(condition) = text.strip_prefix("if ") {
+        return format!("if {}", label(condition));
+    }
     let inner = text
         .strip_prefix("Modifier(")
         .or(text.strip_prefix("Restriction("));
@@ -437,6 +471,10 @@ fn a_line_that_needs_the_word_is_lost_without_it() {
         (
             riolu_benched(DUNSPARCE, &[DUDUNSPARCE], &[DUDUNSPARCE]),
             Word::of(&dsl::shuffle_this_pokemon_into_deck()),
+        ),
+        (
+            riolu_benched(DUNSPARCE, &[DUDUNSPARCE], &[DUDUNSPARCE]),
+            Word::of_condition(Condition::DrewCards),
         ),
     ];
     let goal = in_play(RIOLU, Place::Active);
