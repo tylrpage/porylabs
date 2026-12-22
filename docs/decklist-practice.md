@@ -7,8 +7,7 @@ designed 2026-12-21, not built. **(owner)** marks what the owner decided; the re
 ## The page
 
 - "Decklist practice" (owner) at `/decklist-practice`, in the site nav. Endless: one practice question at a time, with a streak (owner).
-- **Shows** about 7 cards of a real deck as card pictures, with ×N for copies seen. Basic Energy
-  is left out.
+- **Shows** about 7 cards of a real deck as card pictures, with ×N for copies seen.
 - **Asks** one of:
 
 | Kind | Asks | Answered by |
@@ -16,18 +15,47 @@ designed 2026-12-21, not built. **(owner)** marks what the owner decided; the re
 | Archetype, easy | Which deck is this? | Four choices, the wrong ones similar decks (owner) |
 | Archetype, hard | Which deck is this? | Typing, then picking from every archetype (owner) |
 | Staple count | How many copies of this card? | 0 to 4 (owner) |
+| Energy count | How many basic Metal Energy? or: how many Energy in all? (owner) | A number; one off still counts as right |
 | Count from a fact | The same, where a card shown changes the usual answer | 0 to 4 |
 
-  An archetype question is easy when a Pokémon in the archetype's name is among the cards
-  shown. The page never says that a count question rests on a fact: spotting that is the skill.
+  The page never says that a count question rests on a fact: spotting that is the skill.
 - **After an answer:** right or wrong, the right answer, and **why** (owner), then Next. For a
   count from a fact, the why is the deck fact: "Blaziken ex decks rarely play Crushing Hammer:
   6%, against 48% of all Dragapult decks." For a staple: "94% of Dragapult decks play exactly 1."
+  For Energy, the usual count and the range: "Usually 16: 95% of Mega Excadrill decks play 15 to 17."
 - **Streak:** right answers in a row, and the best one, kept in this browser. No accounts.
-- **Filter:** all decks, or one archetype (which then asks only count questions).
+- **Filter:** all decks, or one archetype (which then asks only count questions); and difficulty.
 - Says where the questions come from ("Based on recent online tournament decks from Limitless"),
   and when they were last refreshed.
 - States: loading, can't connect (with Try again), no questions for this archetype.
+
+## Difficulty (owner: rate questions by the kinds of cards shown)
+
+An archetype question is made to a difficulty, by choosing which cards to show:
+
+| | Shows | Answered by |
+|---|---|---|
+| Easy | Pokémon, one of them in the archetype's name where there is one, and its basic Energy types | Four choices |
+| Medium | Pokémon and Trainers, none named in the archetype | Typing |
+| Hard | Only Trainers | Typing |
+
+Checked on 250 later lists (2026-12-21), by how often the model named the archetype: 7 Pokémon
+92%, any 7 cards 87%, 7 Trainers 76%, 5 Trainers 70%, and 5 Trainers with the basic Energy types
+82%. So the Energy types are a real hint. The model must still be confident for a question to be
+asked; that happens for 40% of hands of 7 Trainers, enough to write hard ones.
+
+A staple or Energy count is easy, a count from a deck fact is hard. Once the page is in use, how
+often players get a question right could rate it better, but that needs answers sent to the
+server, so not in the first version.
+
+## Energy counts
+
+Basic Energy goes well above 4, so 0 to 4 doesn't fit: Mega Excadrill usually plays 16 Metal, Mega
+Rayquaza 10 Fire. Exact counts also vary within an archetype. Over the 30 most played archetypes,
+the usual count of a basic type was exact in 80% or more of lists for 13 of 39 types, but within
+one for 29 of 39 (all Energy together: 7 and 26 of 30). So one off is right, and an Energy
+question is asked only where 80% or more of the archetype's lists are within one of the usual
+count.
 
 ## Deck facts
 
@@ -47,8 +75,8 @@ list counts once, and keeps one only if:
 2. Find the deck facts.
 3. Write practice questions from well-known lists (first cut: played 5 times or more, in an
    archetype with 60 or more entries). A question is kept only when the model is confident and
-   agrees with the list, and its why is clear: a count is either a staple's (80% or more of the
-   archetype play that number) or backed by a deck fact.
+   agrees with the list, and its why is clear: a count is a staple's (80% or more of the
+   archetype play that number), an Energy count (above), or backed by a deck fact.
 4. Check the new set (enough questions, enough archetypes), then swap it in at once. If anything
    fails, yesterday's set stays.
 
