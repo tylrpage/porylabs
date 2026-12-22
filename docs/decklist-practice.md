@@ -61,14 +61,13 @@ This is spaced repetition: what was missed is asked again after growing gaps, un
 - Only missed things are tracked. Something right the first time isn't.
 - Things due are mixed in with new questions, at most about one in three, so practice stays varied. With
   a filter on, only those that match it.
-- The page shows how many are due, and marks a returning question once answered ("Missed before:
-  right twice in a row"), never before.
+- **Players aren't told** a question is a repeat, or how many are due (owner): it looks like any
+  other, before and after the answer. The developer view shows it (below).
 - **Still relevant** (owner): old questions are never kept or asked. A miss saves only the thing's
   id, and today's set supplies a new question about it, so the answer follows the latest lists.
-  - If the right answers changed since the miss, its gaps start over, and the why says so ("Now 2
-    or 3; it was 3 when you last saw this").
+  - If the right answers changed since the miss, its gaps start over.
   - If today's set has nothing on it (the deck left the field, or its count now varies too much),
-    it waits, not shown as due. After 30 days of that it is dropped.
+    it waits. After 30 days of that it is dropped.
 - Kept in this browser with the history: the thing's id, its gap, when it is due, and the right
   answers when last asked.
 
@@ -77,6 +76,24 @@ FSRS predicts each player's memory from their many past reviews, and here a righ
 lucky pick from four. The gaps are one short list, easy to change. Studies of relearning over
 spaced sessions found that repeats spread over days matter, with less and less gained from more
 right answers in one sitting.
+
+## Developer view (owner: see which questions appear, and why)
+
+`/dev/decklist-practice`: the same page with a panel beside each question. Like the other `/dev`
+pages it is on the live site but linked from nowhere, so it works on the owner's phone with that
+browser's own history. It shows:
+
+- **Why this question now:** new (and the archetype's weight), or a repeat: when it was missed, which
+  gap it is at, when it was due, and its right answers at the time if they have changed.
+- **How it was made:** its kind, difficulty and thing's id; every archetype's odds from the cards shown,
+  or the spread of counts; the deck fact behind it, with how many lists it rests on and how it
+  held in newer lists; the day of the set.
+- **The repeat list:** everything tracked, with its gap and next date, and a way to make one due now
+  or move the clock on, so 21 days can be tested in a minute.
+
+Anyone with the address can open it, so it holds nothing secret: no whole lists, and no box to type
+cards into (that would be the lookup ADR 0016 rules out). How a question was made is fetched only
+here, which keeps the public page's batches small.
 
 ## Which cards are shown (owner: like what is seen first in a game)
 
