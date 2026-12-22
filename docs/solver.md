@@ -1,5 +1,9 @@
 # Solver
 
+> **Being replaced (2026-12-21).** The solver being built is the forward search:
+> [`docs/forward-search.md`](forward-search.md), which says which parts of this file still apply. The line
+> rules here are what the site runs until the switch; the map of ways never ran on the site.
+
 How often a deck reaches a **goal** from a point in a game, and the lines that get there.
 It is the heart of **analysis** in the replay view: at any node, everything the player could
 have known, including the odds and lines toward goals they choose
@@ -13,12 +17,6 @@ as the tests' reference ("Reference search (tests only)", at the end); the site 
 it. Where the sections before "Line rules and draw groups" describe what the expectimax built
 (Next turn, setup goals), that is what the reference search does; line rules take each goal
 kind over in turn.
-
-**Next: the map of ways** (M6c; decided, to build; owner grill 2026-12-11, #129). The line
-rules below become one map that every part of the solver reads, and the answer becomes a
-range: "The map of ways" below, [ADR 0009](adr/0009-solver-pillars.md) (the pillars all solver
-work follows), [ADR 0010](adr/0010-the-map-of-ways.md), [ADR 0011](adr/0011-the-odds-are-a-range.md).
-Until it has taken over, the sections on line rules describe the solver the site runs.
 
 **On trial: the forward search** (2026-12-21). "The forward search" below: a search over the
 real engine that tries only what the goal's graph calls relevant. It sits beside the line
@@ -3933,54 +3931,7 @@ reads that are plainly a limit of the game and reads that need the owner's judgm
 
 ## The forward search (on trial)
 
-`forward.rs` and `relevance.rs`; this turn's goals only so far. Decided on 2026-12-21 to replace the
-line rules and the map of ways ([ADR 0017](adr/0017-the-forward-search.md)); the site runs the line rules
-until the owner approves the switch.
-
-**Two parts.** **Relevance** walks a graph back from the goal and answers one question: can
-this card, or this play, matter to the goal for the rest of this turn? The **forward search**
-then tries every relevant play the engine allows, in any order, and averages over every draw.
-No rule proposes a line, so there is no line rule to miss one.
-
-**Relevance.** The goal's cards are wanted. A play that can bring something wanted helps, and
-what it needs (the Pokémon with the Ability, "if you have Solrock in play", the Energy a cost
-discards) is wanted in turn, until nothing more joins. A condition that already holds wants
-nothing. Read from: each card file's effects, conditions and continuous effects, sorted by
-name with no catch-all, so a new DSL word doesn't compile until it is sorted. It errs towards
-relevant: a card wrongly relevant costs time, one wrongly ignored makes the odds too low, never
-too high.
-
-**Merging.** Every other card is **ignored**, and a draw counts ignored cards by **kind**:
-cards of a kind are alike for the rest of the turn. A play that makes more than one search
-(Hilda) may have room for ignored cards beside a wanted one, so the kinds are split by which of
-those searches find them, and only those searches take ignored cards. In the deck and the prizes
-more is alike: with no draw left that can help, a card there matters only if a search still
-finds it, so which Items are prized no longer splits anything. The search checks the claim
-itself: `Work::told_apart` lists cards a draw took as alike that a later position told
-apart. It must be empty.
-
-**The likeliest hands first.** A line goes through another draw only while it is likely enough to
-get there. Past that it is valued by the plays that need no draw, where a card that only draws
-can't matter and is ignored. Each pass lets less likely lines through, so every pass's odds are
-a floor, and the pass where no draw was cut off is the answer. A search that is out of time
-keeps what its last pass found and takes the earlier passes' odds for the rest, so its number is
-a floor too (`tests/forward.rs` cuts real questions off partway and checks it).
-
-**Left out**, all of which can only lower the odds: a play whose only gain is a thinner deck,
-and the prizes a Knock Out by an Ability would give.
-
-**Checks** (`tests/forward.rs`): against the exhaustive search, wherever both finish. On every
-node of the wide run both finish (569, 2026-12-21) it was never above, and equal but at up to
-three known nodes, where thinning the deck before Lillie's Determination does better. "X is
-Active" goals on real nodes have their own test.
-
-**The speed report** (`tests/speed.rs`, by hand): which questions are over the target time, which
-search more than when last kept, whose positions cost more than usual, and which plays and draws
-make the positions. The target is 20 s; it is a target, not a cap.
-
-**Test lines.** `docs/test-lines.md` holds complicated lines from the owner with their exact odds,
-worked out apart from the solver. The ones whose cards all have card files are tests
-(`solver/src/solver/tests/real_lines.rs`); the others wait for their cards.
+Its spec is [`docs/forward-search.md`](forward-search.md).
 
 ## The line tree
 

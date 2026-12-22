@@ -554,7 +554,7 @@ possible draw nothing is thinnable.
 _Avoid_: thin target, junk card, non-out (too wide: most non-outs are no search's)
 
 **Forward search**:
-The solver on trial beside the line rules: it tries every relevant play in every order on the
+The solver being built to replace the line rules: it tries every relevant play in every order on the
 engine and averages over every draw, the likeliest hands first.
 _Avoid_: brute force
 

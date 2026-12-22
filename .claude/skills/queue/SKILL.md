@@ -97,9 +97,6 @@ Follow "How the unblock session works with the owner" in `tools/queue/README.md`
    - default overturned: post the note, `label <n> --remove confirm-default`, and open a
      follow-up issue the owner queues; fix it in this session only when the owner says so
    - ticket wrong: edit the issue body with the owner, then requeue
-   - a default that names a seam waiting on open tickets (`docs/queue-instructions.md`):
-     check the dump's cases against those tickets yourself, then on the owner's OK reword
-     the seam in the built ticket and add the board as a seam to each ticket named
    Any ticket written here (a follow-up, a split, an idea made ready) follows the
    `to-tickets` skill (`.claude/skills/to-tickets/SKILL.md`), read in full and followed
    before the draft reaches the owner, all of it: the glossary's terms and _Avoid_ words, the

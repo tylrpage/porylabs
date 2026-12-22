@@ -32,7 +32,7 @@ The main session can't change its own model; the owner switches it with `/model`
 - When the next task is routine (a card file from an approved template or close to an
   existing one, mechanical edits or renames, fixing lint/test failures, regenerating data,
   docs touch-ups), say in one line that Sonnet is enough and suggest `/model sonnet`.
-- Opus stays for design and grilling, engine rules, line rules and draw groups, tricky debugging, and
+- Opus stays for design and grilling, engine rules, the solver, tricky debugging, and
   code review.
 - Card files go to the `card-writer` agent (`.claude/agents/card-writer.md`, Sonnet) in
   batches. It skips cards that need a new DSL word, Effect, query or ruling and reports
@@ -142,7 +142,7 @@ merge commit, never pushing): `docs/parallel-sessions.md`.
   DSL word described once. A solver change says how each new condition is decided (its "read from"
   line).
   **The forward search** (M6d, decided, being built; [ADR 0017](docs/adr/0017-the-forward-search.md),
-  `docs/solver.md`, "The forward search"): relevance, a graph walked back from the goal, says what can
+  spec `docs/forward-search.md`; read that, not all of `docs/solver.md`): relevance, a graph walked back from the goal, says what can
   still matter; the search plays it all on the engine, likeliest hands first, and the answer is "at
   least X%", rising, never sampled. It replaces the line rules, which the site runs until the owner
   approves the switch, and the map of ways (M6c, stopped: don't build on it). A chance step's groups

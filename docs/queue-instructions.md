@@ -7,23 +7,23 @@ applies as always; this file says what changes when nobody is watching.
 - **Building:** an issue is a ticket. Build it with the `tdd` skill at the seams the issue
   names, expected values from card text, rulings and real logs, never from the code. Card
   issues use the `card-file` skill; write the card files yourself (no `card-writer` agent).
+- **Solver work is on the forward search** (M6d, `docs/adr/0017-the-forward-search.md`). Read
+  `docs/forward-search.md`; it says which few parts of `docs/solver.md` still apply. Don't build on
+  the line rules or the map of ways, or bring their designs over: relevance only says what can
+  still matter, and never builds a line, orders plays or gives odds. The site runs the line
+  rules until the switch, so their kept odds stay as they are. A ticket that asks for a new
+  line rule or a new part of the map is parked as out of date.
 - **Solver changes follow the pillars** (`docs/adr/0009-solver-pillars.md`; read it before
   building). If the ticket asks for a special case that a general rule would cover, build the
   general rule when it stays in the ticket's scope, else park and say so. A gap you find
-  that breaks a pillar (a way decided by zone, route, name or kind; a case the code leaves
-  dead) is parked as a question, never a default or a "known limit" (ADR 0009, "How a
-  session checks itself").
-- **A seam that waits on an open ticket is not a question** (owner, 2026-12-13): when what
-  the ticket's general rule and "What to build" ask for is built, and a seam's check still
-  fails only because the answer names cases not judged yet (its floor is never above the
-  reference, nothing is a silent 0, nothing crashes), don't park. Read the dump for every
-  case it names, and the open tickets (`node tools/queue/queue.mjs status`, then `view`)
-  for the one whose general rule covers each. When every case has one, commit the check as
-  an ignored test whose comment names each case with its ticket, report built, and list
-  under `defaults` the seam as you would reword it and the seam each of those tickets
-  should carry for this board; the unblock session makes those edits. Park only when a
-  named case has no open ticket whose general rule covers it, or the check fails for
-  another reason. A ticket that would cover it only by a special case doesn't count.
+  that breaks a pillar (a play judged by zone, route, name or kind; something not read that
+  counts as "can't matter") is parked as a question, never a default or a "known limit" (ADR
+  0009, "How a session checks itself").
+- **Odds that differ are findings.** The forward search is never above the exhaustive search,
+  finished or cut off, and a change never lowers odds that weren't too high. When a check
+  differs, find the play or the card behind it and fix it, or say exactly what it is. Never
+  record new expected odds to make a check pass, skip the board, or call it thinning without
+  showing that nothing later in the line read a card the left-out play moved.
 - **The "read from" line:** for every condition a solver change adds, your summary says how
   the code decides it (applied by the engine on this board, read from the card file by DSL
   word, or read by kind) and which existing rules answer the same question.
@@ -53,7 +53,11 @@ applies as always; this file says what changes when nobody is watching.
   wide-run games in your summary. Don't rerun them.
 - **Long runs:** anything the specs say needs the owner's OK (an expectimax run over a
   minute, a bigger wide run) is a question, not a step: park with a time estimate.
-  The session has a hard time limit and dies while waiting. Time a slow test on a small sample
+  The session has a hard time limit (`timeoutMinutes` in `queue.config.json`, 120) and dies
+  at it (#203 and #204 did, with nothing committed). Note the time when
+  you start. Commit each part that is sound on its own as you go. With a quarter of the limit
+  left and the end not in sight, stop: commit what is sound, revert the rest, and park with
+  what is done, what is left, and how you would split it. Time a slow test on a small sample
   first, with a cap per item. If the full run would take over about 15 minutes, don't start
   it or wait on it: park with the sample's times and an estimate.
 - **Docs:** keep `GLOSSARY.md`, the specs and `docs/rulings.md` current as the

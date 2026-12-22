@@ -176,7 +176,7 @@ Settled with the owner (2026-12-20); the spec is `docs/replay-viewer.md`, "Share
   yet)
 
 ## M6d — The forward search ☐
-Spec: `docs/solver.md`, "The forward search"; [ADR 0017](docs/adr/0017-the-forward-search.md);
+Spec: [`docs/forward-search.md`](docs/forward-search.md); [ADR 0017](docs/adr/0017-the-forward-search.md);
 [ADR 0009](docs/adr/0009-solver-pillars.md) (the solver's pillars). Replaces the line rules and the map of
 ways: a graph walked back from the goal says what can still matter, and a search plays it on the engine.
 
