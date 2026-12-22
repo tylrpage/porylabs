@@ -636,6 +636,19 @@ _Avoid_: correct deck, the answer (as if there were one)
 Easy, medium or hard, set by which cards are shown, not by how players do.
 _Avoid_: level
 
+**Set** (of drill questions):
+All the drill questions the site serves for one day, with the mixed batches. The next day's replaces it.
+_Avoid_: pool, bank
+
+**Mixed batch**:
+20 drill questions of every type, ready to ask in order, with archetypes as often as they are played.
+_Avoid_: quiz, round
+
+**Thing** (a drill question is about):
+What a drill question teaches: its type, archetype, card and other card. A missed one comes back
+with other cards shown.
+_Avoid_: topic, item
+
 **Drill sheet**:
 The local page where the owner judges drill questions and marks the bad ones. Not on the site.
 _Avoid_: review sheet alone (that is the draft cards')

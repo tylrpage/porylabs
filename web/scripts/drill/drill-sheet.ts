@@ -7,14 +7,11 @@
 // counts from a deck fact, and both tech questions.
 // Another seed gives other questions. Bad marks and their notes go to `drill-marks.json` at the
 // repo's root (not committed).
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { CardDb } from '../../src/cards/db.ts'
-import type { CardData } from '../../src/cards/types.ts'
-import { isCurrentForm } from '../decklists/standings.ts'
 import { SORTS, writeQuestions } from './questions.ts'
+import { readSaved } from './savedLists.ts'
 import { sheetServer } from './sheet.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -27,24 +24,7 @@ const { values } = parseArgs({
 })
 const [count, seed, port] = [values.count, values.seed, values.port].map(Number)
 
-const listsDir = join(root, 'data/.cache/limitless-api')
-const saved: unknown[] = existsSync(listsDir)
-  ? readdirSync(listsDir)
-      .filter((f) => f.endsWith('.json'))
-      .sort()
-      .map((f) => JSON.parse(readFileSync(join(listsDir, f), 'utf8')) as unknown)
-  : []
-const tournaments = saved.filter(isCurrentForm)
-if (tournaments.length < saved.length)
-  console.log(`${saved.length - tournaments.length} tournaments left out: saved in an older form`)
-if (!tournaments.length) {
-  console.error('No lists to write questions from. Run: node tools/deck-reading/fetch.mjs')
-  process.exit(1)
-}
-
-const db = new CardDb(
-  JSON.parse(readFileSync(join(root, 'web/public/data/cards.json'), 'utf8')) as CardData,
-)
+const { tournaments, db } = readSaved(root)
 const { questions, gave, facts, failed } = writeQuestions(tournaments, db, { seed, count })
 console.log('Questions each archetype gave, of the times it was picked:')
 for (const g of gave)

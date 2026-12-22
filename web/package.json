@@ -19,6 +19,7 @@
     "cards": "node scripts/cards/build-cards.ts",
     "fetch-decklists": "node scripts/decklists/fetch-decklists.ts",
     "review-sheet": "node scripts/review/review-sheet.ts",
+    "drill-set": "node scripts/drill/drill-set.ts",
     "drill-sheet": "node scripts/drill/drill-sheet.ts",
     "reports": "node scripts/reports/pull.ts",
     "clear-shares": "node scripts/shares/clearOut.ts",

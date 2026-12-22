@@ -262,7 +262,7 @@ Later:
   many copies of a card it plays. A daily job writes the questions; the site serves them in
   batches. Designed in `docs/decklist-drilling.md`; the accuracy test behind it is done
   (`tools/deck-reading/`), and archetype, count and tech questions, and deck facts with theirs, are
-  written to a local drill sheet
+  written to a local drill sheet, and a full day's set to a file
 - ☐ The same model in the replay view, for finished games: archetype labels on Replays, and
   copies left. Never a public lookup
 - ☐ Ask Limitless about using results derived from their API, before that page launches

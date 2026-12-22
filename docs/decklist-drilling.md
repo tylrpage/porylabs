@@ -2,7 +2,7 @@
 
 The page where a player practises reading a deck from a few of its cards (M10). Why it is built
 this way, and the model behind it: [ADR 0016](adr/0016-decklist-drilling-from-real-lists.md). Status:
-designed 2026-12-21; the model, the archetype and count questions, the deck facts with their questions, the tech questions, and the drill sheet are built
+designed 2026-12-21; the model, the archetype and count questions, the deck facts with their questions, the tech questions, the drill sheet, and the day's set (as a file) are built
 (`web/scripts/drill/`), the page isn't. **(owner)** marks what the owner decided; the rest is proposed.
 
 ## The page
@@ -294,6 +294,32 @@ What the first questions settle, where the rules above leave it open (proposed):
 - **An archetype question's why** adds the card shown that says the most: the one whose share of
   the right archetypes' lists is highest against its share of all other lists.
 
+## The day's set, as a file
+
+`npm run drill-set` (from `web/`) writes the set the site will serve for a day to
+`data/.cache/drill-set.json` (not committed), until the database and the daily job are built. It says
+how many questions of each type and archetype it wrote, which things have fewer than 5, and how big the
+set is. If the set is refused it says why, and the last file stays. The same day gives the same set;
+`-- --seed 2` gives another.
+
+What it settles (proposed; `web/scripts/drill/set.ts`):
+- **5 questions for each thing**, no two showing the same cards. An archetype has 5 of each
+  difficulty, so the difficulty filter has enough to ask.
+- **Not asked:** a thing no well-known list can show. The rule of one ACE SPEC per deck stays at most
+  one in five of the counts from a fact, in the set and in the batches.
+- **How a question was made** (the odds, the spread, what the fact rests on) is kept apart from what the
+  page needs, for the developer view. It leaves out how many lists an archetype has in all, which would hint
+  at its share of the field.
+- **100 mixed batches of 20**, each with 8 archetype questions (3 easy, 3 medium, 2 hard), 4 card
+  counts, 2 Energy counts, 3 counts from a fact and 3 tech questions, in a mixed order. A batch asks about a thing
+  once where it can.
+- **Archetypes in the batches:** over all of them, each has its share of recent entries. Few archetypes
+  have deck facts, so those get fewer of the other questions. The Dragapult builds share one part, since
+  some questions are about them all.
+- **Refused** with fewer than 2,000 questions or 15 archetypes, or without a type of question.
+
+On 2026-12-21's lists: 4,267 questions about 801 things over 27 archetypes, 2.5 MB.
+
 ## Deck facts
 
 A deck fact says how one card in a deck changes the odds of another, within one archetype
@@ -363,15 +389,15 @@ other endpoints.
   rows; nothing is numbered, so nothing has to be fitted in between or renumbered. A new sort of
   question is a new type.
 - **One set at a time:** each day's set holds about 5 questions for every thing it can ask, so any
-  miss still relevant can come back with other cards. By the counts above that is roughly 500 to
-  600 things and 3,000 questions. The set replaces the last; nothing older stays.
+  miss still relevant can come back with other cards. On 2026-12-21 that was about 800 things and
+  4,300 questions. The set replaces the last; nothing older stays.
 - **The card fields hold names**, or a kind's print where a deck fact is about one. The cards shown are saved by print, for their pictures, and looked
   up by any print, since a card's id in `cards.json` moves to its newest reprint
   (`data/README.md`). An archetype is Limitless's name for
   it: if they rename one, misses about it wait and are dropped like any other (above).
 - **Mixed drilling** (no filter) reads a ready-made batch of 20, one row, written by the job with the
-  popular archetypes weighted. Picking at random from all 3,000 on each request would read them
-  all, and spend D1's free 5 million daily reads in about 1,600 requests.
+  popular archetypes weighted. Picking at random from all 4,300 on each request would read them
+  all, and spend D1's free 5 million daily reads in about 1,200 requests.
 
 The page asks for one of (batches: owner):
 - the next mixed batch;

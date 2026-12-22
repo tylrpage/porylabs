@@ -152,7 +152,7 @@ const MOST_ANSWERS = 3
 const EXTRA_CARDS = 2
 const WRONG_CHOICES = 3
 /** Of the counts another card changes, at most this share teach the rule on ACE SPECs. */
-const RULE_SHARE = 0.2
+export const RULE_SHARE = 0.2
 /** A Basic many archetypes play is in this share of the archetypes asked about, */
 const MANY_ARCHETYPES = 0.25
 /** each playing it in this share of its lists. */
@@ -195,7 +195,7 @@ export function seeded(seed: number): () => number {
 }
 
 /** One of `items`, each as likely as its weight. */
-function pick<T>(items: T[], weight: (item: T) => number, random: () => number): T {
+export function pick<T>(items: T[], weight: (item: T) => number, random: () => number): T {
   let left = random() * items.reduce((sum, item) => sum + weight(item), 0)
   return items.find((item) => (left -= weight(item)) < 0) ?? items[items.length - 1]
 }
@@ -456,6 +456,27 @@ export const questionKey = (
     ...q.cards.map((c) => `${c.count} ${c.print}`).sort(),
   ].join('|')
 
+/** What an `Askable` is about when it is the rule of one ACE SPEC per deck, and no deck fact. */
+export const ACE_SPEC_RULE = 'one ACE SPEC per deck'
+
+/** One thing that can be asked, an archetype's difficulties apart, and the lists to ask it from. */
+export interface Askable {
+  sort: Sort
+  /** "Dragapult" for every Dragapult build, where deck facts and techs count them together. */
+  archetype: string
+  /** The card counted, or a tech question's right choice: its name, or a kind's print where a deck
+   *  fact is about one. Null for an archetype question. */
+  card: string | null
+  /** The card shown that a deck fact or the rule on ACE SPECs starts from, named the same way. */
+  otherCard: string | null
+  /** The same for all that one deck fact lets be asked, and for the rule on ACE SPECs. */
+  about: unknown
+  /** Well-known lists it can be asked from, each as many times as it was played. Can be none. */
+  lists: SavedList[]
+  /** Undefined when the cards drawn don't make a question: another try may. */
+  ask: (list: SavedList, random: () => number) => DrillQuestion | undefined
+}
+
 /** What questions are written from: every list's entry, and the archetypes with enough of them. */
 export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
   const byDate = tournaments.toSorted((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
@@ -505,6 +526,12 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
     (playedIn.get(listName) ?? 0) >= MANY_ARCHETYPES * enough.length
   const alike = new Map(enough.map(([name]) => [name, mostAlike(name, averages)]))
 
+  /** Whether the list's own count of what is asked is a right one. */
+  const isRightIn = (t: CountTopic | FactTopic, list: SavedList): boolean => {
+    const own = t.ownCount(list)
+    return own !== undefined && t.answers.includes(own)
+  }
+
   const topics = new Map<string, CountTopic[]>()
   const topicsOf = (archetype: string): CountTopic[] => {
     const all = byArchetype.get(archetype) ?? []
@@ -519,23 +546,16 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
     return made
   }
 
-  /** A question about one of the list's counts, or undefined if it has none to ask. */
-  const askCount = (
+  /** A question about this count, from a list whose own is a right one. */
+  const askCountOf = (
+    archetype: string,
+    topic: CountTopic,
     list: SavedList,
-    type: 'count' | 'energy',
     random: () => number,
   ): CountQuestion | undefined => {
-    const { archetype } = list
-    if (!isArchetype(archetype)) return undefined
-    const askable = topicsOf(archetype).filter((t) => {
-      const own = t.ownCount(list)
-      return t.type === type && own !== undefined && t.answers.includes(own)
-    })
-    if (!askable.length) return undefined
-    const topic = pick(askable, () => 1, random)
     // Without what is counted: copies of it shown would give the count away, or rule one out.
     const deck: Deck = new Map([...deckOf(list, db)].filter(([card]) => !topic.counts(card)))
-    const { card, kinds, answers, why, spread } = topic
+    const { type, card, kinds, answers, why, spread } = topic
     return draw(ANY_HAND, deck, db, random, (shown) => ({
       type,
       difficulty: 'easy',
@@ -547,6 +567,24 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
       why,
       spread,
     }))
+  }
+
+  /** A question about one of the list's counts, or undefined if it has none to ask. */
+  const askCount = (
+    list: SavedList,
+    type: 'count' | 'energy',
+    random: () => number,
+  ): CountQuestion | undefined => {
+    const { archetype } = list
+    if (!isArchetype(archetype)) return undefined
+    const askable = topicsOf(archetype).filter((t) => t.type === type && isRightIn(t, list))
+    if (!askable.length) return undefined
+    return askCountOf(
+      archetype,
+      pick(askable, () => 1, random),
+      list,
+      random,
+    )
   }
 
   const found = findFacts(byDate, db)
@@ -564,27 +602,13 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
     return made
   }
 
-  /** A question about a count that another card of the list changes, with that card shown: by a deck
-   *  fact, or by the rule of one ACE SPEC per deck. */
-  const askFact = (
+  /** A question about this count, from a list that plays the card that changes it. */
+  const askFactOf = (
+    archetype: string,
+    topic: FactTopic,
     list: SavedList,
-    by: 'fact' | 'rule',
     random: () => number,
   ): CountQuestion | undefined => {
-    if (!isArchetype(list.archetype)) return undefined
-    const archetype = factArchetype(list.archetype)
-    const askable = factTopicsOf(archetype).filter((t) => {
-      const own = t.ownCount(list)
-      return (t.fact ? 'fact' : 'rule') === by && own !== undefined && t.answers.includes(own)
-    })
-    if (!askable.length) return undefined
-    // Each fact as likely, however many pairs of its cards can be asked about.
-    const facts = [...Map.groupBy(askable, (t) => t.fact).values()]
-    const topic = pick(
-      pick(facts, () => 1, random),
-      () => 1,
-      random,
-    )
     const made = handWith(topic.isGiven, (c) => !topic.hides(c), deckOf(list, db), db, random)
     if (!made || made.hand.opening.some((c) => c.name === topic.card)) return undefined
     const { card, kinds, answers, why, spread, otherCard, oneKind, link } = topic
@@ -602,6 +626,29 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
       ...(oneKind && { oneKind }),
       ...(link && { evidence: { older: link.older, newer: link.newer } }),
     }))
+  }
+
+  /** A question about a count that another card of the list changes, with that card shown: by a deck
+   *  fact, or by the rule of one ACE SPEC per deck. */
+  const askFact = (
+    list: SavedList,
+    by: 'fact' | 'rule',
+    random: () => number,
+  ): CountQuestion | undefined => {
+    if (!isArchetype(list.archetype)) return undefined
+    const archetype = factArchetype(list.archetype)
+    const askable = factTopicsOf(archetype).filter(
+      (t) => (t.fact ? 'fact' : 'rule') === by && isRightIn(t, list),
+    )
+    if (!askable.length) return undefined
+    // Each fact as likely, however many pairs of its cards can be asked about.
+    const facts = [...Map.groupBy(askable, (t) => t.fact).values()]
+    const topic = pick(
+      pick(facts, () => 1, random),
+      () => 1,
+      random,
+    )
+    return askFactOf(archetype, topic, list, random)
   }
 
   const popular = popularCards(
@@ -625,29 +672,24 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
     return made
   }
 
-  /** A tech question from a list that plays the right choice, with wrong ones it doesn't play. */
-  const askTech = (
+  /** The topic with only the wrong choices this list doesn't play. Undefined if the list can't be
+   *  asked about it: it lacks the tech or the right choice, or leaves too few wrong ones. */
+  const techIn = (topic: TechTopic, list: SavedList): TechTopic | undefined => {
+    const plays = playedCards(list, db)
+    if (!plays.has(topic.right.key)) return undefined
+    if (topic.given && ![...deckOf(list, db).keys()].some(topic.given.is)) return undefined
+    const wrong = topic.wrong.filter((w) => !plays.has(w.key))
+    return wrong.length >= WRONG_CHOICES ? { ...topic, wrong } : undefined
+  }
+
+  /** A question about this topic, as `techIn` gives it for the list. */
+  const askTechOf = (
+    archetype: string,
+    topic: TechTopic,
     list: SavedList,
-    sort: 'goes-with' | 'might-play',
     random: () => number,
   ): TechQuestion | undefined => {
-    if (!isArchetype(list.archetype)) return undefined
-    const archetype = factArchetype(list.archetype)
-    const plays = playedCards(list, db)
     const deck = deckOf(list, db)
-    const askable = techTopicsOf(archetype)
-      .filter((t) => (t.given ? 'goes-with' : 'might-play') === sort && plays.has(t.right.key))
-      .filter((t) => !t.given || [...deck.keys()].some(t.given.is))
-      .map((t) => ({ ...t, wrong: t.wrong.filter((w) => !plays.has(w.key)) }))
-      .filter((t) => t.wrong.length >= WRONG_CHOICES)
-    if (!askable.length) return undefined
-    // Each fact as likely, however many pairs of its cards can be asked about, and each tech.
-    const groups = [...Map.groupBy(askable, (t) => t.fact ?? t).values()]
-    const topic = pick(
-      pick(groups, () => 1, random),
-      () => 1,
-      random,
-    )
     const { given, right, card, why, shows } = topic
     const made = given
       ? handWith(given.is, shows, deck, db, random)
@@ -675,6 +717,28 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
       why,
       ...(given && { evidence: { older: given.link.older, newer: given.link.newer } }),
     }))
+  }
+
+  /** A tech question from a list that plays the right choice, with wrong ones it doesn't play. */
+  const askTech = (
+    list: SavedList,
+    sort: 'goes-with' | 'might-play',
+    random: () => number,
+  ): TechQuestion | undefined => {
+    if (!isArchetype(list.archetype)) return undefined
+    const archetype = factArchetype(list.archetype)
+    const askable = techTopicsOf(archetype)
+      .filter((t) => (t.given ? 'goes-with' : 'might-play') === sort)
+      .flatMap((t) => techIn(t, list) ?? [])
+    if (!askable.length) return undefined
+    // Each fact as likely, however many pairs of its cards can be asked about, and each tech.
+    const groups = [...Map.groupBy(askable, (t) => t.fact ?? t).values()]
+    const topic = pick(
+      pick(groups, () => 1, random),
+      () => 1,
+      random,
+    )
+    return askTechOf(archetype, topic, list, random)
   }
 
   /** An archetype question of this difficulty from the list, or undefined if it can't make one. */
@@ -732,7 +796,62 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
         .map((e) => e.list),
     }))
     .filter((a) => a.known.length > 0 && a.played > 0)
-  return { archetypes, askArchetype, askCount, askFact, askTech, ...found }
+
+  /** Everything that can be asked: each archetype at each difficulty, each count, and what deck facts,
+   *  the rule on ACE SPECs and techs let be asked of the builds that count together. */
+  const askables = (): Askable[] => {
+    const ofArchetypes = archetypes.flatMap(({ name: archetype, known }): Askable[] => [
+      ...DIFFICULTIES.map((sort) => ({
+        sort,
+        archetype,
+        card: null,
+        otherCard: null,
+        about: sort,
+        lists: known,
+        ask: (list: SavedList, random: () => number) => askArchetype(list, sort, random),
+      })),
+      ...topicsOf(archetype).map((topic) => ({
+        sort: topic.type,
+        archetype,
+        card: topic.card,
+        otherCard: null,
+        about: topic,
+        lists: known.filter((l) => isRightIn(topic, l)),
+        ask: (list: SavedList, random: () => number) => askCountOf(archetype, topic, list, random),
+      })),
+    ])
+    const ofGroups = [...Map.groupBy(archetypes, (a) => factArchetype(a.name))].flatMap(
+      ([archetype, builds]): Askable[] => {
+        const known = builds.flatMap((b) => b.known)
+        return [
+          ...factTopicsOf(archetype).map((topic) => ({
+            sort: 'fact' as const,
+            archetype,
+            card: topic.oneKind ? topic.kinds[0] : topic.card,
+            otherCard: topic.otherCard,
+            about: topic.fact ?? ACE_SPEC_RULE,
+            lists: known.filter((l) => isRightIn(topic, l)),
+            ask: (list: SavedList, random: () => number) =>
+              askFactOf(archetype, topic, list, random),
+          })),
+          ...techTopicsOf(archetype).map((topic) => ({
+            sort: topic.given ? ('goes-with' as const) : ('might-play' as const),
+            archetype,
+            card: topic.card,
+            otherCard: topic.given?.saved ?? null,
+            about: topic.fact ?? topic,
+            lists: known.filter((l) => techIn(topic, l)),
+            ask: (list: SavedList, random: () => number) => {
+              const own = techIn(topic, list)
+              return own && askTechOf(archetype, own, list, random)
+            },
+          })),
+        ]
+      },
+    )
+    return [...ofArchetypes, ...ofGroups]
+  }
+  return { archetypes, askables, askArchetype, askCount, askFact, askTech, ...found }
 }
 
 /** How many questions one archetype gave, of each sort, and how often it was picked. */
