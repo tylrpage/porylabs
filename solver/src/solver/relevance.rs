@@ -205,6 +205,18 @@ fn goal_reads(goal: &Goal) -> GoalReads {
     }
 }
 
+/// Whether the goal wants this card in the hand, or anywhere it can be used from, for itself. A
+/// Pokémon wanted in play is wanted elsewhere only to get there (`Relevance::card`).
+fn wants_outside_play(goal: &Goal, print: &str, card: &Card) -> bool {
+    match goal {
+        Goal::InHand { .. } => goal.may_tell_apart(print, card),
+        Goal::And { parts } | Goal::Or { parts } => parts.iter().any(|g| wants_outside_play(g, print, card)),
+        Goal::InPlay { .. } | Goal::CanAttack { .. } | Goal::EnergyAttached { .. } => {
+            card.kind != Kind::Pokemon && goal.may_tell_apart(print, card)
+        }
+    }
+}
+
 /// Whether the goal wants this card in play.
 fn wants_in_play(goal: &Goal, print: &str, card: &Card) -> bool {
     match goal {
@@ -373,19 +385,19 @@ impl<'a> Relevance<'a> {
 
     /// The graph, from the goal back, until nothing more joins.
     fn walk(&self, turn: &Turn<'a>) -> Relevant {
-        let reads = goal_reads(self.goal);
-        let mut w = Wants {
-            active: reads.active,
-            energy: reads.energy,
-            ..Wants::default()
-        };
+        let mut w = Wants::default();
         for (print, _, card, _) in &self.prints {
-            if self.goal.may_tell_apart(print, card) {
+            if wants_outside_play(self.goal, print, card) {
                 w.loose.insert(print);
             }
-            if wants_in_play(self.goal, print, card) {
+            if wants_in_play(self.goal, print, card) && self.in_play_this_turn(turn, card) {
                 w.in_play.insert(print);
             }
+        }
+        // Who is Active and where Energy is matter only for a Pokémon that can be in play.
+        if !w.in_play.is_empty() {
+            let reads = goal_reads(self.goal);
+            (w.active, w.energy) = (reads.active, reads.energy);
         }
         loop {
             let before = w.size();
@@ -524,6 +536,18 @@ impl<'a> Relevance<'a> {
                 .iter()
                 .any(|c| c.abilities.iter().any(|a| a.name.contains(ability)))
         })
+    }
+
+    /// Whether this Pokémon is in play or may be before the turn ends: by the rules, or put there
+    /// by an effect of one of the player's cards (a search to the Bench).
+    fn in_play_this_turn(&self, turn: &Turn<'a>, card: &Card) -> bool {
+        let puts = |e: &Effect| matches!(e, Effect::Search { to: Zone::Bench | Zone::Active, filter, .. } if filter.passes(card));
+        turn.in_play.contains(card.name.as_str())
+            || self.may_come_into_play(turn, card)
+            || self.prints.iter().any(|(_, _, card, def)| {
+                let scripts = def.iter().flat_map(|def| self.runs(turn, card, def));
+                scripts.flat_map(|run| effects(run.script)).any(puts)
+            })
     }
 
     /// Whether this Pokémon may come into play this turn: a Basic, or one that evolves from a

@@ -226,3 +226,17 @@ fn an_ability_that_leaves_the_bench_makes_room_for_a_basic() {
     let odds = searched(&question, 400_000).expect("found within the cap");
     assert!((odds - 1.0).abs() < 1e-9, "{odds}");
 }
+
+/// Mega Lucario game, node 47: Solrock, Lunatone and Meowth ex are in play, with Riolu, Mega
+/// Lucario ex and Hariyama in the hand. A Pokémon can't evolve the turn it comes into play, so
+/// neither Evolution can be Active this turn, whatever is drawn: 0, and at once.
+#[test]
+fn a_pokemon_that_cant_come_into_play_this_turn_is_a_final_0() {
+    let cards = common::cards();
+    let record = import_log(&cards, "mlucario-ceruledge");
+    for name in ["Mega Lucario ex", "Hariyama"] {
+        let goal = active(name);
+        let odds = searched(&question(&cards, &record, 47, &goal), 300);
+        assert_eq!(odds, Some(0.0), "{name}");
+    }
+}

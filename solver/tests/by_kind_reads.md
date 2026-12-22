@@ -19,7 +19,7 @@ items, `` - `read` (count): reason ``. The test checks every summary's counts ag
 reads under it, so they can't drift.
 
 <details>
-<summary><b>A limit of the game</b> (144 places, 183 reads)</summary>
+<summary><b>A limit of the game</b> (145 places, 184 reads)</summary>
 
 Reads that are a limit or a fact of the game (the turn's Supporter, attachment and Stadium play, Bench spots, Tool slots, a card's printed stage), the goal's own words, the card file's shape, or proposals the engine decides.
 
@@ -285,7 +285,7 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>relevance.rs</code> (13 places, 13 reads)</summary>
+<summary><code>relevance.rs</code> (14 places, 14 reads)</summary>
 
 <details>
 <summary><code>card</code> (4 reads)</summary>
@@ -333,6 +333,13 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 <summary><code>wants_in_play</code> (1 read)</summary>
 
 - `Kind::Pokemon` (1): The goal's own words: X in play is a Pokémon of the name the goal gives.
+
+</details>
+
+<details>
+<summary><code>wants_outside_play</code> (1 read)</summary>
+
+- `Kind::Pokemon` (1): The goal's own words: a Pokémon wanted in play is wanted elsewhere only to get there.
 
 </details>
 
