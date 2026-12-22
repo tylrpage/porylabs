@@ -81,7 +81,7 @@ either while an effect moves cards between Pokémon (`Returns::between`).
   may run out: nobody else wanted in play now, or no more on it than the player's Pokémon that a play may
   still take out of play.
 - A Tool or a Stadium leaving play helps when it is in the way, or a wanted Tool has no room.
-- A move into the deck or the discard pile (the retreat's cost too) helps when other moves that help take a wanted card on
+- A move into the deck, the discard pile or the prizes (the retreat's cost too) helps when other moves that help take a wanted card on
   from there, to somewhere it couldn't go from where it was. A shuffle moves the deck's known
   top and bottom cards in among the others, so it helps a draw while there are any.
 - A change helps when what it changes is wanted, or when an Ability it takes away is in the way.
@@ -122,7 +122,7 @@ cards as it counts aren't stuck in the prizes, weighed as the engine's own chanc
 position before any play is tried when it can't beat what another play is worth (0% when every copy is
 prized), and once a play reaches it. It reads no card: a copy in the prizes counts as stuck unless relevance
 says a play that can still be made may take it from there (`Relevant::out_of_prizes`: a described move from
-`At::Prizes`, a Knock Out a play may bring, or something not read that may run). No word takes a Prize card
+`At::Prizes`, a Knock Out a play or a change of HP still to come may bring, or something not read that may run). No word takes a Prize card
 yet; one that does says so in its description, and the bound follows. The odds are the same with it off:
 every small board of the word and pair checks is searched both ways, and real nodes are
 (`solver/src/solver/tests/bound.rs`). Measured on 2026-12-22: the attack costs, the Energy and the discard pile

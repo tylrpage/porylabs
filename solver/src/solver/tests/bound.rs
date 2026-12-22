@@ -11,18 +11,14 @@ use super::inert::{SOLROCK, contents};
 use super::keys::import_log;
 use super::small_boards::all_in_hand;
 use super::*;
-use crate::cards::testing;
+use crate::cards::{self, CardEffect, testing};
 use crate::engine::{ChanceKind, Command, Outcome, Pause};
 use crate::solver::Question;
 use crate::solver::bound::Bound;
+use crate::solver::describe::{Reader, Word};
 use crate::solver::forward::{Found, Odds, With, forward_with};
 
 const MUNKIDORI: &str = "ASC-99"; // moves damage counters to an opponent's Pokémon
-
-const NO_BOUND: With = With {
-    reader: crate::solver::describe::Reader { hidden: None },
-    no_bound: true,
-};
 
 /// The search with the bound and without it, each stopped at `most` positions.
 fn both(question: &Question, most: u64) -> Option<[Odds; 2]> {
@@ -30,13 +26,23 @@ fn both(question: &Question, most: u64) -> Option<[Odds; 2]> {
         Found::Odds(odds) => Some(odds),
         Found::AlreadyTrue => None,
     };
-    Some([search(With::default())?, search(NO_BOUND)?])
+    let no_bound = With {
+        no_bound: true,
+        ..With::default()
+    };
+    Some([search(With::default())?, search(no_bound)?])
 }
 
 fn finished(s: &Session, goal: &Goal) -> [Odds; 2] {
     let record = s.record().clone();
     let found = both(&question(&record, goal), u64::MAX).unwrap();
     assert!(found.iter().all(|odds| odds.whole));
+    assert!(
+        close(found[0].odds, found[1].odds),
+        "{} {}",
+        found[0].odds,
+        found[1].odds
+    );
     found
 }
 
@@ -81,13 +87,13 @@ fn every_riolu_prized(active: &'static str) -> Session<'static> {
 fn a_play_that_fails_only_when_every_copy_is_prized_ends_the_search() {
     let [with, without] = finished(&before_the_first_search(SOLROCK), &in_hand(RIOLU, 1));
     assert!(close(with.odds, 10.0 / 11.0), "{}", with.odds);
-    assert!(close(with.odds, without.odds), "{}", without.odds);
     let positions = [with.work.positions, without.work.positions];
     assert!(positions[0] < positions[1], "{positions:?}");
 }
 
-/// Every Riolu is prized and no play here takes a Prize card: 0%, before any play is tried. A card
-/// whose description takes cards from the prizes makes that a search, with no change to the bound.
+/// Every Riolu is prized and no play here takes a Prize card: 0%, before any play is tried. Were
+/// Draw 4's draw described as taking a Prize card too, the position would be searched (the engine
+/// still only draws).
 #[test]
 fn every_copy_of_a_wanted_card_prized_is_a_final_0() {
     let s = every_riolu_prized(SOLROCK);
@@ -96,6 +102,28 @@ fn every_copy_of_a_wanted_card_prized_is_a_final_0() {
     assert_eq!((with.odds, without.odds), (0.0, 0.0));
     assert_eq!(with.work.positions, 1);
     assert!(without.work.positions > 1);
+
+    let draw = cards::of(&cards().of_print(DRAW_4_SUPPORTER).unwrap().id).unwrap();
+    let CardEffect::Supporter(script) = &draw.effect else {
+        unreachable!()
+    };
+    for step in &script.steps {
+        let reader = Reader {
+            from_prizes: Some(Word::of(step)),
+            ..Reader::default()
+        };
+        let with = With {
+            reader,
+            ..With::default()
+        };
+        let record = s.record().clone();
+        let found = forward_with(&question(&record, &goal), with, &|_| false, &mut |_| {});
+        let Ok(Found::Odds(odds)) = found else {
+            panic!("no odds")
+        };
+        assert_eq!(odds.odds, 0.0);
+        assert!(odds.work.positions > 1);
+    }
 
     let decklist = s.record().start.players[0].deck.contents.clone().unwrap();
     let bound = Bound::new(cards(), &goal, 0, &decklist).unwrap();

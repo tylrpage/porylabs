@@ -440,6 +440,9 @@ const MOVED_ELSEWHERE: &str = "cards moved from or to a place the engine doesn't
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Reader {
     pub(crate) hidden: Option<Word>,
+    /// As if this word took any card from the prizes into the hand, which no word does yet.
+    #[cfg(test)]
+    pub(crate) from_prizes: Option<Word>,
 }
 
 #[cfg(test)]
@@ -464,6 +467,17 @@ impl Reader {
             }
             (false, _) => self.describe(effect),
         });
+        #[cfg(test)]
+        if self.from_prizes == Some(Word::of(effect)) {
+            out.push(Does::moves([Move {
+                whose: Side::Yours,
+                cards: &ANY,
+                from: At::Prizes,
+                to: At::Hand,
+                how: How::Chosen,
+                most: 1,
+            }]));
+        }
         for inner in effect.inner() {
             self.effect(inner, out);
         }

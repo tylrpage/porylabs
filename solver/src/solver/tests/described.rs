@@ -50,7 +50,10 @@ pub(super) fn searched(s: &Session, goal: &Goal, hidden: Option<Word>) -> Odds {
     match forward_with(
         &question(&record, goal),
         With {
-            reader: Reader { hidden },
+            reader: Reader {
+                hidden,
+                ..Reader::default()
+            },
             ..With::default()
         },
         &|_| false,

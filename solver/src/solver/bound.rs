@@ -19,7 +19,7 @@ use super::{Goal, choose};
 use crate::card_data::{Card, Cards};
 use crate::game::knowledge::{OwnDeck, PrizeWeights};
 use crate::game::record::Contents;
-use crate::game::{Player, Print, State};
+use crate::game::{Id, Player, Print, State};
 
 /// What the goal counts: `at_least` cards of the set with this number, on the same split.
 enum Counted {
@@ -92,11 +92,11 @@ fn counted<'a>(goal: &'a Goal, parts: &mut Vec<&'a Goal>) -> Counted {
     }
 }
 
-/// The player's unknown prizes at a position: how many copies of each named print may be among
+/// The player's prizes at a position, each counted once whether they know it or not: how many copies of each named print may be among
 /// them, of how many cards, and how many are.
-struct Unknown {
+struct Prizes {
     named: Vec<u32>,
-    all: u32,
+    unseen: u32,
     prizes: u32,
 }
 
@@ -144,7 +144,6 @@ impl<'a> Bound<'a> {
         out_of_prizes: &[Print],
         own: Option<&(OwnDeck, PrizeWeights)>,
     ) -> f64 {
-        let me = &state.players[self.player as usize];
         let mut there = vec![0; self.parts.len()];
         for named in &self.named {
             in_sets(&mut there, named.sets, |count| count + named.copies);
@@ -159,18 +158,10 @@ impl<'a> Bound<'a> {
             }
         }
         let stays = |named: &Named| !out_of_prizes.iter().any(|p| p == named.print);
-        for id in &me.prizes {
-            if let Some(print) = state.print_of(*id)
-                && let Some(named) = self.named.iter().find(|n| n.print == print)
-                && stays(named)
-            {
-                in_sets(&mut there, named.sets, |count| count.saturating_sub(1));
-            }
-        }
         let Some(unknown) = self.unknown(state, own) else {
             return 1.0;
         };
-        if unknown.prizes == unknown.all {
+        if unknown.prizes == unknown.unseen {
             // All of them are prizes.
             for (named, n) in self.named.iter().zip(&unknown.named) {
                 if stays(named) {
@@ -220,7 +211,7 @@ impl<'a> Bound<'a> {
     /// of them prized.
     fn classes(
         &self,
-        unknown: &Unknown,
+        unknown: &Prizes,
         own: Option<&(OwnDeck, PrizeWeights)>,
         stays: &dyn Fn(&Named) -> bool,
     ) -> Vec<(u32, u32, Vec<f64>)> {
@@ -236,7 +227,7 @@ impl<'a> Bound<'a> {
                 None => classes.push((sets, n, weights)),
             };
         let listed = own.map_or(&[][..], |(_, weights)| &weights.0);
-        let mut others = unknown.all;
+        let mut others = unknown.unseen;
         for (named, &n) in self.named.iter().zip(&unknown.named) {
             if n > 0 && !listed.iter().any(|(p, _)| p == named.print) {
                 others -= n;
@@ -268,7 +259,7 @@ impl<'a> Bound<'a> {
     }
 
     /// `None` when the record doesn't say what the player knows of their deck.
-    fn unknown(&self, state: &State, own: Option<&(OwnDeck, PrizeWeights)>) -> Option<Unknown> {
+    fn unknown(&self, state: &State, own: Option<&(OwnDeck, PrizeWeights)>) -> Option<Prizes> {
         let me = &state.players[self.player as usize];
         let of = |list: &Contents| -> Vec<u32> {
             let n = |named: &Named| list.iter().find(|(p, _)| p == named.print).map_or(0, |(_, n)| *n);
@@ -278,9 +269,9 @@ impl<'a> Bound<'a> {
         let Some(pool) = &me.deck.contents else {
             let (own, _) = own?;
             let (known, unseen) = (of(&own.known_in_deck), of(&own.not_seen_yet));
-            return Some(Unknown {
+            return Some(Prizes {
                 named: known.iter().zip(&unseen).map(|(a, b)| a + b).collect(),
-                all: size(&own.known_in_deck) + size(&own.not_seen_yet),
+                unseen: size(&own.known_in_deck) + size(&own.not_seen_yet),
                 prizes: if own.not_seen_yet.is_empty() {
                     0
                 } else {
@@ -288,10 +279,15 @@ impl<'a> Bound<'a> {
                 },
             });
         };
-        // The cards seen nowhere, less the deck's: every one is a prize.
+        // The cards seen nowhere but in the prizes, less the deck's: every one is a prize.
         let mut named: Vec<u32> = self.named.iter().map(|n| n.copies).collect();
         let mut all = self.size;
-        for info in state.cards.values().filter(|c| c.owner == self.player) {
+        let outside = |id: &Id| !me.prizes.contains(id);
+        let mine = state
+            .cards
+            .iter()
+            .filter(|(id, c)| c.owner == self.player && outside(id));
+        for (_, info) in mine {
             let Some(print) = &info.card else { continue };
             all = all.saturating_sub(1);
             if let Some(i) = self.named.iter().position(|n| n.print == print) {
@@ -302,9 +298,9 @@ impl<'a> Bound<'a> {
             *n = n.saturating_sub(in_deck);
         }
         let prizes = all.saturating_sub(size(pool));
-        Some(Unknown {
+        Some(Prizes {
             named,
-            all: prizes,
+            unseen: prizes,
             prizes,
         })
     }

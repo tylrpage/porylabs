@@ -1190,7 +1190,10 @@ fn check(case: &Case, hide: bool, cap: u64, out: &Mutex<Checked>) {
             let falls = now.words.entry(label.clone()).or_default();
             if hide && most > 0.0 {
                 let hidden = With {
-                    reader: Reader { hidden: Some(*word) },
+                    reader: Reader {
+                        hidden: Some(*word),
+                        ..Reader::default()
+                    },
                     ..With::default()
                 };
                 let (hidden, _) = forward_odds(&question, hidden);

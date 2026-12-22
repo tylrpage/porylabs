@@ -1253,8 +1253,8 @@ impl<'a> Relevance<'a> {
                 | At::Attached(_) => brings(&w.in_play) || (w.bench_count && m.to == At::Bench),
             },
             At::Attached(_) => w.energy || w.active || brings(&w.plays),
-            At::Deck | At::PlaceInDeck | At::Discard => self.taken_on(m, now, w),
-            At::Prizes | At::Stack | At::Stadium => false,
+            At::Deck | At::PlaceInDeck | At::Discard | At::Prizes => self.taken_on(m, now, w),
+            At::Stack | At::Stadium => false,
         };
         // A Pokémon out of play leaves a spot on the Bench, or the Active Spot to another.
         let leaves = m.from == At::InPlay && !in_play(m.to) && !w.in_play.is_empty();
@@ -1522,7 +1522,12 @@ impl<'a> Relevance<'a> {
     /// Whether no card is alike with another: any play may empty the hand, or something not
     /// supported may take any card.
     fn all_apart(&self, turn: &Turn<'a>, w: &Wants<'a>) -> bool {
-        w.hand_size || self.runs_unread || self.table_text(&turn.stadium, |text| text.runs_unread)
+        w.hand_size || self.runs_unread(turn)
+    }
+
+    /// Whether something not supported may run by itself on a play of the player's.
+    fn runs_unread(&self, turn: &Turn<'a>) -> bool {
+        self.runs_unread || self.table_text(&turn.stadium, |text| text.runs_unread)
     }
 
     /// Whether the text of any of these cards is so.
@@ -1537,9 +1542,19 @@ impl<'a> Relevance<'a> {
     /// into the hand, whatever they are.
     fn may_take_prizes(&self, now: &Now<'a, '_>, runs: &[Run]) -> bool {
         let hp = |prints| self.table_text(prints, |text| text.changes_hp);
+        // One of the player's cards that isn't in force yet may still get there.
+        let may_change_hp = || {
+            self.prints.iter().enumerate().any(|(i, (.., def))| {
+                def.is_some_and(|def| {
+                    let mut lasting = self.text(def).lasting.clone().into_iter();
+                    lasting.any(|l| l.not_known.is_some() && self.placed(l.at, i, now))
+                })
+            })
+        };
         self.fires_knock_out
             || runs.iter().any(|run| run.does.not_known.is_some())
-            || (now.damaged && [&now.stadium, &now.tools, &now.theirs].into_iter().any(hp))
+            || (now.damaged
+                && ([&now.stadium, &now.tools, &now.theirs].into_iter().any(hp) || may_change_hp()))
     }
 
     /// `Relevant::out_of_prizes`: by a move of a play that can still be made, or for a Knock Out one
@@ -1552,7 +1567,11 @@ impl<'a> Relevance<'a> {
             .chain(&now.stadium_runs)
             .cloned()
             .collect();
-        let any = self.all_apart(now, w) || self.may_take_prizes(now, &runs);
+        // Where the hand's size matters every play is tried, those of a text not supported too.
+        let unsupported = |def: &'static CardDef| !self.text(def).supported();
+        let any = self.runs_unread(now)
+            || (w.hand_size && self.prints.iter().filter_map(|p| p.3).any(unsupported))
+            || self.may_take_prizes(now, &runs);
         let plays = || now.game.iter().copied().chain(runs.iter().map(|run| &**run));
         let takes = |card: &Card| {
             let mut moves = plays().flat_map(|play| &play.does.moves);
