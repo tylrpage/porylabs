@@ -38,15 +38,20 @@ their first turn, 9 by their second and 12 by their third. By their first turn t
 Pokémon 35%, Items 24%, Energy 19%, Supporters 10%, Stage 1 4%, Stadiums 4%, Stage 2 3%, Tools 2%.
 
 - Drawn from the list with roughly that mix of kinds.
-- **As many as the question needs** (owner): cards are added one at a time until the model is
-  confident of the answer, so every question can be worked out from what it shows. An easy one
-  then gets a couple more. At most 10; a list still unclear by then makes no question.
+- **As many as the question needs** (owner): from 3 cards, one is added at a time until the
+  question has few enough right answers to ask (below), so it can be worked out from what it
+  shows. An easy one then gets a couple more. At most 10.
 - Always at least one Basic Pokémon: a game can't start without one.
 - An evolved Pokémon only with the Pokémon it evolves from (or its Basic and Rare Candy).
 
-Tried on 300 later lists (a Basic first, then different cards in that mix; confident is 95%): half
-needed 5 cards or fewer, 80% needed 10 or fewer, and the model was right 99% of the time once
-confident. Three were enough for Snover, Kyogre and Water Energy (Mega Abomasnow).
+Tried on 300 later lists (a Basic first, then different cards in that mix), counting a list as
+askable by the rule for archetypes below:
+
+| Cards shown | Askable | With one, two, three right answers | The real deck is among them |
+|---|---|---|---|
+| 3 | 78% | 133, 67, 35 | 95% |
+| 5 | 94% | 198, 58, 26 | 95% |
+| 7 | 98% | 223, 55, 16 | 96% |
 
 The mix is for all decks together: 28 games are too few to say what each deck shows first, and
 most are one player's opponents. Finished replays could sharpen it later.
@@ -61,12 +66,11 @@ An archetype question is made to a difficulty, by choosing which cards to show:
 | Medium | Pokémon and Trainers, none named in the archetype | Typing |
 | Hard | Trainers, and one Basic Pokémon that many archetypes play | Typing |
 
-Hard was first only Trainers (owner); the Basic keeps it like a real game (proposed).
+A Basic is always shown, as in a real game (owner).
 
 Checked on 250 later lists (2026-12-21), by how often the model named the archetype: 7 Pokémon
 92%, any 7 cards 87%, 7 Trainers 76%, 5 Trainers 70%, and 5 Trainers with the basic Energy types
-82%. So the Energy types are a real hint. The model must still be confident for a question to be
-asked; that happens for 40% of hands of 7 Trainers, enough to write hard ones.
+82%. So the Energy types are a real hint.
 
 A staple or Energy count is easy, a count from a deck fact is hard. Once the page is in use, how
 often players get a question right could rate it better, but that needs answers sent to the
@@ -79,9 +83,17 @@ tournaments, among archetypes with enough lists to ask about. No damping: the mo
 Dragapult, was 9.5% of entries (2026-12-08 to 22), and the top five 38%. The page doesn't show the
 weights or any share of the field. Someone preparing for a rarer deck uses the filter.
 
-## Which counts are right (owner: the more a count varies, the more wiggle room)
+## Which answers are right (owner: an answer is right when it isn't wrong)
 
-The **right counts** are the narrowest run of counts that 80% of the archetype's lists play (for a
+A question can have several **right answers**: every one that is reasonable from the cards shown.
+Any of them scores, and the why names them all with their odds.
+
+**Archetypes:** the fewest archetypes that together hold 80% of the model's odds, plus any other
+at 10% or more. Meowth ex and Energy Switch: Basic Box 62%, Mega Rayquaza 30%, so either is right.
+Asked when there are at most three, and the deck shown is one of them. In an easy question the
+other choices are never right answers, and only one of the right ones is offered.
+
+**Counts** (owner: the more a count varies, the more wiggle room): the right counts are the narrowest run of counts that 80% of the archetype's lists play (for a
 count from a deck fact, of its lists with that card). Dragapult's Ultra Ball: 3 only. Mega
 Rayquaza's Boss's Orders: 2 or 3, which 98% play. The why shows the run and its share.
 
@@ -112,9 +124,8 @@ list counts once, and keeps one only if:
    players are dropped before anything is saved.
 2. Find the deck facts.
 3. Write practice questions from well-known lists (first cut: played 5 times or more, in an
-   archetype with 60 or more entries). A question is kept only when the model is confident and
-   agrees with the list, and its why is clear: a count has right counts narrow enough
-   to ask (above), with or without a deck fact behind it.
+   archetype with 60 or more entries). A question is kept only when it has few enough right
+   answers and the list's own answer is one of them (above).
 4. Check the new set (enough questions, enough archetypes), then swap it in at once. If anything
    fails, yesterday's set stays.
 

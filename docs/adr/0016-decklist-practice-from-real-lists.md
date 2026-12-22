@@ -19,9 +19,10 @@ candidates share. The weights are settled by a test that predicts newer lists fr
 The first version does not read "they would have played it by now": a card held in hand is not
 evidence.
 
-**A question** starts from a real list, which gives the answer. It is asked only when the model is
-confident from the cards shown and agrees with that list, so the player could have worked it
-out. Lists far from any well-known build are left out.
+**A question** starts from a real list. Every answer that is reasonable from the cards shown is
+right (owner: "not being wrong", rather than the exact answer), and a question is asked only when
+there are few of those and the list's own answer is one. Lists far from any well-known build are
+left out.
 
 **Why:** players copy recent lists. In 751 Dragapult lists from 30 online tournaments
 (2026-12-06 to 2026-12-22), only 342 were distinct. Counting which cards appear together misses
