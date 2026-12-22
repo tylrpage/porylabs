@@ -135,7 +135,10 @@ any card that neither draws, searches nor is a piece of the line.
   | 20 cards | 7.93% | **8.60%** |
   | 13 cards, only 1 Mega Venusaur ex | 15.15% | **16.18%** |
 
-  Playing it first is right up to 16 cards; from 17 it's better kept, by a hair at first.
+  Playing it first is right up to 16 cards; from 17 it's better kept, by a hair at first. The same
+  choice with cards that have files is a test already
+  (`ultra_ball_before_lillies_determination_shuffles_its_card_back`): the forward search tries
+  Ultra Ball there because it can take a piece of the line.
 
 - **Filled in:** Bulbasaur in hand, what the deck holds (13 cards is the owner's guess). The game's goal was also to attack that turn: that
   adds 4 Grass Energy on your other Pokémon (Solar Transfer moves them) and a way to the Active Spot.

@@ -87,3 +87,47 @@ fn without_lunatone_the_same_board_has_no_line() {
     assert!(odds.whole);
     assert_eq!(odds.odds, 0.0);
 }
+
+/// The choice of test line 7 with cards that have files: Ultra Ball could take Mega Lucario ex,
+/// but Lillie's Determination shuffles it back, so playing it first only discards 2 cards that
+/// can't help. Going second with 6 Prize cards: draw 8. The deck's 46 hold 10 Mega Lucario ex and
+/// the 1 Fighting Gong wanted with it. Played first, the 8 come from 48 cards; kept, from 51
+/// with Ultra Ball an eleventh way to Mega Lucario ex: 531273/3811606 against 2560711/19295850.
+#[test]
+fn ultra_ball_before_lillies_determination_shuffles_its_card_back() {
+    let deck = decklist(&[
+        (SOLROCK, 1),
+        (POKE_PAD, 1),
+        (ULTRA_BALL, 1),
+        (LILLIES_DETERMINATION, 1),
+        (MEGA_LUCARIO_EX, 10),
+        (FIGHTING_GONG, 1),
+    ]);
+    let hand = [
+        SOLROCK,
+        POKE_PAD,
+        ULTRA_BALL,
+        LILLIES_DETERMINATION,
+        HARIYAMA,
+        HARIYAMA,
+        HARIYAMA,
+    ];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &[HARIYAMA; 6], HARIYAMA);
+    play_first(&mut s, POKE_PAD);
+    let goal = Goal::And {
+        parts: vec![name_in_hand(MEGA_LUCARIO_EX), name_in_hand(FIGHTING_GONG)],
+    };
+    let odds = searched(&s, &goal);
+    assert!(odds.whole);
+    assert!((odds.odds - 531273.0 / 3811606.0).abs() < 1e-9, "{}", odds.odds);
+}
+
+fn name_in_hand(print: &str) -> Goal {
+    Goal::InHand {
+        cards: CardGroup {
+            names: vec![name(print)],
+            prints: Vec::new(),
+        },
+        at_least: 1,
+    }
+}
