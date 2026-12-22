@@ -13,6 +13,7 @@ use crate::game::{Record, project};
 use super::{CardGroup, Goal, GoalOdds, Horizon, SpeedUps, odds, odds_with};
 
 mod and_in_hand;
+mod by_thinning;
 mod can_attack;
 mod capped_groups;
 mod ceiling;
@@ -22,6 +23,7 @@ mod draw_before_shuffle;
 mod drawing_abilities;
 mod draws_on_pieces;
 mod energy_attached;
+mod every_word;
 mod folded_parts;
 mod free_thins;
 mod full_bench;

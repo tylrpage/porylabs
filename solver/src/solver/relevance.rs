@@ -49,8 +49,8 @@ struct Turn<'a> {
     /// The engine would let a Pokémon put into play now evolve this turn, and one evolved now.
     new_may_evolve: bool,
     evolved_may_evolve: bool,
-    /// The player has at most one Benched Pokémon.
-    small_bench: bool,
+    /// How many Pokémon the player has on the Bench.
+    on_bench: u32,
     /// The cards attached to the player's Pokémon, by the decklist's print.
     attached: BTreeSet<&'a str>,
     /// The cards being played now, and the Pokémon whose Ability is being used, by the
@@ -385,6 +385,15 @@ fn wants_in_play(goal: &Goal, print: &str, card: &Card) -> bool {
     }
 }
 
+/// Whether the goal names this card among those it wants in play.
+fn named_in_play(goal: &Goal, print: &str, card: &Card) -> bool {
+    match goal {
+        Goal::InPlay { .. } => goal.may_tell_apart(print, card),
+        Goal::And { parts } | Goal::Or { parts } => parts.iter().any(|g| named_in_play(g, print, card)),
+        Goal::InHand { .. } | Goal::CanAttack { .. } | Goal::EnergyAttached { .. } => false,
+    }
+}
+
 /// A play of a card's text.
 #[derive(Clone)]
 struct Run {
@@ -612,7 +621,7 @@ impl<'a> Relevance<'a> {
                 .collect(),
             new_may_evolve: s.could_evolve_once_put_into_play(),
             evolved_may_evolve: s.could_evolve_twice(),
-            small_bench: me.bench.len() <= 1,
+            on_bench: me.bench.len() as u32,
             attached: mine()
                 .flat_map(|(pk, _)| &pk.attached)
                 .filter_map(|&id| listed(id))
@@ -843,14 +852,11 @@ impl<'a> Relevance<'a> {
             At::Attached(_) => (w.energy || w.active) && card.kind == Kind::Energy,
             At::Bench => w.bench_count,
             At::Evolving(_) => w.active && self.frees_the_active(m.to, now, card),
-            At::Hand
-            | At::Deck
-            | At::PlaceInDeck
-            | At::Discard
-            | At::Active
-            | At::InPlay
-            | At::Stack
-            | At::Stadium => false,
+            // The goal's own Stadium.
+            At::Stadium => named_in_play(self.goal, print, card),
+            At::Hand | At::Deck | At::PlaceInDeck | At::Discard | At::Active | At::InPlay | At::Stack => {
+                false
+            }
         };
         // What else the play does: a Stadium replaces the one in play, which may be in the way.
         let besides = |other: &Move<'static>| other.from != At::Hand && self.move_helps(other, now, w);
@@ -861,7 +867,7 @@ impl<'a> Relevance<'a> {
         if there && is_pokemon_spot(m.to) {
             w.in_play.insert(print);
         }
-        if besides {
+        if besides || (there && m.to == At::Stadium) {
             w.plays.insert(print);
         }
         if there || besides || w.in_play.contains(print) || w.plays.contains(print) {
@@ -1239,17 +1245,31 @@ impl<'a> Relevance<'a> {
                 self.want_passing(m.cards, w);
             }
             // A switch wants a Pokémon it can move; with nothing else to switch with, any.
-            if matches!(m.from, At::Bench | At::Active) && w.active {
-                let another = w.in_play.iter().any(|p| Some(*p) != now.active);
-                if !m.cards.is_any() || (now.small_bench && !another) {
-                    self.want_in_play(now, w, |c| m.cards.passes(c));
-                }
+            let switches = matches!(m.from, At::Bench | At::Active) && w.active;
+            if switches && (!m.cards.is_any() || self.bench_may_run_out(now, w)) {
+                self.want_in_play(now, w, |c| m.cards.passes(c));
             }
             let stored = matches!(m.from, At::Deck | At::Discard);
             if stored && !w.takes.contains(m) && self.move_helps(m, now, w) {
                 w.takes.push(*m);
             }
         }
+    }
+
+    /// Whether the player may have no Benched Pokémon to switch with: now, with no other one wanted
+    /// in play, or once their Pokémon that can leave play this turn have. Asked for the rest of the
+    /// turn, not only for who is Active now: a draw before it counts cards by it.
+    fn bench_may_run_out(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
+        let leaves = |run: &Run| {
+            let mut moves = run.does.moves.iter();
+            moves.any(|m| m.whose.yours() && m.from == At::InPlay && !in_play(m.to))
+        };
+        let mut leaving = 0;
+        for ((_, n, ..), runs) in self.prints.iter().zip(&now.runs) {
+            leaving += if runs.iter().any(leaves) { *n } else { 0 };
+        }
+        let another = w.in_play.iter().any(|p| Some(*p) != now.active);
+        now.on_bench <= leaving && (leaving > 0 || !another)
     }
 
     /// Adds the cards that are so.

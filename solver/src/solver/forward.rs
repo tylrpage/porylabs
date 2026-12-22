@@ -801,6 +801,11 @@ impl<'a> Forward<'a, '_> {
         }
         self.reach.set(reach);
         self.dealt.replace(before);
+        // Its groups counted together cards that a draw later would tell apart: what a group is
+        // worth, even by a bound, is only so without one.
+        if last && relevant.more_with_draws {
+            self.cut.set(true);
+        }
         {
             let mut plays = self.plays.borrow_mut();
             let draws = &mut plays[playing].2;

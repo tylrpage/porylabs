@@ -321,3 +321,52 @@ fn an_attacks_cost_made_less_for_the_turn_counts() {
     let goal = super::can_attack::can_attack(DISCOUNT_POKEMON, "Full Tackle");
     assert_eq!(searched(&s, &goal, None).odds, 1.0);
 }
+
+/// Surfing Beach is one of the 19 cards not seen (13 in the deck, 6 prizes); the Draw 2 Pokémon draws 2
+/// and it is played: 2/19. In hand it is certain.
+#[test]
+fn a_stadium_the_goal_wants_in_play_is_played() {
+    const DRAW_2: &str = crate::cards::testing::DRAW_2_POKEMON;
+    let goal = in_play(SURFING_BEACH, Place::InPlay);
+    let s = board(&[RIOLU, DRAW_2], &[SURFING_BEACH], [HARIYAMA, HARIYAMA]);
+    assert_eq!(searched(&s, &goal, None).odds, 1.0);
+    let deck = contents(&[(RIOLU, 1), (DRAW_2, 1), (SURFING_BEACH, 1), (HARIYAMA, 25)]);
+    let hand = [RIOLU, DRAW_2, HARIYAMA, HARIYAMA, HARIYAMA, HARIYAMA, HARIYAMA];
+    let mut s = your_turn_1_going_second(deck, &hand, 1, &[HARIYAMA; 6], HARIYAMA);
+    next_turn(&mut s, HARIYAMA);
+    // The prizes aren't known: 1 of the 19 unseen, 2 of them drawn.
+    let odds = searched(&s, &goal, None).odds;
+    assert!((odds - 2.0 / 19.0).abs() < 1e-9, "{odds}");
+}
+
+/// Dudunsparce is Active with Makuhita alone on the Bench. Run Away Draw draws 3 and shuffles
+/// itself in, so Makuhita is Active with nothing to switch with: a Basic Pokémon drawn could be
+/// Benched for that, and isn't alike with a card that can't (`searched` checks it). Fighting
+/// Energy in hand, Corkscrew Punch {F}: certain.
+#[test]
+fn a_bench_that_may_run_out_wants_any_pokemon_to_switch_with() {
+    const DUNSPARCE: &str = "JTG-120";
+    const DUDUNSPARCE: &str = "PRE-80";
+    let deck = contents(&[
+        (DUNSPARCE, 1),
+        (MAKUHITA, 1),
+        (DUDUNSPARCE, 1),
+        (FIGHTING, 1),
+        (SOLROCK, 3),
+        (HARIYAMA, 13),
+    ]);
+    let hand = [
+        DUNSPARCE,
+        MAKUHITA,
+        DUDUNSPARCE,
+        FIGHTING,
+        HARIYAMA,
+        HARIYAMA,
+        HARIYAMA,
+    ];
+    let mut s = your_turn_1_going_second(deck, &hand, 1, &[HARIYAMA; 6], HARIYAMA);
+    next_turn(&mut s, HARIYAMA);
+    let s = crate::cards::testing::with_on_active(&s, 0, &[DUDUNSPARCE]);
+    let goal = super::can_attack::can_attack(MAKUHITA, "Corkscrew Punch");
+    assert_eq!(searched(&s, &goal, None).odds, 1.0);
+}

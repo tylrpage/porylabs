@@ -71,6 +71,10 @@ exhaustive search read it too).
 
 - A move **helps** when it brings a wanted card to the hand or into play, changes who is Active or
   where Energy is when that matters, takes something in the way out of play, or makes room.
+- Playing a Stadium helps when the goal names it in play.
+- A switch wants the Pokémon its text asks for. One that takes any wants any only while the Bench
+  may run out: nobody else wanted in play now, or no more on it than the player's Pokémon that a play may
+  still take out of play.
 - A Tool or a Stadium leaving play helps when it is in the way, or a wanted Tool has no room.
 - A move into the deck or the discard pile (the retreat's cost too) helps when other moves that help take a wanted card on
   from there, to somewhere it couldn't go from where it was. A shuffle moves the deck's known
@@ -108,18 +112,33 @@ get there. Past that it is valued by the plays that need no draw, where a card t
 can't matter and is ignored. Each pass lets less likely lines through, so every pass's odds are
 a floor, and the pass where no draw was cut off is the answer. A search that is out of time
 keeps what its last pass found and takes the earlier passes' odds for the rest, so its number is
-a floor too (`tests/forward.rs` cuts real questions off partway and checks it).
+a floor too (`tests/forward.rs` cuts real questions off partway and checks it). A draw whose groups
+count a card that only draws with the ignored ones is never the end of the search: a later pass
+tells it apart.
 
 **Left out**, all of which can only lower the odds: a play whose only gain is a thinner deck,
 and what isn't known (above).
 
 **Checks** (`tests/forward.rs`): against the exhaustive search, wherever both finish. On every
-node of the wide run both finish (569, 2026-12-22) it was never above, and equal but at up to
-three known nodes, where thinning the deck before Lillie's Determination does better. "X is
-Active" goals on real nodes have their own test. Every card file's card on a small board, with each
-of its words' descriptions hidden in turn, is checked against a search that reads no
-description (`solver/src/solver/tests/described.rs`). Lines where one play has to meet another's
-condition or cost first are in `solver/src/solver/tests/plays.rs`.
+node of the wide run both finish (569, 2026-12-22) it was never above, and equal or lower only
+by thinning. "X is Active" goals on real nodes have their own test. Lines where one play has to
+meet another's condition or cost first are in `solver/src/solver/tests/plays.rs`.
+
+**Every card word is checked on small boards** (`solver/src/solver/tests/every_word.rs`): each card
+file's card starts in every zone it can be in, with one board for every kind of move that can bring it from
+there. The boards are made from the card files, so a new card or word joins by itself. The odds are
+compared with the **plain reference**: the exhaustive search with only the speed-ups that read the
+engine's position (a position met before, copies of a card, plays that don't touch each other),
+none that reads a description. The suite runs one board in four; the full run is by hand
+(`cargo test --lib every_card_by -- --ignored --nocapture`, about 12 s) and prints where a card can't be or
+isn't brought from, and why. It also fails when hiding a word's description lowers no board's odds
+and the word isn't listed with why (`NO_DIFFERENCE` in `tests/described.rs`, which checks that a
+hidden word is named).
+
+**Lower only by thinning** is decided on the engine for any board (`solver/src/solver/by_thinning.rs`),
+with no list of boards or games. A play only thins when the reference's line after it, played
+without it, still reaches the goal after every draw with which the line does. The reference's odds are then worked
+out again with those plays left out, and the forward search may not be below that.
 
 **The speed report** (`tests/speed.rs`, by hand): which questions are over the target time, which
 search more than when last kept, whose positions cost more than usual, and which plays and draws

@@ -1,0 +1,1117 @@
+//! Every card word on small boards, against a search that reads no description (#269): each
+//! card file's card starts in every zone it can be in, and one board for every kind of move
+//! that can bring it from there. The seam is the forward search's odds, against the **plain
+//! reference**: the exhaustive search with only the speed-ups that read the engine's position
+//! and nothing of what a card does. Lower odds pass only when they are lower by thinning, which
+//! `by_thinning.rs` decides on the engine.
+//!
+//! The boards are made from the card files' own fields, read here apart from `describe.rs`, so
+//! a wrong description can't choose a board that hides it. A new card joins by itself. A new
+//! word does too; the full run fails when no board's odds fall without it, unless it is listed
+//! with why (`described::NO_DIFFERENCE`). Where a card can't be, or no card file moves it from,
+//! `left_out` works out with the reason.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use super::can_attack::can_attack;
+use super::described::{NO_DIFFERENCE, in_play, label, parts};
+use super::inert::{SOLROCK, contents};
+use super::*;
+use crate::card_data::{Card, Kind};
+use crate::cards::{self, CardDef, CardEffect, Script};
+use crate::engine::continuous::Role;
+use crate::engine::{
+    Command, Condition, ContinuousEffect, Effect, Filter, Outcome, Pause, Trigger, Whose, skips_stage_1,
+};
+use crate::game::Id;
+use crate::game::action::{ActionKind, ChangeKind, ConditionKind, DeckPos, Loc, NewCard, Zone};
+use crate::solver::by_thinning::without_thinning;
+use crate::solver::describe::{Reader, Word};
+use crate::solver::forward::{Found, forward_reading};
+use crate::solver::{Expand, Place, Question, SolveError, Thinning, odds_within};
+
+const ABRA: &str = "MEG-54";
+const PSYCHIC: &str = "MEE-5";
+/// Dragapult ex, a Stage 2 with nothing to evolve on any board and no card file: it fills the
+/// deck, the prizes and the hand.
+const FILLER: &str = "ASC-160";
+
+/// Tried first, in order, for a card that passes a filter.
+const USUAL: [&str; 7] = [SOLROCK, MAKUHITA, FIGHTING, PSYCHIC, ABRA, HARIYAMA, POKE_PAD];
+
+/// The most positions of the plain reference's search of one question.
+const MOST: u64 = 60_000;
+
+/// The suite runs one board in this many.
+const PART: usize = 4;
+
+/// The plain reference: a position met before is looked up, copies of a card are tried once
+/// and plays that don't touch each other in one order. All three are read off the engine's
+/// position; no speed-up that says what a card does is on.
+const PLAIN: SpeedUps = SpeedUps {
+    transpositions: true,
+    copies_collapse: true,
+    order_pruning: true,
+    ..SpeedUps::NONE
+};
+
+// ---- what the card files say ----------------------------------------------------------------
+
+fn card_of(print: &str) -> &'static Card {
+    cards().of_print(print).unwrap_or_else(|| panic!("{print}"))
+}
+
+fn every_card() -> impl Iterator<Item = &'static Card> {
+    cards().iter().filter(|c| cards().of_print(&c.id).is_some())
+}
+
+/// Every card file. `cards::defs` makes them anew each time.
+fn defs() -> impl Iterator<Item = &'static CardDef> {
+    cards::defs().into_iter().map(|d| cards::of(d.print).unwrap())
+}
+
+/// Each script the player may run this turn, with what sets it off.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Used {
+    FromHand,
+    /// An Ability used from play.
+    InPlay,
+    /// Played from the hand to the Bench, or to evolve.
+    Played,
+    Attached,
+    Stadium,
+}
+
+fn scripts(def: &CardDef) -> Vec<(Used, &Script)> {
+    let mut out = Vec::new();
+    match &def.effect {
+        CardEffect::Item(s) | CardEffect::Supporter(s) => out.push((Used::FromHand, s)),
+        CardEffect::Pokemon(p) => out.extend(p.ability.iter().map(|a| {
+            let used = match a.trigger {
+                None => Used::InPlay,
+                Some(Trigger::PutOntoBench(_) | Trigger::PlayedFromHandToEvolve) => Used::Played,
+            };
+            (used, &a.script)
+        })),
+        CardEffect::Energy(e) => out.extend(e.on_attach.iter().map(|t| (Used::Attached, &t.script))),
+        CardEffect::Tool | CardEffect::Stadium => {}
+    }
+    out.extend(def.stadium_use.iter().map(|s| (Used::Stadium, s)));
+    out
+}
+
+/// A script's effects, those inside others too.
+fn effects(script: &Script) -> Vec<&Effect> {
+    fn walk<'a>(e: &'a Effect, out: &mut Vec<&'a Effect>) {
+        out.push(e);
+        for inner in e.inner() {
+            walk(inner, out);
+        }
+    }
+    let mut out = Vec::new();
+    script
+        .costs
+        .iter()
+        .chain(&script.steps)
+        .for_each(|e| walk(e, &mut out));
+    out
+}
+
+/// A place a card moves from or to.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+enum Spot {
+    Hand,
+    Deck,
+    DeckTop,
+    DeckBottom,
+    Discard,
+    Active,
+    Bench,
+    /// On top of a Pokémon it evolved.
+    Stack,
+    Attached,
+    Stadium,
+    Prizes,
+}
+
+const SPOTS: [Spot; 11] = [
+    Spot::Hand,
+    Spot::Deck,
+    Spot::DeckTop,
+    Spot::DeckBottom,
+    Spot::Discard,
+    Spot::Active,
+    Spot::Bench,
+    Spot::Stack,
+    Spot::Attached,
+    Spot::Stadium,
+    Spot::Prizes,
+];
+
+fn spot(zone: Zone) -> Option<Spot> {
+    Some(match zone {
+        Zone::Hand => Spot::Hand,
+        Zone::Deck => Spot::Deck,
+        Zone::Discard => Spot::Discard,
+        Zone::Active => Spot::Active,
+        Zone::Bench => Spot::Bench,
+        Zone::Prizes => Spot::Prizes,
+        _ => return None,
+    })
+}
+
+/// A kind of move of an effect: from where, to where, and whether by chance.
+type Kinds = (Spot, Spot, bool);
+
+/// The player's cards an effect moves, by kind, each with which cards it may take.
+fn moves(e: &Effect) -> Vec<(Kinds, Filter)> {
+    let any = Filter::any;
+    match e {
+        Effect::Discard { from, filter, .. } => {
+            let from = spot(*from).into_iter();
+            from.map(|from| ((from, Spot::Discard, false), filter.clone()))
+                .collect()
+        }
+        Effect::Search { from, filter, to, .. } => match (spot(*from), spot(*to)) {
+            (Some(from), Some(to)) => vec![((from, to, false), filter.clone())],
+            _ => Vec::new(),
+        },
+        Effect::Draw { .. } | Effect::DrawUntil { .. } | Effect::DrawFor { .. } => {
+            vec![((Spot::Deck, Spot::Hand, true), any())]
+        }
+        Effect::ShuffleHandIntoDeck { .. } => vec![((Spot::Hand, Spot::Deck, true), any())],
+        Effect::SwitchActive {
+            whose: Whose::Yours,
+            filter,
+            active,
+        } => vec![
+            ((Spot::Bench, Spot::Active, false), filter.clone()),
+            ((Spot::Active, Spot::Bench, false), active.clone()),
+        ],
+        Effect::EvolveSkippingStage1 => vec![(
+            (Spot::Hand, Spot::Stack, false),
+            crate::cards::dsl::pokemon().of_stage(crate::engine::Stage::Stage2),
+        )],
+        Effect::Attach { from, filter, .. } => {
+            let from = spot(*from).into_iter();
+            from.map(|from| ((from, Spot::Attached, false), filter.clone()))
+                .collect()
+        }
+        Effect::MoveAttached { filter } => vec![((Spot::Attached, Spot::Attached, false), filter.clone())],
+        Effect::Devolve { filter } => vec![((Spot::Stack, Spot::Hand, false), filter.clone())],
+        // With every card on it.
+        Effect::ShuffleThisPokemonIntoDeck => vec![((Spot::Attached, Spot::Deck, false), any())],
+        Effect::DiscardTools { .. } => vec![(
+            (Spot::Attached, Spot::Discard, false),
+            crate::cards::dsl::pokemon_tool(),
+        )],
+        _ => Vec::new(),
+    }
+}
+
+/// What a card's own text asks for on a board, to do something.
+#[derive(Default)]
+struct Wants {
+    /// Cards that pass, in these places.
+    at: Vec<(Spot, Filter)>,
+    /// A Pokémon of the name on the Bench.
+    named: Vec<&'static str>,
+    stadium: Option<&'static str>,
+    energy: Option<crate::engine::Type>,
+    their_prizes: Option<u32>,
+    knocked_out: bool,
+    skips_stage_1: bool,
+    /// Something to take off or put right: a Tool that raises a Retreat Cost.
+    tool: bool,
+}
+
+impl Wants {
+    fn condition(&mut self, c: Condition) {
+        match c {
+            Condition::InPlayNamed { name, .. } => self.named.push(name),
+            Condition::StadiumInPlay(name) => self.stadium = Some(name),
+            Condition::ThisPokemonHasEnergy(t) => self.energy = Some(t),
+            Condition::PrizesAtMost {
+                whose: Whose::Opponents,
+                n,
+            }
+            | Condition::PrizesRemaining {
+                whose: Whose::Opponents,
+                n,
+            } => self.their_prizes = Some(n),
+            Condition::KnockedOutLastTurn => self.knocked_out = true,
+            _ => {}
+        }
+    }
+
+    fn lasting(&mut self, e: &ContinuousEffect) {
+        e.when.into_iter().for_each(|c| self.condition(c));
+        self.at
+            .extend(e.condition.iter().map(|f| (Spot::Active, f.clone())));
+        if matches!(e.target.role, Role::YourPokemon | Role::EachPokemonInPlay) {
+            self.at
+                .extend(e.target.filter.iter().map(|f| (Spot::Active, f.clone())));
+        }
+    }
+
+    fn of(def: &CardDef) -> Wants {
+        let mut out = Wants::default();
+        def.continuous.iter().for_each(|e| out.lasting(e));
+        if let CardEffect::Energy(e) = &def.effect {
+            let onto = e.on_attach.iter().filter_map(|t| t.onto.clone());
+            out.at.extend(onto.map(|f| (Spot::Bench, f)));
+        }
+        for (_, script) in scripts(def) {
+            script.conditions.iter().for_each(|c| out.condition(*c));
+            for e in effects(script) {
+                let from = moves(e).into_iter().map(|((from, ..), filter)| (from, filter));
+                out.at.extend(from.filter(|(_, f)| !f.is_any()));
+                match e {
+                    Effect::When { condition, .. } => out.condition(*condition),
+                    Effect::ThisTurn(e) => out.lasting(e),
+                    Effect::Attach { onto, .. } => out.at.push((Spot::Bench, onto.clone())),
+                    Effect::EvolveSkippingStage1 => out.skips_stage_1 = true,
+                    Effect::DiscardTools { .. } => out.tool = true,
+                    _ => {}
+                }
+            }
+        }
+        out
+    }
+}
+
+/// A card that passes: a usual one, else one with a card file, else any, not `but`.
+fn passing(filter: &Filter, but: &str) -> Option<&'static str> {
+    let usual = USUAL.iter().copied();
+    let filed = defs().map(|d| d.print);
+    let all = every_card().map(|c| c.id.as_str());
+    let mut found = usual.chain(filed).chain(all);
+    found.find(|p| card_of(p).name != card_of(but).name && filter.passes(card_of(p)))
+}
+
+/// A card of the name, one with a card file first.
+fn named(name: &str) -> &'static str {
+    let filed = defs().map(|d| d.print);
+    let all = every_card().map(|c| c.id.as_str());
+    let mut found = filed.chain(all);
+    found.find(|p| card_of(p).name == name).unwrap()
+}
+
+/// What a Pokémon evolved from, its Basic first, and the card itself.
+fn stack(print: &'static str) -> Vec<&'static str> {
+    let mut out = vec![print];
+    while let Some(from) = &card_of(out[0]).evolves_from {
+        out.insert(0, named(from));
+    }
+    out
+}
+
+/// The cards that move one of the player's cards this way, the simplest first.
+fn carriers(kind: Kinds) -> Vec<(&'static CardDef, Used, Filter)> {
+    let mut out: Vec<_> = defs()
+        .flat_map(|def| {
+            let used = scripts(def).into_iter().flat_map(move |(used, script)| {
+                let moved = effects(script).into_iter().flat_map(moves);
+                moved.map(move |(k, filter)| (k, used, filter, script))
+            });
+            let of_kind = used.filter(|(k, ..)| *k == kind);
+            of_kind
+                .map(|(_, used, filter, script)| {
+                    let asks = script.conditions.len() + script.costs.len();
+                    let one_a_turn = matches!(def.effect, CardEffect::Supporter(_));
+                    let order = match used {
+                        Used::FromHand if !one_a_turn => 0,
+                        Used::InPlay => 1,
+                        Used::Stadium => 2,
+                        Used::Played | Used::Attached => 3,
+                        Used::FromHand => 4,
+                    };
+                    let shuffles_hand = effects(script)
+                        .iter()
+                        .any(|e| matches!(e, Effect::ShuffleHandIntoDeck { .. }));
+                    let rank = (asks, order, shuffles_hand, script.steps.len(), def.print);
+                    (rank, (def, used, filter))
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    out.sort_by_key(|(rank, _)| *rank);
+    out.into_iter().map(|(_, c)| c).collect()
+}
+
+/// The simplest card that moves `print` this way.
+fn carrier(kind: Kinds, print: &str) -> Option<(&'static str, Used)> {
+    let takes =
+        |(def, _, filter): &(&CardDef, Used, Filter)| def.print != print && filter.passes(card_of(print));
+    carriers(kind)
+        .into_iter()
+        .find(takes)
+        .map(|(def, used, _)| (def.print, used))
+}
+
+// ---- a board ----------------------------------------------------------------------------------
+
+/// A Pokémon in play since last turn: its stack from the Basic up, and what is attached.
+#[derive(Clone, Debug, Default)]
+struct InPlayNow {
+    stack: Vec<&'static str>,
+    attached: Vec<&'static str>,
+}
+
+/// Your turn 2 going second, the prizes known (6 fillers), the opponent with 2 Benched.
+#[derive(Clone, Debug, Default)]
+struct Board {
+    /// The Active first.
+    pokemon: Vec<InPlayNow>,
+    stadium: Option<&'static str>,
+    hand: Vec<&'static str>,
+    discard: Vec<&'static str>,
+    deck: Vec<&'static str>,
+    top: Vec<&'static str>,
+    bottom: Vec<&'static str>,
+    asleep: bool,
+    their_prizes: Option<u32>,
+    knocked_out: bool,
+}
+
+impl Board {
+    fn bench(&mut self, stack: Vec<&'static str>) {
+        if self.pokemon.len() < 6 && !self.pokemon.iter().any(|p| p.stack == stack) {
+            self.pokemon.push(InPlayNow {
+                stack,
+                attached: Vec::new(),
+            });
+        }
+    }
+
+    fn build(&self) -> Session<'static> {
+        let mut list: Vec<&'static str> = vec![FILLER; 6 + 6 + 2];
+        for p in &self.pokemon {
+            list.extend(p.stack.iter().chain(&p.attached));
+        }
+        let zones = [&self.hand, &self.discard, &self.deck, &self.top, &self.bottom];
+        list.extend(zones.into_iter().flatten().chain(&self.stadium));
+        let mut counted: Vec<(&str, u32)> = Vec::new();
+        for print in list {
+            match counted.iter_mut().find(|(p, _)| *p == print) {
+                Some((_, n)) => *n += 1,
+                None => counted.push((print, 1)),
+            }
+        }
+        let first = self.pokemon[0].stack[0];
+        let hand = [first, FILLER, FILLER, FILLER, FILLER, FILLER, FILLER];
+        // One print, so a draw of the opponent's has one outcome.
+        let theirs = contents(&[(MAKUHITA, 40)]);
+        let mut s = against(
+            1,
+            Side {
+                deck: contents(&counted),
+                hand: &hand,
+                bench: 0,
+                prizes: &[FILLER; 6],
+                draw: FILLER,
+            },
+            Side {
+                deck: theirs,
+                hand: &[MAKUHITA; 7],
+                bench: 2,
+                prizes: &[MAKUHITA; 6],
+                draw: MAKUHITA,
+            },
+        );
+        // Turn 1: the Pokémon, the opening hand out of the way.
+        let mut deal = Deal::new(&s);
+        deal.moved(s.state().players[0].hand.clone(), Zone::LostZone);
+        let mut bottoms = vec![s.state().players[0].active.as_ref().unwrap().stack[0]];
+        for p in &self.pokemon[1..] {
+            bottoms.push(deal.deal(p.stack[0], Zone::Bench));
+        }
+        for (p, &on) in self.pokemon.iter().zip(&bottoms) {
+            for print in &p.stack[1..] {
+                // From the hand, as in a game.
+                let card = deal.deal(print, Zone::Hand);
+                deal.moved(vec![card], Zone::Stack { on });
+            }
+            for print in &p.attached {
+                deal.deal(print, Zone::Attached { on });
+            }
+        }
+        if let Some(stadium) = self.stadium {
+            deal.deal(stadium, Zone::Stadium);
+        }
+        s = with_changes(&s, deal.changes);
+        // The opponent's turn, then yours.
+        s.submit(Command::EndTurn).unwrap();
+        while s.pause() != &Pause::Commands(0) {
+            match s.pause().clone() {
+                Pause::Commands(_) => {
+                    if self.knocked_out {
+                        let gone = s.state().players[0].lost_zone[0];
+                        s = with_action(&s, ActionKind::KnockOut { pokemon: gone });
+                    }
+                    s.submit(Command::EndTurn).unwrap();
+                }
+                Pause::Chance(_) => {
+                    let drawn = [FILLER, MAKUHITA].map(|p| Outcome::Cards(prints(&[p])));
+                    assert!(drawn.into_iter().any(|o| s.call(o).is_ok()));
+                }
+                _ => {
+                    answer_only(&mut s);
+                }
+            }
+        }
+        let mut deal = Deal::new(&s);
+        // The deck looked at: which cards are prizes is known.
+        deal.changes.push(ChangeKind::LookAtDeck {
+            player: 0,
+            contents: s.state().players[0].deck.contents.clone(),
+        });
+        self.hand.iter().for_each(|p| {
+            deal.deal(p, Zone::Hand);
+        });
+        self.discard.iter().for_each(|p| {
+            deal.deal(p, Zone::Discard);
+        });
+        for (cards, pos) in [(&self.top, DeckPos::Top), (&self.bottom, DeckPos::Bottom)] {
+            for print in cards {
+                let card = deal.deal(print, Zone::Hand);
+                deal.changes.push(ChangeKind::ToDeck {
+                    cards: vec![card],
+                    pos,
+                });
+            }
+        }
+        if let Some(left) = self.their_prizes {
+            let taken = s.state().players[1].prizes[..6 - left as usize].to_vec();
+            deal.moved(taken, Zone::Hand);
+        }
+        if self.asleep {
+            deal.changes.push(ChangeKind::Condition {
+                pokemon: bottoms[0],
+                add: Some(ConditionKind::Asleep),
+                remove: None,
+            });
+        }
+        with_changes(&s, deal.changes)
+    }
+}
+
+/// Changes written by hand, new cards numbered on.
+struct Deal {
+    changes: Vec<ChangeKind>,
+    next: Id,
+}
+
+impl Deal {
+    fn new(s: &Session) -> Deal {
+        Deal {
+            changes: Vec::new(),
+            next: s.state().cards.keys().max().unwrap() + 1000,
+        }
+    }
+
+    fn deal(&mut self, print: &str, zone: Zone) -> Id {
+        let id = self.next;
+        self.next += 1;
+        self.changes.push(ChangeKind::FromDeck {
+            player: 0,
+            cards: vec![NewCard {
+                id,
+                card: Some(print.into()),
+            }],
+            to: Loc { zone, player: None },
+            seen: None,
+        });
+        id
+    }
+
+    fn moved(&mut self, cards: Vec<Id>, zone: Zone) {
+        self.changes.push(ChangeKind::Move {
+            cards,
+            to: Loc { zone, player: None },
+        });
+    }
+}
+
+// ---- the boards of a card ----------------------------------------------------------------------
+
+/// Where a card starts, and the kinds of move that bring it from there.
+type Route = (Spot, Vec<Kinds>);
+
+struct Case {
+    print: &'static str,
+    route: Route,
+    asleep: bool,
+    board: Board,
+    goals: Vec<Goal>,
+}
+
+impl Case {
+    fn name(&self) -> String {
+        let (start, by) = &self.route;
+        let by: Vec<String> = by
+            .iter()
+            .map(|(from, to, drawn)| format!("{from:?}→{to:?}{}", if *drawn { " (by chance)" } else { "" }))
+            .collect();
+        let asleep = if self.asleep { ", the Active Asleep" } else { "" };
+        let by = if by.is_empty() {
+            String::new()
+        } else {
+            format!(" by {}", by.join(", "))
+        };
+        format!(
+            "{} ({}) from {start:?}{by}{asleep}",
+            card_of(self.print).name,
+            self.print
+        )
+    }
+}
+
+/// Whether a card of this kind can be there, and if not, why.
+fn can_start(card: &Card, start: Spot) -> Result<(), &'static str> {
+    let pokemon = card.kind == Kind::Pokemon;
+    match start {
+        Spot::Hand | Spot::Deck | Spot::DeckTop | Spot::DeckBottom | Spot::Discard => Ok(()),
+        Spot::Active | Spot::Bench if pokemon => Ok(()),
+        Spot::Stack if pokemon && card.evolves_from.is_some() => Ok(()),
+        Spot::Attached if card.kind == Kind::Energy || card.is_tool() => Ok(()),
+        Spot::Stadium if card.is_stadium() => Ok(()),
+        Spot::Prizes => Err("no card file moves a Prize card but by a Knock Out, which isn't read"),
+        _ => Err("the rules never put a card of its kind there"),
+    }
+}
+
+/// Every kind of move the card files' effects make.
+fn every_kind() -> BTreeSet<Kinds> {
+    let all = defs().flat_map(|def| scripts(def).into_iter().flat_map(|(_, s)| effects(s)));
+    all.flat_map(moves).map(|(kind, _)| kind).collect()
+}
+
+/// Every route of the card that can be on a board.
+fn routes(print: &'static str) -> Vec<Route> {
+    let all = every_kind();
+    let card = card_of(print);
+    let draw = (Spot::Deck, Spot::Hand, true);
+    let mut out = Vec::new();
+    for start in SPOTS {
+        if can_start(card, start).is_err() {
+            continue;
+        }
+        // Where its own text can be used, or an action of the game takes it: no card needed.
+        if !matches!(
+            start,
+            Spot::Deck | Spot::DeckTop | Spot::DeckBottom | Spot::Discard | Spot::Stack
+        ) {
+            out.push((start, Vec::new()));
+        }
+        let from = match start {
+            Spot::DeckTop | Spot::DeckBottom => Spot::Deck,
+            other => other,
+        };
+        for &kind in all
+            .iter()
+            .filter(|k| k.0 == from && carrier(**k, print).is_some())
+        {
+            let mut by = vec![kind];
+            // Into the deck is on the way: then it is drawn.
+            if kind.1 == Spot::Deck && !kind.2 {
+                by.push(draw);
+            }
+            // Only the draw tells a known top or bottom card from the others.
+            let known = matches!(start, Spot::DeckTop | Spot::DeckBottom);
+            if known && kind != draw {
+                continue;
+            }
+            out.push((start, by));
+        }
+    }
+    out
+}
+
+/// Why no board has the card start there and be brought by this kind of move, for each that none
+/// has; no kind: none starts there.
+fn left_out(print: &'static str) -> Vec<(Spot, Option<Kinds>, &'static str)> {
+    let card = card_of(print);
+    let has = routes(print);
+    let mut out = Vec::new();
+    for start in SPOTS {
+        if let Err(why) = can_start(card, start) {
+            out.push((start, None, why));
+            continue;
+        }
+        let top_or_bottom = matches!(start, Spot::DeckTop | Spot::DeckBottom);
+        let from = if top_or_bottom { Spot::Deck } else { start };
+        for kind in every_kind().into_iter().filter(|k| k.0 == from) {
+            if has
+                .iter()
+                .any(|(at, by)| *at == start && by.first() == Some(&kind))
+            {
+                continue;
+            }
+            let why = match top_or_bottom && carrier(kind, print).is_some() {
+                true => "a search finds it there as anywhere in the deck",
+                false => "no other card file's card moves one like it so",
+            };
+            out.push((start, Some(kind), why));
+        }
+        if !has.iter().any(|(at, _)| *at == start) {
+            out.push((start, None, "no card file's card takes it from there"));
+        }
+    }
+    out
+}
+
+/// The board for a route, and the questions asked on it.
+fn case(def: &'static CardDef, route: Route, asleep: bool) -> Case {
+    let print = def.print;
+    let card = card_of(print);
+    let mut b = Board {
+        asleep,
+        // More than any one draw takes, so that a card more or fewer drawn changes the odds.
+        deck: [&[SOLROCK][..], &[FILLER; 7]].concat(),
+        hand: vec![FIGHTING],
+        ..Board::default()
+    };
+    let mut wants = vec![Wants::of(def)];
+    let mut brought: Vec<(&'static str, Used)> = Vec::new();
+    for kind in &route.1 {
+        brought.extend(carrier(*kind, print));
+    }
+    // A known bottom card is only drawn once the deck is shuffled: a search that can't take it.
+    if route.0 == Spot::DeckBottom {
+        let searches = carriers((Spot::Deck, Spot::Hand, false));
+        let other = searches
+            .into_iter()
+            .find(|(d, _, f)| d.print != print && !f.passes(card));
+        brought.extend(other.map(|(d, used, _)| (d.print, used)));
+    }
+    wants.extend(brought.iter().map(|(p, _)| Wants::of(cards::of(p).unwrap())));
+    // The Active: one the texts ask for, the dearest to retreat, else Riolu (2).
+    let active = wants
+        .iter()
+        .flat_map(|w| &w.at)
+        .find(|(at, _)| *at == Spot::Active);
+    let riolu = (RIOLU, card_of(RIOLU));
+    let first = match active {
+        Some((_, f)) if !f.passes(riolu.1) => every_card()
+            .filter(|c| c.stage.as_deref() == Some("Basic") && c.name != card.name && f.passes(c))
+            .max_by_key(|c| (c.retreat.unwrap_or(0), std::cmp::Reverse(&c.id)))
+            .map_or(RIOLU, |c| c.id.as_str()),
+        _ => riolu.0,
+    };
+    let mut goal_cards: Vec<&'static str> = vec![SOLROCK];
+    let mut benched: Vec<&'static str> = vec![MAKUHITA];
+    b.pokemon.push(InPlayNow {
+        stack: vec![first],
+        attached: Vec::new(),
+    });
+    b.bench(vec![MAKUHITA]);
+    for w in &wants {
+        for (at, filter) in &w.at {
+            // Off a stack comes an Evolution card.
+            let filter = match at {
+                Spot::Stack => {
+                    let mut evolved = filter.clone();
+                    evolved.all.extend(crate::cards::dsl::evolution_pokemon().all);
+                    evolved
+                }
+                _ => filter.clone(),
+            };
+            let Some(found) = passing(&filter, print) else {
+                continue;
+            };
+            match at {
+                Spot::Hand => b.hand.push(found),
+                Spot::Deck if !b.deck.contains(&found) => {
+                    b.deck.push(found);
+                    goal_cards.push(found);
+                }
+                Spot::Discard => {
+                    b.discard.push(found);
+                    goal_cards.push(found);
+                }
+                Spot::Bench if card_of(found).kind == Kind::Pokemon => {
+                    b.bench(stack(found));
+                    benched.push(found);
+                }
+                Spot::Attached => b.pokemon[1].attached.push(found),
+                // The Active devolves: it wakes up and has another Retreat Cost.
+                Spot::Stack => b.pokemon[0].stack = stack(found),
+                _ => {}
+            }
+        }
+        for name in &w.named {
+            b.bench(stack(named(name)));
+        }
+        if let Some(name) = w.stadium {
+            b.hand.push(named(name));
+        }
+        if let Some(t) = w.energy {
+            let energy = crate::cards::dsl::basic_energy().of_type(t);
+            b.hand.extend(passing(&energy, print));
+        }
+        b.their_prizes = b.their_prizes.or(w.their_prizes);
+        b.knocked_out |= w.knocked_out;
+        if w.skips_stage_1 {
+            let two = defs()
+                .map(|d| d.print)
+                .find(|p| card_of(p).stage.as_deref() == Some("Stage 2") && *p != FILLER);
+            let two = if card.stage.as_deref() == Some("Stage 2") {
+                Some(print)
+            } else {
+                two
+            };
+            if let Some(two) = two {
+                let basic = stack(two)[0];
+                assert!(skips_stage_1(cards(), card_of(two), &card_of(basic).name));
+                // The Active evolves: it wakes up and has another Retreat Cost.
+                b.pokemon[0].stack = vec![basic];
+                b.hand.extend((two != print).then_some(two));
+            }
+        }
+        if w.tool {
+            // 1 more than 1: too dear until the Tool is gone.
+            b.pokemon[0].stack = vec![ABRA];
+            b.pokemon[0].attached.push(HEAVY_TOOL);
+        }
+    }
+    for &(p, used) in &brought {
+        match used {
+            Used::FromHand | Used::Attached => b.hand.push(p),
+            Used::InPlay => b.bench(stack(p)),
+            Used::Stadium => b.stadium = Some(p),
+            Used::Played => {
+                let mut from = stack(p);
+                from.pop();
+                if !from.is_empty() {
+                    b.bench(from);
+                }
+                b.hand.push(p);
+            }
+        }
+    }
+    // The card itself. One that evolves has what it evolves from in play.
+    let below = {
+        let mut below = if card.kind == Kind::Pokemon {
+            stack(print)
+        } else {
+            vec![print]
+        };
+        below.pop();
+        below
+    };
+    let put_below = |b: &mut Board| {
+        if !below.is_empty() {
+            match asleep {
+                true => b.pokemon[0].stack = below.clone(),
+                false => b.bench(below.clone()),
+            }
+        }
+    };
+    match route.0 {
+        Spot::Hand => b.hand.push(print),
+        Spot::Deck => b.deck.push(print),
+        Spot::DeckTop => b.top.push(print),
+        Spot::DeckBottom => b.bottom.push(print),
+        Spot::Discard => b.discard.push(print),
+        Spot::Active => {
+            b.pokemon[0].stack = stack(print);
+        }
+        Spot::Bench => {
+            b.pokemon.truncate(5);
+            b.bench(stack(print));
+        }
+        // Devolved, it goes back onto another.
+        Spot::Stack => b.pokemon[0].stack = stack(print),
+        // Onto the Pokémon that takes it along into the deck, else the Active.
+        Spot::Attached => {
+            let along = route.1.first().is_some_and(|(_, to, _)| *to == Spot::Deck);
+            let on = brought.first().filter(|_| along).map(|(p, _)| stack(p));
+            let on = b.pokemon.iter().position(|p| Some(&p.stack) == on.as_ref());
+            b.pokemon[on.unwrap_or(0)].attached.push(print);
+        }
+        Spot::Stadium => b.stadium = Some(print),
+        Spot::Prizes => unreachable!("no route from there"),
+    }
+    if !matches!(route.0, Spot::Active | Spot::Bench) {
+        put_below(&mut b);
+    }
+    // The questions: the cards there are to get, who is Active, what is attached and which
+    // attacks can be used.
+    let mut goals = Vec::new();
+    if !matches!(route.0, Spot::Hand) {
+        goal_cards.push(print);
+    }
+    goal_cards.dedup();
+    for p in &goal_cards {
+        goals.push(in_hand(p, 1));
+        if card_of(p).kind == Kind::Pokemon || card_of(p).is_stadium() {
+            goals.push(in_play(p, Place::InPlay));
+        }
+    }
+    if card.kind == Kind::Pokemon {
+        benched.push(print);
+    }
+    for p in &benched {
+        goals.push(in_play(p, Place::Active));
+        goals.push(Goal::EnergyAttached {
+            pokemon: name(p),
+            energy: None,
+            at_least: 2,
+        });
+    }
+    let actives = [first, MAKUHITA, print];
+    for p in actives.iter().filter(|p| card_of(p).kind == Kind::Pokemon) {
+        for attack in &card_of(p).attacks {
+            goals.push(can_attack(p, &attack.name));
+        }
+    }
+    let mut seen = Vec::new();
+    goals.retain(|g| {
+        let new = !seen.contains(g);
+        seen.push(g.clone());
+        new
+    });
+    Case {
+        print,
+        route,
+        asleep,
+        board: b,
+        goals,
+    }
+}
+
+fn cases() -> Vec<Case> {
+    let mut out = Vec::new();
+    for def in defs() {
+        for route in routes(def.print) {
+            let alone = route.1.is_empty();
+            out.push(case(def, route.clone(), false));
+            if alone {
+                out.push(case(def, route, true));
+            }
+        }
+    }
+    out
+}
+
+// ---- the check ---------------------------------------------------------------------------------
+
+#[derive(Default)]
+struct Checked {
+    boards: usize,
+    questions: usize,
+    /// Of them, neither 0% nor 100%.
+    open: usize,
+    thinned: Vec<String>,
+    too_big: Vec<String>,
+    wrong: Vec<String>,
+    /// Each word some board has, and whether the odds fall somewhere without it.
+    words: BTreeMap<String, bool>,
+    slow: Vec<(u128, String)>,
+}
+
+/// The forward search's finished odds with this word's description hidden, if any, and what is
+/// wrong with how it counted cards together.
+fn forward_odds(question: &Question, hidden: Option<Word>) -> (f64, Option<String>) {
+    match forward_reading(question, Reader { hidden }, &|_| false, &mut |_| {}).unwrap() {
+        Found::Odds(found) => {
+            assert!(found.whole);
+            let apart = &found.work.told_apart;
+            let wrong = (!apart.is_empty()).then(|| format!("counted as alike, then told apart: {apart:?}"));
+            (found.odds, wrong)
+        }
+        Found::AlreadyTrue => unreachable!("the exhaustive search says it isn't"),
+    }
+}
+
+fn check(case: &Case, hide: bool, out: &Mutex<Checked>) {
+    let s = case.board.build();
+    let record = s.record().clone();
+    out.lock().unwrap().boards += 1;
+    let def = cards::of(case.print).unwrap();
+    let mut words: Vec<(String, Word)> = Vec::new();
+    for (text, word) in parts(def).into_iter().flat_map(|(_, _, w)| w) {
+        if !words.iter().any(|(_, w)| *w == word) {
+            words.push((label(&text), word));
+        }
+    }
+    for goal in &case.goals {
+        let began = std::time::Instant::now();
+        let what = format!("{}, {}", case.name(), serde_json::to_string(goal).unwrap());
+        let question = Question {
+            cards: cards(),
+            record: &record,
+            node: record.main_line_end(),
+            goal,
+            horizon: Horizon::ThisTurn,
+            going: None,
+            speed_ups: PLAIN,
+            expand: Expand::SHOWN,
+            thinning: Thinning::None,
+        };
+        let found = odds_within(
+            cards(),
+            &record,
+            question.node,
+            goal,
+            question.horizon,
+            PLAIN,
+            MOST,
+        );
+        let most = match found {
+            Ok((GoalOdds::Odds { odds }, _)) => odds,
+            Ok((GoalOdds::AlreadyTrue, _)) => continue,
+            Err(SolveError::TooBig) => {
+                out.lock().unwrap().too_big.push(what);
+                continue;
+            }
+            Err(e) => panic!("{what}: {e:?}"),
+        };
+        let (odds, apart) = forward_odds(&question, None);
+        let lower = odds < most - 1e-9;
+        // Worked out once, for the search and for each word hidden.
+        let least = lower.then(|| without_thinning(&question, PLAIN, 20 * MOST));
+        let mut now = Checked::default();
+        now.questions += 1;
+        now.open += (most > 0.0 && most < 1.0) as usize;
+        now.wrong.extend(apart.map(|apart| format!("{what}: {apart}")));
+        match least {
+            _ if odds > most + 1e-9 => now.wrong.push(format!("{what}: {odds} over {most}")),
+            None => {}
+            Some(Ok((_, least))) if odds >= least - 1e-9 => {
+                now.thinned
+                    .push(format!("{what}: {odds}, {most}, {least} without thinning"));
+            }
+            Some(least) => now
+                .wrong
+                .push(format!("{what}: {odds} under {most}, without thinning {least:?}")),
+        }
+        for (label, word) in &words {
+            let falls = now.words.entry(label.clone()).or_default();
+            if hide && most > 0.0 {
+                let (hidden, _) = forward_odds(&question, Some(*word));
+                *falls |= hidden < odds - 1e-9;
+                if hidden > most + 1e-9 {
+                    now.wrong
+                        .push(format!("{what}, without {label}: {hidden} over {most}"));
+                }
+            }
+        }
+        let mut out = out.lock().unwrap();
+        out.questions += now.questions;
+        out.open += now.open;
+        out.thinned.extend(now.thinned);
+        out.wrong.extend(now.wrong);
+        for (word, falls) in now.words {
+            *out.words.entry(word).or_default() |= falls;
+        }
+        out.slow.push((began.elapsed().as_millis(), what));
+    }
+}
+
+/// Every `every`th board.
+fn run(every: usize, hide: bool) -> Checked {
+    let count = cases().len();
+    let (next, out) = (AtomicUsize::new(0), Mutex::new(Checked::default()));
+    let threads = std::thread::available_parallelism()
+        .map_or(4, |n| n.get() / 2)
+        .max(1);
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            let work = || {
+                let cases = cases();
+                loop {
+                    let at = next.fetch_add(1, Ordering::SeqCst) * every;
+                    if at >= count {
+                        break;
+                    }
+                    check(&cases[at], hide, &out);
+                }
+            };
+            std::thread::Builder::new()
+                .stack_size(256 << 20)
+                .spawn_scoped(scope, work)
+                .unwrap();
+        }
+    });
+    let mut out = out.into_inner().unwrap();
+    out.slow.sort();
+    out.slow.reverse();
+    println!(
+        "{} boards, {} questions ({} neither 0% nor 100%), {} lower by thinning, {} too big, {} wrong",
+        out.boards,
+        out.questions,
+        out.open,
+        out.thinned.len(),
+        out.too_big.len(),
+        out.wrong.len()
+    );
+    out
+}
+
+/// Lillie's Determination draws 8 of the 11 cards once the hand is shuffled in: Solrock 8/11. Of
+/// the other 3/11, the Knock Out Stamp Item is among the 8 drawn from the 10 other cards 8/10 of
+/// the time, and draws 5 of the 10 there are then. It only draws, so a pass of the search with
+/// no draw left counts it with the cards that don't matter: that pass isn't the last.
+#[test]
+fn a_card_that_only_draws_found_by_a_draw_is_played() {
+    let board = Board {
+        pokemon: vec![InPlayNow {
+            stack: vec![RIOLU],
+            attached: Vec::new(),
+        }],
+        hand: vec![FIGHTING, LILLIES_DETERMINATION, KNOCK_OUT_STAMP_ITEM],
+        deck: [&[SOLROCK][..], &[FILLER; 7]].concat(),
+        knocked_out: true,
+        ..Board::default()
+    };
+    let odds = super::described::searched(&board.build(), &in_hand(SOLROCK, 1), None).odds;
+    let by_hand = 8.0 / 11.0 + 3.0 / 11.0 * 8.0 / 10.0 * 5.0 / 10.0;
+    assert!(close(odds, by_hand), "{odds}, {by_hand}");
+}
+
+/// One board in `PART`; the rest by hand, below.
+#[test]
+fn a_card_by_a_route_has_the_plain_references_odds() {
+    let out = run(PART, false);
+    assert!(out.wrong.is_empty(), "{:#?}", out.wrong);
+    assert!(out.too_big.is_empty(), "{:#?}", out.too_big);
+}
+
+/// Every board. Prints where each card isn't and why, and the odds that are lower by thinning.
+#[test]
+#[ignore = "the full run, by hand (10 s)"]
+fn every_card_by_every_route_has_the_plain_references_odds() {
+    let mut why: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+    for def in defs() {
+        for (start, kind, reason) in left_out(def.print) {
+            let by = kind.map_or(String::new(), |(_, to, drawn)| {
+                format!(" to {to:?}{}", if drawn { " by chance" } else { "" })
+            });
+            let cards = why.entry(format!("from {start:?}{by}: {reason}")).or_default();
+            cards.push(def.name);
+        }
+    }
+    for (what, cards) in &why {
+        let some = cards.iter().take(8).copied().collect::<Vec<_>>().join(", ");
+        println!("{what}: {} cards ({some}…)", cards.len());
+    }
+    let out = run(1, true);
+    for (ms, what) in out.slow.iter().take(5) {
+        println!("{ms} ms: {what}");
+    }
+    println!("lower by thinning: {:#?}", out.thinned);
+    assert!(out.wrong.is_empty(), "{:#?}", out.wrong);
+    assert!(out.too_big.is_empty(), "{:#?}", out.too_big);
+    let used = defs().flat_map(parts).flat_map(|(_, _, words)| words.into_keys());
+    let used: BTreeSet<String> = used.map(|text| label(&text)).collect();
+    let on_boards: BTreeSet<String> = out.words.keys().cloned().collect();
+    assert_eq!(on_boards, used, "words of the card files");
+    let listed = |word: &String| NO_DIFFERENCE.iter().any(|(w, _)| w == word);
+    let silent = out.words.iter().filter(|(word, falls)| !**falls && !listed(word));
+    let silent: Vec<&String> = silent.map(|(word, _)| word).collect();
+    assert!(silent.is_empty(), "no board's odds fall without: {silent:?}");
+}

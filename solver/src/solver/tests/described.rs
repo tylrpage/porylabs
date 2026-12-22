@@ -11,6 +11,7 @@ use super::*;
 use crate::cards::{self, CardDef, CardEffect, Script};
 use crate::engine::{Condition, ContinuousEffect, Effect, continuous::Source};
 use crate::game::action::{ChangeKind, ConditionKind, DeckPos};
+use crate::solver::by_thinning::without_thinning;
 use crate::solver::describe::{Reader, Word};
 use crate::solver::forward::{Found, NotSupported, Odds, forward_reading};
 use crate::solver::{Expand, Place, Question, Thinning, odds_within};
@@ -118,7 +119,7 @@ fn words_of(script: &Script) -> BTreeMap<String, Word> {
 
 /// Each part of a card: its name, whether it can run before this turn's goal is checked, and
 /// its words. Read from the card file here, apart from the solver's own reading.
-fn parts(def: &CardDef) -> Vec<(Option<String>, bool, BTreeMap<String, Word>)> {
+pub(super) fn parts(def: &CardDef) -> Vec<(Option<String>, bool, BTreeMap<String, Word>)> {
     let card = cards().of_print(def.print).unwrap();
     let mut text: BTreeMap<String, Word> = BTreeMap::new();
     let mut out = Vec::new();
@@ -219,7 +220,6 @@ fn a_word_with_no_description_leaves_out_the_parts_that_use_it_and_names_them() 
         ),
     ];
     let (mut compared, mut lower) = (0, BTreeSet::new());
-    let mut thinned = BTreeSet::new();
     let (mut used, mut skipped) = (BTreeMap::new(), BTreeSet::new());
     for def in cards::defs() {
         let boards = [false, true].map(|charged| small_board(def.print, charged));
@@ -249,7 +249,15 @@ fn a_word_with_no_description_leaves_out_the_parts_that_use_it_and_names_them() 
                 read.odds
             );
             if read.odds < most - 1e-9 {
-                thinned.insert(def.name);
+                let record = s.record().clone();
+                let (_, least) =
+                    without_thinning(&question(&record, goal), SpeedUps::NONE, 1_000_000).unwrap();
+                assert!(
+                    read.odds >= least - 1e-9,
+                    "{}: {} under {least}, not by thinning",
+                    def.name,
+                    read.odds
+                );
             }
             for (text, word) in &distinct {
                 used.insert(label(text), ());
@@ -284,9 +292,6 @@ fn a_word_with_no_description_leaves_out_the_parts_that_use_it_and_names_them() 
             }
         }
     }
-    // The one kind of play left out: attaching an Energy and evolving Makuhita only so that 2
-    // cards fewer are shuffled in before the draw.
-    assert_eq!(thinned, BTreeSet::from(["Draw 4 Supporter", "Judge"]));
     assert!(compared > 400, "{compared}");
     assert_eq!(skipped, BTreeSet::from(["Solrock"]), "already in hand");
     let silent: BTreeSet<String> = used.into_keys().filter(|word| !lower.contains(word)).collect();
@@ -299,8 +304,9 @@ const DAMAGE: &str = "an attack's, after the goal is checked";
 const KNOCK_OUT: &str = "moves nothing; named for the Knock Out it may bring";
 const OPPONENTS: &str = "only the opponent's cards or Pokémon";
 
-/// The words whose hiding lowers no odds on the small boards, and why, or where they do.
-const NO_DIFFERENCE: [(&str, &str); 36] = [
+/// The words whose hiding lowers no odds on these small boards, and why, or where they do. The
+/// full run of `every_word.rs`, on more boards, allows no others.
+pub(super) const NO_DIFFERENCE: [(&str, &str); 36] = [
     ("Devolve", ANOTHER_BOARD),
     ("DiscardTools", ANOTHER_BOARD),
     ("EvolveSkippingStage1", ANOTHER_BOARD),
@@ -358,7 +364,7 @@ const NO_DIFFERENCE: [(&str, &str); 36] = [
 ];
 
 /// A word's name in a card file's data, a continuous effect's by its kind.
-fn label(text: &str) -> String {
+pub(super) fn label(text: &str) -> String {
     if let Some(condition) = text.strip_prefix("if ") {
         return format!("if {}", label(condition));
     }

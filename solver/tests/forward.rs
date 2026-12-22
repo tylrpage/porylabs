@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use porylabs_solver::card_data::Cards;
 use porylabs_solver::game::Record;
+use porylabs_solver::solver::by_thinning::without_thinning;
 use porylabs_solver::solver::forward::{Found, forward};
 use porylabs_solver::solver::{
     CardGroup, Expand, Goal, GoalOdds, Horizon, Place, Question, SpeedUps, Thinning, odds_within,
@@ -17,13 +18,15 @@ mod common;
 use common::solver::{import_log, in_hand_all};
 use common::wide_run::{GAMES, Reference, kept};
 
-/// Where the exhaustive search does better by playing cards only to thin the deck before
-/// Lillie's Determination, which the forward search doesn't try.
-const THINNED: [(&str, usize); 3] = [
-    ("mlucario-ceruledge", 95),
-    ("mlucario-ceruledge", 96),
-    ("mlucario-ceruledge", 97),
-];
+/// Why the odds are below the exhaustive search's, when it isn't only that it thins the deck
+/// (`by_thinning.rs` decides it on the engine).
+fn lower_by_more_than_thinning(question: &Question, odds: f64) -> Option<String> {
+    match without_thinning(question, SpeedUps::ALL, 1_000_000) {
+        Ok((_, most)) if odds >= most - 1e-9 => None,
+        Ok((_, most)) => Some(format!("{most} with no play that only thins")),
+        Err(e) => Some(format!("not known whether by thinning: {e:?}")),
+    }
+}
 
 /// What is wrong with a search cut off partway: every floor it gives, on the way and at the
 /// end, is at most the exact odds, and they never fall.
@@ -117,18 +120,20 @@ fn against_the_exhaustive_search(every: usize, most: u64) -> (usize, Vec<String>
                         continue;
                     };
                     let claim = cut_off_claims_too_much(&question, exhaustive);
+                    let more = match odds < exhaustive - 1e-9 {
+                        true => lower_by_more_than_thinning(&question, odds),
+                        false => (odds > exhaustive + 1e-9).then(|| "above it".to_string()),
+                    };
                     let mut found = found.lock().unwrap();
                     found.0 += 1;
-                    let thinned = THINNED.contains(&(at.game.as_str(), at.node));
-                    let right = (odds - exhaustive).abs() < 1e-9 || (thinned && odds < exhaustive);
                     if let Some(wrong) = claim {
                         found
                             .1
                             .push(format!("{} {} {:?}: {wrong}", at.game, at.node, at.goal));
                     }
-                    if !right {
+                    if let Some(more) = more {
                         found.1.push(format!(
-                            "{} {} {:?}: {odds}, the exhaustive search {exhaustive}",
+                            "{} {} {:?}: {odds}, the exhaustive search {exhaustive}: {more}",
                             at.game, at.node, at.goal
                         ));
                     }

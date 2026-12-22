@@ -557,6 +557,10 @@ The solver being built to replace the line rules: it tries every relevant play i
 engine and averages over every draw, the likeliest hands first.
 _Avoid_: brute force
 
+**Plain reference**:
+The exhaustive search with every speed-up off that reads what a card does: what the forward search's
+odds are checked against on small boards, so a wrong description can't agree with itself.
+
 **Relevant** / **ignored** (cards and plays):
 Relevant: it can matter to the goal for the rest of this turn, by the graph walked back from the
 goal. Ignored: everything else. Ignored cards of one **kind** are alike for the rest of the turn,
