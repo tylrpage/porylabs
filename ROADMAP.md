@@ -257,10 +257,10 @@ Later:
   input to the analysis, never stored in the record (`docs/adr/0001-no-guesses-in-records.md`)
 - ☐ Opponent combo odds ("Boss's Orders + 2 Energy next turn"), marked "based on an assumed
   list"
-- ☐ Deck practice ([ADR 0016](docs/adr/0016-deck-practice-from-real-lists.md); owner,
+- ☐ Decklist practice ([ADR 0016](docs/adr/0016-decklist-practice-from-real-lists.md); owner,
   2026-12-21): a public page that shows some of a deck's cards and asks its archetype, or how
   many copies of a card it plays. A daily job writes the questions; the site serves them in
-  batches. Designed in `docs/deck-practice.md`; the accuracy test behind it is done
+  batches. Designed in `docs/decklist-practice.md`; the accuracy test behind it is done
   (`tools/deck-reading/`)
 - ☐ The same model in the replay view, for finished games: archetype labels on Replays, and
   copies left. Never a public lookup

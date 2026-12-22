@@ -1,12 +1,12 @@
-# Deck practice
+# Decklist practice
 
 The page where a player practises reading a deck from a few of its cards (M10). Why it is built
-this way, and the model behind it: [ADR 0016](adr/0016-deck-practice-from-real-lists.md). Status:
+this way, and the model behind it: [ADR 0016](adr/0016-decklist-practice-from-real-lists.md). Status:
 designed 2026-12-21, not built. **(owner)** marks what the owner decided; the rest is proposed.
 
 ## The page
 
-- `/practice`, in the site nav. Endless: one practice question at a time, with a streak (owner).
+- "Decklist practice" (owner) at `/decklist-practice`, in the site nav. Endless: one practice question at a time, with a streak (owner).
 - **Shows** about 7 cards of a real deck as card pictures, with ×N for copies seen. Basic Energy
   is left out.
 - **Asks** one of:
@@ -56,7 +56,7 @@ Proposed home: a scheduled GitHub Action, with a Cloudflare token as a repo secr
 
 ## The server
 
-- `GET /api/practice?deck=<archetype>` returns a batch of 20 practice questions with their answers
+- `GET /api/decklist-practice?deck=<archetype>` returns a batch of 20 practice questions with their answers
   and whys (batches: owner). The page fetches the next batch before the last one runs out, and
   skips questions it has shown recently.
 - D1 database of its own, like shares. A batch is stored as one row, so a request reads one or

@@ -1,4 +1,4 @@
-# Deck practice, from questions written ahead of time
+# Decklist practice, from questions written ahead of time
 
 A public page that trains players to read a deck from a few of its cards (owner, 2026-12-21).
 It shows some cards and asks which archetype the deck is, or how many copies of a card it plays
@@ -45,7 +45,7 @@ deploy per refresh).
 - Placement isn't used: it didn't help (below).
 - The source is Limitless's public tournament API. No published terms were found on using
   results derived from it, so porylabs asks Limitless before launch and credits them.
-- The page, the questions and the job are specified in `docs/deck-practice.md`. Open: where the
+- The page, the questions and the job are specified in `docs/decklist-practice.md`. Open: where the
   job runs.
 
 **First accuracy test** (2026-12-21, `tools/deck-reading/`: `fetch.mjs`, then `accuracy.mjs`):

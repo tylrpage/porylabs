@@ -610,10 +610,10 @@ several turns.
 Allowed to see hidden information (deck order, prizes). The solver never is; a real player
 can't do it.
 
-## Deck practice
+## Decklist practice
 
 **Practice question**:
-One question on the practice page: some cards of a real deck, and either "which archetype?" or
+One question on the Decklist practice page: some cards of a real deck, and either "which archetype?" or
 "how many copies of this card?".
 _Avoid_: question alone (that is the import's), quiz
 
