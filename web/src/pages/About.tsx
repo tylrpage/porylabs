@@ -27,7 +27,10 @@ export default function About() {
         glitches, friction, feedback, or thoughts you have about the site! I want to make this the
         best tool it can be for the community, and I read all of your feedback.
       </p>
-      <p>And come join our Discord to discuss the website or the Pokémon TCG.</p>
+      <p>
+        And come join <a href="https://discord.gg/rW6bq4uwzd">our Discord</a> to discuss the website
+        or the Pokémon TCG.
+      </p>
       <h2>What&apos;s planned</h2>
       <ul>
         <li>More of the cards played in Standard, and faster, more complete odds</li>
