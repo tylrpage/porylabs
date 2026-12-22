@@ -261,7 +261,7 @@ Later:
   2026-12-21): a public page that shows some of a deck's cards and asks its archetype, or how
   many copies of a card it plays. A daily job writes the questions; the site serves them in
   batches. Designed in `docs/decklist-drilling.md`; the accuracy test behind it is done
-  (`tools/deck-reading/`), and archetype questions are written to a local drill sheet
+  (`tools/deck-reading/`), and archetype and count questions are written to a local drill sheet
 - ☐ The same model in the replay view, for finished games: archetype labels on Replays, and
   copies left. Never a public lookup
 - ☐ Ask Limitless about using results derived from their API, before that page launches

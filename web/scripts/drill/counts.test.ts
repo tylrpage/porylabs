@@ -1,0 +1,50 @@
+// @vitest-environment node
+// Seam 1: the counts of a card over an archetype's lists → the right counts, or "don't ask". The
+// rule is docs/decklist-drilling.md's ("Which answers are right", counts): the narrowest run of
+// counts that 80% of the lists play.
+
+import { describe, expect, it } from 'vitest'
+import { MOST_CARD_COUNTS, MOST_ENERGY_COUNTS, rightCounts } from './counts.ts'
+
+/** `{ 3: 85 }` is 85 lists that play 3. */
+const lists = (spread: Record<number, number>) =>
+  Object.entries(spread).flatMap(([count, n]) => Array.from({ length: n }, () => Number(count)))
+const card = (spread: Record<number, number>) => rightCounts(lists(spread), MOST_CARD_COUNTS)
+const energy = (spread: Record<number, number>) => rightCounts(lists(spread), MOST_ENERGY_COUNTS)
+
+describe('the right counts', () => {
+  it('are one count when 80% of the lists play it', () => {
+    expect(card({ 2: 10, 3: 80, 4: 10 })).toEqual({ counts: [3], share: 0.8 })
+  })
+
+  it('are the narrowest run that holds 80%', () => {
+    expect(card({ 1: 2, 2: 40, 3: 58 })).toEqual({ counts: [2, 3], share: 0.98 })
+    expect(energy({ 6: 30, 7: 30, 8: 30, 9: 10 })).toEqual({ counts: [6, 7, 8], share: 0.9 })
+  })
+
+  it('are the run holding more when two are as narrow', () => {
+    // 1 or 2 holds 80%, 2 or 3 holds 90%.
+    expect(card({ 1: 10, 2: 70, 3: 20 })).toEqual({ counts: [2, 3], share: 0.9 })
+  })
+
+  it('are not asked when the run is wider than 2 for a card, 3 for basic Energy', () => {
+    expect(card({ 1: 30, 2: 40, 3: 30 })).toBeUndefined()
+    expect(energy({ 1: 30, 2: 40, 3: 30 })).toEqual({ counts: [1, 2, 3], share: 1 })
+    expect(energy({ 5: 25, 6: 25, 7: 25, 8: 25 })).toBeUndefined()
+  })
+
+  it('count a number no list plays in the width', () => {
+    // 1 to 3 is three counts wide, though nobody plays 2.
+    expect(card({ 1: 50, 3: 50 })).toBeUndefined()
+  })
+
+  it('are not asked when they hold both 0 and more', () => {
+    expect(card({ 0: 50, 1: 50 })).toBeUndefined()
+    expect(card({ 0: 15, 1: 85 })).toEqual({ counts: [1], share: 0.85 })
+    expect(card({ 0: 90, 1: 10 })).toEqual({ counts: [0], share: 0.9 })
+  })
+
+  it('are not asked of no lists', () => {
+    expect(card({})).toBeUndefined()
+  })
+})

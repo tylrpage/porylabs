@@ -1,6 +1,7 @@
 // Writes decklist drilling's questions (docs/decklist-drilling.md) from the lists saved by
 // tools/deck-reading/fetch.mjs: a real, well-known list, the cards of it that are shown, and the
-// archetypes that are right from those cards. The same lists and seed give the same questions.
+// archetypes that are right from those cards, or the counts that are right for its archetype
+// (`counts.ts`). The same lists and seed give the same questions.
 
 import { type CardDb, nameKey } from '../../src/cards/db.ts'
 import type { Card, PokemonCard } from '../../src/cards/types.ts'
@@ -10,6 +11,7 @@ import {
   type SavedList,
   type SavedTournament,
 } from '../decklists/standings.ts'
+import { type CountShare, type CountTopic, countTopics } from './counts.ts'
 import {
   archetypeOdds,
   type ArchetypeOdds,
@@ -32,8 +34,12 @@ export interface ShownCard {
 export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const
 export type Difficulty = (typeof DIFFICULTIES)[number]
 
+/** What one build writes as many of each: an archetype question by its difficulty, or a count. */
+export const SORTS = [...DIFFICULTIES, 'count', 'energy'] as const
+export type Sort = (typeof SORTS)[number]
+
 /** "Which deck is this?" */
-export interface DrillQuestion {
+export interface ArchetypeQuestion {
   type: 'archetype'
   difficulty: Difficulty
   /** The archetype of the list the cards are from: one of the right answers. */
@@ -48,6 +54,29 @@ export interface DrillQuestion {
   /** Every archetype at 1% or more, likeliest first: how the question was made. */
   odds: ArchetypeOdds[]
 }
+
+/** "How many copies of this card does this deck play?", of a named archetype. */
+export interface CountQuestion {
+  /** `energy` asks about one basic Energy, or all Energy together. */
+  type: 'count' | 'energy'
+  difficulty: 'easy'
+  archetype: string
+  /** The name counted, all kinds together, or `ALL_ENERGY`. */
+  card: string
+  /** A print of each kind of it the archetype plays. None for all Energy. */
+  kinds: string[]
+  /** In the order they were drawn. What is counted is never among them. */
+  cards: ShownCard[]
+  /** The right counts, a run from the lowest. */
+  answers: number[]
+  why: string
+  /** The share of the archetype's lists that play each count: how the question was made. */
+  spread: CountShare[]
+}
+
+export type DrillQuestion = ArchetypeQuestion | CountQuestion
+
+export const sortOf = (q: DrillQuestion): Sort => (q.type === 'archetype' ? q.difficulty : q.type)
 
 /** Different cards shown. */
 const FEWEST_CARDS = 3
@@ -291,14 +320,16 @@ function mostAlike(archetype: string, averages: Map<string, Map<string, number>>
     .map((a) => a.name)
 }
 
-/** The question's identity: its deck, its difficulty and the cards shown, in any order. Marks
- *  saved before 2026-12-22 have no difficulty. */
-export const questionKey = ({
-  archetype,
-  difficulty,
-  cards,
-}: Pick<DrillQuestion, 'archetype' | 'cards'> & { difficulty?: Difficulty }) =>
-  [archetype, difficulty ?? '', ...cards.map((c) => `${c.count} ${c.print}`).sort()].join('|')
+/** The question's identity: its deck, its difficulty or what it counts, and the cards shown, in
+ *  any order. Marks saved before 2026-12-22 have no difficulty. */
+export const questionKey = (
+  q: Pick<DrillQuestion, 'archetype' | 'cards'> & { difficulty?: Difficulty; card?: string },
+) =>
+  [
+    q.archetype,
+    q.card === undefined ? (q.difficulty ?? '') : `count ${q.card}`,
+    ...q.cards.map((c) => `${c.count} ${c.print}`).sort(),
+  ].join('|')
 
 /** What questions are written from: every list's entry, and the archetypes with enough of them. */
 export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
@@ -325,7 +356,8 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
     const key = `${e.archetype}|${listKey(e.counts)}`
     plays.set(key, (plays.get(key) ?? 0) + 1)
   }
-  const enough = [...Map.groupBy(entries, (e) => e.archetype)]
+  const byArchetype = Map.groupBy(entries, (e) => e.archetype)
+  const enough = [...byArchetype]
     .filter(([, all]) => all.length >= ENOUGH_ENTRIES)
     .sort(([a], [b]) => (a < b ? -1 : 1))
 
@@ -348,16 +380,62 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
     (playedIn.get(listName) ?? 0) >= MANY_ARCHETYPES * enough.length
   const alike = new Map(enough.map(([name]) => [name, mostAlike(name, averages)]))
 
-  /** A question of this difficulty from the list, or undefined if it can't make one. */
-  const ask = (
+  const topics = new Map<string, CountTopic[]>()
+  const topicsOf = (archetype: string): CountTopic[] => {
+    const all = byArchetype.get(archetype) ?? []
+    const made =
+      topics.get(archetype) ??
+      countTopics(
+        archetype,
+        all.map((e) => e.list),
+        db,
+      )
+    topics.set(archetype, made)
+    return made
+  }
+
+  /** A question about one of the list's counts, or undefined if it has none to ask. */
+  const askCount = (
+    list: SavedList,
+    type: CountQuestion['type'],
+    random: () => number,
+  ): CountQuestion | undefined => {
+    const { archetype } = list
+    if (!isArchetype(archetype)) return undefined
+    const askable = topicsOf(archetype).filter((t) => {
+      const own = t.ownCount(list)
+      return t.type === type && own !== undefined && t.answers.includes(own)
+    })
+    if (!askable.length) return undefined
+    const topic = pick(askable, () => 1, random)
+    // Without what is counted: copies of it shown would give the count away, or rule one out.
+    const deck: Deck = new Map([...deckOf(list, db)].filter(([card]) => !topic.counts(card)))
+    const any = () => true
+    const hand: Hand = { opening: [], first: any, rest: any, energy: [], extra: EXTRA_CARDS }
+    const { card, kinds, answers, why, spread } = topic
+    return draw(hand, deck, db, random, (shown) => ({
+      type,
+      difficulty: 'easy',
+      archetype,
+      card,
+      kinds,
+      cards: shown.map(([c, count]) => ({ print: c.id, name: c.name, count })),
+      answers,
+      why,
+      spread,
+    }))
+  }
+
+  /** An archetype question of this difficulty from the list, or undefined if it can't make one. */
+  const askArchetype = (
     list: SavedList,
     difficulty: Difficulty,
     random: () => number,
-  ): DrillQuestion | undefined => {
+  ): ArchetypeQuestion | undefined => {
     const { archetype } = list
     if (!isArchetype(archetype)) return undefined
     const deck = deckOf(list, db)
-    const askWith = (shown: [Card, number][]): DrillQuestion | undefined => {
+    const askWith = (shown: [Card, number][]): ArchetypeQuestion | undefined => {
       // Medium is Pokémon and Trainers: not asked from Pokémon alone.
       if (difficulty !== 'easy' && !shown.some(([c]) => c.kind === 'trainer')) return undefined
       const odds = archetypeOdds(
@@ -403,42 +481,49 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
         .map((e) => e.list),
     }))
     .filter((a) => a.known.length > 0 && a.played > 0)
-  return { archetypes, ask }
+  return { archetypes, askArchetype, askCount }
 }
 
-/** How many questions one archetype gave, of each difficulty, and how often it was picked. */
-export type Gave = { archetype: string } & Record<Difficulty, { made: number; tried: number }>
+/** How many questions one archetype gave, of each sort, and how often it was picked. */
+export type Gave = { archetype: string } & Record<Sort, { made: number; tried: number }>
 
-/** Up to `count` different questions of each difficulty: fewer when the lists don't have that
+/** Up to `count` different questions of each sort: fewer when the lists don't have that
  *  many to ask. */
 export function writeQuestions(
   tournaments: SavedTournament[],
   db: CardDb,
   { seed, count }: { seed: number; count: number },
 ): { questions: DrillQuestion[]; gave: Gave[] } {
-  const { archetypes, ask } = questionWriter(tournaments, db)
+  const { archetypes, askArchetype, askCount } = questionWriter(tournaments, db)
   const none = () => ({ made: 0, tried: 0 })
   const decks = archetypes.map((a) => {
-    const gave: Gave = { archetype: a.name, easy: none(), medium: none(), hard: none() }
+    const gave: Gave = {
+      archetype: a.name,
+      easy: none(),
+      medium: none(),
+      hard: none(),
+      count: none(),
+      energy: none(),
+    }
     return { ...a, gave }
   })
   const random = seeded(seed)
   const questions = new Map<string, DrillQuestion>()
-  for (const difficulty of decks.length ? DIFFICULTIES : []) {
+  for (const sort of decks.length ? SORTS : []) {
     let made = 0
     for (let picks = 0; made < count && picks < count * 3; picks++) {
       const { known, gave } = pick(decks, (a) => a.played, random)
-      gave[difficulty].tried++
+      gave[sort].tried++
       for (let tries = 0; tries < LISTS; tries++) {
         // An entry, not a distinct list: a list comes up as often as it was played.
-        const question = ask(
-          pick(known, () => 1, random),
-          difficulty,
-          random,
-        )
+        const list = pick(known, () => 1, random)
+        const question =
+          sort === 'count' || sort === 'energy'
+            ? askCount(list, sort, random)
+            : askArchetype(list, sort, random)
         if (!question || questions.has(questionKey(question))) continue
         questions.set(questionKey(question), question)
-        gave[difficulty].made++
+        gave[sort].made++
         made++
         break
       }

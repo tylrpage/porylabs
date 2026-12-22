@@ -614,7 +614,7 @@ can't do it.
 
 **Drill question**:
 One question on the Decklist drilling page: some cards of a real deck, and either "which archetype?" or
-"how many copies of this card?".
+"how many copies of this card?", or how much Energy.
 _Avoid_: question alone (that is the import's), quiz
 
 **Kind** (of a Pokémon):

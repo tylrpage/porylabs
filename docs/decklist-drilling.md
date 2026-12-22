@@ -2,7 +2,7 @@
 
 The page where a player practises reading a deck from a few of its cards (M10). Why it is built
 this way, and the model behind it: [ADR 0016](adr/0016-decklist-drilling-from-real-lists.md). Status:
-designed 2026-12-21; the model, the archetype questions and the drill sheet are built
+designed 2026-12-21; the model, the archetype and count questions, and the drill sheet are built
 (`web/scripts/drill/`), the page isn't. **(owner)** marks what the owner decided; the rest is proposed.
 
 ## The page
@@ -169,8 +169,8 @@ Pokémon that share a name but differ, such as the two Dunsparce, are **kinds** 
   is wrong over which one. The model's odds use names too.
 - **No question asks which kind** (owner): knowing the deck plays Shaymin is knowing which Shaymin.
 - **Tech kinds go in the why:** a kind that 3% or more of the archetype's lists add is named
-  with its share. "4 Abra. 30% of
-  lists play one of them as the Teleporter Abra."
+  with its share: "100% of Alakazam decks play exactly 4. 30% of lists play 1 of them as the
+  Teleporter Abra." To add it is to play it beside the usual kind, the one most lists play.
 - **Deck facts may be about a kind**, on either side: "with this card, the deck plays the other
   Annihilape".
 
@@ -237,13 +237,24 @@ counts, 300 have one right count, 262 two, 85 more. Of 38 basic Energy counts: 1
 Basic Energy goes well above 4 (Mega Excadrill plays 15 or 16 Metal), so it is answered with a
 number, not 0 to 4.
 
+What the first count questions settle (proposed):
+- **The question names the deck:** "How many Ultra Ball does this Dragapult deck play?" The right
+  counts are of that archetype's lists, and its close relatives often play other counts.
+- **Cards shown** are drawn in the mix of a real game, 5 different ones: the 3 it needs, and the couple more of an
+  easy question. What is counted is never among them, since copies seen would give the count away.
+- **Every list played counts**, so a list many players copied counts each time. The two-week window
+  is only for how often an archetype comes up.
+- **Only cards the list shown plays** are asked about, so 0 is never right until deck facts are.
+- **"Energy in all"** is basic and special Energy together, with the wiggle room of basic Energy.
+  It isn't asked of a list with a single Energy card. One special Energy is a card, 0 to 4.
+
 ## The drill sheet
 
 `npm run drill-sheet` (from `web/`) writes questions from the downloaded lists and serves them on
 a page on this computer only, for the owner to judge: the cards, the right answers with their
-odds, the why, and the other archetypes' odds. It isn't part of the site. `-- --seed 2` gives
-other questions, `-- --count 40` more (of each difficulty; 20 if not given). Links at the top
-show one difficulty at a time. The build prints how many questions each archetype gave, of the times it was
+odds, the why, and the other archetypes' odds or the spread of counts. It isn't part of the site. `-- --seed 2` gives
+other questions, `-- --count 40` more (of each sort; 20 if not given). Links at the top
+show one sort at a time: easy, medium and hard archetype questions, card counts, Energy counts. The build prints how many questions each archetype gave, of the times it was
 picked. The lists come from `node tools/deck-reading/fetch.mjs`.
 
 A bad question is marked with a note. Marks are saved at once in `drill-marks.json` at the repo's

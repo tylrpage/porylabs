@@ -9,7 +9,12 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { CardDb } from '../../src/cards/db.ts'
 import type { CardData } from '../../src/cards/types.ts'
-import { type DrillQuestion, questionKey } from './questions.ts'
+import {
+  type ArchetypeQuestion,
+  type CountQuestion,
+  type DrillQuestion,
+  questionKey,
+} from './questions.ts'
 import { sheetServer } from './sheet.ts'
 
 const db = new CardDb(
@@ -19,7 +24,7 @@ const db = new CardDb(
 )
 const shown = (name: string, count = 1) => ({ print: db.cardsByName(name)[0].id, name, count })
 
-const DRAGAPULT: DrillQuestion = {
+const DRAGAPULT: ArchetypeQuestion = {
   type: 'archetype',
   difficulty: 'medium',
   archetype: 'Dragapult',
@@ -31,7 +36,7 @@ const DRAGAPULT: DrillQuestion = {
     { archetype: 'Dragapult Dusknoir', odds: 0.07 },
   ],
 }
-const DUSKULL: DrillQuestion = {
+const DUSKULL: ArchetypeQuestion = {
   ...DRAGAPULT,
   difficulty: 'hard',
   archetype: 'Dusknoir',
@@ -40,11 +45,40 @@ const DUSKULL: DrillQuestion = {
   why: 'Dusknoir 85%.',
 }
 
-const EASY: DrillQuestion = {
+const EASY: ArchetypeQuestion = {
   ...DRAGAPULT,
   difficulty: 'easy',
   cards: [shown('Dreepy'), shown('Drakloak'), shown('Dragapult ex')],
   choices: ['Alakazam', 'Crustle', 'Dragapult', 'Mega Lucario'],
+}
+
+const ABRA: CountQuestion = {
+  type: 'count',
+  difficulty: 'easy',
+  archetype: 'Alakazam',
+  card: 'Abra',
+  kinds: ['MEG-54', 'TWM-80'],
+  cards: [shown('Dunsparce'), shown('Poké Pad'), shown('Ultra Ball')],
+  answers: [3, 4],
+  why: '95% of Alakazam decks play 3 or 4.',
+  spread: [
+    { count: 2, share: 0.05 },
+    { count: 3, share: 0.25 },
+    { count: 4, share: 0.7 },
+  ],
+}
+const ENERGY: CountQuestion = {
+  ...ABRA,
+  type: 'energy',
+  card: 'Energy',
+  kinds: [],
+  answers: [7, 8, 9],
+  why: '88% of Alakazam decks play 7, 8 or 9.',
+  spread: [
+    { count: 5, share: 0.002 },
+    { count: 6, share: 0.12 },
+    { count: 7, share: 0.88 },
+  ],
 }
 
 let dir: string
@@ -90,17 +124,41 @@ describe('the drill sheet', () => {
     expect(html).toContain('Not affiliated with Nintendo')
   })
 
-  it('shows one difficulty at a time, marked questions from earlier sheets too', async () => {
+  it('shows count questions with the kinds counted and the spread of counts', async () => {
+    const sheet = await build(DRAGAPULT, ABRA, ENERGY)
+    const card = await sheet.page('?sort=count')
+    expect(card).toContain('How many Abra, of either kind, does this Alakazam deck play?')
+    for (const print of ABRA.kinds) expect(card).toContain(`src="${db.cardOfPrint(print)!.image}"`)
+    expect(card).toContain('<strong>3 or 4</strong>')
+    expect(card).toContain('95% of Alakazam decks play 3 or 4.')
+    expect(card).toContain('2: 5%, 3: 25%, 4: 70%')
+    expect(card).not.toContain('Energy in all')
+
+    const energy = await sheet.page('?sort=energy')
+    expect(energy).toContain('How many Energy in all does this Alakazam deck play?')
+    expect(energy).toContain('5: under 1%, 6: 12%, 7: 88%')
+    expect(energy).toContain('<strong>7, 8 or 9</strong>')
+    expect(energy).not.toContain('Abra')
+  })
+
+  it('marks one of two count questions with the same cards', async () => {
+    const sheet = await build(ABRA, ENERGY)
+    await sheet.mark(ENERGY, true, 'Too easy')
+    expect((await sheet.page('?sort=energy')).match(/ checked/g)).toHaveLength(1)
+    expect(await sheet.page('?sort=count')).not.toContain(' checked')
+  })
+
+  it('shows one sort at a time, marked questions from earlier sheets too', async () => {
     await (await build(DUSKULL)).mark(DUSKULL, true, 'From before')
     const sheet = await build(DRAGAPULT, EASY)
     const cards = (html: string) => html.match(/<section /g)?.length ?? 0
     expect(cards(await sheet.page())).toBe(3)
-    const easy = await sheet.page('?difficulty=easy')
+    const easy = await sheet.page('?sort=easy')
     expect(cards(easy)).toBe(1)
     expect(easy).toContain('Mega Lucario')
-    expect(easy).toContain('<a href="/?difficulty=easy" aria-current="page">Easy (1)</a>')
+    expect(easy).toContain('<a href="/?sort=easy" aria-current="page">Easy (1)</a>')
     expect(easy).toContain('<a href="/">All (2)</a>')
-    const hard = await sheet.page('?difficulty=hard')
+    const hard = await sheet.page('?sort=hard')
     expect(cards(hard)).toBe(1)
     expect(hard).toContain('From before')
   })

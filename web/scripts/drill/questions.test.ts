@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { CardDb } from '../../src/cards/db.ts'
 import type { CardData } from '../../src/cards/types.ts'
 import type { SavedList, SavedTournament } from '../decklists/standings.ts'
-import { type Difficulty, questionWriter, seeded, writeQuestions } from './questions.ts'
+import { type Difficulty, questionWriter, seeded, sortOf, writeQuestions } from './questions.ts'
 
 const db = new CardDb(
   JSON.parse(
@@ -34,9 +34,9 @@ const on = (date: string, ...lists: SavedList[]): SavedTournament => ({
   lists,
 })
 
-/** `count` questions of each difficulty, or as many as there are. */
+/** `count` archetype questions of each difficulty, or as many as there are. */
 const write = (tournaments: SavedTournament[], options: { seed: number; count: number }) =>
-  writeQuestions(tournaments, db, options).questions
+  writeQuestions(tournaments, db, options).questions.filter((q) => q.type === 'archetype')
 
 // Four decks played equally, the same but for four copies of one Item each. Without that Item
 // each is at 25%, so all four would be right: one too many. With it that deck is at
@@ -275,7 +275,9 @@ const FIELD = [
 const field = questionWriter(FIELD, db)
 /** What 40 seeds make of one deck's list. */
 const ask = (name: string, difficulty: Difficulty, cards = DECKS[name], writer = field) =>
-  Array.from({ length: 40 }, (_, seed) => writer.ask(list(name, cards), difficulty, seeded(seed)))
+  Array.from({ length: 40 }, (_, seed) =>
+    writer.askArchetype(list(name, cards), difficulty, seeded(seed)),
+  )
 /** The same, for a list that can always be asked about. */
 const asked = (...args: Parameters<typeof ask>) => ask(...args).map((q) => q!)
 const cardOf = (name: string) => db.cardsByName(name)[0]
@@ -413,17 +415,164 @@ describe('a hard question', () => {
 })
 
 describe('what each archetype gave', () => {
-  it('counts the questions of each difficulty, none included', () => {
+  it('counts the questions of each sort, none included', () => {
     const { questions, gave } = writeQuestions(FIELD, db, { seed: 1, count: 30 })
     expect(gave.map((g) => g.archetype).toSorted()).toEqual(Object.keys(DECKS).toSorted())
     for (const g of gave)
-      for (const d of ['easy', 'medium', 'hard'] as const)
-        expect(g[d].made).toBe(
-          questions.filter((q) => q.archetype === g.archetype && q.difficulty === d).length,
+      for (const s of ['easy', 'medium', 'hard', 'count', 'energy'] as const)
+        expect(g[s].made).toBe(
+          questions.filter((q) => q.archetype === g.archetype && sortOf(q) === s).length,
         )
     const honchkrow = gave.find((g) => g.archetype === "Rocket's Honchkrow")!
     expect(honchkrow.easy.made).toBeGreaterThan(0)
     expect(honchkrow.hard.made).toBe(0)
     expect(honchkrow.hard.tried).toBeGreaterThan(0)
+  })
+})
+
+// One archetype's lists, 100 entries. By hand, over all of them:
+//   Alakazam 4 in all; Ultra Ball 3 in 90, 4 in 10; Boss's Orders 2 in 50, 3 in 50; Switch 1, 2 or
+//   3 in a third each; Rare Candy 0 in 50, 1 in 50; Night Stretcher 0 in 90.
+const COMMON = { Kadabra: 4, Dunsparce: 3, 'Buddy-Buddy Poffin': 4, 'Poké Pad': 4 }
+const ABRA = { usual: 'MEG-54', teleporter: 'TWM-80' }
+/** A list whose Abra are the usual kind but for some of the other. */
+function alakazam(cards: Record<string, number>, others = 0, all = 4): SavedList {
+  const made = list('Alakazam', { ...COMMON, ...cards })
+  const abra = (print: string, count: number) => ({ name: 'Abra', print, count })
+  const kinds = [abra(ABRA.usual, all - others), abra(ABRA.teleporter, others)]
+  return { ...made, cards: [...made.cards, ...kinds.filter((c) => c.count > 0)] }
+}
+const PSYCHIC = { 'Psychic Energy': 7 }
+/** 100 lists, each with what `cards` gives for its number. */
+const hundred = (cards: (i: number) => Record<string, number>, others: (i: number) => number) => [
+  on('2026-12-20', ...Array.from({ length: 100 }, (_, i) => alakazam(cards(i), others(i)))),
+]
+/** Every count question 60 seeds make of the list. */
+const countsOf = (field: SavedTournament[], of: SavedList, type: 'count' | 'energy') => {
+  const writer = questionWriter(field, db)
+  const made = Array.from({ length: 60 }, (_, seed) => writer.askCount(of, type, seeded(seed)))
+  return made.filter((q) => q !== undefined)
+}
+const about = (questions: { card: string }[]) => [...new Set(questions.map((q) => q.card))].sort()
+
+describe('a card count question', () => {
+  const VARIED = hundred(
+    (i) => ({
+      ...PSYCHIC,
+      'Ultra Ball': i < 90 ? 3 : 4,
+      "Boss's Orders": i % 2 ? 2 : 3,
+      Switch: (i % 3) + 1,
+      ...(i % 2 && { 'Rare Candy': 1 }),
+      ...(i < 10 && { 'Night Stretcher': 1 }),
+    }),
+    () => 0,
+  )
+  const usual = { ...PSYCHIC, 'Ultra Ball': 3, "Boss's Orders": 2, Switch: 2 }
+  const questions = countsOf(
+    VARIED,
+    alakazam({ ...usual, 'Rare Candy': 1, 'Night Stretcher': 1 }),
+    'count',
+  )
+
+  it('asks about the cards whose count is settled enough, and no others', () => {
+    expect(about(questions)).toEqual([
+      'Abra',
+      "Boss's Orders",
+      'Buddy-Buddy Poffin',
+      'Dunsparce',
+      'Kadabra',
+      'Poké Pad',
+      'Ultra Ball',
+    ])
+  })
+
+  it('has the right counts and says their share', () => {
+    const ball = questions.find((q) => q.card === 'Ultra Ball')!
+    expect(ball).toMatchObject({ type: 'count', difficulty: 'easy', archetype: 'Alakazam' })
+    expect(ball.answers).toEqual([3])
+    expect(ball.why).toBe('90% of Alakazam decks play exactly 3.')
+    expect(ball.spread).toEqual([
+      { count: 3, share: 0.9 },
+      { count: 4, share: 0.1 },
+    ])
+    const boss = questions.find((q) => q.card === "Boss's Orders")!
+    expect(boss.answers).toEqual([2, 3])
+    expect(boss.why).toBe('100% of Alakazam decks play 2 or 3.')
+  })
+
+  it('is not made of a card whose count in the list shown is not a right one', () => {
+    const odd = countsOf(VARIED, alakazam({ ...usual, 'Ultra Ball': 4 }), 'count')
+    expect(about(odd)).not.toContain('Ultra Ball')
+    expect(about(odd)).toContain("Boss's Orders")
+  })
+
+  it('shows cards of the list with a Basic, never the one it counts', () => {
+    for (const q of questions) {
+      expect(q.cards).toHaveLength(5)
+      expect(names(q)).not.toContain(q.card)
+      expect(names(q).some((n) => n === 'Abra' || n === 'Dunsparce')).toBe(true)
+    }
+  })
+})
+
+describe('a card played in more than one kind', () => {
+  const cards = () => ({ ...PSYCHIC, 'Ultra Ball': 4 })
+  const abra = (others: (i: number) => number) =>
+    countsOf(hundred(cards, others), alakazam(cards()), 'count').find((q) => q.card === 'Abra')!
+
+  it('is counted in all, and shows both kinds when 10% of the lists play each', () => {
+    const q = abra((i) => (i < 30 ? 1 : 0))
+    expect(q.answers).toEqual([4])
+    expect(q.kinds).toEqual([ABRA.usual, ABRA.teleporter])
+    expect(q.why).toBe(
+      '100% of Alakazam decks play exactly 4. 30% of lists play 1 of them as the Teleporter Abra.',
+    )
+  })
+
+  it('names a kind from 3% of the lists, without showing it under 10%', () => {
+    const q = abra((i) => (i < 2 ? 1 : i < 3 ? 2 : 0))
+    expect(q.kinds).toEqual([ABRA.usual])
+    expect(q.why).toContain('3% of lists play some of them as the Teleporter Abra, usually 1.')
+    expect(abra((i) => (i < 2 ? 1 : 0)).why).toBe('100% of Alakazam decks play exactly 4.')
+    expect(abra((i) => (i < 10 ? 1 : 0)).kinds).toEqual([ABRA.usual, ABRA.teleporter])
+  })
+
+  it('does not call a kind added where lists play it alone', () => {
+    const q = abra((i) => (i < 20 ? 4 : 0))
+    expect(q.kinds).toEqual([ABRA.usual, ABRA.teleporter])
+    expect(q.why).toBe('100% of Alakazam decks play exactly 4.')
+  })
+})
+
+describe('an Energy count question', () => {
+  it('asks for one basic type or all Energy together, with a run of up to three', () => {
+    // Psychic 6, 7 or 8 in a third each. In all, with the special Energy, 10 in every list.
+    const cards = (i: number) => {
+      const psychic = 6 + (i % 3)
+      return { 'Psychic Energy': psychic, 'Telepathic Psychic Energy': 10 - psychic }
+    }
+    const field = hundred(cards, () => 0)
+    const questions = countsOf(field, alakazam(cards(1)), 'energy')
+    expect(about(questions)).toEqual(['Basic Psychic Energy', 'Energy'])
+    const psychic = questions.find((q) => q.card === 'Basic Psychic Energy')!
+    expect(psychic.answers).toEqual([6, 7, 8])
+    expect(psychic.why).toBe('100% of Alakazam decks play 6, 7 or 8.')
+    const all = questions.find((q) => q.card === 'Energy')!
+    expect(all.answers).toEqual([10])
+    expect(all.kinds).toEqual([])
+    for (const q of questions) expect(names(q)).not.toContain('Basic Psychic Energy')
+    expect(names(all).some((n) => n.endsWith('Energy'))).toBe(false)
+    // A special Energy is a card with up to 4 copies: 2 to 4 is too wide, so it isn't asked.
+    expect(about(countsOf(field, alakazam(cards(1)), 'count'))).not.toContain(
+      'Telepathic Psychic Energy',
+    )
+  })
+
+  it('does not ask for all Energy of a list with one Energy card', () => {
+    const field = hundred(
+      () => PSYCHIC,
+      () => 0,
+    )
+    expect(about(countsOf(field, alakazam(PSYCHIC), 'energy'))).toEqual(['Basic Psychic Energy'])
   })
 })

@@ -3,7 +3,8 @@
 //
 //   npm run drill-sheet [-- --count 20 --seed 1 --port 5190]
 //
-// `count` is of each difficulty. Another seed gives other questions. Bad marks and their notes go to `drill-marks.json` at the
+// `count` is of each sort: archetype questions by difficulty, card counts and Energy counts.
+// Another seed gives other questions. Bad marks and their notes go to `drill-marks.json` at the
 // repo's root (not committed).
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -12,7 +13,7 @@ import { parseArgs } from 'node:util'
 import { CardDb } from '../../src/cards/db.ts'
 import type { CardData } from '../../src/cards/types.ts'
 import { isCurrentForm } from '../decklists/standings.ts'
-import { DIFFICULTIES, writeQuestions } from './questions.ts'
+import { SORTS, writeQuestions } from './questions.ts'
 import { sheetServer } from './sheet.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -47,7 +48,7 @@ const { questions, gave } = writeQuestions(tournaments, db, { seed, count })
 console.log('Questions each archetype gave, of the times it was picked:')
 for (const g of gave)
   console.log(
-    `  ${g.archetype}: ${DIFFICULTIES.map((d) => `${d} ${g[d].made} of ${g[d].tried}`).join(', ')}`,
+    `  ${g.archetype}: ${SORTS.map((s) => `${s} ${g[s].made} of ${g[s].tried}`).join(', ')}`,
   )
 const marks = join(root, 'drill-marks.json')
 sheetServer(questions, db, marks).listen(port, '127.0.0.1', () => {

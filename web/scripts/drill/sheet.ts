@@ -1,5 +1,5 @@
 // The drill sheet: drill questions on one local page for the owner to judge, as pictures of the
-// cards shown, the right answers with their odds and the why. A question can be marked as bad
+// cards shown, the right answers with their odds or the spread of counts, and the why. A question can be marked as bad
 // with a note. Marks are saved to a file as they are made, each with its whole question, so they
 // outlive a rebuild, new lists and new rules. A page opened from disk can't save a file, so the
 // sheet is served on this computer only (drill-sheet.ts); it is no part of the site.
@@ -8,15 +8,23 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { CardDb } from '../../src/cards/db.ts'
 import type { ArchetypeOdds } from './model.ts'
+import { ALL_ENERGY, type CountShare, countsText } from './counts.ts'
 import {
-  DIFFICULTIES,
+  type ArchetypeQuestion,
+  type CountQuestion,
   type Difficulty,
   type DrillQuestion,
   questionKey,
   type ShownCard,
+  type Sort,
+  SORTS,
 } from './questions.ts'
 
-type SheetQuestion = Omit<DrillQuestion, 'difficulty'> & { difficulty?: Difficulty }
+type SheetArchetypeQuestion = Omit<ArchetypeQuestion, 'difficulty'> & { difficulty?: Difficulty }
+type SheetQuestion = SheetArchetypeQuestion | CountQuestion
+
+const sortOf = (q: SheetQuestion): Sort | undefined =>
+  q.type === 'archetype' ? q.difficulty : q.type
 
 export interface BadMark {
   markedAt: string
@@ -71,17 +79,61 @@ const oddsLine = (odds: ArchetypeOdds[], bold: boolean) =>
     })
     .join(', ')
 
-const LABEL: Record<Difficulty, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
+const LABEL: Record<Sort, string> = {
+  easy: 'Easy',
+  medium: 'Medium',
+  hard: 'Hard',
+  count: 'Card count',
+  energy: 'Energy count',
+}
 
-function section(q: SheetQuestion, title: string, mark: BadMark | undefined, db: CardDb): string {
+/** What a question asks, and what it shows under the cards. */
+interface Shown {
+  asks: string
+  /** HTML. */
+  right: string
+  /** HTML: how the question was made. */
+  made: string
+}
+
+function archetypeParts(q: SheetArchetypeQuestion): Shown {
   const right = new Set(q.answers.map((a) => a.archetype))
   const others = q.odds.filter((o) => !right.has(o.archetype))
+  const choices = q.choices ? `<p>Choices: ${escape(q.choices.join(', '))}</p>\n` : ''
+  return {
+    asks: 'Which deck is this?',
+    right: `${choices}<p>Right: ${oddsLine(q.answers, true)}</p>`,
+    made: `The cards are from: ${escape(q.archetype)}. Not right: ${oddsLine(others, false) || 'nothing at 1% or more'}.`,
+  }
+}
+
+const spreadLine = (spread: CountShare[]) =>
+  spread
+    .map(({ count, share }) => `${count}: ${share < 0.005 ? 'under 1%' : percent(share)}`)
+    .join(', ')
+
+function countParts(q: CountQuestion, db: CardDb): Shown {
+  const either =
+    q.kinds.length > 2 ? ', of any kind,' : q.kinds.length > 1 ? ', of either kind,' : ''
+  const what = q.card === ALL_ENERGY ? 'Energy in all' : `${q.card}${either}`
+  const kinds = q.kinds.map((print) => picture({ print, name: q.card, count: 1 }, db)).join('')
+  const counted = kinds ? `<p>Counted:</p>\n<ul class="cards">${kinds}</ul>\n` : ''
+  return {
+    asks: `How many ${what} does this ${q.archetype} deck play?`,
+    right: `${counted}<p>Right: <strong>${countsText(q.answers)}</strong></p>`,
+    made: `Lists that play each count: ${spreadLine(q.spread)}.`,
+  }
+}
+
+function section(q: SheetQuestion, title: string, mark: BadMark | undefined, db: CardDb): string {
+  const { asks, right, made } = q.type === 'archetype' ? archetypeParts(q) : countParts(q, db)
+  const sort = sortOf(q)
   return `<section data-key="${escape(questionKey(q))}">
-<h2>${escape(title)}${q.difficulty ? ` (${LABEL[q.difficulty]})` : ''}: Which deck is this?</h2>
+<h2>${escape(title)}${sort ? ` (${LABEL[sort]})` : ''}: ${escape(asks)}</h2>
 <ul class="cards">${q.cards.map((c) => picture(c, db)).join('')}</ul>
-${q.choices ? `<p>Choices: ${escape(q.choices.join(', '))}</p>\n` : ''}<p>Right: ${oddsLine(q.answers, true)}</p>
+${right}
 <p>Why: ${escape(q.why)}</p>
-<p class="made">The cards are from: ${escape(q.archetype)}. Not right: ${oddsLine(others, false) || 'nothing at 1% or more'}.</p>
+<p class="made">${made}</p>
 <div class="mark"><label><input type="checkbox"${mark ? ' checked' : ''}> Bad question</label>
 <label>Note <textarea rows="2">${escape(mark?.note ?? '')}</textarea></label>
 <span role="status"></span></div>
@@ -120,26 +172,20 @@ for (const section of document.querySelectorAll('section')) {
 }
 `
 
-/** Links to every question and to each difficulty's. */
-function filters(questions: DrillQuestion[], chosen: Difficulty | undefined): string {
-  const link = (difficulty: Difficulty | undefined) => {
-    const count = questions.filter((q) => !difficulty || q.difficulty === difficulty).length
-    const href = difficulty ? `/?difficulty=${difficulty}` : '/'
-    const current = difficulty === chosen ? ' aria-current="page"' : ''
-    return `<a href="${href}"${current}>${difficulty ? LABEL[difficulty] : 'All'} (${count})</a>`
+/** Links to every question and to each sort's. */
+function filters(questions: DrillQuestion[], chosen: Sort | undefined): string {
+  const link = (sort: Sort | undefined) => {
+    const count = questions.filter((q) => !sort || sortOf(q) === sort).length
+    const href = sort ? `/?sort=${sort}` : '/'
+    const current = sort === chosen ? ' aria-current="page"' : ''
+    return `<a href="${href}"${current}>${sort ? LABEL[sort] : 'All'} (${count})</a>`
   }
-  return `<nav aria-label="Difficulty">${[undefined, ...DIFFICULTIES].map(link).join(' ')}</nav>`
+  return `<nav aria-label="Sort of question">${[undefined, ...SORTS].map(link).join(' ')}</nav>`
 }
 
-/** The page: this build's questions, then marked ones from earlier builds, of one difficulty or
- *  of all. */
-function page(
-  all: DrillQuestion[],
-  marks: BadMark[],
-  db: CardDb,
-  difficulty: Difficulty | undefined,
-): string {
-  const wanted = (q: SheetQuestion) => !difficulty || q.difficulty === difficulty
+/** The page: this build's questions, then marked ones from earlier builds, of one sort or of all. */
+function page(all: DrillQuestion[], marks: BadMark[], db: CardDb, sort: Sort | undefined): string {
+  const wanted = (q: SheetQuestion) => !sort || sortOf(q) === sort
   const questions = all.filter(wanted)
   const markOf = new Map(marks.map((m) => [questionKey(m.question), m]))
   const here = new Set(all.map(questionKey))
@@ -171,7 +217,7 @@ footer { border-top: 1px solid #ccc; padding-top: 1rem; }
 </head>
 <body>
 <h1>Drill sheet: ${questions.length} questions</h1>
-${filters(all, difficulty)}
+${filters(all, sort)}
 <p>Would each be a fair question, with the right answers right? Mark the bad ones and say why: marks save as you make them, for the next session to read.</p>
 ${sections.join('\n')}
 ${marked.length ? `<h1>Marked in earlier sheets</h1>\n${marked.join('\n')}` : ''}
@@ -210,7 +256,7 @@ export function sheetServer(questions: DrillQuestion[], db: CardDb, marksFile: s
       res.writeHead(status, { 'Content-Type': `${type}; charset=utf-8` }).end(text)
     try {
       const { pathname, searchParams } = new URL(req.url ?? '/', 'http://localhost')
-      const difficulty = DIFFICULTIES.find((d) => d === searchParams.get('difficulty'))
+      const sort = SORTS.find((s) => s === searchParams.get('sort'))
       if (req.method === 'POST' && req.url === '/mark') {
         // JSON only: a browser lets another site send a plain form here, but not JSON.
         const json = req.headers['content-type'] === 'application/json'
@@ -218,7 +264,7 @@ export function sheetServer(questions: DrillQuestion[], db: CardDb, marksFile: s
         if (json && mark(body)) send(200, 'text/plain', 'saved')
         else send(400, 'text/plain', 'not a question on this sheet')
       } else if (req.method === 'GET' && pathname === '/') {
-        send(200, 'text/html', page(questions, readMarks(marksFile), db, difficulty))
+        send(200, 'text/html', page(questions, readMarks(marksFile), db, sort))
       } else send(404, 'text/plain', 'not found')
     } catch (e) {
       send(500, 'text/plain', String(e))
