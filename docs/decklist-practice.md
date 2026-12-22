@@ -42,10 +42,36 @@ Kept in this browser only: no accounts, nothing sent to the server.
   question, by difficulty and by archetype. The first version shows none of it; it could say
   which decks to practise.
 
-Only the totals are saved, never each question, so years of practice stay small. An answer counts
+Totals are saved, never each question (what was missed is kept apart, below), so years of practice
+stay small. An answer counts
 once, when it is given; a question skipped or left open doesn't count. The practice page shows the
 streak and today's numbers; the rest is one tap away, with a Clear history that asks first.
 Clearing the browser's data, or changing device, loses it, and the page says so.
+
+## Missed answers come back (owner: drill what was wrong until it is consistently right)
+
+This is spaced repetition: what was missed is asked again after growing gaps, until it sticks.
+
+- **What comes back is the knowledge, not the question.** Every practice question names the one thing it
+  teaches: recognising an archetype, a card's count in an archetype, or a deck fact. A miss brings
+  back that thing with other cards shown, so the player learns the deck and not the picture.
+- **The gaps** (first cut): again about 5 questions later, then after 1, 3, 7 and 21 days. Right
+  moves it to the next gap; wrong starts it over. Right after the last gap, it is learned and
+  leaves the list.
+- Only missed things are tracked. Something right the first time isn't.
+- Things due are mixed in with new questions, at most about one in three, so practice stays varied. With
+  a filter on, only those that match it.
+- The page shows how many are due, and marks a returning question once answered ("Missed before:
+  right twice in a row"), never before.
+- Answers follow the latest lists: if the usual count has changed since the miss, the new one is
+  asked. A thing no longer asked about (a deck that left the field) is dropped.
+- Kept in this browser with the history: the thing's id, its gap and when it is due.
+
+Why fixed gaps (the Leitner system) and not a fitted scheduler such as FSRS, which Anki offers:
+FSRS predicts each player's memory from their many past reviews, and here a right answer can be a
+lucky pick from four. The gaps are one short list, easy to change. Studies of relearning over
+spaced sessions found that repeats spread over days matter, with less and less gained from more
+right answers in one sitting.
 
 ## Which cards are shown (owner: like what is seen first in a game)
 
@@ -154,9 +180,11 @@ Proposed home: a scheduled GitHub Action, with a Cloudflare token as a repo secr
 - `GET /api/decklist-practice?deck=<archetype>` returns a batch of 20 practice questions with their answers
   and whys (batches: owner). The page fetches the next batch before the last one runs out, and
   skips questions it has shown recently.
-- D1 database of its own, like shares. A batch is stored as one row, so a request reads one or
-  two rows. Rate limited per visitor like the other endpoints.
-- It takes an archetype and nothing else. No endpoint takes cards (ADR 0016).
+- D1 database of its own, like shares. A batch is stored as one row, and the questions about one
+  thing as another, so a request reads a few rows. Rate limited per visitor like the other endpoints.
+- For missed answers, `&again=<ids>` asks for questions about those things, by the ids earlier
+  questions carried.
+- It takes an archetype and those ids, nothing else. No endpoint takes the cards seen (ADR 0016).
 
 ## Needed before building
 
