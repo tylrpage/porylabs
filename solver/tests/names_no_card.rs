@@ -1,8 +1,8 @@
-//! The naming test (ADR 0009, pillar 5; ADR 0017): the forward search and relevance name no card
+//! The naming test (ADR 0009, pillar 5; ADR 0017): the forward search, relevance and the bound name no card
 //! and no word of a card file. What a card does reaches them only through its description
 //! (`src/solver/describe.rs`).
 //!
-//! Read from the two files' code (comments may give examples). Not allowed there:
+//! Read from the files' code (comments may give examples). Not allowed there:
 //!
 //! - **a card**: a name of the card data, in an identifier or a string, in any case
 //!   (`HILDA`, `is_rare_candy`, "Rare Candy"); an Ability's or attack's name the same way (one of a
@@ -20,7 +20,11 @@ mod common;
 use std::collections::BTreeSet;
 use std::path::Path;
 
-const FILES: [&str; 2] = ["src/solver/forward.rs", "src/solver/relevance.rs"];
+const FILES: [&str; 3] = [
+    "src/solver/forward.rs",
+    "src/solver/relevance.rs",
+    "src/solver/bound.rs",
+];
 
 /// Where the types card files are written in are declared.
 const WORDS: [&str; 7] = [
@@ -36,7 +40,7 @@ const WORDS: [&str; 7] = [
 /// Of the record's own types (`action.rs`), those a card file writes.
 const IN_CARD_FILES: [&str; 2] = ["Zone", "ConditionKind"];
 
-/// Fields a word's type shares with a type the two files may read: a card of the card data
+/// Fields a word's type shares with a type the files may read: a card of the card data
 /// (`attacks`), a choice (`only`, `max`), its and a chance's `kind`, a Pokémon's Special Conditions, a
 /// play's place in its text (`which`).
 const SHARED_FIELDS: [&str; 8] = [
@@ -50,7 +54,7 @@ const SHARED_FIELDS: [&str; 8] = [
     "which",
 ];
 
-/// All the two files may take from `crate::cards`.
+/// All the files may take from `crate::cards`.
 const LOOKUP: [&str; 3] = ["of", "CardDef", "self"];
 
 fn source(path: &str) -> String {

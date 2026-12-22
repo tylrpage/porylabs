@@ -59,7 +59,7 @@ use super::inert::{Inert, InertAs};
 use crate::card_data::{Cards, Kind};
 use crate::engine::{Command, Locked, Pick, Session};
 use crate::game::action::ConditionKind;
-use crate::game::knowledge::own_deck_with_weights;
+use crate::game::knowledge::{OwnDeck, PrizeWeights, own_deck_with_weights};
 use crate::game::queries::{
     abilities_used_this_turn, ability_uses_this_turn, devolved_this_turn, energy_attached_this_turn,
     has_seen_deck, knocked_out_last_turn, paralysis_ends, play_turns, retreated_this_turn,
@@ -157,6 +157,19 @@ pub(super) struct Keys<'a> {
     irrelevant: bool,
     /// Prints that share a class for now, with that class (`merging_kinds`).
     merged: RefCell<Vec<(u32, u32)>>,
+}
+
+/// Before the player's first deck search, what they know of their deck, with the prizes'
+/// weights; nothing after it, or when the record doesn't know their decklist. `None` when the
+/// record can't be walked.
+pub(super) fn own_deck(s: &Session, player: Player) -> Option<Option<(OwnDeck, PrizeWeights)>> {
+    let state = s.state();
+    if has_seen_deck(state, player, state.turn) {
+        return Some(None);
+    }
+    profile!("key: own deck before the first search");
+    let node = state.history.last().map(|step| step.node);
+    own_deck_with_weights(s.record(), node, player).ok()
 }
 
 /// One Pokémon in play, described by print and by what the rules read about it.
@@ -264,15 +277,17 @@ impl<'a> Keys<'a> {
     /// turn player's `merged` prints one class wherever they are: the prints a draw of the
     /// line rules counts together as harmless (M6a 11, `rules.rs`, `draw_key`).
     pub(super) fn merging(&self, s: &Session, player: Player, merged: &[String]) -> Option<Key> {
-        self.merging_kinds(s, player, &[merged])
+        self.merging_kinds(s, player, &[merged], own_deck(s, player)?.as_ref())
     }
 
-    /// As `merging`, with each kind of prints a class of its own (at most `MOST_KINDS`).
+    /// As `merging`, with each kind of prints a class of its own (at most `MOST_KINDS`). `own`:
+    /// what the player knows of their deck (`own_deck`).
     pub(super) fn merging_kinds<K: AsRef<[String]>>(
         &self,
         s: &Session,
         player: Player,
         kinds: &[K],
+        own: Option<&(OwnDeck, PrizeWeights)>,
     ) -> Option<Key> {
         assert!(kinds.len() <= MOST_KINDS);
         let interned: Vec<(u32, u32)> = kinds
@@ -282,7 +297,7 @@ impl<'a> Keys<'a> {
             .map(|(print, class)| (self.named(print), class))
             .collect();
         let before = self.merged.replace(interned);
-        let key = self.position(s, player);
+        let key = self.position_knowing(s, player, own);
         self.merged.replace(before);
         key
     }
@@ -500,6 +515,15 @@ impl<'a> Keys<'a> {
 
     /// The key of a position where `player` has a command to give. `None` if it can't be keyed.
     pub(super) fn position(&self, s: &Session, player: Player) -> Option<Key> {
+        self.position_knowing(s, player, own_deck(s, player)?.as_ref())
+    }
+
+    fn position_knowing(
+        &self,
+        s: &Session,
+        player: Player,
+        own: Option<&(OwnDeck, PrizeWeights)>,
+    ) -> Option<Key> {
         profile!("key: position");
         let state = s.state();
         let table = {
@@ -578,38 +602,34 @@ impl<'a> Keys<'a> {
         }
         // Before their first deck search, what the player knew of their deck isn't all on the
         // table: which cards they saw go into it.
-        if !has_seen_deck(state, player, state.turn) {
-            profile!("key: own deck before the first search");
-            let node = state.history.last().map(|step| step.node);
-            if let Some((own, weights)) = own_deck_with_weights(s.record(), node, player).ok()? {
-                let mine = self.alike.is_some();
-                for list in [&own.known_in_deck, &own.not_seen_yet] {
-                    let pool = self.contents(list, mine, mode);
-                    key.extend(pool.into_iter().flat_map(|(c, n)| [c, n]));
-                    key.push(END);
-                }
-                key.extend([own.unnamed_prizes, own.split_deck, own.split_prizes]);
-                // The prizes' weights, to about 11 significant digits: equal weights reached
-                // in another order may differ in the last bits.
-                let mut uneven: Vec<Vec<u32>> = weights
-                    .0
-                    .iter()
-                    .map(|(print, w)| {
-                        let mut c = self.named(print);
-                        if mine {
-                            c = self.class(c, mode);
-                        }
-                        let mut entry = vec![c];
-                        for bits in w.iter().map(|w| w.to_bits() >> 16) {
-                            entry.extend([(bits >> 32) as u32, bits as u32]);
-                        }
-                        entry
-                    })
-                    .collect();
-                uneven.sort_unstable();
-                key.extend(uneven.into_iter().flatten());
+        if let Some((own, weights)) = own {
+            let mine = self.alike.is_some();
+            for list in [&own.known_in_deck, &own.not_seen_yet] {
+                let pool = self.contents(list, mine, mode);
+                key.extend(pool.into_iter().flat_map(|(c, n)| [c, n]));
                 key.push(END);
             }
+            key.extend([own.unnamed_prizes, own.split_deck, own.split_prizes]);
+            // The prizes' weights, to about 11 significant digits: equal weights reached
+            // in another order may differ in the last bits.
+            let mut uneven: Vec<Vec<u32>> = weights
+                .0
+                .iter()
+                .map(|(print, w)| {
+                    let mut c = self.named(print);
+                    if mine {
+                        c = self.class(c, mode);
+                    }
+                    let mut entry = vec![c];
+                    for bits in w.iter().map(|w| w.to_bits() >> 16) {
+                        entry.extend([(bits >> 32) as u32, bits as u32]);
+                    }
+                    entry
+                })
+                .collect();
+            uneven.sort_unstable();
+            key.extend(uneven.into_iter().flatten());
+            key.push(END);
         }
         Some(key)
     }

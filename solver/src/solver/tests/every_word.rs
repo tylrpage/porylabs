@@ -30,7 +30,7 @@ use crate::game::action::{ActionKind, ChangeKind, ConditionKind, DeckPos, Loc, N
 use crate::game::{Id, Player};
 use crate::solver::by_thinning::without_thinning;
 use crate::solver::describe::{Reader, Word};
-use crate::solver::forward::{Found, forward_reading};
+use crate::solver::forward::{Found, With, forward_with};
 use crate::solver::{Expand, Place, Question, SolveError, Thinning, odds_within};
 
 const ABRA: &str = "MEG-54";
@@ -1101,10 +1101,9 @@ impl Checked {
     }
 }
 
-/// The forward search's finished odds with this word's description hidden, if any, and what is
-/// wrong with how it counted cards together.
-fn forward_odds(question: &Question, hidden: Option<Word>) -> (f64, Option<String>) {
-    match forward_reading(question, Reader { hidden }, &|_| false, &mut |_| {}).unwrap() {
+/// The forward search's finished odds, and what is wrong with how it counted cards together.
+fn forward_odds(question: &Question, with: With) -> (f64, Option<String>) {
+    match forward_with(question, with, &|_| false, &mut |_| {}).unwrap() {
         Found::Odds(found) => {
             assert!(found.whole);
             let apart = &found.work.told_apart;
@@ -1158,7 +1157,13 @@ fn check(case: &Case, hide: bool, cap: u64, out: &Mutex<Checked>) {
             }
             Err(e) => panic!("{what}: {e:?}"),
         };
-        let (odds, apart) = forward_odds(&question, None);
+        let (odds, apart) = forward_odds(&question, With::default());
+        // The bound only says when to stop.
+        let no_bound = With {
+            no_bound: true,
+            ..With::default()
+        };
+        let (without, _) = forward_odds(&question, no_bound);
         let lower = odds < most - 1e-9;
         // Worked out once, for the search and for each word hidden.
         let least = lower.then(|| without_thinning(&question, PLAIN, 20 * MOST));
@@ -1166,6 +1171,10 @@ fn check(case: &Case, hide: bool, cap: u64, out: &Mutex<Checked>) {
         now.questions += 1;
         now.open += (most > 0.0 && most < 1.0) as usize;
         now.wrong.extend(apart.map(|apart| format!("{what}: {apart}")));
+        if (odds - without).abs() > 1e-9 {
+            now.wrong
+                .push(format!("{what}: {odds}, without the bound {without}"));
+        }
         match least {
             _ if odds > most + 1e-9 => now.wrong.push(format!("{what}: {odds} over {most}")),
             None => {}
@@ -1180,7 +1189,11 @@ fn check(case: &Case, hide: bool, cap: u64, out: &Mutex<Checked>) {
         for (label, word) in &words {
             let falls = now.words.entry(label.clone()).or_default();
             if hide && most > 0.0 {
-                let (hidden, _) = forward_odds(&question, Some(*word));
+                let hidden = With {
+                    reader: Reader { hidden: Some(*word) },
+                    ..With::default()
+                };
+                let (hidden, _) = forward_odds(&question, hidden);
                 *falls |= hidden < odds - 1e-9;
                 if hidden > most + 1e-9 {
                     now.wrong

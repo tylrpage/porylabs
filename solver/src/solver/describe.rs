@@ -116,6 +116,9 @@ pub(crate) enum At {
     /// A known place in the deck: its top or its bottom.
     PlaceInDeck,
     Discard,
+    /// The player's Prize cards. No word's description takes cards from there yet; one that does says
+    /// so here, and the bound and relevance read it.
+    Prizes,
     /// A Pokémon in the Active Spot, or on the Bench, with all its cards.
     Active,
     Bench,

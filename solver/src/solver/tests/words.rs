@@ -60,6 +60,7 @@ fn place(at: At) -> &'static str {
         At::Deck => "the deck",
         At::PlaceInDeck => "a known place in the deck",
         At::Discard => "the discard pile",
+        At::Prizes => "the prizes",
         At::Active => "the Active Spot",
         At::Bench => "the Bench",
         At::InPlay => "in play",

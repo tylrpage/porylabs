@@ -27,6 +27,7 @@ use crate::game::state::{Phase, Pokemon};
 use crate::game::{self, Player, Print, Record, RecordError, State, Viewer};
 use crate::profile::profile;
 
+mod bound;
 pub mod by_thinning;
 mod ceiling;
 mod describe;

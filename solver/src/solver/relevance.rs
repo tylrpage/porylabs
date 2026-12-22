@@ -145,6 +145,8 @@ pub(super) struct Relevant {
     pub(super) energy: bool,
     /// The hand's size matters (a draw "until you have"): every play that empties it does.
     pub(super) hand_size: bool,
+    /// The prints a play that can still be made may take from the player's prizes.
+    pub(super) out_of_prizes: Vec<Print>,
 }
 
 /// Where the cards a chance step dealt went.
@@ -425,7 +427,7 @@ fn in_play(at: At) -> bool {
         At::Active | At::Bench | At::InPlay | At::Stack | At::Evolving(_) | At::Attached(_) | At::Stadium => {
             true
         }
-        At::Hand | At::Deck | At::PlaceInDeck | At::Discard => false,
+        At::Hand | At::Deck | At::PlaceInDeck | At::Discard | At::Prizes => false,
     }
 }
 
@@ -819,6 +821,7 @@ impl<'a> Relevance<'a> {
             brought_in: self.brought_in(now, &w).into_iter().map(String::from).collect(),
             energy: w.energy,
             hand_size: w.hand_size,
+            out_of_prizes: self.out_of_prizes(now, &w),
         }
     }
 
@@ -1007,9 +1010,14 @@ impl<'a> Relevance<'a> {
             At::Evolving(_) => w.active && self.frees_the_active(m.to, now, card),
             // The goal's own Stadium.
             At::Stadium => named_in_play(self.goal, print, card),
-            At::Hand | At::Deck | At::PlaceInDeck | At::Discard | At::Active | At::InPlay | At::Stack => {
-                false
-            }
+            At::Hand
+            | At::Deck
+            | At::PlaceInDeck
+            | At::Discard
+            | At::Prizes
+            | At::Active
+            | At::InPlay
+            | At::Stack => false,
         };
         // What else the play does: a Stadium replaces the one in play, which may be in the way.
         let besides = |other: &Move<'static>| other.from != At::Hand && self.move_helps(other, now, w);
@@ -1124,7 +1132,7 @@ impl<'a> Relevance<'a> {
     fn placed(&self, at: At, i: usize, now: &Now<'a, '_>) -> bool {
         let (print, _, card, _) = self.prints[i];
         let there = match at {
-            At::Hand | At::Deck | At::PlaceInDeck | At::Discard => true,
+            At::Hand | At::Deck | At::PlaceInDeck | At::Discard | At::Prizes => true,
             At::Attached(_) => now.attached.contains(print),
             At::Stadium => now.stadium.contains(card.id.as_str()),
             At::Active | At::Bench | At::InPlay | At::Stack | At::Evolving(_) => {
@@ -1238,6 +1246,7 @@ impl<'a> Relevance<'a> {
                 | At::Deck
                 | At::PlaceInDeck
                 | At::Discard
+                | At::Prizes
                 | At::Stack
                 | At::Evolving(_)
                 | At::Stadium
@@ -1245,7 +1254,7 @@ impl<'a> Relevance<'a> {
             },
             At::Attached(_) => w.energy || w.active || brings(&w.plays),
             At::Deck | At::PlaceInDeck | At::Discard => self.taken_on(m, now, w),
-            At::Stack | At::Stadium => false,
+            At::Prizes | At::Stack | At::Stadium => false,
         };
         // A Pokémon out of play leaves a spot on the Bench, or the Active Spot to another.
         let leaves = m.from == At::InPlay && !in_play(m.to) && !w.in_play.is_empty();
@@ -1286,7 +1295,7 @@ impl<'a> Relevance<'a> {
                 let put = |(from, to): &(At, At)| *from != At::Hand && same_place(*to, at);
                 now.attached.contains(print) || now.arrives[i].iter().any(put)
             }
-            At::Hand | At::Deck | At::PlaceInDeck | At::Discard | At::Stadium => true,
+            At::Hand | At::Deck | At::PlaceInDeck | At::Discard | At::Prizes | At::Stadium => true,
         }
     }
 
@@ -1402,7 +1411,7 @@ impl<'a> Relevance<'a> {
             if switches && (!m.cards.is_any() || self.bench_may_run_out(now, w)) {
                 self.want_in_play(now, w, |c| m.cards.passes(c));
             }
-            let stored = matches!(m.from, At::Deck | At::Discard);
+            let stored = matches!(m.from, At::Deck | At::Discard | At::Prizes);
             if stored && !w.takes.contains(m) && self.move_helps(m, now, w) {
                 w.takes.push(*m);
             }
@@ -1533,6 +1542,26 @@ impl<'a> Relevance<'a> {
             || (now.damaged && [&now.stadium, &now.tools, &now.theirs].into_iter().any(hp))
     }
 
+    /// `Relevant::out_of_prizes`: by a move of a play that can still be made, or for a Knock Out one
+    /// may bring. Any print where something not read may run.
+    fn out_of_prizes(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> Vec<Print> {
+        let runs: Vec<Run> = now
+            .runs
+            .iter()
+            .flatten()
+            .chain(&now.stadium_runs)
+            .cloned()
+            .collect();
+        let any = self.all_apart(now, w) || self.may_take_prizes(now, &runs);
+        let plays = || now.game.iter().copied().chain(runs.iter().map(|run| &**run));
+        let takes = |card: &Card| {
+            let mut moves = plays().flat_map(|play| &play.does.moves);
+            moves.any(|m| m.whose.yours() && m.from == At::Prizes && m.cards.passes(card))
+        };
+        let out = self.prints.iter().filter(|(_, _, card, _)| any || takes(card));
+        out.map(|(print, ..)| print.to_string()).collect()
+    }
+
     /// The ignored prints by kind. A play that makes more than one search may take a wanted card
     /// and have room for ignored ones too, which thins the deck for nothing (Hilda finds an
     /// Evolution Pokémon and an Energy), so ignored cards are alike only when the same such
@@ -1566,7 +1595,8 @@ impl<'a> Relevance<'a> {
     ) -> Option<Vec<Vec<Print>>> {
         let runs = self.runs_left(now, w);
         let moves = || runs.iter().flat_map(|run| &run.does.moves);
-        let any_print = self.all_apart(now, w) || self.may_take_prizes(now, &runs);
+        let from_prizes = moves().any(|m| m.whose.yours() && m.from == At::Prizes);
+        let any_print = self.all_apart(now, w) || from_prizes || self.may_take_prizes(now, &runs);
         if any_print || (now.draws && (now.drawing || moves().any(draws))) {
             return None;
         }

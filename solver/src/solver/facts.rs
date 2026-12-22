@@ -84,7 +84,7 @@ fn spots(at: At) -> &'static [Spot] {
         At::Attached(On::Active) => &[Spot::OnActive],
         At::Attached(On::Benched) => &[Spot::OnBench],
         At::Attached(On::Any) => &[Spot::OnActive, Spot::OnBench],
-        At::PlaceInDeck | At::Stack | At::Evolving(_) | At::Stadium => &[],
+        At::PlaceInDeck | At::Prizes | At::Stack | At::Evolving(_) | At::Stadium => &[],
     }
 }
 

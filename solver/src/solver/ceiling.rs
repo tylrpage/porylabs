@@ -614,7 +614,7 @@ impl Reacher<'_> {
 /// Every way `left` prizes can come from the classes `i..` (each `(mask, size, weights)`;
 /// every card of the pool is in one), with its weight: the product of each class's weight
 /// for the count taken from it.
-fn splits(
+pub(super) fn splits(
     classes: &[(u32, u32, Vec<f64>)],
     i: usize,
     left: u32,
@@ -641,7 +641,7 @@ fn splits(
 }
 
 /// Two weight lists multiplied as polynomials in the prizes, cut at the longer's length.
-fn product(a: &[f64], b: &[f64]) -> Vec<f64> {
+pub(super) fn product(a: &[f64], b: &[f64]) -> Vec<f64> {
     let mut out = vec![0.0; a.len().max(b.len())];
     for (i, x) in a.iter().enumerate().filter(|(_, x)| **x != 0.0) {
         for (j, y) in b.iter().enumerate().take(out.len() - i) {

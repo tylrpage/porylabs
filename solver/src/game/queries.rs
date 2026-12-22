@@ -425,44 +425,24 @@ pub fn play_turns(state: &State, card: Id) -> Option<(u32, Option<u32>)> {
 
 /// Whether the Pokémon that `card` is part of devolved this turn: in one change, some cards of
 /// its stack left for anywhere outside play while the rest stayed in play ("That Pokémon can't
-/// evolve this turn", Strange Timepiece). Stacks are followed through the whole history, as in
-/// `ability_uses_this_turn`.
+/// evolve this turn", Strange Timepiece). Only its own stack is
+/// followed: a long line asks this of every Pokémon at every position.
 pub fn devolved_this_turn(state: &State, card: Id) -> bool {
     profile!("query: devolved_this_turn");
     let Some(pk) = pokemon_of(state, card) else {
         return false;
     };
     let bottom = pk.stack[0];
-    let mut stacks: Vec<Vec<Id>> = Vec::new();
+    // Its stack as the history goes, bottom card first; empty while it isn't in play.
+    let mut stack: Vec<Id> = Vec::new();
     let mut devolved = false;
     let mut from = 0;
-    match state.settled() {
-        Some(settled) => {
-            devolved = settled.devolved.contains(&bottom);
-            from = settled.len;
-            // Only a card that was in play can have left it.
-            let since = || state.history[from..].iter().flat_map(|step| &step.action.changes);
-            let came = |id: &Id| {
-                settled.stacks.0.iter().any(|stack| stack.contains(id))
-                    || since().any(|change| match &change.kind {
-                        ChangeKind::Move { cards, to } => {
-                            matches!(to.zone, Zone::Stack { .. } | Zone::Active | Zone::Bench)
-                                && cards.contains(id)
-                        }
-                        _ => false,
-                    })
-            };
-            if !since()
-                .filter_map(|change| moved_out_of_play(&change.kind))
-                .flatten()
-                .any(came)
-            {
-                return devolved;
-            }
-            stacks.clone_from(&settled.stacks.0);
+    if let Some(settled) = state.settled() {
+        devolved = settled.devolved.contains(&bottom);
+        from = settled.len;
+        if let Some(then) = settled.stacks.0.iter().find(|stack| stack[0] == bottom) {
+            stack.clone_from(then);
         }
-        None if !could_have_devolved(state) => return false,
-        None => {}
     }
     for step in &state.history[from..] {
         for change in &step.action.changes {
@@ -473,86 +453,34 @@ pub fn devolved_this_turn(state: &State, card: Id) -> bool {
             };
             match zone {
                 Some(Zone::Stack { on }) => {
-                    for &card in cards {
-                        stacks.iter_mut().for_each(|stack| stack.retain(|&c| c != card));
-                        match stacks.iter_mut().find(|stack| stack.contains(&on)) {
-                            Some(stack) => stack.push(card),
-                            None => stacks.push(vec![on, card]),
-                        }
+                    if stack.is_empty() && on == bottom {
+                        stack.push(bottom);
+                    }
+                    let onto = stack.contains(&on);
+                    stack.retain(|c| !cards.contains(c));
+                    if onto {
+                        stack.extend(cards);
                     }
                 }
                 Some(Zone::Active | Zone::Bench) => {
-                    for &card in cards {
-                        if !stacks.iter().any(|stack| stack.contains(&card)) {
-                            stacks.push(vec![card]);
-                            if card == bottom {
-                                devolved = false;
-                            }
-                        }
+                    if stack.is_empty() && cards.contains(&bottom) {
+                        stack.push(bottom);
+                        devolved = false;
                     }
                 }
                 Some(Zone::Attached { .. }) => {}
+                _ if stack.is_empty() => {}
+                // It left play whole, or its cards that stayed are another Pokémon's now.
+                _ if cards.contains(&bottom) => stack.clear(),
                 _ => {
-                    for stack in &mut stacks {
-                        let before = stack.len();
-                        stack.retain(|c| !cards.contains(c));
-                        let left = stack.len() < before && !stack.is_empty();
-                        if left && stack[0] == bottom && step.turn == state.turn {
-                            devolved = true;
-                        }
-                    }
-                    stacks.retain(|stack| !stack.is_empty());
+                    let before = stack.len();
+                    stack.retain(|c| !cards.contains(c));
+                    devolved |= stack.len() < before && step.turn == state.turn;
                 }
             }
         }
     }
     devolved
-}
-
-/// The cards a change moves out of play (or from one place outside play to another).
-fn moved_out_of_play(kind: &ChangeKind) -> Option<&Vec<Id>> {
-    match kind {
-        ChangeKind::Move { cards, to } => match to.zone {
-            Zone::Stack { .. } | Zone::Active | Zone::Bench | Zone::Attached { .. } => None,
-            _ => Some(cards),
-        },
-        ChangeKind::ToDeck { cards, .. } => Some(cards),
-        _ => None,
-    }
-}
-
-/// Whether any Pokémon could have devolved this turn (`devolved_this_turn`, a quick check
-/// first): a card left play this turn while others of its stack stayed only if it was ever in
-/// a stack of two or more, and every such card was moved onto a stack, or had one put onto it.
-fn could_have_devolved(state: &State) -> bool {
-    let this_turn = || {
-        state
-            .history
-            .iter()
-            .rev()
-            .take_while(|step| step.turn == state.turn)
-            .flat_map(|step| &step.action.changes)
-            .filter_map(|change| moved_out_of_play(&change.kind))
-            .flatten()
-    };
-    if this_turn().next().is_none() {
-        return false;
-    }
-    state
-        .history
-        .iter()
-        .flat_map(|step| &step.action.changes)
-        .any(|change| match &change.kind {
-            ChangeKind::Move {
-                cards,
-                to:
-                    super::action::Loc {
-                        zone: Zone::Stack { on },
-                        ..
-                    },
-            } => this_turn().any(|id| id == on || cards.contains(id)),
-            _ => false,
-        })
 }
 
 /// The global turn the Pokémon that `card` is part of came into play (0: placed during the

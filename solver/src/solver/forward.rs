@@ -14,8 +14,9 @@
 //! draw was cut off is the answer.
 //!
 //! **Bounds.** A position is only worked out as far as it can matter: `least` is what it has to
-//! beat, and once it can't, any value at most `least` will do. The ceiling (`ceiling.rs`) is
-//! the most any position can be worth.
+//! beat, and once it can't, any value at most `least` will do. The bound (`bound.rs`) is the most
+//! a position can be worth, by where the goal's cards may be: a position it says can't beat
+//! `least` isn't searched, and one where a play reaches it is done.
 //!
 //! This turn's goals only so far; other horizons are the line rules'.
 
@@ -26,13 +27,15 @@ use std::rc::Rc;
 use serde::Serialize;
 use ts_rs::TS;
 
+use super::bound::Bound;
 use super::describe::{Reader, describe};
-use super::key::{Key, Keys};
+use super::key::{Key, Keys, own_deck};
 use super::map::chance::groups_of;
 pub use super::relevance::NotSupported;
 use super::relevance::{Dealt, Relevance, Relevant, searches_to_hand};
 use super::{Horizon, Opened, Question, Search, SolveError, SpeedUps, open};
 use crate::engine::{Chance, ChanceKind, Choice, ChoiceKind, Command, Pause, Pick, Session};
+use crate::game::knowledge::{OwnDeck, PrizeWeights};
 use crate::game::record::Contents;
 use crate::game::{Id, Print};
 use crate::profile::profile;
@@ -160,11 +163,6 @@ impl Kept {
 const NEAR: f64 = 1e-9;
 /// How often `stop` is asked, in positions.
 const ASK_EVERY: u64 = 256;
-/// The ceiling is worked out first at this many positions of a play, then while it ends the
-/// search at one in `CEILING_WORTH`, and at one in `CEILING_AGAIN` whatever it did.
-const CEILING_TRIES: u64 = 100;
-const CEILING_WORTH: u64 = 50;
-const CEILING_AGAIN: u64 = 32;
 /// How much further each pass reaches, in halvings. After a pass that took less than `GROWING`
 /// times the one before it, the step doubles.
 const REACH_STEP: f64 = 1.5;
@@ -178,6 +176,8 @@ struct Forward<'a, 'f> {
     search: Search<'a>,
     keys: Keys<'a>,
     relevance: Relevance<'a>,
+    /// `None`: a position may be worth anything.
+    bound: Option<Bound<'a>>,
     table: RefCell<HashMap<Key, Kept>>,
     /// The best play found from a position, tried first on the next pass.
     first: RefCell<HashMap<Key, Key>>,
@@ -194,9 +194,6 @@ struct Forward<'a, 'f> {
     dealt: RefCell<Vec<(Dealt, Rc<Relevant>)>>,
     checked: RefCell<HashSet<(Dealt, *const Relevant, *const Relevant)>>,
     told_apart: RefCell<BTreeSet<String>>,
-    /// By play: how often the ceiling was worked out first, how often it ended the search, and
-    /// how often it was asked for (`try_ceiling`).
-    ceilings: RefCell<Vec<(u64, u64, u64)>>,
     /// The play being resolved, and each play's positions and draws, by number.
     playing: Cell<usize>,
     plays: RefCell<Vec<(String, u64, Draws)>>,
@@ -213,13 +210,21 @@ pub fn forward(
     stop: &dyn Fn(u64) -> bool,
     on_floor: &mut dyn FnMut(&Floor),
 ) -> Result<Found, SolveError> {
-    forward_reading(question, Reader::default(), stop, on_floor)
+    forward_with(question, With::default(), stop, on_floor)
 }
 
-/// `forward`, with the words' descriptions as `reader` reads them.
-pub(crate) fn forward_reading(
+/// What a test changes of the search.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct With {
+    /// Reads the words' descriptions.
+    pub(crate) reader: Reader,
+    /// Without the bound: the finished odds are the same.
+    pub(crate) no_bound: bool,
+}
+
+pub(crate) fn forward_with(
     question: &Question,
-    reader: Reader,
+    With { reader, no_bound }: With,
     stop: &dyn Fn(u64) -> bool,
     on_floor: &mut dyn FnMut(&Floor),
 ) -> Result<Found, SolveError> {
@@ -259,9 +264,12 @@ pub(crate) fn forward_reading(
         .iter()
         .filter_map(|(print, n)| question.cards.print_kept(print).map(|print| (print, *n)));
     let relevance = Relevance::new(question.cards, question.goal, search.player, named, reader);
+    let decklist = search.reacher.decklist.as_ref().filter(|_| !no_bound);
+    let bound = decklist.and_then(|list| Bound::new(question.cards, question.goal, search.player, list));
     let forward = Forward {
         keys,
         relevance,
+        bound,
         search,
         table: RefCell::default(),
         first: RefCell::default(),
@@ -271,7 +279,6 @@ pub(crate) fn forward_reading(
         repeats: Cell::new(0),
         bounded: Cell::new(0),
         dealt: RefCell::default(),
-        ceilings: RefCell::default(),
         checked: RefCell::default(),
         told_apart: RefCell::default(),
         playing: Cell::new(0),
@@ -368,7 +375,9 @@ impl<'a> Forward<'a, '_> {
         }
         let of = |draws: bool| {
             let relevant = self.relevance.at(s, draws);
-            let kept = self.kept(self.position_key(s, &relevant).as_ref());
+            let own = own_deck(s, self.search.player);
+            let key = own.and_then(|own| self.position_key(s, &relevant, own.as_ref()));
+            let kept = self.kept(key.as_ref());
             kept.map_or(0.0, |kept| kept.floor)
         };
         of(true).max(of(false))
@@ -435,11 +444,11 @@ impl<'a> Forward<'a, '_> {
         if self.search.holds(s) {
             return Ok(1.0);
         }
-        if !self.search.reacher.possible(self.search.goal, s.state()) {
-            return Ok(0.0);
-        }
         let relevant = self.relevant(s);
-        let key = self.position_key(s, &relevant);
+        let own = own_deck(s, self.search.player);
+        let key = own
+            .as_ref()
+            .and_then(|own| self.position_key(s, &relevant, own.as_ref()));
         // The most it can be worth with this reach left.
         let mut most = 1.0f64;
         let reach = self.reach.get();
@@ -451,29 +460,25 @@ impl<'a> Forward<'a, '_> {
                 most = kept.odds;
             }
         }
-        // The most it can be worth at any reach. It takes long to work out, so only where it
-        // often ends the search, or once a play has odds to compare with it.
-        let known = Cell::new(None);
-        let ceiling = || match known.get() {
-            Some(ceiling) => ceiling,
-            None => {
-                let ceiling = self.search.ceiling(s).unwrap_or(1.0);
-                known.set(Some(ceiling));
-                ceiling
+        // The most it can be worth at any reach.
+        let bound = match (&self.bound, own) {
+            (Some(bound), Some(own)) => {
+                profile!("forward: the bound");
+                bound.at(s.state(), &relevant.out_of_prizes, own.as_ref())
             }
+            _ => 1.0,
         };
-        if self.try_ceiling() && ceiling() <= least.max(0.0) {
+        if bound <= least.max(0.0) {
             self.bounded.set(self.bounded.get() + 1);
-            self.ceilings.borrow_mut()[self.playing.get()].1 += 1;
-            self.keep(key, ceiling(), ceiling() <= 0.0, true, reach);
-            return Ok(ceiling());
+            self.keep(key, bound, bound <= 0.0, true, reach);
+            return Ok(bound);
         }
         // The plays that only draw aren't tried without a draw left: cut off.
         let outer = self.cut.replace(relevant.more_with_draws);
-        let enough = |odds: f64| odds >= most - NEAR || odds >= ceiling() - NEAR;
+        let enough = |odds: f64| odds >= most.min(bound) - NEAR;
         let odds = self.best_play(s, &relevant, &enough, least, key.as_ref())?;
-        // Nothing deeper beats the ceiling.
-        let whole = !self.cut.get() || (odds > 0.0 && odds >= ceiling() - NEAR);
+        // Nothing deeper beats the bound.
+        let whole = !self.cut.get() || (odds > 0.0 && odds >= bound - NEAR);
         // Out of time partway: the best of what this pass and the ones before it found.
         if self.stopped.get() {
             self.cut.set(true);
@@ -487,28 +492,17 @@ impl<'a> Forward<'a, '_> {
 
     /// The position's key, ignored cards by kind. The kinds go by what is in the key and by
     /// whether a draw is left.
-    fn position_key(&self, s: &Session, relevant: &Relevant) -> Option<Key> {
+    fn position_key(
+        &self,
+        s: &Session,
+        relevant: &Relevant,
+        own: Option<&(OwnDeck, PrizeWeights)>,
+    ) -> Option<Key> {
         let mut key = self
             .keys
-            .merging_kinds(s, self.search.player, &relevant.ignored)?;
+            .merging_kinds(s, self.search.player, &relevant.ignored, own)?;
         key.push(relevant.more_with_draws as u32);
         Some(key)
-    }
-
-    /// Whether to work out the ceiling before any play is tried: by how often it ended the
-    /// search so far after the same play. It only decides the time spent, never the odds.
-    fn try_ceiling(&self) -> bool {
-        let playing = self.playing.get();
-        let mut ceilings = self.ceilings.borrow_mut();
-        if ceilings.len() <= playing {
-            ceilings.resize(playing + 1, (0, 0, 0));
-        }
-        let (tried, ended, asked) = &mut ceilings[playing];
-        *asked += 1;
-        let worth =
-            *tried < CEILING_TRIES || *ended * CEILING_WORTH >= *tried || asked.is_multiple_of(CEILING_AGAIN);
-        *tried += worth as u64;
-        worth
     }
 
     fn kept(&self, key: Option<&Key>) -> Option<Kept> {
@@ -868,7 +862,8 @@ impl<'a> Forward<'a, '_> {
     fn draw_key(&self, s: &Session, chance: &Chance, relevant: &Relevant, dealt: Dealt) -> Option<Key> {
         profile!("forward: draw key");
         let mut key: Key = vec![DRAW];
-        key.extend(self.position_key(s, relevant)?);
+        let own = own_deck(s, self.search.player)?;
+        key.extend(self.position_key(s, relevant, own.as_ref())?);
         let mut chance = chance.clone();
         for (i, kind) in relevant.alike(dealt).iter().enumerate() {
             let of_kind = |print: &str| kind.iter().any(|p| p == print);

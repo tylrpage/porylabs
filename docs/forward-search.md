@@ -10,7 +10,7 @@ of ways, which this replaces) only "From where, knowing what" and "Goals"; its "
 only)" is the exhaustive search the tests compare with. Don't read the rest for this work, and don't
 bring its designs over: no line is built, ordered or given odds outside the search.
 
-`forward.rs` and `relevance.rs`; this turn's goals only so far. Decided on 2026-12-21 to replace the
+`forward.rs`, `relevance.rs` and `bound.rs`; this turn's goals only so far. Decided on 2026-12-21 to replace the
 line rules and the map of ways ([ADR 0017](adr/0017-the-forward-search.md)); the site runs the line rules
 until the owner approves the switch.
 
@@ -70,7 +70,7 @@ A goal's Pokémon that can't get into play this way is a final 0%. Those answers
 the board as it is, and for any Pokémon alike. A card that changes when a Pokémon may evolve (Forest of
 Vitality) has no card file yet, so it is named as not known; its ticket has to make the two
 queries ask about the Pokémon, and relevance count a play that can still lift the rule. A card attached in play isn't gone while something takes cards from the
-discard pile, since the retreat discards Energy (`Returns::attached`; the ceiling and the
+discard pile, since the retreat discards Energy (`Returns::attached`; the line rules' ceiling and the
 exhaustive search read it too). For Energy a Pokémon is short of, one attached to another isn't gone
 either while an effect moves cards between Pokémon (`Returns::between`).
 
@@ -116,6 +116,18 @@ more is alike: with no draw left that can help, a card there matters only if a s
 finds it, so which Items are prized no longer splits anything. The search checks the claim
 itself: `Work::told_apart` lists cards a draw took as alike that a later position told
 apart. It must be empty.
+
+**The bound** (`bound.rs`) is the most a position can still be worth: the chance that as many of the goal's
+cards as it counts aren't stuck in the prizes, weighed as the engine's own chance for the prizes is. It ends a
+position before any play is tried when it can't beat what another play is worth (0% when every copy is
+prized), and once a play reaches it. It reads no card: a copy in the prizes counts as stuck unless relevance
+says a play that can still be made may take it from there (`Relevant::out_of_prizes`: a described move from
+`At::Prizes`, a Knock Out a play may bring, or something not read that may run). No word takes a Prize card
+yet; one that does says so in its description, and the bound follows. The odds are the same with it off:
+every small board of the word and pair checks is searched both ways, and real nodes are
+(`solver/src/solver/tests/bound.rs`). Measured on 2026-12-22: the attack costs, the Energy and the discard pile
+that the line rules' ceiling (`ceiling.rs`) also reads ended no more positions, nor did its check of whether a
+card can still come to the hand (`reach.rs`), so the search uses neither.
 
 **The likeliest hands first.** A line goes through another draw only while it is likely enough to
 get there. Past that it is valued by the plays that need no draw, where a card that only draws

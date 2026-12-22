@@ -13,7 +13,7 @@ use crate::engine::{Condition, ContinuousEffect, Effect, continuous::Source};
 use crate::game::action::{ChangeKind, ConditionKind, DeckPos};
 use crate::solver::by_thinning::without_thinning;
 use crate::solver::describe::{Reader, Word};
-use crate::solver::forward::{Found, NotSupported, Odds, forward_reading};
+use crate::solver::forward::{Found, NotSupported, Odds, With, forward_with};
 use crate::solver::{Expand, Place, Question, Thinning, odds_within};
 
 const ABRA: &str = "MEG-54"; // Basic, Retreat Cost 1
@@ -30,7 +30,7 @@ const FLUTTER_MANE: &str = "PRE-43"; // Active: the opponent's Active has no Abi
 const PRECIOUS_TROLLEY: &str = "SSP-185"; // ACE SPEC Item: Basics from the deck to the Bench
 const ENRICHING_ENERGY: &str = "SSP-191"; // provides {C}; attached from the hand: draw 4
 
-fn question<'a>(record: &'a Record, goal: &'a Goal) -> Question<'a> {
+pub(super) fn question<'a>(record: &'a Record, goal: &'a Goal) -> Question<'a> {
     Question {
         cards: cards(),
         record,
@@ -47,9 +47,12 @@ fn question<'a>(record: &'a Record, goal: &'a Goal) -> Question<'a> {
 /// The forward search's finished odds with this word hidden, if any.
 pub(super) fn searched(s: &Session, goal: &Goal, hidden: Option<Word>) -> Odds {
     let record = s.record().clone();
-    match forward_reading(
+    match forward_with(
         &question(&record, goal),
-        Reader { hidden },
+        With {
+            reader: Reader { hidden },
+            ..With::default()
+        },
         &|_| false,
         &mut |_| {},
     )
