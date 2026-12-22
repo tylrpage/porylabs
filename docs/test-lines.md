@@ -76,7 +76,8 @@ any card that neither draws, searches nor is a piece of the line.
   draws 3 of the 18 left for a Psychic Energy.
 - **Odds: 44.24%** (361/816).
 - **Mistake:** Meowth ex for Lillie's Determination, which shuffles Alakazam away, 6.30%.
-- **Filled in:** the out (the owner left it open), Abra Active, the deck.
+- **Filled in:** Abra Active, the deck. The out, a Psychic Energy to attack with, is confirmed by the
+  owner.
 
 ## 5. Mega Rayquaza ex: 7 Energy, Fezandipiti ex or a second Rayquaza (waits)
 
