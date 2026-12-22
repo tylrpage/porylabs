@@ -110,8 +110,10 @@ Tests (throwaway repos): `node --test tools/queue/worktree.test.mjs tools/queue/
 unit: `node --test tools/queue/tick.test.mjs tools/queue/model.test.mjs tools/queue/ticket-check.test.mjs`.
 
 Solver tickets: `create` (and `edit` on a ticket that has the line) run `ticket-check.mjs` (a `**General rule:**` line, no card
-named outside the seams; `--special-case` with the owner's OK). Drafts get the fresh pillar
-review in `pillar-review.md` before the owner sees them.
+named outside the seams; `--special-case` with the owner's OK). A solver ticket is one with a
+`- solver: ...` seam or that line; one with neither isn't checked. Drafts get the fresh pillar
+review in `pillar-review.md` before the owner sees them, and a queued session runs the same
+review on what it built before it reports (`docs/queue-instructions.md`; owner, 2026-12-21).
 
 ## Rules files
 

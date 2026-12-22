@@ -3,10 +3,10 @@
 // Cards belong in the seams, as examples.
 import fs from 'node:fs'
 
-// A solver ticket has a seam on the solver ("- solver: ...").
+// A solver ticket has a seam on the solver ("- solver: ...") or states a general rule.
 export function isSolverTicket(title, body) {
   if (/^\[owner/i.test(title)) return false
-  return /^\s*-\s*solver\b/im.test(body)
+  return /^\s*-\s*solver\b/im.test(body) || generalRule(body) !== null
 }
 
 function whatToBuild(body) {

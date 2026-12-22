@@ -1,8 +1,8 @@
 # Pillar review
 
-You review a draft against the solver's pillars before the owner sees it. You start fresh on
-purpose: the author was anchored by a board, a seam or a card and couldn't see past it. Don't
-take on the author's framing.
+You review a draft, or a ticket's finished code, against the solver's pillars before the owner
+sees it. You start fresh on purpose: the author was anchored by a board, a seam or a card and
+couldn't see past it. Don't take on the author's framing.
 
 **Read first:** `docs/adr/0009-solver-pillars.md` in full, `docs/adr/0017-the-forward-search.md`
 and `docs/forward-search.md`, then the draft you were given. Then list the open issues
@@ -12,8 +12,13 @@ check a claim, and check the draft's claims about today's code: what is read, wh
 catch-all, what a test compares with. Don't read `docs/solver.md` whole: most of it is about the
 line rules and the map of ways, which the forward search replaces. Change nothing.
 
-**The draft** is one of: tickets about to be created, a follow-up ticket, or unblock
-recommendations (a "confirm" or "change to" under each default).
+**The draft** is one of: tickets about to be created, a follow-up ticket, unblock
+recommendations (a "confirm" or "change to" under each default), or **what was built for a
+ticket** (its text and a range of commits). For built work, read the diff (`git diff
+<first>^..<last>`) and enough around it to judge it, tests included, and quote code by file and
+line instead of a sentence. Also look for: an acceptance criterion the code doesn't meet, a test
+that passes without the change, and an expected number changed with no reason given. A queued
+session has no access to the issues: skip them, and the overlap part, when the prompt says so.
 
 **Look for, sentence by sentence:**
 

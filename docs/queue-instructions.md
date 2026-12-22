@@ -24,6 +24,17 @@ applies as always; this file says what changes when nobody is watching.
   differs, find the play or the card behind it and fix it, or say exactly what it is. Never
   record new expected odds to make a check pass, skip the board, or call it thinning without
   showing that nothing later in the line read a card the left-out play moved.
+- **A pillar review of what you built** (owner, 2026-12-21). When a ticket changes the solver
+  (relevance, the search, a card word's description) and its checks pass, before you write the
+  result file: commit, then spawn one fresh `general-purpose` agent (model unset: it judges)
+  with the prompt "Read `tools/queue/pillar-review.md` and follow it. The draft is what was built
+  for this ticket: <the ticket's title, general rule and acceptance criteria>, commits
+  <first>..<last>. You are in a queued session: skip the open issues." Wait for its report; don't
+  end your turn without it. Check each finding in the code, fix the ones that hold, and run the
+  checks again. One review, not a loop. Your summary says how many findings there were and what
+  you did; a finding you think is wrong goes there with why, and one that needs the owner is
+  a question. A ticket that only measures, or only adds a card file with words that exist,
+  needs no review.
 - **The "read from" line:** for every condition a solver change adds, your summary says how
   the code decides it (applied by the engine on this board, read from the card file by DSL
   word, or read by kind) and which existing rules answer the same question.

@@ -62,7 +62,12 @@ test('--special-case skips the card check but not the rule line', () => {
   )
 })
 
-test('owner tickets and tickets with no solver seam are not checked', () => {
+test('a ticket that states a general rule is checked however its seams are written', () => {
+  const b = body('a discard from Tool Scrapper', 'nothing').replace('- solver: ', '- ')
+  assert.equal(checkTicket('M6d 01: x', b, names).length, 1)
+})
+
+test('owner tickets, and tickets with no solver seam and no general rule, are not checked', () => {
   assert.deepEqual(checkTicket('[owner] M6c 28: Switch', body(null, 'Switch'), names), [])
   assert.deepEqual(checkTicket('M6c 28: Switch', 'no seams here', names), [])
 })
