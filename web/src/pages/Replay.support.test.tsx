@@ -116,13 +116,22 @@ describe('support and review on the replay viewer while Analysis is open', () =>
     await openSample(/Passive opponent: evolve, retreat, attack/)
     fireEvent.keyDown(window, { key: 'End' })
     await openAnalysis()
-    const titleOn = (button: HTMLElement) =>
-      button.querySelector('.unsupported-mark')?.getAttribute('title')
+    const tip = () => document.querySelector('.unsupported-tip')
+    /** What hovering a card's mark shows at once; leaving it closes the tip. */
+    const tipOn = (button: HTMLElement) => {
+      const mark = button.querySelector('.unsupported-mark')!
+      expect(mark).not.toHaveAttribute('title')
+      fireEvent.pointerEnter(mark, { pointerType: 'mouse' })
+      const text = tip()?.textContent
+      fireEvent.pointerLeave(mark, { pointerType: 'mouse' })
+      expect(tip()).toBeNull()
+      return text
+    }
     const side = within(screen.getByRole('region', { name: 'Player 1' }))
-    expect(titleOn(side.getByRole('button', { name: /^Bench: Mega Lucario ex/ }))).toBe(
+    expect(tipOn(side.getByRole('button', { name: /^Bench: Mega Lucario ex/ }))).toBe(
       'Unsupported: Aura Jab and Mega Brave have no effect yet.',
     )
-    expect(titleOn(side.getByRole('button', { name: 'Air Balloon, unsupported' }))).toBe(
+    expect(tipOn(side.getByRole('button', { name: 'Air Balloon, unsupported' }))).toBe(
       'Unsupported: it has no effect yet.',
     )
   })

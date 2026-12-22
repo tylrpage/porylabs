@@ -77,8 +77,9 @@ with the reason.
   separate from the product.
 - **No hover previews where cards are already pictures.** Tap or click opens a close-up;
   hover previews stay on card _names_ (log, tables).
-  The unsupported badge is the exception: hovering it says which parts of the card have no
-  effect, as the close-up does.
+  The unsupported badge is the exception: hovering it says at once, in our own tip
+  (`.hover-tip`, never the browser's `title`), which parts of the card have no effect, as the
+  close-up does.
 - **No state shown by colour or rotation alone.** Rotated cards (Asleep, Paralyzed,
   Confused), player colours and highlights always come with a text label or aria label.
 - **One automatic layout per window shape, no toggle.** Wide landscape gets the log as a

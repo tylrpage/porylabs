@@ -2255,6 +2255,17 @@ input.replay-title {
   width: 100%;
   height: 100%;
 }
+/* What the mark says on hover: .hover-tip's look (index.css), placed by UnsupportedMark. */
+.hover-tip.unsupported-tip {
+  display: block;
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 1rem));
+  overflow: visible;
+  white-space: normal;
+}
 /* The mark inline in the Analysis tab's disclaimer, as it looks on a card. */
 .analysis-disclaimer .unsupported-mark {
   display: inline-flex;
