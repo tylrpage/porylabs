@@ -15,6 +15,7 @@ import {
   type CountQuestion,
   type DrillQuestion,
   questionKey,
+  type TechQuestion,
 } from './questions.ts'
 import { sheetServer } from './sheet.ts'
 
@@ -115,6 +116,31 @@ const HAMMER: CountQuestion = {
   evidence: FACT.links[0],
 }
 
+const choice = (name: string, share: number) => ({
+  print: db.cardsByName(name)[0].id,
+  name,
+  share,
+})
+const TRUMPET: TechQuestion = {
+  type: 'tech',
+  difficulty: 'hard',
+  archetype: 'Mega Rayquaza',
+  card: 'Terapagos ex',
+  otherCard: 'Glass Trumpet',
+  cards: [shown('Latias ex'), shown('Glass Trumpet'), shown('Ultra Ball')],
+  choices: [
+    choice('Blowtorch', 0.04),
+    choice('Judge', 0),
+    choice('Surfer', 0.002),
+    choice('Terapagos ex', 0.96),
+  ],
+  answer: 'Terapagos ex',
+  why: 'Mega Rayquaza decks with Glass Trumpet nearly always play Terapagos ex.',
+  evidence: FACT.links[0],
+}
+const { otherCard: _, evidence: __, ...rest } = TRUMPET
+const MIGHT: TechQuestion = { ...rest, difficulty: 'medium', why: '10% play it.' }
+
 let dir: string
 let file: string
 let close: () => Promise<void> = async () => {}
@@ -198,6 +224,33 @@ describe('the drill sheet', () => {
     expect(html).toContain('With Blaziken ex, rarely Crushing Hammer.')
     expect(html).toContain('Found in 93 lists, 5% of them against 47% of all 491')
     expect(html).toContain('Newer: 33 lists, 9% of them against 38% of all 156')
+  })
+
+  it('shows both tech questions, with their choices as pictures and how many lists play each', async () => {
+    const sheet = await build(DRAGAPULT, TRUMPET, MIGHT)
+    const goes = await sheet.page('?sort=goes-with')
+    expect(goes).toContain(
+      'This Mega Rayquaza deck shows Glass Trumpet. Which of these is it likely to play too?',
+    )
+    for (const { print } of TRUMPET.choices)
+      expect(goes).toContain(`src="${db.cardOfPrint(print)!.image}"`)
+    expect(goes).toContain('Right: <strong>Terapagos ex</strong>')
+    expect(goes).toContain(
+      'Lists with Glass Trumpet that play each choice: Blowtorch 4%, Judge 0%, Surfer under 1%, Terapagos ex 96%.',
+    )
+    expect(goes).toContain('93 lists, 5% of them against 47% of all 491')
+    expect(goes).not.toContain('10% play it.')
+
+    const might = await sheet.page('?sort=might-play')
+    expect(might).toContain('Which of these do some Mega Rayquaza decks play?')
+    expect(might).toContain('10% play it.')
+    expect(might).not.toContain('The deck fact rests on')
+  })
+
+  it('does not take a tech question for a count with the same cards', () => {
+    const { choices: _, answer: __, ...same } = TRUMPET
+    const count: CountQuestion = { ...HAMMER, ...same, type: 'fact', difficulty: 'hard' }
+    expect(questionKey(count)).not.toBe(questionKey(TRUMPET))
   })
 
   it('marks one of two count questions with the same cards', async () => {

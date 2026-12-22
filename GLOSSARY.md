@@ -614,7 +614,7 @@ can't do it.
 
 **Drill question**:
 One question on the Decklist drilling page: some cards of a real deck, and either "which archetype?" or
-"how many copies of this card?", or how much Energy.
+"how many copies of this card?", or how much Energy, or which of four cards it is likely to play.
 _Avoid_: question alone (that is the import's), quiz
 
 **Kind** (of a Pokémon):
@@ -644,6 +644,10 @@ _Avoid_: review sheet alone (that is the draft cards')
 How one card in a deck changes the odds of another, within an archetype, such as "Dragapult with
 Blaziken ex rarely plays Crushing Hammer". It is a drill question's why.
 _Avoid_: clue (that is the import's), insight, tell
+
+**Tech**:
+A card that some of an archetype's lists play, 5 to 40% of the distinct ones. The rest play without it.
+_Avoid_: tech card for a card most lists play, one-of
 
 ## Cards
 

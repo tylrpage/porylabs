@@ -2,7 +2,7 @@
 
 The page where a player practises reading a deck from a few of its cards (M10). Why it is built
 this way, and the model behind it: [ADR 0016](adr/0016-decklist-drilling-from-real-lists.md). Status:
-designed 2026-12-21; the model, the archetype and count questions, the deck facts with their questions, and the drill sheet are built
+designed 2026-12-21; the model, the archetype and count questions, the deck facts with their questions, the tech questions, and the drill sheet are built
 (`web/scripts/drill/`), the page isn't. **(owner)** marks what the owner decided; the rest is proposed.
 
 ## The page
@@ -194,7 +194,7 @@ is listed by the fetch, and its list is kept.
 
 ## Tech questions (owner: both)
 
-A **tech** is a card that 5 to 40% of an archetype's lists play. Two questions, both with four
+A **tech** is a card that 5 to 40% of an archetype's distinct lists play. Two questions, both with four
 choices:
 
 - **What goes with it?** The cards shown include a tech, and the player picks the card that usually
@@ -211,6 +211,29 @@ or more; 40 held in later lists.
 Many are groups that come together: Terapagos ex, Glass Trumpet and Area Zero Underdepths in Mega
 Rayquaza; Piplup, Empoleon ex and Rare Candy in Mega Excadrill. A group is one deck fact, and the
 why names all of it.
+
+What the first tech questions settle (proposed; `web/scripts/drill/techs.ts`):
+- **The right choice goes with the tech** when a deck fact says they come together, and 80% or more of every
+  list played with the tech has it. It needn't be a tech itself.
+- **Rarely** is in 12% or less of the lists with the tech shown, as in deck facts. A tech between
+  that and the right one is never a choice.
+- **Almost never** is in 1% or less of the archetype's lists.
+- Both cuts must hold among distinct lists and among every list played, so a much-copied list can't
+  make a wrong choice right.
+- **Popular in other decks** is in half or more of the distinct lists of at least two archetypes with 60 or more
+  entries, so no choice is a card one deck is known by.
+- **The list shown** plays the right choice and none of the wrong ones.
+- **Wrong choices** are Pokémon beside a Pokémon, Trainers beside a Trainer and Energy beside Energy, while there are
+  enough. A question with fewer than three to offer isn't asked. The four are listed by name.
+- **Cards shown** are 5 usual ones, in more than 40% of the distinct lists, so no other tech hints at a
+  choice. "What goes with it?" opens with the tech, and what it evolves from. The right choice's evolution line and
+  the rest of its group are never shown.
+- **An evolution line** is told by its last Pokémon, and Dragapult builds count together, as in deck facts.
+- **The why's share** is of every list played, as in the other whys, so it can fall a little outside 5 to 40%.
+- **Difficulty:** "What goes with it?" is hard, as a count from a fact is, and "What might it play?"
+  medium.
+
+On 2026-12-21's lists, 9 archetypes could ask "What goes with it?" and nearly all "What might it play?".
 
 ## Which answers are right (owner: an answer is right when it isn't wrong)
 
@@ -252,9 +275,10 @@ What the first count questions settle (proposed):
 
 `npm run drill-sheet` (from `web/`) writes questions from the downloaded lists and serves them on
 a page on this computer only, for the owner to judge: the cards, the right answers with their
-odds, the why, and the other archetypes' odds or the spread of counts. It isn't part of the site. `-- --seed 2` gives
+odds, the why, and the other archetypes' odds, the spread of counts or how many lists play each choice. It isn't part of the site. `-- --seed 2` gives
 other questions, `-- --count 40` more (of each sort; 20 if not given). Links at the top
-show one sort at a time: easy, medium and hard archetype questions, card counts, Energy counts, counts from a fact. Another link (`/facts`) lists every deck fact, with the lists it
+show one sort at a time: easy, medium and hard archetype questions, card counts, Energy counts, counts from a fact, and
+the two tech questions. Another link (`/facts`) lists every deck fact, with the lists it
 rests on and how it did in the newer ones. The build prints how many questions each archetype gave, of the times it was
 picked. The lists come from `node tools/deck-reading/fetch.mjs`.
 
@@ -330,8 +354,8 @@ other endpoints.
 |---|---|
 | type | archetype, count, Energy count, tech, or count from a deck fact |
 | archetype | the deck it is about |
-| card | the card counted; empty for an archetype question |
-| other card | the deck fact's other card, else empty |
+| card | the card counted, or a tech question's right choice; empty for an archetype question |
+| other card | the deck fact's other card, else empty: it tells the two tech questions apart |
 | difficulty | easy, medium, hard |
 | question | the cards shown, the choices, the right answers and the why |
 

@@ -3,8 +3,8 @@
 //
 //   npm run drill-sheet [-- --count 20 --seed 1 --port 5190]
 //
-// `count` is of each sort: archetype questions by difficulty, card counts, Energy counts
-// and counts from a deck fact.
+// `count` is of each sort: archetype questions by difficulty, card counts, Energy counts,
+// counts from a deck fact, and both tech questions.
 // Another seed gives other questions. Bad marks and their notes go to `drill-marks.json` at the
 // repo's root (not committed).
 import { existsSync, readdirSync, readFileSync } from 'node:fs'

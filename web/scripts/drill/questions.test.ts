@@ -712,3 +712,212 @@ describe('a count from a deck fact', () => {
     expect(facts.filter((q) => !q.evidence)).toHaveLength(4)
   })
 })
+
+// Mega Rayquaza: 60 older lists and 40 newer, told apart by their Energy, each a third with a group
+// of three cards. Two more decks make some cards popular elsewhere.
+describe('a tech question', () => {
+  const BASE = { Dreepy: 4, Drakloak: 4, 'Dragapult ex': 3, 'Poké Pad': 4, Switch: 2, Crispin: 2 }
+  const GROUP = { 'Terapagos ex': 1, 'Glass Trumpet': 3, 'Area Zero Underdepths': 2 }
+  const POPULAR = { Solrock: 2, Judge: 2, 'Fighting Gong': 4, 'Jumbo Ice Cream': 1, Lunatone: 2 }
+  type Cards = Record<string, number>
+  /** `i` is 0 to 59 for the older lists, 60 to 99 for the newer. */
+  const own = (made: (i: number) => Cards) =>
+    Array.from({ length: 100 }, (_, i) =>
+      list('Mega Rayquaza', { ...BASE, ...made(i), 'Psychic Energy': i + 1 }),
+    )
+  const others = [
+    ...times(60, list('Alakazam', { Abra: 4, ...POPULAR })),
+    ...times(60, list('Crustle', { Dwebble: 4, ...POPULAR, 'Tasty Rice Ball': 4 })),
+  ]
+  const field = (made: (i: number) => Cards, extra: SavedList[] = []) => {
+    const lists = own(made)
+    return [
+      on('2026-11-20', ...lists.slice(0, 60)),
+      on('2026-12-20', ...lists.slice(60), ...others, ...extra),
+    ]
+  }
+  const asked = (
+    tournaments: SavedTournament[],
+    cards: Cards,
+    sort: 'goes-with' | 'might-play',
+    archetype = 'Mega Rayquaza',
+  ) => {
+    const writer = questionWriter(tournaments, db)
+    const of = list(archetype, { ...BASE, ...cards, 'Psychic Energy': 7 })
+    return Array.from({ length: 80 }, (_, seed) => writer.askTech(of, sort, seeded(seed))).filter(
+      (q) => q !== undefined,
+    )
+  }
+  const wrongOf = (questions: ReturnType<typeof asked>) =>
+    new Set(questions.flatMap((q) => q.choices.map((c) => c.name).filter((n) => n !== q.answer)))
+
+  // Of the 34 lists with the group: none play Crushing Hammer or Air Balloon, 4 (12%) Night
+  // Stretcher, 5 (15%) Energy Switch. All four are techs.
+  const planted = (i: number): Cards => {
+    const group = i % 3 === 0
+    return {
+      ...(group && GROUP),
+      ...(i % 3 === 1 && { 'Crushing Hammer': 2 }),
+      ...(i % 3 === 2 && { 'Air Balloon': 1 }),
+      ...((group ? i < 12 : i % 6 === 1) && { 'Night Stretcher': 1 }),
+      ...((group ? i < 15 : i % 6 === 2) && { 'Energy Switch': 1 }),
+    }
+  }
+
+  describe('"What goes with it?"', () => {
+    const questions = asked(field(planted), GROUP, 'goes-with')
+
+    it('shows a tech, and the card that a deck fact says comes with it is right', () => {
+      expect(questions).toHaveLength(80)
+      for (const q of questions) {
+        expect(q).toMatchObject({ type: 'tech', difficulty: 'hard', archetype: 'Mega Rayquaza' })
+        expect(sortOf(q)).toBe('goes-with')
+        expect(Object.keys(GROUP)).toContain(q.answer)
+        expect(q.card).toBe(q.answer)
+        expect(q.evidence!.older).toMatchObject({ lists: 20, share: 1, of: 60 })
+        // The tech and usual cards: none of its group, no other tech.
+        expect(names(q).filter((n) => n in GROUP)).toEqual([q.otherCard])
+        expect(q.otherCard).not.toBe(q.answer)
+        for (const n of names(q))
+          expect([...Object.keys(BASE), 'Basic Psychic Energy', q.otherCard]).toContain(n)
+      }
+    })
+
+    it('offers four choices, the wrong ones techs in 12% or less of the lists with it', () => {
+      for (const q of questions) {
+        expect(new Set(q.choices.map((c) => c.name)).size).toBe(4)
+        expect(q.choices.find((c) => c.name === q.answer)!.share).toBe(1)
+      }
+      expect(wrongOf(questions)).toEqual(
+        new Set(['Crushing Hammer', 'Air Balloon', 'Night Stretcher']),
+      )
+    })
+
+    it('gives the share and names the whole group', () => {
+      const q = questions.find(
+        (q) => q.otherCard === 'Terapagos ex' && q.answer === 'Glass Trumpet',
+      )!
+      expect(q.why).toMatch(/Terapagos ex comes with .*(Glass Trumpet|Area Zero Underdepths) and /)
+      expect(q.why).toContain('Area Zero Underdepths')
+      expect(q.why).toContain(
+        'nearly always play Glass Trumpet: 100%, against 34% of all Mega Rayquaza decks.',
+      )
+    })
+
+    it('is not asked without three wrong choices, a deck fact, or the tech in the list', () => {
+      const few = (i: number) => {
+        const { 'Air Balloon': _, ...rest } = planted(i)
+        return rest
+      }
+      expect(asked(field(few), GROUP, 'goes-with')).toEqual([])
+      // The newer lists don't bear it out.
+      const older = (i: number): Cards =>
+        i < 60 ? planted(i) : { ...planted(i + 1), ...(i % 3 === 0 && { 'Terapagos ex': 1 }) }
+      expect(
+        asked(field(older), GROUP, 'goes-with').filter((q) => q.otherCard === 'Terapagos ex'),
+      ).toEqual([])
+      expect(asked(field(planted), {}, 'goes-with')).toEqual([])
+    })
+
+    it('does not offer a card the list shown plays', () => {
+      expect(asked(field(planted), { ...GROUP, 'Air Balloon': 1 }, 'goes-with')).toEqual([])
+    })
+  })
+
+  describe('"What might it play?"', () => {
+    const questions = asked(field(planted), GROUP, 'might-play')
+
+    it('has one tech of the archetype, and cards popular in other decks', () => {
+      expect(questions).toHaveLength(80)
+      for (const q of questions) {
+        expect(q).toMatchObject({ type: 'tech', difficulty: 'medium', archetype: 'Mega Rayquaza' })
+        expect(sortOf(q)).toBe('might-play')
+        expect(q.otherCard).toBeUndefined()
+        expect(Object.keys(GROUP)).toContain(q.answer)
+        expect(q.choices).toHaveLength(4)
+        // Nothing shown is a tech.
+        for (const n of names(q))
+          expect([...Object.keys(BASE), 'Basic Psychic Energy']).toContain(n)
+      }
+      // Tasty Rice Ball is in one deck only.
+      expect(wrongOf(questions)).toEqual(new Set(Object.keys(POPULAR)))
+    })
+
+    it('gives the share and names the whole group', () => {
+      const { why } = questions.find((q) => q.answer === 'Terapagos ex')!
+      expect(why).toMatch(/^34% of Mega Rayquaza decks play Terapagos ex\. /)
+      for (const name of Object.keys(GROUP)) expect(why).toContain(name)
+      const [alone] = asked(field(planted), { 'Crushing Hammer': 2 }, 'might-play')
+      expect(alone.why).toBe('33% of Mega Rayquaza decks play Crushing Hammer.')
+    })
+
+    it('counts a card in 5 to 40% of the distinct lists as a tech', () => {
+      const answers = (lists: number, extra: SavedList[] = []) =>
+        asked(
+          field((i) => ({ ...(i < lists && { 'Crushing Hammer': 2 }) }), extra),
+          { 'Crushing Hammer': 2 },
+          'might-play',
+        ).length
+      expect(answers(4)).toBe(0)
+      expect(answers(5)).toBe(80)
+      expect(answers(40)).toBe(80)
+      expect(answers(41)).toBe(0)
+      // The first list, copied 50 times, is still one list.
+      const copy = list('Mega Rayquaza', { ...BASE, 'Crushing Hammer': 2, 'Psychic Energy': 1 })
+      expect(answers(40, times(50, copy))).toBe(80)
+      expect(answers(4, times(50, copy))).toBe(0)
+    })
+
+    it('offers a wrong choice only in 1% or less of the lists, copied ones each time', () => {
+      const offered = (judges: number, extra: SavedList[] = []) =>
+        wrongOf(
+          asked(
+            field((i) => ({ ...planted(i), ...(i < judges && { Judge: 1 }) }), extra),
+            GROUP,
+            'might-play',
+          ),
+        ).has('Judge')
+      expect(offered(1)).toBe(true)
+      expect(offered(2)).toBe(false)
+      const copy = list('Mega Rayquaza', { ...BASE, ...planted(0), Judge: 1, 'Psychic Energy': 1 })
+      expect(offered(1, times(5, copy))).toBe(false)
+    })
+
+    it('tells an evolution line by its last Pokémon, shown with none of it', () => {
+      const line = { Torchic: 2, Combusken: 1, 'Blaziken ex': 2 }
+      const made = asked(
+        field((i) => (i % 3 ? {} : line)),
+        line,
+        'might-play',
+      )
+      expect(new Set(made.map((q) => q.answer))).toEqual(new Set(['Blaziken ex']))
+    })
+
+    it('counts Dragapult builds together', () => {
+      const rename = (l: SavedList, i: number) => ({
+        ...l,
+        archetype: i % 3 ? 'Dragapult' : 'Dragapult Blaziken',
+      })
+      const lists = own(planted).map(rename)
+      const t = [
+        on('2026-11-20', ...lists.slice(0, 60)),
+        on('2026-12-20', ...lists.slice(60), ...others),
+      ]
+      const [q] = asked(t, GROUP, 'might-play', 'Dragapult Blaziken')
+      expect(q.archetype).toBe('Dragapult')
+      expect(q.why).toContain('34% of Dragapult decks')
+    })
+  })
+
+  it('is written in both sorts, as many as asked for', () => {
+    const lists = field(planted).map((t) => ({
+      ...t,
+      lists: t.lists.flatMap((l) => (l.archetype === 'Mega Rayquaza' ? times(5, l) : [])),
+    }))
+    const withOthers = [...lists, on('2026-12-20', ...others)]
+    const { questions } = writeQuestions(withOthers, db, { seed: 1, count: 5 })
+    const sorts = questions.map(sortOf)
+    expect(sorts.filter((s) => s === 'goes-with')).toHaveLength(5)
+    expect(sorts.filter((s) => s === 'might-play')).toHaveLength(5)
+  })
+})

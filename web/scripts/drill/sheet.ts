@@ -1,5 +1,5 @@
 // The drill sheet: drill questions on one local page for the owner to judge, as pictures of the
-// cards shown, the right answers with their odds or the spread of counts, and the why. A question can be marked as bad
+// cards shown, the choices, the right answers with their odds or the spread of counts, and the why. A question can be marked as bad
 // with a note. Marks are saved to a file as they are made, each with its whole question, so they
 // outlive a rebuild, new lists and new rules. A page opened from disk can't save a file, so the
 // sheet is served on this computer only (drill-sheet.ts); it is no part of the site.
@@ -18,14 +18,13 @@ import {
   questionKey,
   type ShownCard,
   type Sort,
+  sortOf,
   SORTS,
+  type TechQuestion,
 } from './questions.ts'
 
 type SheetArchetypeQuestion = Omit<ArchetypeQuestion, 'difficulty'> & { difficulty?: Difficulty }
-type SheetQuestion = SheetArchetypeQuestion | CountQuestion
-
-const sortOf = (q: SheetQuestion): Sort | undefined =>
-  q.type === 'archetype' ? q.difficulty : q.type
+type SheetQuestion = SheetArchetypeQuestion | CountQuestion | TechQuestion
 
 export interface BadMark {
   markedAt: string
@@ -87,6 +86,8 @@ const LABEL: Record<Sort, string> = {
   count: 'Card count',
   energy: 'Energy count',
   fact: 'Count from a fact',
+  'goes-with': 'What goes with it',
+  'might-play': 'What might it play',
 }
 
 /** What a question asks, and what it shows under the cards. */
@@ -109,14 +110,34 @@ function archetypeParts(q: SheetArchetypeQuestion): Shown {
   }
 }
 
+/** A share too small to round to 1% says so, and none at all is 0%. */
+const shareText = (share: number) => (share > 0 && share < 0.005 ? 'under 1%' : percent(share))
+
 const spreadLine = (spread: CountShare[]) =>
-  spread
-    .map(({ count, share }) => `${count}: ${share < 0.005 ? 'under 1%' : percent(share)}`)
-    .join(', ')
+  spread.map(({ count, share }) => `${count}: ${shareText(share)}`).join(', ')
 
 /** "20 lists, 5% of them against 48% of all 160". */
 const evidenceLine = ({ lists, share, of, all }: Evidence) =>
   `${lists} lists, ${percent(share)} of them against ${percent(all)} of all ${of}`
+
+/** What a question's deck fact rests on, after the rest of how it was made. */
+const restsOn = (evidence: CountQuestion['evidence']) =>
+  evidence
+    ? ` The deck fact rests on ${evidenceLine(evidence.older)}; in newer lists: ${evidenceLine(evidence.newer)}.`
+    : ''
+
+function techParts(q: TechQuestion, db: CardDb): Shown {
+  const other = q.otherCard && (db.cardOfPrint(q.otherCard)?.name ?? q.otherCard)
+  const choices = q.choices.map((c) => picture({ ...c, count: 1 }, db)).join('')
+  const shares = q.choices.map((c) => `${escape(c.name)} ${shareText(c.share)}`).join(', ')
+  return {
+    asks: other
+      ? `This ${q.archetype} deck shows ${other}. Which of these is it likely to play too?`
+      : `Which of these do some ${q.archetype} decks play?`,
+    right: `<p>Choices:</p>\n<ul class="cards">${choices}</ul>\n<p>Right: <strong>${escape(q.answer)}</strong></p>`,
+    made: `Lists ${other ? `with ${escape(other)} ` : ''}that play each choice: ${shares}.${restsOn(q.evidence)}`,
+  }
+}
 
 function countParts(q: CountQuestion, db: CardDb): Shown {
   const either = q.oneKind
@@ -130,18 +151,20 @@ function countParts(q: CountQuestion, db: CardDb): Shown {
   const kinds = q.kinds.map((print) => picture({ print, name: q.card, count: 1 }, db)).join('')
   const counted = kinds ? `<p>Counted:</p>\n<ul class="cards">${kinds}</ul>\n` : ''
   const other = q.otherCard && (db.cardOfPrint(q.otherCard)?.name ?? q.otherCard)
-  const rests = q.evidence
-    ? ` The deck fact rests on ${evidenceLine(q.evidence.older)}; in newer lists: ${evidenceLine(q.evidence.newer)}.`
-    : ''
   return {
     asks: `How many ${what} does this ${q.archetype} deck play?`,
     right: `${counted}<p>Right: <strong>${countsText(q.answers)}</strong></p>`,
-    made: `Lists ${other ? `with ${escape(other)} ` : ''}that play each count: ${spreadLine(q.spread)}.${rests}`,
+    made: `Lists ${other ? `with ${escape(other)} ` : ''}that play each count: ${spreadLine(q.spread)}.${restsOn(q.evidence)}`,
   }
 }
 
 function section(q: SheetQuestion, title: string, mark: BadMark | undefined, db: CardDb): string {
-  const { asks, right, made } = q.type === 'archetype' ? archetypeParts(q) : countParts(q, db)
+  const { asks, right, made } =
+    q.type === 'archetype'
+      ? archetypeParts(q)
+      : q.type === 'tech'
+        ? techParts(q, db)
+        : countParts(q, db)
   const sort = sortOf(q)
   return `<section data-key="${escape(questionKey(q))}">
 <h2>${escape(title)}${sort ? ` (${LABEL[sort]})` : ''}: ${escape(asks)}</h2>

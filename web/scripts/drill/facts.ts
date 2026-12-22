@@ -27,7 +27,7 @@ import { ENOUGH_ENTRIES, isArchetype, newestDate, RECENT_DAYS } from './model.ts
 /** A card changes another's odds a lot when it moves them this far, */
 const MOVES = 0.35
 /** to this or less, */
-const RARELY = 0.12
+export const RARELY = 0.12
 /** or to this or more. */
 const NEARLY_ALWAYS = 0.92
 /** Different older lists with the card, for a fact to rest on. */
@@ -87,7 +87,7 @@ export interface DeckFact {
   links: FactLink[]
 }
 
-const keyOf = (c: FactCard) => (c.kind ? `${c.listName}#${c.kind}` : c.listName)
+export const keyOf = (c: FactCard) => (c.kind ? `${c.listName}#${c.kind}` : c.listName)
 
 /** Whether one of the two evolves into the other, over any number of steps. */
 function inOneLine(a: Card, b: Card, db: CardDb): boolean {
@@ -95,11 +95,20 @@ function inOneLine(a: Card, b: Card, db: CardDb): boolean {
 }
 
 /** Whether `card` comes, over any number of steps, from the Pokémon named `from`. */
-function evolvesInto(card: Card, from: string, db: CardDb): boolean {
+export function evolvesInto(card: Card, from: string, db: CardDb): boolean {
   if (card.kind !== 'pokemon' || !card.evolvesFrom) return false
   if (card.evolvesFrom === from) return true
   return db.cardsByName(card.evolvesFrom).some((c) => evolvesInto(c, from, db))
 }
+
+/** Every card a list plays, by `keyOf`: its names, and each kind of them. */
+export const playedCards = (list: SavedList, db: CardDb): Set<string> =>
+  new Set(
+    list.cards.flatMap((saved) => {
+      const card = cardOf(saved, db)
+      return card ? [saved.name, `${saved.name}#${card.id}`] : []
+    }),
+  )
 
 /** The fact cards each list plays: its names, and the kinds of those with several in `lists`. */
 function factCards(lists: SavedList[], db: CardDb): { cards: FactCard[]; plays: Set<string>[] } {
@@ -120,20 +129,12 @@ function factCards(lists: SavedList[], db: CardDb): { cards: FactCard[]; plays: 
       add({ listName, kind: kind.id, label: `${kindLabel(kind, others, db)} ${name}` })
     }
   }
-  const plays = lists.map(
-    (list) =>
-      new Set(
-        list.cards.flatMap((saved) => {
-          const card = cardOf(saved, db)
-          return card ? [saved.name, `${saved.name}#${card.id}`] : []
-        }),
-      ),
-  )
+  const plays = lists.map((list) => playedCards(list, db))
   return { cards: [...cards.values()], plays }
 }
 
 /** Lists with the same cards and copies of each, by kind, once. */
-function distinct(lists: SavedList[], db: CardDb): Map<string, SavedList> {
+export function distinct(lists: SavedList[], db: CardDb): Map<string, SavedList> {
   const byKey = new Map<string, SavedList>()
   for (const list of lists) {
     const copies: Record<string, number> = {}
@@ -358,16 +359,45 @@ const copiesOf = (c: FactCard, list: SavedList, db: CardDb): number =>
 
 const listed = (names: string[]) => `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 
+/** Whether a card is the one a fact is about. */
+export const isCard =
+  (c: FactCard, db: CardDb) =>
+  (card: Card): boolean =>
+    c.kind ? c.kind === card.id : db.cardsByName(c.listName).includes(card)
+
+/** Whether a card shown would give `asked` away: itself, its evolution line, or the fact's others. */
+export const hiddenBeside =
+  (asked: Card, fact: DeckFact | undefined, db: CardDb) =>
+  (card: Card): boolean =>
+    card.name === asked.name ||
+    inOneLine(card, asked, db) ||
+    !!fact?.cards.some((c) => isCard(c, db)(card))
+
+/** "In Mega Rayquaza decks, Terapagos ex comes with Glass Trumpet and Area Zero Underdepths." */
+export function comesWith({ archetype, cards }: DeckFact, given: FactCard): string {
+  const rest = cards.filter((c) => keyOf(c) !== keyOf(given)).map((c) => c.label)
+  return `In ${archetype} decks, ${given.label} comes with ${rest.length > 1 ? listed(rest) : rest[0]}.`
+}
+
+/** A fact in words, for two of its cards: how many of the lists with the first play the other,
+ *  against how many of all. Names the whole group when more than two come together. */
+export function factWhy(
+  fact: DeckFact,
+  { given, other }: Pick<FactLink, 'given' | 'other'>,
+  share: number,
+  usual: number,
+): string {
+  const { archetype, way, cards } = fact
+  const often = way === 'together' ? 'nearly always' : 'rarely'
+  const group = way === 'together' && cards.length > 2 ? `${comesWith(fact, given)} ` : ''
+  return `${group}${archetype} decks with ${given.label} ${often} play ${other.label}: ${percent(share)}, against ${percent(usual)} of all ${archetype} decks.`
+}
+
 /**
  * What an archetype's facts let a count question ask, from all its lists, copied ones each time: a
  * link whose card leaves few enough right counts, other ones than the archetype's usual.
  */
-export function factTopics(
-  archetype: string,
-  lists: SavedList[],
-  facts: DeckFact[],
-  db: CardDb,
-): FactTopic[] {
+export function factTopics(lists: SavedList[], facts: DeckFact[], db: CardDb): FactTopic[] {
   const known = new Map<string, number[]>()
   /** Each list's copies of the card, in the order of `lists`. */
   const copiesIn = (c: FactCard): number[] => {
@@ -375,7 +405,7 @@ export function factTopics(
     known.set(keyOf(c), copies)
     return copies
   }
-  const share = (copies: number[]) => percent(copies.filter((n) => n > 0).length / copies.length)
+  const share = (copies: number[]) => copies.filter((n) => n > 0).length / copies.length
   const topic = (
     given: FactCard,
     other: FactCard,
@@ -398,7 +428,7 @@ export function factTopics(
     if (usual && usual.counts.join() === right.counts.join()) return []
     return [
       {
-        isGiven: (card) => (given.kind ? card === givenCard : card.name === givenCard.name),
+        isGiven: isCard(given, db),
         otherCard: given.kind ?? givenCard.name,
         card: counted.name,
         oneKind: other.kind !== undefined,
@@ -407,12 +437,7 @@ export function factTopics(
         why: whyOf(copies, right.counts, right.share),
         spread: spreadOf(copies),
         ...about,
-        hides: (card) =>
-          card.name === counted.name ||
-          inOneLine(card, counted, db) ||
-          !!about?.fact.cards.some((c) =>
-            c.kind ? c.kind === card.id : db.cardsByName(c.listName).includes(card),
-          ),
+        hides: hiddenBeside(counted, about?.fact, db),
         ownCount: (list) => (copiesOf(given, list, db) > 0 ? copiesOf(other, list, db) : undefined),
       },
     ]
@@ -422,16 +447,10 @@ export function factTopics(
     fact.links.flatMap((link) => {
       const { given, other } = link
       return topic(given, other, { fact, link }, (copies, answers, held) => {
-        const often = fact.way === 'together' ? 'nearly always' : 'rarely'
-        const rest = fact.cards.filter((c) => keyOf(c) !== keyOf(given)).map((c) => c.label)
-        const group =
-          fact.way === 'together' && fact.cards.length > 2
-            ? `In ${archetype} decks, ${given.label} comes with ${listed(rest)}. `
-            : ''
         const count = answers[0]
           ? ` With it, ${percent(held)} play ${answers.length === 1 ? 'exactly ' : ''}${countsText(answers)}.`
           : ''
-        return `${group}${archetype} decks with ${given.label} ${often} play ${other.label}: ${share(copies)}, against ${share(copiesIn(other))} of all ${archetype} decks.${count}`
+        return `${factWhy(fact, link, share(copies), share(copiesIn(other)))}${count}`
       })
     }),
   )

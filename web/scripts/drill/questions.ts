@@ -1,7 +1,8 @@
 // Writes decklist drilling's questions (docs/decklist-drilling.md) from the lists saved by
 // tools/deck-reading/fetch.mjs: a real, well-known list, the cards of it that are shown, and the
 // archetypes that are right from those cards, or the counts that are right for its archetype
-// (`counts.ts`), or for those of its lists that play a card shown (`facts.ts`). The same lists and seed give the same questions.
+// (`counts.ts`), or for those of its lists that play a card shown (`facts.ts`), or the one card of four
+// that its lists play (`techs.ts`). The same lists and seed give the same questions.
 
 import { type CardDb, nameKey } from '../../src/cards/db.ts'
 import type { Card, PokemonCard } from '../../src/cards/types.ts'
@@ -19,6 +20,7 @@ import {
   type FactTopic,
   factTopics,
   findFacts,
+  playedCards,
 } from './facts.ts'
 import {
   archetypeOdds,
@@ -31,6 +33,7 @@ import {
   RECENT_DAYS,
   rightAnswers,
 } from './model.ts'
+import { popularCards, type TechChoice, type TechTopic, techTopics } from './techs.ts'
 
 export interface ShownCard {
   /** A print of the card: look it up with `CardDb.cardOfPrint`. */
@@ -44,9 +47,16 @@ export interface ShownCard {
 export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const
 export type Difficulty = (typeof DIFFICULTIES)[number]
 
-/** What one build writes as many of each: an archetype question by its difficulty, a count, or a
- *  count from a deck fact. */
-export const SORTS = [...DIFFICULTIES, 'count', 'energy', 'fact'] as const
+/** What one build writes as many of each: an archetype question by its difficulty, a count, a
+ *  count from a deck fact, or one of the two tech questions. */
+export const SORTS = [
+  ...DIFFICULTIES,
+  'count',
+  'energy',
+  'fact',
+  'goes-with',
+  'might-play',
+] as const
 export type Sort = (typeof SORTS)[number]
 
 /** "Which deck is this?" */
@@ -95,9 +105,44 @@ export interface CountQuestion {
   evidence?: { older: Evidence; newer: Evidence }
 }
 
-export type DrillQuestion = ArchetypeQuestion | CountQuestion
+/** "This deck shows X. Which of these is it likely to play too?" when it has an `otherCard`, else
+ *  "Which of these do some decks of this archetype play?" */
+export interface TechQuestion {
+  type: 'tech'
+  /** Hard when it rests on a deck fact, else medium. */
+  difficulty: 'medium' | 'hard'
+  /** "Dragapult" for every Dragapult build. */
+  archetype: string
+  /** The right choice: its name, or a kind's print. */
+  card: string
+  /** The tech shown that it comes with: its name, or a kind's print. */
+  otherCard?: string
+  /** In the order they were drawn. No choice is among them. */
+  cards: ShownCard[]
+  /** Four by name, `answer` the only right one. Shares are of the archetype's lists, or of those with
+   *  the `otherCard`. */
+  choices: TechChoice[]
+  /** The right choice's name among `choices`. */
+  answer: string
+  why: string
+  /** What the deck fact rests on, with an `otherCard`. */
+  evidence?: { older: Evidence; newer: Evidence }
+}
 
-export const sortOf = (q: DrillQuestion): Sort => (q.type === 'archetype' ? q.difficulty : q.type)
+export type DrillQuestion = ArchetypeQuestion | CountQuestion | TechQuestion
+
+/** Marks saved before 2026-12-22 have no difficulty, so no sort. */
+export function sortOf(q: DrillQuestion): Sort
+export function sortOf(
+  q: DrillQuestion | (Omit<ArchetypeQuestion, 'difficulty'> & { difficulty?: Difficulty }),
+): Sort | undefined
+export function sortOf(
+  q: DrillQuestion | (Omit<ArchetypeQuestion, 'difficulty'> & { difficulty?: Difficulty }),
+): Sort | undefined {
+  if (q.type === 'archetype') return q.difficulty
+  if (q.type === 'tech') return q.otherCard === undefined ? 'might-play' : 'goes-with'
+  return q.type
+}
 
 /** Different cards shown. */
 const FEWEST_CARDS = 3
@@ -230,6 +275,10 @@ interface Hand {
   extra: number
 }
 
+const any = () => true
+/** Any cards, a Basic first, and a couple more than the question needs. */
+const ANY_HAND: Hand = { opening: [], first: any, rest: any, energy: [], extra: EXTRA_CARDS }
+
 /** The kinds of cards each difficulty shows. Undefined if the deck can't open a hand of it. */
 function handOf(
   difficulty: Difficulty,
@@ -308,9 +357,42 @@ function draw<T>(
   }
 }
 
+const shownCard = ([card, count]: [Card, number]): ShownCard => ({
+  print: card.id,
+  name: card.name,
+  count,
+})
 const percent = (x: number): string => `${Math.round(100 * x)}%`
 const either = (names: string[]): string =>
   names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`
+
+/** A hand that opens with a card of the deck and what explains it in play, and the cards it is drawn
+ *  from: those the `opening` has and those that `shows` allows. A game starts with a Basic, so one is
+ *  always shown. Undefined if the deck can't show the card so. */
+function handWith(
+  isGiven: (card: Card) => boolean,
+  shows: (card: Card) => boolean,
+  deck: Deck,
+  db: CardDb,
+  random: () => number,
+): { hand: Hand; drawn: Deck } | undefined {
+  const copies = ([, { copies }]: [Card, { copies: number }]) => copies
+  const [given] = pick(
+    [...deck].filter(([c]) => isGiven(c)),
+    copies,
+    random,
+  )
+  const basics = [...deck].filter(([c]) => c.kind === 'pokemon' && c.stage === 'Basic' && shows(c))
+  const opening: Card[] | undefined =
+    given.kind === 'pokemon'
+      ? (lineOf(given, deck) ?? candyLineOf(given, deck, db))
+      : basics.length
+        ? [pick(basics, copies, random)[0], given]
+        : undefined
+  if (!opening) return undefined
+  const drawn: Deck = new Map([...deck].filter(([c]) => opening.includes(c) || shows(c)))
+  return { hand: { ...ANY_HAND, opening }, drawn }
+}
 
 interface Entry {
   archetype: string
@@ -353,17 +435,22 @@ function mostAlike(archetype: string, averages: Map<string, Map<string, number>>
     .map((a) => a.name)
 }
 
-/** The question's identity: its deck, its difficulty or what it counts, and the cards shown, in
- *  any order. Marks saved before 2026-12-22 have no difficulty. */
+/** The question's identity: its deck, its difficulty, what it counts or its choices, and the
+ *  cards shown, in any order. Marks saved before 2026-12-22 have no difficulty. */
 export const questionKey = (
   q: Pick<DrillQuestion, 'archetype' | 'cards'> & {
     difficulty?: Difficulty
     card?: string
+    choices?: (string | TechChoice)[]
   } & Partial<Pick<CountQuestion, 'kinds' | 'otherCard' | 'oneKind'>>,
 ) =>
   [
     q.archetype,
-    q.card === undefined ? (q.difficulty ?? '') : `count ${q.card}`,
+    q.card === undefined
+      ? (q.difficulty ?? '')
+      : q.choices
+        ? `tech ${q.choices.map((c) => (typeof c === 'string' ? c : c.print)).join()} ${q.card}`
+        : `count ${q.card}`,
     ...(q.otherCard === undefined ? [] : [`with ${q.otherCard}`]),
     ...(q.oneKind ? [`kind ${q.kinds?.join()}`] : []),
     ...q.cards.map((c) => `${c.count} ${c.print}`).sort(),
@@ -448,16 +535,14 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
     const topic = pick(askable, () => 1, random)
     // Without what is counted: copies of it shown would give the count away, or rule one out.
     const deck: Deck = new Map([...deckOf(list, db)].filter(([card]) => !topic.counts(card)))
-    const any = () => true
-    const hand: Hand = { opening: [], first: any, rest: any, energy: [], extra: EXTRA_CARDS }
     const { card, kinds, answers, why, spread } = topic
-    return draw(hand, deck, db, random, (shown) => ({
+    return draw(ANY_HAND, deck, db, random, (shown) => ({
       type,
       difficulty: 'easy',
       archetype,
       card,
       kinds,
-      cards: shown.map(([c, count]) => ({ print: c.id, name: c.name, count })),
+      cards: shown.map(shownCard),
       answers,
       why,
       spread,
@@ -471,7 +556,6 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
     const made =
       topicsFromFacts.get(archetype) ??
       factTopics(
-        archetype,
         (ofBuilds.get(archetype) ?? []).map((e) => e.list),
         found.facts.filter((f) => f.archetype === archetype),
         db,
@@ -501,41 +585,95 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
       () => 1,
       random,
     )
-    const deck = deckOf(list, db)
-    const copies = ([, { copies }]: [Card, { copies: number }]) => copies
-    const [given] = pick(
-      [...deck].filter(([c]) => topic.isGiven(c)),
-      copies,
-      random,
-    )
-    // The card, and what explains it in play. A game starts with a Basic, so one is always shown.
-    const basics = [...deck].filter(
-      ([c]) => c.kind === 'pokemon' && c.stage === 'Basic' && !topic.hides(c),
-    )
-    const opening: Card[] | undefined =
-      given.kind === 'pokemon'
-        ? (lineOf(given, deck) ?? candyLineOf(given, deck, db))
-        : basics.length
-          ? [pick(basics, copies, random)[0], given]
-          : undefined
-    if (!opening || opening.some((c) => c.name === topic.card)) return undefined
-    const drawn: Deck = new Map([...deck].filter(([c]) => opening.includes(c) || !topic.hides(c)))
-    const any = () => true
-    const hand: Hand = { opening, first: any, rest: any, energy: [], extra: EXTRA_CARDS }
+    const made = handWith(topic.isGiven, (c) => !topic.hides(c), deckOf(list, db), db, random)
+    if (!made || made.hand.opening.some((c) => c.name === topic.card)) return undefined
     const { card, kinds, answers, why, spread, otherCard, oneKind, link } = topic
-    return draw(hand, drawn, db, random, (shown) => ({
+    return draw(made.hand, made.drawn, db, random, (shown) => ({
       type: 'fact',
       difficulty: 'hard',
       archetype,
       card,
       kinds,
-      cards: shown.map(([c, count]) => ({ print: c.id, name: c.name, count })),
+      cards: shown.map(shownCard),
       answers,
       why,
       spread,
       otherCard,
       ...(oneKind && { oneKind }),
       ...(link && { evidence: { older: link.older, newer: link.newer } }),
+    }))
+  }
+
+  const popular = popularCards(
+    [...ofBuilds.values()]
+      .filter((all) => all.length >= ENOUGH_ENTRIES)
+      .map((all) => all.map((e) => e.list)),
+    db,
+  )
+  const techs = new Map<string, TechTopic[]>()
+  const techTopicsOf = (archetype: string): TechTopic[] => {
+    const made =
+      techs.get(archetype) ??
+      techTopics(
+        archetype,
+        (ofBuilds.get(archetype) ?? []).map((e) => e.list),
+        found.facts.filter((f) => f.archetype === archetype),
+        popular,
+        db,
+      )
+    techs.set(archetype, made)
+    return made
+  }
+
+  /** A tech question from a list that plays the right choice, with wrong ones it doesn't play. */
+  const askTech = (
+    list: SavedList,
+    sort: 'goes-with' | 'might-play',
+    random: () => number,
+  ): TechQuestion | undefined => {
+    if (!isArchetype(list.archetype)) return undefined
+    const archetype = factArchetype(list.archetype)
+    const plays = playedCards(list, db)
+    const deck = deckOf(list, db)
+    const askable = techTopicsOf(archetype)
+      .filter((t) => (t.given ? 'goes-with' : 'might-play') === sort && plays.has(t.right.key))
+      .filter((t) => !t.given || [...deck.keys()].some(t.given.is))
+      .map((t) => ({ ...t, wrong: t.wrong.filter((w) => !plays.has(w.key)) }))
+      .filter((t) => t.wrong.length >= WRONG_CHOICES)
+    if (!askable.length) return undefined
+    // Each fact as likely, however many pairs of its cards can be asked about, and each tech.
+    const groups = [...Map.groupBy(askable, (t) => t.fact ?? t).values()]
+    const topic = pick(
+      pick(groups, () => 1, random),
+      () => 1,
+      random,
+    )
+    const { given, right, card, why, shows } = topic
+    const made = given
+      ? handWith(given.is, shows, deck, db, random)
+      : { hand: ANY_HAND, drawn: new Map([...deck].filter(([c]) => shows(c))) as Deck }
+    if (!made || made.hand.opening.some((c) => c.name === db.cardOfPrint(right.print)!.name))
+      return undefined
+    // Pokémon beside a Pokémon, so the right one doesn't stand out, and others only if those run out.
+    const wrong = topic.wrong
+      .map((w) => ({ w, order: random() + (w.kind === right.kind ? 0 : 1) }))
+      .sort((a, b) => a.order - b.order)
+      .slice(0, WRONG_CHOICES)
+      .map(({ w }) => w)
+    const choices = [right, ...wrong]
+      .map(({ print, name, share }) => ({ print, name, share }))
+      .sort((a, b) => (a.name < b.name ? -1 : 1))
+    return draw(made.hand, made.drawn, db, random, (shown) => ({
+      type: 'tech',
+      difficulty: given ? 'hard' : 'medium',
+      archetype,
+      card,
+      ...(given && { otherCard: given.saved }),
+      cards: shown.map(shownCard),
+      choices,
+      answer: right.name,
+      why,
+      ...(given && { evidence: { older: given.link.older, newer: given.link.newer } }),
     }))
   }
 
@@ -560,7 +698,7 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
       if (answers.length > MOST_ANSWERS || !right.has(archetype)) return undefined
       const wrong = (alike.get(archetype) ?? []).filter((a) => !right.has(a))
       if (difficulty === 'easy' && wrong.length < WRONG_CHOICES) return undefined
-      const cards = shown.map(([c, count]) => ({ print: c.id, name: c.name, count }))
+      const cards = shown.map(shownCard)
       return {
         type: 'archetype',
         difficulty,
@@ -594,7 +732,7 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
         .map((e) => e.list),
     }))
     .filter((a) => a.known.length > 0 && a.played > 0)
-  return { archetypes, askArchetype, askCount, askFact, ...found }
+  return { archetypes, askArchetype, askCount, askFact, askTech, ...found }
 }
 
 /** How many questions one archetype gave, of each sort, and how often it was picked. */
@@ -607,7 +745,7 @@ export function writeQuestions(
   db: CardDb,
   { seed, count }: { seed: number; count: number },
 ): { questions: DrillQuestion[]; gave: Gave[]; facts: DeckFact[]; failed: number } {
-  const { archetypes, askArchetype, askCount, askFact, facts, failed } = questionWriter(
+  const { archetypes, askArchetype, askCount, askFact, askTech, facts, failed } = questionWriter(
     tournaments,
     db,
   )
@@ -621,6 +759,8 @@ export function writeQuestions(
       count: none(),
       energy: none(),
       fact: none(),
+      'goes-with': none(),
+      'might-play': none(),
     }
     return { ...a, gave }
   })
@@ -641,7 +781,9 @@ export function writeQuestions(
               askFact(list, 'fact', random))
             : sort === 'count' || sort === 'energy'
               ? askCount(list, sort, random)
-              : askArchetype(list, sort, random)
+              : sort === 'goes-with' || sort === 'might-play'
+                ? askTech(list, sort, random)
+                : askArchetype(list, sort, random)
         if (!question || questions.has(questionKey(question))) continue
         questions.set(questionKey(question), question)
         if (question.type === 'fact' && !question.evidence) rules++
