@@ -536,6 +536,7 @@ h3 {
 ) {
   --edge: var(--border);
   --fill: var(--surface);
+  --under: transparent;
   --cut-d: calc(var(--cut) * 0.7071);
   border: 1px solid transparent;
   border-radius: 0;
@@ -549,6 +550,13 @@ h3 {
       border-box padding-box,
     linear-gradient(
         135deg,
+        transparent calc(var(--cut-d) + 0.5px),
+        var(--under) calc(var(--cut-d) + 1.5px) calc(100% - var(--cut-d) - 1.5px),
+        transparent calc(100% - var(--cut-d) - 0.5px)
+      )
+      border-box padding-box,
+    linear-gradient(
+        135deg,
         transparent calc(var(--cut-d) - 0.5px),
         var(--edge) calc(var(--cut-d) + 0.5px) calc(100% - var(--cut-d) - 0.5px),
         transparent calc(100% - var(--cut-d) + 0.5px)
@@ -556,10 +564,13 @@ h3 {
       border-box;
 }
 
-/* Focus shows as a stronger edge, which follows the cut where an outline wouldn't. */
+/* Focus shows as a stronger edge, which follows the cut where an outline wouldn't. --under goes
+   opaque below the fill, or the edge colour would show through a see-through one (a page link)
+   and hide its text. */
 :is(button, select, textarea, input):focus-visible,
 .site-nav a:focus-visible {
   --edge: var(--accent-text);
+  --under: var(--surface);
   outline: none;
 }
 
