@@ -81,7 +81,8 @@ any card that neither draws, searches nor is a piece of the line.
 ## 5. Mega Rayquaza ex: 7 Energy, Fezandipiti ex or a second Rayquaza (waits)
 
 - **Waits for:** Mega Rayquaza ex, Terapagos ex, Fezandipiti ex, Crispin, Glass Trumpet, Cyrano,
-  and a goal the language can't say yet: an amount of Energy across all your Pokémon.
+  and a goal the language can't say yet: an amount of Energy in total, across all your Pokémon
+  (owner: the total only, no count for the Bench), of Fire and Lightning together.
 - **Goal:** Mega Rayquaza ex can use Storm Emerald, with at least 7 Fire and Lightning Energy on
   your Pokémon.
 - **In play:** Mega Rayquaza ex Active with the 3 Energy it needs, 5 in all; Terapagos ex and
@@ -113,8 +114,8 @@ any card that neither draws, searches nor is a piece of the line.
 - **Odds: 100%.**
 - **Mistakes:** retreating before the first Glass Trumpet, 0% (it attaches only to the Bench, so Mega
   Rayquaza ex stays 1 short); both Glass Trumpets before Blowtorch, 0% (6 Energy).
-- **Filled in:** the second Glass Trumpet (with one, the turn adds 4 at most, not 5), and the
-  Stadium, which Blowtorch needs as something to discard.
+- **Filled in:** the Stadium, which Blowtorch needs as something to discard, and where the Energy is
+  at the start. The two Glass Trumpets are the owner's (with one, the turn adds 4 at most).
 
 ## 7. Mega Venusaur ex: Ultra Ball before Lillie's Determination? (waits)
 
