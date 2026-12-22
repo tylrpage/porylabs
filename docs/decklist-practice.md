@@ -63,12 +63,12 @@ This is spaced repetition: what was missed is asked again after growing gaps, un
   a filter on, only those that match it.
 - **Players aren't told** a question is a repeat, or how many are due (owner): it looks like any
   other, before and after the answer. The developer view shows it (below).
-- **Still relevant** (owner): old questions are never kept or asked. A miss saves only the thing's
-  id, and today's set supplies a new question about it, so the answer follows the latest lists.
+- **Still relevant** (owner): old questions are never kept or asked. A miss saves only what
+  the question was about (kind, archetype, card), and today's set supplies a new question about it, so the answer follows the latest lists.
   - If the right answers changed since the miss, its gaps start over.
   - If today's set has nothing on it (the deck left the field, or its count now varies too much),
     it waits. After 30 days of that it is dropped.
-- Kept in this browser with the history: the thing's id, its gap, when it is due, and the right
+- Kept in this browser with the history: the thing's fields, its gap, when it is due, and the right
   answers when last asked.
 
 Why fixed gaps (the Leitner system) and not a fitted scheduler such as FSRS, which Anki offers:
@@ -85,7 +85,7 @@ browser's own history. It shows:
 
 - **Why this question now:** new (and the archetype's weight), or a repeat: when it was missed, which
   gap it is at, when it was due, and its right answers at the time if they have changed.
-- **How it was made:** its kind, difficulty and thing's id; every archetype's odds from the cards shown,
+- **How it was made:** its kind, difficulty and the thing it is about; every archetype's odds from the cards shown,
   or the spread of counts; the deck fact behind it, with how many lists it rests on and how it
   held in newer lists; the day of the set.
 - **The repeat list:** everything tracked, with its gap and next date, and a way to make one due now
@@ -199,19 +199,40 @@ Proposed home: a scheduled GitHub Action, with a Cloudflare token as a repo secr
 
 ## The server
 
-- `GET /api/decklist-practice?deck=<archetype>` returns a batch of 20 practice questions with their answers
-  and whys (batches: owner). The page fetches the next batch before the last one runs out, and
-  skips questions it has shown recently.
-- D1 database of its own, like shares. A batch is stored as one row, and the questions about one
-  thing as another, so a request reads a few rows. Rate limited per visitor like the other endpoints.
-- **Stored by thing, one set at a time:** each day's set holds about 5 questions for every thing it
-  can ask, so any miss still relevant can come back with other cards. By the counts above that is
-  roughly 500 to 600 things and 3,000 questions. The set replaces the last; nothing older stays.
-- A thing's id stays the same from day to day: the kind of question, the archetype and the card
-  (and a deck fact's other card), never a number given by the job.
-- For missed answers, `&again=<ids>` asks for questions about those things, by the ids earlier
-  questions carried.
-- It takes an archetype and those ids, nothing else. No endpoint takes the cards seen (ADR 0016).
+A D1 database of its own, like shares, with a Pages Function rate limited per visitor like the
+other endpoints.
+
+**Practice questions are found by what they are about** (owner: fields, not ids). One row each:
+
+| Field | Holds |
+|---|---|
+| kind | archetype, count, Energy count, or count from a deck fact |
+| archetype | the deck it is about |
+| card | the card counted; empty for an archetype question |
+| other card | the deck fact's other card, else empty |
+| difficulty | easy, medium, hard |
+| question | the cards shown, the choices, the right answers and the why |
+
+- **A thing** is kind + archetype + card + other card. New questions, cards or archetypes are more
+  rows; nothing is numbered, so nothing has to be fitted in between or renumbered. A new kind of
+  question is a new value of kind.
+- **One set at a time:** each day's set holds about 5 questions for every thing it can ask, so any
+  miss still relevant can come back with other cards. By the counts above that is roughly 500 to
+  600 things and 3,000 questions. The set replaces the last; nothing older stays.
+- **Cards are saved by print** and looked up by any print of the card, since a card's id in
+  `cards.json` moves to its newest reprint (`data/README.md`). An archetype is Limitless's name for
+  it: if they rename one, misses about it wait and are dropped like any other (above).
+- **Mixed practice** (no filter) reads a ready-made batch of 20, one row, written by the job with the
+  popular archetypes weighted. Picking at random from all 3,000 on each request would read them
+  all, and spend D1's free 5 million daily reads in about 1,600 requests.
+
+The page asks for one of (batches: owner):
+- the next mixed batch;
+- a batch by field: an archetype, a difficulty, a kind, a card, or any of them together;
+- one question for each of a list of things, for misses that are due.
+
+It fetches the next batch before the last runs out, and skips questions it has shown recently. No
+request takes the cards seen in a game (ADR 0016).
 
 ## Needed before building
 
