@@ -260,7 +260,8 @@ Later:
 - ☐ Deck practice ([ADR 0016](docs/adr/0016-deck-practice-from-real-lists.md); owner,
   2026-12-21): a public page that shows some of a deck's cards and asks its archetype, or how
   many copies of a card it plays. A daily job writes the questions; the site serves them in
-  batches. The accuracy test behind it is done (`tools/deck-reading/`)
+  batches. Designed in `docs/deck-practice.md`; the accuracy test behind it is done
+  (`tools/deck-reading/`)
 - ☐ The same model in the replay view, for finished games: archetype labels on Replays, and
   copies left. Never a public lookup
 - ☐ Ask Limitless about using results derived from their API, before that page launches

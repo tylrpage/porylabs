@@ -45,7 +45,8 @@ deploy per refresh).
 - Placement isn't used: it didn't help (below).
 - The source is Limitless's public tournament API. No published terms were found on using
   results derived from it, so porylabs asks Limitless before launch and credits them.
-- Open: where the job runs, how big a batch is, and how players answer.
+- The page, the questions and the job are specified in `docs/deck-practice.md`. Open: where the
+  job runs.
 
 **First accuracy test** (2026-12-21, `tools/deck-reading/`: `fetch.mjs`, then `accuracy.mjs`):
 500 lists from 2026-12-17 to 22, predicted from 4,913 distinct older lists, with the cards seen
