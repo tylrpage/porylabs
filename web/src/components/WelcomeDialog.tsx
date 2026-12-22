@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import Dialog from '../replay/Dialog.tsx'
+import DiscordLink from './DiscordLink.tsx'
 import Wordmark from './Wordmark.tsx'
 
 export const WELCOMED_KEY = 'welcomed'
@@ -52,6 +53,7 @@ export default function WelcomeDialog() {
         page to learn more about the site.
       </p>
       <div className="welcome-actions">
+        <DiscordLink invite onClick={close} />
         <button type="button" className="primary" onClick={close}>
           Sick
         </button>

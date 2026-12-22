@@ -31,6 +31,16 @@ describe('the welcome dialog', () => {
     expect(screen.queryByRole('heading', { name: 'Welcome!' })).not.toBeInTheDocument()
   })
 
+  it('links the Discord, which closes it for good', () => {
+    const { unmount } = show()
+    const discord = screen.getByRole('link', { name: 'Join our Discord' })
+    expect(discord).toHaveAttribute('href', 'https://discord.gg/rW6bq4uwzd')
+    fireEvent.click(discord)
+    unmount()
+    show()
+    expect(screen.queryByRole('heading', { name: 'Welcome!' })).not.toBeInTheDocument()
+  })
+
   it('stays until closed', () => {
     const { unmount } = show()
     unmount()
