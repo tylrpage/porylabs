@@ -8,6 +8,7 @@
   "marker": "🤖 **Claude (work queue)**: automated post, not written by the owner.",
   "instructions": "docs/queue-instructions.md",
   "model": "opus",
+  "modelIds": { "opus": "claude-opus-5-6" },
   "modelLabels": { "sonnet": "sonnet" },
   "modelChoice": {
     "classifier": "sonnet",

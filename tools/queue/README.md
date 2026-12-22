@@ -23,7 +23,8 @@ root and a project instructions file (porylabs: `docs/queue-instructions.md`).
 **Model:** before each issue the runner asks a cheap model (`modelChoice.classifier`, Sonnet)
 to pick one of `modelChoice.models` from the ticket and `modelChoice.rules`: one `claude -p`
 call from the temp folder, a few seconds. A model label overrides it; if the call fails or
-answers off-list, the config's `model`. The run prints the pick and why.
+answers off-list, the config's `model`. `modelIds` pins a name to an exact version (`opus` runs
+as `claude-opus-5-6`); a name not in it follows the CLI's own alias. The run prints the pick and why.
 
 **Blockers:** a line `**Blocked by:** #12, #14` in the issue body. A blocker is met when its
 issue is closed or `built`. Issues run in number order among those whose blockers are met.

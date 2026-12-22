@@ -1,7 +1,13 @@
 // Which model a queued issue runs on: a model label the owner added (e.g. `sonnet`) wins;
 // otherwise a cheap model reads the ticket against the config's `modelChoice.rules` and picks
 // one of `modelChoice.models`; if that fails or gives anything else, the config's `model`.
-export function modelFor({ labels, title, body }, config, classify) {
+// The name picked runs as the exact version `modelIds` gives it, if any.
+export function modelFor(issue, config, classify) {
+  const { model, why } = pick(issue, config, classify)
+  return { model: config.modelIds?.[model] ?? model, why }
+}
+
+function pick({ labels, title, body }, config, classify) {
   for (const [label, model] of Object.entries(config.modelLabels ?? {})) {
     if (labels.includes(label)) return { model, why: `label ${label}` }
   }
