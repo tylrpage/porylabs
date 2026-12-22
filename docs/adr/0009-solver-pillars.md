@@ -30,20 +30,23 @@ still runs them, reads "relevance" as "the map".
    Whether a play is allowed now, what it costs and what it does are the engine's alone.
 4. *(Folded into 5 on 2026-12-21; the number stays free, since tickets and code cite pillars by
    number.)*
-5. **The solver knows no card, goal or deck.** Card knowledge lives only in card files and in
-   the descriptions of the words they use. A goal only says which facts it wants. The solver
-   knows kinds of fact (where a card is, who is Active, what is attached) and holds each rule
-   about them once. A new card changes nothing in it.
+5. **The solver knows no card, goal or deck.** It only knows kinds of fact (where a card is,
+   who is Active, what is attached), and holds each rule about them once. What a card does
+   reaches it only through the descriptions of the card's words (pillar 8). A goal only says
+   which facts it wants. So a new card changes nothing in the solver.
 6. **"Can't" needs a reason that no card can change.** When in doubt, try it. A card or play is
    left out, or counted together with others, only when nothing the player could still do this
    turn makes it matter. A rule of the game is not reason enough: cards change rules (evolving
    on the turn a Pokémon was played, moving Prize cards). One exception (owner, 2026-12-21):
    plays that only thin the deck are left out until they are built.
 7. **A special case needs the owner's OK**, with the general rule it stands in for named.
-8. **Every DSL word is described once, from its own fields**, the ones the engine runs, for
-   every value they can hold: what it moves, what it changes, what it needs. The solver has no
-   rule for a combination of words: the engine plays it. A word, or a value of one, that isn't
-   read is **not known**: it may matter, and it is on the one list of how every word is read.
+8. **Each card word is described once, and that is all the solver learns about cards.** This is
+   how pillar 5 works. A card file says what its card does in words (the card DSL's) such as
+   "discard" and "search". Each word has one description, read from the same fields the engine
+   runs, for every value they can hold: what it moves, what it changes and what it needs. The
+   solver has no rule for a combination of words, because the engine plays it. A word, or a
+   value of one, that isn't read is **not known**: it may matter, and it goes on the one list
+   of how every word is read.
 9. **The odds are never too high, and never use what the player can't know.** Every number
    shown is odds a real line reaches: "at least X%" until the search is finished, exact after.
    Draws are chance, searches are choices, the prizes are unknown until the player could know
