@@ -3976,6 +3976,10 @@ Active" goals on real nodes have their own test.
 search more than when last kept, whose positions cost more than usual, and which plays and draws
 make the positions. The target is 20 s; it is a target, not a cap.
 
+**Test lines.** `docs/test-lines.md` holds complicated lines from the owner with their exact odds,
+worked out apart from the solver. The ones whose cards all have card files are tests
+(`solver/src/solver/tests/real_lines.rs`); the others wait for their cards.
+
 ## The line tree
 
 The answer from a node is a **line tree**: at each of the player's decisions the options the
