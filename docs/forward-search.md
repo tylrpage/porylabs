@@ -178,6 +178,11 @@ of the wide run's nodes, and the test lines that run. The forward search has 20 
 site's solver 60 s (it has no odds until it is done), its thinning off; `--thinning noSearches` or `all`
 turns it on. Odds above the exact ones known for a question are named, as are known odds that are stale,
 which are not compared with. `--quick` asks two questions.
+On 2026-12-22, with thinning on, the trial's 224 questions gave 156 level, 49 ahead, 11 behind and 8 with no
+answer from the site's solver. The solver as it was at the trial gives ADR 0017's 155, 50, 11 and 8 in this
+tool too: the one that moved (alakazam-gengar 29, Dunsparce) is a search cut off at 20 s that gets
+less far than it did then. With thinning off and the 3 test lines: 166 level, 53 ahead, 6 behind (all six cut
+off at 20 s) and 2 with no answer.
 
 **Test lines.** `docs/test-lines.md` holds complicated lines from the owner with their exact odds,
 worked out apart from the solver. The ones whose cards all have card files are tests
