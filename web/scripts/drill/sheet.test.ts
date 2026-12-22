@@ -1,0 +1,131 @@
+// @vitest-environment node
+// The drill sheet's server, over HTTP as the owner's browser uses it: what the page shows, and
+// that a bad mark and its note are still there when the sheet is built again.
+
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { CardDb } from '../../src/cards/db.ts'
+import type { CardData } from '../../src/cards/types.ts'
+import { type DrillQuestion, questionKey } from './questions.ts'
+import { sheetServer } from './sheet.ts'
+
+const db = new CardDb(
+  JSON.parse(
+    readFileSync(new URL('../../public/data/cards.json', import.meta.url), 'utf8'),
+  ) as CardData,
+)
+const shown = (name: string, count = 1) => ({ print: db.cardsByName(name)[0].id, name, count })
+
+const DRAGAPULT: DrillQuestion = {
+  type: 'archetype',
+  archetype: 'Dragapult',
+  cards: [shown('Dreepy', 2), shown("Boss's Orders"), shown('Ultra Ball')],
+  answers: [{ archetype: 'Dragapult', odds: 0.9 }],
+  why: 'Dragapult 90%. Dreepy says the most.',
+  odds: [
+    { archetype: 'Dragapult', odds: 0.9 },
+    { archetype: 'Dragapult Dusknoir', odds: 0.07 },
+  ],
+}
+const DUSKULL: DrillQuestion = {
+  ...DRAGAPULT,
+  archetype: 'Dusknoir',
+  cards: [shown('Duskull'), shown('Switch'), shown('Ultra Ball')],
+  answers: [{ archetype: 'Dusknoir', odds: 0.85 }],
+  why: 'Dusknoir 85%.',
+}
+
+let dir: string
+let file: string
+let close: () => Promise<void> = async () => {}
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'drill-sheet-'))
+  file = join(dir, 'drill-marks.json')
+})
+afterEach(async () => {
+  await close()
+  rmSync(dir, { recursive: true })
+})
+
+/** Builds the sheet from these questions and serves it, in place of the one before. */
+async function build(...questions: DrillQuestion[]) {
+  await close()
+  const server = sheetServer(questions, db, file)
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  close = () => new Promise((done) => server.close(() => done()))
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`
+  return {
+    page: () => fetch(url).then((r) => r.text()),
+    mark: (q: DrillQuestion, bad: boolean, note: string, type = 'application/json') =>
+      fetch(`${url}mark`, {
+        method: 'POST',
+        headers: { 'Content-Type': type },
+        body: JSON.stringify({ key: questionKey(q), bad, note }),
+      }).then((r) => r.status),
+  }
+}
+
+describe('the drill sheet', () => {
+  it('shows each question: its cards as pictures, the right answers with their odds, the why', async () => {
+    const html = await (await build(DRAGAPULT, DUSKULL)).page()
+    for (const { print } of [...DRAGAPULT.cards, ...DUSKULL.cards])
+      expect(html).toContain(`src="${db.cardOfPrint(print)!.image}"`)
+    expect(html).toContain('×2')
+    expect(html).toContain('<strong>Dragapult</strong> 90%')
+    expect(html).toContain('<strong>Dusknoir</strong> 85%')
+    expect(html).toContain('Dreepy says the most.')
+    expect(html).toContain('Boss&#39;s Orders')
+    expect(html).toContain('Not affiliated with Nintendo')
+  })
+
+  it('keeps a bad mark and its note when built again', async () => {
+    const first = await build(DRAGAPULT, DUSKULL)
+    expect(await first.mark(DRAGAPULT, true, 'Too easy </textarea>')).toBe(200)
+
+    const html = await (await build(DUSKULL, DRAGAPULT)).page()
+    expect(html).toContain('Too easy &lt;/textarea&gt;')
+    expect(html.match(/ checked/g)).toHaveLength(1)
+  })
+
+  it('still shows a marked question the new build does not have', async () => {
+    await (await build(DRAGAPULT)).mark(DRAGAPULT, true, 'Two decks fit')
+    const next = await build(DUSKULL)
+    expect(await next.page()).toContain('Two decks fit')
+    // Marking another keeps it.
+    await next.mark(DUSKULL, true, 'Unclear')
+    const html = await (await build()).page()
+    expect(html).toContain('Two decks fit')
+    expect(html).toContain('Unclear')
+  })
+
+  it('saves the whole question with its mark, for a session to read', async () => {
+    await (await build(DRAGAPULT)).mark(DRAGAPULT, true, 'Two decks fit')
+    const saved = JSON.parse(readFileSync(file, 'utf8'))
+    expect(saved).toEqual([
+      { markedAt: expect.any(String), note: 'Two decks fit', question: DRAGAPULT },
+    ])
+  })
+
+  it('takes a mark back', async () => {
+    const sheet = await build(DRAGAPULT)
+    await sheet.mark(DRAGAPULT, true, 'Oops')
+    await sheet.mark(DRAGAPULT, false, 'Oops')
+    expect(await sheet.page()).not.toContain('Oops')
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual([])
+  })
+
+  it('refuses a question it does not have, and a form another site could post', async () => {
+    const sheet = await build(DRAGAPULT)
+    expect(await sheet.mark(DUSKULL, true, '')).toBe(400)
+    expect(await sheet.mark(DRAGAPULT, true, '', 'text/plain')).toBe(400)
+  })
+
+  it('never overwrites a marks file it cannot read', async () => {
+    writeFileSync(file, '[{"note": ')
+    expect(() => sheetServer([DRAGAPULT], db, file)).toThrow(/drill-marks\.json/)
+    expect(readFileSync(file, 'utf8')).toBe('[{"note": ')
+  })
+})

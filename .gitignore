@@ -9,6 +9,8 @@ pkg/
 .claude/settings.local.json
 .claude/worktrees/
 review-sheet.html
+# Bad marks from `npm run drill-sheet`
+/drill-marks.json
 .queue/
 # Reports pulled by `npm run reports` (players' games and notes: never commit)
 /reports/

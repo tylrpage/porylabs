@@ -1,0 +1,114 @@
+// The model decklist drilling's questions rest on (ADR 0016): every distinct real list is a
+// candidate, weighted by how recently and how often it was played, and the cards shown raise or
+// lower it. An archetype's odds are the share its candidates hold. Cards count by name, all
+// kinds and prints together. Local and in the job only: never a public lookup (ADR 0016).
+
+import { countsByName, type SavedTournament } from '../decklists/standings.ts'
+
+// Settled by the accuracy test (tools/deck-reading/accuracy.mjs, 2026-12-21).
+/** A play counts half for every this many days it is older than the newest tournament. */
+const HALF_LIFE_DAYS = 7
+/** What a copy shown that the list doesn't play does to its weight, as a natural log. */
+const MISS = -3
+
+const DAY = 864e5
+
+/** Limitless's name for the decks it doesn't sort: no archetype, so never asked or offered. */
+const UNSORTED = 'Other'
+
+/** Whether Limitless named the deck. The model and the questions leave out the rest. */
+export const isArchetype = (name: string | null): name is string =>
+  name !== null && name !== UNSORTED
+
+/** One distinct list, whoever played it. */
+export interface Candidate {
+  /** Copies of each name. */
+  counts: Record<string, number>
+  /** Its weight before any card is shown, under each archetype name it was played as. */
+  weights: Map<string, number>
+}
+
+export interface ArchetypeOdds {
+  archetype: string
+  /** 0 to 1; all archetypes' add up to 1. */
+  odds: number
+}
+
+/** The date of the newest tournament, which ages are counted from. */
+export const newestDate = (tournaments: SavedTournament[]): number =>
+  tournaments.reduce((newest, t) => Math.max(newest, Date.parse(t.date)), 0)
+
+/** The same text for two lists with the same copies of every name. */
+export const listKey = (counts: Record<string, number>): string =>
+  Object.keys(counts)
+    .sort()
+    .map((name) => `${counts[name]} ${name}`)
+    .join('|')
+
+export function candidates(tournaments: SavedTournament[]): Candidate[] {
+  const newest = newestDate(tournaments)
+  const byKey = new Map<string, Candidate>()
+  for (const { date, lists } of tournaments) {
+    const weight = 2 ** (-(newest - Date.parse(date)) / DAY / HALF_LIFE_DAYS)
+    for (const { archetype, cards } of lists) {
+      if (!isArchetype(archetype)) continue
+      const counts = countsByName(cards)
+      const key = listKey(counts)
+      const candidate = byKey.get(key) ?? { counts, weights: new Map<string, number>() }
+      candidate.weights.set(archetype, (candidate.weights.get(archetype) ?? 0) + weight)
+      byKey.set(key, candidate)
+    }
+  }
+  return [...byKey.values()]
+}
+
+/** How many ways n of c copies can be the ones shown. */
+function choose(c: number, n: number): number {
+  let ways = 1
+  for (let i = 0; i < n; i++) ways = (ways * (c - i)) / (i + 1)
+  return ways
+}
+
+/** Every archetype's odds given the cards shown, likeliest first. */
+export function archetypeOdds(
+  candidates: Candidate[],
+  shown: { name: string; count: number }[],
+): ArchetypeOdds[] {
+  const seen = Object.entries(countsByName(shown.map((s) => ({ ...s, print: '' }))))
+  const totals = new Map<string, number>()
+  let total = 0
+  for (const { counts, weights } of candidates) {
+    let likelihood = 1
+    for (const [name, n] of seen) {
+      const plays = counts[name] ?? 0
+      const have = Math.min(n, plays)
+      likelihood *= choose(plays, have) * Math.exp((n - have) * MISS)
+    }
+    for (const [archetype, weight] of weights) {
+      totals.set(archetype, (totals.get(archetype) ?? 0) + weight * likelihood)
+      total += weight * likelihood
+    }
+  }
+  return [...totals]
+    .map(([archetype, t]) => ({ archetype, odds: t / total }))
+    .sort((a, b) => b.odds - a.odds || (a.archetype < b.archetype ? -1 : 1))
+}
+
+/** The right answers together hold this much of the odds. */
+const HELD = 0.8
+/** Any archetype at these odds is right too. */
+const REASONABLE = 0.1
+const ROUNDING = 1e-9
+
+/**
+ * The archetypes that are reasonable from the cards shown: the fewest that together hold 80% of
+ * the odds, plus any other at 10% or more. Takes the odds likeliest first, and keeps the order.
+ */
+export function rightAnswers(odds: ArchetypeOdds[]): ArchetypeOdds[] {
+  let held = 0
+  return odds.filter((o) => {
+    const right = held < HELD - ROUNDING || o.odds >= REASONABLE - ROUNDING
+    held += o.odds
+    return right
+  })
+}

@@ -622,6 +622,20 @@ One of several different cards that share a name, such as the two Dunsparce. Pri
 text are the same kind.
 _Avoid_: print (one kind can have many), version
 
+**Archetype**:
+What sort of deck a list is, by the name Limitless gives it, such as "Mega Rayquaza". Its "Other" is
+not one.
+_Avoid_: variant, build (a list within an archetype)
+
+**Right answer**:
+Every answer to a drill question that is reasonable from the cards shown. There can be several, and
+any of them scores.
+_Avoid_: correct deck, the answer (as if there were one)
+
+**Drill sheet**:
+The local page where the owner judges drill questions and marks the bad ones. Not on the site.
+_Avoid_: review sheet alone (that is the draft cards')
+
 **Deck fact**:
 How one card in a deck changes the odds of another, within an archetype, such as "Dragapult with
 Blaziken ex rarely plays Crushing Hammer". It is a drill question's why.

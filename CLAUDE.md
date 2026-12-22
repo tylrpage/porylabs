@@ -108,6 +108,8 @@ merge commit, never pushing): `docs/parallel-sessions.md`.
   wasm-pack on CI and Cloudflare Pages).
 - Tests run over real tournament decklists (`data/test-decklists.json`); nothing from them
   is published.
+- Decklist drilling (`docs/decklist-drilling.md`, `web/scripts/drill/`): `npm run drill-sheet` serves its
+  questions locally for the owner to judge; bad marks are in `drill-marks.json` (not committed).
 - Sharing: decklists encoded in the URL (lz-string), no server. Replays (record + goals +
   notes) are saved in the browser and shared as Replay files (M6.3); reports go to a free D1
   database through a Pages Function. Share links (M6.5, [ADR 0015](docs/adr/0015-share-links-on-the-server.md))

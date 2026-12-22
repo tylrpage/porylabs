@@ -2,7 +2,8 @@
 
 The page where a player practises reading a deck from a few of its cards (M10). Why it is built
 this way, and the model behind it: [ADR 0016](adr/0016-decklist-drilling-from-real-lists.md). Status:
-designed 2026-12-21, not built. **(owner)** marks what the owner decided; the rest is proposed.
+designed 2026-12-21; the model, the archetype questions and the drill sheet are built
+(`web/scripts/drill/`), the page isn't. **(owner)** marks what the owner decided; the rest is proposed.
 
 ## The page
 
@@ -217,6 +218,25 @@ In archetypes with 60 or more entries, for cards at least half the lists play (2
 counts, 300 have one right count, 262 two, 85 more. Of 38 basic Energy counts: 15, 15 and 8.
 Basic Energy goes well above 4 (Mega Excadrill plays 15 or 16 Metal), so it is answered with a
 number, not 0 to 4.
+
+## The drill sheet
+
+`npm run drill-sheet` (from `web/`) writes questions from the downloaded lists and serves them on
+a page on this computer only, for the owner to judge: the cards, the right answers with their
+odds, the why, and the other archetypes' odds. It isn't part of the site. `-- --seed 2` gives
+other questions, `-- --count 100` more. The lists come from `node tools/deck-reading/fetch.mjs`.
+
+A bad question is marked with a note. Marks are saved at once in `drill-marks.json` at the repo's
+root (not committed), each with its whole question, so they stay when the questions are rebuilt; one the
+new build doesn't have is shown at the end.
+
+What the first questions settle, where the rules above leave it open (proposed):
+- **3 to 10 counts different cards.** Copies are drawn one by one, so a card can come up again
+  and shows ×N, without counting as another card.
+- **"Other" and unnamed lists are left out of the model**, so the odds are among named archetypes.
+- **Recent** is the 14 days before the newest tournament, for how often an archetype comes up.
+- **An archetype question's why** adds the card shown that says the most: the one whose share of
+  the right archetypes' lists is highest against its share of all other lists.
 
 ## Deck facts
 

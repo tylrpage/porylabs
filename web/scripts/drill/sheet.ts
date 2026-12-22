@@ -1,0 +1,193 @@
+// The drill sheet: drill questions on one local page for the owner to judge, as pictures of the
+// cards shown, the right answers with their odds and the why. A question can be marked as bad
+// with a note. Marks are saved to a file as they are made, each with its whole question, so they
+// outlive a rebuild, new lists and new rules. A page opened from disk can't save a file, so the
+// sheet is served on this computer only (drill-sheet.ts); it is no part of the site.
+
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { createServer, type IncomingMessage, type Server } from 'node:http'
+import type { CardDb } from '../../src/cards/db.ts'
+import type { ArchetypeOdds } from './model.ts'
+import { type DrillQuestion, questionKey, type ShownCard } from './questions.ts'
+
+export interface BadMark {
+  markedAt: string
+  note: string
+  question: DrillQuestion
+}
+
+/** The marks saved so far. Throws on a file it can't read, rather than start over and lose them. */
+export function readMarks(file: string): BadMark[] {
+  if (!existsSync(file)) return []
+  try {
+    return JSON.parse(readFileSync(file, 'utf8')) as BadMark[]
+  } catch (e) {
+    throw new Error(`Can't read the marks in ${file}`, { cause: e })
+  }
+}
+
+/** Writes beside the file first, so a crash midway leaves the old marks. */
+function saveMarks(file: string, marks: BadMark[]) {
+  writeFileSync(`${file}.tmp`, `${JSON.stringify(marks, null, 2)}\n`)
+  renameSync(`${file}.tmp`, file)
+}
+
+const ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+}
+const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ESCAPES[c])
+const percent = (x: number) => `${Math.round(100 * x)}%`
+
+function picture({ print, name, count }: ShownCard, db: CardDb): string {
+  const card = db.cardOfPrint(print)
+  const backup = card?.imageBackup
+    ? ` onerror="this.onerror=null;this.src='${escape(card.imageBackup)}'"`
+    : ''
+  const image = card?.image
+    ? `<img src="${escape(card.image)}" alt="" width="150" loading="lazy"${backup}>`
+    : ''
+  const copies = count > 1 ? ` <b>×${count}</b>` : ''
+  return `<li>${image}<span>${escape(name)}${copies}</span></li>`
+}
+
+const oddsLine = (odds: ArchetypeOdds[], bold: boolean) =>
+  odds
+    .map(({ archetype, odds }) => {
+      const name = escape(archetype)
+      return `${bold ? `<strong>${name}</strong>` : name} ${percent(odds)}`
+    })
+    .join(', ')
+
+function section(q: DrillQuestion, title: string, mark: BadMark | undefined, db: CardDb): string {
+  const right = new Set(q.answers.map((a) => a.archetype))
+  const others = q.odds.filter((o) => !right.has(o.archetype))
+  return `<section data-key="${escape(questionKey(q))}">
+<h2>${escape(title)}: Which deck is this?</h2>
+<ul class="cards">${q.cards.map((c) => picture(c, db)).join('')}</ul>
+<p>Right: ${oddsLine(q.answers, true)}</p>
+<p>Why: ${escape(q.why)}</p>
+<p class="made">The cards are from: ${escape(q.archetype)}. Not right: ${oddsLine(others, false) || 'nothing at 1% or more'}.</p>
+<div class="mark"><label><input type="checkbox"${mark ? ' checked' : ''}> Bad question</label>
+<label>Note <textarea rows="2">${escape(mark?.note ?? '')}</textarea></label>
+<span role="status"></span></div>
+</section>`
+}
+
+/** Saves a question's mark when its box or note changes. Typing a note marks it. */
+const SCRIPT = `
+for (const section of document.querySelectorAll('section')) {
+  const box = section.querySelector('input')
+  const note = section.querySelector('textarea')
+  const status = section.querySelector('[role=status]')
+  let last = Promise.resolve()
+  const save = () => {
+    const body = JSON.stringify({ key: section.dataset.key, bad: box.checked, note: note.value })
+    status.textContent = 'Saving…'
+    last = last.then(async () => {
+      try {
+        const res = await fetch('/mark', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
+        if (!res.ok) throw new Error(await res.text())
+        status.textContent = box.checked ? 'Marked as bad, saved' : 'Not marked'
+      } catch (e) {
+        status.textContent = 'NOT SAVED: is the sheet still running? ' + e.message
+      }
+    })
+  }
+  let typing
+  box.addEventListener('change', save)
+  note.addEventListener('input', () => {
+    if (note.value.trim()) box.checked = true
+    status.textContent = 'Saving…'
+    clearTimeout(typing)
+    typing = setTimeout(save, 400)
+  })
+  note.addEventListener('change', () => { clearTimeout(typing); save() })
+}
+`
+
+/** The page: this build's questions, then marked ones from earlier builds. */
+function page(questions: DrillQuestion[], marks: BadMark[], db: CardDb): string {
+  const markOf = new Map(marks.map((m) => [questionKey(m.question), m]))
+  const here = new Set(questions.map(questionKey))
+  const earlier = marks.filter((m) => !here.has(questionKey(m.question)))
+  const sections = questions.map((q, i) =>
+    section(q, String(i + 1), markOf.get(questionKey(q)), db),
+  )
+  const marked = earlier.map((m) => section(m.question, `Marked ${m.markedAt.slice(0, 10)}`, m, db))
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>porylabs drill sheet: ${questions.length} questions</title>
+<style>
+body { font: 15px/1.5 system-ui, sans-serif; max-width: 980px; margin: 2rem auto; padding: 0 1rem; color: #222; background: #fff; }
+section { border-top: 1px solid #ccc; padding: 1rem 0; }
+h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
+p { margin: .5rem 0; }
+.cards { display: flex; flex-wrap: wrap; gap: .75rem; list-style: none; margin: 0; padding: 0; }
+.cards li { width: 150px; } .cards img { display: block; border-radius: 7px; min-height: 209px; }
+.made, footer { color: #666; font-size: .85rem; }
+.mark { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.mark textarea { font: inherit; width: 24rem; max-width: 100%; vertical-align: middle; }
+section:has(input:checked) { background: #fdeeee; }
+footer { border-top: 1px solid #ccc; padding-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Drill sheet: ${questions.length} questions</h1>
+<p>Would each be a fair question, with the right answers right? Mark the bad ones and say why: marks save as you make them, for the next session to read.</p>
+${sections.join('\n')}
+${marked.length ? `<h1>Marked in earlier sheets</h1>\n${marked.join('\n')}` : ''}
+<footer>Not affiliated with Nintendo, The Pokémon Company, Creatures or GAME FREAK. Card images link to TCGdex. Lists from Limitless.</footer>
+<script>${SCRIPT}</script>
+</body>
+</html>
+`
+}
+
+async function readBody(req: IncomingMessage): Promise<string> {
+  const chunks: Buffer[] = []
+  for await (const chunk of req) chunks.push(chunk as Buffer)
+  return Buffer.concat(chunks).toString('utf8')
+}
+
+/** Serves the sheet at `/` and saves marks sent to `/mark` in `marksFile`. */
+export function sheetServer(questions: DrillQuestion[], db: CardDb, marksFile: string): Server {
+  readMarks(marksFile)
+  // Every question a page may have open: a mark taken back can be made again.
+  const known = new Map(questions.map((q) => [questionKey(q), q]))
+  const mark = (body: string): boolean => {
+    const { key, bad, note } = JSON.parse(body) as { key: string; bad: boolean; note: string }
+    const marks = readMarks(marksFile)
+    for (const m of marks)
+      if (!known.has(questionKey(m.question))) known.set(questionKey(m.question), m.question)
+    const question = known.get(key)
+    if (!question) return false
+    const others = marks.filter((m) => questionKey(m.question) !== key)
+    const made: BadMark = { markedAt: new Date().toISOString(), note: String(note), question }
+    saveMarks(marksFile, bad ? [...others, made] : others)
+    return true
+  }
+  return createServer(async (req, res) => {
+    const send = (status: number, type: string, text: string) =>
+      res.writeHead(status, { 'Content-Type': `${type}; charset=utf-8` }).end(text)
+    try {
+      if (req.method === 'POST' && req.url === '/mark') {
+        // JSON only: a browser lets another site send a plain form here, but not JSON.
+        const json = req.headers['content-type'] === 'application/json'
+        const body = await readBody(req)
+        if (json && mark(body)) send(200, 'text/plain', 'saved')
+        else send(400, 'text/plain', 'not a question on this sheet')
+      } else if (req.method === 'GET' && req.url === '/') {
+        send(200, 'text/html', page(questions, readMarks(marksFile), db))
+      } else send(404, 'text/plain', 'not found')
+    } catch (e) {
+      send(500, 'text/plain', String(e))
+    }
+  })
+}
