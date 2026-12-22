@@ -15,7 +15,7 @@
 //   node tools/queue/queue.mjs label <issue> [--add name]... [--remove name]...
 //   node tools/queue/queue.mjs requeue <issue>      (needs-owner -> queued)
 //   node tools/queue/queue.mjs create --title T --file body.md [--milestone M] [--label L]...
-//   node tools/queue/queue.mjs edit <issue> --file body.md [--title T]   (rewrite the body, e.g. an idea into a ticket)
+//   node tools/queue/queue.mjs edit <issue> --file body.md [--title T] [--milestone M]   (rewrite the body, e.g. an idea into a ticket)
 //   node tools/queue/queue.mjs close <issue> [--not-planned]   (an idea only: covered by tickets, or dropped)
 
 import { execFileSync, spawn } from 'node:child_process'
@@ -127,6 +127,17 @@ function viewIssue(n) {
 }
 
 const labelNames = (issue) => issue.labels.map((l) => l.name)
+
+// The arguments that put an issue in a milestone, made if it isn't there yet; none without one.
+function milestoneArgs(title) {
+  if (!title) return []
+  const all = ghApi(`repos/${CONFIG.repo}/milestones?state=all&per_page=100`)
+  if (!all.some((m) => m.title === title)) {
+    runGh(['api', `repos/${CONFIG.repo}/milestones`, '-f', `title=${title}`])
+  }
+  return ['--milestone', title]
+}
+
 const hasLabel = (issue, name) => labelNames(issue).includes(name)
 
 let botLoginCache
@@ -652,20 +663,14 @@ ${r.detail}`)
     const body = fs.readFileSync(flags.file === '-' ? 0 : flags.file, 'utf8')
     if (!flags.add.includes(L.idea)) refuseUnchecked(flags.title, body)
     const args = ['issue', 'create', '--title', flags.title, '--body-file', '-']
-    if (flags.milestone) {
-      const all = ghApi(`repos/${CONFIG.repo}/milestones?state=all&per_page=100`)
-      if (!all.some((m) => m.title === flags.milestone)) {
-        runGh(['api', `repos/${CONFIG.repo}/milestones`, '-f', `title=${flags.milestone}`])
-      }
-      args.push('--milestone', flags.milestone)
-    }
+    args.push(...milestoneArgs(flags.milestone))
     for (const l of flags.add) args.push('--label', l)
     console.log(gh(args, withFooter(body)).trim())
     break
   }
   case 'edit': {
     const [n] = flags.rest
-    if (!n || !flags.file) die('usage: edit <issue> --file body.md [--title T]')
+    if (!n || !flags.file) die('usage: edit <issue> --file body.md [--title T] [--milestone M]')
     const body = fs.readFileSync(flags.file === '-' ? 0 : flags.file, 'utf8')
     const issue = viewIssue(n)
     // Tickets written before the check (no General rule line yet) are edited as they are.
@@ -673,6 +678,7 @@ ${r.detail}`)
     if (!hasLabel(issue, L.idea) && checked) refuseUnchecked(flags.title ?? issue.title, body)
     const args = ['issue', 'edit', String(n), '--body-file', '-']
     if (flags.title) args.push('--title', flags.title)
+    args.push(...milestoneArgs(flags.milestone))
     gh(args, withFooter(body))
     console.log(`queue: rewrote #${n}.`)
     break
