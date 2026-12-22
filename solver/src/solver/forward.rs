@@ -23,12 +23,14 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
+use super::describe::{Reader, describe};
 use super::key::{Key, Keys};
 use super::map::chance::groups_of;
-use super::relevance::{Dealt, Relevance, Relevant};
+pub use super::relevance::NotSupported;
+use super::relevance::{Dealt, Relevance, Relevant, searches_to_hand};
 use super::{Horizon, Opened, Question, Search, SolveError, SpeedUps, open};
 use crate::cards;
-use crate::engine::{Chance, ChanceKind, Choice, ChoiceKind, Command, Effect, Pause, Pick, Session};
+use crate::engine::{Chance, ChanceKind, Choice, ChoiceKind, Command, Pause, Pick, Session};
 use crate::game::record::Contents;
 use crate::game::{Id, Print};
 use crate::profile::profile;
@@ -49,6 +51,9 @@ pub struct Odds {
     pub whole: bool,
     /// Each pass finished, in order.
     pub floors: Vec<Floor>,
+    /// The parts of the player's cards and of the cards in play that aren't supported: left out
+    /// of the search.
+    pub not_supported: Vec<NotSupported>,
     pub work: Work,
 }
 
@@ -175,6 +180,16 @@ pub fn forward(
     stop: &dyn Fn(u64) -> bool,
     on_floor: &mut dyn FnMut(&Floor),
 ) -> Result<Found, SolveError> {
+    forward_reading(question, Reader::default(), stop, on_floor)
+}
+
+/// `forward`, with the words' descriptions as `reader` reads them.
+pub(crate) fn forward_reading(
+    question: &Question,
+    reader: Reader,
+    stop: &dyn Fn(u64) -> bool,
+    on_floor: &mut dyn FnMut(&Floor),
+) -> Result<Found, SolveError> {
     assert!(
         question.horizon == Horizon::ThisTurn,
         "the forward search answers this turn's goals only"
@@ -210,7 +225,7 @@ pub fn forward(
     let named = prints
         .iter()
         .filter_map(|(print, n)| question.cards.print_kept(print).map(|print| (print, *n)));
-    let relevance = Relevance::new(question.cards, question.goal, search.player, named);
+    let relevance = Relevance::new(question.cards, question.goal, search.player, named, reader);
     let forward = Forward {
         keys,
         relevance,
@@ -231,7 +246,10 @@ pub fn forward(
         stop,
         stopped: Cell::new(false),
     };
-    let mut out = Odds::default();
+    let mut out = Odds {
+        not_supported: forward.relevance.not_supported(&s),
+        ..Odds::default()
+    };
     let (mut reach, mut step, mut last) = (0.0, REACH_STEP, 0);
     loop {
         let before = forward.positions.get();
@@ -588,7 +606,7 @@ impl<'a> Forward<'a, '_> {
             Command::UseStadium => state.stadium.iter().any(|&id| {
                 s.card(id)
                     .and_then(|c| cards::of(&c.id))
-                    .is_some_and(|d| d.stadium_use.is_some())
+                    .is_some_and(|d| d.stadium_use.is_some() && self.relevance.supports(d.print))
             }),
             Command::PlaceStart { .. } => true,
             Command::EndTurn | Command::Attack { .. } => false,
@@ -685,8 +703,11 @@ impl<'a> Forward<'a, '_> {
         let count = |set: &[Pick]| set.iter().filter(|pick| ignored(pick).is_some()).count();
         match choice.kind {
             ChoiceKind::Search => {
-                let roomy = matches!(s.effects_ahead().next(),
-                    Some(Effect::Search { filter, .. }) if relevant.roomy.contains(&filter));
+                let roomy = s.effects_ahead().next().is_some_and(|effect| {
+                    let moves = describe(effect).moves;
+                    let mut found = moves.iter().filter(|m| searches_to_hand(m));
+                    found.any(|m| relevant.roomy.contains(&m.cards))
+                });
                 let class_of =
                     |pick: &Pick| choice.options.iter().position(|o| o == pick).map(|i| &classes[i]);
                 let wanted = |set: &[Pick]| {

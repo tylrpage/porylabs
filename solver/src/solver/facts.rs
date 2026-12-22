@@ -21,6 +21,7 @@
 
 use std::sync::LazyLock;
 
+use super::describe::{At, How, On, describe};
 use crate::cards::{self, Script};
 use crate::engine::{BenchOf, BenchedFrom, BenchedPokemon, Condition, Count, Effect, Filter, Trigger, Whose};
 use crate::game::action::Zone;
@@ -33,7 +34,6 @@ pub(crate) static ANY: Filter = Filter {
 
 /// Evolution Pokémon cards: what a devolve puts back into the hand.
 static EVOLUTIONS: LazyLock<Filter> = LazyLock::new(cards::dsl::evolution_pokemon);
-static TOOLS: LazyLock<Filter> = LazyLock::new(cards::dsl::pokemon_tool);
 
 /// A discard: the player picks cards that pass `filter` from `from`.
 #[derive(Clone, Copy, Debug)]
@@ -71,10 +71,21 @@ pub(crate) enum Spot {
     Stadium,
 }
 
-/// The place a zone an effect names is, for what it moves; none for a zone the map has no
-/// place for by itself (sorted in the holes list, `map::holes::place`).
-fn zone_spot(zone: Zone) -> Option<Spot> {
-    crate::solver::map::holes::spot(zone)
+/// The map's places a place of the description is: none for one the map doesn't have yet (its
+/// holes list says so).
+fn spots(at: At) -> &'static [Spot] {
+    match at {
+        At::Hand => &[Spot::Hand],
+        At::Deck => &[Spot::Deck],
+        At::Discard => &[Spot::Discard],
+        At::Active => &[Spot::Active],
+        At::Bench => &[Spot::Bench],
+        At::InPlay => &[Spot::Active, Spot::Bench],
+        At::Attached(On::Active) => &[Spot::OnActive],
+        At::Attached(On::Benched) => &[Spot::OnBench],
+        At::Attached(On::Any) => &[Spot::OnActive, Spot::OnBench],
+        At::PlaceInDeck | At::Stack | At::Evolving => &[],
+    }
 }
 
 /// What an effect moves (ADR 0010, "a way holds what it moves"): the player's own cards that
@@ -88,18 +99,6 @@ pub(crate) struct MoveFact<'a> {
     pub(crate) to: Spot,
     pub(crate) drawn: bool,
     pub(crate) this: bool,
-}
-
-impl<'a> MoveFact<'a> {
-    fn new(cards: &'a Filter, from: Spot, to: Spot) -> MoveFact<'a> {
-        MoveFact {
-            cards,
-            from,
-            to,
-            drawn: false,
-            this: false,
-        }
-    }
 }
 
 /// What the solver reads of one effect, not counting the effects inside it (`Effect::inner`).
@@ -411,78 +410,62 @@ impl Effect {
         }
     }
 
-    /// What this effect moves of the player's own cards, by the effect's text (not the
-    /// effects inside it). The map of ways' catalogue reads it; a kind with none listed yet
-    /// moves nothing the map reads, and grows here as the map covers more pieces.
+    /// What this effect moves of the player's own cards (not the effects inside it), for the map
+    /// of ways: its description (`describe.rs`), in the map's places.
     pub(crate) fn moves(&self) -> Vec<MoveFact<'_>> {
-        match self {
-            // The chosen Benched Pokémon to the Active Spot, the Active to the Bench, each
-            // through its filter.
-            Effect::SwitchActive {
-                whose: Whose::Yours,
-                filter,
-                active,
-            } => vec![
-                MoveFact::new(filter, Spot::Bench, Spot::Active),
-                MoveFact::new(active, Spot::Active, Spot::Bench),
-            ],
-            // The chosen attached card from one of your Pokémon to another: as the map reads
-            // places, from a Benched Pokémon to the Active and from the Active to the Bench.
-            Effect::MoveAttached { filter } => vec![
-                MoveFact::new(filter, Spot::OnBench, Spot::OnActive),
-                MoveFact::new(filter, Spot::OnActive, Spot::OnBench),
-            ],
-            // A search of the deck or a recovery from the discard pile: the chosen cards
-            // from where it looks to where it puts them (the hand, the Bench, the deck).
-            Effect::Search { from, filter, to, .. } => match (zone_spot(*from), zone_spot(*to)) {
-                (Some(from), Some(to)) => vec![MoveFact::new(filter, from, to)],
-                _ => Vec::new(),
-            },
-            // A card from the discard pile attached to a Benched Pokémon.
-            Effect::Attach {
-                from: Zone::Discard,
-                filter,
-                to: Zone::Bench,
-                ..
-            } => vec![MoveFact::new(filter, Spot::Discard, Spot::OnBench)],
-            // The chosen cards from the hand to the discard pile (a discard cost).
-            Effect::Discard {
-                from: Zone::Hand,
-                filter,
-                ..
-            } => vec![MoveFact::new(filter, Spot::Hand, Spot::Discard)],
-            // A draw: cards from the deck to the hand, whichever they are.
-            Effect::Draw { .. } | Effect::DrawUntil { .. } | Effect::DrawFor { .. } => vec![MoveFact {
-                drawn: true,
-                ..MoveFact::new(&ANY, Spot::Deck, Spot::Hand)
-            }],
-            // The chosen Pokémon Tools of the player's, from their Pokémon in play to the
-            // discard pile (the opponent's are theirs).
-            Effect::DiscardTools { .. } => vec![
-                MoveFact::new(&TOOLS, Spot::OnActive, Spot::Discard),
-                MoveFact::new(&TOOLS, Spot::OnBench, Spot::Discard),
-            ],
-            // The Pokémon using the Ability, with its attached cards, from wherever it is in
-            // play into the deck.
-            Effect::ShuffleThisPokemonIntoDeck => [Spot::Active, Spot::Bench]
-                .into_iter()
-                .map(|from| MoveFact {
-                    this: true,
-                    ..MoveFact::new(&ANY, from, Spot::Deck)
-                })
-                .collect(),
-            _ => Vec::new(),
+        let mut out = Vec::new();
+        for m in describe(self).moves {
+            // The hand shuffled into the deck is on the map's holes list.
+            if !m.whose.yours() || (m.from, m.to) == (At::Hand, At::Deck) {
+                continue;
+            }
+            for &from in spots(m.from) {
+                for &to in spots(m.to).iter().filter(|to| **to != from) {
+                    out.push(MoveFact {
+                        cards: m.cards,
+                        from,
+                        to,
+                        drawn: m.how == How::Drawn,
+                        this: m.how == How::This,
+                    });
+                }
+            }
         }
+        out
     }
 
     /// The effects that run inside this one: `When`'s `then`, `FlipCoin`'s `heads`, each
     /// step of each of `Modes`' modes.
-    fn inner(&self) -> Vec<&Effect> {
+    pub(crate) fn inner(&self) -> Vec<&Effect> {
         match self {
-            Effect::When { then, .. } => vec![then],
+            Effect::When { condition: _, then } => vec![then],
             Effect::FlipCoin { heads } => heads.as_deref().into_iter().collect(),
             Effect::Modes(modes) => modes.iter().flatten().collect(),
-            _ => Vec::new(),
+            Effect::Discard { .. }
+            | Effect::Search { .. }
+            | Effect::ShuffleDeck
+            | Effect::SwitchActive { .. }
+            | Effect::ShuffleHandIntoDeck { .. }
+            | Effect::EvolveSkippingStage1
+            | Effect::Draw { .. }
+            | Effect::ShuffleThisPokemonIntoDeck
+            | Effect::SpecialCondition { .. }
+            | Effect::DrawUntil { .. }
+            | Effect::Lockout(_)
+            | Effect::Lasting(_)
+            | Effect::DrawFor { .. }
+            | Effect::Attach { .. }
+            | Effect::MoveAttached { .. }
+            | Effect::Devolve { .. }
+            | Effect::HandToDeckBottom { .. }
+            | Effect::OpponentDraws { .. }
+            | Effect::DiscardTools { .. }
+            | Effect::ThisTurn(_)
+            | Effect::SelfDamage { .. }
+            | Effect::AttackDamage { .. }
+            | Effect::Counters { .. }
+            | Effect::MoveCounters { .. }
+            | Effect::Unclassified => Vec::new(),
         }
     }
 

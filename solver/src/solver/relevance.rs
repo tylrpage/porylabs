@@ -9,26 +9,26 @@
 //! counts all ignored cards as one kind.
 //!
 //! **Errs towards relevant.** A card wrongly called relevant costs time; one wrongly ignored
-//! loses a line, so odds are too low, never too high. So every effect word, condition and
-//! continuous effect is sorted here by name with no catch-all, a new one doesn't compile until
-//! it is, and one whose use can't be told is relevant. Whether a play is allowed, and what it
-//! does, is the engine's alone (ADR 0009, "the map proposes, the engine decides").
+//! loses a line, so odds are too low, never too high. What a card's effects do is read from their
+//! descriptions alone (`describe.rs`): no effect word is named here, only the kinds of fact a
+//! description is made of (a move, a change, a need). Whether a play is allowed, and what it
+//! does, is the engine's alone (ADR 0009, pillar 3).
 //!
-//! Left out, all of which can only lower the odds: cards a Knock Out by an Ability would take
-//! from the prizes, and a play whose only gain is a thinner deck.
+//! A part of a card with something not known in its description is **not supported**: it is left
+//! out and named (`Relevance::not_supported`), and the rest of the card counts. Also left out,
+//! which can only lower the odds: a play whose only gain is a thinner deck.
 
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
+use super::describe::{At, Change, Does, How, Move, Needs, NotKnown, Reader};
 use super::{Goal, Place};
 use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, Ability, CardDef, CardEffect, Script};
 use crate::engine::{
-    Condition, ContinuousEffect, ContinuousKind, Each, Effect, Filter, InPlay, ModifierKind, Restriction,
-    Role, Session, Trigger, Whose,
+    Condition, ContinuousEffect, Filter, InPlay, Role, Session, Trigger, continuous::Source,
 };
-use crate::game::action::Zone;
 use crate::game::queries::{
     abilities_used_this_turn, ability_uses_this_turn, energy_attached_this_turn, knocked_out_last_turn,
     supporter_played_this_turn,
@@ -60,7 +60,11 @@ struct Turn<'a> {
     evolvable: BTreeSet<&'a str>,
     /// The names of the player's Pokémon in play.
     in_play: BTreeSet<&'a str>,
-    /// Of those, the ones on the Bench.
+    /// The names of every card of their stacks: what a devolved or returned Pokémon gives.
+    stacked: BTreeSet<&'a str>,
+    /// Cards are in a known place in the player's deck (its top or bottom).
+    placed: bool,
+    /// The names in `in_play` on the Bench.
     benched: BTreeSet<&'a str>,
     /// The ones in play whose Ability hasn't been used.
     ready: BTreeSet<&'a str>,
@@ -143,8 +147,9 @@ struct Wants<'a> {
     hand_size: bool,
     /// How many of the player's Pokémon are on the Bench matters (a draw "for each").
     bench_count: bool,
-    /// Cards wanted in the discard pile: what an attachment from it takes.
-    discarded: Vec<&'static Filter>,
+    /// The moves out of the deck and the discard pile that bring something wanted: what makes a
+    /// card worth putting there.
+    takes: Vec<Move<'static>>,
 }
 
 impl Wants<'_> {
@@ -157,13 +162,166 @@ impl Wants<'_> {
             self.energy as usize,
             self.hand_size as usize,
             self.bench_count as usize,
-            self.discarded.len(),
+            self.takes.len(),
         ]
     }
 }
 
+/// A part of a card the search leaves out, since something its text does isn't known.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NotSupported {
+    pub card: Print,
+    /// The Ability's or attack's name; `None` for a Trainer's or Energy's text.
+    pub part: Option<String>,
+    /// What isn't known.
+    pub what: &'static str,
+    /// It could run before this turn's goal is checked. An attack, or a trigger of the
+    /// opponent's turn, couldn't.
+    pub this_turn: bool,
+}
+
+/// A script as described: every effect in it, and its conditions.
+struct Read {
+    script: &'static Script,
+    does: Does<'static>,
+}
+
+/// A continuous effect as described.
+struct Lasting {
+    effect: &'static ContinuousEffect,
+    changes: Vec<Change>,
+}
+
+/// What a card file's text does this turn: a Trainer's or Energy's, or a Pokémon's Ability.
+struct Text {
+    scripts: Vec<Read>,
+    lasting: Vec<Lasting>,
+    /// Why it isn't supported, if it isn't.
+    not_known: Vec<NotKnown>,
+    /// A script of it runs by itself on another play (an attachment, a Pokémon put into play),
+    /// so it runs even when it isn't supported, and may take cards nothing here knows of.
+    runs_unread: bool,
+}
+
+/// The descriptions of a script's effects as one.
+fn read_script(reader: Reader, script: &'static Script) -> Read {
+    let mut all = Vec::new();
+    for effect in script.costs.iter().chain(&script.steps) {
+        reader.effect(effect, &mut all);
+    }
+    let mut does = Does::default();
+    does.needs
+        .extend(script.conditions.iter().map(|c| Needs::Holds(*c)));
+    for one in all {
+        does.moves.extend(one.moves);
+        does.changes.extend(one.changes);
+        does.needs.extend(one.needs);
+        does.not_known = match (does.not_known, one.not_known) {
+            (Some(known), Some(new)) if new.wholly && !known.wholly => Some(new),
+            (known, new) => known.or(new),
+        };
+    }
+    Read { script, does }
+}
+
+impl Text {
+    fn of(reader: Reader, def: &'static CardDef) -> Text {
+        // The scripts a play of the card runs, and those that run by themselves on another play.
+        let mut played: Vec<&'static Script> = def.stadium_use.iter().collect();
+        let mut fired: Vec<&'static Script> = Vec::new();
+        match &def.effect {
+            CardEffect::Item(script) | CardEffect::Supporter(script) => played.push(script),
+            CardEffect::Pokemon(pokemon) => {
+                if let Some(ability) = &pokemon.ability {
+                    match ability.trigger {
+                        Some(_) => fired.push(&ability.script),
+                        None => played.push(&ability.script),
+                    }
+                }
+            }
+            CardEffect::Energy(energy) => fired.extend(energy.on_attach.iter().map(|t| &t.script)),
+            CardEffect::Tool | CardEffect::Stadium => {}
+        }
+        let read = |script| read_script(reader, script);
+        let played: Vec<Read> = played.into_iter().map(read).collect();
+        let fired: Vec<Read> = fired.into_iter().map(read).collect();
+        let watching: Vec<Read> = def.when_benched.iter().map(|t| read(&t.script)).collect();
+        let lasting: Vec<(&'static ContinuousEffect, Does)> = def
+            .continuous
+            .iter()
+            .filter(|e| !matches!(e.source, Source::Attack(_)))
+            .map(|e| (e, reader.continuous(e)))
+            .collect();
+        let mut not_known: Vec<NotKnown> = played
+            .iter()
+            .chain(&fired)
+            .chain(&watching)
+            .map(|read| &read.does)
+            .chain(lasting.iter().map(|(_, does)| does))
+            .filter_map(|does| does.not_known)
+            .collect();
+        let acts = |read: &Read| !read.does.moves.is_empty() || !read.does.changes.is_empty();
+        if watching.iter().any(acts) {
+            not_known.push(NotKnown {
+                what: "what it does each time a Pokémon is put onto a Bench",
+                wholly: false,
+            });
+        }
+        let unread = |read: &Read| acts(read) || read.does.not_known.is_some_and(|n| n.wholly);
+        let runs_unread = !not_known.is_empty() && fired.iter().chain(&watching).any(unread);
+        Text {
+            scripts: played.into_iter().chain(fired).collect(),
+            lasting: lasting
+                .into_iter()
+                .map(|(effect, does)| Lasting {
+                    effect,
+                    changes: does.changes,
+                })
+                .collect(),
+            not_known,
+            runs_unread,
+        }
+    }
+
+    fn supported(&self) -> bool {
+        self.not_known.is_empty()
+    }
+}
+
+/// What isn't known of the parts of a card that never run before this turn's goal is checked: each
+/// attack, with its own continuous effects, and a trigger on the opponent's damage.
+fn not_this_turn(reader: Reader, def: &'static CardDef) -> Vec<(Option<String>, NotKnown)> {
+    let not_known = |script| read_script(reader, script).does.not_known;
+    let mut out = Vec::new();
+    if let CardEffect::Pokemon(pokemon) = &def.effect {
+        for (name, script) in &pokemon.attacks {
+            out.extend(not_known(script).map(|n| (Some(name.to_string()), n)));
+        }
+    }
+    for effect in &def.continuous {
+        if let Source::Attack(name) = effect.source {
+            let not_known = reader.continuous(effect).not_known;
+            out.extend(not_known.map(|n| (Some(name.to_string()), n)));
+        }
+    }
+    out.extend(
+        def.when_damaged
+            .iter()
+            .filter_map(|t| Some((None, not_known(&t.script)?))),
+    );
+    out
+}
+
 pub(super) struct Relevance<'a> {
     cards: &'a Cards,
+    reader: Reader,
+    /// Each card file's text, as asked for.
+    texts: RefCell<HashMap<&'static str, Rc<Text>>>,
+    /// One of the player's cards may put cards in a known place in their deck.
+    places: bool,
+    /// Something not supported runs by itself on a play of the player's cards, so no two cards
+    /// can be called alike.
+    runs_unread: bool,
     goal: &'a Goal,
     player: Player,
     /// The player's prints: how many of each, the card and its card file.
@@ -228,38 +386,44 @@ fn wants_in_play(goal: &Goal, print: &str, card: &Card) -> bool {
     }
 }
 
-/// An effect and every effect inside it.
-fn with_inner<'e>(effect: &'e Effect, out: &mut Vec<&'e Effect>) {
-    out.push(effect);
-    match effect {
-        Effect::When { then, .. } => with_inner(then, out),
-        Effect::FlipCoin { heads: Some(heads) } => with_inner(heads, out),
-        Effect::Modes(modes) => modes.iter().flatten().for_each(|e| with_inner(e, out)),
-        _ => {}
-    }
-}
-
-/// Whether the player draws by it.
-fn draws_cards(effect: &Effect) -> bool {
-    matches!(
-        effect,
-        Effect::Draw { .. } | Effect::DrawUntil { .. } | Effect::DrawFor { .. }
-    )
-}
-
-/// Every effect of a script, its costs first.
-fn effects(script: &Script) -> Vec<&Effect> {
-    let mut out = Vec::new();
-    for effect in script.costs.iter().chain(&script.steps) {
-        with_inner(effect, &mut out);
-    }
-    out
-}
-
 /// The ways a card's effect runs in the player's turn.
 struct Run {
-    script: &'static Script,
+    text: Rc<Text>,
+    /// Which of the text's scripts.
+    script: usize,
     ability: Option<&'static Ability>,
+}
+
+impl Run {
+    fn does(&self) -> &Does<'static> {
+        &self.text.scripts[self.script].does
+    }
+
+    fn script(&self) -> &'static Script {
+        self.text.scripts[self.script].script
+    }
+}
+
+/// Whether a place is in play.
+fn in_play(at: At) -> bool {
+    match at {
+        At::Active | At::Bench | At::InPlay | At::Stack | At::Evolving | At::Attached(_) => true,
+        At::Hand | At::Deck | At::PlaceInDeck | At::Discard => false,
+    }
+}
+
+/// Whether the move is a choice of the player's own cards from their deck.
+fn searches_deck(m: &Move) -> bool {
+    m.whose.yours() && m.from == At::Deck && m.how != How::Drawn
+}
+
+fn draws(m: &Move) -> bool {
+    m.whose.yours() && m.how == How::Drawn
+}
+
+/// Whether the move is a search of the player's into their hand.
+pub(super) fn searches_to_hand(m: &Move) -> bool {
+    m.whose.yours() && m.to == At::Hand && !in_play(m.from) && m.how != How::Drawn
 }
 
 impl<'a> Relevance<'a> {
@@ -269,18 +433,73 @@ impl<'a> Relevance<'a> {
         goal: &'a Goal,
         player: Player,
         prints: impl IntoIterator<Item = (&'a str, u32)>,
+        reader: Reader,
     ) -> Relevance<'a> {
-        let prints = prints
+        let prints: Vec<_> = prints
             .into_iter()
             .filter_map(|(p, n)| cards.of_print(p).map(|c| (p, n, c, cards::of(&c.id))))
             .collect();
-        Relevance {
+        let mut out = Relevance {
             cards,
+            reader,
+            texts: RefCell::default(),
+            places: false,
+            runs_unread: false,
             goal,
             player,
             prints,
             known: RefCell::default(),
+        };
+        let texts: Vec<Rc<Text>> = out.prints.iter().filter_map(|p| Some(out.text(p.3?))).collect();
+        let places = |m: &Move| m.whose.yours() && m.to == At::PlaceInDeck;
+        let mut scripts = texts.iter().flat_map(|text| &text.scripts);
+        out.places = scripts.any(|read| read.does.moves.iter().any(places));
+        out.runs_unread = texts.iter().any(|text| text.runs_unread);
+        out
+    }
+
+    fn text(&self, def: &'static CardDef) -> Rc<Text> {
+        let mut texts = self.texts.borrow_mut();
+        let text = texts
+            .entry(def.print)
+            .or_insert_with(|| Rc::new(Text::of(self.reader, def)));
+        text.clone()
+    }
+
+    /// Whether the text of the card with this print is supported (a card with no card file has
+    /// none to run).
+    pub(super) fn supports(&self, print: &str) -> bool {
+        cards::of(print).is_none_or(|def| self.text(def).supported())
+    }
+
+    /// The parts left out of the player's cards and of the cards in play, each once.
+    pub(super) fn not_supported(&self, s: &Session) -> Vec<NotSupported> {
+        let state = s.state();
+        let in_play = state.players.iter().flat_map(|p| p.active.iter().chain(&p.bench));
+        let on_table = in_play
+            .flat_map(|pk| pk.stack.last().into_iter().chain(&pk.attached))
+            .chain(&state.stadium)
+            .filter_map(|&id| self.cards.of_print(state.print_of(id)?));
+        let mut out: Vec<NotSupported> = Vec::new();
+        for card in self.prints.iter().map(|(_, _, card, _)| *card).chain(on_table) {
+            let Some(def) = cards::of(&card.id) else { continue };
+            let ability = card.abilities.first().map(|a| a.name.clone());
+            let text = self.text(def);
+            let of_text = text.not_known.iter().map(|n| (ability.clone(), *n, true));
+            let later = not_this_turn(self.reader, def);
+            for (part, not_known, this_turn) in of_text.chain(later.into_iter().map(|(p, n)| (p, n, false))) {
+                let one = NotSupported {
+                    card: card.id.clone(),
+                    part,
+                    what: not_known.what,
+                    this_turn,
+                };
+                if !out.contains(&one) {
+                    out.push(one);
+                }
+            }
         }
+        out
     }
 
     /// What matters at the session's position.
@@ -321,16 +540,16 @@ impl<'a> Relevance<'a> {
         let in_play = |p: &crate::game::state::PlayerState| {
             p.active.iter().chain(&p.bench).cloned().collect::<Vec<_>>()
         };
-        let deck_search = |e: &Effect, c: &Card| matches!(e, Effect::Search { from: Zone::Deck, filter, .. } if filter.passes(c));
         let mut ahead = Vec::new();
-        s.effects_ahead().for_each(|e| with_inner(e, &mut ahead));
+        s.effects_ahead().for_each(|e| self.reader.effect(e, &mut ahead));
+        let ahead: Vec<&Move> = ahead.iter().flat_map(|does| &does.moves).collect();
         Turn {
             draws,
-            drawing: ahead.iter().any(|e| draws_cards(e)),
+            drawing: ahead.iter().any(|m| self::draws(m)),
             finding: self
                 .prints
                 .iter()
-                .filter(|(_, _, c, _)| ahead.iter().any(|e| deck_search(e, c)))
+                .filter(|(_, _, c, _)| ahead.iter().any(|m| searches_deck(m) && m.cards.passes(c)))
                 .map(|(p, ..)| *p)
                 .collect(),
             supporter: supporter_played_this_turn(state, self.cards, self.player)
@@ -357,6 +576,11 @@ impl<'a> Relevance<'a> {
                 .map(|(_, c)| c.name.as_str())
                 .collect(),
             in_play: mine().map(|(_, c)| c.name.as_str()).collect(),
+            stacked: mine()
+                .flat_map(|(pk, _)| &pk.stack)
+                .filter_map(|&id| card(id).map(|c| c.name.as_str()))
+                .collect(),
+            placed: !me.deck.top.is_empty() || !me.deck.bottom.is_empty(),
             benched: me
                 .bench
                 .iter()
@@ -452,10 +676,10 @@ impl<'a> Relevance<'a> {
         }
         let Some(def) = def else { return };
         for run in self.runs(turn, card, def) {
-            if !self.helps(run.script, turn, w) {
+            if !self.helps(&run, turn, w) {
                 continue;
             }
-            self.needs(run.script, turn, w);
+            self.needs(&run, turn, w);
             w.plays.insert(print);
             if run.ability.is_some() {
                 w.in_play.insert(print);
@@ -467,9 +691,10 @@ impl<'a> Relevance<'a> {
         // A Stadium replaces the one in play, whose effect may be what is in the way.
         let clears = card.is_stadium() && self.hampers(&turn.stadium, w);
         let mut gives = false;
-        for effect in &def.continuous {
-            if self.gives(effect, w) {
-                self.lasting_needs(effect, turn, w);
+        let text = self.text(def);
+        for lasting in text.lasting.iter().filter(|_| text.supported()) {
+            if lasting.changes.iter().any(|c| self.gives(*c, turn, w)) {
+                self.lasting_needs(lasting.effect, turn, w);
                 gives = true;
             }
         }
@@ -482,33 +707,31 @@ impl<'a> Relevance<'a> {
         }
     }
 
-    /// The scripts of this card that can still run this turn.
+    /// The scripts of this card that can still run this turn: none of a text not supported.
     fn runs(&self, turn: &Turn<'a>, card: &Card, def: &'static CardDef) -> Vec<Run> {
-        let plain = |script| Run {
-            script,
-            ability: None,
-        };
-        let mut out = Vec::new();
-        match &def.effect {
-            CardEffect::Item(script) => out.push(plain(script)),
-            CardEffect::Supporter(script) if !turn.supporter => out.push(plain(script)),
-            CardEffect::Energy(energy) if !turn.energy => {
-                out.extend(energy.on_attach.iter().map(|t| plain(&t.script)));
-            }
-            CardEffect::Supporter(_) | CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium => {}
-            CardEffect::Pokemon(pokemon) => {
-                if let Some(ability) = &pokemon.ability
-                    && self.ability_left(turn, card, ability)
-                {
-                    out.push(Run {
-                        script: &ability.script,
-                        ability: Some(ability),
-                    });
-                }
-            }
+        let text = self.text(def);
+        if !text.supported() {
+            return Vec::new();
         }
-        out.extend(def.stadium_use.iter().map(plain));
-        out
+        let mut ability = None;
+        let over = match &def.effect {
+            CardEffect::Supporter(_) => turn.supporter,
+            CardEffect::Energy(_) => turn.energy,
+            CardEffect::Pokemon(pokemon) => {
+                ability = pokemon.ability.as_ref();
+                ability.is_none_or(|ability| !self.ability_left(turn, card, ability))
+            }
+            CardEffect::Item(_) | CardEffect::Tool | CardEffect::Stadium => false,
+        };
+        if over {
+            return Vec::new();
+        }
+        let run = |script| Run {
+            text: text.clone(),
+            script,
+            ability,
+        };
+        (0..text.scripts.len()).map(run).collect()
     }
 
     /// Whether the Ability can still run this turn: from play, or once the Pokémon gets there,
@@ -541,12 +764,20 @@ impl<'a> Relevance<'a> {
     /// Whether this Pokémon is in play or may be before the turn ends: by the rules, or put there
     /// by an effect of one of the player's cards (a search to the Bench).
     fn in_play_this_turn(&self, turn: &Turn<'a>, card: &Card) -> bool {
-        let puts = |e: &Effect| matches!(e, Effect::Search { to: Zone::Bench | Zone::Active, filter, .. } if filter.passes(card));
+        let puts = |m: &Move| {
+            let there = match (m.from, m.to) {
+                (_, At::Evolving) => !turn.evolvable.is_empty(),
+                (At::Stack, to) => in_play(to) && turn.stacked.contains(card.name.as_str()),
+                // One already in play moves.
+                (from, to) => in_play(to) && !in_play(from),
+            };
+            there && m.whose.yours() && m.cards.passes(card)
+        };
         turn.in_play.contains(card.name.as_str())
             || self.may_come_into_play(turn, card)
             || self.prints.iter().any(|(_, _, card, def)| {
-                let scripts = def.iter().flat_map(|def| self.runs(turn, card, def));
-                scripts.flat_map(|run| effects(run.script)).any(puts)
+                let runs = def.iter().flat_map(|def| self.runs(turn, card, def));
+                runs.into_iter().any(|run| run.does().moves.iter().any(puts))
             })
     }
 
@@ -575,169 +806,172 @@ impl<'a> Relevance<'a> {
     }
 
     /// Whether running this script can bring something wanted.
-    fn helps(&self, script: &'static Script, turn: &Turn<'a>, w: &Wants<'a>) -> bool {
+    fn helps(&self, run: &Run, turn: &Turn<'a>, w: &Wants<'a>) -> bool {
         let dead = |c: &Condition| matches!(c, Condition::KnockedOutLastTurn) && !turn.knocked_out;
-        if script.conditions.iter().any(dead) {
+        if run.script().conditions.iter().any(dead) {
             return false;
         }
-        effects(script).into_iter().any(|e| self.effect_helps(e, turn, w))
+        let does = run.does();
+        does.moves.iter().any(|m| self.move_helps(m, turn, w))
+            || does.changes.iter().any(|c| self.gives(*c, turn, w))
     }
 
-    /// Whether any of the player's cards passes the filter and is in the set.
-    fn finds(&self, filter: &Filter, set: &BTreeSet<&str>) -> bool {
-        self.prints
-            .iter()
-            .any(|(p, _, c, _)| set.contains(p) && filter.passes(c))
-    }
-
-    fn effect_helps(&self, effect: &'static Effect, turn: &Turn<'a>, w: &Wants<'a>) -> bool {
-        match effect {
-            Effect::Draw { .. } | Effect::DrawUntil { .. } | Effect::DrawFor { .. } => {
-                turn.draws && !w.loose.is_empty()
-            }
-            Effect::Search { filter, to, .. } => match to {
-                Zone::Bench | Zone::Active => self.finds(filter, &w.in_play) || w.bench_count,
-                // Into the hand, back into the deck, or anywhere else it can be used from.
-                _ => self.finds(filter, &w.loose),
-            },
-            Effect::Discard { filter, .. } => {
-                let both = |f: &&Filter| {
-                    self.prints
-                        .iter()
-                        .any(|(_, _, c, _)| f.passes(c) && filter.passes(c))
-                };
-                w.discarded.iter().any(both)
-            }
-            Effect::SwitchActive { whose, .. } => match whose {
-                Whose::Yours => w.active,
-                Whose::Opponents => self.hampers(&turn.theirs, w),
-            },
-            Effect::EvolveSkippingStage1 => self
-                .prints
+    /// Whether a move brings something wanted: a card to where it is wanted, or one out of the way.
+    fn move_helps(&self, m: &Move<'static>, turn: &Turn<'a>, w: &Wants<'a>) -> bool {
+        let brings = |set: &BTreeSet<&str>| {
+            self.prints
                 .iter()
-                .any(|(p, _, c, _)| w.in_play.contains(p) && c.stage.as_deref() == Some("Stage 2")),
-            Effect::Attach { .. } | Effect::MoveAttached { .. } => w.energy || w.active,
-            // It leaves the Bench: a spot for a Pokémon wanted in play. Its cards go back to
-            // the deck, where a draw may find one that is wanted.
-            Effect::ShuffleThisPokemonIntoDeck => !w.in_play.is_empty(),
-            // The Evolution cards it puts into the hand.
-            Effect::Devolve { filter } => self.finds(filter, &w.loose),
-            // A Tool in the way, or one that turns an opponent's effect on.
-            Effect::DiscardTools { .. } => self.hampers(&turn.tools, w) || self.hampers(&turn.theirs, w),
-            Effect::ThisTurn(effect) => self.gives(effect, w),
-            Effect::Unclassified => true,
-            // Read by what is inside them.
-            Effect::When { .. } | Effect::FlipCoin { .. } | Effect::Modes(_) => false,
-            // The hand goes into the deck: worth it only for the draw that follows.
-            Effect::ShuffleHandIntoDeck { .. } | Effect::HandToDeckBottom { .. } | Effect::ShuffleDeck => {
-                false
-            }
-            // Nothing of the player's moves (left out: a Knock Out's Prize cards).
-            Effect::OpponentDraws { .. }
-            | Effect::SpecialCondition { .. }
-            | Effect::Counters { .. }
-            | Effect::MoveCounters { .. } => false,
-            // An attack's own: the goal is checked before the attack.
-            Effect::Lockout(_)
-            | Effect::Lasting(_)
-            | Effect::SelfDamage { .. }
-            | Effect::AttackDamage { .. } => false,
-        }
-    }
-
-    /// Whether a continuous effect of the player's own card can bring something wanted: a
-    /// change to a Retreat Cost or an attack's (either way), a condition off the Active.
-    fn gives(&self, effect: &ContinuousEffect, w: &Wants<'a>) -> bool {
-        match &effect.kind {
-            ContinuousKind::Modifier(m) => self.changes_costs(m, w),
-            ContinuousKind::Restriction(r) => match r {
-                Restriction::NoSpecialConditions => w.active,
-                // They only stop plays.
-                Restriction::NoAbilities { .. }
-                | Restriction::NoKnockOutItselfAbilities
-                | Restriction::NoAceSpec => false,
+                .any(|(p, _, c, _)| set.contains(p) && m.cards.passes(c) && self.may_be_at(m.from, turn, c))
+        };
+        let arrives = match m.to {
+            At::Hand if m.how == How::Drawn => turn.draws && !w.loose.is_empty(),
+            At::Hand => brings(&w.loose),
+            At::Active | At::Bench | At::InPlay | At::Evolving => match m.from {
+                // Who is Active changes.
+                At::Active | At::Bench | At::InPlay => w.active,
+                At::Hand
+                | At::Deck
+                | At::PlaceInDeck
+                | At::Discard
+                | At::Stack
+                | At::Evolving
+                | At::Attached(_) => brings(&w.in_play) || (w.bench_count && m.to == At::Bench),
             },
+            At::Attached(_) => w.energy || w.active || brings(&w.plays),
+            At::Deck | At::PlaceInDeck | At::Discard => self.taken_on(m, turn, w),
+            At::Stack => false,
+        };
+        // A Pokémon out of play leaves a spot on the Bench, or the Active Spot to another.
+        let makes_room = m.from == At::InPlay && !in_play(m.to) && !w.in_play.is_empty();
+        // A Tool in the way, or one that turns an opponent's effect on.
+        let clears = matches!(m.from, At::Attached(_)) && {
+            let taken = |p: &&&str| self.cards.of_print(p).is_some_and(|c| m.cards.passes(c));
+            self.hampers(&turn.tools.iter().filter(taken).copied().collect(), w)
+        };
+        let theirs = in_play(m.from) && self.hampers(&turn.theirs, w);
+        (m.whose.yours() && (arrives || makes_room)) || clears || (m.whose.opponents() && theirs)
+    }
+
+    /// Whether a card may be there before the turn ends.
+    fn may_be_at(&self, at: At, turn: &Turn<'a>, card: &Card) -> bool {
+        match at {
+            At::InPlay | At::Stack | At::Evolving | At::Active | At::Bench => {
+                turn.stacked.contains(card.name.as_str()) || self.in_play_this_turn(turn, card)
+            }
+            At::Hand | At::Deck | At::PlaceInDeck | At::Discard | At::Attached(_) => true,
         }
     }
 
-    fn changes_costs(&self, modifier: &ModifierKind, w: &Wants<'a>) -> bool {
-        match modifier {
-            ModifierKind::RetreatCost(_) => w.active,
-            ModifierKind::AttackCost(_) => w.energy,
-            ModifierKind::DamageDone(_)
-            | ModifierKind::DamageTaken(_)
-            | ModifierKind::Prevent(_)
-            | ModifierKind::Hp(_)
-            | ModifierKind::Weakness(_)
-            | ModifierKind::Resistance(_)
-            | ModifierKind::PrizeCards(_)
-            | ModifierKind::SecondAttack => false,
+    /// Whether a card put into the deck or the discard pile is worth it: moves that help take a
+    /// wanted one on from there, to somewhere it couldn't go from where it was.
+    fn taken_on(&self, m: &Move<'static>, turn: &Turn<'a>, w: &Wants<'a>) -> bool {
+        if m.from == At::PlaceInDeck && !turn.placed && !self.places {
+            return false;
+        }
+        self.prints.iter().any(|(p, _, c, _)| {
+            (w.loose.contains(p) || w.in_play.contains(p))
+                && m.cards.passes(c)
+                && self.may_be_at(m.from, turn, c)
+                && self.goes_on(m.to, m.from, c, turn, w, &mut Vec::new())
+        })
+    }
+
+    /// Whether moves that help take the card from `at`, through any places it is stored at, to
+    /// the hand or into play, when it couldn't get there from `from`.
+    fn goes_on(
+        &self,
+        at: At,
+        from: At,
+        card: &Card,
+        turn: &Turn<'a>,
+        w: &Wants<'a>,
+        through: &mut Vec<At>,
+    ) -> bool {
+        let into_deck = |at: At| matches!(at, At::Deck | At::PlaceInDeck);
+        through.push(at);
+        w.takes.iter().any(|on| {
+            let there = on.from == at || (into_deck(on.from) && into_deck(at));
+            // Out of a known place the cards only join the others: a draw may then find another
+            // card, a search finds the same ones.
+            if !there || !on.cards.passes(card) || (from == At::PlaceInDeck && on.how != How::Drawn) {
+                return false;
+            }
+            match on.to {
+                At::Hand => from != At::Hand,
+                to if in_play(to) => from != At::Hand || !self.may_come_into_play(turn, card),
+                to => to != from && !through.contains(&to) && self.goes_on(to, from, card, turn, w, through),
+            }
+        })
+    }
+
+    /// Whether a change made by the player's own card can bring something wanted: to a Retreat
+    /// Cost or an attack's (either way), to the Active's Special Conditions, or an Ability gone
+    /// that is in the way.
+    fn gives(&self, change: Change, turn: &Turn<'a>, w: &Wants<'a>) -> bool {
+        match change {
+            Change::RetreatCost | Change::SpecialConditions => w.active,
+            Change::AttackCost => w.energy,
+            Change::NoAbilities => self.hampers(&turn.theirs, w),
+            // It only stops plays.
+            Change::NoAceSpec => false,
         }
     }
 
     /// Whether an effect of one of these cards in play may be in the way of something wanted:
     /// it changes a cost, takes Abilities away or stops cards being played.
     fn hampers(&self, prints: &BTreeSet<&'a str>, w: &Wants<'a>) -> bool {
-        self.effects_of(prints).any(|e| match &e.kind {
-            ContinuousKind::Modifier(m) => self.changes_costs(m, w),
-            ContinuousKind::Restriction(r) => match r {
-                Restriction::NoAbilities { .. } | Restriction::NoKnockOutItselfAbilities => {
-                    !w.in_play.is_empty()
-                }
-                Restriction::NoAceSpec => true,
-                Restriction::NoSpecialConditions => false,
-            },
-        })
+        let in_the_way = |change: &Change| match change {
+            Change::RetreatCost => w.active,
+            Change::AttackCost => w.energy,
+            Change::NoAbilities => !w.in_play.is_empty(),
+            Change::NoAceSpec => true,
+            // One already there is a fact of the Pokémon, whatever put it.
+            Change::SpecialConditions => false,
+        };
+        self.texts_of(prints)
+            .any(|text| text.lasting.iter().any(|l| l.changes.iter().any(in_the_way)))
     }
 
     /// Whether an opponent's Pokémon in play takes the player's Active's Abilities away
     /// (Midnight Fluttering).
     fn abilities_off(&self, turn: &Turn<'a>) -> bool {
-        self.effects_of(&turn.theirs).any(|e| {
-            e.target.role == Role::OpponentsActive
-                && matches!(
-                    &e.kind,
-                    ContinuousKind::Restriction(
-                        Restriction::NoAbilities { .. } | Restriction::NoKnockOutItselfAbilities
-                    )
-                )
+        self.texts_of(&turn.theirs).any(|text| {
+            text.lasting.iter().any(|l| {
+                l.effect.target.role == Role::OpponentsActive && l.changes.contains(&Change::NoAbilities)
+            })
         })
     }
 
-    fn effects_of(&self, prints: &BTreeSet<&'a str>) -> impl Iterator<Item = &'static ContinuousEffect> {
+    /// The supported texts of these cards.
+    fn texts_of(&self, prints: &BTreeSet<&'a str>) -> impl Iterator<Item = Rc<Text>> {
         prints
             .iter()
             .filter_map(|p| cards::of(p))
-            .flat_map(|d| &d.continuous)
+            .map(|def| self.text(def))
+            .filter(|text| text.supported())
     }
 
     /// Adds what a script that helps needs: the Pokémon and Stadiums its conditions name, the
-    /// cards its costs take, what its draws count.
-    fn needs(&self, script: &'static Script, turn: &Turn<'a>, w: &mut Wants<'a>) {
-        for condition in &script.conditions {
-            self.condition_needs(*condition, turn, w);
+    /// cards its costs take, what its draws count, and where the cards it moves come from.
+    fn needs(&self, run: &Run, turn: &Turn<'a>, w: &mut Wants<'a>) {
+        let does = run.does();
+        for needs in &does.needs {
+            match needs {
+                Needs::Holds(condition) => self.condition_needs(*condition, turn, w),
+                Needs::HandSize => w.hand_size = true,
+                Needs::YourBench => w.bench_count = true,
+            }
         }
-        for effect in effects(script) {
-            match effect {
-                Effect::When { condition, .. }
-                | Effect::Draw {
-                    instead: Some((condition, _)),
-                    ..
-                } => self.condition_needs(*condition, turn, w),
-                // Any card pays an open cost; a cost that asks for a kind wants cards of it.
-                Effect::Discard { filter, .. } if !filter.is_any() => self.want_passing(filter, w),
-                Effect::DrawUntil { .. } => w.hand_size = true,
-                Effect::DrawFor { each, .. } => match each {
-                    Each::Benched(Whose::Yours) => w.bench_count = true,
-                    Each::Benched(Whose::Opponents) | Each::Discarded => {}
-                },
-                Effect::Attach { from, filter, .. } if w.energy || w.active => {
-                    self.want_passing(filter, w);
-                    if *from == Zone::Discard && !w.discarded.contains(&filter) {
-                        w.discarded.push(filter);
-                    }
-                }
-                _ => {}
+        for m in does.moves.iter().filter(|m| m.whose.yours()) {
+            // Any card pays an open cost; a cost that asks for a kind wants cards of it.
+            let pays = m.from == At::Hand && !in_play(m.to) && !m.cards.is_any();
+            let attaches = matches!(m.to, At::Attached(_)) && !in_play(m.from) && (w.energy || w.active);
+            if pays || attaches {
+                self.want_passing(m.cards, w);
+            }
+            let stored = matches!(m.from, At::Deck | At::Discard);
+            if stored && !w.takes.contains(m) && self.move_helps(m, turn, w) {
+                w.takes.push(*m);
             }
         }
     }
@@ -810,13 +1044,18 @@ impl<'a> Relevance<'a> {
         }
     }
 
+    /// Whether no card is alike with another: any play may empty the hand, or something not
+    /// supported may take any card.
+    fn all_apart(&self, w: &Wants<'a>) -> bool {
+        w.hand_size || self.runs_unread
+    }
+
     /// The ignored prints by kind. A play that makes more than one search may take a wanted card
     /// and have room for ignored ones too, which thins the deck for nothing (Hilda finds an
     /// Evolution Pokémon and an Energy), so ignored cards are alike only when the same such
     /// searches find them.
     fn kinds(&self, filters: &[&'static Filter], w: &Wants<'a>) -> Vec<Vec<Print>> {
-        // Any play may empty the hand: no card is alike with another.
-        if w.hand_size {
+        if self.all_apart(w) {
             return Vec::new();
         }
         let mut kinds: Vec<(Vec<bool>, Vec<Print>)> = Vec::new();
@@ -842,21 +1081,12 @@ impl<'a> Relevance<'a> {
         ignored: &[Vec<Print>],
         roomy: &[&'static Filter],
     ) -> Option<Vec<Vec<Print>>> {
-        let scripts = self.scripts_left(turn, w);
-        let steps = || scripts.iter().flat_map(|script| effects(script));
-        if w.hand_size || (turn.draws && (turn.drawing || steps().any(draws_cards))) {
+        let runs = self.runs_left(turn, w);
+        let moves = || runs.iter().flat_map(|run| &run.does().moves);
+        if self.all_apart(w) || (turn.draws && (turn.drawing || moves().any(draws))) {
             return None;
         }
-        let filters: Vec<&Filter> = steps()
-            .filter_map(|e| match e {
-                Effect::Search {
-                    from: Zone::Deck,
-                    filter,
-                    ..
-                } => Some(filter),
-                _ => None,
-            })
-            .collect();
+        let filters: Vec<&Filter> = moves().filter(|m| searches_deck(m)).map(|m| m.cards).collect();
         let found =
             |print: &str, card: &Card| turn.finding.contains(print) || filters.iter().any(|f| f.passes(card));
         let mut lost: Vec<Print> = Vec::new();
@@ -881,15 +1111,26 @@ impl<'a> Relevance<'a> {
 
     /// The scripts that may still run this turn: those of the plays that help, and of the card
     /// being played now.
-    fn scripts_left(&self, turn: &Turn<'a>, w: &Wants<'a>) -> Vec<&'static Script> {
-        let mut out: Vec<&'static Script> = Vec::new();
+    fn runs_left(&self, turn: &Turn<'a>, w: &Wants<'a>) -> Vec<Run> {
+        let mut out: Vec<Run> = Vec::new();
         for (print, _, card, def) in &self.prints {
             let Some(def) = def else { continue };
             if w.plays.contains(print) {
-                out.extend(self.runs(turn, card, def).iter().map(|run| run.script));
+                out.extend(self.runs(turn, card, def));
             }
-            if turn.pending.contains(print) {
-                out.extend(def.effect.script());
+            if turn.pending.contains(print)
+                && let Some(script) = def.effect.script()
+            {
+                let text = self.text(def);
+                let at = text
+                    .scripts
+                    .iter()
+                    .position(|read| std::ptr::eq(read.script, script));
+                out.extend(at.map(|script| Run {
+                    text,
+                    script,
+                    ability: None,
+                }));
             }
         }
         out
@@ -899,20 +1140,10 @@ impl<'a> Relevance<'a> {
     /// in all: those of the plays that help, and of the card being played now.
     fn roomy_searches(&self, turn: &Turn<'a>, w: &Wants<'a>) -> Vec<&'static Filter> {
         let mut out: Vec<&'static Filter> = Vec::new();
-        for script in self.scripts_left(turn, w) {
-            let searches: Vec<(&'static Filter, u32)> = effects(script)
-                .into_iter()
-                .filter_map(|e| match e {
-                    Effect::Search {
-                        from: Zone::Deck,
-                        to: Zone::Hand,
-                        filter,
-                        count,
-                        ..
-                    } => Some((filter, count.max)),
-                    _ => None,
-                })
-                .collect();
+        for run in self.runs_left(turn, w) {
+            let of_deck = |m: &&Move| searches_deck(m) && m.to == At::Hand;
+            let moves = run.does().moves.iter().filter(of_deck);
+            let searches: Vec<(&'static Filter, u32)> = moves.map(|m| (m.cards, m.most)).collect();
             if searches.iter().fold(0u32, |sum, (_, n)| sum.saturating_add(*n)) < 2 {
                 continue;
             }

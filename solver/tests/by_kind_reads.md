@@ -19,7 +19,7 @@ items, `` - `read` (count): reason ``. The test checks every summary's counts ag
 reads under it, so they can't drift.
 
 <details>
-<summary><b>A limit of the game</b> (145 places, 184 reads)</summary>
+<summary><b>A limit of the game</b> (148 places, 187 reads)</summary>
 
 Reads that are a limit or a fact of the game (the turn's Supporter, attachment and Stadium play, Bench spots, Tool slots, a card's printed stage), the goal's own words, the card file's shape, or proposals the engine decides.
 
@@ -285,7 +285,7 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>relevance.rs</code> (14 places, 14 reads)</summary>
+<summary><code>relevance.rs</code> (17 places, 17 reads)</summary>
 
 <details>
 <summary><code>card</code> (4 reads)</summary>
@@ -312,12 +312,21 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>runs</code> (4 reads)</summary>
+<summary><code>of</code> (2 reads)</summary>
+
+- `CardEffect::Stadium` (1): The card file's shape: a Stadium has no script of its own; its use and what it watches are read from `stadium_use` and `when_benched`.
+- `CardEffect::Tool` (1): The card file's shape: a Tool has no script; its lasting effects are read apart.
+
+</details>
+
+<details>
+<summary><code>runs</code> (5 reads)</summary>
 
 - `CardEffect::Energy(_)` (1): The card file's shape: after the turn's attachment, what attaching it does can't run.
-- `CardEffect::Stadium` (1): The card file's shape: a Stadium has no script of its own; its use is read from `stadium_use`.
+- `CardEffect::Item(_)` (1): The card file's shape: no limit of the turn on it.
+- `CardEffect::Stadium` (1): The card file's shape: no limit of the turn on what its text runs.
 - `CardEffect::Supporter(_)` (1): The card file's shape: after the turn's Supporter, a Supporter's script can't run.
-- `CardEffect::Tool` (1): The card file's shape: a Tool has no script; its lasting effects are read apart.
+- `CardEffect::Tool` (1): The card file's shape: no limit of the turn on what its text runs.
 
 </details>
 

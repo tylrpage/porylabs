@@ -461,8 +461,13 @@ card, unless no real card fits. Card-writer writes the rest of the batch.
    like `Stage2Onto`, `AttachOnto`. A new `ChoiceKind` needs an arm in
    `solver/tests/common/engine.rs`.
 2. **DSL** (`cards/dsl.rs`): the word, with its doc comment.
-3. **Solver facts** (`solver/facts.rs`): a new `Effect` variant fails to compile only in
-   `Effect::facts`. Give it one arm: start from `..q` (does nothing the solver reads) and set
+3. **Description** (`solver/describe.rs`, ADR 0009 pillar 8): what the word moves, changes and
+   needs, from its own fields, for every value the engine runs. A new `Effect`, `ModifierKind`
+   or `Restriction`, or a new field of one, doesn't compile until it is described. A value you
+   can't describe is `not_known` with what is missing (the card's part is then left out and
+   named), never an empty description; one that does nothing says why (`nothing`).
+   **Solver facts** (`solver/facts.rs`, the line rules', until the switch): a new `Effect`
+   variant fails to compile in `Effect::facts` and `Effect::inner`. Give it one arm: start from `..q` (does nothing the solver reads) and set
    each fact the effect has (each field's doc comment says what it means). Leave
    `classified: false` (the card is "not considered" until a line rule reads it), and set
    `harmless: false` if it moves any card. Unsure of a fact? Return `EffectFacts::UNKNOWN`,

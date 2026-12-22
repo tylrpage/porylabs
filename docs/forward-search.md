@@ -22,12 +22,32 @@ No rule proposes a line, so there is no line rule to miss one.
 **Relevance.** The goal's cards are wanted. A play that can bring something wanted helps, and
 what it needs (the Pokémon with the Ability, "if you have Solrock in play", the Energy a cost
 discards) is wanted in turn, until nothing more joins. A condition that already holds wants
-nothing. Read from: each card file's effects, conditions and continuous effects, sorted by
-name. What an effect does has no catch-all, so a new DSL word doesn't compile until it is sorted; what
-a play needs still has one, so a new word's needs can be missed (#266 and #267 replace both with one
-description per word). It errs towards
-relevant: a card wrongly relevant costs time, one wrongly ignored makes the odds too low, never
-too high.
+nothing. It errs towards relevant: a card wrongly relevant costs time, one wrongly ignored makes the
+odds too low, never too high.
+
+**What an effect does is described once** (`describe.rs`), from its own fields: the cards it
+**moves** (which, whose, from where, to where, chosen or drawn, how many), what it **changes** that
+the engine judges a play by (a Retreat Cost, an attack's cost, Abilities taken away, ACE SPECs
+stopped, the Active's Special Conditions), and what its fields **need** (a condition, the hand's
+size, the Bench's). There is no catch-all: a new word, or a new field of one, doesn't compile until
+it is described. Relevance matches on no effect word, only on these moves, changes and needs; the
+map of ways' moves come from here too. Conditions are still matched by name in `relevance.rs`.
+
+- A move **helps** when it brings a wanted card to the hand or into play, changes who is Active or
+  where Energy is when that matters, takes something in the way out of play, or makes room.
+- A move into the deck or the discard pile helps when other moves that help take a wanted card on
+  from there, to somewhere it couldn't go from where it was. A shuffle moves the deck's known
+  top and bottom cards in among the others, so it helps a draw while there are any.
+- A change helps when what it changes is wanted, or when an Ability it takes away is in the way.
+
+**Not known.** A value nobody has read, or that the engine can't run, says what is missing. The
+part of a card that uses it (an Ability, an attack, a Trainer's or Energy's text) isn't supported:
+relevance leaves it out, the rest of the card counts, and the answer names it
+(`Odds::not_supported`; `this_turn` is false for an attack or a trigger of the opponent's turn, which
+no goal of this turn could see). Today: damage counters placed or moved, and less HP, for the
+Knock Out they may bring and its Prize cards; a Stadium that acts when a Pokémon is put onto a
+Bench. When a part left out runs by itself on another play and might take cards (an attach
+trigger), no two cards are counted as alike.
 
 **Merging.** Every other card is **ignored**, and a draw counts ignored cards by **kind**:
 cards of a kind are alike for the rest of the turn. A play that makes more than one search
@@ -46,12 +66,14 @@ keeps what its last pass found and takes the earlier passes' odds for the rest, 
 a floor too (`tests/forward.rs` cuts real questions off partway and checks it).
 
 **Left out**, all of which can only lower the odds: a play whose only gain is a thinner deck,
-and the prizes a Knock Out by an Ability would give.
+and the parts of cards that aren't supported (above).
 
 **Checks** (`tests/forward.rs`): against the exhaustive search, wherever both finish. On every
 node of the wide run both finish (569, 2026-12-21) it was never above, and equal but at up to
 three known nodes, where thinning the deck before Lillie's Determination does better. "X is
-Active" goals on real nodes have their own test.
+Active" goals on real nodes have their own test. Every card file's card on a small board, with each
+of its words' descriptions hidden in turn, is checked against a search that reads no
+description (`solver/src/solver/tests/described.rs`).
 
 **The speed report** (`tests/speed.rs`, by hand): which questions are over the target time, which
 search more than when last kept, whose positions cost more than usual, and which plays and draws

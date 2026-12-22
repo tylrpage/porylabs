@@ -16,6 +16,7 @@ mod and_in_hand;
 mod can_attack;
 mod capped_groups;
 mod ceiling;
+mod described;
 mod discard_choice;
 mod draw_before_shuffle;
 mod drawing_abilities;

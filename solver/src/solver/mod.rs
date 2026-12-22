@@ -28,6 +28,7 @@ use crate::game::{self, Player, Print, Record, RecordError, State, Viewer};
 use crate::profile::profile;
 
 mod ceiling;
+mod describe;
 mod facts;
 pub mod forward;
 mod groups;

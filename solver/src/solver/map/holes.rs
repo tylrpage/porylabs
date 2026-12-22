@@ -208,7 +208,7 @@ pub(crate) fn rule(rule: Rule) -> Sort {
 
 // ---- effects -------------------------------------------------------------------------------
 
-/// The effect's own sort (not of the effects inside it: `inner`).
+/// The effect's own sort (not of the effects inside it: `Effect::inner`).
 pub(crate) fn effect(effect: &Effect) -> Sort {
     match effect {
         Effect::Discard {
@@ -337,41 +337,6 @@ pub(crate) fn effect(effect: &Effect) -> Sort {
             to: _,
         } => Hole(Decklist, KNOCK_OUT),
         Effect::Unclassified => Hole(Decklist, "an effect of a kind not classified"),
-    }
-}
-
-/// The effects that run inside this one: `When`'s `then`, `FlipCoin`'s `heads`, each step of
-/// each mode.
-fn inner(effect: &Effect) -> Vec<&Effect> {
-    match effect {
-        Effect::When { then, .. } => vec![then],
-        Effect::FlipCoin { heads } => heads.as_deref().into_iter().collect(),
-        Effect::Modes(modes) => modes.iter().flatten().collect(),
-        Effect::Discard { .. }
-        | Effect::Search { .. }
-        | Effect::ShuffleDeck
-        | Effect::SwitchActive { .. }
-        | Effect::ShuffleHandIntoDeck { .. }
-        | Effect::EvolveSkippingStage1
-        | Effect::Draw { .. }
-        | Effect::ShuffleThisPokemonIntoDeck
-        | Effect::SpecialCondition { .. }
-        | Effect::DrawUntil { .. }
-        | Effect::Lockout(_)
-        | Effect::Lasting(_)
-        | Effect::DrawFor { .. }
-        | Effect::Attach { .. }
-        | Effect::MoveAttached { .. }
-        | Effect::Devolve { .. }
-        | Effect::HandToDeckBottom { .. }
-        | Effect::OpponentDraws { .. }
-        | Effect::DiscardTools { .. }
-        | Effect::ThisTurn(_)
-        | Effect::SelfDamage { .. }
-        | Effect::AttackDamage { .. }
-        | Effect::Counters { .. }
-        | Effect::MoveCounters { .. }
-        | Effect::Unclassified => Vec::new(),
     }
 }
 
@@ -579,7 +544,7 @@ const FIRST_TURN: Sort =
 fn walk(e: &Effect, out: &mut Vec<Sort>) {
     out.push(effect(e));
     fields(e, out);
-    for e in inner(e) {
+    for e in e.inner() {
         walk(e, out);
     }
 }

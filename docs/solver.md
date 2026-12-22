@@ -2943,7 +2943,7 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
    - *The catalogue* (`catalogue.rs`): every Trainer's script, Ability and attach trigger of
      the decklist is read (costs, steps, and each mode of a "Choose 1" with the mode noted);
      an effect has an entry when its DSL word says what it moves (`Effect::moves` in
-     `facts.rs`: the player's own switch, Bench → Active Spot and Active Spot → Bench through
+     `facts.rs`, from the word's one description in `describe.rs`: the player's own switch, Bench → Active Spot and Active Spot → Bench through
      its filter; a card moved between the player's Pokémon, attached to a Benched Pokémon →
      attached to the Active and back, through its filter; a search, the deck or the discard
      pile → the hand, the Bench or the deck, through its filter, so a deck search and a
