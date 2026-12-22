@@ -1,0 +1,78 @@
+// Fetches recent Standard tournament decklists from Limitless's public API into
+// data/.cache/limitless-api/ (not committed), for the accuracy test (ADR 0016).
+// Keeps card counts, date, placing and archetype name; player names are dropped before saving.
+// The API allows 50 requests per 5 minutes: one run sends at most `--budget` (default 45), and
+// a later run carries on with the tournaments it doesn't have yet.
+//   node tools/deck-reading/fetch.mjs [--budget 45] [--days 42]
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+const API = 'https://play.limitlesstcg.com/api'
+const DIR = fileURLToPath(new URL('../../data/.cache/limitless-api/', import.meta.url))
+const arg = (name, fallback) => {
+  const i = process.argv.indexOf(`--${name}`)
+  return i < 0 ? fallback : Number(process.argv[i + 1])
+}
+let budget = arg('budget', 45)
+const since = Date.now() - arg('days', 42) * 864e5
+mkdirSync(DIR, { recursive: true })
+
+async function get(path) {
+  if (budget <= 0) return null
+  budget--
+  const res = await fetch(API + path, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; decklist-check)' },
+    signal: AbortSignal.timeout(30_000),
+  })
+  if (res.status === 429) {
+    budget = 0
+    console.log('rate limited: run again in 5 minutes')
+    return null
+  }
+  if (!res.ok) throw new Error(`${res.status} ${path}`)
+  return res.json()
+}
+
+const tournaments = []
+for (let page = 1; page <= 6; page++) {
+  const batch = await get(`/tournaments?game=PTCG&format=STANDARD&limit=500&page=${page}`)
+  if (!batch?.length) break
+  tournaments.push(...batch)
+  if (Date.parse(batch.at(-1).date) < since) break
+}
+// The biggest tournaments of each day first, so any budget covers the whole period evenly.
+const byDay = new Map()
+for (const t of tournaments) {
+  const at = Date.parse(t.date)
+  if (at < since || at > Date.now()) continue
+  const day = t.date.slice(0, 10)
+  byDay.set(day, [...(byDay.get(day) ?? []), t])
+}
+const queue = [...byDay.values()]
+  .flatMap((day) => day.sort((a, b) => b.players - a.players).map((t, rank) => ({ t, rank })))
+  .sort((a, b) => a.rank - b.rank || b.t.players - a.t.players)
+  .map(({ t }) => t)
+  .filter((t) => !existsSync(`${DIR}${t.id}.json`))
+console.log(`${tournaments.length} tournaments over ${byDay.size} days, ${queue.length} not fetched yet`)
+
+let saved = 0
+async function worker() {
+  while (budget > 0 && queue.length) {
+    const t = queue.shift()
+    const standings = await get(`/tournaments/${t.id}/standings`).catch((e) => console.log(String(e)))
+    if (!standings) continue
+    const lists = standings
+      .filter((s) => s.decklist)
+      .map((s) => {
+        const cards = {}
+        for (const group of Object.values(s.decklist))
+          for (const c of group) cards[c.name] = (cards[c.name] ?? 0) + c.count
+        return { placing: s.placing, archetype: s.deck?.name ?? null, cards }
+      })
+      .filter((l) => Object.values(l.cards).reduce((a, b) => a + b, 0) === 60)
+    writeFileSync(`${DIR}${t.id}.json`, JSON.stringify({ date: t.date, players: standings.length, lists }))
+    saved++
+  }
+}
+await Promise.all([worker(), worker(), worker(), worker()])
+console.log(`saved ${saved} tournaments`)

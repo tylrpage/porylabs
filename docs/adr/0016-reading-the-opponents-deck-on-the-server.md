@@ -38,3 +38,18 @@ which cards go together).
   endpoint is rate limited.
 - The source is Limitless's public tournament API. No published terms were found on using
   results derived from it, so porylabs asks Limitless before launch and credits them.
+
+**First accuracy test** (2026-12-21, `tools/deck-reading/`: `fetch.mjs`, then `accuracy.mjs`):
+500 lists from 2026-12-17 to 22, predicted from 4,913 distinct older lists, with the cards seen
+drawn at random. Share of the hidden cards guessed right, by cards seen:
+
+| | 5 seen | 10 seen | 20 seen |
+|---|---|---|---|
+| Overall popularity | 39.8% | 38.3% | 35.5% |
+| Simple counting | 83.5% | 87.7% | 87.7% |
+| The model | 85.1% | 89.0% | 89.9% |
+
+The model's lead is small but clear (every 95% interval is above zero). 34% of the lists were
+exact copies of an older one. Placement didn't help, and recency and copying barely mattered,
+over these six weeks. The model is overconfident on likely cards (at 10 seen, claims averaging
+89% came true 82% of the time). Not tested: the order players really show cards in.
