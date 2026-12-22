@@ -295,5 +295,29 @@ fn an_attacks_own_cost_text_wants_what_its_condition_asks() {
     let goal = super::can_attack::can_attack(STADIUM_DISCOUNT_POKEMON, "Fair Tackle");
     assert_eq!(searched(&s, &goal, None).odds, 1.0);
     let hidden = Word::of_condition(Condition::StadiumInPlay("Lively Stadium"));
-    assert_eq!(searched(&s, &goal, Some(hidden)).odds, 0.0);
+    let hidden = searched(&s, &goal, Some(hidden));
+    assert_eq!(hidden.odds, 0.0);
+    // The goal asks whether the attack can be used, so its text could matter this turn.
+    let named = hidden
+        .not_supported
+        .iter()
+        .find(|n| n.card == STADIUM_DISCOUNT_POKEMON);
+    let named = named.map(|n| (n.part.as_deref(), n.this_turn));
+    assert_eq!(named, Some((Some("Fair Tackle"), true)));
+    // The Ability not supported, the attack's text still counts.
+    let draw = searched(&s, &goal, Some(Word::of(&crate::cards::dsl::draw(1))));
+    assert_eq!(draw.odds, 1.0);
+}
+
+/// Full Tackle {C}{C}{C} with one Energy in hand: an Item makes it {C}{C} less for the turn, so
+/// it is paid, certain.
+#[test]
+fn an_attacks_cost_made_less_for_the_turn_counts() {
+    let s = board(
+        &[DISCOUNT_POKEMON],
+        &[ATTACK_DISCOUNT_ITEM, FIGHTING],
+        [HARIYAMA, HARIYAMA],
+    );
+    let goal = super::can_attack::can_attack(DISCOUNT_POKEMON, "Full Tackle");
+    assert_eq!(searched(&s, &goal, None).odds, 1.0);
 }

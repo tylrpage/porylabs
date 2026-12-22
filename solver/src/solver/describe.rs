@@ -317,6 +317,8 @@ pub(crate) struct Lasting<'a> {
     pub(crate) needs: Vec<Needs<'a>>,
     /// It is for the opponent's Active, whichever it is.
     pub(crate) on_their_active: bool,
+    /// It is an attack's own cost text: a part of the card apart from its Ability.
+    pub(crate) own_attack: bool,
 }
 
 /// A card file's text as described.
@@ -325,9 +327,12 @@ pub(crate) struct CardText<'a> {
     pub(crate) plays: Vec<Play<'a>>,
     pub(crate) lasting: Vec<Lasting<'a>>,
     /// What isn't known of the parts that never run before this turn's goal is checked: each
-    /// attack by its name, with its own continuous effects not known, and a trigger on the opponent's
+    /// attack by its name, and a trigger on the opponent's
     /// damage.
     pub(crate) later: Vec<(Option<&'static str>, NotKnown)>,
+    /// What isn't known of an attack's own cost text, by the attack: whether it can be used may be
+    /// this turn's goal.
+    pub(crate) attack_costs: Vec<(&'static str, NotKnown)>,
 }
 
 /// What is missing of an effect that isn't read.
@@ -538,6 +543,7 @@ impl Reader {
             why: does.why,
             needs,
             on_their_active,
+            own_attack: matches!(source, Source::Attack(_)),
         }
     }
 
@@ -652,7 +658,7 @@ impl Reader {
         for effect in continuous {
             let lasting = self.continuous(effect);
             match (effect.source, lasting.not_known) {
-                (Source::Attack(name), Some(not_known)) => out.later.push((Some(name), not_known)),
+                (Source::Attack(name), Some(not_known)) => out.attack_costs.push((name, not_known)),
                 // An attack's own cost counts before it is used: whether it can be is a goal.
                 (
                     Source::Attack(_)

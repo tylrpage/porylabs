@@ -8,9 +8,10 @@
 //!   (`HILDA`, `is_rare_candy`, "Rare Candy"); an Ability's or attack's name the same way (one of a
 //!   single word only as a whole string: "Return" is also a word of Rust); a print ("MEG-125");
 //! - **a word**: a value of a type a card file is written in (`Effect::Draw`,
-//!   `Property::Tera`, `CardEffect::Item`), by path, by `*` or under another name; a field of a card file
-//!   but its name, print and review (`def.stadium_use`); and anything of `crate::cards` but the
-//!   lookup of a card file (`cards::of`), to hand to the description.
+//!   `Property::Tera`, `CardEffect::Item`), by path, by `*`, under another name
+//!   or taken apart (`Filter { all, .. }`); a field of one (`def.stadium_use`, `filter.all`), but
+//!   those whose name a description or another type shares (`SHARED_FIELDS`); and anything of
+//!   `crate::cards` but the lookup of a card file (`cards::of`), to hand to the description.
 //!
 //! The types and the fields are read from the source, so a new one is covered.
 
@@ -22,20 +23,35 @@ use std::path::Path;
 const FILES: [&str; 2] = ["src/solver/forward.rs", "src/solver/relevance.rs"];
 
 /// Where the types card files are written in are declared.
-const WORDS: [&str; 6] = [
+const WORDS: [&str; 7] = [
     "src/engine/effect.rs",
     "src/engine/continuous.rs",
     "src/engine/trigger.rs",
     "src/engine/lockout.rs",
     "src/cards/dsl.rs",
     "src/cards/mod.rs",
+    "src/game/action.rs",
+];
+
+/// Of the record's own types (`action.rs`), those a card file writes.
+const IN_CARD_FILES: [&str; 2] = ["Zone", "ConditionKind"];
+
+/// Fields a word's type shares with a type the two files may read: a card of the card data
+/// (`attacks`), a choice (`only`, `max`), its and a chance's `kind`, a Pokémon's Special Conditions, a
+/// play's place in its text (`which`).
+const SHARED_FIELDS: [&str; 8] = [
+    "name",
+    "print",
+    "kind",
+    "conditions",
+    "attacks",
+    "only",
+    "max",
+    "which",
 ];
 
 /// All the two files may take from `crate::cards`.
 const LOOKUP: [&str; 3] = ["of", "CardDef", "self"];
-
-/// The fields of a card file that say which card it is.
-const IDENTITY: [&str; 3] = ["name", "print", "review"];
 
 fn source(path: &str) -> String {
     let at = Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
@@ -124,15 +140,15 @@ fn holds(text: &[String], name: &[String]) -> bool {
     !name.is_empty() && text.windows(name.len()).any(|part| part == name)
 }
 
-/// The names of the types declared in the text, and the fields of the struct called `of`.
-fn declared(text: &str, of: &str) -> (BTreeSet<String>, BTreeSet<String>) {
+/// The names of the types declared in the text, and the fields of its structs.
+fn declared(text: &str) -> (BTreeSet<String>, BTreeSet<String>) {
     let (mut types, mut fields) = (BTreeSet::new(), BTreeSet::new());
     let mut inside = false;
     for line in text.lines() {
         for kind in ["pub enum ", "pub struct "] {
             if let Some(rest) = line.strip_prefix(kind) {
                 let name: String = rest.chars().take_while(|c| c.is_alphanumeric()).collect();
-                inside = name == of;
+                inside = kind == "pub struct ";
                 types.insert(name);
             }
         }
@@ -167,13 +183,18 @@ fn names() -> Names {
     });
     let (mut types, mut fields) = (BTreeSet::new(), BTreeSet::new());
     for file in WORDS {
-        let (t, f) = declared(&source(file), "CardDef");
+        let (mut t, mut f) = declared(&source(file));
+        if file.ends_with("action.rs") {
+            t.retain(|t| IN_CARD_FILES.contains(&t.as_str()));
+            f.clear();
+        }
         types.extend(t);
         fields.extend(f);
     }
-    // The card file itself, looked up to be described; its fields are looked at one by one.
-    types.remove("CardDef");
-    fields.retain(|f| !IDENTITY.contains(&f.as_str()));
+    // A description has fields of its own by the same names (`Move::from`).
+    let (_, described) = declared(&source("src/solver/describe.rs").replace("pub(crate)", "pub"));
+    fields.retain(|f| !SHARED_FIELDS.contains(&f.as_str()) && !described.contains(f));
+    assert!(fields.contains("stadium_use") && described.contains("moves"));
     Names {
         cards: listed(cards.iter().map(|c| c.name.clone()).collect()),
         parts: listed(parts.collect()),
@@ -230,8 +251,10 @@ fn named(code: &str, names: &Names) -> Vec<String> {
         if names.fields.contains(text) && i > 0 && mark(i - 1, '.') && !mark(i + 1, '(') {
             found(*line, format!("a card file's field: `.{text}`"));
         }
-        if text == "CardDef" && mark(i + 1, '{') {
-            found(*line, "a card file's fields: `CardDef { … }`".to_string());
+        // Not another type's value of the same name (`Goal::InPlay { … }`).
+        let of_another = i > 0 && mark(i - 1, ':');
+        if names.types.contains(text) && mark(i + 1, '{') && !of_another {
+            found(*line, format!("a word's fields: `{text} {{ … }}`"));
         }
         if text == "cards" && ident(i + 1) == Some("as") {
             found(*line, "`cards` under another name".to_string());
@@ -308,8 +331,19 @@ fn a_card_a_print_or_a_word_written_into_them_is_found() {
         ),
         (
             "let CardDef { effect, .. } = def;",
-            "a card file's fields: `CardDef { … }`",
+            "a word's fields: `CardDef { … }`",
         ),
+        (
+            "let Filter { all, .. } = m.cards;",
+            "a word's fields: `Filter { … }`",
+        ),
+        ("if m.cards.all.is_empty() {}", "a card file's field: `.all`"),
+        (
+            "let a = ability.once_per_turn;",
+            "a card file's field: `.once_per_turn`",
+        ),
+        ("if from == Zone::Discard {}", "a word: `Zone::Discard`"),
+        ("ConditionKind::Asleep => {}", "a word: `ConditionKind::Asleep`"),
         ("let a = crate::cards::dsl::draw(1);", "`cards::dsl`"),
         ("use crate::cards::{self, CardDef, dsl::draw};", "`cards::dsl`"),
         ("use crate::cards as c;", "`cards` under another name"),

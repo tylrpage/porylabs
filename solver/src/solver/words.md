@@ -17,7 +17,7 @@ Each row is a value of the word's fields, and what its description says:
 
 What a card may do now, what it costs and which cards it takes at least are the engine's.
 
-**163 words: 99 read, 54 needing nothing, 10 not known for some value** (6 of those only for what they may bring besides what is read).
+**163 words: 95 read, 58 needing nothing, 10 not known for some value** (6 of those only for what they may bring besides what is read).
 
 ## Not known
 
@@ -374,15 +374,15 @@ The effects that move cards.
 <details>
 <summary><code>during_this_turn</code>: not known for some values</summary>
 
-- `attack_cost` (more), `attack_cost` (more) for the opponent's Active, `attack_cost` (less), `attack_cost` (less) for the opponent's Active, `attack_cost` (set), `attack_cost` (set) for the opponent's Active: changes an attack's cost
-- `retreat_cost` (more), `retreat_cost` (more) for the opponent's Active, `retreat_cost` (less), `retreat_cost` (less) for the opponent's Active, `retreat_cost` (set), `retreat_cost` (set) for the opponent's Active: changes a Retreat Cost
+- `attack_cost` (more), `attack_cost` (more) for the opponent's Active, `attack_cost` (less), `attack_cost` (less) for the opponent's Active, `attack_cost` (set), `attack_cost` (set) for the opponent's Active (read alike: which one isn't read): changes an attack's cost
+- `retreat_cost` (more), `retreat_cost` (more) for the opponent's Active, `retreat_cost` (less), `retreat_cost` (less) for the opponent's Active, `retreat_cost` (set), `retreat_cost` (set) for the opponent's Active (read alike: which one isn't read): changes a Retreat Cost
 - `damage_done`, `damage_done` for the opponent's Active, `damage_taken`, `damage_taken` for the opponent's Active, `prevent_damage_from_attacks`, `prevent_damage_from_attacks` for the opponent's Active, `prevent_all_damage_from_attacks`, `prevent_all_damage_from_attacks` for the opponent's Active, `prevent_effects_of_attacks`, `prevent_effects_of_attacks` for the opponent's Active, `weakness` (none), `weakness` (none) for the opponent's Active, `weakness` (a type), `weakness` (a type) for the opponent's Active, `resistance` (none), `resistance` (none) for the opponent's Active, `resistance` (a type), `resistance` (a type) for the opponent's Active: nothing: an attack's damage, and the turn ends with the attack
 - `attack_twice`, `attack_twice` for the opponent's Active: nothing: the goal is checked before the first attack
 - `hp` (more), `hp` (more) for the opponent's Active, `hp` (less), `hp` (less) for the opponent's Active: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
 - `prize_cards`, `prize_cards` for the opponent's Active: nothing: how many Prize cards a Knock Out gives: named by what Knocks Out
-- `no_abilities`, `no_abilities` for the opponent's Active, `no_abilities_except`, `no_abilities_except` for the opponent's Active, `no_knock_out_itself_abilities`, `no_knock_out_itself_abilities` for the opponent's Active: takes Abilities away
-- `cant_play_ace_spec`, `cant_play_ace_spec` for the opponent's Active: stops ACE SPEC cards
-- `no_special_conditions`, `no_special_conditions` for the opponent's Active: changes the Active's Special Conditions
+- `no_abilities`, `no_abilities` for the opponent's Active, `no_abilities_except`, `no_abilities_except` for the opponent's Active, `no_knock_out_itself_abilities`, `no_knock_out_itself_abilities` for the opponent's Active (read alike: which one isn't read): takes Abilities away
+- `cant_play_ace_spec`, `cant_play_ace_spec` for the opponent's Active (read alike: which one isn't read): stops ACE SPEC cards
+- `no_special_conditions`, `no_special_conditions` for the opponent's Active (read alike: which one isn't read): changes the Active's Special Conditions
 
 </details>
 
@@ -405,7 +405,7 @@ The effects that move cards.
 <summary><code>for_each</code>: read</summary>
 
 - `opponents_benched_pokemon()`: moves any card (yours), whichever come off the deck: the deck → the hand; reads how many are on the Bench (the opponent's)
-- `card_discarded()`: moves any card (yours), whichever come off the deck: the deck → the hand
+- `card_discarded()`: nothing: how many cards were discarded: that is the move of the step that discards them; the draw is read as one of any size
 
 </details>
 
@@ -517,7 +517,7 @@ The effects that move cards.
 </details>
 
 <details>
-<summary><b>Amounts</b> (9 words: 5 read, 4 needing nothing, 0 not known for some value)</summary>
+<summary><b>Amounts</b> (9 words: 4 read, 5 needing nothing, 0 not known for some value)</summary>
 
 How many cards a step takes, or what an amount counts.
 
@@ -529,9 +529,9 @@ How many cards a step takes, or what an amount counts.
 </details>
 
 <details>
-<summary><code>card_discarded</code>: read</summary>
+<summary><code>card_discarded</code>: nothing</summary>
 
-- moves any card (yours), whichever come off the deck: the deck → the hand
+- nothing: how many cards were discarded: that is the move of the step that discards them; the draw is read as one of any size
 
 </details>
 
@@ -657,7 +657,7 @@ What a `provided`, a `when`, an `instead` or a continuous effect's `.when` check
 <details>
 <summary><code>this_pokemon_has_energy</code>: read</summary>
 
-- `Grass`, `Fire`, `Water`, `Lightning`, `Psychic`, `Fighting`, `Darkness`, `Metal`, `Dragon`, `Colorless`: needs on its Pokémon a card that is `Energy`
+- `Grass`, `Fire`, `Water`, `Lightning`, `Psychic`, `Fighting`, `Darkness`, `Metal`, `Dragon`, `Colorless` (read alike: which one isn't read): needs on its Pokémon a card that is `Energy`
 
 </details>
 
@@ -992,7 +992,7 @@ What an attack or an effect does to Pokémon rather than to where cards are.
 <details>
 <summary><code>your_active_is_now</code>: read</summary>
 
-- `Asleep`, `Confused`, `Paralyzed`: changes the Active's Special Conditions
+- `Asleep`, `Confused`, `Paralyzed` (read alike: which one isn't read): changes the Active's Special Conditions
 - `Poisoned`, `Burned`: nothing: damage between turns
 
 </details>
@@ -1000,7 +1000,7 @@ What an attack or an effect does to Pokémon rather than to where cards are.
 </details>
 
 <details>
-<summary><b>Continuous effects</b> (39 words: 24 read, 14 needing nothing, 1 not known for some value)</summary>
+<summary><b>Continuous effects</b> (39 words: 21 read, 17 needing nothing, 1 not known for some value)</summary>
 
 Modifiers and restrictions of a card in play, or of a play "during this turn".
 
@@ -1014,7 +1014,7 @@ Modifiers and restrictions of a card in play, or of a play "during this turn".
 <details>
 <summary><code>attack_cost</code>: read</summary>
 
-- more, less, set: changes an attack's cost; in force while its card is: attached to a Pokémon
+- more, less, set (read alike: which one isn't read): changes an attack's cost; in force while its card is: attached to a Pokémon
 
 </details>
 
@@ -1054,9 +1054,9 @@ Modifiers and restrictions of a card in play, or of a play "during this turn".
 </details>
 
 <details>
-<summary><code>each_pokemon_in_play</code>: read</summary>
+<summary><code>each_pokemon_in_play</code>: nothing</summary>
 
-- changes a Retreat Cost; in force while its card is: attached to a Pokémon
+- nothing: whose Pokémon or play it is for: a change counts whenever what it changes is wanted, and the engine says for whom it holds
 
 </details>
 
@@ -1205,7 +1205,7 @@ Modifiers and restrictions of a card in play, or of a play "during this turn".
 <details>
 <summary><code>retreat_cost</code>: read</summary>
 
-- more, less, set: changes a Retreat Cost; in force while its card is: attached to a Pokémon
+- more, less, set (read alike: which one isn't read): changes a Retreat Cost; in force while its card is: attached to a Pokémon
 
 </details>
 
@@ -1235,7 +1235,8 @@ Modifiers and restrictions of a card in play, or of a play "during this turn".
 <details>
 <summary><code>to</code>: read</summary>
 
-- changes a Retreat Cost; in force while its card is: attached to a Pokémon
+- the opponent's Active: changes a Retreat Cost; for the opponent's Active; in force while its card is: attached to a Pokémon
+- any other: nothing: whose Pokémon or play it is for: a change counts whenever what it changes is wanted, and the engine says for whom it holds
 
 </details>
 
@@ -1268,16 +1269,16 @@ Modifiers and restrictions of a card in play, or of a play "during this turn".
 </details>
 
 <details>
-<summary><code>your_opponent</code>: read</summary>
+<summary><code>your_opponent</code>: nothing</summary>
 
-- stops ACE SPEC cards; in force while its card is: attached to a Pokémon
+- nothing: whose Pokémon or play it is for: a change counts whenever what it changes is wanted, and the engine says for whom it holds
 
 </details>
 
 <details>
-<summary><code>your_pokemon</code>: read</summary>
+<summary><code>your_pokemon</code>: nothing</summary>
 
-- changes a Retreat Cost; in force while its card is: attached to a Pokémon
+- nothing: whose Pokémon or play it is for: a change counts whenever what it changes is wanted, and the engine says for whom it holds
 
 </details>
 

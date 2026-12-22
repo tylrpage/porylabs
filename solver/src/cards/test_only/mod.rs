@@ -4,6 +4,7 @@
 
 pub mod ace_spec_switch_item;
 pub mod any_energy_attach_item;
+pub mod attack_discount_item;
 pub mod basic_fighting_energy;
 pub mod bench_draw_supporter;
 pub mod card_search_item;
@@ -60,6 +61,7 @@ use super::CardDef;
 pub const ALL: &[fn() -> CardDef] = &[
     ace_spec_switch_item::def,
     any_energy_attach_item::def,
+    attack_discount_item::def,
     basic_fighting_energy::def,
     bench_draw_supporter::def,
     card_search_item::def,

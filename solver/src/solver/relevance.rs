@@ -220,8 +220,8 @@ pub struct NotSupported {
     pub part: Option<String>,
     /// What isn't known.
     pub what: &'static str,
-    /// It could run before this turn's goal is checked. An attack, or a trigger of the
-    /// opponent's turn, couldn't.
+    /// It could matter before this turn's goal is checked. What an attack does, or a trigger of the
+    /// opponent's turn, couldn't; whether an attack can be used does when the goal asks it.
     pub this_turn: bool,
 }
 
@@ -235,6 +235,8 @@ struct Text {
     not_known: Vec<NotKnown>,
     /// What isn't known of its parts that never run before the goal is checked, by name.
     later: Vec<(Option<&'static str>, NotKnown)>,
+    /// And of its attacks' own cost texts.
+    attack_costs: Vec<(&'static str, NotKnown)>,
     /// A script of it that runs by itself may Knock Out a Pokémon.
     fires_knock_out: bool,
     /// While it is in force, or as it ends, a damaged Pokémon may be Knocked Out.
@@ -267,6 +269,7 @@ impl Text {
             lasting: text.lasting,
             not_known,
             later: text.later,
+            attack_costs: text.attack_costs,
             fires_knock_out,
             changes_hp,
             runs_unread,
@@ -278,8 +281,17 @@ impl Text {
     }
 }
 
-/// The parts with text of a card that has no card file.
-fn no_card_file(card: &Card) -> Vec<NotSupported> {
+/// Whether the goal asks if a Pokémon of this name can use this attack.
+fn asks_for_attack(goal: &Goal, name: &str, attack: &str) -> bool {
+    match goal {
+        Goal::CanAttack { pokemon, attack: a } => pokemon == name && a == attack,
+        Goal::And { parts } | Goal::Or { parts } => parts.iter().any(|g| asks_for_attack(g, name, attack)),
+        Goal::InHand { .. } | Goal::InPlay { .. } | Goal::EnergyAttached { .. } => false,
+    }
+}
+
+/// The parts with text of a card that has no card file. An attack's text may be about its cost.
+fn no_card_file(goal: &Goal, card: &Card) -> Vec<NotSupported> {
     let part = |part: Option<&str>, this_turn| NotSupported {
         card: card.id.clone(),
         part: part.map(String::from),
@@ -288,7 +300,7 @@ fn no_card_file(card: &Card) -> Vec<NotSupported> {
     };
     let abilities = card.abilities.iter().map(|a| part(Some(&a.name), true));
     let attacks = card.attacks.iter().filter(|a| !a.text.is_empty());
-    let attacks = attacks.map(|a| part(Some(&a.name), false));
+    let attacks = attacks.map(|a| part(Some(&a.name), asks_for_attack(goal, &card.name, &a.name)));
     // A Trainer's or Special Energy's text is the whole card's.
     let whole = (card.kind != Kind::Pokemon && !card.basic).then(|| part(None, true));
     abilities.chain(attacks).chain(whole).collect()
@@ -507,7 +519,7 @@ impl<'a> Relevance<'a> {
         let mut out: Vec<NotSupported> = Vec::new();
         for card in self.prints.iter().map(|(_, _, card, _)| *card).chain(on_table) {
             let Some(def) = cards::of(&card.id) else {
-                for one in no_card_file(card) {
+                for one in no_card_file(self.goal, card) {
                     if !out.contains(&one) {
                         out.push(one);
                     }
@@ -518,7 +530,11 @@ impl<'a> Relevance<'a> {
             let text = self.text(def);
             let of_text = text.not_known.iter().map(|n| (ability.clone(), *n, true));
             let later = text.later.iter().map(|(p, n)| (p.map(String::from), *n, false));
-            for (part, not_known, this_turn) in of_text.chain(later) {
+            let costs = text.attack_costs.iter().map(|(attack, n)| {
+                let asked = asks_for_attack(self.goal, &card.name, attack);
+                (Some(attack.to_string()), *n, asked)
+            });
+            for (part, not_known, this_turn) in of_text.chain(later).chain(costs) {
                 let one = NotSupported {
                     card: card.id.clone(),
                     part,
@@ -799,7 +815,8 @@ impl<'a> Relevance<'a> {
             }
         }
         let text = self.text(def);
-        for lasting in text.lasting.iter().filter(|_| text.supported()) {
+        let supported = |lasting: &&Lasting| lasting.own_attack || text.supported();
+        for lasting in text.lasting.iter().filter(supported) {
             let gives = lasting.changes.iter().any(|c| self.gives(*c, now, w));
             if gives && self.placed(lasting.at, i, now) {
                 for needs in &lasting.needs {

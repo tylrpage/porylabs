@@ -205,6 +205,7 @@ fn lasting(l: &Lasting) -> Row {
         why,
         needs,
         on_their_active,
+        own_attack: _,
     } = l;
     // What it needs matters only for what it changes.
     if changed.is_empty() {
@@ -268,6 +269,7 @@ fn whole(def: CardDef) -> String {
         plays,
         lasting: in_force,
         later: _,
+        attack_costs: _,
     } = described(def);
     let plays = plays
         .iter()
@@ -530,6 +532,19 @@ const AFTER_THE_GOAL: &str = "an attack's own text, run after this turn's goal i
                               known is still named, as the attack's";
 const HOW_MUCH: &str = "how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is \
                         named by the word this is written in";
+
+const WHOSE: &str = "whose Pokémon or play it is for: a change counts whenever what it changes is wanted, and the \
+                     engine says for whom it holds";
+
+/// A draw for each card discarded: as many as the deck holds, the same as any draw.
+fn from_discards() -> Row {
+    unread(
+        effect(draw(1).for_each(card_discarded())),
+        effect(draw(u32::MAX)),
+        "how many cards were discarded: that is the move of the step that discards them; the draw is read as one \
+         of any size",
+    )
+}
 
 /// Every public word of the DSL, by group.
 fn listed() -> Vec<Listed> {
@@ -907,7 +922,7 @@ fn listed() -> Vec<Listed> {
                     "`opponents_benched_pokemon()`",
                     effect(draw(1).for_each(opponents_benched_pokemon())),
                 ),
-                ("`card_discarded()`", effect(draw(1).for_each(card_discarded()))),
+                ("`card_discarded()`", from_discards()),
             ]),
         ),
         word(
@@ -984,11 +999,7 @@ fn listed() -> Vec<Listed> {
             amounts,
             one(effect(draw(1).for_each(opponents_benched_pokemon()))),
         ),
-        word(
-            "card_discarded",
-            amounts,
-            one(effect(draw(1).for_each(card_discarded()))),
-        ),
+        word("card_discarded", amounts, one(from_discards())),
         // ---- conditions ----
         word("in_play_named", conditions, one(condition(in_play_named("X")))),
         word(
@@ -1143,13 +1154,25 @@ fn listed() -> Vec<Listed> {
             one(continuous(prize_cards(-1).if_knocked_out_by(attack_damage()))),
         ),
         word("holder", cont, one(on(holder()))),
-        word("your_pokemon", cont, one(on(your_pokemon()))),
+        word(
+            "your_pokemon",
+            cont,
+            one(unread(on(your_pokemon()), on(holder()), WHOSE)),
+        ),
         word("opponents_active", cont, one(on(opponents_active()))),
-        word("each_pokemon_in_play", cont, one(on(each_pokemon_in_play()))),
+        word(
+            "each_pokemon_in_play",
+            cont,
+            one(unread(on(each_pokemon_in_play()), on(holder()), WHOSE)),
+        ),
         word(
             "your_opponent",
             cont,
-            one(continuous(cant_play_ace_spec().to(your_opponent()))),
+            one(unread(
+                continuous(cant_play_ace_spec().to(your_opponent())),
+                continuous(cant_play_ace_spec()),
+                WHOSE,
+            )),
         ),
         word(
             "that",
@@ -1170,7 +1193,14 @@ fn listed() -> Vec<Listed> {
             cont,
             one(on(your_pokemon().that_is(has_energy_attached()))),
         ),
-        word("to", cont, one(on(your_pokemon()))),
+        word(
+            "to",
+            cont,
+            rows([
+                ("the opponent's Active", on(opponents_active())),
+                ("any other", unread(on(your_pokemon()), on(holder()), WHOSE)),
+            ]),
+        ),
         word(
             "when_holder",
             cont,
@@ -1342,7 +1372,15 @@ fn items(rows: &[(String, Row)]) -> Vec<(String, &Row)> {
             .join(", ")
     };
     out.into_iter()
-        .map(|(labels, row)| (joined(labels), row))
+        .map(|(labels, row)| {
+            let alike = labels.len() > 1 && matches!(row, Row::Read(_));
+            let note = if alike {
+                " (read alike: which one isn't read)"
+            } else {
+                ""
+            };
+            (format!("{}{note}", joined(labels)), row)
+        })
         .collect()
 }
 
@@ -1540,7 +1578,8 @@ fn the_card_macros_keys_are_words() {
 }
 
 /// What isn't known of a card file's parts is on the list, in the same words: nothing the player
-/// is told isn't known is missing from it.
+/// is told isn't known is missing from it. Several words share a text, so this can't tell which of
+/// them has it: that the rows are the descriptions is `the_list_is_current`'s.
 #[test]
 fn what_isnt_known_of_any_card_is_on_the_list() {
     let words = listed();
@@ -1557,7 +1596,11 @@ fn what_isnt_known_of_any_card_is_on_the_list() {
             .iter()
             .flat_map(|p| p.does.not_known.into_iter().chain(p.watching_not_known()));
         let lasting = text.lasting.iter().filter_map(|l| l.not_known);
-        for not_known in plays.chain(lasting).chain(text.later.iter().map(|(_, n)| *n)) {
+        for not_known in plays
+            .chain(lasting)
+            .chain(text.later.iter().map(|(_, n)| *n))
+            .chain(text.attack_costs.iter().map(|(_, n)| *n))
+        {
             some += 1;
             assert!(on_the_list(&not_known), "{name}: {not_known:?}");
         }

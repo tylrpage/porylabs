@@ -453,7 +453,9 @@ impl Reacher<'_> {
             .filter_map(|print| self.cards.of_print(print))
         {
             let Some(def) = cards::of(&card.id) else { continue };
-            for m in &def.continuous {
+            // In play, or for this turn by a Trainer played.
+            let this_turn = def.effect.script().map(|s| s.during_this_turn());
+            for m in def.continuous.iter().chain(this_turn.into_iter().flatten()) {
                 let ContinuousKind::Modifier(ModifierKind::AttackCost(change)) = &m.kind else {
                     continue;
                 };
