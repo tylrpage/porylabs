@@ -617,6 +617,11 @@ One question on the Decklist drilling page: some cards of a real deck, and eithe
 "how many copies of this card?".
 _Avoid_: question alone (that is the import's), quiz
 
+**Kind** (of a Pokémon):
+One of several different cards that share a name, such as the two Dunsparce. Prints with the same
+text are the same kind.
+_Avoid_: print (one kind can have many), version
+
 **Deck fact**:
 How one card in a deck changes the odds of another, within an archetype, such as "Dragapult with
 Blaziken ex rarely plays Crushing Hammer". It is a drill question's why.

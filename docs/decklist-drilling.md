@@ -17,6 +17,7 @@ designed 2026-12-21, not built. **(owner)** marks what the owner decided; the re
 | Archetype, hard | Which deck is this? | Typing, then picking from every archetype (owner) |
 | Staple count | How many copies of this card? | 0 to 4 (owner) |
 | Energy count | How many basic Metal Energy? or: how many Energy in all? (owner) | A number |
+| Which kind | Which Alakazam does this deck play? | One of the kinds shown, or both |
 | Count from a fact | The same, where a card shown changes the usual answer | 0 to 4 |
 
   The page never says that a count question rests on a fact: spotting that is the skill.
@@ -55,7 +56,7 @@ This is spaced repetition: what was missed is asked again after growing gaps, un
 - **Players aren't told** a question is a repeat, or how many are due (owner): it looks like any
   other, before and after the answer. The developer view shows it (below).
 - **Still relevant** (owner): old questions are never kept or asked. A miss saves only what
-  the question was about (kind, archetype, card), and today's set supplies a new question about it, so the answer follows the latest lists.
+  the question was about (type, archetype, card), and today's set supplies a new question about it, so the answer follows the latest lists.
   - If the right answers changed since the miss, its gaps start over.
   - If today's set has nothing on it (the deck left the field, or its count now varies too much),
     it waits. After 30 days of that it is dropped.
@@ -76,7 +77,7 @@ browser's own history. It shows:
 
 - **Why this question now:** new (and the archetype's weight), or a repeat: when it was missed, which
   gap it is at, when it was due, and its right answers at the time if they have changed.
-- **How it was made:** its kind, difficulty and the thing it is about; every archetype's odds from the cards shown,
+- **How it was made:** its type, difficulty and the thing it is about; every archetype's odds from the cards shown,
   or the spread of counts; the deck fact behind it, with how many lists it rests on and how it
   held in newer lists; the day of the set.
 - **The repeat list:** everything tracked, with its gap and next date, and a way to make one due now
@@ -139,20 +140,34 @@ tournaments, among archetypes with enough lists to ask about. No damping: the mo
 Dragapult, was 9.5% of entries (2026-12-08 to 22), and the top five 38%. The page doesn't show the
 weights or any share of the field. Someone preparing for a rarer deck uses the filter.
 
-## Cards are counted by name (owner: prints are interchangeable)
+## Prints and kinds (owner: count kinds together, and ask about them where there is a pattern)
 
-Everywhere here a card is its name: in the model, the deck facts, the counts and the fields.
+Prints with the same text (Boss's Orders, basic Energy) are one card, as in the rest of the site.
+Pokémon that share a name but differ, such as the two Dunsparce, are **kinds** of that name.
 
-- Prints with the same text (Boss's Orders, basic Energy) are one card, as in the rest of the site.
-- **Pokémon that share a name but differ count together too,** such as the two Dunsparce, played
-  mostly to evolve. A question asks how many Dunsparce in all, never how many of one kind, so no
-  answer is wrong over which one. In 2,176 recent lists (2026-12-21), 31 of Mega Lucario played
-  Dunsparce: 30 of them 2 or 3 in all, but split at least six ways between the two kinds. Counted
-  apart, the 80% rule would call most of those counts too varied to ask, or mark a fair answer wrong.
-- A picture shows the kind the list plays. When a count is asked of a name with more than one
-  kind, the question says "of any kind".
-- Which kind a deck plays can be a clue (Dragapult's is nearly always the same one), but the model
-  doesn't use it, so no question rests on it.
+- **Counts are of the name, all kinds together.** The question shows every kind the archetype plays
+  (in 10% or more of its lists with that name) and asks how many "of either kind", so no answer
+  is wrong over which one. The model's odds use names too.
+- **Which kind?** is a question of its own: the kinds are shown, and the player picks one of them,
+  or both. Asked only where one answer holds 80% of the lists. Kinds are told apart by their
+  attacks and Abilities, never by set code.
+- **Tech kinds go in the why:** a kind that some lists add is named with its share. "4 Abra. 30% of
+  lists play one of them as the Teleporter Abra."
+- **Deck facts may be about a kind**, on either side: "with this card, the deck plays the other
+  Annihilape".
+
+Seen in 8,271 lists (2026-11-10 to 12-22), over archetypes with 60 or more entries. 80 Pokémon names
+were played in more than one kind. For the 76 pairs of archetype and name played enough to judge:
+
+| Pattern | Pairs | Example |
+|---|---|---|
+| Nearly always one kind | 56 | Alakazam Dudunsparce: the Powerful Hand Alakazam in all; 4% add one Strange Hacking |
+| One or the other | 9 | Mega Excadrill's Beldum: 81% all of one kind, 17% all of the other |
+| Some lists mix in the other | 8 | Greninja ex in Greninja: 35% add one Stealthy Slash to two Shinobi Blade |
+| Most lists play both | 3 | Alakazam Dusknoir's Abra: 78% both, 4 in all |
+
+Totals stay steady while the kinds vary (Mega Lucario's Dunsparce: 2 or 3 in all, split many ways),
+which is why the count is of the name.
 
 ## Which answers are right (owner: an answer is right when it isn't wrong)
 
@@ -212,20 +227,20 @@ other endpoints.
 
 | Field | Holds |
 |---|---|
-| kind | archetype, count, Energy count, or count from a deck fact |
+| type | archetype, count, Energy count, which kind, or count from a deck fact |
 | archetype | the deck it is about |
 | card | the card counted; empty for an archetype question |
 | other card | the deck fact's other card, else empty |
 | difficulty | easy, medium, hard |
 | question | the cards shown, the choices, the right answers and the why |
 
-- **A thing** is kind + archetype + card + other card. New questions, cards or archetypes are more
-  rows; nothing is numbered, so nothing has to be fitted in between or renumbered. A new kind of
-  question is a new value of kind.
+- **A thing** is type + archetype + card + other card. New questions, cards or archetypes are more
+  rows; nothing is numbered, so nothing has to be fitted in between or renumbered. A new sort of
+  question is a new type.
 - **One set at a time:** each day's set holds about 5 questions for every thing it can ask, so any
   miss still relevant can come back with other cards. By the counts above that is roughly 500 to
   600 things and 3,000 questions. The set replaces the last; nothing older stays.
-- **The card fields hold names.** The cards shown are saved by print, for their pictures, and looked
+- **The card fields hold names**, or a kind's print where a deck fact is about one. The cards shown are saved by print, for their pictures, and looked
   up by any print, since a card's id in `cards.json` moves to its newest reprint
   (`data/README.md`). An archetype is Limitless's name for
   it: if they rename one, misses about it wait and are dropped like any other (above).
@@ -235,7 +250,7 @@ other endpoints.
 
 The page asks for one of (batches: owner):
 - the next mixed batch;
-- a batch by field: an archetype, a difficulty, a kind, a card, or any of them together;
+- a batch by field: an archetype, a difficulty, a type, a card, or any of them together;
 - one question for each of a list of things, for misses that are due.
 
 It fetches the next batch before the last runs out, and skips questions it has shown recently. No
