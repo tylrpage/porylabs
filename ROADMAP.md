@@ -181,7 +181,8 @@ Spec: [`docs/forward-search.md`](docs/forward-search.md); [ADR 0017](docs/adr/00
 ways: a graph walked back from the goal says what can still matter, and a search plays it on the engine.
 
 In order: one description per card word, with its list and checks; long draw chains; the cards the test
-lines and test decks need (a goal for total Energy with them); plays that only thin the deck. Then the
+lines and test decks need (a goal for total Energy with them); plays that only thin the deck; the
+page names every part of a card that isn't supported and could matter this turn (owner, 2026-12-22). Then the
 owner approves the switch, and the line rules and the map are removed.
 [Tickets](https://github.com/tylrpage/porylabs/issues?q=milestone%3AM6d)
 
