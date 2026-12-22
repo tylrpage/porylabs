@@ -24,11 +24,28 @@ designed 2026-12-21, not built. **(owner)** marks what the owner decided; the re
   count from a fact, the why is the deck fact: "Blaziken ex decks rarely play Crushing Hammer:
   6%, against 48% of all Dragapult decks." For a staple: "94% of Dragapult decks play exactly 1."
   For Energy, the usual count and the range: "87% of Mega Excadrill decks play 15 or 16."
-- **Streak:** right answers in a row, and the best one, kept in this browser. No accounts.
+- **Streak and history** (owner): see "Your history" below.
 - **Filter:** all decks, or one archetype (which then asks only count questions); and difficulty.
 - Says where the questions come from ("Based on recent online tournament decks from Limitless"),
   and when they were last refreshed.
 - States: loading, can't connect (with Try again), no questions for this archetype.
+
+## Your history
+
+Kept in this browser only: no accounts, nothing sent to the server.
+
+- **Streak:** right answers in a row, and the best one.
+- **All time** (owner): questions answered, and how many were right.
+- **By day** (owner): the same two numbers for each day, by the player's own clock, as a small
+  chart of the last 30 days. Days with no questions show as gaps, not as 0% right.
+- Also saved from the start, since it can't be worked out later: the two numbers by kind of
+  question, by difficulty and by archetype. The first version shows none of it; it could say
+  which decks to practise.
+
+Only the totals are saved, never each question, so years of practice stay small. An answer counts
+once, when it is given; a question skipped or left open doesn't count. The practice page shows the
+streak and today's numbers; the rest is one tap away, with a Clear history that asks first.
+Clearing the browser's data, or changing device, loses it, and the page says so.
 
 ## Which cards are shown (owner: like what is seen first in a game)
 
@@ -93,8 +110,9 @@ at 10% or more. Meowth ex and Energy Switch: Basic Box 62%, Mega Rayquaza 30%, s
 Asked when there are at most three, and the deck shown is one of them. In an easy question the
 other choices are never right answers, and only one of the right ones is offered.
 
-**Counts** (owner: the more a count varies, the more wiggle room): the right counts are the narrowest run of counts that 80% of the archetype's lists play (for a
-count from a deck fact, of its lists with that card). Dragapult's Ultra Ball: 3 only. Mega
+**Counts** (owner: the more a count varies, the more wiggle room): the right
+counts are the narrowest run of counts that 80% of the archetype's lists play (for a count from a
+deck fact, of its lists with that card). Dragapult's Ultra Ball: 3 only. Mega
 Rayquaza's Boss's Orders: 2 or 3, which 98% play. The why shows the run and its share.
 
 - **Not asked when the run is too wide to teach anything:** more than 2 counts for a card, more
