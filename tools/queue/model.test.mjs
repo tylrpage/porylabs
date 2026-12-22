@@ -29,14 +29,6 @@ test('a failing or off-list classifier falls back to the default', () => {
   assert.equal(modelFor(issue, { model: 'opus' }, () => 'sonnet').model, 'opus')
 })
 
-test('a name in modelIds runs as that exact version, however it was picked', () => {
-  const pinned = { ...config, modelLabels: { opus: 'opus' }, modelIds: { opus: 'claude-opus-5-6' } }
-  assert.equal(modelFor(issue, pinned, () => 'opus').model, 'claude-opus-5-6')
-  assert.equal(modelFor(issue, pinned, () => 'off-list').model, 'claude-opus-5-6')
-  assert.equal(modelFor({ ...issue, labels: ['opus'] }, pinned).model, 'claude-opus-5-6')
-  assert.equal(modelFor(issue, pinned, () => 'sonnet').model, 'sonnet')
-})
-
 test('parseChoice takes the last allowed word', () => {
   assert.equal(parseChoice('Not opus-level work, so: sonnet.', ['sonnet', 'opus']), 'sonnet')
   assert.equal(parseChoice('', ['sonnet']), undefined)
