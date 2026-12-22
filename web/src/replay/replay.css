@@ -2225,7 +2225,8 @@ input.replay-title {
 }
 
 /* An unsupported card (UnsupportedMark): a small badge in the card's top left corner, opposite
-   the damage. Sized from the card, never smaller than reads on a phone. */
+   the damage. Sized from the card, never smaller than reads on a phone. It takes the pointer, so
+   hovering it says which parts have no effect; a click still opens the card it's on. */
 .mon-card .unsupported-mark,
 .mon-tool .unsupported-mark,
 .list-cards .unsupported-mark,
@@ -2244,7 +2245,6 @@ input.replay-title {
   border-radius: 999px;
   background: var(--surface);
   color: var(--muted);
-  pointer-events: none;
 }
 .log-thumb .unsupported-mark {
   top: -0.15rem;

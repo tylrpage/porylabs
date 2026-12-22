@@ -111,6 +111,22 @@ describe('support and review on the replay viewer while Analysis is open', () =>
     ).toBeGreaterThan(0)
   })
 
+  it('says on hover which parts of a marked card are unsupported', async () => {
+    renderReplay()
+    await openSample(/Passive opponent: evolve, retreat, attack/)
+    fireEvent.keyDown(window, { key: 'End' })
+    await openAnalysis()
+    const titleOn = (button: HTMLElement) =>
+      button.querySelector('.unsupported-mark')?.getAttribute('title')
+    const side = within(screen.getByRole('region', { name: 'Player 1' }))
+    expect(titleOn(side.getByRole('button', { name: /^Bench: Mega Lucario ex/ }))).toBe(
+      'Unsupported: Aura Jab and Mega Brave have no effect yet.',
+    )
+    expect(titleOn(side.getByRole('button', { name: 'Air Balloon, unsupported' }))).toBe(
+      'Unsupported: it has no effect yet.',
+    )
+  })
+
   it("marks unsupported cards in the close-up's card lists", async () => {
     renderReplay()
     await openSample(/Passive opponent: evolve, retreat, attack/)
