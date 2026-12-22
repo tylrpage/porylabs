@@ -10,11 +10,19 @@ use super::inert::{SOLROCK, contents, play_first};
 use super::*;
 use crate::cards::{self, CardDef, CardEffect, Script};
 use crate::engine::{Effect, continuous::Source};
-use crate::game::action::{ChangeKind, DeckPos};
+use crate::game::action::{ChangeKind, ConditionKind, DeckPos};
 use crate::solver::describe::{Reader, Word};
 use crate::solver::forward::{Found, NotSupported, Odds, forward_reading};
 use crate::solver::{Expand, Place, Question, Thinning, odds_within};
 
+const ABRA: &str = "MEG-54"; // Basic, Retreat Cost 1
+const KADABRA: &str = "MEG-55"; // Retreat Cost 1
+const ALAKAZAM: &str = "MEG-56"; // Stage 2, Retreat Cost 1
+const RARE_CANDY: &str = "MEG-125";
+const TOOL_SCRAPPER: &str = "ASC-212";
+const FESTIVAL_GROUNDS: &str = "PRE-108";
+const DUNSPARCE: &str = "JTG-120";
+const DUDUNSPARCE: &str = "PRE-80";
 const SWITCH: &str = "MEG-130";
 const GENESECT: &str = "SFA-40"; // ACE Nullifier: with a Tool, the opponent can't play ACE SPECs
 const FLUTTER_MANE: &str = "PRE-43"; // Active: the opponent's Active has no Abilities
@@ -195,6 +203,7 @@ fn a_word_with_no_description_leaves_out_the_parts_that_use_it_and_names_them() 
     ];
     let (mut compared, mut lower) = (0, BTreeSet::new());
     let mut thinned = BTreeSet::new();
+    let (mut used, mut skipped) = (BTreeMap::new(), BTreeSet::new());
     for def in cards::defs() {
         let boards = [false, true].map(|charged| small_board(def.print, charged));
         let words: BTreeMap<String, Word> = parts(&def).into_iter().flat_map(|(_, _, w)| w).collect();
@@ -210,7 +219,10 @@ fn a_word_with_no_description_leaves_out_the_parts_that_use_it_and_names_them() 
         };
         for (charged, goal) in &goals {
             let s = &boards[*charged as usize];
-            let Some(most) = plain(s, goal) else { continue };
+            let Some(most) = plain(s, goal) else {
+                skipped.insert(def.name);
+                continue;
+            };
             compared += 1;
             let read = searched(s, goal, None);
             assert!(
@@ -223,6 +235,7 @@ fn a_word_with_no_description_leaves_out_the_parts_that_use_it_and_names_them() 
                 thinned.insert(def.name);
             }
             for (text, word) in &distinct {
+                used.insert(label(text), ());
                 let hidden = searched(s, goal, Some(*word));
                 let case = format!("{}, {goal:?}, without {text}", def.name);
                 assert!(hidden.odds <= most + 1e-9, "{case}: {} over {most}", hidden.odds);
@@ -233,7 +246,7 @@ fn a_word_with_no_description_leaves_out_the_parts_that_use_it_and_names_them() 
                     read.odds
                 );
                 if hidden.odds < read.odds - 1e-9 {
-                    lower.insert(text.split([' ', '(']).next().unwrap().to_string());
+                    lower.insert(label(text));
                 }
                 let named = |odds: &Odds| -> BTreeSet<(Option<String>, bool)> {
                     let of_card = |n: &&NotSupported| n.card == def.print;
@@ -257,21 +270,69 @@ fn a_word_with_no_description_leaves_out_the_parts_that_use_it_and_names_them() 
     // The one kind of play left out: attaching an Energy and evolving Makuhita only so that 2
     // cards fewer are shuffled in before the draw.
     assert_eq!(thinned, BTreeSet::from(["Draw 4 Supporter", "Judge"]));
-    println!("{compared} compared; odds fall without: {lower:?}");
     assert!(compared > 400, "{compared}");
-    for word in [
-        "Draw",
-        "Search",
-        "SwitchActive",
-        "Attach",
-        "MoveAttached",
-        "Modifier",
-    ] {
-        assert!(
-            lower.iter().any(|l| l == word),
-            "{word}: hiding it changed nothing, {lower:?}"
-        );
-    }
+    assert_eq!(skipped, BTreeSet::from(["Solrock"]), "already in hand");
+    let silent: BTreeSet<String> = used.into_keys().filter(|word| !lower.contains(word)).collect();
+    let listed: BTreeSet<String> = NO_DIFFERENCE.iter().map(|(word, _)| word.to_string()).collect();
+    assert_eq!(silent, listed, "odds fall without: {lower:?}");
+}
+
+const ANOTHER_BOARD: &str = "`a_line_that_needs_the_word_is_lost_without_it`";
+const DAMAGE: &str = "an attack's, after the goal is checked";
+const KNOCK_OUT: &str = "moves nothing; named for the Knock Out it may bring";
+const OPPONENTS: &str = "only the opponent's cards or Pokémon";
+
+/// The words whose hiding lowers no odds on the small boards, and why, or where they do.
+const NO_DIFFERENCE: [(&str, &str); 28] = [
+    ("Devolve", ANOTHER_BOARD),
+    ("DiscardTools", ANOTHER_BOARD),
+    ("EvolveSkippingStage1", ANOTHER_BOARD),
+    (
+        "NoAbilities",
+        "`an_ability_that_takes_away_the_one_in_the_way_helps`",
+    ),
+    ("NoSpecialConditions", ANOTHER_BOARD),
+    ("ShuffleThisPokemonIntoDeck", ANOTHER_BOARD),
+    (
+        "AttackCost",
+        "no goal here is an attack a card file makes cheaper",
+    ),
+    (
+        "When",
+        "it asks a condition; the step inside it is read on its own",
+    ),
+    ("FlipCoin", "a chance; the step inside it is read on its own"),
+    (
+        "SpecialCondition",
+        "no card file gives the player's Active one that lets it retreat",
+    ),
+    ("NoAceSpec", "it only stops plays"),
+    ("NoKnockOutItselfAbilities", "no Ability here is in the way"),
+    ("HandToDeckBottom", OPPONENTS),
+    ("OpponentDraws", OPPONENTS),
+    ("Counters", KNOCK_OUT),
+    ("MoveCounters", KNOCK_OUT),
+    ("Hp", KNOCK_OUT),
+    ("PrizeCards", KNOCK_OUT),
+    ("AttackDamage", DAMAGE),
+    ("DamageTaken", DAMAGE),
+    ("Prevent", DAMAGE),
+    ("Resistance", DAMAGE),
+    ("Weakness", DAMAGE),
+    ("SecondAttack", DAMAGE),
+    ("SelfDamage", DAMAGE),
+    ("Lasting", DAMAGE),
+    ("Lockout", DAMAGE),
+    ("Unclassified", "not known with nothing hidden"),
+];
+
+/// A word's name in a card file's data, a continuous effect's by its kind.
+fn label(text: &str) -> String {
+    let inner = text
+        .strip_prefix("Modifier(")
+        .or(text.strip_prefix("Restriction("));
+    let name = inner.unwrap_or(text).split([' ', '(', ')']).next().unwrap();
+    name.to_string()
 }
 
 /// Riolu Active (Retreat Cost 2) with a Fighting Energy since last turn, Makuhita on the Bench,
@@ -328,6 +389,66 @@ fn a_part_not_known_is_named() {
     assert_eq!(named, [(UNCLASSIFIED_ITEM, true)]);
 }
 
+/// Your turn 2 going second: `active` Active (under it, what it evolved from, if given) and Riolu
+/// on the Bench since last turn, `hand` in hand, the rest Makuhita. `on_active` is put on it.
+fn riolu_benched(first: &'static str, hand: &[&'static str], on_active: &[&str]) -> Session<'static> {
+    let mut opening = vec![first, RIOLU];
+    opening.extend(hand);
+    opening.resize(7, MAKUHITA);
+    let mut list: Vec<(&str, u32)> = Vec::new();
+    super::can_attack::add(&mut list, &opening);
+    list.push((HARIYAMA, 14));
+    let mut s = your_turn_1_going_second(contents(&list), &opening, 1, &[HARIYAMA; 6], HARIYAMA);
+    next_turn(&mut s, HARIYAMA);
+    with_on_active(&s, 0, on_active)
+}
+
+/// Riolu Active, certain, by one line that needs the word; with it hidden, never.
+#[test]
+fn a_line_that_needs_the_word_is_lost_without_it() {
+    use crate::cards::dsl;
+    let asleep = |s: Session<'static>| with_conditions(&s, active(&s), &[ConditionKind::Asleep]);
+    let boards = [
+        // Asleep Abra evolves into Alakazam, awake, and retreats for 1.
+        (
+            asleep(riolu_benched(ABRA, &[RARE_CANDY, ALAKAZAM, FIGHTING], &[])),
+            Word::of(&dsl::evolve_skipping_stage_1()),
+        ),
+        // Asleep Hariyama (Retreat Cost 3) devolves to Makuhita (2), awake; 1 Energy is on it.
+        (
+            asleep(riolu_benched(
+                MAKUHITA,
+                &[HARIYAMA, DEVOLVE_ITEM, FIGHTING, FIGHTING],
+                &[HARIYAMA, FIGHTING],
+            )),
+            Word::of(&dsl::devolve(dsl::pokemon())),
+        ),
+        // Abra's Retreat Cost is 1 more with the Tool.
+        (
+            riolu_benched(ABRA, &[HEAVY_TOOL, TOOL_SCRAPPER, FIGHTING], &[HEAVY_TOOL]),
+            Word::of(&dsl::discard_tools_in_play(dsl::up_to(2))),
+        ),
+        // Festival Grounds wakes Abra once it has an Energy.
+        (
+            asleep(riolu_benched(ABRA, &[FESTIVAL_GROUNDS, FIGHTING], &[])),
+            Word::of_continuous(&dsl::no_special_conditions()),
+        ),
+        // Run Away Draw shuffles the Active into the deck.
+        (
+            riolu_benched(DUNSPARCE, &[DUDUNSPARCE], &[DUDUNSPARCE]),
+            Word::of(&dsl::shuffle_this_pokemon_into_deck()),
+        ),
+    ];
+    let goal = in_play(RIOLU, Place::Active);
+    for (i, (s, word)) in boards.iter().enumerate() {
+        assert_eq!(searched(s, &goal, None).odds, 1.0, "board {i}");
+        assert_eq!(searched(s, &goal, Some(*word)).odds, 0.0, "board {i}, hidden");
+    }
+    // The game's own evolving does the same: asleep Abra into Kadabra.
+    let s = asleep(riolu_benched(ABRA, &[KADABRA, FIGHTING], &[]));
+    assert_eq!(searched(&s, &goal, None).odds, 1.0);
+}
+
 // ---- readings the forward search didn't have ------------------------------------------------
 
 /// The opponent's Active Genesect has a Tool: no ACE SPEC can be played. Riolu is Active,
@@ -377,6 +498,9 @@ fn an_ability_that_takes_away_the_one_in_the_way_helps() {
     assert_eq!(s.state().print_of(benched(&s, 0)), Some(FLUTTER_MANE));
     let odds = searched(&s, &in_play(SOLROCK, Place::InPlay), None);
     assert_eq!(odds.odds, 1.0);
+    let word = Word::of_continuous(&crate::cards::dsl::no_abilities());
+    let hidden = searched(&s, &in_play(SOLROCK, Place::InPlay), Some(word));
+    assert_eq!(hidden.odds, 0.0);
 }
 
 /// The last Fighting Energy is known to be on the bottom of the deck, under 5 blank

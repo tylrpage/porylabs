@@ -7,7 +7,7 @@
 //! field of one, doesn't compile until it is described. A value nobody has read, or that the
 //! engine can't run, is **not known**, with what is missing: the part of a card that uses it (an
 //! Ability, an attack, a Trainer's or Energy's text) isn't supported, so it is ignored and named
-//! (pillar 6, `relevance::Ignored`). An effect that moves and changes nothing says why, here.
+//! (pillar 6, `relevance::NotSupported`). An effect that moves and changes nothing says why, here.
 //!
 //! A word is described for what it does wherever it is written; when its card may play it is
 //! relevance's to ask. The needs of a play (`Needs`) are only the ones an effect's own fields
@@ -19,8 +19,8 @@ use std::sync::LazyLock;
 use super::facts::ANY;
 use crate::cards;
 use crate::engine::{
-    Amount, Condition, ContinuousEffect, ContinuousKind, Count, Each, Effect, Filter, ModifierKind,
-    Restriction, Whose,
+    Condition, ContinuousEffect, ContinuousKind, Count, Each, Effect, Filter, ModifierKind, Restriction,
+    Whose,
 };
 use crate::game::action::{ConditionKind, Zone};
 
@@ -81,7 +81,8 @@ pub(crate) enum At {
     /// A card of a Pokémon's stack, not the whole Pokémon: what it evolved from, or the
     /// Evolution cards on top.
     Stack,
-    /// On top of a Pokémon in play, evolving it.
+    /// On top of a Pokémon in play, evolving it: it loses its Special Conditions and takes the new
+    /// card's Retreat Cost (`Relevance::frees_the_active`, the game's own evolving too).
     Evolving,
     Attached(On),
 }
@@ -133,8 +134,8 @@ pub(crate) enum Needs {
     Holds(Condition),
     /// How many cards are in the player's hand.
     HandSize,
-    /// How many Pokémon the player has on the Bench.
-    YourBench,
+    /// How many Pokémon that side has on the Bench.
+    Bench(Side),
 }
 
 /// What is missing of an effect that isn't read.
@@ -187,7 +188,8 @@ impl<'a> Does<'a> {
         }
     }
 
-    /// Damage counters or less HP: nothing moves by the effect itself.
+    /// Damage counters, or a change of HP: nothing moves by the effect itself, and the rest of
+    /// the part still counts.
     fn may_knock_out() -> Does<'a> {
         Does {
             not_known: Some(NotKnown {
@@ -357,9 +359,7 @@ pub(crate) fn describe(effect: &Effect) -> Does<'_> {
         Effect::DrawFor { count: _, each } => {
             let draws = Does::moves([draws(u32::MAX)]);
             match each {
-                Each::Benched(Whose::Yours) => draws.needing([Needs::YourBench]),
-                // No card of the player's fills the opponent's Bench.
-                Each::Benched(Whose::Opponents) => draws,
+                Each::Benched(whose) => draws.needing([Needs::Bench((*whose).into())]),
                 // An earlier step of the same play, described there.
                 Each::Discarded => draws,
             }
@@ -526,8 +526,8 @@ fn describe_continuous(effect: &ContinuousEffect) -> Does<'_> {
             | ModifierKind::Prevent(_)
             | ModifierKind::Weakness(_)
             | ModifierKind::Resistance(_) => Does::nothing(DAMAGE),
-            ModifierKind::Hp(Amount::By(0..)) => Does::nothing("more HP Knocks nothing Out"),
-            ModifierKind::Hp(Amount::By(_) | Amount::Set(_)) => Does::may_knock_out(),
+            // Less HP as it starts, or as more HP ends.
+            ModifierKind::Hp(_) => Does::may_knock_out(),
             ModifierKind::PrizeCards(_) => {
                 Does::nothing("how many Prize cards a Knock Out gives: named by what Knocks Out")
             }

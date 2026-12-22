@@ -27,7 +27,7 @@ use super::{Goal, Place};
 use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, Ability, CardDef, CardEffect, Script};
 use crate::engine::{
-    Condition, ContinuousEffect, Filter, InPlay, Role, Session, Trigger, continuous::Source,
+    Condition, ContinuousEffect, Filter, InPlay, Role, Session, Trigger, continuous::Source, skips_stage_1,
 };
 use crate::game::queries::{
     abilities_used_this_turn, ability_uses_this_turn, energy_attached_this_turn, knocked_out_last_turn,
@@ -64,6 +64,10 @@ struct Turn<'a> {
     stacked: BTreeSet<&'a str>,
     /// Cards are in a known place in the player's deck (its top or bottom).
     placed: bool,
+    /// The Active is Asleep, Confused or Paralyzed.
+    stuck: bool,
+    /// One of the opponent's Pokémon has damage counters.
+    damaged: bool,
     /// The names in `in_play` on the Bench.
     benched: BTreeSet<&'a str>,
     /// The ones in play whose Ability hasn't been used.
@@ -147,13 +151,15 @@ struct Wants<'a> {
     hand_size: bool,
     /// How many of the player's Pokémon are on the Bench matters (a draw "for each").
     bench_count: bool,
+    /// So does how many the opponent has.
+    their_bench: bool,
     /// The moves out of the deck and the discard pile that bring something wanted: what makes a
     /// card worth putting there.
     takes: Vec<Move<'static>>,
 }
 
 impl Wants<'_> {
-    fn size(&self) -> [usize; 8] {
+    fn size(&self) -> [usize; 9] {
         [
             self.loose.len(),
             self.in_play.len(),
@@ -162,6 +168,7 @@ impl Wants<'_> {
             self.energy as usize,
             self.hand_size as usize,
             self.bench_count as usize,
+            self.their_bench as usize,
             self.takes.len(),
         ]
     }
@@ -196,8 +203,13 @@ struct Lasting {
 struct Text {
     scripts: Vec<Read>,
     lasting: Vec<Lasting>,
-    /// Why it isn't supported, if it isn't.
+    /// What isn't known of it. It isn't supported when nothing is known of one of its effects;
+    /// one that is known but for a Knock Out it may bring still counts.
     not_known: Vec<NotKnown>,
+    /// A script of it that runs by itself may Knock Out a Pokémon.
+    fires_knock_out: bool,
+    /// While it is in force, or as it ends, a damaged Pokémon may be Knocked Out.
+    changes_hp: bool,
     /// A script of it runs by itself on another play (an attachment, a Pokémon put into play),
     /// so it runs even when it isn't supported, and may take cards nothing here knows of.
     runs_unread: bool,
@@ -267,8 +279,12 @@ impl Text {
                 wholly: false,
             });
         }
-        let unread = |read: &Read| acts(read) || read.does.not_known.is_some_and(|n| n.wholly);
-        let runs_unread = !not_known.is_empty() && fired.iter().chain(&watching).any(unread);
+        let unread = |read: &Read| read.does.not_known.is_some_and(|n| n.wholly);
+        let left_out = not_known.iter().any(|n| n.wholly);
+        let runs_unread = fired.iter().any(|read| unread(read) || (left_out && acts(read)))
+            || watching.iter().any(|read| unread(read) || acts(read));
+        let fires_knock_out = fired.iter().any(|read| read.does.not_known.is_some());
+        let changes_hp = lasting.iter().any(|(_, does)| does.not_known.is_some());
         Text {
             scripts: played.into_iter().chain(fired).collect(),
             lasting: lasting
@@ -279,12 +295,14 @@ impl Text {
                 })
                 .collect(),
             not_known,
+            fires_knock_out,
+            changes_hp,
             runs_unread,
         }
     }
 
     fn supported(&self) -> bool {
-        self.not_known.is_empty()
+        !self.not_known.iter().any(|n| n.wholly)
     }
 }
 
@@ -322,6 +340,8 @@ pub(super) struct Relevance<'a> {
     /// Something not supported runs by itself on a play of the player's cards, so no two cards
     /// can be called alike.
     runs_unread: bool,
+    /// Something that runs by itself on such a play may Knock Out a Pokémon.
+    fires_knock_out: bool,
     goal: &'a Goal,
     player: Player,
     /// The player's prints: how many of each, the card and its card file.
@@ -445,6 +465,7 @@ impl<'a> Relevance<'a> {
             texts: RefCell::default(),
             places: false,
             runs_unread: false,
+            fires_knock_out: false,
             goal,
             player,
             prints,
@@ -455,6 +476,7 @@ impl<'a> Relevance<'a> {
         let mut scripts = texts.iter().flat_map(|text| &text.scripts);
         out.places = scripts.any(|read| read.does.moves.iter().any(places));
         out.runs_unread = texts.iter().any(|text| text.runs_unread);
+        out.fires_knock_out = texts.iter().any(|text| text.fires_knock_out);
         out
     }
 
@@ -581,6 +603,11 @@ impl<'a> Relevance<'a> {
                 .filter_map(|&id| card(id).map(|c| c.name.as_str()))
                 .collect(),
             placed: !me.deck.top.is_empty() || !me.deck.bottom.is_empty(),
+            stuck: me
+                .active
+                .as_ref()
+                .is_some_and(|pk| pk.conditions.rotation.is_some()),
+            damaged: in_play(theirs).iter().any(|pk| pk.counters > 0),
             benched: me
                 .bench
                 .iter()
@@ -638,7 +665,7 @@ impl<'a> Relevance<'a> {
         }
         let own = |set: &BTreeSet<&str>| set.iter().map(|p| p.to_string()).collect::<BTreeSet<Print>>();
         let roomy = self.roomy_searches(turn, &w);
-        let ignored = self.kinds(&roomy, &w);
+        let ignored = self.kinds(turn, &roomy, &w);
         Relevant {
             more_with_draws: false,
             deck: self.deck_kinds(turn, &w, &ignored, &roomy),
@@ -671,6 +698,10 @@ impl<'a> Relevance<'a> {
             w.loose.insert(print);
         }
         if w.bench_count && card.is_basic_pokemon() {
+            w.loose.insert(print);
+            w.in_play.insert(print);
+        }
+        if w.active && self.frees_the_active(turn, card) {
             w.loose.insert(print);
             w.in_play.insert(print);
         }
@@ -792,6 +823,18 @@ impl<'a> Relevance<'a> {
             || (card.stage.as_deref() == Some("Stage 2") && !turn.evolvable.is_empty())
     }
 
+    /// Whether evolving into this card may let the Active retreat: the Pokémon loses its Special
+    /// Conditions and takes the card's Retreat Cost. Any Pokémon that may evolve now counts, since
+    /// a switch may make it Active first.
+    fn frees_the_active(&self, turn: &Turn<'a>, card: &Card) -> bool {
+        turn.evolvable.iter().any(|name| {
+            let evolves =
+                card.evolves_from.as_deref() == Some(*name) || skips_stage_1(self.cards, card, name);
+            let cheaper = |from: &Card| card.retreat.unwrap_or(0) < from.retreat.unwrap_or(0);
+            evolves && (turn.stuck || self.cards.named(name).iter().any(|from| cheaper(from)))
+        })
+    }
+
     /// Whether a copy in play already gives all this Pokémon could: its Ability is limited to
     /// one a turn by name, and one that hasn't used it is in play.
     fn covered(&self, turn: &Turn<'a>, card: &Card, def: Option<&'static CardDef>) -> bool {
@@ -848,7 +891,10 @@ impl<'a> Relevance<'a> {
             let taken = |p: &&&str| self.cards.of_print(p).is_some_and(|c| m.cards.passes(c));
             self.hampers(&turn.tools.iter().filter(taken).copied().collect(), w)
         };
-        let theirs = in_play(m.from) && self.hampers(&turn.theirs, w);
+        let theirs = match in_play(m.from) {
+            true => self.hampers(&turn.theirs, w),
+            false => w.their_bench && m.to == At::Bench,
+        };
         (m.whose.yours() && (arrives || makes_room)) || clears || (m.whose.opponents() && theirs)
     }
 
@@ -959,7 +1005,10 @@ impl<'a> Relevance<'a> {
             match needs {
                 Needs::Holds(condition) => self.condition_needs(*condition, turn, w),
                 Needs::HandSize => w.hand_size = true,
-                Needs::YourBench => w.bench_count = true,
+                Needs::Bench(side) => {
+                    w.bench_count |= side.yours();
+                    w.their_bench |= side.opponents();
+                }
             }
         }
         for m in does.moves.iter().filter(|m| m.whose.yours()) {
@@ -1046,16 +1095,33 @@ impl<'a> Relevance<'a> {
 
     /// Whether no card is alike with another: any play may empty the hand, or something not
     /// supported may take any card.
-    fn all_apart(&self, w: &Wants<'a>) -> bool {
-        w.hand_size || self.runs_unread
+    fn all_apart(&self, turn: &Turn<'a>, w: &Wants<'a>) -> bool {
+        w.hand_size || self.runs_unread || self.table_text(&turn.stadium, |text| text.runs_unread)
+    }
+
+    /// Whether the text of any of these cards is so.
+    fn table_text(&self, prints: &BTreeSet<&'a str>, is: impl Fn(&Text) -> bool) -> bool {
+        prints
+            .iter()
+            .filter_map(|p| cards::of(p))
+            .any(|def| is(&self.text(def)))
+    }
+
+    /// Whether one of the opponent's Pokémon may be Knocked Out: the Prize cards taken then go
+    /// into the hand, whatever they are.
+    fn may_take_prizes(&self, turn: &Turn<'a>, runs: &[Run]) -> bool {
+        let hp = |prints| self.table_text(prints, |text| text.changes_hp);
+        self.fires_knock_out
+            || runs.iter().any(|run| run.does().not_known.is_some())
+            || (turn.damaged && [&turn.stadium, &turn.tools, &turn.theirs].into_iter().any(hp))
     }
 
     /// The ignored prints by kind. A play that makes more than one search may take a wanted card
     /// and have room for ignored ones too, which thins the deck for nothing (Hilda finds an
     /// Evolution Pokémon and an Energy), so ignored cards are alike only when the same such
     /// searches find them.
-    fn kinds(&self, filters: &[&'static Filter], w: &Wants<'a>) -> Vec<Vec<Print>> {
-        if self.all_apart(w) {
+    fn kinds(&self, turn: &Turn<'a>, filters: &[&'static Filter], w: &Wants<'a>) -> Vec<Vec<Print>> {
+        if self.all_apart(turn, w) {
             return Vec::new();
         }
         let mut kinds: Vec<(Vec<bool>, Vec<Print>)> = Vec::new();
@@ -1083,7 +1149,8 @@ impl<'a> Relevance<'a> {
     ) -> Option<Vec<Vec<Print>>> {
         let runs = self.runs_left(turn, w);
         let moves = || runs.iter().flat_map(|run| &run.does().moves);
-        if self.all_apart(w) || (turn.draws && (turn.drawing || moves().any(draws))) {
+        let any_print = self.all_apart(turn, w) || self.may_take_prizes(turn, &runs);
+        if any_print || (turn.draws && (turn.drawing || moves().any(draws))) {
             return None;
         }
         let filters: Vec<&Filter> = moves().filter(|m| searches_deck(m)).map(|m| m.cards).collect();

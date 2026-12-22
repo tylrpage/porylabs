@@ -39,15 +39,22 @@ map of ways' moves come from here too. Conditions are still matched by name in `
   from there, to somewhere it couldn't go from where it was. A shuffle moves the deck's known
   top and bottom cards in among the others, so it helps a draw while there are any.
 - A change helps when what it changes is wanted, or when an Ability it takes away is in the way.
+- Evolving a Pokémon takes away its Special Conditions and gives it the new card's Retreat Cost,
+  by an effect or by the game's own evolving. So when who is Active matters, a card that would
+  free a stuck Active or make it cheaper to retreat is wanted in play.
 
 **Not known.** A value nobody has read, or that the engine can't run, says what is missing. The
 part of a card that uses it (an Ability, an attack, a Trainer's or Energy's text) isn't supported:
 relevance leaves it out, the rest of the card counts, and the answer names it
 (`Odds::not_supported`; `this_turn` is false for an attack or a trigger of the opponent's turn, which
-no goal of this turn could see). Today: damage counters placed or moved, and less HP, for the
-Knock Out they may bring and its Prize cards; a Stadium that acts when a Pokémon is put onto a
-Bench. When a part left out runs by itself on another play and might take cards (an attach
-trigger), no two cards are counted as alike.
+no goal of this turn could see). When such a part runs by itself on another play (an attach
+trigger), or a Stadium in play does, no two cards are counted as alike.
+
+**Known but for a Knock Out.** Damage counters placed or moved, and a change of HP (as it starts or
+ends), may Knock Out a Pokémon, and Prize cards are taken for it. That isn't read as a gain:
+it is named the same way, but the rest of the part still counts. While one could happen to an
+opponent's Pokémon, cards in the prizes are told apart as they would be in the hand. A Stadium
+that acts when a Pokémon is put onto a Bench is named too: what it does isn't read as a gain.
 
 **Merging.** Every other card is **ignored**, and a draw counts ignored cards by **kind**:
 cards of a kind are alike for the rest of the turn. A play that makes more than one search
@@ -66,10 +73,10 @@ keeps what its last pass found and takes the earlier passes' odds for the rest, 
 a floor too (`tests/forward.rs` cuts real questions off partway and checks it).
 
 **Left out**, all of which can only lower the odds: a play whose only gain is a thinner deck,
-and the parts of cards that aren't supported (above).
+and what isn't known (above).
 
 **Checks** (`tests/forward.rs`): against the exhaustive search, wherever both finish. On every
-node of the wide run both finish (569, 2026-12-21) it was never above, and equal but at up to
+node of the wide run both finish (569, 2026-12-22) it was never above, and equal but at up to
 three known nodes, where thinning the deck before Lillie's Determination does better. "X is
 Active" goals on real nodes have their own test. Every card file's card on a small board, with each
 of its words' descriptions hidden in turn, is checked against a search that reads no
