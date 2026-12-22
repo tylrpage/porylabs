@@ -5,8 +5,11 @@ use super::can_attack::{active, attach};
 use super::described::in_play;
 use super::inert::{SOLROCK, contents, play_first};
 use super::*;
+
 use crate::solver::by_thinning::without_thinning;
 use crate::solver::{Expand, Place, Question, Thinning};
+
+const SACRED_ASH: &str = "DRI-168"; // up to 5 Pokémon from the discard pile into the deck
 
 /// The exhaustive search's odds, and with no play that only thins.
 fn both(s: &Session, goal: &Goal) -> (f64, f64) {
@@ -89,4 +92,23 @@ fn a_play_the_goal_needs_isnt_thinning() {
     attach(&mut s, FIGHTING, riolu);
     let (_, attached) = both(&s, &goal);
     assert!(close(attached, exhaustive), "{attached}");
+}
+
+/// Sacred Ash shuffles 5 Solrock from the discard pile into the deck: Draw 2 Pokémon then draws
+/// one more often. The deck could have given that draw without it, but a card it moved is what is drawn.
+#[test]
+fn a_play_that_puts_wanted_cards_into_the_deck_isnt_thinning() {
+    let mut list: Vec<(&str, u32)> = vec![(SOLROCK, 7), (SACRED_ASH, 1), (DRAW_2_POKEMON, 1)];
+    list.extend([(RIOLU, 1), (BLANK_STAGE_2, 7), (HARIYAMA, 7)]);
+    let opening = [RIOLU, DRAW_2_POKEMON, SOLROCK, SOLROCK, SOLROCK, SOLROCK, SOLROCK];
+    let mut s = your_turn_1_going_second(contents(&list), &opening, 1, &[HARIYAMA; 6], SACRED_ASH);
+    next_turn(&mut s, HARIYAMA);
+    let solrocks = crate::cards::testing::in_hand(&s, SOLROCK);
+    let s = super::with_in_discard(&s, &solrocks);
+    let (exhaustive, without) = both(&s, &in_hand(SOLROCK, 1));
+    // The 15 cards not seen are 2 Solrock and 13 others: 9 are the deck, 6 the prizes. No Solrock:
+    // both cards drawn from the 14 are of those 9, not of the 5 put in, and neither is one of the 2.
+    let by_hand = 1.0 - (9.0 * 8.0) / (14.0 * 13.0) * (13.0 * 12.0) / (15.0 * 14.0);
+    assert!(close(exhaustive, by_hand), "{exhaustive}, {by_hand}");
+    assert!(close(without, exhaustive), "{without}");
 }

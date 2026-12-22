@@ -304,8 +304,8 @@ const DAMAGE: &str = "an attack's, after the goal is checked";
 const KNOCK_OUT: &str = "moves nothing; named for the Knock Out it may bring";
 const OPPONENTS: &str = "only the opponent's cards or Pokémon";
 
-/// The words whose hiding lowers no odds on these small boards, and why, or where they do. The
-/// full run of `every_word.rs`, on more boards, allows no others.
+/// The words whose hiding lowers no odds on these small boards, and why, or where they do.
+/// `every_word.rs` has more boards and its own shorter list.
 pub(super) const NO_DIFFERENCE: [(&str, &str); 36] = [
     ("Devolve", ANOTHER_BOARD),
     ("DiscardTools", ANOTHER_BOARD),

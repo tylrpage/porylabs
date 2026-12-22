@@ -129,15 +129,15 @@ file's card starts in every zone it can be in, with one board for every kind of 
 there. The boards are made from the card files, so a new card or word joins by itself. The odds are
 compared with the **plain reference**: the exhaustive search with only the speed-ups that read the
 engine's position (a position met before, copies of a card, plays that don't touch each other),
-none that reads a description. The suite runs one board in four; the full run is by hand
+none that reads a description. The suite runs one board in twelve, but for its biggest questions; the full run is by hand
 (`cargo test --lib every_card_by -- --ignored --nocapture`, about 12 s) and prints where a card can't be or
 isn't brought from, and why. It also fails when hiding a word's description lowers no board's odds
-and the word isn't listed with why (`NO_DIFFERENCE` in `tests/described.rs`, which checks that a
-hidden word is named).
+and the word isn't in its list (`SILENT`; the reasons are in `tests/described.rs`), or is and does.
 
 **Lower only by thinning** is decided on the engine for any board (`solver/src/solver/by_thinning.rs`),
 with no list of boards or games. A play only thins when the reference's line after it, played
-without it, still reaches the goal after every draw with which the line does. The reference's odds are then worked
+without it, still reaches the goal after every draw with which the line does, and leaves
+no card more in the deck for a later draw. The reference's odds are then worked
 out again with those plays left out, and the forward search may not be below that.
 
 **The speed report** (`tests/speed.rs`, by hand): which questions are over the target time, which

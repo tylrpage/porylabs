@@ -1262,7 +1262,7 @@ impl<'a> Relevance<'a> {
     fn bench_may_run_out(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
         let leaves = |run: &Run| {
             let mut moves = run.does.moves.iter();
-            moves.any(|m| m.whose.yours() && m.from == At::InPlay && !in_play(m.to))
+            moves.any(|m| m.whose.yours() && is_pokemon_spot(m.from) && !in_play(m.to))
         };
         let mut leaving = 0;
         for ((_, n, ..), runs) in self.prints.iter().zip(&now.runs) {

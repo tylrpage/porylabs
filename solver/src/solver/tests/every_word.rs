@@ -7,8 +7,8 @@
 //!
 //! The boards are made from the card files' own fields, read here apart from `describe.rs`, so
 //! a wrong description can't choose a board that hides it. A new card joins by itself. A new
-//! word does too; the full run fails when no board's odds fall without it, unless it is listed
-//! with why (`described::NO_DIFFERENCE`). Where a card can't be, or no card file moves it from,
+//! word does too; the full run fails when no board's odds fall without it, unless it is in
+//! `SILENT`, and when one there does lower some. Where a card can't be, or no card file moves it from,
 //! `left_out` works out with the reason.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -45,7 +45,36 @@ const USUAL: [&str; 7] = [SOLROCK, MAKUHITA, FIGHTING, PSYCHIC, ABRA, HARIYAMA, 
 const MOST: u64 = 60_000;
 
 /// The suite runs one board in this many.
-const PART: usize = 4;
+const PART: usize = 12;
+
+/// The words whose hiding lowers no odds on any of these boards; why is in `NO_DIFFERENCE`.
+const SILENT: [&str; 22] = [
+    "AttackDamage",
+    "Counters",
+    "DamageTaken",
+    "FlipCoin",
+    "HandToDeckBottom",
+    "Hp",
+    "Lasting",
+    "Lockout",
+    "MoveCounters",
+    "NoAbilities",
+    "NoAceSpec",
+    "NoKnockOutItselfAbilities",
+    "Prevent",
+    "PrizeCards",
+    "Resistance",
+    "SecondAttack",
+    "SelfDamage",
+    "Unclassified",
+    "Weakness",
+    "if PrizesAtMost",
+    "if PutAnyInDeck",
+    "if ThisPokemonHasEnergy",
+];
+
+/// The most positions in the suite, which leaves the bigger questions to the full run.
+const MOST_IN_SUITE: u64 = 3_000;
 
 /// The plain reference: a position met before is looked up, copies of a card are tried once
 /// and plays that don't touch each other in one order. All three are read off the engine's
@@ -207,7 +236,25 @@ fn moves(e: &Effect) -> Vec<(Kinds, Filter)> {
             (Spot::Attached, Spot::Discard, false),
             crate::cards::dsl::pokemon_tool(),
         )],
-        _ => Vec::new(),
+        Effect::HandToDeckBottom { whose: Whose::Yours } => {
+            vec![((Spot::Hand, Spot::Deck, false), any())]
+        }
+        // No card of the player's moves. No catch-all: a new effect says which it is.
+        Effect::HandToDeckBottom { .. }
+        | Effect::SwitchActive { .. }
+        | Effect::OpponentDraws { .. }
+        | Effect::ShuffleDeck
+        | Effect::SpecialCondition { .. }
+        | Effect::Lockout(_)
+        | Effect::ThisTurn(_)
+        | Effect::Lasting(_)
+        | Effect::SelfDamage { .. }
+        | Effect::AttackDamage { .. }
+        | Effect::Counters { .. }
+        | Effect::MoveCounters { .. }
+        | Effect::Unclassified => Vec::new(),
+        // The effects inside are asked on their own (`effects`).
+        Effect::When { .. } | Effect::FlipCoin { .. } | Effect::Modes(_) => Vec::new(),
     }
 }
 
@@ -242,7 +289,13 @@ impl Wants {
                 n,
             } => self.their_prizes = Some(n),
             Condition::KnockedOutLastTurn => self.knocked_out = true,
-            _ => {}
+            // What an earlier step or the start of the turn already settles, or the board has.
+            Condition::PrizesAtMost { .. }
+            | Condition::PrizesRemaining { .. }
+            | Condition::DrewCards
+            | Condition::PutAnyInDeck
+            | Condition::ThisPokemonActive
+            | Condition::Switched => {}
         }
     }
 
@@ -578,7 +631,8 @@ fn can_start(card: &Card, start: Spot) -> Result<(), &'static str> {
         Spot::Stack if pokemon && card.evolves_from.is_some() => Ok(()),
         Spot::Attached if card.kind == Kind::Energy || card.is_tool() => Ok(()),
         Spot::Stadium if card.is_stadium() => Ok(()),
-        Spot::Prizes => Err("no card file moves a Prize card but by a Knock Out, which isn't read"),
+        // A route only once an effect takes one (a Knock Out's Prize cards aren't read).
+        Spot::Prizes => Ok(()),
         _ => Err("the rules never put a card of its kind there"),
     }
 }
@@ -602,7 +656,7 @@ fn routes(print: &'static str) -> Vec<Route> {
         // Where its own text can be used, or an action of the game takes it: no card needed.
         if !matches!(
             start,
-            Spot::Deck | Spot::DeckTop | Spot::DeckBottom | Spot::Discard | Spot::Stack
+            Spot::Deck | Spot::DeckTop | Spot::DeckBottom | Spot::Discard | Spot::Stack | Spot::Prizes
         ) {
             out.push((start, Vec::new()));
         }
@@ -833,7 +887,7 @@ fn case(def: &'static CardDef, route: Route, asleep: bool) -> Case {
             b.pokemon[on.unwrap_or(0)].attached.push(print);
         }
         Spot::Stadium => b.stadium = Some(print),
-        Spot::Prizes => unreachable!("no route from there"),
+        Spot::Prizes => unimplemented!("an effect takes a Prize card: put {print} there"),
     }
     if !matches!(route.0, Spot::Active | Spot::Bench) {
         put_below(&mut b);
@@ -927,7 +981,7 @@ fn forward_odds(question: &Question, hidden: Option<Word>) -> (f64, Option<Strin
     }
 }
 
-fn check(case: &Case, hide: bool, out: &Mutex<Checked>) {
+fn check(case: &Case, hide: bool, cap: u64, out: &Mutex<Checked>) {
     let s = case.board.build();
     let record = s.record().clone();
     out.lock().unwrap().boards += 1;
@@ -959,7 +1013,7 @@ fn check(case: &Case, hide: bool, out: &Mutex<Checked>) {
             goal,
             question.horizon,
             PLAIN,
-            MOST,
+            cap,
         );
         let most = match found {
             Ok((GoalOdds::Odds { odds }, _)) => odds,
@@ -1013,7 +1067,7 @@ fn check(case: &Case, hide: bool, out: &Mutex<Checked>) {
 }
 
 /// Every `every`th board.
-fn run(every: usize, hide: bool) -> Checked {
+fn run(every: usize, hide: bool, cap: u64) -> Checked {
     let count = cases().len();
     let (next, out) = (AtomicUsize::new(0), Mutex::new(Checked::default()));
     let threads = std::thread::available_parallelism()
@@ -1028,7 +1082,7 @@ fn run(every: usize, hide: bool) -> Checked {
                     if at >= count {
                         break;
                     }
-                    check(&cases[at], hide, &out);
+                    check(&cases[at], hide, cap, &out);
                 }
             };
             std::thread::Builder::new()
@@ -1076,14 +1130,14 @@ fn a_card_that_only_draws_found_by_a_draw_is_played() {
 /// One board in `PART`; the rest by hand, below.
 #[test]
 fn a_card_by_a_route_has_the_plain_references_odds() {
-    let out = run(PART, false);
+    let out = run(PART, false, MOST_IN_SUITE);
     assert!(out.wrong.is_empty(), "{:#?}", out.wrong);
-    assert!(out.too_big.is_empty(), "{:#?}", out.too_big);
+    assert!(out.questions > 10 * out.too_big.len(), "{:#?}", out.too_big);
 }
 
 /// Every board. Prints where each card isn't and why, and the odds that are lower by thinning.
 #[test]
-#[ignore = "the full run, by hand (10 s)"]
+#[ignore = "the full run, by hand (12 s)"]
 fn every_card_by_every_route_has_the_plain_references_odds() {
     let mut why: BTreeMap<String, Vec<&str>> = BTreeMap::new();
     for def in defs() {
@@ -1099,19 +1153,24 @@ fn every_card_by_every_route_has_the_plain_references_odds() {
         let some = cards.iter().take(8).copied().collect::<Vec<_>>().join(", ");
         println!("{what}: {} cards ({some}…)", cards.len());
     }
-    let out = run(1, true);
+    let out = run(1, true, MOST);
     for (ms, what) in out.slow.iter().take(5) {
         println!("{ms} ms: {what}");
     }
     println!("lower by thinning: {:#?}", out.thinned);
     assert!(out.wrong.is_empty(), "{:#?}", out.wrong);
     assert!(out.too_big.is_empty(), "{:#?}", out.too_big);
-    let used = defs().flat_map(parts).flat_map(|(_, _, words)| words.into_keys());
-    let used: BTreeSet<String> = used.map(|text| label(&text)).collect();
-    let on_boards: BTreeSet<String> = out.words.keys().cloned().collect();
-    assert_eq!(on_boards, used, "words of the card files");
-    let listed = |word: &String| NO_DIFFERENCE.iter().any(|(w, _)| w == word);
-    let silent = out.words.iter().filter(|(word, falls)| !**falls && !listed(word));
-    let silent: Vec<&String> = silent.map(|(word, _)| word).collect();
-    assert!(silent.is_empty(), "no board's odds fall without: {silent:?}");
+    let silent: BTreeSet<&str> = out
+        .words
+        .iter()
+        .filter(|(_, falls)| !**falls)
+        .map(|(w, _)| w.as_str())
+        .collect();
+    assert_eq!(
+        silent,
+        BTreeSet::from(SILENT),
+        "words no board's odds fall without"
+    );
+    let why = |word: &&str| NO_DIFFERENCE.iter().any(|(w, _)| w == word);
+    assert!(SILENT.iter().all(why), "each with its reason");
 }

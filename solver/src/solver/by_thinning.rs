@@ -6,7 +6,8 @@
 //! **A play only thins** when the exhaustive search's line after it, played by the engine without
 //! it, still reaches the goal after every draw with which the line reaches it: every later
 //! play, pick and draw goes through the same, but for the ones the line can do without. Where
-//! the thinner deck ran out in a draw, the other one takes the same cards and more. Then nothing later needed a card the play moved, and all it changed is how
+//! the thinner deck ran out in a draw, the other one takes the same cards and more. A play that
+//! leaves a card more in the deck for a later draw doesn't only thin. Then nothing later needed a card the play moved, and all it changed is how
 //! likely each draw is. The same is asked of a pick that takes more cards than another answer.
 //!
 //! The odds are then worked out again with those plays left out, wherever a line would make
@@ -24,6 +25,7 @@ use super::key::Key;
 use super::{Opened, Question, Search, SolveError, SpeedUps, answer_sets, open, their_answers};
 use crate::engine::{Chance, ChanceKind, Choice, Command, Outcome, Pause, Pick, Session};
 use crate::game::Id;
+use crate::game::record::Contents;
 
 /// Sums of chances may differ in the last bits.
 const NEAR: f64 = 1e-9;
@@ -331,7 +333,8 @@ impl<'a> Unthinned<'a> {
 
     /// The outcomes of the chance `without` waits on that have what this one of `chance` has: the
     /// same one, or, where the deck without the play has more cards left for the draw, each draw
-    /// of those cards and more. None: another kind of chance, or one that can't give them.
+    /// of those cards and more. None: another kind of chance, or one that can't give them, or a deck with
+    /// a card more than without the play.
     fn with_these(
         &self,
         chance: &Chance,
@@ -341,6 +344,20 @@ impl<'a> Unthinned<'a> {
         let Pause::Chance(other) = without.pause() else {
             return Ok(Vec::new());
         };
+        // A card the play put into the deck: this draw may be of it, and is likelier for it.
+        let count = |pool: &Contents, print: &str| {
+            pool.iter()
+                .filter(|(p, _)| p == print)
+                .map(|(_, n)| n)
+                .sum::<u32>()
+        };
+        if chance
+            .pool
+            .iter()
+            .any(|(print, n)| *n > count(&other.pool, print))
+        {
+            return Ok(Vec::new());
+        }
         if other.kind == chance.kind {
             let possible = other.probability(outcome) > 0.0;
             return Ok(possible.then(|| outcome.clone()).into_iter().collect());
