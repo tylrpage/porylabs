@@ -202,11 +202,12 @@ input.replay-title {
   flex-direction: column;
 }
 
-/* Discord and the theme toggle under the nav, at their own widths, the toggle's tip opening
-   rightward from it. */
+/* Discord and the theme toggle under the nav, at their own widths, their left edges on the nav's
+   text (past a tab's border and padding), the toggle's tip opening rightward from it. */
 .site-menu-panel .discord-link,
 .site-menu-panel .theme-toggle {
   align-self: flex-start;
+  margin-left: calc(0.7rem + 1px);
 }
 .site-menu-panel .theme-tip {
   right: auto;

@@ -53,7 +53,7 @@ export default function WelcomeDialog() {
         page to learn more about the site.
       </p>
       <div className="welcome-actions">
-        <DiscordLink invite onClick={close} />
+        <DiscordLink withText onClick={close} />
         <button type="button" className="primary" onClick={close}>
           Sick
         </button>

@@ -303,22 +303,23 @@ summary {
   margin-right: -1rem;
 }
 
-/* The Discord button: filled in Discord's own colour, which white text reads on in light and
-   dark, at the Report button's size. */
+/* The Discord button: the logo (and its text in the welcome dialog), filled in Discord's own colour, which white reads on in
+   light and dark, at the Report button's size. */
 .discord-link {
   --discord: #5865f2;
   --edge: var(--discord);
   --fill: var(--discord);
   --cut: 0.4rem;
+  position: relative;
   flex: none;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.14rem 0.6rem;
+  padding: 0.14rem 0.45rem;
   color: #fff;
   font-size: 0.9rem;
   font-weight: 600;
-  /* The icon's height, or the text would make it taller than Report. */
+  /* The icon's height, or the text would make it taller. */
   line-height: 1.4;
   text-decoration: none;
 }
@@ -333,16 +334,28 @@ summary {
   width: 1.4em;
   height: 1.4em;
 }
-/* A narrow header has no room for the name; the ☰'s panel does. */
-@media (max-width: 38rem) {
-  .site-header .discord-name {
-    display: none;
-  }
-  .site-header .discord-link {
-    padding-inline: 0.45rem;
+/* Its tip (.hover-tip) below it in the header, its right edge on the button's; beside it in the
+   ☰'s panel, where below would cover the toggle. */
+.discord-tip {
+  top: 50%;
+  left: calc(100% + 0.35rem);
+  transform: translateY(-50%);
+}
+.site-header .discord-tip {
+  top: calc(100% + 0.35rem);
+  right: 0;
+  left: auto;
+  transform: none;
+}
+@media (hover: hover) {
+  .discord-link:hover .discord-tip {
+    display: block;
   }
 }
-/* Narrower still, the nav takes the second row with the theme toggle, so the toggle never wraps
+.discord-link:focus-visible .discord-tip {
+  display: block;
+}
+/* On a narrow header the nav takes the second row with the theme toggle, so the toggle never wraps
    onto a row alone. */
 @media (max-width: 32rem) {
   .site-header .site-nav {

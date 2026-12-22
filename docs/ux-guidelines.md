@@ -235,10 +235,11 @@ Replays and notes".
   its text), opening the same dialog with only what you write and the site's version
   (owner, 2026-12-19). It looks the same everywhere (`replay/report.css`): just the flag icon,
   named Report, its tip saying what it's for (owner, 2026-12-19).
-- **The Discord button** (owner, 2026-12-22): in the site header beside Report, in Discord's
-  own colour with its name beside the logo, so newcomers notice it (a phone keeps just the
-  logo). An open Replay has it under the ☰, since that bar is for the Replay, and the
-  welcome dialog has it as "Join our Discord"; the footer and About link it in text. The invite is written once (`components/discord.ts`).
+- **The Discord button** (owner, 2026-12-22): in the site header beside Report, at its size:
+  just the logo, in Discord's own colour so newcomers notice it, its tip saying "Join our
+  Discord". An open Replay has it under the ☰, since that bar is for the Replay. Only the
+  welcome dialog's has the text beside the logo; the footer and About link it in text.
+  The invite is written once (`components/discord.ts`).
 - **A node's note is read and written on the board** (owner, 2026-12-17): the note bar at its
   top, like a slide's speaker notes; the log only marks and jumps (a glimpse on hover, as on
   the timeline).
