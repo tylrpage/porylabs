@@ -24,29 +24,20 @@ designed 2026-12-21, not built. **(owner)** marks what the owner decided; the re
   count from a fact, the why is the deck fact: "Blaziken ex decks rarely play Crushing Hammer:
   6%, against 48% of all Dragapult decks." For a staple: "94% of Dragapult decks play exactly 1."
   For Energy, the usual count and the range: "87% of Mega Excadrill decks play 15 or 16."
-- **Streak and history** (owner): see "Your history" below.
+- **Score:** right, answered and streak (below).
 - **Filter:** all decks, or one archetype (which then asks only count questions); and difficulty.
 - Says where the questions come from ("Based on recent online tournament decks from Limitless"),
   and when they were last refreshed.
 - States: loading, can't connect (with Try again), no questions for this archetype.
 
-## Your history
+## The score
 
-Kept in this browser only: no accounts, nothing sent to the server.
+Three numbers on the page while practising (owner), and no other view of them: **right answers**,
+**questions answered**, and the **current streak**. The first two are all-time. An answer counts
+once, when it is given; a question skipped or left open doesn't count.
 
-- **Streak:** right answers in a row, and the best one.
-- **All time** (owner): questions answered, and how many were right.
-- **By day** (owner): the same two numbers for each day, by the player's own clock, as a small
-  chart of the last 30 days. Days with no questions show as gaps, not as 0% right.
-- Also saved from the start, since it can't be worked out later: the two numbers by kind of
-  question, by difficulty and by archetype. The first version shows none of it; it could say
-  which decks to practise.
-
-Totals are saved, never each question (what was missed is kept apart, below), so years of practice
-stay small. An answer counts
-once, when it is given; a question skipped or left open doesn't count. The practice page shows the
-streak and today's numbers; the rest is one tap away, with a Clear history that asks first.
-Clearing the browser's data, or changing device, loses it, and the page says so.
+Kept in this browser only: no accounts, nothing sent to the server. The two totals are also saved
+by day, unseen, since that can't be worked out later if a history view is ever built.
 
 ## Missed answers come back (owner: drill what was wrong until it is consistently right)
 
@@ -68,7 +59,7 @@ This is spaced repetition: what was missed is asked again after growing gaps, un
   - If the right answers changed since the miss, its gaps start over.
   - If today's set has nothing on it (the deck left the field, or its count now varies too much),
     it waits. After 30 days of that it is dropped.
-- Kept in this browser with the history: the thing's fields, its gap, when it is due, and the right
+- Kept in this browser with the score: the thing's fields, its gap, when it is due, and the right
   answers when last asked.
 
 Why fixed gaps (the Leitner system) and not a fitted scheduler such as FSRS, which Anki offers:
@@ -243,5 +234,5 @@ request takes the cards seen in a game (ADR 0016).
 
 ## Later
 
-A daily set of 10 for everyone; a page of deck facts per archetype; what each archetype shows
+A history view (right and answered by day; owner: low priority); a daily set of 10 for everyone; a page of deck facts per archetype; what each archetype shows
 first, learned from replays.
