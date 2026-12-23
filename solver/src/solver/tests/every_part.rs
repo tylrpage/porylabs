@@ -941,7 +941,7 @@ fn a_board_by_hand_shows_its_part() {
 
 /// Listed for the owner: relevance reads none of these to the player's gain, so no board's odds can fall
 /// without them, though the engine's change with the effect. Each has a board (`listed_boards`).
-const LISTED: [(&str, &str); 6] = [
+const LISTED: [(&str, &str); 5] = [
     (
         "AttackCost needs a Pokémon that passes in play",
         "only a Stadium that makes attacks dearer has one: it is wanted gone, whichever Pokémon it is for",
@@ -949,10 +949,6 @@ const LISTED: [(&str, &str); 6] = [
     (
         "NoAbilities needs a Pokémon that passes in play",
         "only a Stadium that takes Abilities away has one: it is wanted gone, whichever Pokémon it is for",
-    ),
-    (
-        "NoAbilities needs ThisActive",
-        "the opponent's Pokémon is in the way, and is moved, whether or not its need is read",
     ),
     (
         "NoAceSpec needs a card on this Pokémon",
@@ -969,7 +965,7 @@ const LISTED: [(&str, &str); 6] = [
 ];
 
 /// A board for each of `LISTED` where the line has to deal with the need, and its odds by hand.
-fn listed_boards() -> [(Board, Goal, f64); 6] {
+fn listed_boards() -> [(Board, Goal, f64); 5] {
     let on = |top, attached: &[&'static str]| InPlayNow {
         stack: stack(top),
         attached: attached.to_vec(),
@@ -1008,15 +1004,6 @@ fn listed_boards() -> [(Board, Goal, f64); 6] {
             },
             in_hand(SOLROCK, 1),
             3.0 / 6.0,
-        ),
-        // Flutter Mane is no longer the Active: 2 of the 6 are drawn.
-        (
-            Board {
-                theirs: Some(FLUTTER_MANE),
-                ..board(vec![on(DRAW_2_POKEMON, &[])], &[BOSS_S_ORDERS], &[SOLROCK])
-            },
-            in_hand(SOLROCK, 1),
-            2.0 / 6.0,
         ),
         // Genesect has no Tool any more, so an ACE SPEC can be played.
         (

@@ -270,13 +270,14 @@ file's card starts in every zone it can be in, with one board for every kind of 
 there. The boards are made from the card files, so a new card or word joins by itself. The odds are
 compared with the **plain reference**: the exhaustive search with only the speed-ups that read the
 engine's position (a position met before, copies of a card, plays that don't touch each other),
-none that reads a description. The suite runs one board in twelve, but for its biggest questions; the full run is by hand
+none that reads a description. The suite asks the questions of 130 boards, evenly spread, but for its biggest ones (`BOARDS_IN_SUITE`: a number, so that
+it takes no longer as card files are added); the full run is by hand
 (`cargo test --lib every_card_by -- --ignored --nocapture`) and prints where a card can't be or
 isn't brought from, and why. Another run by hand
 (`a_board_with_a_card_to_draw`) takes some of the boards below. Both compare the
 plain reference with the search that has every speed-up off, on each question that takes that one at most 2,000
 positions; it prints how many. On 2026-12-23: 5,147 boards, 63,026 questions, 56,836 of them with every speed-up off too, in
-6.5 minutes; 11 were too low, all with one cause, **still open**: Secret Box is known to be on the bottom of the deck, and Poké Pad is played only
+6.5 minutes; 11 were too low, all with one cause, **still open** (#317): Secret Box is known to be on the bottom of the deck, and Poké Pad is played only
 to shuffle it. The search has it take nothing, so the hand is a card short of Secret Box's cost
 (`a_search_played_to_shuffle_the_deck_takes_a_card_to_pay_with`: 1/6, not 7/22; ignored until it is settled).
 
@@ -286,14 +287,31 @@ makes, a look at the top cards too: on every such board the engine has to find a
 stops the test.
 
 **Every part of a word is checked too** (`solver/src/solver/tests/every_part.rs`, by hand:
-`cargo test --lib the_odds_fall_without_each -- --ignored --nocapture`, over 15 minutes). Each move, change
+`cargo test --lib the_odds_fall_without_each -- --ignored --nocapture`, about 15 minutes, in two halves side by side: `SHARE=0/2` and `SHARE=1/2`). Each move, change
 and need a description says, and each word whole, is left out alone (`Reader::without`), and some board's odds have to fall by more than
 thinning. A need is mostly met on a board made for the card, so there are also boards where what the text needs is in the
-deck and a Pokémon or a Supporter draws. A part no board shows is excused only by a reason worked out there:
-the engine's own odds are the same with the effect or the condition taken out of the card file; the rules always give it (a player always
-has a Pokémon in play); the check of a board fails without it in another way (cards counted as alike are told apart later); or
-another part of the same card says it too, and the odds fall with both left out. On 2026-12-23, of 154 words and parts, 92 are
-shown, 41 are excused by the rules or the engine, and 21 are **still open** (`OPEN`): no board shows them, and the last two reasons haven't been run for them.
+deck and a Pokémon or a Supporter draws, and some **made by hand** (`by_hand`, all in the suite), with the odds worked out from the
+card text. A word added later that no board shows gets one there. Where another text on the board says the same as
+a part, leaving the part out alone changes nothing: Dudunsparce's draw makes it worth using whatever its shuffle
+brings. Then the other is left out both times, so the odds with the part are compared with those with neither, and
+the run names these apart from the parts shown.
+
+A part no board shows is excused only by a reason worked out there:
+
+- The rules always give it: a player always has a Pokémon in play, and a Pokémon whose own Ability it is, which passes, is there.
+- No card file's effect brings it about: none puts a Pokémon onto the opponent's Bench.
+- The engine's own odds are the same with the effect taken out of the card file, on every board of one card and of three and one
+  in six of two. For a need the whole effect that asks for it is taken out: the boards have it met already, so that it always
+  holds would say nothing (Boss's Orders and Luxio's condition passed that way until 2026-12-23). Only what nothing in the turn brings about,
+  the Prize cards left or what was decided earlier, is taken out alone. A word that may bring a Knock Out names #285 here.
+- The check of a board fails without it in another way: cards counted as alike are told apart later.
+
+Five needs are **listed** instead (`LISTED`, with why): relevance reads none of them to the player's gain, so no odds can fall. Most are of
+an effect in the player's way, which relevance wants gone whether or not its need holds. A test has a board for
+each, where the search finds the line with the need read or not.
+
+On 2026-12-23, of 154 words and parts, 103 are shown and 12 more with the text that says the same left out; 34 are excused
+(20 by the engine's odds, 6 decided already, 7 by the rules or because nothing brings them about, 1 by a board's check) and 5 are listed.
 
 A text that gives one card each to several Pokémon has another in the hand that may get one, of a name no
 question asks for. A text that takes a Tool or an Energy from the opponent's Pokémon has one of each kind it may take on
@@ -312,10 +330,10 @@ what its text needs or uses up: an Energy, a card to find, a damage counter to m
 with why, worked out from the card files (one is only
 in attacks, only Supporters have them, each needs another Stadium, one Stadium or one once-a-turn Ability has both). The same
 test lists the boards left out: two that take each other's Ability away, where the engine stops. The
-suite asks the questions of one board in 60; the full run is by hand
+suite asks the questions of 130 boards; the full run is by hand
 (`cargo test --lib every_pair_of -- --ignored --nocapture`, about 21 minutes with other tests running, for 29,748 boards; 390,877 questions, none wrong, 2026-12-23). That run is from before the boards also asked for Energy in total; the suite's part of them does.
-Every board of two copies of one card is in the suite (`two_copies_have`, about 2 s). The suite's tests of
-words and pairs take 7 to 9 s in all.
+So are the boards of two copies of one card, 130 of them in the suite and all by hand (`every_two_copies`, 3.5 minutes: 425 boards, 5,469 questions, 4,890 of them with every speed-up off too, none wrong).
+The suite's tests of words, pairs and parts take about 8 s in all (2026-12-23; they had grown to 245 s with the card files).
 
 **Lower only by thinning** is decided on the engine for any board (`solver/src/solver/by_thinning.rs`),
 with no list of boards or games. Where the forward search named a text as not supported, the reference is worked
