@@ -210,6 +210,8 @@ describe('the drill sheet', () => {
     textContent: string
     click: () => void
     dispatchEvent: (event: object) => void
+    getAttribute: (name: string) => string | null
+    hasAttribute: (name: string) => boolean
     querySelector: (css: string) => Found
     querySelectorAll: (css: string) => Iterable<Found>
   }
@@ -286,6 +288,32 @@ describe('the drill sheet', () => {
     const tech = await opened(TRUMPET)
     tech.click('Terapagos ex')
     expect(tech.result()).toBe('Right')
+  })
+
+  it('puts a line on the chart where the answer was, at the edge for one off the chart', async () => {
+    const line = (q: { find: (css: string) => Found }) => {
+      const yours = q.find('.spread .yours')
+      return {
+        x: Number(/translate\((.+)\)/.exec(yours.getAttribute('transform') ?? '')?.[1]),
+        says: yours.textContent,
+        kind: yours.getAttribute('class'),
+        hidden: yours.hasAttribute('hidden'),
+      }
+    }
+    const card = await opened(ABRA)
+    expect(line(card).hidden).toBe(true)
+    card.click('2')
+    const x = Number(card.find('.spread > g:nth-last-of-type(3) circle').getAttribute('cx'))
+    expect(line(card)).toEqual({ x, says: 'You: 2', kind: 'yours wrong', hidden: false })
+
+    const energy = await opened(ENERGY)
+    energy.find('.number').value = '30'
+    energy.find('form').dispatchEvent(new energy.window.Event('submit', { cancelable: true }))
+    expect(line(energy).says).toBe('You: 30 →')
+
+    const revealed = await opened(ABRA)
+    revealed.find('.reveal').click()
+    expect(line(revealed).hidden).toBe(true)
   })
 
   it('shows the answer without one given', async () => {

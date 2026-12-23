@@ -53,14 +53,35 @@ describe('the chart', () => {
     'c1',
   )
 
-  it('says every share, and numbers those of 5% or more', () => {
+  it('says every share, those under 5% only while hovered', () => {
     expect(chart).toContain('aria-label="Lists that play each count: 2: 2%, 3: 28%, 4: 70%"')
-    expect(chart).toContain('<title>2: 2% of lists</title>')
-    expect(chart).toContain('>28%</text>')
-    expect(chart).not.toContain('>2%</text>')
+    expect(chart).toMatch(/<text x[^>]*>28%</)
+    expect(chart).toMatch(/<text class="hovered"[^>]*>2%</)
+    expect(chart).toMatch(/<text class="hovered"[^>]*>0%</)
   })
 
   it('colours the right counts', () => {
     expect(chart.match(/<g class="right">/g)).toHaveLength(2)
+  })
+
+  /** Where the green starts and ends, in counts: 2.5 is half way from 2 to 3. */
+  const shaded = (svg: string) => {
+    const dots = [...svg.matchAll(/<circle cx="([\d.]+)"/g)].map((m) => Number(m[1]))
+    const count = (x: number) => (x - dots[0]) / (dots[1] - dots[0])
+    const rects = svg.split('</clipPath>')[0].matchAll(/<rect x="([\d.]+)" y="0" width="([\d.]+)"/g)
+    const ends = [...rects].flatMap(([, x, wide]) => [Number(x), Number(x) + Number(wide)])
+    return [count(Math.min(...ends)), count(Math.max(...ends))]
+  }
+
+  it('shades from the first right count to the last, and only a little past them', () => {
+    const [from, to] = shaded(chart)
+    expect(from).toBeCloseTo(2.8)
+    expect(to).toBeCloseTo(4.2)
+  })
+
+  it('shades close around a single right count', () => {
+    const [from, to] = shaded(distributionChart([{ count: 2, share: 1 }], [2], true, 'c2'))
+    expect(from).toBeCloseTo(1.8)
+    expect(to).toBeCloseTo(2.2)
   })
 })

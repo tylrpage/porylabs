@@ -10,7 +10,7 @@ import type { CardDb } from '../../src/cards/db.ts'
 import type { ArchetypeIcons } from '../decklists/standings.ts'
 import type { DeckFact, Evidence, FactLink } from './facts.ts'
 import { type ArchetypeOdds, isArchetype } from './model.ts'
-import { CHART_STYLE, distributionChart, shareText } from './distribution.ts'
+import { CHART_STYLE, distributionChart, PLACE_ANSWER, shareText } from './distribution.ts'
 import { ALL_ENERGY, type CountShare, countsText } from './counts.ts'
 import {
   type ArchetypeQuestion,
@@ -225,7 +225,7 @@ ${q.why && `<p>Why: ${escape(q.why)}</p>\n`}${made && `<p class="made">${made}</
 
 /** Colours the answer given and the right ones, then shows the rest. Saves a question's mark when its box or
  *  note changes. Typing a note marks it. */
-const SCRIPT = `
+const SCRIPT = `${PLACE_ANSWER}
 const decks = [...(document.querySelector('#decks')?.content.children ?? [])]
 for (const section of document.querySelectorAll('section')) {
   const play = section.querySelector('.play')
@@ -250,6 +250,8 @@ for (const section of document.querySelectorAll('section')) {
     const result = play.querySelector('.result')
     result.textContent = given === undefined ? '' : right ? 'Right' : 'Wrong'
     result.className = 'result ' + (right ? 'right' : 'wrong')
+    const chart = section.querySelector('.spread')
+    if (chart && given !== undefined) placeAnswer(chart, Number(given), right)
     reveal.hidden = true
     section.querySelector('.answer').hidden = false
   }

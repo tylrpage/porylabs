@@ -321,8 +321,9 @@ Each question is answered first, as on the site: click a choice, type a deck or 
 red, and then the right answers, the why and how the question was made show (owner, 2026-12-22).
 
 **A count's answer shows the spread of counts as a distribution chart** (owner, 2026-12-22): a smooth curve through the share of
-lists that play each count, the right counts in green. A dot marks each count, since only those are real; the curve
-between them never passes the dots beside it. An Energy chart leaves out counts under 1% play, far from the rest;
+lists that play each count, the right counts in green: shaded from the first right count to the last and only a
+little past them, so the green clearly belongs to those counts. A dashed line marks the player's own answer (owner, 2026-12-23), at the edge with an arrow when it is off the chart. A dot marks each count, since only those are real; the curve
+between them never passes the dots beside it. A share under 5% shows its number while its count is hovered. An Energy chart leaves out counts under 1% play, far from the rest;
 the line below it still lists them.
 
 A bad question is marked with a note. Marks are saved at once in `drill-marks.json` at the repo's
