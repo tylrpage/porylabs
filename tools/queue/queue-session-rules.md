@@ -19,7 +19,12 @@ result and changes the labels.
    issue on its own line: `Fixes #<number>`. Never push, never amend commits you didn't make
    in this run, never rewrite history.
 4. End with a clean working tree: everything you changed is committed, or reverted if you
-   park. Leftover changes stop the whole queue.
+   park. Leftover changes stop your lane of the queue.
+
+Other sessions may be building other tickets on this machine, each in its own worktree. "Where
+you run" below gives your ticket's areas. Edit outside them only when the ticket can't be met
+without it, keep that edit small, and say so in your summary. Times measured now are noisy:
+compare counts (positions, steps), and never fail or pass something on seconds alone.
 
 ## Judgement calls
 

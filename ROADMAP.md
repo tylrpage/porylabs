@@ -206,10 +206,9 @@ runs the map; the takeover check; the old line rules removed; the review.
 [Tickets](https://github.com/tylrpage/porylabs/issues?q=milestone%3AM6c)
 
 ## Work queue (tooling) ◐
-The owner's batch workflow: tickets are GitHub issues, queued issues are built one at a time by
+The owner's batch workflow: tickets are GitHub issues, queued issues are built, several at once when their areas differ, by
 `tools/queue/queue.mjs`, and owner calls are parked and answered in `/queue unblock`
-(`tools/queue/README.md`). Dev tooling, not part of the site. Next: the runner builds in its
-own worktree. [Tickets](https://github.com/tylrpage/porylabs/issues?q=milestone%3AQueue)
+(`tools/queue/README.md`). Dev tooling, not part of the site. Next: tickets built in cloud sessions. [Tickets](https://github.com/tylrpage/porylabs/issues?q=milestone%3AQueue)
 
 ## M7 — Your play vs. best play ☐
 - ☐ For each decision the player made in a turn: the odds after their play beside the best

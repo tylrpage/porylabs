@@ -8,7 +8,7 @@ commits can sweep them in. So parallel work that edits files goes in a git workt
   Use a worktree (EnterWorktree, or start with `claude -w <name>`) if another porylabs
   session is busy (not idle), or if the tree has uncommitted changes this session didn't
   make. Otherwise work in the main folder on `main`. A queue run doesn't count: it has its
-  own worktree and lands on `main` itself (`tools/queue/README.md`); while one is going
+  own worktrees and lands on `main` itself (`tools/queue/README.md`); while one is going
   (`node tools/queue/queue.mjs running` exits 0), steer clear of the area it works in. Idle peer sessions don't count. The
   owner's prompt overrides this either way. Read-only work (questions, planning) never needs
   a worktree.

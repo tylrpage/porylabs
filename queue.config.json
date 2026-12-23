@@ -2,6 +2,20 @@
   "repo": "tylrpage/porylabs",
   "branch": "main",
   "worktree": { "dir": "../porytools-queue", "branch": "queue" },
+  "lanes": 3,
+  "areas": {
+    "solver": "the solver: relevance, the search, how card words are described for it, goals as the solver reads them, its tests, speed and test lines, docs/forward-search.md and docs/solver.md",
+    "engine": "the rules engine, the game record's Rust types and queries, card files and the card DSL, rulings, docs/engine.md and docs/game-format.md. Not the card data (cards.json) or decklists, which other areas read",
+    "import": "reading PTCG Live logs into a record",
+    "site": "the website's pages and TypeScript outside decklist drilling: replay view, odds page, goals UI, Replay files and their versions, sharing, reports, docs/ux-guidelines.md",
+    "drill": "decklist drilling: its questions, facts, sheet, scripts, page and downloaded decklists",
+    "tooling": "the work queue, hooks, CI, build scripts, card data scripts"
+  },
+  "landCheck": [
+    { "dir": "solver", "run": "cargo clippy --all-targets --quiet -- -D warnings" },
+    { "dir": "web", "run": "node scripts/wasm/build-wasm.ts --if-stale" },
+    { "dir": "web", "run": "npx tsc -b" }
+  ],
   "owners": ["tylrpage"],
   "identity": "owner",
   "botTokenEnv": "QUEUE_GH_TOKEN",

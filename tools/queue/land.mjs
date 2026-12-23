@@ -61,6 +61,7 @@ export function notLanded({ root, branch, base }) {
 }
 
 export const REASONS = {
+  checks: 'the checks failed once it was rebased onto newer work on main',
   conflict: 'the rebase onto main conflicted (aborted; the queue worktree is clean)',
   'main-folder-branch': 'the main folder is on another branch',
   overlap: "the main folder's uncommitted edits overlap the incoming files",

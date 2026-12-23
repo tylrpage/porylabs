@@ -69,7 +69,7 @@ The main session can't change its own model; the owner switches it with `/model`
   list tickets.
 - **Work queue** (`tools/queue/README.md`): the owner queues issues (`queued` label) and runs
   `node tools/queue/queue.mjs run`; each issue gets a fresh headless session that builds,
-  commits `Fixes #N` in the queue worktree, and parks owner calls as `needs-owner`; the runner
+  commits `Fixes #N` in its lane's worktree (up to `lanes` at once, when their areas differ), and parks owner calls as `needs-owner`; the runner
   rebases the branch onto `main` and lands each built ticket (`queue.mjs land` retries).
   `/queue unblock` walks the owner through what's waiting. Unattended sessions follow `docs/queue-instructions.md`.
 - **Reports** (the `porylabs-report` JSON the Report dialog downloads): the
@@ -82,7 +82,7 @@ The main session can't change its own model; the owner switches it with `/model`
 Before the first file edit of a task, run `git status` and ListAgents. If another porylabs
 session is busy, or the tree has changes this session didn't make, work in a git worktree;
 otherwise on `main` in the main folder. The work queue doesn't count: it builds in its own
-worktree (`../porytools-queue`, branch `queue`) and lands on `main` between tickets, so owner
+worktrees (`../porytools-queue`, `-2`, ...) and lands on `main` between tickets, so owner
 sessions work on `main` as usual. While a run is going (`node tools/queue/queue.mjs running`
 exits 0), avoid the area it is working in (the solver above all); that is a norm, not enforced.
 Read-only work never needs a worktree. Worktree rules (setup, shared files, landing with no

@@ -77,7 +77,7 @@ applies as always; this file says what changes when nobody is watching.
   acceptance checkboxes when you report it built.
 - **Public text:** your summary and question are posted on a public issue. Describe PTCG Live
   only by its observable behaviour and its logs.
-- **Where you work:** in the queue worktree (your working directory), on branch `queue`. The
+- **Where you work:** in your lane's worktree (your working directory), on its branch. The
   runner rebases it onto `main` before you start and lands your commits after you finish;
   never touch `main` or the main folder, never make another worktree, and run no `queue.mjs`
   command that starts a run.

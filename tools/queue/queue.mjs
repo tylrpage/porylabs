@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// The work queue: runs queued GitHub issues one at a time, each in a fresh headless Claude
-// session, and turns each session's result into a comment and labels. No dependencies; needs
+// The work queue: runs queued GitHub issues, several at once when they edit different areas of
+// the repo (lanes.mjs), each in a fresh headless Claude session, and turns each session's result into a comment and labels. No dependencies; needs
 // `git`, `gh` and `claude` on PATH. Config: queue.config.json at the repo root. README.md
 // beside this file explains the workflow.
 //
-//   node tools/queue/queue.mjs run [--max N] [--dry-run]
+//   node tools/queue/queue.mjs run [--max N] [--lanes N] [--dry-run]
 //   node tools/queue/queue.mjs status
-//   node tools/queue/queue.mjs land                 (rebase the queue branch onto main, fast-forward main)
+//   node tools/queue/queue.mjs land                 (rebase each lane's branch onto main, fast-forward main)
 //   node tools/queue/queue.mjs running              (exit 0 if a run is going, else 1)
-//   node tools/queue/queue.mjs setup                (labels, and the queue worktree)
+//   node tools/queue/queue.mjs setup                (labels, and a worktree per lane)
 //   node tools/queue/queue.mjs view <issue> [--all] (the issue and its trusted comments; --all adds the rest, marked untrusted)
 //   node tools/queue/queue.mjs tick <issue> [--except text]...   (tick acceptance boxes)
 //   node tools/queue/queue.mjs comment <issue> <file|->
@@ -23,23 +23,28 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { areasFor, lanesOf, mutex, pick } from './lanes.mjs'
 import { land, notLanded, REASONS, rebaseOntoMain } from './land.mjs'
 import { modelFor as pickModel } from './model.mjs'
 import { tickBoxes } from './tick.mjs'
 import { cardNames, checkTicket } from './ticket-check.mjs'
-import { ensureWorktree, isClean } from './worktree.mjs'
+import { ensureWorktree, headOf, isClean } from './worktree.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = git(['rev-parse', '--show-toplevel'], process.cwd()).trim()
 const CONFIG = JSON.parse(fs.readFileSync(path.join(ROOT, 'queue.config.json'), 'utf8'))
 const STATE = path.join(ROOT, '.queue')
 const STOP_FILE = path.join(STATE, 'STOP')
-// Sessions build in a sibling worktree on its own branch (config `worktree: { dir, branch }`),
-// so the main folder stays the owner's; finished tickets are landed on main by the runner.
-const WORKTREE_DIR = path.resolve(ROOT, CONFIG.worktree?.dir ?? '../porytools-queue')
-const WORKTREE_BRANCH = CONFIG.worktree?.branch ?? 'queue'
-const WORKDIR = WORKTREE_DIR
-const LAND = { root: ROOT, dir: WORKTREE_DIR, branch: WORKTREE_BRANCH, base: CONFIG.branch }
+// Sessions build in sibling worktrees ("lanes", one per ticket built at once), each on its own
+// branch (config `worktree: { dir, branch }` and `lanes`), so the main folder stays the
+// owner's; finished tickets are landed on main by the runner.
+const LANES = lanesOf({ root: ROOT, worktree: CONFIG.worktree, count: CONFIG.lanes ?? 1 }).map(
+  (l) => ({
+    ...l,
+    land: { root: ROOT, dir: l.dir, branch: l.branch, base: CONFIG.branch },
+  }),
+)
+const readyLanes = () => LANES.filter((l) => fs.existsSync(l.dir))
 const L = Object.fromEntries(Object.entries(CONFIG.labels).map(([k, v]) => [k, v.name]))
 
 function git(args, cwd = ROOT) {
@@ -67,25 +72,32 @@ function windowsUserEnv(name) {
 }
 
 // Same for PATH: fall back to gh's default install folder.
-const GH = (() => {
+// `bin` in the config replaces either program (the runner's test does).
+const [CLAUDE, ...CLAUDE_ARGS] = CONFIG.bin?.claude ?? ['claude']
+const [GH, ...GH_ARGS] = CONFIG.bin?.gh ?? [findGh()]
+function findGh() {
   const fallback = 'C:/Program Files/GitHub CLI/gh.exe'
   try {
-    execFileSync(GH, ['--version'], { stdio: 'ignore' })
+    execFileSync('gh', ['--version'], { stdio: 'ignore' })
     return 'gh'
   } catch {
     if (process.platform === 'win32' && fs.existsSync(fallback)) return fallback
     die('gh (the GitHub CLI) is not installed or not on PATH.')
   }
-})()
+}
 
 // Every GitHub call goes through the bot's token, never the owner's own gh login.
 function gh(args, input) {
   return runGh([...args, '--repo', CONFIG.repo], input)
 }
 
-function runGh(args, input) {
+const NETWORK = /dial tcp|timeout|timed out|connection|EOF|no such host|HTTP 5\d\d/i
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+
+// A network blip is tried again: a long ticket's result shouldn't be lost to one.
+function runGh(args, input, tries = 3) {
   try {
-    return execFileSync(GH, args, {
+    return execFileSync(GH, [...GH_ARGS, ...args], {
       cwd: ROOT,
       encoding: 'utf8',
       input,
@@ -95,17 +107,28 @@ function runGh(args, input) {
     })
   } catch (e) {
     const msg = (e.stderr || e.message).trim()
+    if (tries > 1 && NETWORK.test(msg)) {
+      sleep(10_000)
+      return runGh(args, input, tries - 1)
+    }
     const hint =
       useBot() && /rate limit|Bad credentials|401|403/i.test(msg)
         ? " (the bot's token was refused: expired, revoked, or the account is flagged)"
         : ''
-    die(`gh ${args.slice(0, 2).join(' ')} failed: ${msg}${hint}`)
+    // Thrown, not `die`: a run lets its other sessions finish first.
+    throw new QueueError(`gh ${args.slice(0, 2).join(' ')} failed: ${msg}${hint}`)
   }
 }
 
 function ghApi(endpoint) {
   return JSON.parse(runGh(['api', endpoint]))
 }
+
+class QueueError extends Error {}
+process.on('uncaughtException', (e) => {
+  console.error(e instanceof QueueError ? `queue: ${e.message}` : e)
+  process.exit(1)
+})
 
 function die(msg) {
   console.error(`queue: ${msg}`)
@@ -181,19 +204,78 @@ function comment(n, body) {
   gh(['issue', 'comment', String(n), '--body-file', '-'], text)
 }
 
-function nextIssue() {
+// Queued issues whose blockers are met, in number order, each with its areas.
+function runnable() {
   const cache = {}
-  const queued = listIssues(L.queued)
+  return listIssues(L.queued)
     .filter((i) => trusted(i.author.login))
     .filter((i) => ![L.inProgress, L.needsOwner, L.idea].some((l) => hasLabel(i, l)))
     .sort((a, b) => a.number - b.number)
-  for (const issue of queued) {
-    if (unmetBlockers(issue, cache).length === 0) return issue
-  }
-  return null
+    .filter((i) => unmetBlockers(i, cache).length === 0)
 }
 
-function promptFor(issue, resultPath) {
+// Read once per ticket text: the answer doesn't change while a run waits for a free lane.
+const areasCache = new Map()
+function areasOf(issue) {
+  const key = `${issue.number}\n${issue.title}\n${issue.body}`
+  if (!areasCache.has(key)) areasCache.set(key, areasFor(issue, CONFIG.areas, classify))
+  return areasCache.get(key)
+}
+
+const withAreas = (issues) =>
+  issues.map((issue) => ({
+    issue,
+    number: issue.number,
+    blockers: blockers(issue),
+    ...areasOf(issue),
+  }))
+
+// What sits on each lane's branch and isn't on main yet, kept between runs: a ticket that built
+// but couldn't land, or parked with commits. { [lane]: { issues, areas, unchecked } }; unchecked:
+// its commits were rebased onto newer work and haven't passed `landCheck` since.
+const HELD_FILE = path.join(STATE, 'held.json')
+const readHeld = () => {
+  try {
+    return JSON.parse(fs.readFileSync(HELD_FILE, 'utf8'))
+  } catch {
+    return {}
+  }
+}
+function hold(lane, { issue, areas = [], unchecked }) {
+  const held = readHeld()
+  const h = held[lane.name] ?? { issues: [], areas: [] }
+  held[lane.name] = {
+    issues: [...new Set([...h.issues, ...(issue ? [issue] : [])])],
+    areas: [...new Set([...h.areas, ...areas])],
+    ...((unchecked ?? h.unchecked) && { unchecked: true }),
+  }
+  fs.writeFileSync(HELD_FILE, JSON.stringify(held, null, 2))
+}
+// The git branches decide what is held; the file only says which tickets and areas it was. A
+// branch with commits the file doesn't know holds every area.
+// A lane building now (`busy`) has its ticket's commits there too: those areas are the running
+// ticket's, so only what the file already knew counts.
+function currentHeld(busy = []) {
+  const known = readHeld()
+  const held = {}
+  for (const lane of readyLanes()) {
+    if (busy.includes(lane.name)) {
+      if (known[lane.name]) held[lane.name] = known[lane.name]
+      continue
+    }
+    const commits = notLanded(lane.land)
+    if (!commits.length && isClean(lane.dir)) continue
+    held[lane.name] = known[lane.name] ?? {
+      issues: commits.map((c) => c.issue).filter(Boolean),
+      areas: Object.keys(CONFIG.areas ?? {}),
+    }
+  }
+  fs.mkdirSync(STATE, { recursive: true })
+  fs.writeFileSync(HELD_FILE, JSON.stringify(held, null, 2))
+  return held
+}
+
+function promptFor(issue, resultPath, { lane, areas = [], beside = [] } = {}) {
   const rules = ['ticket-rules.md', 'queue-session-rules.md']
     .map((f) => fs.readFileSync(path.join(HERE, f), 'utf8'))
     .join('\n\n---\n\n')
@@ -213,6 +295,15 @@ function promptFor(issue, resultPath) {
     `# Project instructions\n\n${project}`,
     `# The issue: #${issue.number} ${issue.title}\n\n${issue.body ?? ''}`,
     comments ? `## Comments\n\n${comments}` : '',
+    lane
+      ? [
+          '# Where you run',
+          `Your worktree is ${lane.dir}, on branch \`${lane.branch}\`. This ticket was given the areas: ${areas.join(', ') || 'all'}.`,
+          beside.length
+            ? `Being built beside you now, in other worktrees: ${beside.map((b) => `#${b.number} ${b.title} (${b.areas.join(', ')})`).join('; ')}.`
+            : 'Nothing else is being built right now; another ticket may start while you work.',
+        ].join('\n\n')
+      : '',
     `# Result file\n\nWrite your result JSON to: ${resultPath}`,
   ].join('\n\n---\n\n')
 }
@@ -220,20 +311,20 @@ function promptFor(issue, resultPath) {
 // The classifier runs from the temp folder so the project's instructions aren't loaded: it
 // only needs the rules and the ticket, which keeps it to a few seconds.
 const classify = (prompt) =>
-  execFileSync('claude', ['-p', '--model', CONFIG.modelChoice.classifier, '--output-format', 'text'], {
-    cwd: os.tmpdir(),
-    input: prompt,
-    encoding: 'utf8',
-    timeout: 120_000,
-  })
+  execFileSync(
+    CLAUDE,
+    [...CLAUDE_ARGS, '-p', '--model', CONFIG.modelChoice.classifier, '--output-format', 'text'],
+    {
+      cwd: os.tmpdir(),
+      input: prompt,
+      encoding: 'utf8',
+      timeout: 120_000,
+    },
+  )
 const modelFor = (issue) =>
   pickModel({ labels: labelNames(issue), title: issue.title, body: issue.body }, CONFIG, classify)
 
-// One cargo target folder for the main folder and the worktree: dependency builds are shared,
-// and two cargo runs wait on its build lock.
-const SHARED_TARGET = path.join(ROOT, 'solver', 'target')
-
-function runSession(issue, model, logPath, resultPath) {
+function runSession({ lane, model, logPath, prompt }) {
   const args = ['-p', '--permission-mode', 'auto', '--output-format', 'text']
   if (model) args.push('--model', model)
   return new Promise((resolve) => {
@@ -241,8 +332,12 @@ function runSession(issue, model, logPath, resultPath) {
     // The session never talks to GitHub: keep the bot's token out of its environment.
     const env = { ...process.env }
     for (const k of [CONFIG.botTokenEnv, 'GH_TOKEN', 'GITHUB_TOKEN']) delete env[k]
-    env.CARGO_TARGET_DIR = SHARED_TARGET
-    const child = spawn('claude', args, { cwd: WORKDIR, env, stdio: ['pipe', 'pipe', 'pipe'] })
+    env.CARGO_TARGET_DIR = lane.target
+    const child = spawn(CLAUDE, [...CLAUDE_ARGS, ...args], {
+      cwd: lane.dir,
+      env,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    })
     const timer = setTimeout(
       () => {
         log.write(`\n[queue] timed out after ${CONFIG.timeoutMinutes} min\n`)
@@ -257,7 +352,7 @@ function runSession(issue, model, logPath, resultPath) {
       log.end(`\n[queue] claude exited with ${code}\n`)
       resolve(code)
     })
-    child.stdin.end(promptFor(issue, resultPath))
+    child.stdin.end(prompt)
   })
 }
 
@@ -271,13 +366,50 @@ function readResult(resultPath) {
   return { outcome: 'failed', summary: 'The session ended without a readable result file.' }
 }
 
-const dirty = () => !isClean(WORKDIR)
-const head = () => git(['rev-parse', 'HEAD'], WORKDIR).trim()
 const stamp = () => new Date().toISOString().replace(/[:.]/g, '-')
 
-function commitsSince(start) {
-  return git(['log', '--format=%h %s', `${start}..HEAD`], WORKDIR).trim()
+function commitsSince(start, dir) {
+  return git(['log', '--format=%h %s', `${start}..HEAD`], dir).trim()
 }
+
+// The config's `landCheck` commands, in a lane whose branch was just rebased onto work it
+// wasn't built on. Returns the first failure, or null.
+async function landCheck(lane) {
+  const env = { ...process.env, CARGO_TARGET_DIR: lane.target }
+  env.PATH = `${path.join(os.homedir(), '.cargo', 'bin')}${path.delimiter}${env.PATH}`
+  for (const { dir, run: command } of CONFIG.landCheck ?? []) {
+    const { code, out } = await new Promise((resolve) => {
+      const child = spawn(command, { cwd: path.join(lane.dir, dir), env, shell: true })
+      let out = ''
+      child.stdout.on('data', (d) => (out += d))
+      child.stderr.on('data', (d) => (out += d))
+      child.on('error', (e) => resolve({ code: 1, out: e.message }))
+      child.on('close', (code) => resolve({ code, out }))
+    })
+    if (code !== 0) return `\`${command}\` failed in ${dir}:\n${out.trim().slice(-1500)}`
+  }
+  return null
+}
+
+// Lands a lane's branch on main; returns '' or why it couldn't. When main moved since the
+// ticket started, the rebased branch is checked first.
+const landing = mutex()
+const landLane = (lane) =>
+  landing(async () => {
+    const before = headOf(lane.dir)
+    const r = rebaseOntoMain(lane.land)
+    if (!r.ok) return REASONS.conflict
+    if (headOf(lane.dir) !== before || readHeld()[lane.name]?.unchecked) {
+      const failed = await landCheck(lane)
+      hold(lane, { unchecked: Boolean(failed) })
+      if (failed) {
+        console.log(`queue: ${lane.name}: ${failed}`)
+        return REASONS.checks
+      }
+    }
+    const landed = land(lane.land)
+    return landed.landed ? '' : REASONS[landed.reason]
+  })
 
 function tickCheckboxes(issue, except = []) {
   const body = issue.body ?? ''
@@ -306,7 +438,11 @@ function viewText(issue, all = false) {
         : c.author.login
     lines.push('', `--- ${who}, ${c.createdAt}`, c.body)
   }
-  if (hidden) lines.push('', `(${hidden} comment(s) from untrusted accounts hidden; \`view <n> --all\` shows them)`)
+  if (hidden)
+    lines.push(
+      '',
+      `(${hidden} comment(s) from untrusted accounts hidden; \`view <n> --all\` shows them)`,
+    )
   return lines.join('\n')
 }
 
@@ -348,115 +484,189 @@ function takeLock() {
   die(`could not take the run lock ${LOCK_FILE}.`)
 }
 
+// Works the queue: every free lane takes the first ticket that can be built beside the ones
+// going (`pick`), until nothing is runnable. A lane that can't land keeps building on top of
+// its own branch; a lane left dirty, or whose result couldn't be posted, takes no more.
 async function run(opts) {
   if (!opts.dryRun) takeLock()
-  if (!fs.existsSync(WORKTREE_DIR)) die('no queue worktree yet: run `queue.mjs setup` first.')
-  if (dirty()) die('the queue worktree has uncommitted changes; commit or stash them first.')
+  const lanes = readyLanes().slice(0, opts.lanes ?? LANES.length)
+  if (!lanes.length) die('no queue worktree yet: run `queue.mjs setup` first.')
+  if (lanes.length < Math.min(opts.lanes ?? LANES.length, LANES.length)) {
+    console.log(`queue: only ${lanes.length} lane(s) set up; \`queue.mjs setup\` makes the rest.`)
+  }
+  for (const lane of lanes) {
+    if (!isClean(lane.dir)) die(`${lane.dir} has uncommitted changes; commit or stash them first.`)
+  }
   fs.mkdirSync(path.join(STATE, 'logs'), { recursive: true })
+  if (opts.dryRun) return dryRun(lanes)
   if (fs.existsSync(STOP_FILE)) fs.rmSync(STOP_FILE)
   console.log(
-    `queue: posting as ${botLogin()}. To stop after the current issue: create ${STOP_FILE}`,
+    `queue: posting as ${botLogin()}, ${lanes.length} lane(s). To stop after the current issues: create ${STOP_FILE}`,
   )
 
+  const running = new Map() // lane name -> { number, title, areas, promise }
+  const broken = new Set()
   const done = []
-  // Once landing fails, the rest of the run builds on top of the queue branch, with no rebase
-  // and no landing; `queue.mjs land` sorts it out afterwards.
-  let stackedWhy = ''
-  while (done.length < opts.max) {
-    if (fs.existsSync(STOP_FILE)) {
-      console.log('queue: STOP file found; stopping.')
-      break
-    }
-    const issue = nextIssue()
-    if (!issue) {
-      console.log('queue: nothing runnable left.')
-      break
-    }
-    const full = viewIssue(issue.number)
-    const { model, why } = modelFor(full)
-    console.log(`queue: #${full.number} ${full.title} (${model}, ${why})`)
-    if (opts.dryRun) {
-      console.log(promptFor(full, '<result path>'))
-      break
-    }
-
-    const id = `${stamp()}-${full.number}`
-    const logPath = path.join(STATE, 'logs', `${id}.log`)
-    const resultPath = path.join(WORKDIR, '.queue', `result-${full.number}.json`)
-    fs.mkdirSync(path.dirname(resultPath), { recursive: true })
-    fs.rmSync(resultPath, { force: true })
-    setLabels(full.number, [L.inProgress], [L.queued])
-
-    if (!stackedWhy) {
-      const r = rebaseOntoMain(LAND)
-      if (!r.ok) stackedWhy = REASONS.conflict
-    }
-    const start = head()
-    const code = await runSession(full, model, logPath, resultPath)
-    const result = readResult(resultPath)
-    const commits = commitsSince(start)
-    const leftDirty = dirty()
-    if (leftDirty) {
-      result.outcome = 'failed'
-      result.summary = `${result.summary ?? ''}\n\nThe session left uncommitted changes, so the queue stopped. They are still in the working tree.`
-    }
-
-    const lines = [result.summary?.trim() ?? '']
-    if (commits)
-      lines.push(
-        `**Commits** (not pushed yet):\n${commits
-          .split('\n')
-          .map((c) => `- ${c}`)
-          .join('\n')}`,
-      )
-    let landNote = ''
-    if (result.outcome === 'built') {
-      if (!stackedWhy) {
-        const landed = land(LAND)
-        if (!landed.landed) stackedWhy = REASONS[landed.reason]
-      }
-      landNote = stackedWhy
-        ? `**Built, not landed:** ${stackedWhy}. The commits are on \`${WORKTREE_BRANCH}\`; later tickets this run stack on top. Fix it, then \`node tools/queue/queue.mjs land\`.`
-        : `**Landed on \`${CONFIG.branch}\`** (not pushed).`
-    }
-    if (result.outcome === 'built') {
-      if (landNote) lines.push(landNote)
-      const defaults = result.defaults ?? []
-      if (defaults.length)
-        lines.push(
-          `**Decided by default, please confirm:**\n${defaults.map((d, i) => `${i + 1}. ${d}`).join('\n')}`,
-        )
-      comment(full.number, `**Built.**\n\n${lines.join('\n\n')}`)
-      tickCheckboxes(full)
-      setLabels(
-        full.number,
-        [L.built, ...(defaults.length ? [L.confirmDefault] : [])],
-        [L.inProgress],
-      )
-    } else {
-      if (result.question) lines.push(`**Question:**\n\n${result.question.trim()}`)
-      const heading =
-        result.outcome === 'parked'
-          ? '**Parked: needs the owner.**'
-          : `**Failed** (claude exit ${code}).`
-      comment(full.number, `${heading}\n\n${lines.join('\n\n')}`)
-      setLabels(full.number, [L.needsOwner], [L.inProgress])
-    }
-    fs.appendFileSync(
-      path.join(STATE, 'history.jsonl'),
-      JSON.stringify({
-        at: new Date().toISOString(),
-        issue: full.number,
-        outcome: result.outcome,
-        commits: commits.split('\n').filter(Boolean).length,
-        log: logPath,
-      }) + '\n',
-    )
-    done.push(`#${full.number} ${result.outcome}`)
-    console.log(`queue: #${full.number} ${result.outcome}. Log: ${logPath}`)
-    if (leftDirty) break
+  let started = 0
+  let stopping = false
+  const stop = (why) => {
+    if (!stopping) console.log(`queue: ${why}; starting nothing more.`)
+    stopping = true
   }
+
+  const startWhatFits = () => {
+    const free = lanes.filter((l) => !running.has(l.name) && !broken.has(l.name))
+    if (!free.length || stopping) return
+    const candidates = withAreas(runnable())
+    const held = currentHeld([...running.keys()])
+    for (const lane of free) {
+      if (started >= opts.max) return stop(`--max ${opts.max} reached`)
+      const beside = [...running.values()]
+      const next = pick({ lane: lane.name, candidates, running: beside, held })
+      if (!next) continue
+      candidates.splice(candidates.indexOf(next), 1)
+      const full = viewIssue(next.number)
+      setLabels(full.number, [L.inProgress], [L.queued])
+      started++
+      const entry = { number: full.number, title: full.title, areas: next.areas }
+      console.log(
+        `queue: ${lane.name} takes #${full.number} (areas: ${next.areas.join(', ')}; ${next.why})`,
+      )
+      entry.promise = buildIssue(lane, full, next.areas, beside)
+        .then(({ outcome, leftDirty }) => {
+          done.push(`#${full.number} ${outcome}`)
+          if (leftDirty) broken.add(lane.name)
+        })
+        .catch((e) => {
+          // The issue keeps `in-progress`: its log and commits are in this lane.
+          console.error(`queue: #${full.number} on ${lane.name}: ${e.message}`)
+          done.push(`#${full.number} not reported (${e.message.split('\n')[0]})`)
+          hold(lane, { issue: full.number, areas: next.areas })
+          broken.add(lane.name)
+        })
+        .finally(() => running.delete(lane.name))
+      running.set(lane.name, entry)
+    }
+  }
+
+  for (;;) {
+    if (fs.existsSync(STOP_FILE)) stop('STOP file found')
+    try {
+      startWhatFits()
+    } catch (e) {
+      stop(e.message)
+    }
+    if (!running.size) break
+    // Look again when a ticket ends, or after a while for one the owner queued meanwhile.
+    let timer
+    const later = new Promise((r) => (timer = setTimeout(r, 5 * 60 * 1000)))
+    await Promise.race([later, ...[...running.values()].map((r) => r.promise)])
+    clearTimeout(timer)
+  }
+  if (broken.size) console.log(`queue: look at ${[...broken].join(', ')} before the next run.`)
   console.log(`queue: done. ${done.length ? done.join(', ') : 'No issues run.'}`)
+}
+
+// What a run would start now, and the first one's prompt.
+function dryRun(lanes) {
+  const candidates = withAreas(runnable())
+  const held = currentHeld()
+  const running = []
+  let first
+  for (const c of candidates)
+    console.log(`queue: #${c.number} ${c.issue.title}: ${c.areas.join(', ')} (${c.why})`)
+  for (const lane of lanes) {
+    const next = pick({ lane: lane.name, candidates, running, held })
+    if (!next) continue
+    candidates.splice(candidates.indexOf(next), 1)
+    const full = viewIssue(next.number)
+    const { model, why } = modelFor(full)
+    console.log(`queue: ${lane.name} would take #${full.number} (${model}, ${why})`)
+    first ??= promptFor(full, '<result path>', { lane, areas: next.areas })
+    running.push({ number: full.number, title: full.title, areas: next.areas })
+  }
+  console.log(first ? `\n${first}` : 'queue: nothing runnable.')
+}
+
+// Builds one issue in a lane, lands it and posts the result.
+async function buildIssue(lane, full, areas, beside) {
+  const { model, why } = modelFor(full)
+  console.log(`queue: #${full.number} ${full.title} (${model}, ${why})`)
+  const id = `${stamp()}-${full.number}`
+  const logPath = path.join(STATE, 'logs', `${id}.log`)
+  const resultPath = path.join(lane.dir, '.queue', `result-${full.number}.json`)
+  fs.mkdirSync(path.dirname(resultPath), { recursive: true })
+  fs.rmSync(resultPath, { force: true })
+
+  // Work already stuck on this branch stays where it is; the ticket builds on top.
+  await landing(async () => {
+    const before = headOf(lane.dir)
+    const r = rebaseOntoMain(lane.land)
+    if (r.ok && headOf(lane.dir) !== before && notLanded(lane.land).length)
+      hold(lane, { unchecked: true })
+  })
+  const start = headOf(lane.dir)
+  const prompt = promptFor(full, resultPath, { lane, areas, beside })
+  const code = await runSession({ lane, model, logPath, prompt })
+  const result = readResult(resultPath)
+  const commits = commitsSince(start, lane.dir)
+  const leftDirty = !isClean(lane.dir)
+  if (leftDirty) {
+    result.outcome = 'failed'
+    result.summary = `${result.summary ?? ''}\n\nThe session left uncommitted changes, so its lane stopped. They are still in ${path.basename(lane.dir)}.`
+  }
+  // Until it is on main, only this lane may build on it.
+  if (commits || leftDirty) hold(lane, { issue: full.number, areas })
+
+  const lines = [result.summary?.trim() ?? '']
+  const landWhy = result.outcome === 'built' ? await landLane(lane) : ''
+  if (commits) {
+    // Read again: landing may have rebased them, which changes their hashes.
+    const count = commits.split('\n').length
+    const now = git(['log', '--format=- %h %s', '-n', String(count)], lane.dir).trim()
+    lines.push(`**Commits** (not pushed yet):\n${now}`)
+  }
+  if (result.outcome === 'built') {
+    lines.push(
+      landWhy
+        ? `**Built, not landed:** ${landWhy}. The commits are on \`${lane.branch}\`; later tickets in the same areas stack on top. Fix it, then \`node tools/queue/queue.mjs land\`.`
+        : `**Landed on \`${CONFIG.branch}\`** (not pushed).`,
+    )
+    const defaults = result.defaults ?? []
+    if (defaults.length)
+      lines.push(
+        `**Decided by default, please confirm:**\n${defaults.map((d, i) => `${i + 1}. ${d}`).join('\n')}`,
+      )
+    comment(full.number, `**Built.**\n\n${lines.join('\n\n')}`)
+    tickCheckboxes(full)
+    setLabels(
+      full.number,
+      [L.built, ...(defaults.length ? [L.confirmDefault] : [])],
+      [L.inProgress],
+    )
+  } else {
+    if (result.question) lines.push(`**Question:**\n\n${result.question.trim()}`)
+    const heading =
+      result.outcome === 'parked'
+        ? '**Parked: needs the owner.**'
+        : `**Failed** (claude exit ${code}).`
+    comment(full.number, `${heading}\n\n${lines.join('\n\n')}`)
+    setLabels(full.number, [L.needsOwner], [L.inProgress])
+  }
+  fs.appendFileSync(
+    path.join(STATE, 'history.jsonl'),
+    JSON.stringify({
+      at: new Date().toISOString(),
+      issue: full.number,
+      outcome: result.outcome,
+      commits: commits.split('\n').filter(Boolean).length,
+      lane: lane.name,
+      areas,
+      log: logPath,
+    }) + '\n',
+  )
+  console.log(`queue: #${full.number} ${result.outcome}. Log: ${logPath}`)
+  return { outcome: result.outcome, leftDirty }
 }
 
 function status() {
@@ -494,10 +704,11 @@ function status() {
     'Built, waiting for a push',
     open.filter((i) => hasLabel(i, L.built)),
   )
-  const stuck = fs.existsSync(WORKTREE_DIR) ? notLanded(LAND) : []
+  const stuck = readyLanes().flatMap((l) => notLanded(l.land).map((c) => ({ ...c, lane: l.name })))
   console.log(`
 Built, not landed (${stuck.length})`)
-  for (const c of stuck) console.log(`  ${c.issue ? `#${c.issue}` : '(no issue)'} ${c.subject}`)
+  for (const c of stuck)
+    console.log(`  ${c.issue ? `#${c.issue}` : '(no issue)'} ${c.subject}  [${c.lane}]`)
   if (stuck.length) console.log('  run: node tools/queue/queue.mjs land')
   show(
     'Ideas',
@@ -525,27 +736,25 @@ function setup() {
     console.log(`label: ${l.name}`)
   }
   console.log(`queue: labels ready; posting as ${botLogin()}.`)
-  setupWorktree()
+  for (const lane of LANES) setupWorktree(lane)
 }
 
-// Creates the queue's worktree and gets it ready to build: npm install, the WASM build, and
-// cargo pointed at the shared target folder. Safe to run again.
-function setupWorktree() {
+// Creates a lane's worktree and gets it ready to build: npm install, the WASM build, and
+// the landing checks run once, so a session's first stop hook doesn't wait on a cold build. Safe to run again.
+function setupWorktree({ dir, branch, target }) {
   const { created } = ensureWorktree({
     root: ROOT,
-    dir: WORKTREE_DIR,
-    branch: WORKTREE_BRANCH,
+    dir,
+    branch,
     base: CONFIG.branch,
   })
-  console.log(
-    `worktree: ${WORKTREE_DIR} on ${WORKTREE_BRANCH} (${created ? 'created' : 'already there'})`,
-  )
+  console.log(`worktree: ${dir} on ${branch} (${created ? 'created' : 'already there'})`)
   if (!created) return
   const started = Date.now()
-  const env = { ...process.env, CARGO_TARGET_DIR: SHARED_TARGET }
+  const env = { ...process.env, CARGO_TARGET_DIR: target }
   env.PATH = `${path.join(os.homedir(), '.cargo', 'bin')}${path.delimiter}${env.PATH}`
   const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
-  const web = path.join(WORKTREE_DIR, 'web')
+  const web = path.join(dir, 'web')
   for (const args of [['install'], ['run', 'wasm']]) {
     console.log(`worktree: npm ${args.join(' ')}`)
     execFileSync(npm, args, {
@@ -554,6 +763,10 @@ function setupWorktree() {
       stdio: 'inherit',
       shell: process.platform === 'win32',
     })
+  }
+  for (const c of CONFIG.landCheck ?? []) {
+    console.log(`worktree: ${c.run}`)
+    execFileSync(c.run, { cwd: path.join(dir, c.dir), env, stdio: 'inherit', shell: true })
   }
   const minutes = ((Date.now() - started) / 60000).toFixed(1)
   console.log(`worktree: cold build took ${minutes} min (record it in tools/queue/README.md)`)
@@ -566,6 +779,7 @@ function parseFlags(argv) {
     if (a === '--add') flags.add.push(argv[++i])
     else if (a === '--remove') flags.remove.push(argv[++i])
     else if (a === '--max') flags.max = Number(argv[++i])
+    else if (a === '--lanes') flags.lanes = Number(argv[++i])
     else if (a === '--dry-run') flags.dryRun = true
     else if (a === '--except') flags.except.push(argv[++i])
     else if (a === '--title') flags.title = argv[++i]
@@ -608,18 +822,24 @@ switch (cmd) {
     status()
     break
   case 'land': {
-    const r = land(LAND, { keepConflict: true })
-    if (r.landed) console.log(`queue: landed on ${CONFIG.branch} (not pushed).`)
-    else {
-      console.log(`queue: not landed: ${REASONS[r.reason]}.
-${r.detail}`)
+    // Lane by lane; one that can't land doesn't stop the others.
+    let failed = false
+    for (const lane of readyLanes()) {
+      if (!notLanded(lane.land).length) continue
+      const r = land(lane.land, { keepConflict: true })
+      if (r.landed) {
+        console.log(`queue: ${lane.name} landed on ${CONFIG.branch} (not pushed).`)
+        continue
+      }
+      failed = true
+      console.log(`queue: ${lane.name} not landed: ${REASONS[r.reason]}.\n${r.detail}`)
       if (r.reason === 'conflict') {
         console.log(
-          `Resolve it in ${WORKTREE_DIR} (git status; fix; git add; git rebase --continue), then run land again.`,
+          `Resolve it in ${lane.dir} (git status; fix; git add; git rebase --continue), then run land again.`,
         )
       }
-      process.exit(1)
     }
+    if (failed) process.exit(1)
     break
   }
   case 'setup':
@@ -697,6 +917,6 @@ ${r.detail}`)
   }
   default:
     die(
-      'commands: run [--max N] [--dry-run], status, land, running, setup, create, edit, close, view, tick, comment, label, requeue',
+      'commands: run [--max N] [--lanes N] [--dry-run], status, land, running, setup, create, edit, close, view, tick, comment, label, requeue',
     )
 }

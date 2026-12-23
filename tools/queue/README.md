@@ -2,7 +2,7 @@
 
 Batch the owner's time: in a work block the owner grills, writes tickets as GitHub issues,
 queues them and answers what's waiting; then steps away while the queue builds the queued
-issues one at a time, each in a fresh headless Claude session. A session that hits a call
+issues, several at once when they edit different areas, each in a fresh headless Claude session. A session that hits a call
 only the owner can make parks the issue with a question and the queue moves on.
 
 Generic: nothing here is porylabs-specific. A repo uses it with a `queue.config.json` at its
@@ -26,7 +26,8 @@ call from the temp folder, a few seconds. A model label overrides it; if the cal
 answers off-list, the config's `model`. The run prints the pick and why.
 
 **Blockers:** a line `**Blocked by:** #12, #14` in the issue body. A blocker is met when its
-issue is closed or `built`. Issues run in number order among those whose blockers are met.
+issue is closed or `built`. Issues start in number order among those whose blockers are met and whose
+areas are free (Lanes, below).
 
 **Trust:** the repo is public. The queue only runs issues opened by an owner or the posting
 account, and passes only their comments to the session. Sessions start without the bot's token in
@@ -48,11 +49,12 @@ footer saying so; sessions see marked comments labeled as automated. Label chang
 a marker: under the owner identity they show as the owner's in the issue's timeline.
 
 ```sh
-node tools/queue/queue.mjs setup          # create the labels (once per repo)
+node tools/queue/queue.mjs setup          # create the labels and a worktree per lane (safe to run again)
 node tools/queue/queue.mjs status         # what needs you, queued, built, unpushed
 node tools/queue/queue.mjs run            # work the queue until nothing is runnable
 node tools/queue/queue.mjs run --max 1    # just the next issue
-node tools/queue/queue.mjs run --dry-run  # show the next issue's prompt, run nothing
+node tools/queue/queue.mjs run --lanes 1  # one at a time
+node tools/queue/queue.mjs run --dry-run  # each ticket's areas, what each lane would take, the first prompt
 node tools/queue/queue.mjs requeue 42     # needs-owner -> queued (after answering)
 node tools/queue/queue.mjs create --title "M7 01: ..." --milestone M7 --file body.md
 node tools/queue/queue.mjs edit 42 --file body.md [--title T] [--milestone M]   # rewrite the body (idea -> ticket)
@@ -63,30 +65,50 @@ node tools/queue/queue.mjs comment 42 note.md
 node tools/queue/queue.mjs label 42 --add queued --remove needs-owner
 ```
 
-To stop after the current issue: create `.queue/STOP`. Each session's output is logged in
+To stop after the current issues: create `.queue/STOP`. Each session's output is logged in
 `.queue/logs/`, and every run is appended to `.queue/history.jsonl` (both git-ignored).
 
 ## A run
 
 1. Refuses to start if another run is going (`.queue/run.lock` holds its process id; a lock
    left by a killed run is ignored), off the configured branch, or with uncommitted changes.
-2. Picks the next runnable issue, labels it `in-progress`, and starts
+2. Gives each free lane the first runnable issue it can take (Lanes, below), labels it `in-progress`, and starts
    `claude -p --permission-mode auto` with `ticket-rules.md`, `queue-session-rules.md`, the project instructions, the
    issue and its trusted comments.
 3. The session builds and commits (`Fixes #N`), never pushes, never touches GitHub, and
    writes a result file: `built`, `parked` with a question, or `failed`.
 4. The queue posts the result as a marked comment, ticks the issue's checkboxes when built, and
-   sets the labels. If the session left uncommitted changes the queue stops, so the next
-   issue never starts on a dirty tree.
+   sets the labels. If the session left uncommitted changes its lane stops, so the next
+   issue never starts on a dirty tree; the other lanes go on.
 
 Sessions never touch the main folder: they build in the queue worktree (below), so the owner
 keeps working on `main` meanwhile. Avoiding the same area as a running ticket (the solver
 above all) is a norm, not something enforced. `queue.mjs running` tells status and stop
 whether a run is going.
 
+## Lanes
+
+A run builds up to `lanes` tickets at once (`queue.config.json`), each in its own worktree on
+its own branch: `../porytools-queue` on `queue`, `../porytools-queue-2` on `queue-2`, and so on.
+
+- **Which run together:** a cheap model (the model classifier) reads each ticket and names the
+  `areas` it will change. Two tickets run together only when they share none. When the areas
+  can't be told the ticket runs alone. The run prints them, and `run --dry-run` shows them all.
+- **Order:** a ticket that has to wait holds its areas, so a later one never overtakes it there.
+- **Unlanded work** (built but not landed, or parked with commits) stays on its lane's branch.
+  Its areas are closed to the other lanes, and that ticket, or one it blocks, runs only in that
+  lane. `.queue/held.json` keeps this between runs.
+- **Checks when landing:** landings go one at a time. When `main` moved while the ticket was
+  being built, `landCheck` runs on the rebased branch first. If it fails, the ticket is "built,
+  not landed", and nothing on that branch lands until the checks pass. They are type checks and
+  lint, not the tests: CI before the push is still the net for those.
+- **Cargo:** the first lane shares the main folder's `solver/target`; every other lane has its
+  own (about 6 GB fresh, more over time), because two folders building into one overwrite each
+  other's outputs.
+
 ## The queue worktree
 
-Each session builds in `../porytools-queue` on branch `queue` (`worktree` in
+The first lane's session builds in `../porytools-queue` on branch `queue` (`worktree` in
 `queue.config.json`), so the main folder can be dirty or on another branch. `queue.mjs setup` creates it (and does nothing if it's there): the git
 worktree, `npm install`, `npm run wasm`, with cargo pointed at the main folder's
 `solver/target` (`CARGO_TARGET_DIR`) so dependency builds are shared and two cargo runs wait
@@ -98,16 +120,17 @@ the run lock, logs and history stay in the main folder's.
 the owner's manual commits. After each built ticket it rebases again and fast-forwards `main`
 (no merge commit) when the main folder is on `main`. When it can't, the ticket's comment says
 "built, not landed" and why: a rebase conflict (aborted, worktree clean at its previous tip),
-the main folder on another branch, or its uncommitted edits overlapping the incoming files
-(git refuses; nothing is lost). The run then keeps going **stacked**: no more rebasing or
-landing, each ticket builds on top of `queue`. `status` lists "Built, not landed" commits
+the main folder on another branch, its uncommitted edits overlapping the incoming files
+(git refuses; nothing is lost), or failed checks. That lane then keeps going **stacked**: its next
+ticket builds on top, and landing is tried again after it. `status` lists "Built, not landed" commits
 (by their `Fixes #N` line); `queue.mjs land` retries, rebasing the stack onto `main` and
 fast-forwarding, and stops at a conflict for the owner to fix in the worktree
-(`git rebase --continue`, then `land`). No checks re-run after a rebase: CI before the push
-is the net. Nothing is pushed.
+(`git rebase --continue`, then `land`). `land` runs no checks: run them yourself if it was the
+checks that failed. Nothing is pushed.
 
-Tests (throwaway repos): `node --test tools/queue/worktree.test.mjs tools/queue/land.test.mjs`;
-unit: `node --test tools/queue/tick.test.mjs tools/queue/model.test.mjs tools/queue/ticket-check.test.mjs`.
+Tests (throwaway repos): `node --test tools/queue/worktree.test.mjs tools/queue/land.test.mjs tools/queue/run.test.mjs`
+(the last one runs the whole runner with stand-ins for `gh` and `claude`);
+unit: `node --test tools/queue/lanes.test.mjs tools/queue/tick.test.mjs tools/queue/model.test.mjs tools/queue/ticket-check.test.mjs`.
 
 Solver tickets: `create` (and `edit` on a ticket that has the line) run `ticket-check.mjs` (a `**General rule:**` line, no card
 named outside the seams; `--special-case` with the owner's OK). A solver ticket is one with a
