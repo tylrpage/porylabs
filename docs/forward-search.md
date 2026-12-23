@@ -338,5 +338,6 @@ ahead, 1 behind. All five are still past the site's solver: 87.2%, 85.3%, 79.8%,
 before coarse passes and 8 lower: the eighth is alakazam-dragapult 41, Alakazam and Dudunsparce, 64.5% to 64.1%.
 
 **Test lines.** `docs/test-lines.md` holds complicated lines from the owner with their exact odds,
-worked out apart from the solver. The ones whose cards all have card files are tests
+worked out apart from the solver. The ones whose cards all have card files, or are only in play for what is
+printed on them (their stage, type and Tera), are tests
 (`solver/src/solver/tests/real_lines.rs`); the others wait for their cards.

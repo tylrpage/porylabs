@@ -35,11 +35,13 @@ file lands.
   - **The opponent's deck**: Inkay SFA-33, Team Rocket's Dottler DRI-88, Gothorita WHT-42.
 - **Look at the top cards of the deck, attach some** (`look_at_top` onto Pokémon, built, #284). Written with
   it: Waitress ASC-215, Mega Rayquaza ex DLR-84, Metang TEF-114, Grumpig MEG-63, Kommo-o DLR-75. Lapras ex
-  SCR-32 needs one more thing: damage "for each Energy attached to this Pokémon".
+  SCR-32 needs one more thing: damage "for each Energy attached to this Pokémon" (below).
 - **Damage for each Energy attached to all of your Pokémon** (`energy_attached`, built, #284; written with
   it: Mega Rayquaza ex DLR-84). It gives these their attack's damage: Hydrapple ex PRE-11, Mega Gardevoir ex
   ASC-89, Xerneas CRI-42. For each **type** of Basic Energy (Sylveon ex 30C-71) and for each Pokémon Tool
-  (the Rotoms' Gadget Show) are other counts.
+  (the Rotoms' Gadget Show) are other counts. **Of any type** ("for each Energy attached", as on Lapras ex)
+  isn't a value yet: the goal counts Energy of any type by the card, and such damage counts what the cards
+  provide, so an Energy card that provides 2 would count 1.
 - **Attaching Energy from the discard pile** (`attach`, built, #279: which cards, how many, which of your
   Pokémon may get them, and all on one, one each or in any way). Written with it: Rosa's Encouragement
   POR-84, Glass Trumpet ASC-189, Mega Lucario ex ASC-113 (Aura Jab), Philippe CRI-79, Reboot Pod TEF-158,
@@ -47,7 +49,8 @@ file lands.
   and N's PP Up. It completes these with no other word (set order): Lycanroc TEF-90, Mudsdale TEF-92,
   Furfrou SFA-51, Jirachi SCR-98, Oricorio SSP-26, Oricorio SSP-89, Druddigon JTG-115, Mewtwo 30C-63. Each of
   these needs one more thing:
-  - **"to this Pokémon"**: Team Rocket's Spidops ASC-19 (Rocket Rush also damage for each of your Team
+  - **"to this Pokémon"** (the engine and the description have it since #284, for a look; `attach` has yet to
+    take `this_pokemon()`, with its tests): Team Rocket's Spidops ASC-19 (Rocket Rush also damage for each of your Team
     Rocket's Pokémon), Regice ex ASC-48, Regirock ex ASC-107, Registeel ex ASC-145, Varoom TWM-124, Landorus
     SSP-110 (any Energy card), Landorus BLK-53.
   - **A named Special Energy, to this Pokémon**: Lycanroc JTG-85 (Spiky Energy; Clamping Fangs also damage for

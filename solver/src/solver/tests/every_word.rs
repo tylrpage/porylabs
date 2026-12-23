@@ -1137,7 +1137,8 @@ pub(super) fn board_for(
         // One to move for each text that moves them.
         b.counters += w.counters as u32;
         if w.skips_stage_1 {
-            // The cheapest to retreat, so that evolving the Active changes what retreating it takes.
+            // The cheapest to retreat: an Asleep Active wakes up as it evolves, and can then retreat for
+            // the one Energy in the hand.
             let two = defs()
                 .map(|d| d.print)
                 .filter(|p| card_of(p).stage.as_deref() == Some("Stage 2") && *p != FILLER)
