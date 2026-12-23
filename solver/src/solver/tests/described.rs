@@ -365,7 +365,7 @@ pub(super) const NO_DIFFERENCE: [(&str, &str); 36] = [
     ("if PrizesAtMost", OPPONENTS),
     (
         "if MorePrizes",
-        "only a Knock Out changes it, and none is read as a gain",
+        "`sharing::all_to_one_takes_the_types_the_attack_costs`",
     ),
     ("if PutAnyInDeck", OPPONENTS),
     ("if ThisPokemonHasEnergy", KNOCK_OUT),

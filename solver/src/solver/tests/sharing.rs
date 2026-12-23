@@ -18,6 +18,7 @@ const ARCHALUDON_EX: &str = "SSP-130"; // when it evolves: up to 2 Metal to your
 const DURALUDON: &str = "PFL-74";
 const DRAGAPULT_EX: &str = "ASC-160"; // Stage 2, Tera; Phantom Dive {R}{P}
 const DUNSPARCE: &str = "JTG-120"; // Colorless; Ram {C}{C}
+const HOOTHOOT: &str = "SCR-114"; // Colorless
 const IRON_HANDS: &str = "TEF-61"; // Future
 const MIRAIDON_FUTURE: &str = "TEF-122"; // Miraidon ex, Future; Repulsion Bolt {L}{P}
 const MIRAIDON_TERA: &str = "ASC-73"; // Miraidon ex, not Future
@@ -97,6 +98,31 @@ fn a_second_pokemon_to_get_one_is_drawn_for() {
     );
     // With an Energy to attach, one Dunsparce is enough.
     has(board(pokemon, &[GLASS_TRUMPET, FIRE], &pile, &deck), on_it(), 1.0);
+}
+
+/// The same with a Pokémon the goal never names: Hoothoot is wanted only to hold the second Energy
+/// until Energy Switch moves it.
+#[test]
+fn a_pokemon_of_another_name_is_drawn_for_to_get_one() {
+    let pokemon: &[(&[&str], &[&str])] = &[(&[DRAW_2_POKEMON], &[]), (DRAGAPULT, &[]), (&[DUNSPARCE], &[])];
+    let hand = [GLASS_TRUMPET, ENERGY_SWITCH];
+    has(
+        board(pokemon, &hand, &[FIRE, FIRE], &[HOOTHOOT, F, F, F]),
+        energy_on(DUNSPARCE, None, 2),
+        0.5,
+    );
+    // Reboot Pod, which has no "up to": Iron Hands holds the one for Miraidon ex.
+    let pokemon: &[(&[&str], &[&str])] = &[(&[DRAW_2_POKEMON], &[]), (&[MIRAIDON_FUTURE], &[])];
+    has(
+        board(
+            pokemon,
+            &[REBOOT_POD, ENERGY_SWITCH],
+            &[LIGHTNING, PSYCHIC],
+            &[IRON_HANDS, F, F, F],
+        ),
+        energy_on(MIRAIDON_FUTURE, None, 2),
+        0.5,
+    );
 }
 
 /// One each, which card to which: Miraidon ex needs the one the hand doesn't have.

@@ -24,7 +24,7 @@ use crate::cards::{self, BenchTrigger, CardDef, CardEffect, Script};
 use crate::engine::continuous::Role;
 use crate::engine::{
     BenchedPokemon, Command, Condition, ContinuousEffect, Effect, Filter, Leaving, LeavingFrom, Outcome,
-    Pause, Rest, Trigger, Whose, skips_stage_1,
+    Pause, Rest, Share, Trigger, Whose, skips_stage_1,
 };
 use crate::game::action::{ActionKind, ChangeKind, ConditionKind, DeckPos, Loc, NewCard, Zone};
 use crate::game::{Id, Player};
@@ -52,7 +52,7 @@ pub(super) const MOST: u64 = 600_000;
 const PART: usize = 12;
 
 /// The words whose hiding lowers no odds on any of these boards; why is in `NO_DIFFERENCE`.
-pub(super) const SILENT: [&str; 24] = [
+pub(super) const SILENT: [&str; 23] = [
     "AttackDamage",
     "Counters",
     "Damage",
@@ -73,7 +73,6 @@ pub(super) const SILENT: [&str; 24] = [
     "SelfDamage",
     "Unclassified",
     "Weakness",
-    "if MorePrizes",
     "if PrizesAtMost",
     "if PutAnyInDeck",
     "if ThisPokemonHasEnergy",
@@ -307,6 +306,8 @@ pub(super) struct Wants {
     at: Vec<(Spot, Filter)>,
     /// A Pokémon that passes in play.
     in_play: Vec<Filter>,
+    /// Pokémon it gives one card each, more than one of them.
+    each_gets: Vec<Filter>,
     pub(super) stadium: Option<&'static str>,
     energy: Option<crate::engine::Type>,
     their_prizes: Option<u32>,
@@ -392,6 +393,9 @@ impl Wants {
                         // With more than one to take, there are two.
                         let another = spot(*from).filter(|_| count.max > 1);
                         out.at.extend(another.map(|from| (from, filter.clone())));
+                        if to.share == Share::OneEach {
+                            out.each_gets.push(to.filter.clone());
+                        }
                     }
                     Effect::EvolveSkippingStage1 => out.skips_stage_1 = true,
                     Effect::Leave { what, .. } => match what {
@@ -935,6 +939,15 @@ pub(super) fn board_for(
         }
         for filter in &w.in_play {
             b.bench(stack(passing(filter, &[]).unwrap()));
+        }
+        // One more to bench that may get one, of a name no question asks for.
+        for filter in &w.each_gets {
+            let mut basic = filter.clone();
+            basic.all.extend(crate::cards::dsl::basic_pokemon().all);
+            let here = b.pokemon.iter().map(|p| *p.stack.last().unwrap());
+            let here: Vec<&str> = here.chain(placed.iter().map(|(p, _)| *p)).collect();
+            let here: Vec<&str> = here.iter().map(|p| card_of(p).name.as_str()).collect();
+            b.hand.extend(passing(&basic, &here));
         }
         if let Some(name) = w.stadium {
             b.hand.push(named(name));
