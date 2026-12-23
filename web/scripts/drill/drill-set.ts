@@ -8,7 +8,7 @@
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { readSaved } from './savedLists.ts'
+import { readIcons, readSaved } from './savedLists.ts'
 import { reportText, writeSet } from './set.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -19,7 +19,11 @@ const { values } = parseArgs({
 
 const { tournaments, db } = readSaved(root)
 const file = join(root, 'data/.cache/drill-set.json')
-const wrote = writeSet(file, tournaments, db, { day, seed: Number(values.seed) })
+const wrote = writeSet(file, tournaments, db, {
+  day,
+  seed: Number(values.seed),
+  icons: readIcons(root),
+})
 if ('refused' in wrote) {
   console.error(`No new set: ${wrote.refused} The last one, if there is one, is unchanged.`)
   process.exit(1)

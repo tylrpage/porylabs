@@ -5,7 +5,7 @@
 
 import { renameSync, writeFileSync } from 'node:fs'
 import type { CardDb } from '../../src/cards/db.ts'
-import type { SavedTournament } from '../decklists/standings.ts'
+import type { ArchetypeIcons, SavedTournament } from '../decklists/standings.ts'
 import { ALL_ENERGY, type CountShare } from './counts.ts'
 import { type Evidence, factArchetype } from './facts.ts'
 import type { ArchetypeOdds } from './model.ts'
@@ -95,6 +95,8 @@ export interface SetReport {
 }
 
 interface SetOptions {
+  /** Limitless's icons for each archetype, whose Pokémon give it away. */
+  icons?: ArchetypeIcons
   day: string
   seed: number
   /** A set with less is refused. */
@@ -311,10 +313,10 @@ const shuffled = <T>(items: T[], random: () => number): T[] =>
 export function buildSet(
   tournaments: SavedTournament[],
   db: CardDb,
-  { day, seed, least = LEAST }: SetOptions,
+  { day, seed, least = LEAST, icons }: SetOptions,
 ): { set: DrillSet; report: SetReport } | { refused: string } {
   const random = seeded(seed)
-  const { archetypes, askables } = questionWriter(tournaments, db)
+  const { archetypes, askables } = questionWriter(tournaments, db, icons)
   const all = askables()
   const withList = all.filter((a) => a.lists.length)
   const isRule = (a: Askable) => a.about === ACE_SPEC_RULE

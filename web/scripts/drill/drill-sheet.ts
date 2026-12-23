@@ -25,7 +25,8 @@ const { values } = parseArgs({
 const [count, seed, port] = [values.count, values.seed, values.port].map(Number)
 
 const { tournaments, db } = readSaved(root)
-const { questions, gave, facts, failed } = writeQuestions(tournaments, db, { seed, count })
+const icons = readIcons(root)
+const { questions, gave, facts, failed } = writeQuestions(tournaments, db, { seed, count, icons })
 console.log('Questions each archetype gave, of the times it was picked:')
 for (const g of gave)
   console.log(
@@ -33,7 +34,7 @@ for (const g of gave)
   )
 console.log(`${facts.length} deck facts. Newer lists did not bear out ${failed} more links.`)
 const marks = join(root, 'drill-marks.json')
-sheetServer(questions, facts, db, marks, readIcons(root)).listen(port, '127.0.0.1', () => {
+sheetServer(questions, facts, db, marks, icons).listen(port, '127.0.0.1', () => {
   console.log(`${questions.length} questions from ${tournaments.length} tournaments`)
   console.log(`Open http://localhost:${port}/ (Ctrl+C to stop). Marks are saved in ${marks}`)
 })
