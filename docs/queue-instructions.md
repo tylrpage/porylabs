@@ -20,11 +20,13 @@ applies as always; this file says what changes when nobody is watching.
   nothing names) is parked as a question, never a default or a "known limit" (ADR
   0009, "How a session checks itself").
 - **The engine half of a card word** (a ticket with `**Areas:** words`): build the word, its rules tests and its card
-  files. In the solver, add only the entries the code doesn't compile without: the description is
+  files. In the solver, make it not known everywhere words are read: the description is
   `not_known` with what is missing, the facts are `EffectFacts::UNKNOWN`, and the word gets its rows in the list of
-  words. Change no other solver code. A new value of an effect that is already described is not known
-  for that value only; the values described stay as they are. If a card or kept odds would change for
-  a card that works today, park it: that ticket can't be split. No pillar review and no full
+  words. The compiler doesn't ask for all of these: a new value of a field that exists, or a new field behind a `..` or `_`,
+  compiles and is read as something it isn't, so look at every place that reads the effect or field, and test it.
+  Change no other solver code. A new value of an effect that is already described is not known
+  for that value only; the values described stay as they are. If kept odds would change
+  for a card that has a card file today, park it: that ticket can't be split. No pillar review and no full
   small-board run: those belong to the solver half.
 - **Odds that differ are findings.** The forward search is never above the exhaustive search,
   finished or cut off, and a change never lowers odds that weren't too high. When a check
