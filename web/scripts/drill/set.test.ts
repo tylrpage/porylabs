@@ -116,7 +116,7 @@ describe('the questions of a set', () => {
       set.questions.find((q) => q.type === type && q.card === card && q.otherCard === otherCard)
     expect(one('archetype', null, null)).toBeDefined()
     expect(one('count', "Boss's Orders", null)).toMatchObject({
-      difficulty: 'easy',
+      difficulty: 'very hard',
       question: { answers: [3] },
     })
     expect(one('energy', 'Basic Grass Energy', null)).toMatchObject({
@@ -126,7 +126,7 @@ describe('the questions of a set', () => {
     // A deck fact: the group comes together, always with 3 Glass Trumpet.
     expect(one('fact', 'Glass Trumpet', 'Terapagos ex')).toMatchObject({
       archetype: 'Mega Rayquaza',
-      difficulty: 'hard',
+      difficulty: 'very hard',
       question: { answers: [3] },
     })
     // The two tech questions, told apart by the other card.
@@ -208,7 +208,7 @@ describe('the questions of a set', () => {
       archetype: 'Crustle',
       card: 'Judge',
       otherCard: null,
-      difficulty: 'easy',
+      difficulty: 'very hard',
       made: 1,
     })
     expect(
@@ -229,7 +229,9 @@ describe('the mixed batches', () => {
       expect(new Set(batch.map((q) => q.type))).toEqual(
         new Set(['archetype', 'count', 'energy', 'fact', 'tech']),
       )
-      expect(new Set(batch.map((q) => q.difficulty))).toEqual(new Set(['easy', 'medium', 'hard']))
+      expect(new Set(batch.map((q) => q.difficulty))).toEqual(
+        new Set(['easy', 'medium', 'hard', 'very hard']),
+      )
     }
   })
 

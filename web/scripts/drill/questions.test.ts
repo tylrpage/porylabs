@@ -11,7 +11,7 @@ import type { SavedList, SavedTournament } from '../decklists/standings.ts'
 import {
   areVariants,
   hardnessOf,
-  type Difficulty,
+  type ArchetypeDifficulty,
   questionWriter,
   seeded,
   sortOf,
@@ -232,8 +232,10 @@ describe('which decks come up', () => {
 
 describe('the seed', () => {
   it('gives the same questions again, and another seed gives others', () => {
-    expect(write(FOUR, { seed: 1, count: 50 })).toEqual(four)
-    expect(write(FOUR, { seed: 2, count: 50 })).not.toEqual(four)
+    const first = write(FOUR, { seed: 1, count: 15 })
+    expect(first).toHaveLength(30)
+    expect(write(FOUR, { seed: 1, count: 15 })).toEqual(first)
+    expect(write(FOUR, { seed: 2, count: 15 })).not.toEqual(first)
   })
 
   it('gives the same questions whatever order the tournaments are read in', () => {
@@ -308,7 +310,7 @@ const FIELD = [
 ]
 const field = questionWriter(FIELD, db)
 /** What 40 seeds make of one deck's list. */
-const ask = (name: string, difficulty: Difficulty, cards = DECKS[name], writer = field) =>
+const ask = (name: string, difficulty: ArchetypeDifficulty, cards = DECKS[name], writer = field) =>
   Array.from({ length: 40 }, (_, seed) =>
     writer.askArchetype(list(name, cards), difficulty, seeded(seed)),
   )
@@ -392,7 +394,7 @@ const lines = questionWriter(
   db,
 )
 /** The questions 40 seeds make of the deck's list: at least one. */
-const madeOf = (name: string, difficulty: Difficulty) => {
+const madeOf = (name: string, difficulty: ArchetypeDifficulty) => {
   const made = ask(name, difficulty, LINES[name], lines).filter((q) => q !== undefined)
   expect(made.length).toBeGreaterThan(0)
   return made
@@ -548,8 +550,11 @@ describe('several right answers (owner, 2026-12-22)', () => {
       [...FIELD, on('2026-12-20', ...times(60, list(a, cards)), ...times(60, list(b, cards)))],
       db,
     )
-  const made = (writer: ReturnType<typeof twins>, archetype: string, difficulty: Difficulty) =>
-    ask(archetype, difficulty, cards, writer).filter((q) => q !== undefined)
+  const made = (
+    writer: ReturnType<typeof twins>,
+    archetype: string,
+    difficulty: ArchetypeDifficulty,
+  ) => ask(archetype, difficulty, cards, writer).filter((q) => q !== undefined)
 
   it('are for typed questions, about variants of one deck', () => {
     const writer = twins('Mega Lucario', 'Lucario Hariyama')
@@ -647,7 +652,7 @@ describe("an owner's name that the deck's name has too", () => {
       [...FIELD, on('2026-12-20', ...times(60, list("N's Zoroark", cards)))],
       db,
     )
-    const shows = (difficulty: Difficulty) =>
+    const shows = (difficulty: ArchetypeDifficulty) =>
       ask("N's Zoroark", difficulty, cards, writer).flatMap((q) => (q ? names(q) : []))
     expect(shows('easy')).toContain("N's PP Up")
     // Another's name is no hint: Boss's Orders.
@@ -682,7 +687,7 @@ describe('how hard a typed question is (owner, 2026-12-22)', () => {
       ],
       db,
     )
-    const made = (difficulty: Difficulty) =>
+    const made = (difficulty: ArchetypeDifficulty) =>
       ask('Niche', difficulty, cards, writer).filter((q) => q !== undefined)
     for (const [difficulty, least, most] of [
       ['medium', 9, 10],
@@ -775,7 +780,7 @@ describe('a card count question', () => {
 
   it('has the right counts and says their share', () => {
     const ball = questions.find((q) => q.card === 'Ultra Ball')!
-    expect(ball).toMatchObject({ type: 'count', difficulty: 'easy', archetype: 'Alakazam' })
+    expect(ball).toMatchObject({ type: 'count', difficulty: 'very hard', archetype: 'Alakazam' })
     expect(ball.answers).toEqual([3])
     expect(ball.why).toBe('90% of Alakazam decks play exactly 3.')
     expect(ball.spread).toEqual([
@@ -946,7 +951,7 @@ describe('a count from a deck fact', () => {
     for (const q of questions)
       expect(q).toMatchObject({
         type: 'fact',
-        difficulty: 'hard',
+        difficulty: 'very hard',
         archetype: 'Dragapult',
         card: 'Crushing Hammer',
         otherCard: 'Blaziken ex',

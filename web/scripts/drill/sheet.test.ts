@@ -59,7 +59,7 @@ const EASY: ArchetypeQuestion = {
 
 const ABRA: CountQuestion = {
   type: 'count',
-  difficulty: 'easy',
+  difficulty: 'very hard',
   archetype: 'Alakazam',
   card: 'Abra',
   kinds: ['MEG-54', 'TWM-80'],
@@ -104,7 +104,7 @@ const FACT: DeckFact = {
 }
 const HAMMER: CountQuestion = {
   type: 'fact',
-  difficulty: 'hard',
+  difficulty: 'very hard',
   archetype: 'Dragapult',
   card: 'Crushing Hammer',
   kinds: ['POR-71'],
@@ -303,6 +303,9 @@ describe('the drill sheet', () => {
     expect(card).toContain('<strong>3 or 4</strong>')
     expect(card).toContain('95% of Alakazam decks play 3 or 4.')
     expect(card).toContain('2: 5%, 3: 25%, 4: 70%')
+    // Its chart, with the two right counts marked.
+    const chart = new JSDOM(card).window.document.querySelector('.answer svg.spread')
+    expect(chart.querySelectorAll('g.right')).toHaveLength(2)
     expect(card).not.toContain('Energy in all')
 
     const energy = await sheet.page('?sort=energy')
@@ -358,7 +361,7 @@ describe('the drill sheet', () => {
 
   it('does not take a tech question for a count with the same cards', () => {
     const { choices: _, answer: __, ...same } = TRUMPET
-    const count: CountQuestion = { ...HAMMER, ...same, type: 'fact', difficulty: 'hard' }
+    const count: CountQuestion = { ...HAMMER, ...same, type: 'fact', difficulty: 'very hard' }
     expect(questionKey(count)).not.toBe(questionKey(TRUMPET))
   })
 

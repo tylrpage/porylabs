@@ -141,9 +141,9 @@ const DIFFICULTY: Record<Sort, Difficulty> = {
   easy: 'easy',
   medium: 'medium',
   hard: 'hard',
-  count: 'easy',
-  energy: 'easy',
-  fact: 'hard',
+  count: 'very hard',
+  energy: 'very hard',
+  fact: 'very hard',
   'goes-with': 'hard',
   'might-play': 'easy',
 }

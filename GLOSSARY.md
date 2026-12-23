@@ -639,7 +639,7 @@ any of them scores.
 _Avoid_: correct deck, the answer (as if there were one)
 
 **Difficulty** (of a drill question):
-Easy, medium or hard, set by which cards are shown, not by how players do.
+Easy, medium, hard or very hard, set by the question itself, not by how players do. Every count question is very hard.
 _Avoid_: level
 
 **Set** (of drill questions):

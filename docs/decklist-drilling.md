@@ -167,7 +167,8 @@ Checked on 250 later lists (2026-12-21), by how often the model named the archet
 92%, any 7 cards 87%, 7 Trainers 76%, 5 Trainers 70%, and 5 Trainers with the basic Energy types
 82%. So the Energy types are a real hint.
 
-A staple or Energy count is easy, a count from a deck fact is hard. Once the page is in use, how
+**Every count question is very hard** (owner, 2026-12-22): a card count, an Energy count or a count from a deck fact is a cut
+above a hard "Which deck is this?". Once the page is in use, how
 often players get a question right could rate it better, but that needs answers sent to the
 server, so not in the first version.
 
@@ -251,7 +252,7 @@ What the first tech questions settle (proposed; `web/scripts/drill/techs.ts`):
   the rest of its group are never shown.
 - **An evolution line** is told by its last Pokémon, and Dragapult builds count together, as in deck facts.
 - **The why's share** is of every list played, as in the other whys, so it can fall a little outside 5 to 40%.
-- **Difficulty:** "What goes with it?" is hard, as a count from a fact is, and "What might it play?"
+- **Difficulty:** "What goes with it?" is hard, and "What might it play?"
   easy (owner, 2026-12-22): its wrong choices stand out.
 - **Nothing said twice** (owner, 2026-12-22): the choices show how many lists play each, so the why doesn't. "What might it
   play?" has a why only where a deck fact says what the card comes with, both ways: how many lists with Dudunsparce ex
@@ -318,6 +319,11 @@ site's page gets its pictures is open.
 
 Each question is answered first, as on the site: click a choice, type a deck or a number. The answer turns green or
 red, and then the right answers, the why and how the question was made show (owner, 2026-12-22).
+
+**A count's answer shows the spread of counts as a distribution chart** (owner, 2026-12-22): a smooth curve through the share of
+lists that play each count, the right counts in green. A dot marks each count, since only those are real; the curve
+between them never passes the dots beside it. An Energy chart leaves out counts under 1% play, far from the rest;
+the line below it still lists them.
 
 A bad question is marked with a note. Marks are saved at once in `drill-marks.json` at the repo's
 root (not committed), each with its whole question, so they stay when the questions are rebuilt; one the
@@ -436,7 +442,7 @@ other endpoints.
 | archetype | the deck it is about |
 | card | the card counted, or a tech question's right choice; empty for an archetype question |
 | other card | the deck fact's other card, else empty: it tells the two tech questions apart |
-| difficulty | easy, medium, hard |
+| difficulty | easy, medium, hard, very hard |
 | question | the cards shown, the choices, the right answers and the why |
 
 - **A thing** is type + archetype + card + other card. New questions, cards or archetypes are more

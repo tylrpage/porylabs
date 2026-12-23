@@ -10,11 +10,12 @@ import type { CardDb } from '../../src/cards/db.ts'
 import type { ArchetypeIcons } from '../decklists/standings.ts'
 import type { DeckFact, Evidence, FactLink } from './facts.ts'
 import { type ArchetypeOdds, isArchetype } from './model.ts'
+import { CHART_STYLE, distributionChart, shareText } from './distribution.ts'
 import { ALL_ENERGY, type CountShare, countsText } from './counts.ts'
 import {
   type ArchetypeQuestion,
   type CountQuestion,
-  type Difficulty,
+  type ArchetypeDifficulty,
   type DrillQuestion,
   questionKey,
   type ShownCard,
@@ -24,7 +25,9 @@ import {
   type TechQuestion,
 } from './questions.ts'
 
-type SheetArchetypeQuestion = Omit<ArchetypeQuestion, 'difficulty'> & { difficulty?: Difficulty }
+type SheetArchetypeQuestion = Omit<ArchetypeQuestion, 'difficulty'> & {
+  difficulty?: ArchetypeDifficulty
+}
 type SheetQuestion = SheetArchetypeQuestion | CountQuestion | TechQuestion
 
 export interface BadMark {
@@ -135,9 +138,6 @@ function archetypeParts(q: SheetArchetypeQuestion, icons: ArchetypeIcons): Shown
   }
 }
 
-/** A share too small to round to 1% says so, and none at all is 0%. */
-const shareText = (share: number) => (share > 0 && share < 0.005 ? 'under 1%' : percent(share))
-
 const spreadLine = (spread: CountShare[]) =>
   spread.map(({ count, share }) => `${count}: ${shareText(share)}`).join(', ')
 
@@ -167,7 +167,7 @@ function techParts(q: TechQuestion, db: CardDb): Shown {
   }
 }
 
-function countParts(q: CountQuestion, db: CardDb): Shown {
+function countParts(q: CountQuestion, db: CardDb, id: string): Shown {
   const either = q.oneKind
     ? ' of this kind'
     : q.kinds.length > 2
@@ -184,7 +184,9 @@ function countParts(q: CountQuestion, db: CardDb): Shown {
     asks: `How many ${what} does this ${q.archetype} deck play?`,
     answer: `${counted}${upTo4 ? options([0, 1, 2, 3, 4].map((n) => option(String(n), String(n)))) : NUMBER}`,
     rights: q.answers.map(String),
-    right: `<p>Right: <strong>${countsText(q.answers)}</strong></p>`,
+    right: `<p>Right: <strong>${countsText(q.answers)}</strong></p>
+<p>Lists ${other ? `with ${escape(other)} ` : ''}that play each count:</p>
+${distributionChart(q.spread, q.answers, upTo4, id)}`,
     made: `Lists ${other ? `with ${escape(other)} ` : ''}that play each count: ${spreadLine(q.spread)}.${restsOn(q.evidence)}`,
   }
 }
@@ -192,6 +194,7 @@ function countParts(q: CountQuestion, db: CardDb): Shown {
 function section(
   q: SheetQuestion,
   title: string,
+  place: number,
   mark: BadMark | undefined,
   db: CardDb,
   icons: ArchetypeIcons,
@@ -201,7 +204,7 @@ function section(
       ? archetypeParts(q, icons)
       : q.type === 'tech'
         ? techParts(q, db)
-        : countParts(q, db)
+        : countParts(q, db, `spread-${title.replace(/\W+/g, '-')}-${place}`)
   const sort = sortOf(q)
   return `<section data-key="${escape(questionKey(q))}">
 <h2>${escape(title)}${sort ? ` (${LABEL[sort]})` : ''}: ${escape(asks)}</h2>
@@ -357,10 +360,10 @@ function page(
   const here = new Set(all.map(questionKey))
   const earlier = marks.filter((m) => !here.has(questionKey(m.question)) && wanted(m.question))
   const sections = questions.map((q, i) =>
-    section(q, String(i + 1), markOf.get(questionKey(q)), db, icons),
+    section(q, String(i + 1), i, markOf.get(questionKey(q)), db, icons),
   )
-  const marked = earlier.map((m) =>
-    section(m.question, `Marked ${m.markedAt.slice(0, 10)}`, m, db, icons),
+  const marked = earlier.map((m, i) =>
+    section(m.question, `Marked ${m.markedAt.slice(0, 10)}`, i, m, db, icons),
   )
   return document(
     `${questions.length} questions`,
@@ -404,7 +407,7 @@ button img { max-width: 150px; } button > span:first-child > img:not([height]) {
 section:has(.mark input:checked) { background: #fdeeee; }
 h3 { font-size: 1rem; margin: 1rem 0 0; } h3 + ul { margin: 0; }
 nav { display: flex; flex-wrap: wrap; gap: .25rem 1rem; } nav a[aria-current] { font-weight: bold; color: inherit; text-decoration: none; }
-footer { border-top: 1px solid #ccc; padding-top: 1rem; }
+footer { border-top: 1px solid #ccc; padding-top: 1rem; }${CHART_STYLE}
 </style>
 </head>
 <body>

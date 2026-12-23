@@ -48,14 +48,16 @@ export interface ShownCard {
   count: number
 }
 
-/** Set by which cards are shown (docs/decklist-drilling.md, "Difficulty"). */
-export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const
-export type Difficulty = (typeof DIFFICULTIES)[number]
+/** How hard "Which deck is this?" can be (docs/decklist-drilling.md, "Difficulty"). */
+export const ARCHETYPE_DIFFICULTIES = ['easy', 'medium', 'hard'] as const
+export type ArchetypeDifficulty = (typeof ARCHETYPE_DIFFICULTIES)[number]
+/** Every count question is very hard, a cut above the rest (owner, 2026-12-22). */
+export type Difficulty = ArchetypeDifficulty | 'very hard'
 
 /** What one build writes as many of each: an archetype question by its difficulty, a count, a
  *  count from a deck fact, or one of the two tech questions. */
 export const SORTS = [
-  ...DIFFICULTIES,
+  ...ARCHETYPE_DIFFICULTIES,
   'count',
   'energy',
   'fact',
@@ -67,7 +69,7 @@ export type Sort = (typeof SORTS)[number]
 /** "Which deck is this?" */
 export interface ArchetypeQuestion {
   type: 'archetype'
-  difficulty: Difficulty
+  difficulty: ArchetypeDifficulty
   /** The archetype of the list the cards are from: one of the right answers. */
   archetype: string
   /** In the order they were drawn, an easy question's Energy last. */
@@ -90,8 +92,7 @@ export interface CountQuestion {
   /** `energy` asks about one basic Energy, or all Energy together. `fact` asks where a card shown
    *  changes the usual count, which the page never says before the answer. */
   type: 'count' | 'energy' | 'fact'
-  /** Hard for a `fact`, else easy. */
-  difficulty: 'easy' | 'hard'
+  difficulty: 'very hard'
   /** For a `fact`, "Dragapult" for every Dragapult build. */
   archetype: string
   /** The name counted, all kinds together, or `ALL_ENERGY`. */
@@ -144,10 +145,10 @@ export type DrillQuestion = ArchetypeQuestion | CountQuestion | TechQuestion
 /** Marks saved before 2026-12-22 have no difficulty, so no sort. */
 export function sortOf(q: DrillQuestion): Sort
 export function sortOf(
-  q: DrillQuestion | (Omit<ArchetypeQuestion, 'difficulty'> & { difficulty?: Difficulty }),
+  q: DrillQuestion | (Omit<ArchetypeQuestion, 'difficulty'> & { difficulty?: ArchetypeDifficulty }),
 ): Sort | undefined
 export function sortOf(
-  q: DrillQuestion | (Omit<ArchetypeQuestion, 'difficulty'> & { difficulty?: Difficulty }),
+  q: DrillQuestion | (Omit<ArchetypeQuestion, 'difficulty'> & { difficulty?: ArchetypeDifficulty }),
 ): Sort | undefined {
   if (q.type === 'archetype') return q.difficulty
   if (q.type === 'tech') return q.otherCard === undefined ? 'might-play' : 'goes-with'
@@ -350,7 +351,7 @@ const ANY_HAND: Hand = { opening: [], first: any, rest: any, energy: [], extra: 
 
 /** The kinds of cards each difficulty shows. */
 function handOf(
-  difficulty: Difficulty,
+  difficulty: ArchetypeDifficulty,
   deck: Deck,
   givesAway: (card: Card) => boolean,
   hasItsOwner: (card: Card) => boolean,
@@ -633,7 +634,7 @@ export function questionWriter(
     const { type, card, kinds, answers, why, spread } = topic
     return draw(ANY_HAND, deck, db, random, (shown) => ({
       type,
-      difficulty: 'easy',
+      difficulty: 'very hard',
       archetype,
       card,
       kinds,
@@ -694,7 +695,7 @@ export function questionWriter(
     const { card, kinds, answers, why, spread, otherCard, oneKind, link } = topic
     return draw(made.hand, made.drawn, db, random, (shown) => ({
       type: 'fact',
-      difficulty: 'hard',
+      difficulty: 'very hard',
       archetype,
       card,
       kinds,
@@ -818,7 +819,7 @@ export function questionWriter(
   /** An archetype question of this difficulty from the list, or undefined if it can't make one. */
   const askArchetype = (
     list: SavedList,
-    difficulty: Difficulty,
+    difficulty: ArchetypeDifficulty,
     random: () => number,
   ): ArchetypeQuestion | undefined => {
     const { archetype } = list
@@ -908,7 +909,7 @@ export function questionWriter(
    *  facts and techs let be asked of the builds that count together. */
   const askables = (): Askable[] => {
     const ofArchetypes = archetypes.flatMap(({ name: archetype, known }): Askable[] => [
-      ...DIFFICULTIES.map((sort) => ({
+      ...ARCHETYPE_DIFFICULTIES.map((sort) => ({
         sort,
         archetype,
         card: null,
