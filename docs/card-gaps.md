@@ -82,8 +82,8 @@ file lands.
 - **Cards leaving play** (`leaves_play`, built, #277). Written with it: Meowth ex POR-62, Chien-Pao
   SSP-56, Zeraora DRI-78, Mega Skarmory ex POR-55, Blowtorch PFL-86, Iono's Kilowattrel ASC-72, Scoop
   Up Cyclone PRE-128, Megaton Blower SSP-182, Zeraora TEF-57 (Strong Volt),
-  Crushing Hammer POR-71, Darmanitan BLK-14, Duraludon PFL-74. It completes these with no
-  other word, most played first: Goldeen PRE-20, Enhanced Hammer TWM-148, Abra
+  Crushing Hammer POR-71, Darmanitan BLK-14, Duraludon PFL-74, Enhanced Hammer TWM-148. It completes these with no
+  other word, most played first: Goldeen PRE-20, Abra
   TWM-80 (the tests' example of an unsupported Ability); then, in none of the test decklists: Armarouge
   ex PR-SV-105, Deerling TEF-16, Gastly TEF-102, Monferno TWM-32, Lampent TWM-37, Cramorant TWM-58,
   Zapdos TWM-65, Hisuian Growlithe TWM-99, Glimmet TWM-108, Skarmory TWM-119, Rhydon SCR-75, Tauros
@@ -97,6 +97,8 @@ file lands.
   Croconaw ASC-42, Weavile ASC-45, Raichu ASC-56, Dartrix POR-11, Probopass POR-38, Braixen CRI-12,
   Emolga CRI-30, Trubbish CRI-56, Shieldon PBL-61, Rust Syndicate Grunt PBL-81, Pikachu 30C-51,
   Miraidon 30C-62, Koraidon 30C-86, Minior 30C-124, Heatmor DLR-24, Jolteon DLR-32, Sharpedo DLR-62.
+- **A Tool and a Special Energy from the same Pokémon** (two `leaves_play` steps on one chosen Pokémon): Ruffian
+  JTG-157.
 - **"You may" in an attack** (leave cards or not, "If you do, …", "and have this attack do n more
   damage"), most played first: Metagross CRI-61 (also "Your opponent chooses the new Active
   Pokémon"), Wellspring Mask Ogerpon ex PRE-27 (Torrential Pump), Unfezant TEF-135, Slowking PRE-19,

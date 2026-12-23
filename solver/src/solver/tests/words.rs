@@ -1088,7 +1088,7 @@ fn listed() -> Vec<Listed> {
         ),
         word("leaves_play", moves, {
             type What = (&'static str, fn() -> Leaving);
-            let whats: [What; 4] = [
+            let whats: [What; 6] = [
                 ("whole(this_pokemon())", || dsl::whole(this_pokemon())),
                 ("attached(energy(), all(), this_pokemon())", || {
                     dsl::attached(energy(), all(), this_pokemon())
@@ -1096,6 +1096,17 @@ fn listed() -> Vec<Listed> {
                 (
                     "attached(pokemon_tool(), 1, every(pokemon_in_play(Opponents)))",
                     || dsl::attached(pokemon_tool(), 1, every(pokemon_in_play(Opponents))),
+                ),
+                (
+                    "attached(special_energy(), 1, choose(1, pokemon_in_play(Opponents)))",
+                    || dsl::attached(special_energy(), 1, choose(1, pokemon_in_play(Opponents))),
+                ),
+                (
+                    "attached(pokemon_tool().or(special_energy()), all(), every(pokemon_in_play(Opponents)))",
+                    || {
+                        let either = pokemon_tool().or(special_energy());
+                        dsl::attached(either, all(), every(pokemon_in_play(Opponents)))
+                    },
                 ),
                 ("the_stadium()", the_stadium),
             ];

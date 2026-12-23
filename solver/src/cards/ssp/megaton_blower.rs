@@ -78,6 +78,29 @@ mod tests {
         assert_checks(&s);
     }
 
+    /// Played by the opponent on their turn: your Tool, and the Stadium into its owner's pile.
+    #[test]
+    fn the_opponents_discards_yours_and_the_stadium_whoevers_it_is() {
+        for owner in [0, 1] {
+            let yours = [MAKUHITA, AIR_BALLOON, PLAIN_STADIUM];
+            let theirs = [MAKUHITA, BLOWER, PLAIN_STADIUM];
+            let s = with_on_active(&facing(&yours, 0, &theirs, 0), 0, &[AIR_BALLOON]);
+            let (mut s, stadium) = moved(&s, owner, PLAIN_STADIUM, |_| Zone::Stadium);
+            s.submit(Command::EndTurn).unwrap();
+            while s.pause() != &Pause::Commands(1) {
+                s.roll().unwrap();
+            }
+            let hand = s.state().players[1].hand.clone();
+            let is_blower = |id: &&Id| s.state().print_of(**id) == Some(BLOWER);
+            let card = *hand.iter().find(is_blower).unwrap();
+            s.submit(Command::PlayCard { card }).unwrap();
+            assert!(s.state().stadium.is_empty());
+            assert!(s.state().players[owner].discard.contains(&stadium));
+            assert!(attached_to(&s, your_active(&s)).is_empty());
+            assert_checks(&s);
+        }
+    }
+
     #[test]
     fn the_stadium_alone_is_enough_and_with_none_of_the_three_it_cannot_be_played() {
         let mut s = with_on_active(&board(), 0, &[AIR_BALLOON]);

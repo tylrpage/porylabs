@@ -3,11 +3,14 @@
 //! against odds worked out by hand from the card text and against the plain reference
 //! (`every_word.rs`), which reads no description.
 
+use super::can_attack::can_attack;
 use super::described::{in_play, searched};
 use super::every_word::{Board, Case, InPlayNow, MOST, assert_right, run};
 use super::inert::SOLROCK;
 use super::*;
-use crate::cards::testing::{FILLER_STAGE_2, HEAVY_STADIUM, ITEM_RECOVERY_POKEMON};
+use crate::cards::testing::{
+    FILLER_STAGE_2, HEAVY_STADIUM, ITEM_RECOVERY_POKEMON, PLAIN_STADIUM, TERA_POKEMON,
+};
 use crate::solver::Place;
 
 const DUNSPARCE: &str = "JTG-120";
@@ -16,6 +19,11 @@ const CYCLONE: &str = "PRE-128"; // 1 of your Pokémon and all attached cards in
 const CHIEN_PAO: &str = "SSP-56"; // Benched from the hand: may discard a Stadium in play
 const BLOWTORCH: &str = "PFL-86"; // discard a Fire Energy: a Tool, a Special Energy or a Stadium goes
 const BLOWER: &str = "SSP-182";
+const HAMMER: &str = "TWM-148"; // a Special Energy of the opponent's goes
+const MIST: &str = "TEF-161"; // Special Energy
+const NIGHTTIME_MINE: &str = "ASC-197"; // Stadium: a Tera Pokémon's attacks cost {C} more
+const WATCHTOWER: &str = "ASC-210"; // Stadium: Colorless Pokémon have no Abilities
+const BLAZIKEN_EX: [&str; 3] = ["DRI-40", "JTG-23", "JTG-24"]; // attaches a Basic Energy, discard pile to 1 Pokémon
 const FIRE: &str = "MEE-2";
 const PSYCHIC: &str = "MEE-5";
 const WONDROUS_PATCH: &str = "PFL-94"; // Basic Psychic Energy, discard pile to a Benched Psychic Pokémon
@@ -158,6 +166,87 @@ fn a_stadium_in_the_way_leaves_by_an_ability_or_an_item() {
     );
     heavy.stadium = Some(HEAVY_STADIUM);
     has(heavy, &[(active(RIOLU), 0.0), (attached(RIOLU), 1.0)]);
+}
+
+/// What takes the Stadium away, each with the cards its own text needs.
+const CLEARS: [&[&str]; 3] = [&[CHIEN_PAO], &[BLOWTORCH, FIRE], &[BLOWER]];
+
+/// The Tera Pokémon's {C}{C} attack costs 1 more with the Stadium in play, and one Energy is attached a
+/// turn. With another Stadium in play nothing is in the way.
+#[test]
+fn a_stadium_that_raises_an_attacks_cost_leaves() {
+    let attack = &cards().of_print(TERA_POKEMON).unwrap().attacks[0].name;
+    let with = |stadium, hand: Vec<&'static str>| Board {
+        stadium: Some(stadium),
+        ..board(vec![pokemon(&[TERA_POKEMON], &[FIGHTING])], &hand)
+    };
+    let goal = || can_attack(TERA_POKEMON, attack);
+    has(with(NIGHTTIME_MINE, vec![FIGHTING]), &[(goal(), 0.0)]);
+    has(with(PLAIN_STADIUM, vec![FIGHTING]), &[(goal(), 1.0)]);
+    for clears in CLEARS {
+        let hand = [clears, &[FIGHTING]].concat();
+        has(with(NIGHTTIME_MINE, hand), &[(goal(), 1.0)]);
+    }
+}
+
+/// Dudunsparce has no Ability with the Stadium in play. Without it, it draws 3 of the 8 cards.
+#[test]
+fn a_stadium_that_takes_an_ability_away_leaves() {
+    let with = |hand: &[&'static str]| Board {
+        stadium: Some(WATCHTOWER),
+        ..board(
+            vec![pokemon(&[RIOLU], &[]), pokemon(&[DUNSPARCE, DUDUNSPARCE], &[])],
+            hand,
+        )
+    };
+    has(with(&[]), &[(in_hand(SOLROCK, 1), 0.0)]);
+    for clears in CLEARS {
+        has(with(clears), &[(in_hand(SOLROCK, 1), 3.0 / 8.0)]);
+    }
+    // Meowth ex has none either, once it is on the Bench.
+    let mut meowth = with(&[MEOWTH_EX]);
+    meowth.deck.push(BOSS);
+    has(meowth, &[(in_hand(BOSS, 1), 0.0)]);
+    let mut meowth = with(&[CHIEN_PAO, MEOWTH_EX]);
+    meowth.deck.push(BOSS);
+    has(meowth, &[(in_hand(BOSS, 1), 1.0)]);
+}
+
+/// Nothing is in the way: Blowtorch's cost puts the second Energy where Blaziken ex attaches it from.
+/// With nothing for its effect to discard it can't be played, so the cost isn't paid.
+#[test]
+fn a_play_that_only_helps_by_its_cost() {
+    let with = |stadium, on_theirs: Vec<&'static str>| Board {
+        stadium,
+        on_theirs,
+        ..board(vec![pokemon(&BLAZIKEN_EX, &[])], &[BLOWTORCH, FIRE, FIRE])
+    };
+    let two = || Goal::EnergyAttached {
+        pokemon: name(BLAZIKEN_EX[2]),
+        energy: None,
+        at_least: 2,
+    };
+    has(with(Some(PLAIN_STADIUM), vec![]), &[(two(), 1.0)]);
+    has(with(None, vec![MIST]), &[(two(), 1.0)]);
+    has(with(None, vec![]), &[(two(), 0.0)]);
+}
+
+/// What the Hammer discards isn't in the way of anything. Out of the hand it lets Kilowattrel draw one
+/// more: 5 of the 8 cards with only the turn's draw in hand, not 4.
+#[test]
+fn a_play_that_only_helps_by_leaving_the_hand() {
+    let with = |on_theirs: Vec<&'static str>| Board {
+        on_theirs,
+        ..board(
+            vec![
+                pokemon(&[RIOLU], &[]),
+                pokemon(&[WATTREL, KILOWATTREL], &[LIGHTNING]),
+            ],
+            &[HAMMER],
+        )
+    };
+    has(with(vec![MIST]), &[(in_hand(SOLROCK, 1), 5.0 / 8.0)]);
+    has(with(vec![]), &[(in_hand(SOLROCK, 1), 4.0 / 8.0)]);
 }
 
 /// The opponent's Genesect has a Tool, so no ACE SPEC can be played until it is discarded.

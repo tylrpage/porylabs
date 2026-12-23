@@ -22,4 +22,5 @@ pub(super) mod riolu;
 pub(super) mod solrock;
 pub(super) mod team_rocket_s_petrel;
 pub(super) mod team_rocket_s_transceiver;
+pub(super) mod team_rocket_s_watchtower;
 pub(super) mod tool_scrapper;

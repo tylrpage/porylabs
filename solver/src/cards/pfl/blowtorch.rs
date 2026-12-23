@@ -91,8 +91,37 @@ mod tests {
         assert_checks(&s);
     }
 
+    /// With a Tool there too, the Stadium may be the one: the Tool stays.
     #[test]
-    fn with_nothing_to_discard_it_cannot_be_played() {
+    fn with_both_there_it_discards_the_stadium_or_the_tool() {
+        for mode in [0, 1] {
+            let mut s = with_a_stadium(&board(&[AIR_BALLOON]));
+            play(&mut s).unwrap();
+            // The cost first: the only Fire Energy.
+            let choice = loop {
+                let Pause::Choice(choice) = s.pause().clone() else {
+                    panic!("{:?}", s.pause())
+                };
+                if choice.options.len() == 2 {
+                    break choice;
+                }
+                s.answer(&choice.options).unwrap();
+            };
+            s.answer(&[choice.options[mode].clone()]).unwrap();
+            answer_only_choices(&mut s);
+            let tools = s.state().players[1].active.as_ref().unwrap().attached.len();
+            assert_eq!((tools, s.state().stadium.len()), (mode, 1 - mode));
+            assert_checks(&s);
+        }
+    }
+
+    #[test]
+    fn with_nothing_to_discard_or_no_fire_energy_it_cannot_be_played() {
         assert_eq!(play(&mut board(&[])), Err(Reason::WouldHaveNoEffect));
+
+        let mut s = with_a_stadium(&board(&[]));
+        let fire = in_hand(&s, FIRE);
+        s = with_in_discard(&s, &fire);
+        assert_eq!(play(&mut s), Err(Reason::ConditionNotMet));
     }
 }

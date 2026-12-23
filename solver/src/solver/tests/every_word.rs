@@ -34,6 +34,7 @@ use crate::solver::forward::{Found, With, forward_with};
 use crate::solver::{Expand, Place, Question, SolveError, Thinning, odds_within};
 
 const ABRA: &str = "MEG-54";
+const MIST: &str = "TEF-161"; // Special Energy: nothing of it matters on the player's turn
 const PSYCHIC: &str = "MEE-5";
 /// A Stage 2 that evolves from nothing, and has no text: it fills the deck, the prizes and the hand.
 const FILLER: &str = crate::cards::testing::FILLER_STAGE_2;
@@ -332,6 +333,8 @@ pub(super) struct Wants {
     skips_stage_1: bool,
     /// Something to take off or put right: a Tool that raises a Retreat Cost.
     tool: bool,
+    /// What it may discard from the opponent's Pokémon: a card of each kind that passes.
+    theirs: Vec<&'static str>,
     /// A Stadium in play to take away.
     takes_stadium: bool,
     /// Damage counters on one of the player's Pokémon.
@@ -428,8 +431,17 @@ impl Wants {
                             from: LeavingFrom::ThisPokemon,
                             ..
                         } => out.at.push((Spot::Hand, filter.clone())),
-                        Leaving::Attached { filter, .. } => {
-                            out.tool = filter.passes(card_of(HEAVY_TOOL));
+                        Leaving::Attached {
+                            filter,
+                            from: LeavingFrom::Of(which),
+                            ..
+                        } => {
+                            if which.among.whose == Some(Whose::Opponents) {
+                                let there = [GUARD_TOOL, MIST].into_iter();
+                                out.theirs.extend(there.filter(|p| filter.passes(card_of(p))));
+                            } else {
+                                out.tool = filter.passes(card_of(HEAVY_TOOL));
+                            }
                         }
                         Leaving::Stadium => out.takes_stadium = true,
                         Leaving::Pokemon(_) => {}
@@ -539,6 +551,8 @@ pub(super) struct Board {
     pub(super) knocked_out: bool,
     /// The opponent's Active, a Basic, with a Tool. `None`: Makuhita.
     pub(super) theirs: Option<&'static str>,
+    /// Attached to the opponent's Active, its Tool apart.
+    pub(super) on_theirs: Vec<&'static str>,
 }
 
 impl Board {
@@ -579,6 +593,7 @@ impl Board {
             theirs.extend([(active, 1), (GUARD_TOOL, 1)]);
             their_hand[0] = active;
         }
+        theirs.extend(self.on_theirs.iter().map(|p| (*p, 1)));
         let mut s = against(
             1,
             Side {
@@ -616,9 +631,9 @@ impl Board {
         if let Some(stadium) = self.stadium {
             deal.deal(stadium, Zone::Stadium);
         }
-        if self.theirs.is_some() {
-            let on = s.state().players[1].active.as_ref().unwrap().stack[0];
-            deal.deal_to(1, GUARD_TOOL, Zone::Attached { on });
+        let on = s.state().players[1].active.as_ref().unwrap().stack[0];
+        for print in self.theirs.map(|_| GUARD_TOOL).iter().chain(&self.on_theirs) {
+            deal.deal_to(1, print, Zone::Attached { on });
         }
         s = with_changes(&s, deal.changes);
         // The opponent's turn, then yours.
@@ -1017,6 +1032,12 @@ pub(super) fn board_for(
                 b.hand.extend((own != Some(two)).then_some(two));
             }
         }
+        for print in &w.theirs {
+            // One Tool on a Pokémon; an Energy for each text that takes one.
+            if !card_of(print).is_tool() || !b.on_theirs.contains(print) {
+                b.on_theirs.push(print);
+            }
+        }
         if w.tool {
             // 1 more than 1: too dear until the Tool is gone.
             if !std::mem::replace(&mut active_taken, true) {
@@ -1174,7 +1195,11 @@ fn put(
         }
         Spot::Stadium => b.stadium = Some(print),
         Spot::Prizes => unimplemented!("an effect takes a Prize card: put {print} there"),
-        Spot::Opponents => b.theirs = Some(print),
+        Spot::Opponents => {
+            // It comes with a Tool.
+            b.theirs = Some(print);
+            b.on_theirs.retain(|p| !card_of(p).is_tool());
+        }
     }
     if !matches!(route.0, Spot::Active | Spot::Bench) {
         put_below(b);

@@ -354,7 +354,7 @@ card that added it. Read the doc comment before using a word.
 | `.while_holder(in_the_active_spot())` (`has_a_tool_attached()`, `has_energy_attached()`) | "As long as this Pokémon is in the Active Spot", "If this Pokémon has a Pokémon Tool attached" | Flutter Mane, Genesect |
 | `.that_is(has_energy_attached())` | on a target: "Each Pokémon that has any Energy attached" | Festival Grounds |
 | `your_opponent()` | target: "your opponent" (the player), for `cant_play_ace_spec()` | Genesect |
-| `no_abilities()`, `no_abilities_except("Name")` | "has no Abilities(, except for Name)": Ability removal | Flutter Mane, test-only Remover Test Pokémon |
+| `no_abilities()`, `no_abilities_except("Name")` | "has no Abilities(, except for Name)": Ability removal | Team Rocket's Watchtower, Flutter Mane |
 | `no_knock_out_itself_abilities()` | Damp: "lose any Ability that requires the Pokémon using it to Knock Out itself" (Abilities marked `.knocks_out_itself()`) | Psyduck |
 | `cant_play_ace_spec()` | "can't play any ACE SPEC cards from their hand" | Genesect |
 | `no_special_conditions()` | "recovers from all Special Conditions and can't be affected by any Special Conditions" | Festival Grounds |

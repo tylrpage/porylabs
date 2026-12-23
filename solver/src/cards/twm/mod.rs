@@ -3,6 +3,7 @@
 //! `pub(super) mod unfair_stamp;` here and `twm::unfair_stamp::def` in `cards/mod.rs`.
 
 pub(super) mod emolga;
+pub(super) mod enhanced_hammer;
 pub(super) mod hassel;
 pub(super) mod lana_s_aid;
 pub(super) mod lucky_helmet;

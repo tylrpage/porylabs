@@ -240,7 +240,8 @@ isn't brought from, and why. It also fails when hiding a word's description lowe
 and the word isn't in its list (`SILENT`; the reasons are in `tests/described.rs`), or is and does.
 
 A text that gives one card each to several Pokémon has another in the hand that may get one, of a name no
-question asks for.
+question asks for. A text that takes a Tool or an Energy from the opponent's Pokémon has one of each kind it may take on
+their Active, so that it can be played.
 
 **Every pair of card words is checked the same way** (`solver/src/solver/tests/every_pair.rs`): one
 board for each two card files with a text of this turn, or two copies of one, and each way they can start, each where it
