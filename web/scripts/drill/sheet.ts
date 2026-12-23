@@ -131,7 +131,7 @@ function archetypeParts(q: SheetArchetypeQuestion, icons: ArchetypeIcons): Shown
     answer: choices ? options(choices) : TYPED,
     rights: q.answers.map((a) => a.archetype),
     right: `<p>Right: ${answers.join(', ')}</p>`,
-    made: `The cards are from: ${escape(q.archetype)}. Not right: ${oddsLine(others) || 'nothing at 1% or more'}.`,
+    made: `The cards are from: ${escape(q.archetype)}. Not right: ${oddsLine(others) || 'nothing at 1% or more'}.${q.hardness === undefined ? '' : ` Hardness: ${percent(q.hardness)}.`}`,
   }
 }
 

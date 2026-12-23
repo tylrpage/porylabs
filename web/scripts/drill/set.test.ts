@@ -169,7 +169,8 @@ describe('the questions of a set', () => {
     const alakazam = (difficulty: string) =>
       things.get('archetype|Alakazam||')!.filter((q) => q.difficulty === difficulty)
     expect(alakazam('medium')).toHaveLength(5)
-    expect(alakazam('hard')).toHaveLength(5)
+    // None is hard: Abra is in no other deck, so one card tells it, and two of the four decks are played less.
+    expect(alakazam('hard')).toHaveLength(0)
     expect(alakazam('easy')).toHaveLength(5)
   })
 

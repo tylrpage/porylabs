@@ -16,11 +16,19 @@ const SETTLED = 0.9
 /** Each right deck plays them all in this share of its lists. */
 const PLAYED = 0.05
 /** More cards than this together are no clue anyone could use. */
-const MOST_CLUES = 3
+export const MOST_CLUES = 3
 /** A deck a card could also be from plays it in this share of its lists. */
 const USUAL = 0.25
 /** A card more decks than this play says nothing alone, so it isn't mentioned. */
 const NAMED = 3
+
+export interface Settled {
+  why: string
+  /** The cards the why names. */
+  clue: string[]
+  /** 0 to 1: how far the card that says the most settles it by itself. */
+  alone: number
+}
 
 const percent = (x: number) => `${Math.round(100 * x)}%`
 const all = (names: string[], word = 'and') =>
@@ -32,15 +40,31 @@ interface Lists {
   entries: number
   /** How much it counts for: less with few entries, as in the odds. */
   weight: number
-  /** How many lists play each set of the cards shown, a bit for each card. */
-  sets: Map<number, number>
+  /** How many lists play every card of each set of the cards shown, a bit for each card. */
+  playing: Int32Array
 }
 
 /** The share of the archetype's lists that play every card of the set. */
-function share({ sets, entries }: Lists, set: number): number {
-  let playing = 0
-  for (const [has, n] of sets) if ((has & set) === set) playing += n
-  return playing / entries
+const share = ({ playing, entries }: Lists, set: number): number => playing[set] / entries
+
+type ListsOf = Map<string, { counts: Record<string, number> }[]>
+const known = new WeakMap<ListsOf, Map<string, Map<string, Uint8Array>>>()
+
+/** Which of each archetype's lists play the card. Kept, since questions ask it of the same cards over and over. */
+function playersOf(lists: ListsOf, listName: string): Map<string, Uint8Array> {
+  const byCard = known.get(lists) ?? new Map<string, Map<string, Uint8Array>>()
+  known.set(lists, byCard)
+  let made = byCard.get(listName)
+  if (!made) {
+    made = new Map(
+      [...lists].map(([name, all]) => [
+        name,
+        Uint8Array.from(all, ({ counts }) => (counts[listName] ? 1 : 0)),
+      ]),
+    )
+    byCard.set(listName, made)
+  }
+  return made
 }
 
 /**
@@ -51,22 +75,29 @@ export function clueText(
   cards: Clue[],
   right: string[],
   choices: string[] | undefined,
-  lists: Map<string, { counts: Record<string, number> }[]>,
-): { why: string; clue: string[] } | undefined {
+  lists: ListsOf,
+): Settled | undefined {
+  const players = cards.map((c) => playersOf(lists, c.listName))
   const decks: Lists[] = [...lists]
     .filter(([name]) => right.includes(name) || !choices || choices.includes(name))
     .map(([archetype, entries]) => {
-      const sets = new Map<number, number>()
-      for (const { counts } of entries) {
-        const has = cards.reduce((set, c, i) => (counts[c.listName] ? set | (1 << i) : set), 0)
-        sets.set(has, (sets.get(has) ?? 0) + 1)
+      const having = players.map((of) => of.get(archetype)!)
+      const playing = new Int32Array(1 << cards.length)
+      for (let l = 0; l < entries.length; l++) {
+        let has = 0
+        for (let c = 0; c < having.length; c++) has |= having[c][l] << c
+        playing[has]++
       }
+      // From the lists with exactly a set to those with at least it.
+      for (let c = 0; c < having.length; c++)
+        for (let set = 0; set < playing.length; set++)
+          if (!(set & (1 << c))) playing[set] += playing[set | (1 << c)]
       return {
         archetype,
         right: right.includes(archetype),
         entries: entries.length,
         weight: Math.min(entries.length / ENOUGH_ENTRIES, 1),
-        sets,
+        playing,
       }
     })
   const inside = decks.filter((d) => d.right)
@@ -82,15 +113,16 @@ export function clueText(
         const others = held(outside, set)
         return { set, own, others, fit: own ? own / (own + others) : 0 }
       })
+  const alone = Math.max(...ofSize(1).map((c) => c.fit))
   for (let size = 1; size <= Math.min(MOST_CLUES, cards.length); size++) {
     const settling = ofSize(size)
       .filter(({ set, fit }) => fit >= SETTLED && inside.every((d) => share(d, set) >= PLAYED))
       .sort((a, b) => b.fit * b.own - a.fit * a.own)
-    if (settling.length) return sentences(settling[0].set, settling[0].others > 0)
+    if (settling.length) return { ...sentences(settling[0].set, settling[0].others > 0), alone }
   }
   return undefined
 
-  function sentences(set: number, nearly: boolean): { why: string; clue: string[] } {
+  function sentences(set: number, nearly: boolean): Omit<Settled, 'alone'> {
     const clue = cards.flatMap(({ name }, i) => (set & (1 << i) ? [{ name, bit: 1 << i }] : []))
     const names = all(clue.map((c) => c.name))
     const one = right.length === 1

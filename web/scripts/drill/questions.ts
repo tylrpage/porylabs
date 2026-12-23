@@ -13,7 +13,7 @@ import {
   type SavedList,
   type SavedTournament,
 } from '../decklists/standings.ts'
-import { clueText } from './clues.ts'
+import { clueText, MOST_CLUES } from './clues.ts'
 import { type CountShare, type CountTopic, countTopics } from './counts.ts'
 import { type CountShift, shiftFinder, shiftTopics } from './shifts.ts'
 import {
@@ -79,6 +79,8 @@ export interface ArchetypeQuestion {
   why: string
   /** The cards the why names: the clue that settles it. */
   clue: string[]
+  /** 0 to 1, for a typed question: see `hardnessOf`. */
+  hardness?: number
   /** Every archetype at 1% or more, likeliest first: how the question was made. */
   odds: ArchetypeOdds[]
 }
@@ -155,15 +157,11 @@ export function sortOf(
 /** Different cards shown. */
 const FEWEST_CARDS = 3
 const MOST_CARDS = 10
-/** A medium question's right answers, when they are variants of one deck. */
+/** A typed question's right answers, when they are variants of one deck. */
 const MOST_ANSWERS = 3
 /** Different cards an easy question shows beyond what it needs. */
 const EXTRA_CARDS = 2
 const WRONG_CHOICES = 3
-/** A Basic many archetypes play is in this share of the archetypes asked about, */
-const MANY_ARCHETYPES = 0.25
-/** each playing it in this share of its lists. */
-const PLAYS_IT = 0.1
 /** A count question shows no card that fewer of the archetype's lists than this play: one looks like a
  *  hint, and is only one list's own choice (owner, 2026-12-22). */
 const UNUSUAL = 0.1
@@ -178,7 +176,22 @@ const LISTS = 5
  *  longer to try than the others. */
 const PICKS = { deck: 3, other: 20 }
 
+/** A medium question is at most this hard, */
+const MEDIUM_MOST = 0.5
+/** and a hard one at least this. Those between are neither, so the two feel different. */
+const HARD_LEAST = 0.6
+
 const DAY = 864e5
+
+/**
+ * How hard a "Which deck is this?" is to type the answer to, 0 to 1 (owner, 2026-12-22). Counted twice: how
+ * few cards are shown beyond the clue that settles it. Once each: how many cards that clue takes together,
+ * how little the card that says the most says alone, and how niche the deck is.
+ */
+export function hardnessOf(shown: number, clue: number, alone: number, niche: number): number {
+  const few = 1 - (shown - clue) / (MOST_CARDS - 1)
+  return (2 * few + (clue - 1) / (MOST_CLUES - 1) + (1 - alone) + niche) / 5
+}
 
 /** What opponents showed by their first turn, in 28 real games (docs/decklist-drilling.md). */
 const MIX: Record<string, number> = {
@@ -339,7 +352,6 @@ const ANY_HAND: Hand = { opening: [], first: any, rest: any, energy: [], extra: 
 function handOf(
   difficulty: Difficulty,
   deck: Deck,
-  manyPlay: (listName: string) => boolean,
   givesAway: (card: Card) => boolean,
   hasItsOwner: (card: Card) => boolean,
 ): Hand {
@@ -347,12 +359,10 @@ function handOf(
   const isTrainer = (card: Card) =>
     card.kind === 'trainer' && (difficulty === 'easy' || !hasItsOwner(card))
   const plain = { opening: [], energy: [], extra: 0 }
-  if (difficulty === 'hard')
-    return { ...plain, first: (c) => manyPlay(deck.get(c)!.listName), rest: isTrainer }
   const first = (c: Card) =>
     c.kind === 'pokemon' && !givesAway(c) && (difficulty === 'easy' || !hasItsOwner(c))
   const rest = (c: Card) => first(c) || isTrainer(c)
-  if (difficulty === 'medium') return { ...plain, first, rest }
+  if (difficulty !== 'easy') return { ...plain, first, rest }
   const energy = [...deck.keys()].filter((c) => c.kind === 'energy' && c.basic)
   return { opening: [], first, rest, energy, extra: EXTRA_CARDS }
 }
@@ -540,23 +550,15 @@ export function questionWriter(
     .filter(([, all]) => all.length >= ENOUGH_ENTRIES)
     .sort(([a], [b]) => (a < b ? -1 : 1))
 
-  /** Each archetype's average copies of a name, and how many archetypes play each name. */
+  /** Each archetype's average copies of a name. */
   const averages = new Map<string, Map<string, number>>()
-  const playedIn = new Map<string, number>()
   for (const [name, all] of enough) {
     const copies = new Map<string, number>()
-    const having = new Map<string, number>()
     for (const { counts } of all)
-      for (const [card, n] of Object.entries(counts)) {
+      for (const [card, n] of Object.entries(counts))
         copies.set(card, (copies.get(card) ?? 0) + n / all.length)
-        having.set(card, (having.get(card) ?? 0) + 1)
-      }
     averages.set(name, copies)
-    for (const [card, n] of having)
-      if (n / all.length >= PLAYS_IT) playedIn.set(card, (playedIn.get(card) ?? 0) + 1)
   }
-  const manyPlay = (listName: string) =>
-    (playedIn.get(listName) ?? 0) >= MANY_ARCHETYPES * enough.length
   const isGiveaway = giveaways(db, icons)
   const alike = new Map(enough.map(([name]) => [name, mostAlike(name, averages)]))
 
@@ -823,8 +825,6 @@ export function questionWriter(
     if (!isArchetype(archetype)) return undefined
     const deck = deckOf(list, db)
     const askWith = (shown: [Card, number][]): ArchetypeQuestion | undefined => {
-      // Medium is Pokémon and Trainers: not asked from Pokémon alone.
-      if (difficulty !== 'easy' && !shown.some(([c]) => c.kind === 'trainer')) return undefined
       const odds = archetypeOdds(
         lists,
         shown.map(([c, count]) => ({ name: deck.get(c)!.listName, count })),
@@ -832,9 +832,8 @@ export function questionWriter(
       const answers = rightAnswers(odds)
       const right = new Set(answers.map((a) => a.archetype))
       if (!right.has(archetype)) return undefined
-      // One deck to learn, or in a medium question variants of it (owner, 2026-12-22): else another
-      // card is shown.
-      const most = difficulty === 'medium' ? MOST_ANSWERS : 1
+      // One deck to learn, or variants of it when typing (owner, 2026-12-22): else another card is shown.
+      const most = difficulty === 'easy' ? 1 : MOST_ANSWERS
       if (answers.length > most || !answers.every((a) => areVariants(a.archetype, archetype)))
         return undefined
       // No card gives any right answer away, not only the deck the cards are from.
@@ -842,7 +841,7 @@ export function questionWriter(
         answers.some(
           (a) =>
             (difficulty !== 'easy' && sharesOwner(card, a.archetype)) ||
-            (difficulty !== 'hard' && isGiveaway(card, a.archetype)),
+            isGiveaway(card, a.archetype),
         )
       if (shown.some(hints)) return undefined
       const wrong = (alike.get(archetype) ?? []).filter((a) => !right.has(a))
@@ -857,6 +856,10 @@ export function questionWriter(
         byArchetype,
       )
       if (!settled) return undefined
+      const { why, clue, alone } = settled
+      const hardness = hardnessOf(shown.length, clue.length, alone, nicheOf(archetype))
+      if (difficulty === 'medium' && hardness > MEDIUM_MOST) return undefined
+      if (difficulty === 'hard' && hardness < HARD_LEAST) return undefined
       return {
         type: 'archetype',
         difficulty,
@@ -864,14 +867,15 @@ export function questionWriter(
         cards: shown.map(shownCard),
         answers,
         ...(choices && { choices }),
-        ...settled,
+        why,
+        clue,
+        ...(difficulty !== 'easy' && { hardness }),
         odds: odds.filter((o) => o.odds >= 0.01),
       }
     }
     const hand = handOf(
       difficulty,
       deck,
-      manyPlay,
       (card) => isGiveaway(card, archetype),
       (card) => sharesOwner(card, archetype),
     )
@@ -893,6 +897,12 @@ export function questionWriter(
         .map((e) => e.list),
     }))
     .filter((a) => a.known.length > 0 && a.played > 0)
+
+  /** 0 to 1: the share of the other archetypes that come up more. */
+  const nicheOf = (archetype: string): number => {
+    const played = archetypes.find((a) => a.name === archetype)?.played ?? 0
+    return archetypes.filter((a) => a.played > played).length / Math.max(archetypes.length - 1, 1)
+  }
 
   /** Everything that can be asked: each archetype at each difficulty, each count, and what deck
    *  facts and techs let be asked of the builds that count together. */

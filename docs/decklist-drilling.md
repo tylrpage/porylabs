@@ -117,19 +117,30 @@ askable by the rule for archetypes below:
 The mix is for all decks together: 28 games are too few to say what each deck shows first, and
 most are one player's opponents. Finished replays could sharpen it later.
 
-## Difficulty (owner: rate questions by the kinds of cards shown)
+## Difficulty (owner)
 
-An archetype question is made to a difficulty, by choosing which cards to show:
+An archetype question is made to a difficulty:
 
 | | Shows | Answered by |
 |---|---|---|
 | Easy | Pokémon and Trainers, none that give the archetype away, and its basic Energy types | Four choices |
 | Medium | Pokémon and Trainers, none that give the archetype away | Typing |
-| Hard | Trainers, and one Basic Pokémon that many archetypes play | Typing |
+| Hard | The same, but fewer cards beyond the ones that settle it | Typing |
+
+**What makes a typed question hard** (owner, 2026-12-22; it was the kinds of cards shown, which made hard no harder than
+medium). Each is 0 to 1, and their average is the question's hardness:
+- **How few cards are shown beyond the clue**, counted twice, since it matters most: Kyurem says Slowking, which is easy
+  beside nine more of Slowking's cards and not so easy alone.
+- **How many cards the clue takes together**, one to three.
+- **How little one card swings it**: what the card that says the most leaves unsettled by itself.
+- **How niche the archetype is**: the share of the other archetypes that come up more.
+
+Medium is 50% or less and hard 60% or more (proposed). Those between are neither, so the two feel different. The drill
+sheet shows each one's hardness.
 
 A Basic is always shown, as in a real game (owner), except in a mulligan question (below).
 
-**A Pokémon shown never gives the answer away** (owner, 2026-12-22): an easy or medium question shows no Pokémon that
+**A Pokémon shown never gives the answer away** (owner, 2026-12-22): a question shows no Pokémon that
 is in the archetype's name or its icons, nor anything it evolves from. So no Dreepy for a Dragapult deck, no Riolu for
 Mega Lucario, and no Shuppet for Dhelmise, whose icons have Banette. Victini for Ethan's Typhlosion is what a
 question should be like.
@@ -147,11 +158,7 @@ What the first questions of each difficulty settle (proposed):
   counts towards the 10 cards. It is asked once the cards leave one right answer, so something shown tells it from
   the decks most like it, such as Crushing Hammer for Dragapult. Two more cards than it needs are added, or as many as
   the list has.
-- **A medium question** has at least one Trainer. Energy is in easy questions only.
-- **Many archetypes play it:** a quarter or more of the archetypes with 60 or more entries, each in
-  10% or more of its lists. Of 30 on 2026-12-21 that was Fezandipiti ex, Shaymin, Meowth ex, Budew,
-  Dunsparce, Latias ex, Munkidori, Mega Kangaskhan ex and Lillie's Clefairy ex. A list with none,
-  such as nearly every Rocket's Honchkrow, makes no hard question.
+- **Energy** is in easy questions only.
 - **Similar decks:** the wrong choices are the archetypes, of those with 60 or more entries, whose average
   list shares the most cards with the right one's, copy for copy, leaving out every right answer.
   Dragapult's nearest are the other Dragapult decks. The four are listed by name.
@@ -263,8 +270,8 @@ entries is as likely as any other, and a rarer one less, by its entries out of 6
 the cards fit each deck, not the chance of facing it. How often an archetype is asked about still follows its play.
 
 **Archetypes:** the fewest archetypes that together hold 80% of the model's odds, plus any other
-at 10% or more. **An easy or hard question has one right answer** (owner, 2026-12-22), so there is one deck to learn: while
-there are more, another card is shown. **A medium question can have up to three, when they are variants of one deck**
+at 10% or more. **An easy question has one right answer** (owner, 2026-12-22), so there is one deck to learn: while
+there are more, another card is shown. **A typed one can have up to three, when they are variants of one deck**
 (owner, 2026-12-22): Dragapult and Dragapult Dudunsparce, but not N's Zoroark and Mega Malamar. Variants are told by name:
 the names start with the same Pokémon, whatever form or owner they give it, or one has the other's whole name in it.
 

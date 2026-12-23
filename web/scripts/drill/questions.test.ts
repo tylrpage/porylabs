@@ -10,6 +10,7 @@ import type { CardData } from '../../src/cards/types.ts'
 import type { SavedList, SavedTournament } from '../decklists/standings.ts'
 import {
   areVariants,
+  hardnessOf,
   type Difficulty,
   questionWriter,
   seeded,
@@ -77,7 +78,8 @@ const names = (q: { cards: { name: string }[] }) => q.cards.map((c) => c.name)
 
 describe('the cards shown', () => {
   it('are 3 to 10, with a Basic Pokémon', () => {
-    expect(four).toHaveLength(150)
+    // Easy and medium: one card tells each deck, and none is played less, so none is hard.
+    expect(four).toHaveLength(100)
     for (const q of four) {
       expect(q.cards.length).toBeGreaterThanOrEqual(3)
       expect(q.cards.length).toBeLessThanOrEqual(10)
@@ -194,7 +196,7 @@ describe('the question', () => {
       ],
       { seed: 1, count: 10 },
     )
-    expect(questions).toHaveLength(20)
+    expect(questions).toHaveLength(10)
     for (const q of questions) expect(q.odds.map((o) => o.archetype)).toEqual(['Named'])
   })
 })
@@ -220,7 +222,7 @@ describe('which decks come up', () => {
       ...times(59, list('Few', { ...SHARED, 'Energy Switch': 4 })),
     ]
     const questions = write([on('2026-12-20', ...lists)], { seed: 1, count: 25 })
-    expect(questions).toHaveLength(50)
+    expect(questions).toHaveLength(25)
     for (const q of questions) {
       expect(q.archetype).toBe('Enough')
       expect(names(q)).not.toContain('Poké Pad')
@@ -249,8 +251,7 @@ describe('the seed', () => {
       seed: 1,
       count: 50,
     })
-    // The same three cards, as a medium question and as a hard one.
-    expect(questions.map((q) => q.difficulty)).toEqual(['medium', 'hard'])
+    expect(questions.map((q) => q.difficulty)).toEqual(['medium'])
   })
 })
 
@@ -311,8 +312,6 @@ const ask = (name: string, difficulty: Difficulty, cards = DECKS[name], writer =
   Array.from({ length: 40 }, (_, seed) =>
     writer.askArchetype(list(name, cards), difficulty, seeded(seed)),
   )
-/** The same, for a list that can always be asked about. */
-const asked = (...args: Parameters<typeof ask>) => ask(...args).map((q) => q!)
 const cardOf = (name: string) => db.cardsByName(name)[0]
 const energy = (q: { cards: { name: string }[] }) => names(q).filter((n) => n.endsWith(' Energy'))
 
@@ -552,14 +551,13 @@ describe('several right answers (owner, 2026-12-22)', () => {
   const made = (writer: ReturnType<typeof twins>, archetype: string, difficulty: Difficulty) =>
     ask(archetype, difficulty, cards, writer).filter((q) => q !== undefined)
 
-  it('are for medium questions, about variants of one deck', () => {
+  it('are for typed questions, about variants of one deck', () => {
     const writer = twins('Mega Lucario', 'Lucario Hariyama')
     const medium = made(writer, 'Mega Lucario', 'medium')
     expect(medium.length).toBeGreaterThan(0)
     for (const q of medium)
       expect(q.answers.map((a) => a.archetype)).toEqual(['Lucario Hariyama', 'Mega Lucario'])
-    for (const difficulty of ['easy', 'hard'] as const)
-      expect(made(writer, 'Mega Lucario', difficulty)).toEqual([])
+    expect(made(writer, 'Mega Lucario', 'easy')).toEqual([])
   })
 
   it('are never different decks', () => {
@@ -652,28 +650,54 @@ describe("an owner's name that the deck's name has too", () => {
     const shows = (difficulty: Difficulty) =>
       ask("N's Zoroark", difficulty, cards, writer).flatMap((q) => (q ? names(q) : []))
     expect(shows('easy')).toContain("N's PP Up")
-    for (const difficulty of ['medium', 'hard'] as const) {
-      const shown = shows(difficulty)
-      // Another's name is no hint: Boss's Orders.
-      expect(shown).toContain("Boss's Orders")
-      expect(shown.filter((n) => n.startsWith("N's"))).toEqual([])
-    }
+    // Another's name is no hint: Boss's Orders.
+    expect(shows('medium')).toContain("Boss's Orders")
+    for (const difficulty of ['medium', 'hard'] as const)
+      expect(shows(difficulty).filter((n) => n.startsWith("N's"))).toEqual([])
   })
 })
 
-describe('a hard question', () => {
-  it('shows Trainers and one Basic that many archetypes play', () => {
-    // Fezandipiti ex is in five of the seven, Abra only in Alakazam.
-    for (const q of asked('Alakazam', 'hard')) {
-      expect(q.difficulty).toBe('hard')
-      expect(q.choices).toBeUndefined()
-      expect(names(q)[0]).toBe('Fezandipiti ex')
-      for (const n of names(q).slice(1)) expect(cardOf(n).kind).toBe('trainer')
-    }
+describe('how hard a typed question is (owner, 2026-12-22)', () => {
+  it('counts the cards beyond the clue twice, then the clue, its best card and how niche the deck is', () => {
+    // One card that settles it alone, of the most played deck, with 9 more: nothing is hard about it.
+    expect(hardnessOf(10, 1, 1, 0)).toBe(0)
+    // Three cards that say nothing alone, and no other, of the least played deck.
+    expect(hardnessOf(3, 3, 0, 1)).toBe(1)
+    // (2 × (1 - 1/9) + 1/2 + 1/2 + 1) / 5
+    expect(hardnessOf(3, 2, 0.5, 1)).toBeCloseTo(0.756, 3)
   })
 
-  it('is not made of a list with no such Basic', () => {
-    expect(ask("Rocket's Honchkrow", 'hard').every((q) => q === undefined)).toBe(true)
+  it('makes one deck medium with many more cards than the clue, and hard with few', () => {
+    // Only Niche plays both Ultra Ball and Poké Pad, and it is played least. Alone each says half, so with n
+    // cards it is (2 × (1 - (n - 2) / 9) + 2) / 5: 0.6 or more up to 6 cards, 0.5 or less from 9.
+    const cards = { ...SHARED, 'Ultra Ball': 4, 'Poké Pad': 4 }
+    const writer = questionWriter(
+      [
+        on(
+          '2026-12-20',
+          ...times(60, list('Niche', cards)),
+          ...times(120, list('Left', { ...SHARED, 'Ultra Ball': 4 })),
+          ...times(120, list('Right', { ...SHARED, 'Poké Pad': 4 })),
+        ),
+      ],
+      db,
+    )
+    const made = (difficulty: Difficulty) =>
+      ask('Niche', difficulty, cards, writer).filter((q) => q !== undefined)
+    for (const [difficulty, least, most] of [
+      ['medium', 9, 10],
+      ['hard', 3, 6],
+    ] as const) {
+      const questions = made(difficulty)
+      expect(questions.length).toBeGreaterThan(0)
+      for (const q of questions) {
+        expect(q.difficulty).toBe(difficulty)
+        expect(q.choices).toBeUndefined()
+        expect(q.clue.toSorted()).toEqual(['Poké Pad', 'Ultra Ball'])
+        expect(q.cards.length).toBeGreaterThanOrEqual(least)
+        expect(q.cards.length).toBeLessThanOrEqual(most)
+      }
+    }
   })
 })
 

@@ -221,7 +221,7 @@ function askEach(askable: Askable, random: () => number): SetQuestion[] {
       .map((c) => c.print)
       .sort()
       .join()
-    if (byCards.has(cards)) continue
+    if (byCards.has(cards) || sameClue.has(cards)) continue
     const clue = question.type === 'archetype' ? question.clue.toSorted().join() : cards
     const into = clues.has(clue) ? sameClue : byCards
     into.set(cards, { ...fieldsOf(askable), ...parts(question) })
