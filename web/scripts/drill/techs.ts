@@ -160,6 +160,8 @@ export function techTopics(
       const key = keyOf(given)
       const share = ofPlayed(keyOf(other), key)
       if (!isTech(key) || share < GOES_WITH - ROUNDING) return []
+      const having = ofPlayed(key)
+      const without = (ofPlayed(keyOf(other)) - share * having) / (1 - having)
       const print = other.kind ?? kindsOf(other.listName, lists, db).shown[0]
       const right = option(other, print, key)
       const card = db.cardOfPrint(print)!
@@ -179,7 +181,7 @@ export function techTopics(
           wrong: techs
             .filter((t) => atMost(RARELY, keyOf(t.card), key))
             .map((t) => option(t.card, t.print, key)),
-          why: factWhy(fact, link, share, ofPlayed(keyOf(other))),
+          why: factWhy(fact, link, share, without),
           shows: (c) => usual.has(c) && !hides(c),
         },
       ]

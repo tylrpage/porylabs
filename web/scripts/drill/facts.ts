@@ -380,17 +380,17 @@ export function comesWith({ archetype, cards }: DeckFact, given: FactCard): stri
 }
 
 /** A fact in words, for two of its cards: how many of the lists with the first play the other,
- *  against how many of all. Names the whole group when more than two come together. */
+ *  against how many of those without it. Names the whole group when more than two come together. */
 export function factWhy(
   fact: DeckFact,
   { given, other }: Pick<FactLink, 'given' | 'other'>,
   share: number,
-  usual: number,
+  without: number,
 ): string {
   const { archetype, way, cards } = fact
   const often = way === 'together' ? 'nearly always' : 'rarely'
   const group = way === 'together' && cards.length > 2 ? `${comesWith(fact, given)} ` : ''
-  return `${group}${archetype} decks with ${given.label} ${often} play ${other.label}: ${percent(share)}, against ${percent(usual)} of all ${archetype} decks.`
+  return `${group}${archetype} decks with ${given.label} ${often} play ${other.label}: ${percent(share)}, against ${percent(without)} without it.`
 }
 
 /**
@@ -446,11 +446,13 @@ export function factTopics(lists: SavedList[], facts: DeckFact[], db: CardDb): F
   const ofFacts = facts.flatMap((fact) =>
     fact.links.flatMap((link) => {
       const { given, other } = link
+      const withGiven = copiesIn(given)
+      const lacking = copiesIn(other).filter((_, i) => withGiven[i] === 0)
       return topic(given, other, { fact, link }, (copies, answers, held) => {
         const count = answers[0]
           ? ` With it, ${percent(held)} play ${answers.length === 1 ? 'exactly ' : ''}${countsText(answers)}.`
           : ''
-        return `${factWhy(fact, link, share(copies), share(copiesIn(other)))}${count}`
+        return `${factWhy(fact, link, share(copies), share(lacking))}${count}`
       })
     }),
   )

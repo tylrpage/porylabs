@@ -26,7 +26,8 @@ designed 2026-12-21; the model, the archetype and count questions, the deck fact
   archetype is a percentage on the answers themselves, so the why is only the clue (owner, 2026-12-22): "Mega Lucario is
   nearly the only deck that plays both Dunsparce and Premium Power Pro (62% of its lists)." For a
   count from a fact, the why is the deck fact: "Blaziken ex decks rarely play Crushing Hammer:
-  6%, against 48% of all Dragapult decks." For a staple: "94% of Dragapult decks play exactly 1."
+  4%, against 72% without it." It compares with the lists without the card, not with all of them (owner, 2026-12-22).
+  For a staple: "94% of Dragapult decks play exactly 1."
   For Energy, the usual count and the range: "87% of Mega Excadrill decks play 15 or 16."
 - **Score:** right, answered and streak (below).
 - **Filter:** all decks, or one archetype (which then asks only count questions); and difficulty.

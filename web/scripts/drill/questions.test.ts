@@ -919,12 +919,13 @@ describe('a count from a deck fact', () => {
         otherCard: 'Blaziken ex',
         answers: [0],
       })
-    // 4 of the 34 lists with it play Crushing Hammer (i = 0 and 30, in both), so 12%.
+    // 4 of the 34 lists with it play Crushing Hammer (i = 0 and 30, in both), so 12%, and `others` of
+    // the 66 without it (owner, 2026-12-22: not of all, which has those with it too).
     const others = [60, 40].flatMap((n) =>
       Array.from({ length: n }, (_, i) => i).filter((i) => i % 3 && i % 4 !== 1),
     ).length
     expect(questions[0].why).toBe(
-      `Dragapult decks with Blaziken ex rarely play Crushing Hammer: 12%, against ${others + 4}% of all Dragapult decks.`,
+      `Dragapult decks with Blaziken ex rarely play Crushing Hammer: 12%, against ${Math.round((100 * others) / 66)}% without it.`,
     )
     expect(questions[0].spread.map((s) => s.count)).toEqual([0, 4])
   })
@@ -960,7 +961,7 @@ describe('a count from a deck fact', () => {
     }
     const trumpet = made.find((q) => q.card === 'Glass Trumpet' && q.otherCard === 'Terapagos ex')!
     expect(trumpet.why).toContain(
-      'nearly always play Glass Trumpet: 100%, against 34% of all Mega Rayquaza decks. With it, 100% play exactly 3.',
+      'nearly always play Glass Trumpet: 100%, against 0% without it. With it, 100% play exactly 3.',
     )
   })
 
@@ -1104,9 +1105,7 @@ describe('a tech question', () => {
       )!
       expect(q.why).toMatch(/Terapagos ex comes with .*(Glass Trumpet|Area Zero Underdepths) and /)
       expect(q.why).toContain('Area Zero Underdepths')
-      expect(q.why).toContain(
-        'nearly always play Glass Trumpet: 100%, against 34% of all Mega Rayquaza decks.',
-      )
+      expect(q.why).toContain('nearly always play Glass Trumpet: 100%, against 0% without it.')
     })
 
     it('is not asked without three wrong choices, a deck fact, or the tech in the list', () => {
