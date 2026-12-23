@@ -219,6 +219,7 @@ const ALL: &[fn() -> CardDef] = &[
     asc::team_rocket_s_transceiver::def,
     asc::tool_scrapper::def,
     blk::genesect_ex::def,
+    cri::magnetic_metal_energy::def,
     cri::special_red_card::def,
     dri::cynthia_s_power_weight::def,
     dri::sacred_ash::def,

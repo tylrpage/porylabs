@@ -102,7 +102,9 @@ either while an effect moves cards between Pokémon (`Returns::between`).
   play other than the retreat may bring in, is wanted in play or may evolve into a Pokémon that is.
 - Evolving a Pokémon takes away its Special Conditions and gives it the new card's Retreat Cost,
   by an effect or by the game's own evolving. So when who is Active matters, a card that would
-  free a stuck Active or make it cheaper to retreat is wanted in play.
+  free a stuck Active or make it cheaper to retreat is wanted in play. Cheaper is the printed cost, or an
+  effect that tells the two apart: it makes the cost less for what passes and only the new card does,
+  or more and only the old one does (Magnetic Metal Energy on Onix, which evolves into Steelix).
 
 **Not known.** A value nobody has read, or that the engine can't run, says what is missing. The
 part of a card that uses it (an Ability, an attack, a Trainer's or Energy's text) isn't supported:
@@ -214,7 +216,7 @@ in attacks, only Supporters have them, each needs another Stadium, one Stadium o
 test lists the boards left out: two that take each other's Ability away, where the engine stops, and two
 Items that take each other back from the discard pile, a turn that never ends. The
 suite asks the questions of one board in 60; the full run is by hand
-(`cargo test --lib every_pair_of -- --ignored --nocapture`, about 6 minutes for 16,270 boards; 196,509 questions, none wrong, 2026-12-22).
+(`cargo test --lib every_pair_of -- --ignored --nocapture`, about 6 minutes for 16,522 boards; 199,045 questions, none wrong, 2026-12-22).
 Every board of two copies of one card is in the suite (`two_copies_have`, about 2 s). The suite's tests of
 words and pairs take 7 to 9 s in all.
 

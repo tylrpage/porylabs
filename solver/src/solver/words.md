@@ -63,7 +63,7 @@ The keys of a card file: what kind of play each part of the card is.
 <details>
 <summary><code>continuous</code>: read</summary>
 
-- changes a Retreat Cost; in force while its card is: in play
+- makes a Retreat Cost less; in force while its card is: in play
 
 </details>
 
@@ -142,7 +142,7 @@ The keys of a card file: what kind of play each part of the card is.
 <details>
 <summary><code>stadium</code>: read</summary>
 
-- changes a Retreat Cost; in force while its card is: the Stadium's place
+- makes a Retreat Cost less; in force while its card is: the Stadium's place
 
 </details>
 
@@ -157,7 +157,7 @@ The keys of a card file: what kind of play each part of the card is.
 <details>
 <summary><code>tool</code>: read</summary>
 
-- changes a Retreat Cost; in force while its card is: attached to a Pokémon
+- makes a Retreat Cost less; in force while its card is: attached to a Pokémon
 
 </details>
 
@@ -292,7 +292,7 @@ The shape of a script or an Ability: its conditions, costs, steps, limits and tr
 <summary><code>when</code>: read</summary>
 
 - `when(in_play_named("X"), …)`: needs a Pokémon named X in play
-- `.when(stadium_in_play("X"))` on a continuous effect: changes a Retreat Cost; in force while its card is: attached to a Pokémon; needs the Stadium X in play
+- `.when(stadium_in_play("X"))` on a continuous effect: makes a Retreat Cost less; in force while its card is: attached to a Pokémon; needs the Stadium X in play
 - `.when(filter)` on what an Energy provides: nothing: how it pays a cost is the engine's: any Energy card counts as one that may pay
 
 </details>
@@ -375,7 +375,8 @@ The effects that move cards.
 <summary><code>during_this_turn</code>: not known for some values</summary>
 
 - `attack_cost` (more), `attack_cost` (more) for the opponent's Active, `attack_cost` (less), `attack_cost` (less) for the opponent's Active, `attack_cost` (set), `attack_cost` (set) for the opponent's Active (read alike: which one isn't read): changes an attack's cost
-- `retreat_cost` (more), `retreat_cost` (more) for the opponent's Active, `retreat_cost` (less), `retreat_cost` (less) for the opponent's Active, `retreat_cost` (set), `retreat_cost` (set) for the opponent's Active (read alike: which one isn't read): changes a Retreat Cost
+- `retreat_cost` (more), `retreat_cost` (more) for the opponent's Active (read alike: which one isn't read): makes a Retreat Cost more
+- `retreat_cost` (less), `retreat_cost` (less) for the opponent's Active, `retreat_cost` (set), `retreat_cost` (set) for the opponent's Active (read alike: which one isn't read): makes a Retreat Cost less
 - `damage_done`, `damage_done` for the opponent's Active, `damage_taken`, `damage_taken` for the opponent's Active, `prevent_damage_from_attacks`, `prevent_damage_from_attacks` for the opponent's Active, `prevent_all_damage_from_attacks`, `prevent_all_damage_from_attacks` for the opponent's Active, `prevent_effects_of_attacks`, `prevent_effects_of_attacks` for the opponent's Active, `weakness` (none), `weakness` (none) for the opponent's Active, `weakness` (a type), `weakness` (a type) for the opponent's Active, `resistance` (none), `resistance` (none) for the opponent's Active, `resistance` (a type), `resistance` (a type) for the opponent's Active: nothing: an attack's damage, and the turn ends with the attack
 - `attack_twice`, `attack_twice` for the opponent's Active: nothing: the goal is checked before the first attack
 - `hp` (more), `hp` (more) for the opponent's Active, `hp` (less), `hp` (less) for the opponent's Active: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
@@ -1077,21 +1078,21 @@ Modifiers and restrictions of a card in play, or of a play "during this turn".
 <details>
 <summary><code>has_a_tool_attached</code>: read</summary>
 
-- changes a Retreat Cost; in force while its card is: attached to a Pokémon; needs on its Pokémon a card that is `Tool`
+- makes a Retreat Cost less; in force while its card is: attached to a Pokémon; needs on its Pokémon a card that is `Tool`
 
 </details>
 
 <details>
 <summary><code>has_energy_attached</code>: read</summary>
 
-- changes a Retreat Cost; in force while its card is: attached to a Pokémon; needs on its Pokémon a card that is `Energy`
+- makes a Retreat Cost less; in force while its card is: attached to a Pokémon; needs on its Pokémon a card that is `Energy`
 
 </details>
 
 <details>
 <summary><code>holder</code>: read</summary>
 
-- changes a Retreat Cost; in force while its card is: attached to a Pokémon
+- makes a Retreat Cost less; in force while its card is: attached to a Pokémon
 
 </details>
 
@@ -1112,14 +1113,14 @@ Modifiers and restrictions of a card in play, or of a play "during this turn".
 <details>
 <summary><code>in_the_active_spot</code>: read</summary>
 
-- changes a Retreat Cost; in force while its card is: attached to a Pokémon; needs its Pokémon Active
+- makes a Retreat Cost less; in force while its card is: attached to a Pokémon; needs its Pokémon Active
 
 </details>
 
 <details>
 <summary><code>less</code>: read</summary>
 
-- in `retreat_cost`: changes a Retreat Cost; in force while its card is: attached to a Pokémon
+- in `retreat_cost`: makes a Retreat Cost less; in force while its card is: attached to a Pokémon
 - in `attack_cost`: changes an attack's cost; in force while its card is: attached to a Pokémon
 
 </details>
@@ -1127,7 +1128,7 @@ Modifiers and restrictions of a card in play, or of a play "during this turn".
 <details>
 <summary><code>more</code>: read</summary>
 
-- in `retreat_cost`: changes a Retreat Cost; in force while its card is: attached to a Pokémon
+- in `retreat_cost`: makes a Retreat Cost more; in force while its card is: attached to a Pokémon
 - in `attack_cost`: changes an attack's cost; in force while its card is: attached to a Pokémon
 
 </details>
@@ -1170,7 +1171,7 @@ Modifiers and restrictions of a card in play, or of a play "during this turn".
 <details>
 <summary><code>opponents_active</code>: read</summary>
 
-- changes a Retreat Cost; for the opponent's Active; in force while its card is: attached to a Pokémon
+- makes a Retreat Cost less; for the opponent's Active; in force while its card is: attached to a Pokémon
 
 </details>
 
@@ -1219,14 +1220,15 @@ Modifiers and restrictions of a card in play, or of a play "during this turn".
 <details>
 <summary><code>retreat_cost</code>: read</summary>
 
-- more, less, set (read alike: which one isn't read): changes a Retreat Cost; in force while its card is: attached to a Pokémon
+- more: makes a Retreat Cost more; in force while its card is: attached to a Pokémon
+- less, set (read alike: which one isn't read): makes a Retreat Cost less; in force while its card is: attached to a Pokémon
 
 </details>
 
 <details>
 <summary><code>set</code>: read</summary>
 
-- in `retreat_cost`: changes a Retreat Cost; in force while its card is: attached to a Pokémon
+- in `retreat_cost`: makes a Retreat Cost less; in force while its card is: attached to a Pokémon
 - in `attack_cost`: changes an attack's cost; in force while its card is: attached to a Pokémon
 
 </details>
@@ -1234,22 +1236,22 @@ Modifiers and restrictions of a card in play, or of a play "during this turn".
 <details>
 <summary><code>that</code>: read</summary>
 
-- on the player's Pokémon: changes a Retreat Cost; in force while its card is: attached to a Pokémon; needs a card that is `Pokemon` and `Stage(Basic)` in play
-- on the opponent's Active: changes a Retreat Cost; for the opponent's Active; in force while its card is: attached to a Pokémon
+- on the player's Pokémon: makes a Retreat Cost less; in force while its card is: attached to a Pokémon; needs a card that is `Pokemon` and `Stage(Basic)` in play
+- on the opponent's Active: makes a Retreat Cost less; for the opponent's Active; in force while its card is: attached to a Pokémon
 
 </details>
 
 <details>
 <summary><code>that_is</code>: read</summary>
 
-- changes a Retreat Cost; in force while its card is: attached to a Pokémon; needs on its Pokémon a card that is `Energy`
+- makes a Retreat Cost less; in force while its card is: attached to a Pokémon; needs on its Pokémon a card that is `Energy`
 
 </details>
 
 <details>
 <summary><code>to</code>: read</summary>
 
-- the opponent's Active: changes a Retreat Cost; for the opponent's Active; in force while its card is: attached to a Pokémon
+- the opponent's Active: makes a Retreat Cost less; for the opponent's Active; in force while its card is: attached to a Pokémon
 - any other: nothing: whose Pokémon or play it is for: a change counts whenever what it changes is wanted, and the engine says for whom it holds
 
 </details>
@@ -1271,14 +1273,14 @@ Modifiers and restrictions of a card in play, or of a play "during this turn".
 <details>
 <summary><code>when_holder</code>: read</summary>
 
-- changes a Retreat Cost; in force while its card is: attached to a Pokémon; needs a card that is `Pokemon` and `Stage(Basic)` in play
+- makes a Retreat Cost less; in force while its card is: attached to a Pokémon; needs a card that is `Pokemon` and `Stage(Basic)` in play
 
 </details>
 
 <details>
 <summary><code>while_holder</code>: read</summary>
 
-- changes a Retreat Cost; in force while its card is: attached to a Pokémon; needs its Pokémon Active
+- makes a Retreat Cost less; in force while its card is: attached to a Pokémon; needs its Pokémon Active
 
 </details>
 
@@ -1307,4 +1309,4 @@ Plays in the same form as a card's (`GAME`).
 - used from: the hand; limit: one Energy from the hand a turn; moves a card that is `Energy` (yours), chosen, at most 1: the hand → attached to a Pokémon
 - used from: the hand; needs room: attached to a Pokémon; moves a card that is `Tool` (yours), chosen, at most 1: the hand → attached to a Pokémon
 - used from: the hand; limit: one Stadium card a turn; moves a card that is `Stadium` (yours), chosen, at most 1: the hand → the Stadium's place; moves a card that is `Stadium` (either player's), every one, at most 1: the Stadium's place → the discard pile
-- used from: the Active Spot; limit: one retreat a turn; needs what this lets, asked of the engine: changes a Retreat Cost; needs what this lets, asked of the engine: changes the Active's Special Conditions; moves a card that is `Energy` (yours), chosen: attached to the Active → the discard pile; moves any card (yours), chosen, at most 1: the Bench → the Active Spot; moves any card (yours), every one, at most 1: the Active Spot → the Bench
+- used from: the Active Spot; limit: one retreat a turn; needs what this lets, asked of the engine: makes a Retreat Cost less; needs what this lets, asked of the engine: changes the Active's Special Conditions; moves a card that is `Energy` (yours), chosen: attached to the Active → the discard pile; moves any card (yours), chosen, at most 1: the Bench → the Active Spot; moves any card (yours), every one, at most 1: the Active Spot → the Bench

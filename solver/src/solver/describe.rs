@@ -25,7 +25,7 @@ use crate::cards::{
     self, Ability, AttachTrigger, BenchTrigger, CardDef, CardEffect, DamagedTrigger, EnergyEffect,
     PokemonEffect, Script,
 };
-use crate::engine::continuous::{Source, Target};
+use crate::engine::continuous::{CostChange, Source, Target};
 use crate::engine::{
     BenchOf, BenchedFrom, BenchedPokemon, Condition, ContinuousEffect, ContinuousKind, Count, Each, Effect,
     Filter, InPlay, ModifierKind, Property, PutOntoBench, Restriction, Role, Session, Trigger, Whose,
@@ -164,8 +164,10 @@ pub(crate) struct Move<'a> {
 /// What an effect changes that the engine judges a play by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Change {
-    /// A Pokémon's Retreat Cost, up or down.
-    RetreatCost,
+    /// A Pokémon's Retreat Cost, down.
+    RetreatLess,
+    /// A Pokémon's Retreat Cost, up.
+    RetreatMore,
     /// An attack's cost, up or down.
     AttackCost,
     /// Pokémon lose Abilities.
@@ -1037,7 +1039,7 @@ pub(crate) static GAME: LazyLock<Vec<Play<'static>>> = LazyLock::new(|| {
             At::Active,
             vec![Limit::Retreat],
             vec![
-                Needs::Judged(Change::RetreatCost),
+                Needs::Judged(Change::RetreatLess),
                 Needs::Judged(Change::SpecialConditions),
             ],
             vec![
@@ -1109,7 +1111,16 @@ fn changed<'a>(kind: &ContinuousKind) -> Does<'a> {
     match kind {
         ContinuousKind::Modifier(modifier) => match modifier {
             ModifierKind::AttackCost(_) => Does::changes(Change::AttackCost),
-            ModifierKind::RetreatCost(_) => Does::changes(Change::RetreatCost),
+            ModifierKind::RetreatCost(cost) => match cost {
+                CostChange::Less(_) => Does::changes(Change::RetreatLess),
+                CostChange::More(_) => Does::changes(Change::RetreatMore),
+                CostChange::Set(to) if to.is_empty() => Does::changes(Change::RetreatLess),
+                // Up or down, by the Pokémon.
+                CostChange::Set(_) => Does {
+                    changes: vec![Change::RetreatLess, Change::RetreatMore],
+                    ..Does::default()
+                },
+            },
             ModifierKind::DamageDone(_)
             | ModifierKind::DamageTaken(_)
             | ModifierKind::Prevent(_)

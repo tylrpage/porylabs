@@ -1268,13 +1268,42 @@ impl<'a> Relevance<'a> {
     }
 
     /// Whether evolving into this card may let the Active retreat: the Pokémon loses its Special
-    /// Conditions and takes the card's Retreat Cost. Any Pokémon that may evolve now counts, since
-    /// a switch may make it Active first.
+    /// Conditions and takes the card's Retreat Cost, printed and as effects change it. Any Pokémon
+    /// that may evolve now counts, since a switch may make it Active first.
     fn frees_the_active(&self, to: At, now: &Now<'a, '_>, card: &Card) -> bool {
         self.evolves_from(to, card, now).any(|name| {
-            let cheaper = |from: &Card| card.retreat.unwrap_or(0) < from.retreat.unwrap_or(0);
+            let printed = |from: &Card| card.retreat.unwrap_or(0) < from.retreat.unwrap_or(0);
+            let cheaper = |from: &Card| printed(from) || self.an_effect_favors(card, from, now);
             now.stuck || self.cards.named(name).iter().any(|from| cheaper(from))
         })
+    }
+
+    /// Whether an effect that is in force, or may be before the turn ends, tells the two Pokémon
+    /// apart to the new one's gain: it makes the Retreat Cost less for what passes, and only the new one
+    /// does, or more, and only the old one does.
+    fn an_effect_favors(&self, new: &Card, old: &Card, now: &Now<'a, '_>) -> bool {
+        let favors = |lasting: &Lasting| {
+            let changes = |change| lasting.changes.contains(&change);
+            lasting.needs.iter().any(|needs| match needs {
+                Needs::Passing { filter, .. } => match (filter.passes(new), filter.passes(old)) {
+                    (true, false) => changes(Change::RetreatLess),
+                    (false, true) => changes(Change::RetreatMore),
+                    (true, true) | (false, false) => false,
+                },
+                _ => false,
+            })
+        };
+        let mine = self.prints.iter().enumerate().any(|(i, (_, _, _, def))| {
+            def.is_some_and(|def| {
+                let text = self.text(def);
+                let mut lasting = text.lasting.iter();
+                text.supported() && lasting.any(|l| favors(l) && self.placed(l.at, i, now))
+            })
+        });
+        let others = [&now.stadium, &now.tools, &now.theirs];
+        mine || others
+            .into_iter()
+            .any(|prints| self.texts_of(prints).any(|text| text.lasting.iter().any(favors)))
     }
 
     /// Whether a copy in play already gives all this Pokémon could: what it does is limited for
@@ -1446,7 +1475,7 @@ impl<'a> Relevance<'a> {
     /// that is in the way.
     fn gives(&self, change: Change, turn: &Turn<'a>, w: &Wants<'a>) -> bool {
         match change {
-            Change::RetreatCost | Change::SpecialConditions => w.active,
+            Change::RetreatLess | Change::RetreatMore | Change::SpecialConditions => w.active,
             Change::AttackCost => w.energy,
             Change::NoAbilities => self.hampers(&turn.theirs, w),
             // It only stops plays.
@@ -1458,7 +1487,7 @@ impl<'a> Relevance<'a> {
     /// it changes a cost, takes Abilities away or stops cards being played.
     fn hampers(&self, prints: &BTreeSet<&'a str>, w: &Wants<'a>) -> bool {
         let in_the_way = |change: &Change| match change {
-            Change::RetreatCost => w.active,
+            Change::RetreatLess | Change::RetreatMore => w.active,
             Change::AttackCost => w.energy,
             Change::NoAbilities => !w.in_play.is_empty(),
             Change::NoAceSpec => true,
@@ -1590,7 +1619,7 @@ impl<'a> Relevance<'a> {
                 }
             }
             Needs::Judged(change) => match change {
-                Change::RetreatCost | Change::SpecialConditions => w.active = true,
+                Change::RetreatLess | Change::RetreatMore | Change::SpecialConditions => w.active = true,
                 Change::AttackCost => w.energy = true,
                 // What takes them away is looked for wherever something is wanted (`hampers`).
                 Change::NoAbilities | Change::NoAceSpec => {}

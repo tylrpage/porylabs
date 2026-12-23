@@ -598,6 +598,10 @@ const SABLEYE: &str = "TEF-107"; // Basic, Darkness, Retreat Cost 1
 const FLUTTER_MANE: &str = "PRE-43"; // Active: the opponent's Active has no Abilities
 const RARE_CANDY: &str = "MEG-125";
 const DREEPY: &str = "ASC-158"; // Basic, Retreat Cost 1
+const ONIX: &str = "MEG-70"; // Basic, Fighting, Retreat Cost 4
+const STEELIX: &str = "MEG-93"; // Stage 1 from Onix, Metal, Retreat Cost 4
+const GENESECT: &str = "SFA-40"; // Basic, Metal
+const MAGNETIC_METAL: &str = "CRI-85"; // The Metal Pokémon it is on has no Retreat Cost
 const PIDOVE: &str = "BLK-71"; // Basic, Retreat Cost 1
 const UNFEZANT: &str = "BLK-73"; // Stage 2 from Pidove, no Ability, Retreat Cost 0
 const DRAGAPULT_EX: &str = "ASC-160"; // Stage 2 from Dreepy, no Ability, Retreat Cost 1
@@ -902,6 +906,24 @@ fn a_pokemon_put_on_the_active_by_an_effect_makes_it_cheaper_to_retreat() {
     let b = board(
         &[(&[PIDOVE], &[]), (&[MAKUHITA], &[])],
         &[RARE_CANDY, UNFEZANT],
+        &[],
+    );
+    let odds = odds(&b, &in_play(MAKUHITA, Place::Active));
+    assert!(close(odds, 1.0), "{odds}");
+}
+
+/// The same where only an effect makes the new card's Retreat Cost less: Magnetic Metal Energy is on
+/// Onix (Fighting, Retreat Cost 4), and Steelix (4 as printed) is a Metal Pokémon, so it has none.
+/// Another Metal Pokémon in play doesn't help: it isn't the one with the Energy.
+#[test]
+fn evolving_makes_the_active_one_an_effect_lets_retreat() {
+    let b = board(
+        &[
+            (&[ONIX], &[MAGNETIC_METAL]),
+            (&[MAKUHITA], &[]),
+            (&[GENESECT], &[]),
+        ],
+        &[STEELIX],
         &[],
     );
     let odds = odds(&b, &in_play(MAKUHITA, Place::Active));

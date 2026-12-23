@@ -99,7 +99,8 @@ fn moved(m: &Move) -> String {
 
 fn changes(change: Change) -> &'static str {
     match change {
-        Change::RetreatCost => "changes a Retreat Cost",
+        Change::RetreatLess => "makes a Retreat Cost less",
+        Change::RetreatMore => "makes a Retreat Cost more",
         Change::AttackCost => "changes an attack's cost",
         Change::NoAbilities => "takes Abilities away",
         Change::NoAceSpec => "stops ACE SPEC cards",
