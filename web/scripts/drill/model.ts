@@ -67,6 +67,24 @@ export function candidates(tournaments: SavedTournament[]): Candidate[] {
   return [...byKey.values()]
 }
 
+/**
+ * The candidates with every archetype as likely as any other before a card is shown, so that only the
+ * cards tell them apart (owner, 2026-12-22: drilling teaches the cards that differ, not which deck is
+ * popular). One with fewer than `ENOUGH_ENTRIES` entries counts for that much less. Within an
+ * archetype, its lists keep their weights.
+ */
+export function evenly(candidates: Candidate[], entries: Map<string, number>): Candidate[] {
+  const totals = new Map<string, number>()
+  for (const { weights } of candidates)
+    for (const [archetype, w] of weights) totals.set(archetype, (totals.get(archetype) ?? 0) + w)
+  const share = (archetype: string) =>
+    Math.min((entries.get(archetype) ?? 0) / ENOUGH_ENTRIES, 1) / totals.get(archetype)!
+  return candidates.map(({ counts, weights }) => ({
+    counts,
+    weights: new Map([...weights].map(([archetype, w]) => [archetype, w * share(archetype)])),
+  }))
+}
+
 /** How many ways n of c copies can be the ones shown. */
 function choose(c: number, n: number): number {
   let ways = 1

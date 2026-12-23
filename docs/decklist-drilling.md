@@ -120,7 +120,7 @@ An archetype question is made to a difficulty, by choosing which cards to show:
 
 | | Shows | Answered by |
 |---|---|---|
-| Easy | Pokémon, one of them in the archetype's name where that doesn't give it away, and its basic Energy types | Up to four choices |
+| Easy | Pokémon, one of them in the archetype's name where that doesn't give it away, Trainers, and its basic Energy types | Up to four choices |
 | Medium | Pokémon and Trainers, none named in the archetype | Typing |
 | Hard | Trainers, and one Basic Pokémon that many archetypes play | Typing |
 
@@ -145,7 +145,7 @@ What the first questions of each difficulty settle (proposed):
   Meganium Hydrapple", but not N's Zekrom in "N's Zoroark". What it evolves from isn't named, so
   a medium Dragapult question may show Dreepy.
 - **An easy question** opens with one named Pokémon and all it evolves from, where that is allowed (above). Where it
-  isn't, or the list plays the named Pokémon by Rare Candy only, it shows other Pokémon and Trainers. It shows every
+  isn't, or the list plays the named Pokémon by Rare Candy only, it opens with another Basic. The rest are Pokémon and Trainers. It shows every
   basic Energy type the list plays, once each. The Energy counts towards the 10 cards. Two more
   cards than it needs are added, or as many as the list has.
 - **A medium question** has at least one Trainer. Energy is in easy questions only.
@@ -253,6 +253,11 @@ On 2026-12-21's lists, 9 archetypes could ask "What goes with it?" and nearly al
 A question can have several **right answers**: every one that is reasonable from the cards shown.
 Any of them scores, and the why names them all with their odds.
 
+**Only the cards count, not how popular a deck is** (owner, 2026-12-22): drilling teaches the cards that tell
+decks apart, and a tier list already says what is popular. So before a card is shown every archetype with 60 or more
+entries is as likely as any other, and a rarer one less, by its entries out of 60. The odds on the page are how well
+the cards fit each deck, not the chance of facing it. How often an archetype is asked about still follows its play.
+
 **Archetypes:** the fewest archetypes that together hold 80% of the model's odds, plus any other
 at 10% or more. Meowth ex and Energy Switch: Basic Box 62%, Mega Rayquaza 30%, so either is right.
 Asked when there are at most three, and the deck shown is one of them. In an easy question the
@@ -308,7 +313,7 @@ What the first questions settle, where the rules above leave it open (proposed):
   and shows ×N, without counting as another card.
 - **"Other" and unnamed lists are left out of the model**, so the odds are among named archetypes.
 - **Recent** is the 14 days before the newest tournament, for how often an archetype comes up.
-- **An archetype question's why** adds the card shown that says the most: the one whose share of
+- **An archetype question's why** (against the other choices' lists, where it has choices) adds the card shown that says the most: the one whose share of
   the right archetypes' lists is highest against its share of all other lists.
 
 ## The day's set, as a file

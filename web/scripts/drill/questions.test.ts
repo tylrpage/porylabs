@@ -131,15 +131,30 @@ describe('the question', () => {
     }
   })
 
-  it('is never about a deck the cards make unlikely', () => {
-    // The same list under two names, 1,000 plays to 60: the second is at 5.7%, never right.
+  it('takes no answer from how popular a deck is: only the cards shown tell decks apart', () => {
+    // The same list under two names, 1,000 plays to 60: nothing shown tells them apart.
     const cards = { ...SHARED, 'Ultra Ball': 4 }
     const questions = write(
       [on('2026-12-20', ...times(1000, list('Known', cards)), ...times(60, list('Twin', cards)))],
       { seed: 1, count: 50 },
     )
     expect(questions).toHaveLength(100)
-    expect(new Set(questions.map((q) => q.archetype))).toEqual(new Set(['Known']))
+    for (const q of questions)
+      expect(q.answers.map((a) => [a.archetype, a.odds.toFixed(2)])).toEqual([
+        ['Known', '0.50'],
+        ['Twin', '0.50'],
+      ])
+  })
+
+  it('counts a deck with under 60 entries for that much less', () => {
+    // 6 entries are a tenth of 60: 0.1 / 1.1 = 9% from the same cards.
+    const cards = { ...SHARED, 'Ultra Ball': 4 }
+    const questions = write(
+      [on('2026-12-20', ...times(1000, list('Known', cards)), ...times(6, list('Rare', cards)))],
+      { seed: 1, count: 10 },
+    )
+    expect(questions.length).toBeGreaterThan(0)
+    for (const q of questions) expect(q.answers.map((a) => a.archetype)).toEqual(['Known'])
   })
 
   it('says why: every right answer with its odds, and the card that says the most', () => {
@@ -370,18 +385,38 @@ const madeOf = (name: string, difficulty: Difficulty) => {
 
 // Owner, 2026-12-22: a card that only one choice is named after gives the answer away.
 describe('an easy question', () => {
-  it('shows Trainers only where no named Pokémon can be shown', () => {
-    const trainers = (name: string) =>
-      madeOf(name, 'easy').some((q) => names(q).some((n) => cardOf(n).kind === 'trainer'))
-    expect(trainers('Toucannon')).toBe(true)
-    expect(trainers('Mega Lucario')).toBe(false)
+  it('offers a deck as wrong only when a card shown tells it apart, and says which', () => {
+    // As the two Dragapult decks of December 2026: one is five times as popular, and Crushing Hammer
+    // is what it alone plays.
+    const decks = {
+      Dragapult: { ...DRAGAPULT, 'Crushing Hammer': 4 },
+      'Dragapult Dudunsparce': { ...DRAGAPULT, Dawn: 4 },
+    }
+    const writer = questionWriter(
+      [
+        on(
+          '2026-12-20',
+          ...times(300, list('Dragapult', decks.Dragapult)),
+          ...times(60, list('Dragapult Dudunsparce', decks['Dragapult Dudunsparce'])),
+        ),
+      ],
+      db,
+    )
+    const questions = ask('Dragapult', 'easy', decks.Dragapult, writer).filter((q) => !!q)
+    expect(questions.length).toBeGreaterThan(0)
+    for (const q of questions) {
+      expect(names(q)).toContain('Crushing Hammer')
+      expect(q.choices).toEqual(['Dragapult', 'Dragapult Dudunsparce'])
+      expect(q.why).toContain(
+        'Crushing Hammer says the most: 100% of Dragapult lists play it, against 0% of Dragapult Dudunsparce lists.',
+      )
+    }
   })
 
-  it('shows Pokémon, with every basic Energy type of the deck', () => {
+  it('shows Pokémon and Trainers, with every basic Energy type of the deck', () => {
     for (const q of madeOf('Dragapult', 'easy')) {
       expect(q.difficulty).toBe('easy')
       expect(energy(q).sort()).toEqual(['Basic Fire Energy', 'Basic Psychic Energy'])
-      for (const n of names(q)) expect(cardOf(n).kind).not.toBe('trainer')
     }
   })
 

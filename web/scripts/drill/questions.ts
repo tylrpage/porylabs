@@ -27,6 +27,7 @@ import {
   type ArchetypeOdds,
   candidates,
   ENOUGH_ENTRIES,
+  evenly,
   isArchetype,
   listKey,
   newestDate,
@@ -338,8 +339,8 @@ function handOf(
   return {
     opening: lines.length ? pick(lines, (l) => deck.get(l.at(-1)!)!.copies, random) : [],
     first: (c) => isPokemon(c) && !givesAway([c]),
-    // With no line that several decks share, Trainers too: Pokémon alone are often too few.
-    rest: (c, shown) => (isPokemon(c) ? !givesAway([...shown, c]) : !lines.length && isTrainer(c)),
+    // Trainers too: often only they tell apart the decks that share the line.
+    rest: (c, shown) => (isPokemon(c) ? !givesAway([...shown, c]) : isTrainer(c)),
     energy: cards.filter((c) => c.kind === 'energy' && c.basic),
     extra: EXTRA_CARDS,
   }
@@ -439,11 +440,19 @@ interface Entry {
   date: number
 }
 
-/** Every right answer with its odds, then the card shown that sets their lists apart the most. */
-function whyOf(cards: ShownCard[], deck: Deck, answers: ArchetypeOdds[], entries: Entry[]): string {
+/** Every right answer with its odds, then the card shown that sets their lists apart the most: from the
+ *  other choices' lists where there are choices, else from every other deck's. */
+function whyOf(
+  { cards, answers, choices }: ArchetypeQuestion,
+  deck: Deck,
+  entries: Entry[],
+): string {
   const right = new Set(answers.map((a) => a.archetype))
   const inside = entries.filter((e) => right.has(e.archetype))
-  const outside = entries.filter((e) => !right.has(e.archetype))
+  const wrong = choices?.filter((c) => !right.has(c))
+  const outside = entries.filter((e) =>
+    wrong ? wrong.includes(e.archetype) : !right.has(e.archetype),
+  )
   const share = (of: Entry[], name: string) =>
     of.length ? of.filter((e) => e.counts[name]).length / of.length : 0
   const odds = `${answers.map((a) => `${a.archetype} ${percent(a.odds)}`).join(', ')}.`
@@ -458,7 +467,7 @@ function whyOf(cards: ShownCard[], deck: Deck, answers: ArchetypeOdds[], entries
     // A hundredth on both sides, so a card hardly anyone plays doesn't win by being rare.
     .sort((a, b) => (b.here + 0.01) / (b.elsewhere + 0.01) - (a.here + 0.01) / (a.elsewhere + 0.01))
   if (!outside.length || most.here <= most.elsewhere) return odds
-  return `${odds} ${most.name} says the most: ${percent(most.here)} of ${either([...right])} lists play it, against ${percent(most.elsewhere)} of other decks' lists.`
+  return `${odds} ${most.name} says the most: ${percent(most.here)} of ${either([...right])} lists play it, against ${percent(most.elsewhere)} of ${wrong ? either(wrong) : "other decks'"} lists.`
 }
 
 /** The archetypes by how many cards their average lists share with this one's, the most first. */
@@ -518,7 +527,6 @@ export interface Askable {
 /** What questions are written from: every list's entry, and the archetypes with enough of them. */
 export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
   const byDate = tournaments.toSorted((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
-  const lists = candidates(byDate)
   const recent = newestDate(byDate) - RECENT_DAYS * DAY
 
   const entries: Entry[] = byDate.flatMap((t) =>
@@ -541,6 +549,10 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
     plays.set(key, (plays.get(key) ?? 0) + 1)
   }
   const byArchetype = Map.groupBy(entries, (e) => e.archetype)
+  const lists = evenly(
+    candidates(byDate),
+    new Map([...byArchetype].map(([name, all]) => [name, all.length])),
+  )
   const enough = [...byArchetype]
     .filter(([, all]) => all.length >= ENOUGH_ENTRIES)
     .sort(([a], [b]) => (a < b ? -1 : 1))
@@ -850,8 +862,7 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
     for (let hands = 0; hands < HANDS; hands++) {
       const hand = handOf(difficulty, archetype, deck, manyPlay, givesAway, random)
       const question = draw(hand, deck, db, random, askWith)
-      if (question)
-        return { ...question, why: whyOf(question.cards, deck, question.answers, entries) }
+      if (question) return { ...question, why: whyOf(question, deck, entries) }
     }
     return undefined
   }
