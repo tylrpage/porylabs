@@ -16,6 +16,7 @@ pub(super) mod lunatone;
 pub(super) mod mega_lucario_ex;
 pub(super) mod munkidori;
 pub(super) mod n_s_pp_up;
+pub(super) mod n_s_zekrom;
 pub(super) mod night_stretcher;
 pub(super) mod nighttime_mine;
 pub(super) mod psyduck;

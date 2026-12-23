@@ -175,6 +175,7 @@ mod pbl;
 mod pfl;
 mod por;
 mod pre;
+mod scr;
 #[path = "30c/mod.rs"]
 mod set_30c;
 mod sfa;
@@ -326,6 +327,15 @@ const ALL: &[fn() -> CardDef] = &[
     wht::hilda::def,
     wht::shelmet::def,
     wht::sigilyph::def,
+    scr::slowpoke::def,
+    twm::applin::def,
+    tef::beldum::def,
+    pbl::drilbur::def,
+    asc::n_s_zekrom::def,
+    pre::goldeen::def,
+    jtg::black_belt_s_training::def,
+    meg::celebi::def,
+    twm::applin_126::def,
 ];
 
 /// A card file's effect, keyed by the card's display print.

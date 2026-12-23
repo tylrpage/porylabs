@@ -9,6 +9,7 @@ pub(super) mod eevee;
 pub(super) mod explorer_s_guidance;
 pub(super) mod festival_grounds;
 pub(super) mod flutter_mane;
+pub(super) mod goldeen;
 pub(super) mod janine_s_secret_art;
 pub(super) mod kieran;
 pub(super) mod riolu;

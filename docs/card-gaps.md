@@ -97,7 +97,7 @@ file lands.
   SSP-56, Zeraora DRI-78, Mega Skarmory ex POR-55, Blowtorch PFL-86, Iono's Kilowattrel ASC-72, Scoop
   Up Cyclone PRE-128, Megaton Blower SSP-182, Zeraora TEF-57 (Strong Volt),
   Crushing Hammer POR-71, Darmanitan BLK-14, Duraludon PFL-74, Enhanced Hammer TWM-148. It completes these with no
-  other word, most played first: Goldeen PRE-20, Abra
+  other word, most played first: Abra
   TWM-80 (the tests' example of an unsupported Ability); then, in none of the test decklists: Armarouge
   ex PR-SV-105, Deerling TEF-16, Gastly TEF-102, Monferno TWM-32, Lampent TWM-37, Cramorant TWM-58,
   Zapdos TWM-65, Hisuian Growlithe TWM-99, Glimmet TWM-108, Skarmory TWM-119, Rhydon SCR-75, Tauros
@@ -189,5 +189,5 @@ Active Spot, Abilities or lockouts; pure damage, prevention and prize cards wait
 - **Damage counters by effects** (built, M8 06): Flutter Mane PRE-43 (Hex Hurl), Alakazam
   MEG-56 (Powerful Hand and Psychic Draw; registering it moved Alakazam games' kept nodes,
   accepted by the owner with the tests' cap raised to 500,000).
-- **A second attack** (built, M8 07): Festival Lead on Seaking PRE-21; Goldeen PRE-20 still
-  needs its card file, Dipplin PRE-10 a Benched-Pokémon count for its non-flat damage.
+- **A second attack** (built, M8 07): Festival Lead on Seaking PRE-21 and Goldeen PRE-20;
+  Dipplin PRE-10 needs a Benched-Pokémon count for its non-flat damage.
