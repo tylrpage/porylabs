@@ -1147,6 +1147,9 @@ pub struct Session<'c> {
     /// A table built from a log (`on_table`): a card whose print isn't known could be any
     /// card, so it passes every filter.
     hidden_may_be_any: bool,
+    /// The effects of card texts the command being played (or the last one) ran (`ran`).
+    #[cfg(test)]
+    ran: Vec<(Id, Effect)>,
 }
 
 /// What a played command read so far (`docs/engine.md`, "What a command read").
@@ -1191,6 +1194,8 @@ impl Clone for Session<'_> {
             reads,
             settled,
             hidden_may_be_any,
+            #[cfg(test)]
+            ran,
         } = self;
         let record = {
             profile!("engine: clone the record");
@@ -1217,6 +1222,8 @@ impl Clone for Session<'_> {
             reads: reads.clone(),
             settled: settled.clone(),
             hidden_may_be_any: *hidden_may_be_any,
+            #[cfg(test)]
+            ran: ran.clone(),
         }
     }
 }
@@ -1307,6 +1314,8 @@ impl<'c> Session<'c> {
             reads: RefCell::default(),
             settled: None,
             hidden_may_be_any: false,
+            #[cfg(test)]
+            ran: Vec::new(),
         };
         session.run();
         Ok(session)
@@ -1355,6 +1364,8 @@ impl<'c> Session<'c> {
             reads: RefCell::default(),
             settled: None,
             hidden_may_be_any: true,
+            #[cfg(test)]
+            ran: Vec::new(),
         }
     }
 
@@ -1721,6 +1732,8 @@ impl<'c> Session<'c> {
             return Err(Reason::NotNow);
         };
         self.steps = 0;
+        #[cfg(test)]
+        self.ran.clear();
         for id in named(&command) {
             self.note_read(id);
         }
@@ -1759,6 +1772,13 @@ impl<'c> Session<'c> {
     pub fn reads(&self) -> Vec<Id> {
         self.settle_reads();
         self.reads.borrow().read.clone()
+    }
+
+    /// Each effect of a card's text that the command being played, or the last one played, came to,
+    /// with the card whose text it is, in order: a chosen mode's steps, not another mode's.
+    #[cfg(test)]
+    pub(crate) fn ran(&self) -> &[(Id, Effect)] {
+        &self.ran
     }
 
     fn note_read(&self, id: Id) {
@@ -2028,6 +2048,10 @@ impl<'c> Session<'c> {
     }
 
     fn exec(&mut self, step: Step) -> Result<Option<Pause>, EngineError> {
+        #[cfg(test)]
+        if let Step::Effect { effect, .. } = &step {
+            self.ran.push((effect::running_card(self), effect.clone()));
+        }
         match step {
             Step::StartTurn { .. }
             | Step::Main { .. }

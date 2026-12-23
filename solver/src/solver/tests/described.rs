@@ -95,7 +95,7 @@ pub(super) fn lasting_words(e: &ContinuousEffect) -> Vec<(String, Word)> {
 }
 
 /// The words of a script, those inside others too.
-fn words_of(script: &Script) -> BTreeMap<String, Word> {
+pub(super) fn words_of(script: &Script) -> BTreeMap<String, Word> {
     fn walk(effect: &Effect, out: &mut BTreeMap<String, Word>) {
         match effect {
             Effect::ThisTurn(e) => out.extend(lasting_words(e)),

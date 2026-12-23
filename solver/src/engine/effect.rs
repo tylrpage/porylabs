@@ -1087,6 +1087,24 @@ fn building_source(s: &Session) -> Id {
     }
 }
 
+/// The card whose text runs in the action being built: of a Pokémon its top card, a triggered
+/// text's its own (`Id::MAX` for none).
+#[cfg(test)]
+pub(super) fn running_card(s: &Session) -> Id {
+    match s.building.as_ref().map(|b| &b.action.kind) {
+        Some(ActionKind::Trigger { card, .. }) => *card,
+        Some(ActionKind::UseAbility { pokemon, .. }) => {
+            let players = s.state.players.iter();
+            let mut all = players.flat_map(|p| p.active.iter().chain(&p.bench));
+            let top = all
+                .find(|pk| pk.stack[0] == *pokemon)
+                .and_then(|pk| pk.stack.last());
+            top.copied().unwrap_or(*pokemon)
+        }
+        _ => building_source(s),
+    }
+}
+
 /// The place of a "During this turn" effect that runs now among those of the script of the
 /// card being played (`Script::during_this_turn`). None outside a `playCard`.
 fn this_turn_place(s: &Session, effect: &super::ContinuousEffect) -> Option<usize> {

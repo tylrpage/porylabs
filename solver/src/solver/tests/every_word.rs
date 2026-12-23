@@ -438,8 +438,8 @@ pub(super) struct Board {
     pub(super) top: Vec<&'static str>,
     pub(super) bottom: Vec<&'static str>,
     pub(super) asleep: bool,
-    /// The Active has a damage counter.
-    pub(super) damaged: bool,
+    /// The damage counters on the Active.
+    pub(super) counters: u32,
     pub(super) their_prizes: Option<u32>,
     pub(super) knocked_out: bool,
     /// The opponent's Active, a Basic, with a Tool. `None`: Makuhita.
@@ -571,10 +571,10 @@ impl Board {
             let taken = s.state().players[1].prizes[..6 - left as usize].to_vec();
             deal.moved(taken, Zone::Hand);
         }
-        if self.damaged {
+        if self.counters > 0 {
             deal.changes.push(ChangeKind::Counters {
                 pokemon: bottoms[0],
-                count: 1,
+                count: self.counters,
             });
         }
         if self.asleep {
@@ -847,7 +847,8 @@ pub(super) fn board_for(
             };
             match at {
                 Spot::Hand => b.hand.push(found),
-                Spot::Deck if !b.deck.contains(&found) => {
+                // A second copy finds one of its own.
+                Spot::Deck if !b.deck.contains(&found) || most > 1 => {
                     b.deck.push(found);
                     goal_cards.push(found);
                 }
@@ -878,7 +879,8 @@ pub(super) fn board_for(
         // "3 or fewer" holds with the exact number another text asks for.
         b.their_prizes = b.their_prizes.into_iter().chain(w.their_prizes).min();
         b.knocked_out |= w.knocked_out;
-        b.damaged |= w.counters;
+        // One to move for each text that moves them.
+        b.counters += w.counters as u32;
         if w.skips_stage_1 {
             let two = defs()
                 .map(|d| d.print)
@@ -899,7 +901,10 @@ pub(super) fn board_for(
             if !std::mem::replace(&mut active_taken, true) {
                 b.pokemon[0].stack = vec![ABRA];
             }
-            b.pokemon[0].attached.push(HEAVY_TOOL);
+            let free = |p: &&mut InPlayNow| !p.attached.contains(&HEAVY_TOOL);
+            if let Some(p) = b.pokemon.iter_mut().find(free) {
+                p.attached.push(HEAVY_TOOL);
+            }
         }
     }
     for &(p, used) in brought {

@@ -78,8 +78,14 @@ either while an effect moves cards between Pokémon (`Returns::between`).
   where Energy is when that matters, takes something in the way out of play, or makes room.
 - Playing a Stadium helps when the goal names it in play.
 - A switch wants the Pokémon its text asks for. One that takes any wants any only while the Bench
-  may run out: nobody else wanted in play now, or no more on it than the player's Pokémon that a play may
-  still take out of play.
+  may run out: fewer than two of the player's Pokémon in play stay there whatever is still played (none may
+  leave play, as it is or as what it may evolve or be devolved into).
+- **What a draw counts as alike holds for the rest of the turn.** So a condition read off this board has to
+  cover every board the plays still possible can lead to: once it says a card doesn't matter, no play may
+  make it matter. The Bench above counts the Pokémon that stay, not the copies the player has; a copy in
+  play whose Ability is limited for all copies together makes another worthless only while no play may end
+  that it is there; a Pokémon that takes itself out of play may be made the Active first; and a card
+  attached from the hand this turn is worth taking back no more than before it was attached.
 - A Tool or a Stadium leaving play helps when it is in the way, or a wanted Tool has no room.
 - A move into the deck, the discard pile or the prizes (the retreat's cost too) helps when other moves that help take a wanted card on
   from there, to somewhere it couldn't go from where it was. A shuffle moves the deck's known
@@ -88,8 +94,8 @@ either while an effect moves cards between Pokémon (`Returns::between`).
 - While who is Active matters, the retreat is still to be made and another play may bring a
   Benched Pokémon in (a switch that takes it, or the Active leaving play), an Energy attached to it on
   the Bench may matter: it pays the Retreat Cost there, and may not be in the hand any more by then.
-- When the opponent takes the Active's Abilities away, who is Active matters if the Active is
-  wanted in play, or may evolve into a Pokémon that is.
+- When the opponent takes the Active's Abilities away, who is Active matters if the Active, or a Pokémon a
+  play other than the retreat may bring in, is wanted in play or may evolve into a Pokémon that is.
 - Evolving a Pokémon takes away its Special Conditions and gives it the new card's Retreat Cost,
   by an effect or by the game's own evolving. So when who is Active matters, a card that would
   free a stuck Active or make it cheaper to retreat is wanted in play.
@@ -184,16 +190,18 @@ and the word isn't in its list (`SILENT`; the reasons are in `tests/described.rs
 board for each two card files with a text of this turn, or two copies of one, and each way they can start, each where it
 is used from, or wherever the other's effects take a card like it from, those first. A continuous
 effect on the other side also starts as the opponent's own. That each two words are both played on
-some board is the engine's to say, and part of the suite: a line of the turn where each card's text runs, or its
-continuous effect applies to something. That is decided by card, not by word: a card with two texts, or two
-modes, counts for the words of both. A pair that isn't is listed with why, worked out from the card files (one is only
+some board is the engine's to say, and part of the suite: a line of the turn where the text or the mode that
+holds each word runs (the engine reports every effect it comes to, with the card whose text it is), or its
+continuous effect applies to something. For two copies of a card, one runs for each. Each copy has on the board
+what its text needs or uses up: an Energy, a card to find, a damage counter to move. A pair that isn't is listed
+with why, worked out from the card files (one is only
 in attacks, only Supporters have them, each needs another Stadium, one Stadium or one once-a-turn Ability has both). The same
 test lists the boards left out: two that take each other's Ability away, where the engine stops, and two
 Items that take each other back from the discard pile, a turn that never ends. The
 suite asks the questions of one board in 60; the full run is by hand
-(`cargo test --lib every_pair_of -- --ignored --nocapture`, about 70 s for 13,400 boards).
-Two copies of one card are a run of their own (`two_copies_have`). It is open: with two Dudunsparce, a draw
-counts cards as alike that a later position tells apart (17 questions).
+(`cargo test --lib every_pair_of -- --ignored --nocapture`, about 150 s for 13,800 boards).
+Every board of two copies of one card is in the suite (`two_copies_have`, about 2 s). The suite's tests of
+words and pairs take 7 s in all.
 
 **Lower only by thinning** is decided on the engine for any board (`solver/src/solver/by_thinning.rs`),
 with no list of boards or games. A play only thins when the reference's line after it, played

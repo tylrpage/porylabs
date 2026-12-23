@@ -274,22 +274,36 @@ struct Placed<'s> {
     holder: Option<Id>,
 }
 
-/// How many cards with this print have a continuous effect that applies to something now: a Pokémon
-/// in play or a player.
+/// The continuous effects of cards with this print that apply to something now, a Pokémon in play or
+/// a player: each with its card, and its place in the card file's `continuous`.
 #[cfg(test)]
-pub(crate) fn in_force(s: &Session, print: &str) -> usize {
-    let Some(def) = cards::of(print) else { return 0 };
-    let applied = |p: &Placed| {
-        def.continuous.iter().any(|e| std::ptr::eq(e, p.effect))
-            && (pokemon(s).any(|(whose, pk)| applies(s, p, whose, pk.stack[0]))
-                || [0, 1].into_iter().any(|player| applies_to_player(s, p, player)))
+pub(crate) fn in_force(s: &Session, print: &str) -> Vec<(Id, usize)> {
+    let Some(def) = cards::of(print) else {
+        return Vec::new();
     };
-    let on: std::collections::BTreeSet<Option<Id>> = in_play(s)
-        .iter()
-        .filter(|p| applied(p))
-        .map(|p| p.holder)
-        .collect();
-    on.len()
+    let is = |id: &Id| {
+        s.state
+            .print_of(*id)
+            .is_some_and(|p| cards::of(p).is_some_and(|d| std::ptr::eq(d, def)))
+    };
+    let mut out = Vec::new();
+    for p in in_play(s) {
+        let Some(at) = def.continuous.iter().position(|e| std::ptr::eq(e, p.effect)) else {
+            continue;
+        };
+        let applied = pokemon(s).any(|(whose, pk)| applies(s, &p, whose, pk.stack[0]))
+            || [0, 1].into_iter().any(|player| applies_to_player(s, &p, player));
+        if !applied {
+            continue;
+        }
+        let on = pokemon(s).find(|(_, pk)| Some(pk.stack[0]) == p.holder);
+        let cards: Vec<Id> = match on {
+            Some((_, pk)) => pk.stack.last().into_iter().chain(&pk.attached).copied().collect(),
+            None => s.state.stadium.clone(),
+        };
+        out.extend(cards.into_iter().filter(is).map(|id| (id, at)));
+    }
+    out
 }
 
 /// Every continuous effect in play, with its owner and holder: the Stadium's, then each

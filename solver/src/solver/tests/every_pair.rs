@@ -16,16 +16,17 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 
 use super::can_attack::can_attack;
-use super::described::{in_play, label, lasting_words, parts, searched};
+use super::described::{in_play, label, lasting_words, parts, searched, words_of};
 use super::every_word::{
     Board, Case, InPlayNow, MOST, Route, SILENT, Spot, Used, Wants, assert_right, board_for, can_start,
     card_of, defs, effects, moves, on_threads, run, scripts,
 };
-use super::inert::SOLROCK;
+use super::inert::{SOLROCK, SWITCH};
 use super::*;
-use crate::cards::{self, CardDef, CardEffect};
+use crate::cards::{self, CardDef, CardEffect, Script};
 use crate::engine::continuous::{Role, Source, in_force};
-use crate::engine::{Command, Condition, ContinuousKind, InPlay, Pause, Pick, Restriction};
+use crate::engine::{Command, Condition, ContinuousKind, Effect, InPlay, Pause, Pick, Restriction};
+use crate::game::Id;
 use crate::solver::{Place, answer_sets};
 
 /// The suite runs one board in this many.
@@ -252,29 +253,100 @@ fn both_goals(case: &Case) -> Vec<Goal> {
 /// The most steps tried on one board for a line where both run.
 const STEPS: u32 = 4_000;
 
-/// Whether some line of the turn, played by the engine, has each of the cards' texts run or in
-/// force.
-fn both_run(case: &Case) -> bool {
-    let cards: Vec<&'static str> = case.cards.iter().map(|(p, _)| *p).collect();
-    let mut steps = STEPS;
-    line(&case.board.build(), &cards, vec![false; cards.len()], &mut steps)
+/// A text of a card, or one mode of it: its words, and how the engine shows that it ran.
+struct Text {
+    words: BTreeSet<String>,
+    ran: Ran,
 }
 
-fn line(s: &Session<'static>, cards: &[&'static str], mut ran: Vec<bool>, steps: &mut u32) -> bool {
+enum Ran {
+    /// The engine came to one of these effects.
+    Steps(Vec<Effect>),
+    /// The continuous effect at this place in the card file applies to something.
+    InForce(usize),
+}
+
+/// The texts of a card for this turn: each script with what it does whatever mode is chosen, each
+/// mode on its own, and each continuous effect.
+fn texts(def: &'static CardDef) -> Vec<Text> {
+    let named = |words: BTreeMap<String, _>| words.keys().map(|text| label(text)).collect();
+    let mut out = Vec::new();
+    let watching = def.when_benched.iter().map(|t| &t.script);
+    for script in scripts(def).into_iter().map(|(_, s)| s).chain(watching) {
+        let mut whole = script.clone();
+        for step in &mut whole.steps {
+            let Effect::Modes(modes) = step else { continue };
+            for mode in std::mem::take(modes) {
+                let of_mode = Script {
+                    steps: mode.clone(),
+                    ..Script::default()
+                };
+                out.push(Text {
+                    words: named(words_of(&of_mode)),
+                    ran: Ran::Steps(mode),
+                });
+            }
+        }
+        let steps = script.costs.iter().chain(&script.steps).cloned().collect();
+        out.push(Text {
+            words: named(words_of(&whole)),
+            ran: Ran::Steps(steps),
+        });
+    }
+    for (at, e) in def.continuous.iter().enumerate() {
+        out.push(Text {
+            words: lasting_words(e).iter().map(|(text, _)| label(text)).collect(),
+            ran: Ran::InForce(at),
+        });
+    }
+    let all: BTreeSet<String> = out.iter().flat_map(|t| t.words.clone()).collect();
+    assert_eq!(all, words(def), "{}", def.print);
+    out
+}
+
+/// A text of one of the board's two cards.
+type Of<'t> = (&'static str, &'t Text);
+
+/// Whether some line of the turn, played by the engine, has both texts run or in force, by the
+/// engine's own report: those of two cards, or with `one_card` of one.
+fn both_run(case: &Case, both: [Of; 2], one_card: bool) -> bool {
+    let mut steps = STEPS;
+    let ran = [BTreeSet::new(), BTreeSet::new()];
+    line(&case.board.build(), both, one_card, ran, &mut steps)
+}
+
+/// `ran`: the cards whose text it was each time, so far.
+fn line(
+    s: &Session<'static>,
+    both: [Of; 2],
+    one_card: bool,
+    mut ran: [BTreeSet<Id>; 2],
+    steps: &mut u32,
+) -> bool {
     if *steps == 0 {
         return false;
     }
     *steps -= 1;
     let state = s.state();
     let print = |id| state.print_of(id);
-    for (i, print_of) in cards.iter().enumerate() {
-        // Two copies of a card are both in force only as two.
-        let copy = cards[..=i].iter().filter(|p| *p == print_of).count();
-        ran[i] |= in_force(s, print_of) >= copy;
+    for ((of, text), ran) in both.iter().zip(&mut ran) {
+        match &text.ran {
+            Ran::Steps(effects) => {
+                let came = s.ran().iter();
+                let its = came.filter(|(id, effect)| print(*id) == Some(*of) && effects.contains(effect));
+                ran.extend(its.map(|(id, _)| *id));
+            }
+            Ran::InForce(at) => {
+                let on = in_force(s, of).into_iter().filter(|(_, i)| i == at);
+                ran.extend(on.map(|(id, _)| id));
+            }
+        }
     }
-    if ran.iter().all(|ran| *ran) {
+    let [first, second] = &ran;
+    if first.iter().any(|a| second.iter().any(|b| one_card || a != b)) {
         return true;
     }
+    let cards = both.map(|(print, _)| print);
     match s.pause() {
         Pause::Commands(0) => {
             let mut next = Vec::new();
@@ -283,25 +355,22 @@ fn line(s: &Session<'static>, cards: &[&'static str], mut ran: Vec<bool>, steps:
                 if legal.is_err() || matches!(command, Command::Attack { .. } | Command::EndTurn) {
                     continue;
                 }
-                let mut runs = runs(s, &command, cards);
-                // One play is of one of two copies.
-                if cards.len() == 2 && cards[0] == cards[1] && runs[0] {
-                    runs = vec![!ran[0], ran[0]];
-                }
-                let gains = runs.iter().zip(&ran).any(|(runs, ran)| *runs && !ran);
+                // One that uses a card whose text is still to run comes first.
+                let uses = uses(s, &command, &cards);
+                let gains = uses.iter().zip(&ran).any(|(uses, ran)| *uses && ran.is_empty())
+                    || (cards[0] == cards[1] && uses[0]);
                 // Copies of a card are tried once.
                 let like = alike(s, &command);
                 if !tried.contains(&like) {
                     tried.push(like);
-                    next.push((!gains, command, runs));
+                    next.push((!gains, command));
                 }
             }
-            next.sort_by_key(|(later, ..)| *later);
-            next.into_iter().any(|(_, command, runs)| {
+            next.sort_by_key(|(later, _)| *later);
+            next.into_iter().any(|(_, command)| {
                 let mut then = s.clone();
                 then.submit(command).unwrap();
-                let ran = ran.iter().zip(runs).map(|(a, b)| *a || b).collect();
-                line(&then, cards, ran, steps)
+                line(&then, both, one_card, ran.clone(), steps)
             })
         }
         Pause::Choice(choice) => {
@@ -319,7 +388,7 @@ fn line(s: &Session<'static>, cards: &[&'static str], mut ran: Vec<bool>, steps:
             answers.sort_by_key(|(without, fewer, _)| (*without, *fewer));
             answers.into_iter().take(12).any(|(.., picks)| {
                 let mut then = s.clone();
-                then.answer(&picks).is_ok() && line(&then, cards, ran.clone(), steps)
+                then.answer(&picks).is_ok() && line(&then, both, one_card, ran.clone(), steps)
             })
         }
         Pause::Chance(chance) => {
@@ -332,7 +401,7 @@ fn line(s: &Session<'static>, cards: &[&'static str], mut ran: Vec<bool>, steps:
             outcomes.into_iter().take(4).any(|(outcome, _)| {
                 let mut then = s.clone();
                 then.call(outcome).unwrap();
-                line(&then, cards, ran.clone(), steps)
+                line(&then, both, one_card, ran.clone(), steps)
             })
         }
         _ => false,
@@ -341,7 +410,7 @@ fn line(s: &Session<'static>, cards: &[&'static str], mut ran: Vec<bool>, steps:
 
 /// The command with each card as its print.
 fn alike(s: &Session, command: &Command) -> String {
-    let print = |id: &crate::game::Id| s.state().print_of(*id).map(String::from);
+    let print = |id: &Id| s.state().print_of(*id).map(String::from);
     match command {
         Command::PlayBasic { card } => format!("bench {:?}", print(card)),
         Command::PlayCard { card } => format!("play {:?}", print(card)),
@@ -351,11 +420,11 @@ fn alike(s: &Session, command: &Command) -> String {
     }
 }
 
-/// Whether the command runs each card's text.
-fn runs(s: &Session, command: &Command, cards: &[&'static str]) -> Vec<bool> {
+/// Whether the command uses each card: only the order `line` tries commands in, never what ran.
+fn uses(s: &Session, command: &Command, cards: &[&'static str]) -> Vec<bool> {
     let state = s.state();
     let of = |print: &&'static str| {
-        let is = |id: crate::game::Id| state.print_of(id) == Some(*print);
+        let is = |id: Id| state.print_of(id) == Some(*print);
         let def = cards::of(print).unwrap();
         let used: Vec<Used> = scripts(def).into_iter().map(|(used, _)| used).collect();
         let has = |u: Used| used.contains(&u);
@@ -384,10 +453,6 @@ fn every_word() -> BTreeSet<String> {
     let all = defs().flat_map(parts).flat_map(|(_, _, words)| words);
     all.map(|(text, _)| label(&text)).collect()
 }
-
-/// Munkidori: nothing in the rules stops two in one turn, but no board here has both used yet
-/// (issue #270).
-const OPEN: [&str; 1] = ["ASC-99"];
 
 /// Why no two cards with these words are both played in one turn, if the card files say.
 fn why_not(a: &str, b: &str) -> Option<&'static str> {
@@ -425,9 +490,6 @@ fn why_not(a: &str, b: &str) -> Option<&'static str> {
         {
             return Some("one Ability has them, used once a turn however many have it");
         }
-        if OPEN.contains(&a.print) {
-            return Some("OPEN: no board has two copies of the one card that has them both used");
-        }
     }
     None
 }
@@ -442,10 +504,18 @@ fn not_played() -> (usize, Vec<(String, String)>) {
         .collect();
     let played: Mutex<BTreeSet<(String, String)>> = Mutex::default();
     on_threads(&boards, &|case| {
-        let pairs = pairs_of(case);
-        let new = !pairs.is_subset(&played.lock().unwrap());
-        if new && both_run(case) {
-            played.lock().unwrap().extend(pairs);
+        let of = |(print, _): &(&'static str, Route)| (*print, texts(cards::of(print).unwrap()));
+        let first = of(&case.cards[0]);
+        let second = of(case.cards.last().unwrap());
+        let one_card = case.cards.len() == 1;
+        for a in &first.1 {
+            for b in &second.1 {
+                let pairs = pairs_of(a, b, one_card);
+                let new = !pairs.is_subset(&played.lock().unwrap());
+                if new && both_run(case, [(first.0, a), (second.0, b)], one_card) {
+                    played.lock().unwrap().extend(pairs);
+                }
+            }
         }
     });
     let played = played.into_inner().unwrap();
@@ -461,17 +531,11 @@ fn not_played() -> (usize, Vec<(String, String)>) {
     (played.len(), not)
 }
 
-/// The pairs of words a board has: one of each card's, or both of a card's on its own.
-fn pairs_of(case: &Case) -> BTreeSet<(String, String)> {
-    let of: Vec<BTreeSet<String>> = case
-        .cards
-        .iter()
-        .map(|(p, _)| words(cards::of(p).unwrap()))
-        .collect();
-    let (first, second) = (&of[0], of.last().unwrap());
+/// The pairs of words two texts have: one of each. Of one card, two different words.
+fn pairs_of(first: &Text, second: &Text, one_card: bool) -> BTreeSet<(String, String)> {
     let mut out = BTreeSet::new();
-    for a in first {
-        for b in second.iter().filter(|b| of.len() > 1 || *b != a) {
+    for a in &first.words {
+        for b in second.words.iter().filter(|b| !one_card || *b != a) {
             out.insert((a.min(b).clone(), a.max(b).clone()));
         }
     }
@@ -505,10 +569,8 @@ fn every_two_words_are_both_played_on_a_board() {
     assert!(!why.contains_key("NOT KNOWN"));
 }
 
-/// Every board of two copies of a card. Open: with two Dudunsparce, 17 questions' draws count cards
-/// as alike that a later position tells apart.
+/// Every board of two copies of a card.
 #[test]
-#[ignore = "fails: two Dudunsparce (issue #270)"]
 fn two_copies_have_the_plain_references_odds() {
     let out = run(&copies(), 1, false, MOST);
     assert_right(&out);
@@ -538,6 +600,7 @@ const RARE_CANDY: &str = "MEG-125";
 const WONDROUS_PATCH: &str = "PFL-94"; // Basic Psychic Energy, discard pile to a Benched Psychic Pokémon
 const ABRA: &str = "MEG-54"; // Basic, Psychic, Retreat Cost 1
 const PSYCHIC: &str = "MEE-5";
+const NIGHT_STRETCHER: &str = "ASC-196"; // a Pokémon or a Basic Energy, discard pile to the hand
 const EEVEE: &str = "TWM-135"; // Basic, Colorless
 const UMBREON: &str = "30C-91"; // from Eevee, Darkness, Retreat Cost 1
 const DUDUNSPARCE: &str = "PRE-80"; // draws 3, then goes into the deck
@@ -696,4 +759,74 @@ fn a_condition_on_the_bench_still_wants_its_pokemon_when_the_active_may_leave() 
     };
     let odds = odds(&b, &goal);
     assert!(close(odds, 1.0 / 7.0), "{odds}");
+}
+
+/// The first Dudunsparce draws 3 of the 7 and goes into the deck with its Dunsparce, and the other
+/// draws 3 of the 6 there are then: Switch, which brings Makuhita in, 3/7 + 4/7 × 3/6 = 5/7. Makuhita
+/// stays on the Bench whatever leaves, so no other Pokémon is wanted for the switch, before the
+/// first has left or after (`searched` checks it).
+#[test]
+fn a_bench_that_cannot_run_out_still_cannot_once_a_pokemon_has_left() {
+    let dudunsparce: (&[&str], &[&str]) = (&["PRE-79", DUDUNSPARCE], &[]);
+    let b = board(
+        &[(&[RIOLU], &[]), (&[MAKUHITA], &[]), dudunsparce, dudunsparce],
+        &[],
+        &[SWITCH, SOLROCK],
+    );
+    let odds = odds(&b, &in_play(MAKUHITA, Place::Active));
+    assert!(close(odds, 5.0 / 7.0), "{odds}");
+}
+
+/// Draw 2 Pokémon draws 2 of the 7 and Shared Draw 2 of the 5 left: Solrock 4 in 7. The Devolve Item
+/// then makes two Makuhita of the one Makuhita and Shared Draw Test Pokémon. It may also be played
+/// before Shared Draw is used, and another copy of that Pokémon is wanted then, so the copy in play
+/// doesn't make the one in the deck like any other card (`searched` checks it).
+#[test]
+fn a_copy_that_may_devolve_first_does_not_stand_in_for_another() {
+    let b = board(
+        &[
+            (&[DRAW_2_POKEMON], &[]),
+            (&[MAKUHITA, SHARED_DRAW_POKEMON], &[]),
+            (&[MAKUHITA], &[]),
+        ],
+        &[DEVOLVE_ITEM],
+        &[SOLROCK, SHARED_DRAW_POKEMON],
+    );
+    let two = Goal::InPlay {
+        cards: CardGroup {
+            names: vec![name(MAKUHITA)],
+            prints: Vec::new(),
+        },
+        at_least: 2,
+        place: Place::InPlay,
+    };
+    let goal = Goal::And {
+        parts: vec![in_hand(SOLROCK, 1), two],
+    };
+    let odds = odds(&b, &goal);
+    assert!(close(odds, 4.0 / 7.0), "{odds}");
+}
+
+/// Draw 2 Pokémon draws 2 of the 7, and with Fighting Energy among them Makuhita has one:
+/// 2 in 7. An Energy attached from the hand is worth no more than it was there, so Night Stretcher
+/// doesn't make the retreat that discards it matter once it is attached: Mega Lucario ex, which would free an
+/// Active Riolu, counts as any card before the draw and after (`searched` checks it).
+#[test]
+fn an_energy_attached_from_the_hand_is_not_worth_taking_back() {
+    let b = Board {
+        asleep: true,
+        discard: vec![SOLROCK],
+        ..board(
+            &[(&[DRAW_2_POKEMON], &[]), (&[MAKUHITA], &[]), (&[RIOLU], &[])],
+            &[NIGHT_STRETCHER],
+            &[FIGHTING, MEGA_LUCARIO_EX],
+        )
+    };
+    let goal = Goal::EnergyAttached {
+        pokemon: name(MAKUHITA),
+        energy: None,
+        at_least: 1,
+    };
+    let odds = odds(&b, &goal);
+    assert!(close(odds, 2.0 / 7.0), "{odds}");
 }

@@ -49,6 +49,9 @@ pub const ENERGY_DRAW_3_SUPPORTER: &str = "TEST-11";
 /// A Stage 1 Fighting Pokémon (from Makuhita) whose Ability draws 2 when it's played from the
 /// hand to evolve.
 pub const EVOLVE_DRAW_POKEMON: &str = "TEST-12";
+/// A Stage 1 Fighting Pokémon (from Makuhita) whose Ability draws 2, once a turn for all copies
+/// together (`test_only/shared_draw_test_pokemon.rs`).
+pub const SHARED_DRAW_POKEMON: &str = "TEST-59";
 /// A Stage 2 Fighting Pokémon (from Evolve Draw Pokémon) whose Ability draws 3 when it's played
 /// from the hand to evolve, Rare Candy included.
 pub const EVOLVE_DRAW_STAGE_2: &str = "TEST-13";
@@ -388,7 +391,11 @@ const TEST_ONLY_CARDS: &str = r#"[
        {"name": "Fair Tackle", "cost": ["Colorless", "Colorless", "Colorless"], "damage": "30", "text": "If Lively Stadium is in play, this attack costs {C}{C} less."}],
      "retreat": 1, "rules": [], "id": "TEST-57"},
     {"kind": "trainer", "name": "Attack Discount Item", "trainer": "Item", "id": "TEST-58",
-     "rules": ["During this turn, attacks used by your Pokémon cost {C}{C} less."]}
+     "rules": ["During this turn, attacks used by your Pokémon cost {C}{C} less."]},
+    {"kind": "pokemon", "name": "Shared Draw Test Pokémon", "stage": "Stage 1", "evolvesFrom": "Makuhita", "hp": 100,
+     "types": ["Fighting"], "tags": [],
+     "abilities": [{"name": "Shared Draw", "text": "Once during your turn, you may draw 2 cards. You can't use more than 1 Shared Draw Ability each turn."}],
+     "attacks": [], "retreat": 2, "rules": [], "id": "TEST-59"}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {
