@@ -15,6 +15,7 @@ card! {
 #[cfg(test)]
 mod tests {
     use crate::cards::testing::*;
+    use crate::engine::continuous::ability_removed;
     use crate::engine::{Command, Pause, Reason, Session};
     use crate::game::action::{ChangeKind, Loc, Zone};
 
@@ -49,6 +50,18 @@ mod tests {
         let (mut s, _) = with_discard_pile(&BLAZIKEN_EX, &[], &[WATCHTOWER], &[FIRE]);
         play(&mut s);
         assert_eq!(ability(&s), Some(Ok(())));
+    }
+
+    #[test]
+    fn the_opponents_colorless_pokemon_lose_theirs_too() {
+        for (print, removed) in [(MEOWTH_EX, Some(Reason::AbilitiesRemoved)), (CHIEN_PAO, None)] {
+            let mut s = facing(&[MAKUHITA, WATCHTOWER], 0, &[print, print], 1);
+            let theirs = [opponents_active(&s), benched(&s, 1)[0]];
+            assert_eq!(theirs.map(|p| ability_removed(&s, p)), [None, None]);
+            play(&mut s);
+            let now = theirs.map(|p| ability_removed(&s, p));
+            assert_eq!(now, [removed, removed], "{print}");
+        }
     }
 
     /// The opponent's Stadium: yours too, and one Benched from the hand has none once in play.

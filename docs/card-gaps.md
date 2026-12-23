@@ -141,6 +141,14 @@ file lands.
   SSP-178, Granite Cave DRI-166, Iron Defender MEG-118, Bouffalant SCR-119, Bronzong PRE-67, Steven's
   Carbink DRI-86, Klinklang BLK-63, Aurorus POR-24, Steelix DLR-52; of some kind only: Dewgong PFL-22,
   Sacred Charm PFL-93, Thick Scale ASC-211, Custom Vest DLR-91, Bronzong PBL-64.
+- **Two cards from the hand played as one Stadium** ("You cannot play this card by itself. You must combine 2
+  different Legendary Pyroduct from your hand to play as 1 Stadium card"): Legendary Pyroduct DLR-94 and DLR-95,
+  the two halves. Its effect has its words (`no_abilities().to(each_pokemon_in_play().that(evolution_pokemon()))`);
+  playing it doesn't: the engine plays one card, and `cards.json` has the two halves as prints of one card,
+  without this rule in its text (the source leaves it out;
+  [the printed card](https://pkmncards.com/card/legendary-pyroduct-delta-reign-dlr-094/)). Legendary Summit
+  DLR-96 and DLR-97, and Legendary Trench DLR-98 and DLR-99, look like the same kind in the data (two prints in a row);
+  their printed rule isn't checked yet. Their effects need words too.
 - **"isn't affected by Resistance" alone**: Excadrill ex BLK-46 (Rock Tumble; Piercing Drill is
   `damage_to`).
 
