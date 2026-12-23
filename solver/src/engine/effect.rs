@@ -2595,7 +2595,9 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             };
             s.wait(step, Pause::Choice(choice))
         }
-        Step::EvolveFound { player, ref print } => {
+        Step::EvolveFound {
+            player, ref print, ..
+        } => {
             let card = s.cards.of_print(print).expect("found by the card data");
             let onto = s.listed(|| evolves_from_yours(s, player, card));
             let choice = Choice {
@@ -3276,7 +3278,7 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
             return share_found(s, player, effect, cards, left_out, in_hand + 1);
         }
         Step::Effect { player, effect } | Step::SearchFound { player, effect, .. } => (player, effect),
-        Step::EvolveFound { player, print } => {
+        Step::EvolveFound { player, print, .. } => {
             let onto = card_pick(picks.into_iter().next().expect("min 1"));
             s.note_read(onto);
             // From the deck straight onto the Pokémon: not played from the hand.
@@ -3452,9 +3454,13 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
                 bench,
             })
         }
-        Effect::EvolveFromDeck { .. } => {
+        effect @ Effect::EvolveFromDeck { .. } => {
             if let Some(Pick::Print(print)) = picks.into_iter().next() {
-                s.queue.push_front(Step::EvolveFound { player, print });
+                s.queue.push_front(Step::EvolveFound {
+                    player,
+                    effect,
+                    print,
+                });
             }
             Ok(())
         }

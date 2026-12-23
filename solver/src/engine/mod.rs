@@ -310,9 +310,10 @@ enum Step {
         count: u32,
     },
     /// An `EvolveFromDeck`, once the card is found: which of the player's Pokémon that it
-    /// evolves from it goes onto.
+    /// evolves from it goes onto (`effect` is the `EvolveFromDeck`).
     EvolveFound {
         player: Player,
+        effect: Effect,
         print: Print,
     },
     /// Rare Candy, once the Basic is chosen: a Stage 2 from the hand onto it.
@@ -1509,6 +1510,7 @@ impl<'c> Session<'c> {
                 | Step::SearchDeck { effect, .. }
                 | Step::SearchFound { effect, .. }
                 | Step::AttachFound { effect, .. }
+                | Step::EvolveFound { effect, .. }
                 | Step::AttachOnto { effect, .. }
                 | Step::LookFound { effect, .. } => Some(effect),
                 _ => None,

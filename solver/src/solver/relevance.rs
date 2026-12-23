@@ -74,6 +74,9 @@ struct Turn<'a> {
     /// The player's prints that a step left of the play being resolved may attach from outside play:
     /// that play's own limits are reached, so it isn't one that can still be made (`Now::runs`).
     attaching: BTreeSet<&'a str>,
+    /// The moves into play such a step may still make, as `Now::arrives` has them, each with the
+    /// player's print.
+    arriving: Vec<(&'a str, (At, At))>,
     /// The names of the player's Pokémon in play, each with what an effect has to lift for it to
     /// evolve now.
     evolvable: BTreeSet<(&'a str, Option<Lifts>)>,
@@ -128,6 +131,16 @@ impl Now<'_, '_> {
     /// Whether a Pokémon of this print may come into play, as a new one or on top of one.
     fn comes_into_play(&self, i: usize) -> bool {
         self.arrives[i].iter().any(|(_, to)| is_pokemon_spot(*to))
+    }
+
+    /// What an effect has to lift for a Pokémon of this print to evolve this turn once it comes into
+    /// play, for each way it may: as a new one, or on top of one.
+    fn once_there(&self, i: usize) -> impl Iterator<Item = Option<Lifts>> {
+        let spots = self.arrives[i].iter().filter(|(_, to)| is_pokemon_spot(*to));
+        spots.map(|(_, to)| match to {
+            At::Evolving(_) => self.lift_evolved,
+            _ => self.lift_new,
+        })
     }
 }
 
@@ -666,6 +679,16 @@ impl<'a> Relevance<'a> {
             drawing: ahead.iter().any(|m| self::draws(m)),
             finding: moved(&searches_deck),
             attaching: moved(&attaches),
+            arriving: {
+                let from_outside =
+                    |m: &&&Move| m.whose.yours() && is_pokemon_spot(m.to) && !self::in_play(m.from);
+                let moves = ahead.iter().filter(from_outside);
+                let each = moves.flat_map(|m| {
+                    let passing = self.prints.iter().filter(|(_, _, c, _)| m.cards.passes(c));
+                    passing.map(|(p, ..)| (*p, (m.from, m.to)))
+                });
+                each.collect()
+            },
             reached: self
                 .limits
                 .iter()
@@ -751,6 +774,14 @@ impl<'a> Relevance<'a> {
             let runs = now.runs.iter().flatten().chain(&now.stadium_runs);
             let plays = now.game.iter().copied().chain(runs.map(|run| &**run));
             let mut joins: Vec<(usize, (At, At))> = Vec::new();
+            for (i, (print, _, card, _)) in self.prints.iter().enumerate() {
+                for &(_, (from, to)) in turn.arriving.iter().filter(|(p, _)| p == print) {
+                    let known = now.arrives[i].contains(&(from, to)) || joins.contains(&(i, (from, to)));
+                    if !known && self.puts_on(to, card, &now) {
+                        joins.push((i, (from, to)));
+                    }
+                }
+            }
             for m in plays.flat_map(|play| &play.does.moves) {
                 let already_there = in_play(m.from) && m.from != At::Stack;
                 if !m.whose.yours() || !in_play(m.to) || already_there {
@@ -780,10 +811,14 @@ impl<'a> Relevance<'a> {
     /// engine's word for those in play and for one that comes into play or evolves first.
     fn lands(&self, m: &Move, card: &Card, now: &Now<'a, '_>) -> bool {
         match (m.from, m.to) {
-            (_, At::Evolving(_)) => self.evolves_from(m.to, card, now).next().is_some(),
-            (At::Stack, _) => now.stacked.contains(card.name.as_str()),
-            _ => true,
+            (At::Stack, to) if !matches!(to, At::Evolving(_)) => now.stacked.contains(card.name.as_str()),
+            _ => self.puts_on(m.to, card, now),
         }
+    }
+
+    /// Whether there may be a Pokémon for the card to go on, for a move that puts it on one.
+    fn puts_on(&self, to: At, card: &Card, now: &Now<'a, '_>) -> bool {
+        !matches!(to, At::Evolving(_)) || self.evolves_from(to, card, now).next().is_some()
     }
 
     /// The names of the player's Pokémon this card may be put on top of, this turn.
@@ -812,17 +847,8 @@ impl<'a> Relevance<'a> {
         card: &'s Card,
         now: &'s Now<'a, '_>,
     ) -> impl Iterator<Item = (&'a str, Option<Lifts>)> + 's {
-        let new = self
-            .prints
-            .iter()
-            .zip(&now.arrives)
-            .flat_map(|((_, _, c, _), arrives)| {
-                let spots = arrives.iter().filter(|(_, to)| is_pokemon_spot(*to));
-                spots.map(|(_, to)| match to {
-                    At::Evolving(_) => (c.name.as_str(), now.lift_evolved),
-                    _ => (c.name.as_str(), now.lift_new),
-                })
-            });
+        let mine = self.prints.iter().enumerate();
+        let new = mine.flat_map(|(i, (_, _, c, _))| now.once_there(i).map(|lift| (c.name.as_str(), lift)));
         // A card under another, once a play takes that one off.
         let taken_off = |m: &Move| m.whose.yours() && m.from == At::Stack;
         let devolves = self.any_run(now, |run| run.does.moves.iter().any(taken_off));
@@ -1282,17 +1308,21 @@ impl<'a> Relevance<'a> {
             for needs in &play.needs {
                 self.want(needs, now, w);
             }
-            // A Pokémon not in play yet it could evolve from.
-            if matches!(m.to, At::Evolving(_)) {
-                let from: Vec<&str> = self.evolves_from(m.to, card, now).collect();
-                let At::Evolving(onto) = m.to else {
-                    unreachable!("matched")
-                };
-                let there = |name: &str| {
-                    let mut in_play = now.evolvable.iter().filter(|(n, _)| *n == name);
-                    in_play.any(|&(_, lift)| self.may_evolve(onto, name, lift, card, now))
-                };
-                self.want_in_play(now, w, |c| from.contains(&c.name.as_str()) && !there(&c.name));
+            self.want_one_to_evolve(m.to, card, now, w);
+        }
+    }
+
+    /// Adds the Pokémon that may come into play and then have the card put on top of them by a move
+    /// there. One in play already doesn't make up for them: it may evolve first, and another card like
+    /// this one would still want one.
+    fn want_one_to_evolve(&self, to: At, card: &Card, now: &Now<'a, '_>, w: &mut Wants<'a>) {
+        let At::Evolving(onto) = to else { return };
+        for (i, (print, _, c, _)) in self.prints.iter().enumerate() {
+            let name = c.name.as_str();
+            let may = |lift| self.may_evolve(onto, name, lift, card, now);
+            if onto.takes(self.cards, card, name) && now.once_there(i).any(may) {
+                w.loose.insert(print);
+                w.in_play.insert(print);
             }
         }
     }
@@ -1767,6 +1797,14 @@ impl<'a> Relevance<'a> {
             let switches = matches!(m.from, At::Bench | At::Active) && in_play(m.to) && w.active;
             if switches && (!m.cards.is_any() || self.bench_may_run_out(now, w)) {
                 self.want_in_play(now, w, |c| m.cards.passes(c));
+            }
+            // A card it puts on a Pokémon wants one it may go on.
+            if matches!(m.to, At::Evolving(_)) {
+                for (i, (print, _, card, _)) in self.prints.iter().enumerate() {
+                    if w.in_play.contains(print) && m.cards.passes(card) && self.may_be_at(m.from, now, i) {
+                        self.want_one_to_evolve(m.to, card, now, w);
+                    }
+                }
             }
             // With no other Pokémon in play once this one leaves, the game is lost.
             if leaves_play(m) && m.from != At::Bench && self.bench_may_run_out(now, w) {

@@ -272,8 +272,9 @@ worked out from the history like the setup:
     the Stage 1): `NotInHand`, `NotInPlay`, `DoesNotEvolveFrom`, `FirstTurn` (global turns
     1 and 2: either player's first turn), `PutIntoPlayThisTurn` (the `entered_play_turn`
     query), `EvolvedThisTurn` (`last_evolved_turn`), `DevolvedThisTurn` (an effect devolved it). The
-    last four are lifted by an effect that lets this Pokémon evolve into this card early
-    (`can_evolve_the_turn_played`: not on the first turn; `can_evolve_on_your_first_turn_or_the_turn_played`),
+    last four are lifted, each as far as the effect's text goes, by an effect that lets this Pokémon evolve into this card early
+    (`can_evolve_the_turn_played`: not on the first turn, nor one devolved this turn;
+    `can_evolve_on_your_first_turn_or_the_turn_played`: all four),
     when it is in force on this board, its condition included. An effect that evolves a Pokémon with its
     own text's limits keeps them: Rare Candy never evolves a Pokémon put into play this turn (rulings:
     `docs/rulings.md`). One `move` onto the stack; the record

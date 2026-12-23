@@ -82,7 +82,7 @@ impl From<Whose> for Side {
 }
 
 /// Which of a side's Pokémon a card is attached to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum On {
     Active,
     Benched,
@@ -90,7 +90,7 @@ pub(crate) enum On {
 }
 
 /// Which Pokémon a card may be put on to evolve it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Onto {
     /// The one it says it evolves from.
     EvolvesFrom,
@@ -112,7 +112,7 @@ impl Onto {
 }
 
 /// Where a card is, for what an effect moves.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum At {
     Hand,
     /// The deck, in no known order.
@@ -634,7 +634,14 @@ impl Reader {
         }
         let does = match self.hidden == Some(Word::of_continuous(effect)) {
             true => Does::not_known(HIDDEN),
-            false => self.reading(when.as_ref(), changed(kind)),
+            false => {
+                let theirs = matches!(kind, ContinuousKind::Modifier(ModifierKind::EvolveEarly(_))) && !own;
+                let changed = match theirs {
+                    true => Does::nothing("the opponent's Pokémon don't evolve during your turn"),
+                    false => changed(kind),
+                };
+                self.reading(when.as_ref(), changed)
+            }
         };
         needs.extend(does.needs);
         Lasting {

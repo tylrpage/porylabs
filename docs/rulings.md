@@ -92,6 +92,8 @@ Where each is built is in brackets; the spec there has the detail.
 - An Ability that says a Pokémon can evolve the turn it's played also lets it after Strange Timepiece
   devolved it ([TPCi Rules Team, 2026-04-09](https://compendium.pokegym.net/ruling/2327/), of Eevee's
   Boosted Evolution; the same wording on Shelmet, Karrablast and Luxio is read the same).
+  Forest of Vitality isn't read that way: no ruling says so, and no effect in Standard devolves a
+  Grass Pokémon of yours, so it makes no difference today. (2026-12-23, to confirm)
 - Salvatore, read as Wally: not with no card there is that evolves from one of your Pokémon and
   passes ([TPCi Rules Team, 2018-07-26](https://compendium.pokegym.net/ruling/997/)); on a Pokémon that
   evolved this turn too ([2017-03-16](https://compendium.pokegym.net/ruling/996/)). The card isn't played from

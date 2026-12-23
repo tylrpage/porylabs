@@ -18,6 +18,11 @@ const SHINX: &str = "POR-26";
 const LUXIO: &str = "POR-27";
 const LUXRAY: &str = "POR-28"; // Stage 2
 const PIKACHU_EX: &str = "PRE-28";
+const SALVATORE: &str = "TEF-160"; // evolves one of your Pokémon with a card from the deck
+const MEGA_LUCARIO_EX: &str = "ASC-113"; // Stage 1 from Riolu, no Ability
+const SNIVY: &str = "BLK-1";
+const SERVINE: &str = "BLK-2"; // Stage 1
+const SERPERIOR: &str = "POR-6"; // Stage 2, no Ability
 const EEVEE: &str = "PRE-74"; // Boosted Evolution
 const PLAIN_EEVEE: &str = "DLR-78"; // no Ability
 const ESPEON: &str = "30C-69"; // {P}
@@ -70,6 +75,7 @@ fn hiding(board: &Board, goal: &Goal, hidden: Option<Word>) -> f64 {
     match forward_with(&question, with, &|_| false, &mut |_| {}).unwrap() {
         Found::Odds(odds) => {
             assert!(odds.whole);
+            assert!(odds.work.told_apart.is_empty(), "{:?}", odds.work.told_apart);
             odds.odds
         }
         Found::AlreadyTrue => panic!("already true"),
@@ -163,4 +169,81 @@ fn one_that_evolves_away_ends_the_others_leave_to() {
         let plain = odds_within(cards(), record, node, &goal, turn, PLAIN, 100_000).unwrap();
         assert_eq!(plain.0, GoalOdds::Odds { odds: expected }, "{goal:?}");
     }
+}
+
+/// Salvatore evolves a Pokémon put into play or evolved this turn: the one it goes on is played first,
+/// from the hand or once drawn (one of the 2 drawn of the deck's 9 is Riolu, and Mega Lucario ex isn't
+/// the other: 1 - 1 and 7 of 36 pairs).
+#[test]
+fn the_pokemon_a_card_from_the_deck_evolves_is_played_first() {
+    let mega = in_play(MEGA_LUCARIO_EX, Place::InPlay);
+    let with = |pokemon: &[&[&'static str]], hand: &[&'static str], deck: &[&'static str]| {
+        let mut b = board(pokemon, hand);
+        b.deck.extend(deck);
+        b
+    };
+    let makuhita: &[&'static str] = &["MEG-72"];
+    let drawer: &[&'static str] = &[DRAW_2_POKEMON];
+    let stage_2 = in_play(SERPERIOR, Place::InPlay);
+    for (b, goal, expected) in [
+        (
+            with(&[makuhita], &[RIOLU, SALVATORE], &[MEGA_LUCARIO_EX]),
+            &mega,
+            1.0,
+        ),
+        (
+            with(&[makuhita], &[RIOLU, BLANK_ITEM], &[MEGA_LUCARIO_EX]),
+            &mega,
+            0.0,
+        ),
+        (
+            with(&[makuhita, drawer], &[SALVATORE], &[RIOLU, MEGA_LUCARIO_EX]),
+            &mega,
+            7.0 / 36.0,
+        ),
+        (
+            with(&[&[SNIVY]], &[SERVINE, SALVATORE], &[SERPERIOR]),
+            &stage_2,
+            1.0,
+        ),
+        (
+            with(&[&[SNIVY]], &[SERVINE, BLANK_ITEM], &[SERPERIOR]),
+            &stage_2,
+            0.0,
+        ),
+    ] {
+        assert!(
+            (odds(&b, goal) - expected).abs() < 1e-12,
+            "{:?}: {}",
+            b.hand,
+            odds(&b, goal)
+        );
+        let s = b.build();
+        let (record, turn) = (s.record(), Horizon::ThisTurn);
+        let node = record.main_line_end();
+        let plain = odds_within(cards(), record, node, goal, turn, PLAIN, 1_000_000).unwrap();
+        let GoalOdds::Odds { odds: plain } = plain.0 else {
+            panic!("{:?}", plain.0)
+        };
+        assert!((plain - expected).abs() < 1e-12, "{:?}: {plain}", b.hand);
+    }
+}
+
+/// Snivy in play and 2 Servine and Forest of Vitality in hand: once the one in play evolves, a second
+/// Snivy matters, 1 of the deck's 8 cards, of which 2 are drawn. A Snivy in play doesn't make it one
+/// that can't help.
+#[test]
+fn another_one_to_evolve_is_wanted_while_one_is_in_play() {
+    let mut goal = in_play(SERVINE, Place::InPlay);
+    let Goal::InPlay { at_least, .. } = &mut goal else {
+        unreachable!()
+    };
+    *at_least = 2;
+    let with = |card: &'static str| {
+        let mut b = board(&[&[SNIVY], &[DRAW_2_POKEMON]], &[SERVINE, SERVINE, card]);
+        b.deck.push(SNIVY);
+        b
+    };
+    assert_eq!(odds(&with(FOREST), &goal), 0.25);
+    assert_eq!(odds(&with(BLANK_ITEM), &goal), 0.0);
 }

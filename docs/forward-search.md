@@ -71,7 +71,10 @@ much that effect has to lift (`Session::lift_to_evolve`, `lift_to_evolve_once_pl
 counts for a Pokémon and the card onto it when it is in play or can still get there, its description takes
 both, it lifts enough, and its condition could hold; then playing it, and what makes its condition hold
 (the Pokémon it names, a switch, a new opponent's Active), helps. Relevance only proposes: the
-engine checks each `Evolve` on its own board.
+engine checks each `Evolve` on its own board. A card put on a Pokémon, by the game's own evolving or by an
+effect (Salvatore), wants every Pokémon that may still come into play and take it, though
+one that may is in play: that one may evolve first. While
+such an effect is being resolved its moves still count, though its card's limit is reached.
 A goal's Pokémon that can't get into play this way is a final 0%. A card attached in play isn't gone while something takes cards from the
 discard pile, since the retreat discards Energy (`Returns::attached`; the line rules' ceiling and the
 exhaustive search read it too). For Energy a Pokémon is short of, one attached to another isn't gone
