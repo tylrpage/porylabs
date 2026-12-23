@@ -23,7 +23,10 @@ use std::sync::LazyLock;
 
 use super::describe::{At, How, On, describe};
 use crate::cards::{self, Script};
-use crate::engine::{BenchOf, BenchedFrom, BenchedPokemon, Condition, Count, Effect, Filter, Trigger, Whose};
+use crate::engine::{
+    BenchOf, BenchedFrom, BenchedPokemon, Condition, Count, Effect, Filter, Leaving, LeavingFrom, Trigger,
+    Whose,
+};
 use crate::game::action::Zone;
 
 /// Every card passes: what an unknown kind may read or take.
@@ -158,6 +161,16 @@ pub(crate) struct EffectFacts<'a> {
     /// on (Genesect's ACE Nullifier), ticket M6b 11. Its other facts stay the unknown kind's.
     pub(crate) discards_tools: bool,
 }
+
+/// "up to 2 Pokémon Tools attached to Pokémon (yours or your opponent's)", discarded: the one value
+/// of `Effect::Leave` with a line rule of its own.
+static DISCARDS_TOOLS: LazyLock<Effect> = LazyLock::new(|| {
+    use crate::cards::dsl::{any_pokemon_in_play, attached, every, leaves_play, pokemon_tool, up_to};
+    leaves_play(
+        attached(pokemon_tool(), up_to(2), every(any_pokemon_in_play())),
+        Zone::Discard,
+    )
+});
 
 impl EffectFacts<'static> {
     /// An effect that does nothing the solver reads.
@@ -328,12 +341,37 @@ impl Effect {
                 ..q
             },
             Effect::FlipCoin { .. } => q,
-            Effect::ShuffleThisPokemonIntoDeck => EffectFacts {
-                harmless: false,
-                returns_from_play: true,
-                takes_from_play: true,
-                fills_deck: true,
-                ..q
+            // The Pokémon whose text it is leaves play, or cards attached to it do.
+            Effect::Leave {
+                what:
+                    what @ (Leaving::Pokemon(LeavingFrom::ThisPokemon)
+                    | Leaving::Attached {
+                        from: LeavingFrom::ThisPokemon,
+                        ..
+                    }),
+                to,
+            } => {
+                let whole = matches!(what, Leaving::Pokemon(_));
+                EffectFacts {
+                    harmless: false,
+                    // The line rules read only a Pokémon that shuffles itself into the deck.
+                    classified: whole && *to == Zone::Deck,
+                    returns_from_play: *to != Zone::Discard,
+                    takes_from_play: whole,
+                    to_hand_from_play: (*to == Zone::Hand).then_some(&ANY),
+                    moves_cards: *to == Zone::Hand,
+                    fills_deck: *to == Zone::Deck,
+                    ..q
+                }
+            }
+            // Other cards leaving play: no line rule reads them, but for Tools chosen from every
+            // Pokémon in play and discarded.
+            Effect::Leave {
+                what: Leaving::Pokemon(_) | Leaving::Attached { .. } | Leaving::Stadium,
+                to: _,
+            } => EffectFacts {
+                discards_tools: *self == *DISCARDS_TOOLS,
+                ..EffectFacts::UNKNOWN
             },
             Effect::DrawUntil { .. } => EffectFacts {
                 harmless: false,
@@ -402,11 +440,6 @@ impl Effect {
                 touches_opponents_hand: true,
                 ..q
             },
-            // Discards Tools from both players' Pokémon in play: no line rule reads it yet.
-            Effect::DiscardTools { .. } => EffectFacts {
-                discards_tools: true,
-                ..EffectFacts::UNKNOWN
-            },
             Effect::Unclassified => EffectFacts::UNKNOWN,
         }
     }
@@ -449,7 +482,7 @@ impl Effect {
             | Effect::ShuffleHandIntoDeck { .. }
             | Effect::EvolveSkippingStage1
             | Effect::Draw { .. }
-            | Effect::ShuffleThisPokemonIntoDeck
+            | Effect::Leave { .. }
             | Effect::SpecialCondition { .. }
             | Effect::DrawUntil { .. }
             | Effect::Lockout(_)
@@ -460,7 +493,6 @@ impl Effect {
             | Effect::Devolve { .. }
             | Effect::HandToDeckBottom { .. }
             | Effect::OpponentDraws { .. }
-            | Effect::DiscardTools { .. }
             | Effect::ThisTurn(_)
             | Effect::SelfDamage { .. }
             | Effect::AttackDamage { .. }

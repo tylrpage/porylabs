@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use super::*;
 use crate::cards::Review;
 use crate::cards::dsl::put_onto_bench;
-use crate::cards::dsl::*;
+use crate::cards::dsl::{self, *};
 
 // ---- a description in words ----------------------------------------------------------------
 
@@ -512,6 +512,7 @@ fn filters() -> Vec<(&'static str, Vec<(String, Row)>)> {
         ("evolution_pokemon", evolution_pokemon()),
         ("basic_energy", basic_energy()),
         ("energy", energy()),
+        ("special_energy", special_energy()),
         ("or", pokemon().or(energy())),
         ("hp_at_most", any_card().hp_at_most(70)),
         ("without_rule_box", any_card().without_rule_box()),
@@ -646,7 +647,7 @@ fn listed() -> Vec<Listed> {
     let moving = |from, to| move_damage_counters(up_to(3), from, to);
     let theirs = || every(pokemon_in_play(Opponents));
     // Which Pokémon an attack does its damage to.
-    let done_to = |to: Damaged| {
+    let done_to = |to: WhichPokemon| {
         unread(
             effect(damage_to(100, to)),
             effect(damage_to(100, theirs())),
@@ -919,11 +920,6 @@ fn listed() -> Vec<Listed> {
             moves,
             one(effect(evolve_skipping_stage_1())),
         ),
-        word(
-            "discard_tools_in_play",
-            moves,
-            one(effect(discard_tools_in_play(up_to(2)))),
-        ),
         word("shuffle_deck", moves, one(effect(shuffle_deck()))),
         word(
             "shuffle_hand_into_deck",
@@ -976,10 +972,72 @@ fn listed() -> Vec<Listed> {
             one(effect(move_between_your_pokemon(energy()))),
         ),
         word("devolve", moves, one(effect(devolve(pokemon())))),
+        word("leaves_play", moves, {
+            type What = (&'static str, fn() -> Leaving);
+            let whats: [What; 4] = [
+                ("whole(this_pokemon())", || dsl::whole(this_pokemon())),
+                ("attached(energy(), all(), this_pokemon())", || {
+                    dsl::attached(energy(), all(), this_pokemon())
+                }),
+                (
+                    "attached(pokemon_tool(), 1, every(pokemon_in_play(Opponents)))",
+                    || dsl::attached(pokemon_tool(), 1, every(pokemon_in_play(Opponents))),
+                ),
+                ("the_stadium()", the_stadium),
+            ];
+            let to = [("Hand", Hand), ("Discard", Discard), ("Deck", Deck)];
+            let row = |(w, what): &(&str, fn() -> Leaving)| {
+                let what = *what;
+                to.map(|(z, zone)| (format!("`{w}` to `{z}`"), effect(leaves_play(what(), zone))))
+            };
+            whats.iter().flat_map(row).collect()
+        }),
         word(
-            "shuffle_this_pokemon_into_deck",
+            "whole",
             moves,
-            one(effect(shuffle_this_pokemon_into_deck())),
+            each_of(&sides(), |side| {
+                effect(leaves_play(dsl::whole(choose(1, pokemon_in_play(side))), Hand))
+            }),
+        ),
+        word(
+            "attached",
+            moves,
+            each_of(&sides(), |side| {
+                effect(leaves_play(
+                    dsl::attached(energy(), 1, choose(1, pokemon_in_play(side))),
+                    Discard,
+                ))
+            }),
+        ),
+        word(
+            "the_stadium",
+            moves,
+            one(effect(leaves_play(the_stadium(), Discard))),
+        ),
+        word(
+            "this_pokemon",
+            moves,
+            rows([
+                (
+                    "as a step",
+                    effect(leaves_play(dsl::attached(energy(), 1, this_pokemon()), Discard)),
+                ),
+                (
+                    "as a cost",
+                    script(only_if(leaves_play(
+                        dsl::attached(energy(), 1, this_pokemon()),
+                        Discard,
+                    ))),
+                ),
+            ]),
+        ),
+        word(
+            "any_pokemon_in_play",
+            moves,
+            one(effect(leaves_play(
+                dsl::attached(pokemon_tool(), up_to(2), every(any_pokemon_in_play())),
+                Discard,
+            ))),
         ),
         word(
             "during_this_turn",
@@ -1016,6 +1074,14 @@ fn listed() -> Vec<Listed> {
             rows([("`exactly(2)`", effect(discard(Hand, exactly(2))))]),
         ),
         word("any_number", amounts, one(effect(discard(Hand, any_number())))),
+        word(
+            "all",
+            amounts,
+            one(effect(leaves_play(
+                dsl::attached(energy(), all(), this_pokemon()),
+                Discard,
+            ))),
+        ),
         word(
             "opponents_benched_pokemon",
             amounts,

@@ -37,6 +37,7 @@ use ts_rs::TS;
 use super::bound::Bound;
 use super::describe::{Reader, describe};
 use super::key::{Key, Keys, own_deck};
+use super::line_path::LinePath;
 use super::map::chance::{Groups, groups_of};
 pub use super::relevance::NotSupported;
 use super::relevance::{Dealt, Relevance, Relevant, searches_to_hand};
@@ -205,6 +206,7 @@ struct Forward<'a, 'f> {
     bound: Option<Bound<'a>>,
     /// The values of the coarse passes, and of the others.
     table: RefCell<HashMap<Key, [Option<Kept>; 2]>>,
+    path: LinePath,
     /// This pass's draws start in few groups.
     coarse: Cell<bool>,
     /// The positions after which a coarse pass gives way.
@@ -315,6 +317,7 @@ pub(crate) fn forward_with(
         bound,
         search,
         table: RefCell::default(),
+        path: LinePath::default(),
         coarse: Cell::new(false),
         until: Cell::new(u64::MAX),
         gave_way: Cell::new(false),
@@ -573,6 +576,9 @@ impl<'a> Forward<'a, '_> {
                 at_any_reach = kept.whole;
             }
         }
+        if self.path.comes_back(key.as_ref()) {
+            return Ok(0.0);
+        }
         // The most it can be worth at any reach.
         let bound = match (&self.bound, own) {
             (Some(bound), Some(own)) => {
@@ -589,7 +595,9 @@ impl<'a> Forward<'a, '_> {
         // The plays that only draw aren't tried without a draw left: cut off.
         let outer = self.cut.replace(relevant.more_with_draws);
         let enough = |odds: f64| odds >= most.min(bound) - NEAR;
+        let entered = self.path.enter(key.as_ref());
         let (odds, all_tried) = self.best_play(s, &relevant, &enough, least, key.as_ref())?;
+        self.path.leave(key.as_ref(), &entered);
         // `most` was only so with this reach left: with more, a play not tried may be worth more.
         if !all_tried && !at_any_reach {
             self.cut.set(true);
@@ -600,10 +608,12 @@ impl<'a> Forward<'a, '_> {
         if self.stopped.get() {
             self.cut.set(true);
             let floor = self.kept(key.as_ref()).map_or(0.0, |kept| kept.floor);
+            self.path.resume(entered);
             return Ok(odds.max(floor));
         }
         self.cut.set(outer || !whole);
         self.keep(key, odds, odds > least || odds <= 0.0, whole, reach);
+        self.path.resume(entered);
         Ok(odds)
     }
 
@@ -654,7 +664,7 @@ impl<'a> Forward<'a, '_> {
     }
 
     fn keep(&self, key: Option<Key>, odds: f64, exact: bool, whole: bool, reach: f64) {
-        if let Some(key) = key {
+        if let Some(key) = key.filter(|_| self.path.may_store()) {
             let mut table = self.table.borrow_mut();
             let of = &mut table.entry(key).or_default()[self.coarse.get() as usize];
             let before = of.map_or(0.0, |kept| kept.floor);

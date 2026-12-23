@@ -9,7 +9,10 @@ card! {
     name: "Tool Scrapper",
     print: "ASC-212",
     review: Draft,
-    item: discard_tools_in_play(up_to(2)),
+    item: leaves_play(
+        attached(pokemon_tool(), up_to(2), every(any_pokemon_in_play())),
+        Discard,
+    ),
 }
 
 #[cfg(test)]

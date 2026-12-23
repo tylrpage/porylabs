@@ -27,9 +27,9 @@ use crate::cards::{
 };
 use crate::engine::continuous::{CostChange, Source, Target};
 use crate::engine::{
-    BenchOf, BenchedFrom, BenchedPokemon, Condition, ContinuousEffect, ContinuousKind, Count, Damaged, Each,
-    Effect, Filter, InPlay, ModifierKind, Property, PutOntoBench, Restriction, Role, Session, Trigger, Whose,
-    skips_stage_1,
+    BenchOf, BenchedFrom, BenchedPokemon, Condition, ContinuousEffect, ContinuousKind, Count, Each, Effect,
+    Filter, InPlay, Leaving, LeavingFrom, ModifierKind, Pokemons, Property, PutOntoBench, Restriction, Role,
+    Session, Trigger, WhichPokemon, Whose, skips_stage_1,
 };
 use crate::game::action::{ConditionKind, Zone};
 use crate::game::queries::{
@@ -593,7 +593,8 @@ impl Reader {
             self.effect(effect, &mut all);
         }
         let mut does = Does::default();
-        let mut needs = Vec::new();
+        // A cost in play has to be there; one in the hand is among the moves.
+        let mut needs: Vec<Needs> = costs.iter().filter_map(cost_in_play).collect();
         let mut missing = Vec::new();
         for condition in conditions.iter().chain(unless) {
             match self.condition(*condition) {
@@ -809,15 +810,7 @@ impl Reader {
             Effect::When { condition, then: _ } => {
                 self.reading(Some(*condition), Does::nothing("it only asks a condition"))
             }
-            Effect::ShuffleThisPokemonIntoDeck => {
-                let this = |from| yours(&ANY, from, At::Deck, How::This, u32::MAX);
-                Does::moves([
-                    this(At::InPlay),
-                    this(At::Stack),
-                    this(At::Attached(On::Any)),
-                    yours(&ANY, At::PlaceInDeck, At::Deck, How::All, u32::MAX),
-                ])
-            }
+            Effect::Leave { what, to } => leaving(what, *to),
             Effect::SpecialCondition { whose, condition } => match (whose, condition) {
                 // The three replace each other: Confused in place of Asleep may retreat.
                 (
@@ -919,14 +912,6 @@ impl Reader {
             Effect::OpponentDraws { count } => {
                 Does::moves([of(Side::Opponents, &ANY, At::Deck, At::Hand, How::Drawn, *count)])
             }
-            Effect::DiscardTools { count } => Does::moves([of(
-                Side::Both,
-                &TOOLS,
-                At::Attached(On::Any),
-                At::Discard,
-                chosen(*count),
-                count.max,
-            )]),
             Effect::Modes(_) => Does::nothing("a choice; each mode's steps are read on their own"),
             Effect::ThisTurn(continuous) => changed(&continuous.kind),
             Effect::Lockout(_) | Effect::Lasting(_) => {
@@ -938,7 +923,7 @@ impl Reader {
                 per: _,
                 count: _,
                 to:
-                    Damaged {
+                    WhichPokemon {
                         among: _,
                         filter: _,
                         with_counters: _,
@@ -958,6 +943,18 @@ impl Reader {
             } => Does::may_knock_out(),
             Effect::Unclassified => Does::not_known("a kind of effect nobody has read"),
         }
+    }
+}
+
+/// What a cost paid with cards in play needs there: only those attached to the Pokémon whose text it
+/// is pay one (`engine::effect::can_pay`).
+fn cost_in_play(cost: &Effect) -> Option<Needs<'_>> {
+    match cost {
+        Effect::Leave {
+            what: Leaving::Attached { filter, .. },
+            ..
+        } => Some(Needs::ThisHas(attached_as(filter))),
+        _ => None,
     }
 }
 
@@ -1079,6 +1076,134 @@ fn chosen(count: Count) -> How {
     match count.is_all() {
         true => How::All,
         false => How::Chosen,
+    }
+}
+
+/// Cards that leave play for the hand, the discard pile or the deck, whose known cards the shuffle
+/// then mixes in.
+fn leaving(what: &Leaving, to: Zone) -> Does<'_> {
+    let to = match to {
+        Zone::Hand => At::Hand,
+        Zone::Discard => At::Discard,
+        Zone::Deck => At::Deck,
+        Zone::DeckTop
+        | Zone::DeckBottom
+        | Zone::Active
+        | Zone::Bench
+        | Zone::Prizes
+        | Zone::LostZone
+        | Zone::Stadium
+        | Zone::Pending
+        | Zone::Stack { .. }
+        | Zone::Attached { .. } => return Does::not_known(MOVED_ELSEWHERE),
+    };
+    let (whose, moves, which) = match what {
+        Leaving::Stadium => {
+            let stadium = |whose| Move {
+                whose,
+                cards: &STADIUMS,
+                from: At::Stadium,
+                to,
+                how: How::All,
+                most: 1,
+            };
+            (Side::Both, vec![stadium(Side::Both)], None)
+        }
+        Leaving::Attached { filter, count, from } => {
+            let (whose, on, which) = left(from);
+            let how = match (count.is_all(), from) {
+                (true, LeavingFrom::ThisPokemon) => How::This,
+                (true, LeavingFrom::Of(_)) => How::All,
+                (false, _) => How::Chosen,
+            };
+            let times = which.and_then(|which| which.choose).unwrap_or(1);
+            let attached = Move {
+                whose,
+                cards: attached_as(filter),
+                from: At::Attached(on),
+                to,
+                how,
+                most: count.max.saturating_mul(times),
+            };
+            (whose, vec![attached], which)
+        }
+        Leaving::Pokemon(from) => {
+            let (whose, on, which) = left(from);
+            let spot = match on {
+                On::Active => At::Active,
+                On::Benched => At::Bench,
+                On::Any => At::InPlay,
+            };
+            let choose = which.and_then(|which| which.choose);
+            let how = match (which, choose) {
+                (None, _) => How::This,
+                (Some(_), Some(_)) => How::Chosen,
+                (Some(_), None) => How::All,
+            };
+            let of = |cards, from, most| Move {
+                whose,
+                cards,
+                from,
+                to,
+                how,
+                most,
+            };
+            // The Pokémon by its top card, then all that is with it.
+            let top = which.map_or(&ANY, |which| &which.filter);
+            let moves = vec![
+                of(top, spot, choose.unwrap_or(u32::MAX)),
+                of(&ANY, At::Stack, u32::MAX),
+                of(&ANY, At::Attached(on), u32::MAX),
+            ];
+            (whose, moves, which)
+        }
+    };
+    let shuffled = (to == At::Deck).then_some(Move {
+        whose,
+        cards: &ANY,
+        from: At::PlaceInDeck,
+        to: At::Deck,
+        how: How::All,
+        most: u32::MAX,
+    });
+    let does = Does::moves(moves.into_iter().chain(shuffled));
+    match which {
+        None => does,
+        Some(which) if which.with_counters => {
+            Does::not_known("cards leaving only a Pokémon with damage counters on it")
+        }
+        // One of the player's own that passes.
+        Some(WhichPokemon { among, filter, .. }) if whose.yours() && !filter.is_any() => {
+            does.needing([Needs::Passing {
+                filter,
+                bench: among.only == Some(Zone::Bench),
+            }])
+        }
+        Some(_) => does,
+    }
+}
+
+/// Whose Pokémon cards leave, where those are, and which of them (`None`: the one whose text it is).
+fn left(from: &LeavingFrom) -> (Side, On, Option<&WhichPokemon>) {
+    let LeavingFrom::Of(which) = from else {
+        return (Side::Yours, On::Any, None);
+    };
+    let Pokemons { whose, only } = which.among;
+    let on = match only {
+        Some(Zone::Active) => On::Active,
+        Some(Zone::Bench) => On::Benched,
+        // The engine reads any other as both.
+        _ => On::Any,
+    };
+    (whose.map_or(Side::Both, Side::from), on, Some(which))
+}
+
+/// The cards attached that may pass: which types a Special Energy is of there is the engine's to say,
+/// so a filter that asks an Energy's type takes any Energy, unless it is a Basic one's.
+fn attached_as(filter: &Filter) -> &Filter {
+    match filter.reads_type() && !filter.all.contains(&Property::BasicEnergy) {
+        true => &ENERGIES,
+        false => filter,
     }
 }
 

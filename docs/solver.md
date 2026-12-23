@@ -4048,6 +4048,11 @@ gives up with `TooBig`.
   may answer any position with that key (it is between the pruned and the true value, so the
   answer stays exact). It holds at most 2^17 entries, then starts again empty (M6 20: a
   worker's memory: a 60-card setup estimate grew 8 workers' tables to 7 GB).
+- **A loop of plays ends** (M6d 12, `solver/line_path.rs`, the forward search too): a position met again
+  on the line it is on counts as 0 there, since all it can do was tried the first time round. Exact when
+  the plays between surely lead back; never too high when a coin or a draw is among them. What is worked
+  out in between leaves out going round once more, so it isn't stored. The key holds each limited
+  Ability used once, however often: only whether one was used is read.
 
 Speed-ups II (M6 11), each with its reason in the code (`solver/key.rs`, `solver/reach.rs`):
 - **Alike cards**: from the player's first deck search on, Items and Supporters with no card

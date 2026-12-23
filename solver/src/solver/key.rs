@@ -548,6 +548,8 @@ impl<'a> Keys<'a> {
             .map(|(p, id)| (p as u32, self.print(state, id)))
             .collect();
         uses.sort_unstable();
+        // Only whether one was used is read ("more than 1 … Ability each turn"), not how often.
+        uses.dedup();
         key.extend(uses.into_iter().flat_map(|(p, c)| [p, c]));
         key.push(END);
         let mode = table.mode;

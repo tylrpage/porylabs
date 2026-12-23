@@ -81,10 +81,10 @@ struct Turn<'a> {
     ready: BTreeSet<&'a str>,
     /// The player's Active, by the decklist's print.
     active: Option<&'a str>,
-    /// The Stadium, the Tools in play (either player's) and the opponent's Pokémon in play, by
-    /// the card data's print: what may be in the way (`hampers`).
+    /// The Stadium, the cards attached to either player's Pokémon that have a card file, and the
+    /// opponent's Pokémon in play, by the card data's print: what may be in the way (`hampers`).
     stadium: BTreeSet<&'a str>,
-    tools: BTreeSet<&'a str>,
+    on_pokemon: BTreeSet<&'a str>,
     theirs: BTreeSet<&'a str>,
 }
 
@@ -687,13 +687,12 @@ impl<'a> Relevance<'a> {
                 .collect(),
             active: me.active.as_ref().and_then(|pk| listed(*pk.stack.last()?)),
             stadium: state.stadium.iter().filter_map(|&id| print(id)).collect(),
-            tools: in_play(me)
+            on_pokemon: in_play(me)
                 .iter()
                 .chain(&in_play(theirs))
                 .flat_map(|pk| &pk.attached)
-                .filter_map(|&id| card(id))
-                .filter(|c| c.is_tool())
-                .map(|c| c.id.as_str())
+                .filter_map(|&id| print(id))
+                .filter(|print| cards::of(print).is_some())
                 .collect(),
             theirs: in_play(theirs)
                 .iter()
@@ -883,7 +882,7 @@ impl<'a> Relevance<'a> {
                     let this = || m.how != How::This || run.of.is_none_or(is_active);
                     let brings = match switches(m) {
                         true => m.cards,
-                        false if leaves_play(m) && this() => &ANY,
+                        false if leaves_play(m) && m.from != At::Bench && this() => &ANY,
                         false => continue,
                     };
                     if !out.contains(&brings) {
@@ -1301,7 +1300,7 @@ impl<'a> Relevance<'a> {
                 text.supported() && lasting.any(|l| favors(l) && self.placed(l.at, i, now))
             })
         });
-        let others = [&now.stadium, &now.tools, &now.theirs];
+        let others = [&now.stadium, &now.on_pokemon, &now.theirs];
         mine || others
             .into_iter()
             .any(|prints| self.texts_of(prints).any(|text| text.lasting.iter().any(favors)))
@@ -1382,7 +1381,7 @@ impl<'a> Relevance<'a> {
             At::Stack | At::Stadium => false,
         };
         // A Pokémon out of play leaves a spot on the Bench, or the Active Spot to another.
-        let leaves = m.from == At::InPlay && !in_play(m.to) && !w.in_play.is_empty();
+        let leaves = leaves_play(m) && !w.in_play.is_empty();
         // Another Tool may take the place of one that goes.
         let frees_a_slot = matches!(m.from, At::Attached(_))
             && !in_play(m.to)
@@ -1391,13 +1390,13 @@ impl<'a> Relevance<'a> {
                 .prints
                 .iter()
                 .any(|(p, _, c, _)| now.attached.contains(p) && m.cards.passes(c));
-        // A Tool or a Stadium in the way, or a Tool that turns an opponent's effect on.
+        // An attached card or a Stadium in the way, or one that turns an opponent's effect on.
         let taken = |cards: &BTreeSet<&'a str>| {
             let passing = |p: &&&str| self.cards.of_print(p).is_some_and(|c| m.cards.passes(c));
             cards.iter().filter(passing).copied().collect()
         };
         let clears = match m.from {
-            At::Attached(_) => self.hampers(&taken(&now.tools), w),
+            At::Attached(_) => self.hampers(&taken(&now.on_pokemon), w),
             At::Stadium => self.hampers(&taken(&now.stadium), w),
             _ => false,
         };
@@ -1532,9 +1531,13 @@ impl<'a> Relevance<'a> {
                 self.want_passing(m.cards, w);
             }
             // A switch wants a Pokémon it can move; with nothing else to switch with, any.
-            let switches = matches!(m.from, At::Bench | At::Active) && w.active;
+            let switches = matches!(m.from, At::Bench | At::Active) && in_play(m.to) && w.active;
             if switches && (!m.cards.is_any() || self.bench_may_run_out(now, w)) {
                 self.want_in_play(now, w, |c| m.cards.passes(c));
+            }
+            // With no other Pokémon in play once this one leaves, the game is lost.
+            if leaves_play(m) && m.from != At::Bench && self.bench_may_run_out(now, w) {
+                self.want_in_play(now, w, |_| true);
             }
             let stored = matches!(m.from, At::Deck | At::Discard | At::Prizes);
             if stored && !w.takes.contains(m) && self.move_helps(m, now, w) {
@@ -1543,8 +1546,8 @@ impl<'a> Relevance<'a> {
         }
     }
 
-    /// Whether the player may have no Benched Pokémon to switch with before the turn ends: fewer than
-    /// two of their Pokémon in play stay there whatever is played. What comes into play adds to the
+    /// Whether the player may have no Benched Pokémon to switch with, or to be left with when another
+    /// leaves play, before the turn ends: fewer than two of their Pokémon in play stay there whatever is played. What comes into play adds to the
     /// Bench, and at most leaves it again, so once this is false it stays false: a draw that counts
     /// cards together by it does so for the rest of the turn.
     fn bench_may_run_out(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
@@ -1670,7 +1673,7 @@ impl<'a> Relevance<'a> {
                 })
             })
         };
-        [&now.stadium, &now.tools, &now.theirs].into_iter().any(hp) || may_change_hp()
+        [&now.stadium, &now.on_pokemon, &now.theirs].into_iter().any(hp) || may_change_hp()
     }
 
     /// Whether one of the opponent's Pokémon may be Knocked Out: the Prize cards taken then go

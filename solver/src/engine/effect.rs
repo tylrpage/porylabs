@@ -79,9 +79,13 @@ pub enum Effect {
         condition: Condition,
         then: Box<Effect>,
     },
-    /// Every card of the Pokémon using the effect (its stack and attached cards) into the
-    /// deck, then a shuffle (Dudunsparce's Run Away Draw).
-    ShuffleThisPokemonIntoDeck,
+    /// Cards in play leave it (`Leaving`): into the hand, the discard pile, or the deck, which is
+    /// then shuffled, each card's owner's. In an attack, not those of an opponent's Pokémon
+    /// protected from its effects.
+    Leave {
+        what: Leaving,
+        to: Zone,
+    },
     /// The Active Pokémon of `whose` side is now affected by a Special Condition (Asleep,
     /// Confused and Paralyzed replace each other; Poisoned and Burned stack with them).
     SpecialCondition {
@@ -133,11 +137,6 @@ pub enum Effect {
     OpponentDraws {
         count: u32,
     },
-    /// The player chooses `count` Pokémon Tools attached to Pokémon in play (both players')
-    /// and discards them, each to its owner's discard pile (Tool Scrapper).
-    DiscardTools {
-        count: Count,
-    },
     /// "Choose 1:": the player picks one of the modes, each a list of steps, and its steps run.
     /// A mode whose steps would all do nothing, from what both players can see, isn't offered
     /// (the card rule on effects that would do nothing); one mode left is still asked.
@@ -172,7 +171,7 @@ pub enum Effect {
     Damage {
         per: u32,
         count: Option<DamageCount>,
-        to: Damaged,
+        to: WhichPokemon,
     },
     /// Damage counters placed by an effect (`docs/engine.md`, "Knock Outs, prizes and attacks"):
     /// `per` counters, or `per` for each of `count`, on `on`. They skip the whole damage order;
@@ -202,11 +201,38 @@ pub enum Effect {
     Unclassified,
 }
 
-/// The Pokémon a `Damage` step does its damage to: those of `among` whose top card passes
-/// `filter`, with damage counters on them if `with_counters`; all of them, or as many as
+/// The cards that leave play in a `Leave` step.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Leaving {
+    /// `count` cards attached to the Pokémon `from` says that pass `filter`, of the player's
+    /// choice (all of them for `Count::all`). An Energy card counts for as many Energy as it
+    /// provides there ("discard 2 Energy").
+    Attached {
+        filter: Filter,
+        count: Count,
+        from: LeavingFrom,
+    },
+    /// The Pokémon `LeavingFrom` says, each with its whole stack and every card attached.
+    Pokemon(LeavingFrom),
+    /// The Stadium in play, whoever's it is.
+    Stadium,
+}
+
+/// The Pokémon that leave play, or that cards leave.
+#[derive(Clone, Debug, PartialEq)]
+pub enum LeavingFrom {
+    /// The Pokémon whose Ability or attack it is.
+    ThisPokemon,
+    /// Those of a side, or of both: every one (the cards are then counted over all of them), or
+    /// some the player chooses first (then for each of them).
+    Of(WhichPokemon),
+}
+
+/// The Pokémon a step does something to (`Damage`, `Leave`): those of `among` whose top card
+/// passes `filter`, with damage counters on them if `with_counters`; all of them, or as many as
 /// `choose` of the player's choice.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Damaged {
+pub struct WhichPokemon {
     pub among: Pokemons,
     pub filter: Filter,
     pub with_counters: bool,
@@ -214,10 +240,9 @@ pub struct Damaged {
     pub choose: Option<u32>,
 }
 
-impl Damaged {
-    /// The Pokémon (by bottom card, the Active first) it may do damage to now.
+impl WhichPokemon {
+    /// The Pokémon (by bottom card, the Active first) it may be done to now.
     fn list(&self, s: &Session, player: Player) -> Vec<Id> {
-        let owner = self.among.whose.of(player);
         self.among
             .list(s, player)
             .into_iter()
@@ -225,28 +250,44 @@ impl Damaged {
             .map(|(id, _)| id)
             .filter(|&id| {
                 self.filter.is_any()
-                    || super::turn::top_id(s, owner, id).is_some_and(|top| passes(s, top, &self.filter))
+                    || super::turn::top_id(s, owner_in_play(s, id), id)
+                        .is_some_and(|top| passes(s, top, &self.filter))
             })
             .collect()
     }
 }
 
-/// Some of a side's Pokémon in play: `whose` side's, in the Active Spot or on the Bench
-/// (`only`), or both (`None`).
+/// The player whose Pokémon in play has this bottom card.
+fn owner_in_play(s: &Session, bottom: Id) -> Player {
+    (0..2)
+        .find(|&p| super::turn::in_play(s, p).contains(&bottom))
+        .expect("a Pokémon in play")
+}
+
+/// Some of the Pokémon in play: `whose` side's (`None`: both players'), in the Active Spot or on
+/// the Bench (`only`), or both (`None`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pokemons {
-    pub whose: Whose,
+    pub whose: Option<Whose>,
     pub only: Option<Zone>,
 }
 
 impl Pokemons {
-    /// Each of these Pokémon (by bottom card), the Active first, with its damage counters.
+    /// Each of these Pokémon (by bottom card) with its damage counters: the player's first, each
+    /// side's Active first.
     fn list(self, s: &Session, player: Player) -> Vec<(Id, u32)> {
-        let owner = self.whose.of(player);
-        let side = &s.state.players[owner as usize];
-        let active = side.active.iter().filter(|_| self.only != Some(Zone::Bench));
-        let bench = side.bench.iter().filter(|_| self.only != Some(Zone::Active));
-        active.chain(bench).map(|pk| (pk.stack[0], pk.counters)).collect()
+        let sides = match self.whose {
+            Some(whose) => vec![whose.of(player)],
+            None => vec![player, 1 - player],
+        };
+        let mut out = Vec::new();
+        for owner in sides {
+            let side = &s.state.players[owner as usize];
+            let active = side.active.iter().filter(|_| self.only != Some(Zone::Bench));
+            let bench = side.bench.iter().filter(|_| self.only != Some(Zone::Active));
+            out.extend(active.chain(bench).map(|pk| (pk.stack[0], pk.counters)));
+        }
+        out
     }
 }
 
@@ -257,17 +298,102 @@ impl Pokemons {
 /// https://compendium.pokegym.net/ruling/79/).
 fn counter_sources(s: &Session, player: Player, from: Pokemons, to: Pokemons) -> Vec<(Id, u32)> {
     let targets = to.list(s, player);
-    let owner = from.whose.of(player);
     from.list(s, player)
         .into_iter()
         .filter(|&(id, counters)| {
-            counters > 0
-                && targets.iter().any(|&(t, _)| t != id)
-                && !(in_attack(s)
-                    && owner != player
-                    && super::continuous::attack_effects_prevented(s, owner, id))
+            counters > 0 && targets.iter().any(|&(t, _)| t != id) && !protected_from_attack(s, player, id)
         })
         .collect()
+}
+
+/// Whether an attack is running and the Pokémon (by bottom card) is an opponent's protected from
+/// its effects.
+fn protected_from_attack(s: &Session, player: Player, pokemon: Id) -> bool {
+    in_attack(s) && {
+        let owner = owner_in_play(s, pokemon);
+        owner != player && super::continuous::attack_effects_prevented(s, owner, pokemon)
+    }
+}
+
+/// The Pokémon (by bottom card) that leave play or that cards leave. `source`: the Pokémon whose
+/// Ability or attack it is (any card of it).
+fn leaving_from(s: &Session, player: Player, source: Id, from: &LeavingFrom) -> Vec<Id> {
+    match from {
+        LeavingFrom::ThisPokemon => {
+            let bottom = super::turn::bottom(s, player, source);
+            let mut mine = super::turn::in_play(s, player);
+            mine.retain(|&id| id == bottom);
+            mine
+        }
+        LeavingFrom::Of(which) => which.list(s, player),
+    }
+}
+
+/// The cards attached to the Pokémon (by bottom card) that pass `filter` there, each with how many
+/// it counts for: an Energy card for the Energy it provides there.
+fn leaving_cards(s: &Session, pokemon: Id, filter: &Filter) -> Vec<(Id, u32)> {
+    let side = &s.state.players[owner_in_play(s, pokemon) as usize];
+    let mut all = side.active.iter().chain(&side.bench);
+    let Some(pk) = all.find(|pk| pk.stack[0] == pokemon) else {
+        return Vec::new();
+    };
+    let holder = pk.stack.last().and_then(|&id| s.card(id));
+    let passing = pk.attached.iter().copied().filter(|&id| match holder {
+        Some(holder) if filter.reads_type() => s
+            .card(id)
+            .is_some_and(|card| filter.passes_attached(card, holder)),
+        _ => passes(s, id, filter),
+    });
+    let counts_for = |id: Id| match (s.card(id), holder) {
+        (Some(card), Some(holder)) => cards::energy_provided(card, holder).len().max(1) as u32,
+        _ => 1,
+    };
+    // "All": how many each counts for isn't asked.
+    passing.map(|id| (id, counts_for(id))).collect()
+}
+
+/// The answers for `count` of these cards when some count for more than 1: "until you've fulfilled
+/// the Energy requirement", and never more cards than the number asked for (compendium 2127,
+/// 2025-03-27, of the Retreat Cost, https://compendium.pokegym.net/ruling/2127/); as many as there
+/// are when there are fewer (2031, 2024-09-12, https://compendium.pokegym.net/ruling/2031/).
+fn leaving_sets(cards: &[(Id, u32)], count: u32) -> Vec<Vec<Pick>> {
+    let total: u32 = cards.iter().map(|(_, n)| n).sum();
+    let mut out: Vec<Vec<Pick>> = Vec::new();
+    for mask in 1u64..(1 << cards.len()) {
+        if mask.count_ones() > count {
+            continue;
+        }
+        let set = || {
+            (0..cards.len())
+                .filter(|i| mask & (1 << i) != 0)
+                .map(|i| cards[i])
+        };
+        if set().map(|(_, n)| n).sum::<u32>() >= count.min(total) {
+            out.push(set().map(|(id, _)| Pick::Card(id)).collect());
+        }
+    }
+    out.sort_by_key(Vec::len);
+    out
+}
+
+/// Cards in play into the hand or the discard pile, or into the deck and a shuffle: each its
+/// owner's.
+fn leave_play(s: &mut Session, cards: Vec<Id>, to: Zone) -> Result<(), EngineError> {
+    if cards.is_empty() {
+        return Ok(());
+    }
+    if to != Zone::Deck {
+        return s.change(ChangeKind::Move { cards, to: at(to) });
+    }
+    let owners: Vec<Player> = cards.iter().map(|id| s.state.cards[id].owner).collect();
+    s.change(ChangeKind::ToDeck {
+        cards,
+        pos: DeckPos::Pool,
+    })?;
+    for player in (0..2).filter(|p| owners.contains(p)) {
+        s.change(ChangeKind::Shuffle { player })?;
+    }
+    Ok(())
 }
 
 /// What an `AttackDamage` counts.
@@ -565,6 +691,8 @@ pub enum Property {
     Stadium,
     /// A Basic Energy card.
     BasicEnergy,
+    /// A Special Energy card.
+    SpecialEnergy,
     /// Of this type: a Pokémon of it, or an Energy that provides it ("Basic Fighting
     /// Energy", "Basic Fighting Pokémon").
     OfType(Type),
@@ -684,6 +812,24 @@ impl Filter {
     }
 
     pub fn passes(&self, card: &Card) -> bool {
+        self.passes_as(card, &|t| of_type(card, t))
+    }
+
+    /// Whether the card passes while attached to a Pokémon whose top card is `holder`: an Energy is
+    /// of every type it provides there (compendium 1776, 2022-10-13,
+    /// https://compendium.pokegym.net/ruling/1776/).
+    pub fn passes_attached(&self, card: &Card, holder: &Card) -> bool {
+        let provided = cards::energy_provided(card, holder);
+        self.passes_as(card, &|t| provided.iter().any(|u| u.counts_for(t.name())))
+    }
+
+    /// Whether whether it passes may depend on the card's type.
+    pub fn reads_type(&self) -> bool {
+        let reads = |p: &Property| matches!(p, Property::OfType(_) | Property::NotOfType(_));
+        self.all.iter().any(reads) || self.or.as_ref().is_some_and(|f| f.reads_type())
+    }
+
+    fn passes_as(&self, card: &Card, is_of: &dyn Fn(Type) -> bool) -> bool {
         self.all.iter().all(|p| match p {
             Property::Pokemon => card.kind == Kind::Pokemon,
             Property::Stage(stage) => card.stage.as_deref() == Some(stage.name()),
@@ -699,7 +845,8 @@ impl Filter {
             Property::Tool => card.is_tool(),
             Property::Stadium => card.is_stadium(),
             Property::BasicEnergy => card.kind == Kind::Energy && card.basic,
-            Property::OfType(t) => of_type(card, *t),
+            Property::SpecialEnergy => card.kind == Kind::Energy && !card.basic,
+            Property::OfType(t) => is_of(*t),
             Property::Tera => card.kind == Kind::Pokemon && card.tags.iter().any(|t| t == "Tera"),
             Property::Ancient => {
                 card.kind == Kind::Pokemon && card.tags.iter().any(|t| t == "Ancient")
@@ -707,8 +854,8 @@ impl Filter {
             Property::Ex => card.kind == Kind::Pokemon && card.tags.iter().any(|t| t == "ex"),
             Property::InName(words) => has_in_name(&card.name, words),
             Property::NotNamed(name) => card.name != *name,
-            Property::NotOfType(t) => !of_type(card, *t),
-        }) || self.or.as_ref().is_some_and(|f| f.passes(card))
+            Property::NotOfType(t) => !is_of(*t),
+        }) || self.or.as_ref().is_some_and(|f| f.passes_as(card, is_of))
     }
 }
 
@@ -1029,7 +1176,17 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
                     .all(|(i, e)| does_nothing(s, player, card, &before[..i], e));
             condition.cannot_hold(s, player) || none_put || does_nothing(s, player, card, before, then)
         }
-        Effect::ShuffleThisPokemonIntoDeck => false,
+        Effect::Leave { what, .. } => match what {
+            Leaving::Stadium => s.state.stadium.is_empty(),
+            Leaving::Pokemon(from) => leaving_from(s, player, card, from).is_empty(),
+            Leaving::Attached {
+                filter,
+                count: _,
+                from,
+            } => leaving_from(s, player, card, from)
+                .iter()
+                .all(|&id| leaving_cards(s, id, filter).is_empty()),
+        },
         Effect::SpecialCondition { whose, .. } => s.state.players[whose.of(player) as usize].active.is_none(),
         Effect::FlipCoin { .. } => false,
         Effect::DrawUntil { hand_size } => {
@@ -1059,7 +1216,6 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
         Effect::Devolve { filter } => devolve_targets(s, player, filter).is_empty(),
         Effect::HandToDeckBottom { whose } => s.state.players[whose.of(player) as usize].hand.is_empty(),
         Effect::OpponentDraws { .. } => opponent.deck.size() == 0,
-        Effect::DiscardTools { .. } => tools_in_play(s, player).is_empty(),
         Effect::Modes(modes) => modes.iter().all(|mode| mode_does_nothing(s, player, card, mode)),
         Effect::ThisTurn(_)
         | Effect::Lasting(_)
@@ -1219,6 +1375,19 @@ fn can_pay(s: &Session, player: Player, card: Id, cost: &Effect) -> bool {
             count,
             filter,
         } => discardable(s, player, card, filter) >= count.least(in_attack(s)),
+        Effect::Leave {
+            what:
+                Leaving::Attached {
+                    filter,
+                    count,
+                    from: from @ LeavingFrom::ThisPokemon,
+                },
+            ..
+        } => {
+            let on = leaving_from(s, player, card, from);
+            let there = on.iter().flat_map(|&id| leaving_cards(s, id, filter));
+            there.map(|(_, n)| n).sum::<u32>() >= count.least(in_attack(s))
+        }
         _ => false,
     }
 }
@@ -1263,18 +1432,6 @@ fn other_pokemon(s: &Session, player: Player, card: Id) -> Vec<Id> {
         .chain(&me.bench)
         .filter(|pk| !pk.attached.contains(&card))
         .map(|pk| pk.stack[0])
-        .collect()
-}
-
-/// Every Pokémon Tool attached to a Pokémon in play, both players' (the player's first, each
-/// side's Active first).
-fn tools_in_play(s: &Session, player: Player) -> Vec<Id> {
-    [player, 1 - player]
-        .into_iter()
-        .map(|p| &s.state.players[p as usize])
-        .flat_map(|me| me.active.iter().chain(&me.bench))
-        .flat_map(|pk| pk.attached.iter().copied())
-        .filter(|&id| s.card(id).is_some_and(Card::is_tool))
         .collect()
 }
 
@@ -1673,23 +1830,6 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 }
                 Ok(None)
             }
-            Effect::DiscardTools { count } => {
-                let tools = s.listed(|| tools_in_play(s, player));
-                if tools.is_empty() {
-                    return Ok(None);
-                }
-                let n = tools.len() as u32;
-                let choice = Choice {
-                    player,
-                    kind: ChoiceKind::Discard,
-                    options: tools.into_iter().map(Pick::Card).collect(),
-                    min: count.least(in_attack(s)).min(n),
-                    max: count.max.min(n),
-                    only: Vec::new(),
-                    alike: Vec::new(),
-                };
-                s.wait(step, Pause::Choice(choice))
-            }
             Effect::OpponentDraws { count } => {
                 let them = Whose::Opponents.of(player);
                 let count = count.min(s.state.players[them as usize].deck.size());
@@ -1978,26 +2118,61 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 }
                 Ok(None)
             }
-            Effect::ShuffleThisPokemonIntoDeck => {
-                let Some(ActionKind::UseAbility { pokemon, .. }) =
-                    s.building.as_ref().map(|b| &b.action.kind)
-                else {
-                    return Err(EngineError::Unsupported("\"this Pokémon\" outside an Ability"));
+            Effect::Leave {
+                ref what,
+                to: to @ (Zone::Hand | Zone::Discard | Zone::Deck),
+            } => {
+                let (from, attached) = match what {
+                    Leaving::Stadium => {
+                        let cards = s.state.stadium.clone();
+                        return leave_play(s, cards, to).map(|()| None);
+                    }
+                    Leaving::Pokemon(from) => (from, None),
+                    Leaving::Attached { filter, from, .. } => (from, Some(filter)),
                 };
-                let me = &s.state.players[player as usize];
-                let pk = me
-                    .active
-                    .iter()
-                    .chain(&me.bench)
-                    .find(|pk| pk.stack.contains(pokemon))
-                    .expect("the Pokémon using its Ability is in play");
-                let cards = pk.stack.iter().chain(&pk.attached).copied().collect();
-                s.change(ChangeKind::ToDeck {
-                    cards,
-                    pos: DeckPos::Pool,
-                })?;
-                s.change(ChangeKind::Shuffle { player })?;
-                Ok(None)
+                let source = match s.building.as_ref().map(|b| &b.action.kind) {
+                    Some(ActionKind::UseAbility { pokemon, .. } | ActionKind::Attack { pokemon, .. }) => {
+                        *pokemon
+                    }
+                    _ if *from == LeavingFrom::ThisPokemon => {
+                        return Err(EngineError::Unsupported(
+                            "\"this Pokémon\" outside an Ability or an attack",
+                        ));
+                    }
+                    _ => Id::MAX,
+                };
+                let pokemon: Vec<Id> = s.listing(|| {
+                    let mut all = leaving_from(s, player, source, from);
+                    all.retain(|&id| attached.is_none_or(|filter| !leaving_cards(s, id, filter).is_empty()));
+                    all
+                });
+                let choose = match from {
+                    LeavingFrom::Of(which) => which.choose,
+                    LeavingFrom::ThisPokemon => None,
+                };
+                if pokemon.is_empty() {
+                    return Ok(None);
+                }
+                let Some(n) = choose else {
+                    let effect = effect.clone();
+                    s.queue.push_front(Step::LeaveFrom {
+                        player,
+                        effect,
+                        pokemon,
+                    });
+                    return Ok(None);
+                };
+                let n = n.min(pokemon.len() as u32);
+                let choice = Choice {
+                    player,
+                    kind: ChoiceKind::InPlay,
+                    options: pokemon.into_iter().map(Pick::Card).collect(),
+                    min: n,
+                    max: n,
+                    only: Vec::new(),
+                    alike: Vec::new(),
+                };
+                s.wait(step, Pause::Choice(choice))
             }
             Effect::SpecialCondition { whose, condition } => {
                 if let Some(pk) = &s.state.players[whose.of(player) as usize].active {
@@ -2192,6 +2367,61 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             };
             s.wait(step, Pause::Choice(choice))
         }
+        Step::LeaveFrom {
+            player,
+            effect: Effect::Leave { ref what, to },
+            ref pokemon,
+        } => {
+            let mut on = pokemon.clone();
+            on.retain(|&id| !protected_from_attack(s, player, id));
+            let (filter, count) = match what {
+                Leaving::Attached {
+                    filter,
+                    count,
+                    from: _,
+                } => (filter, *count),
+                Leaving::Pokemon(_) => {
+                    let players = s.state.players.iter();
+                    let all = players.flat_map(|p| p.active.iter().chain(&p.bench));
+                    let whole = all.filter(|pk| on.contains(&pk.stack[0]));
+                    let cards = whole.flat_map(|pk| pk.stack.iter().chain(&pk.attached));
+                    let cards = cards.copied().collect();
+                    return leave_play(s, cards, to).map(|()| None);
+                }
+                Leaving::Stadium => unreachable!("not a Pokémon"),
+            };
+            let cards: Vec<(Id, u32)> =
+                s.listing(|| on.iter().flat_map(|&id| leaving_cards(s, id, filter)).collect());
+            if cards.is_empty() {
+                return Ok(None);
+            }
+            let there = cards.len() as u32;
+            if count.is_all() {
+                return leave_play(s, cards.into_iter().map(|(id, _)| id).collect(), to).map(|()| None);
+            }
+            let (min, max) = (count.least(in_attack(s)), count.max);
+            // "Up to n": any n cards, each for at least 1.
+            let only = match !count.up_to && max > 1 && min == max && cards.iter().any(|(_, n)| *n > 1) {
+                true => leaving_sets(&cards, max),
+                false => Vec::new(),
+            };
+            let sizes = only.first().zip(only.last());
+            let sizes = sizes.map(|(least, most)| (least.len() as u32, most.len() as u32));
+            let (min, max) = sizes.unwrap_or((min.min(there), max.min(there)));
+            let choice = Choice {
+                player,
+                kind: match to {
+                    Zone::Discard => ChoiceKind::Discard,
+                    _ => ChoiceKind::Attached,
+                },
+                options: cards.into_iter().map(|(id, _)| Pick::Card(id)).collect(),
+                min,
+                max,
+                only,
+                alike: Vec::new(),
+            };
+            s.wait(step, Pause::Choice(choice))
+        }
         Step::DevolveTo { player, pokemon } => {
             // The cards it can devolve to: every card of its stack but the top one.
             let below = s.listed(|| devolve_options(s, player, pokemon));
@@ -2335,6 +2565,7 @@ fn unsupported(effect: &Effect) -> &'static str {
         Effect::Search { .. } => {
             "a search of anything but the deck, or of the discard pile into anywhere but the hand or the deck"
         }
+        Effect::Leave { .. } => "cards leaving play for anywhere but the hand, the discard pile or the deck",
         Effect::Attach { .. } => "an attach from anywhere but the discard pile",
         Effect::ShuffleDeck => "shuffling the deck",
         Effect::SwitchActive { .. }
@@ -2342,7 +2573,6 @@ fn unsupported(effect: &Effect) -> &'static str {
         | Effect::Draw { .. }
         | Effect::EvolveSkippingStage1
         | Effect::When { .. }
-        | Effect::ShuffleThisPokemonIntoDeck
         | Effect::SpecialCondition { .. }
         | Effect::FlipCoin { .. }
         | Effect::DrawUntil { .. }
@@ -2351,7 +2581,6 @@ fn unsupported(effect: &Effect) -> &'static str {
         | Effect::MoveAttached { .. }
         | Effect::HandToDeckBottom { .. }
         | Effect::OpponentDraws { .. }
-        | Effect::DiscardTools { .. }
         | Effect::Modes(_)
         | Effect::ThisTurn(_)
         | Effect::Lasting(_)
@@ -2468,6 +2697,12 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
             let onto = card_pick(picks.into_iter().next().expect("min 1"));
             return attach(s, card, onto);
         }
+        Step::LeaveFrom {
+            effect: Effect::Leave { to, .. },
+            ..
+        } => {
+            return leave_play(s, picks.into_iter().map(card_pick).collect(), to);
+        }
         Step::DevolveTo { player, pokemon } => {
             let to = card_pick(picks.into_iter().next().expect("min 1"));
             return devolve(s, player, pokemon, to);
@@ -2492,11 +2727,10 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
     match effect {
         // "Up to": none chosen.
         Effect::Discard { .. }
-        | Effect::DiscardTools { .. }
         | Effect::Search {
             from: Zone::Discard, ..
         } if picks.is_empty() => Ok(()),
-        Effect::Discard { .. } | Effect::DiscardTools { .. } => {
+        Effect::Discard { .. } => {
             let cards = picks.into_iter().map(card_pick).collect();
             discard(s, cards)
         }
@@ -2511,6 +2745,22 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         Effect::Attach { .. } | Effect::MoveAttached { .. } => {
             let card = card_pick(picks.into_iter().next().expect("min 1"));
             s.queue.push_front(Step::AttachOnto { player, card, effect });
+            Ok(())
+        }
+        Effect::Leave { ref what, .. } => {
+            let chosen: Vec<Id> = picks.into_iter().map(card_pick).collect();
+            // Whole Pokémon leave together; of cards attached, some for each Pokémon.
+            let together = match what {
+                Leaving::Attached { .. } => 1,
+                Leaving::Pokemon(_) | Leaving::Stadium => chosen.len(),
+            };
+            for pokemon in chosen.chunks(together).rev() {
+                s.queue.push_front(Step::LeaveFrom {
+                    player,
+                    effect: effect.clone(),
+                    pokemon: pokemon.to_vec(),
+                });
+            }
             Ok(())
         }
         Effect::MoveCounters { .. } => {
@@ -2571,7 +2821,6 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         | Effect::ShuffleHandIntoDeck { .. }
         | Effect::Draw { .. }
         | Effect::When { .. }
-        | Effect::ShuffleThisPokemonIntoDeck
         | Effect::SpecialCondition { .. }
         | Effect::FlipCoin { .. }
         | Effect::DrawUntil { .. }
@@ -2612,9 +2861,7 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
 /// the importer writes "moved n damage counters from … to …". Counters an attack moves onto an
 /// opponent's Pokémon protected from its effects vanish (`place_counters`).
 fn move_counters(s: &mut Session, player: Player, moved: &[Id], onto: Id) -> Result<(), EngineError> {
-    let owner = (0..2)
-        .find(|&p| super::turn::in_play(s, p).contains(&onto))
-        .expect("the target is in play");
+    let owner = owner_in_play(s, onto);
     let mut sources: Vec<Id> = Vec::new();
     for &id in moved {
         if !sources.contains(&id) {

@@ -37,6 +37,7 @@ mod groups;
 mod inert;
 mod key;
 mod line;
+mod line_path;
 pub mod map;
 pub mod missed_lines;
 mod outs;
@@ -758,6 +759,8 @@ struct Search<'a> {
     /// The transposition table: the odds from each position of the player's commands
     /// searched with nothing pruned by order, and from each chance step (`chance_key`).
     table: RefCell<HashMap<Key, f64>>,
+    /// The positions the line being searched goes through, when positions are looked up at all.
+    path: line_path::LinePath,
     positions: Cell<u64>,
     lookups: Cell<u64>,
 }
@@ -818,6 +821,7 @@ impl<'a> Search<'a> {
             free_thins,
             thinning: Thinning::All,
             table: RefCell::new(HashMap::new()),
+            path: line_path::LinePath::default(),
             positions: Cell::new(0),
             lookups: Cell::new(0),
         }
@@ -1088,16 +1092,22 @@ impl<'a> Search<'a> {
                 } else {
                     None
                 };
+                if self.path.comes_back(key.as_ref()) {
+                    return Ok(0.0);
+                }
                 let ceiling = self.ceiling_here(s);
                 if ceiling == Some(0.0) {
                     return Ok(0.0);
                 }
+                let entered = self.path.enter(key.as_ref());
                 let (best, _) = self.best_command(s, asleep, ceiling)?;
+                self.path.leave(key.as_ref(), &entered);
                 if let Some(key) = key
                     && asleep.is_empty()
                 {
                     self.remember(key, best);
                 }
+                self.path.resume(entered);
                 Ok(best)
             }
             Pause::Commands(_) => Ok(self.checked(s)),
@@ -1240,6 +1250,9 @@ impl<'a> Search<'a> {
     /// starts again empty, so a worker's memory stays bounded (a search past that many is
     /// slower, never different: every stored value is its key's).
     fn remember(&self, key: Key, odds: f64) {
+        if !self.path.may_store() {
+            return;
+        }
         let mut table = self.table.borrow_mut();
         if table.len() >= MOST_ENTRIES {
             table.clear();

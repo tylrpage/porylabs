@@ -1,20 +1,21 @@
 // Zeraora (TEF-57), Shocking Knuckle {C}, 20: "Flip a coin. If heads, your opponent's Active
-// Pokémon is now Paralyzed." Its other attack, Strong Volt, isn't supported yet.
-// Kept as a test of the Paralyzed attack (owner, 2026-11-29): the card stays unsupported
-// until Strong Volt can be built.
+// Pokémon is now Paralyzed." Attack Strong Volt {L}{L}{C}, 120: "Discard an Energy from this
+// Pokémon." The Energy is discarded after the damage (2024-07-11,
+// https://compendium.pokegym.net/ruling/2002/).
 
 card! {
     name: "Zeraora",
     print: "TEF-57",
     review: Draft,
     attack "Shocking Knuckle": flip_a_coin().if_heads(opponents_active_is_now(Paralyzed)),
+    attack "Strong Volt": leaves_play(attached(energy(), 1, this_pokemon()), Discard),
 }
 
 #[cfg(test)]
 mod tests {
     use crate::cards::testing::*;
     use crate::engine::{Chance, ChanceKind, Command, Outcome, Pause, Session};
-    use crate::game::action::{ActionKind, ChangeKind, Coin, ConditionKind};
+    use crate::game::action::{ActionKind, ChangeKind, Coin, ConditionKind, Loc, Zone};
 
     const ZERAORA: &str = "TEF-57";
     const LIGHTNING: &str = "MEE-4";
@@ -92,6 +93,30 @@ mod tests {
             ]
         );
         assert_eq!(opponents_conditions(&s), Default::default());
+        assert_checks(&s);
+    }
+
+    #[test]
+    fn strong_volt_does_120_then_discards_the_energy_you_choose() {
+        let mut s = attacker_ready(ZERAORA, LIGHTNING, 3);
+        let target = opponents_active(&s);
+        let energy = s.state().players[0].active.as_ref().unwrap().attached[0];
+        assert_eq!(
+            attack_choosing(&mut s, 1, &[energy]),
+            [
+                ChangeKind::Damage {
+                    pokemon: target,
+                    amount: 120
+                },
+                ChangeKind::Move {
+                    cards: vec![energy],
+                    to: Loc {
+                        zone: Zone::Discard,
+                        player: None
+                    }
+                },
+            ]
+        );
         assert_checks(&s);
     }
 

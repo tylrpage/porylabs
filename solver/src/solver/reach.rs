@@ -83,18 +83,14 @@ impl Goal {
     }
 }
 
-/// A card file's scripts: an Item's or Supporter's, a Pokémon's Ability and attacks, or a
-/// Special Energy's attach trigger.
+/// A card file's scripts that can run in the search: an Item's or Supporter's, a Pokémon's Ability,
+/// or a Special Energy's attach trigger. Not an attack's: it ends the turn, so the goal is checked
+/// instead of attacking, and what its text moves never counts.
 pub(super) fn scripts_of(effect: &'static CardEffect) -> Vec<&'static Script> {
     match effect {
         CardEffect::Item(script) | CardEffect::Supporter(script) => vec![script],
         CardEffect::Energy(e) => e.on_attach.iter().map(|t| &t.script).collect(),
-        CardEffect::Pokemon(p) => p
-            .ability
-            .iter()
-            .map(|a| &a.script)
-            .chain(p.attacks.iter().map(|(_, script)| script))
-            .collect(),
+        CardEffect::Pokemon(p) => p.ability.iter().map(|a| &a.script).collect(),
         CardEffect::Tool | CardEffect::Stadium => Vec::new(),
     }
 }

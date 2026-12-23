@@ -27,8 +27,8 @@ use crate::cards::{
 use crate::engine::continuous::Source as From;
 use crate::engine::{
     Amount, Condition, ContinuousEffect, ContinuousKind, CostChange, Count, CountersOn, DamageCount, Each,
-    Effect, Filter, Flips, InPlay, KnockedOutBy, Lockout, ModifierKind, Prevented, Prizes, Property,
-    Restriction, Role, Stage, Target, Trigger, Type, Whose,
+    Effect, Filter, Flips, InPlay, KnockedOutBy, Leaving, LeavingFrom, Lockout, ModifierKind, Prevented,
+    Prizes, Property, Restriction, Role, Stage, Target, Trigger, Type, Whose,
 };
 use crate::game::action::{ConditionKind, Zone};
 use crate::solver::facts::Spot;
@@ -219,10 +219,21 @@ pub(crate) fn effect(effect: &Effect) -> Sort {
                  hold first",
             ),
         },
-        Effect::ShuffleThisPokemonIntoDeck => Hole(
-            Decklist,
-            "the cards attached to the Pokémon, shuffled into the deck with it (the Pokémon is read)",
-        ),
+        Effect::Leave { what, to } => match (what, to) {
+            (Leaving::Pokemon(LeavingFrom::ThisPokemon), Zone::Deck) => Hole(
+                Decklist,
+                "the cards attached to the Pokémon, shuffled into the deck with it (the Pokémon is read)",
+            ),
+            (Leaving::Attached { .. }, Zone::Discard) => Read(
+                Move,
+                "the chosen Pokémon Tools of the player's, from their Pokémon in play to the discard \
+                 pile (the opponent's are their side's)",
+            ),
+            (Leaving::Pokemon(_) | Leaving::Attached { .. } | Leaving::Stadium, _) => Hole(
+                Decklist,
+                "cards leaving play for the hand, the discard pile or the deck",
+            ),
+        },
         Effect::SpecialCondition { whose, condition } => special_condition(*whose, *condition),
         Effect::FlipCoin { heads: _ } => Read(
             Steps,
@@ -264,11 +275,6 @@ pub(crate) fn effect(effect: &Effect) -> Sort {
             Whose::Opponents => Nothing(OPPONENTS),
         },
         Effect::OpponentDraws { count: _ } => Nothing(OPPONENTS),
-        Effect::DiscardTools { count: _ } => Read(
-            Move,
-            "the chosen Pokémon Tools of the player's, from their Pokémon in play to the discard \
-             pile (the opponent's are their side's)",
-        ),
         Effect::Modes(_) => Read(Steps, "each mode's steps read as their own entry"),
         Effect::ThisTurn(e) => continuous(e),
         Effect::SelfDamage { amount: _ }
@@ -414,6 +420,7 @@ fn property(property: &Property) -> Sort {
         | Property::Tool
         | Property::Stadium
         | Property::BasicEnergy
+        | Property::SpecialEnergy
         | Property::Tera
         | Property::Ancient
         | Property::Ex
@@ -568,7 +575,16 @@ fn fields(e: &Effect, out: &mut Vec<Sort>) {
             out.extend(filter(onto));
         }
         Effect::MoveAttached { filter: f } | Effect::Devolve { filter: f } => out.extend(filter(f)),
-        Effect::DiscardTools { count: c } | Effect::MoveCounters { count: c, .. } => out.push(count(*c)),
+        Effect::Leave {
+            what: Leaving::Attached {
+                filter: f, count: c, ..
+            },
+            to: _,
+        } => {
+            out.extend(filter(f));
+            out.push(count(*c));
+        }
+        Effect::MoveCounters { count: c, .. } => out.push(count(*c)),
         Effect::AttackDamage { per: _, count: c } => out.push(damage_count(*c)),
         Effect::Damage { per: _, count: c, to } => {
             out.extend(c.map(damage_count));
@@ -584,7 +600,7 @@ fn fields(e: &Effect, out: &mut Vec<Sort>) {
         Effect::ShuffleDeck
         | Effect::ShuffleHandIntoDeck { .. }
         | Effect::EvolveSkippingStage1
-        | Effect::ShuffleThisPokemonIntoDeck
+        | Effect::Leave { .. }
         | Effect::SpecialCondition { .. }
         | Effect::FlipCoin { .. }
         | Effect::DrawUntil { .. }

@@ -5,3 +5,4 @@ pub(super) mod hippowdon;
 pub(super) mod sacred_ash;
 pub(super) mod shaymin;
 pub(super) mod steven_s_skarmory;
+pub(super) mod zeraora;

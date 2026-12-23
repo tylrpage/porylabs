@@ -63,8 +63,8 @@ pub use continuous::{
     Prizes, Restriction, Role, Target, ValueKind, modified_cost,
 };
 pub use effect::{
-    Condition, Count, CountersOn, DamageCount, Damaged, Each, Effect, Filter, Flips, Pokemons, Property,
-    Stage, Type, Whose, skips_stage_1,
+    Condition, Count, CountersOn, DamageCount, Each, Effect, Filter, Flips, Leaving, LeavingFrom, Pokemons,
+    Property, Stage, Type, WhichPokemon, Whose, skips_stage_1,
 };
 pub use lockout::{Locked, Lockout, Lockouts};
 pub use rng::Rng;
@@ -307,6 +307,13 @@ enum Step {
         player: Player,
         effect: Effect,
         moved: Vec<Id>,
+    },
+    /// A `Leave` from these Pokémon (by bottom card), once they are known: their cards leave play,
+    /// or a choice of which.
+    LeaveFrom {
+        player: Player,
+        effect: Effect,
+        pokemon: Vec<Id>,
     },
     /// A `Devolve`, once its Pokémon (by bottom card) is chosen: how far it devolves.
     DevolveTo {
@@ -2022,6 +2029,7 @@ impl<'c> Session<'c> {
             | Step::AttachOnto { .. }
             | Step::CountersFrom { .. }
             | Step::CountersOnto { .. }
+            | Step::LeaveFrom { .. }
             | Step::DevolveTo { .. }
             | Step::DamageFlip { .. }
             | Step::PlayTool { .. } => effect::resume(self, step, input),
@@ -2083,6 +2091,7 @@ impl<'c> Session<'c> {
             | Step::AttachOnto { .. }
             | Step::CountersFrom { .. }
             | Step::CountersOnto { .. }
+            | Step::LeaveFrom { .. }
             | Step::DevolveTo { .. }
             | Step::DamageFlip { .. }
             | Step::TrainerDone { .. } => effect::exec(self, step),

@@ -1,9 +1,8 @@
 // Meowth ex (POR-62), Ability Last-Ditch Catch: "Once during your turn, when you play this
 // Pokémon from your hand onto your Bench, you may use this Ability. Search your deck for a
 // Supporter card, reveal it, and put it into your hand. Then, shuffle your deck. You can't use
-// more than 1 Ability that has "Last-Ditch" in its name each turn." Its attack, Tuck Tail,
-// isn't supported yet. Kept as a test of a triggered Ability (owner, 2026-11-29): the card
-// stays unsupported until Tuck Tail can be built.
+// more than 1 Ability that has "Last-Ditch" in its name each turn." Attack Tuck Tail {C}{C}{C}, 60:
+// "Put this Pokémon and all attached cards into your hand."
 // It isn't offered with an empty deck (the search would do nothing), as for Dudunsparce.
 
 card! {
@@ -14,6 +13,7 @@ card! {
         .when_played_from_hand_to_bench()
         .may()
         .only_one_per_turn_named("Last-Ditch"),
+    attack "Tuck Tail": leaves_play(whole(this_pokemon()), Hand),
 }
 
 #[cfg(test)]
@@ -21,7 +21,7 @@ mod tests {
     use crate::cards::testing::*;
     use crate::engine::{Choice, ChoiceKind, Command, Pause, Pick, Reason, Session};
     use crate::game::Id;
-    use crate::game::action::{ActionKind, ChangeKind, Loc, NewCard, Seen, Zone};
+    use crate::game::action::{ActionKind, ChangeKind, EndReason, Loc, NewCard, Seen, Zone};
     use crate::game::record::Contents;
 
     const MEOWTH_EX: &str = "POR-62";
@@ -228,6 +228,66 @@ mod tests {
             s.record().nodes.last().unwrap().action.kind,
             ActionKind::PlayCard { .. }
         ));
+        assert_checks(&s);
+    }
+
+    /// Meowth ex Active with 3 Energy and `bench` Makuhita on the Bench.
+    fn ready_to_attack(bench: usize) -> Session<'static> {
+        let yours = [MEOWTH_EX, MAKUHITA, MAKUHITA, FIGHTING, FIGHTING, FIGHTING];
+        let s = facing_going_second(&yours, bench, &[MAKUHITA, MAKUHITA], 1);
+        with_on_active(&s, 0, &yours[3..])
+    }
+
+    #[test]
+    fn tuck_tail_does_60_then_puts_it_and_its_cards_into_your_hand_and_you_choose_a_new_active() {
+        let mut s = ready_to_attack(2);
+        let meowth = s.state().players[0].active.clone().unwrap();
+        let bench = benched(&s, 0);
+        let target = opponents_active(&s);
+        let at = s.record().nodes.len();
+        s.submit(Command::Attack { attack: 0 }).unwrap();
+        let cards = [meowth.stack, meowth.attached].concat();
+        let changes: Vec<ChangeKind> = s.record().nodes[at]
+            .action
+            .changes
+            .iter()
+            .map(|c| c.kind.clone())
+            .collect();
+        assert_eq!(
+            changes,
+            [
+                ChangeKind::Damage {
+                    pokemon: target,
+                    amount: 60
+                },
+                ChangeKind::Move {
+                    cards: cards.clone(),
+                    to: Loc {
+                        zone: Zone::Hand,
+                        player: None
+                    }
+                },
+            ]
+        );
+        assert!(matches!(s.pause(), Pause::Choice(c) if c.kind == ChoiceKind::Promote));
+        s.answer(&[Pick::Card(bench[1])]).unwrap();
+        assert_eq!(s.state().players[0].active.as_ref().unwrap().stack, [bench[1]]);
+        assert!(cards.iter().all(|id| s.state().players[0].hand.contains(id)));
+        assert_checks(&s);
+    }
+
+    #[test]
+    fn tuck_tail_with_an_empty_bench_leaves_you_no_pokemon_and_you_lose() {
+        let mut s = ready_to_attack(0);
+        s.submit(Command::Attack { attack: 0 }).unwrap();
+        assert_eq!(s.pause(), &Pause::Ended);
+        assert_eq!(
+            s.record().nodes.last().unwrap().action.kind,
+            ActionKind::EndGame {
+                winner: Some(1),
+                reason: EndReason::NoPokemon
+            }
+        );
         assert_checks(&s);
     }
 }

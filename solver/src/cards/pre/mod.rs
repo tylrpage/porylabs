@@ -7,4 +7,5 @@ pub(super) mod festival_grounds;
 pub(super) mod flutter_mane;
 pub(super) mod kieran;
 pub(super) mod riolu;
+pub(super) mod scoop_up_cyclone;
 pub(super) mod seaking;

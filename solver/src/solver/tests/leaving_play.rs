@@ -1,0 +1,209 @@
+//! Cards leaving play by an effect (`leaves_play`, #277): an Ability or a Trainer that takes cards
+//! out of play, on small boards, for more than one goal. The seam is the forward search's odds,
+//! against odds worked out by hand from the card text and against the plain reference
+//! (`every_word.rs`), which reads no description.
+
+use super::described::{in_play, searched};
+use super::every_word::{Board, Case, InPlayNow, MOST, assert_right, run};
+use super::inert::SOLROCK;
+use super::*;
+use crate::cards::testing::{FILLER_STAGE_2, HEAVY_STADIUM, ITEM_RECOVERY_POKEMON};
+use crate::solver::Place;
+
+const DUNSPARCE: &str = "JTG-120";
+const DUDUNSPARCE: &str = "PRE-80";
+const CYCLONE: &str = "PRE-128"; // 1 of your Pokémon and all attached cards into your hand
+const CHIEN_PAO: &str = "SSP-56"; // Benched from the hand: may discard a Stadium in play
+const BLOWTORCH: &str = "PFL-86"; // discard a Fire Energy: a Tool, a Special Energy or a Stadium goes
+const BLOWER: &str = "SSP-182";
+const FIRE: &str = "MEE-2";
+const LIGHTNING: &str = "MEE-4";
+const ABRA: &str = "MEG-54"; // Basic, Retreat Cost 1
+const MEOWTH_EX: &str = "POR-62"; // Benched from the hand: may search for a Supporter
+const BOSS: &str = "ASC-183";
+const GENESECT: &str = "SFA-40"; // with a Tool, the opponent can't play ACE SPECs
+const PRECIOUS_TROLLEY: &str = "SSP-185"; // ACE SPEC: Basics from the deck to the Bench
+const WATTREL: &str = "ASC-71";
+const KILOWATTREL: &str = "ASC-72"; // discard a Basic Lightning Energy from it: draw until 6
+
+fn pokemon(stack: &[&'static str], attached: &[&'static str]) -> InPlayNow {
+    InPlayNow {
+        stack: stack.to_vec(),
+        attached: attached.to_vec(),
+    }
+}
+
+/// Solrock and 7 cards that can't help in the deck.
+fn board(pokemon: Vec<InPlayNow>, hand: &[&'static str]) -> Board {
+    Board {
+        pokemon,
+        hand: hand.to_vec(),
+        deck: [&[SOLROCK][..], &[FILLER_STAGE_2; 7]].concat(),
+        ..Board::default()
+    }
+}
+
+fn active(print: &str) -> Goal {
+    in_play(print, Place::Active)
+}
+
+fn attached(print: &str) -> Goal {
+    Goal::EnergyAttached {
+        pokemon: name(print),
+        energy: None,
+        at_least: 1,
+    }
+}
+
+/// Each goal has the odds given, and the plain reference's.
+fn has(board: Board, goals: &[(Goal, f64)]) {
+    let s = board.build();
+    for (goal, odds) in goals {
+        let found = searched(&s, goal, None);
+        assert!(
+            (found.odds - odds).abs() < 1e-9,
+            "{goal:?}: {} not {odds}",
+            found.odds
+        );
+    }
+    let case = Case {
+        cards: Vec::new(),
+        asleep: false,
+        board,
+        goals: goals.iter().map(|(goal, _)| goal.clone()).collect(),
+    };
+    assert_right(&run(&[case], 1, false, MOST));
+}
+
+/// Dudunsparce alone in play draws 3 of the 8 cards and leaves: only with Riolu Benched first is
+/// the game not lost.
+#[test]
+fn an_ability_that_takes_your_last_pokemon_out_of_play_wants_another_benched_first() {
+    let alone = || vec![pokemon(&[DUNSPARCE, DUDUNSPARCE], &[])];
+    has(
+        board(alone(), &[RIOLU]),
+        &[(in_hand(SOLROCK, 1), 3.0 / 8.0), (active(RIOLU), 1.0)],
+    );
+    has(board(alone(), &[]), &[(in_hand(SOLROCK, 1), 0.0)]);
+}
+
+/// Scoop Up Cyclone puts Hariyama alone in play into the hand, once Riolu is on the Bench.
+#[test]
+fn an_item_that_takes_your_last_pokemon_out_of_play_wants_another_benched_first() {
+    let alone = || vec![pokemon(&[MAKUHITA, HARIYAMA], &[FIGHTING])];
+    has(
+        board(alone(), &[CYCLONE, RIOLU]),
+        &[
+            (in_hand(HARIYAMA, 1), 1.0),
+            (in_hand(FIGHTING, 1), 1.0),
+            (active(RIOLU), 1.0),
+            (attached(RIOLU), 1.0),
+        ],
+    );
+    has(
+        board(alone(), &[CYCLONE]),
+        &[(in_hand(HARIYAMA, 1), 0.0), (in_hand(FIGHTING, 1), 0.0)],
+    );
+}
+
+/// The Active leaves for another, the Energy comes back to be attached, and Meowth ex can be
+/// played again.
+#[test]
+fn a_pokemon_back_in_the_hand_frees_its_spot_its_cards_and_its_ability() {
+    has(
+        board(
+            vec![pokemon(&[MAKUHITA], &[]), pokemon(&[RIOLU], &[])],
+            &[CYCLONE],
+        ),
+        &[(active(RIOLU), 1.0), (in_hand(MAKUHITA, 1), 1.0)],
+    );
+    has(
+        board(
+            vec![pokemon(&[RIOLU], &[]), pokemon(&[MAKUHITA], &[FIGHTING])],
+            &[CYCLONE],
+        ),
+        &[(attached(RIOLU), 1.0), (in_hand(FIGHTING, 1), 1.0)],
+    );
+    let mut with_boss = board(
+        vec![pokemon(&[RIOLU], &[]), pokemon(&[MEOWTH_EX], &[])],
+        &[CYCLONE],
+    );
+    with_boss.deck.push(BOSS);
+    has(
+        with_boss,
+        &[(in_hand(BOSS, 1), 1.0), (in_hand(MEOWTH_EX, 1), 1.0)],
+    );
+}
+
+/// The Stadium makes Abra's Retreat Cost 1 more than the one Energy pays: an Ability, an Item with a
+/// cost or an ACE SPEC takes it away.
+#[test]
+fn a_stadium_in_the_way_leaves_by_an_ability_or_an_item() {
+    for hand in [
+        &[CHIEN_PAO, FIGHTING][..],
+        &[BLOWTORCH, FIRE, FIGHTING],
+        &[BLOWER, FIGHTING],
+    ] {
+        let mut heavy = board(vec![pokemon(&[ABRA], &[]), pokemon(&[RIOLU], &[])], hand);
+        heavy.stadium = Some(HEAVY_STADIUM);
+        has(heavy, &[(active(RIOLU), 1.0), (attached(RIOLU), 1.0)]);
+    }
+    // The one Energy is the Item's cost.
+    let mut heavy = board(
+        vec![pokemon(&[ABRA], &[]), pokemon(&[RIOLU], &[])],
+        &[BLOWTORCH, FIRE],
+    );
+    heavy.stadium = Some(HEAVY_STADIUM);
+    has(heavy, &[(active(RIOLU), 0.0), (attached(RIOLU), 1.0)]);
+}
+
+/// The opponent's Genesect has a Tool, so no ACE SPEC can be played until it is discarded.
+#[test]
+fn an_opponents_tool_in_the_way_leaves() {
+    let with = |hand: &[&'static str]| {
+        let mut b = board(vec![pokemon(&[RIOLU], &[])], hand);
+        b.theirs = Some(GENESECT);
+        b
+    };
+    let solrock = || in_play(SOLROCK, Place::InPlay);
+    has(with(&[PRECIOUS_TROLLEY]), &[(solrock(), 0.0)]);
+    has(
+        with(&[PRECIOUS_TROLLEY, BLOWTORCH, FIRE]),
+        &[(solrock(), 1.0), (in_hand(SOLROCK, 1), 0.0)],
+    );
+}
+
+/// The Energy attached this turn pays for the Ability, which draws until 6 cards are in hand: 5 of the
+/// 8 with the turn's draw in hand.
+#[test]
+fn an_energy_leaving_as_a_cost_is_attached_first() {
+    let with = |hand: &[&'static str], on: &[&'static str]| {
+        board(
+            vec![pokemon(&[RIOLU], &[]), pokemon(&[WATTREL, KILOWATTREL], on)],
+            hand,
+        )
+    };
+    has(
+        with(&[LIGHTNING], &[]),
+        &[(in_hand(SOLROCK, 1), 5.0 / 8.0), (attached(KILOWATTREL), 1.0)],
+    );
+    has(with(&[FIGHTING], &[]), &[(in_hand(SOLROCK, 1), 0.0)]);
+    has(with(&[], &[LIGHTNING]), &[(in_hand(SOLROCK, 1), 5.0 / 8.0)]);
+}
+
+/// The Item takes the Pokémon back to the hand and the Pokémon's Ability takes the Item back, over
+/// and over: nothing new comes of it, and the search ends.
+#[test]
+fn a_loop_of_plays_that_changes_nothing_ends() {
+    let looping = board(
+        vec![pokemon(&[RIOLU], &[]), pokemon(&[ITEM_RECOVERY_POKEMON], &[])],
+        &[CYCLONE],
+    );
+    has(
+        looping,
+        &[
+            (in_hand(SOLROCK, 1), 0.0),
+            (in_hand(ITEM_RECOVERY_POKEMON, 1), 1.0),
+        ],
+    );
+}

@@ -202,6 +202,7 @@ const ALL: &[fn() -> CardDef] = &[
     asc::dragapult_ex::def,
     asc::fezandipiti_ex::def,
     asc::fighting_gong::def,
+    asc::iono_s_kilowattrel::def,
     set_30c::exeggcute::def,
     set_30c::mewtwo_ex::def,
     set_30c::poke_pad::def,
@@ -220,6 +221,7 @@ const ALL: &[fn() -> CardDef] = &[
     asc::team_rocket_s_petrel::def,
     asc::team_rocket_s_transceiver::def,
     asc::tool_scrapper::def,
+    blk::darmanitan::def,
     blk::genesect_ex::def,
     blk::kyurem_ex::def,
     cri::magnetic_metal_energy::def,
@@ -229,6 +231,7 @@ const ALL: &[fn() -> CardDef] = &[
     dri::sacred_ash::def,
     dri::shaymin::def,
     dri::steven_s_skarmory::def,
+    dri::zeraora::def,
     jtg::dunsparce::def,
     jtg::lillies_pearl::def,
     jtg::spiky_energy::def,
@@ -246,6 +249,8 @@ const ALL: &[fn() -> CardDef] = &[
     pfl::wondrous_patch::def,
     pfl::dawn::def,
     pfl::gligar::def,
+    pfl::blowtorch::def,
+    pfl::duraludon::def,
     pfl::pawmi::def,
     pfl::punk_helmet::def,
     pre::dudunsparce::def,
@@ -255,18 +260,23 @@ const ALL: &[fn() -> CardDef] = &[
     pre::briar::def,
     pre::carmine::def,
     pre::riolu::def,
+    pre::scoop_up_cyclone::def,
     pre::seaking::def,
     sfa::genesect::def,
     sfa::pecharunt_ex::def,
     por::growing_grass_energy::def,
+    por::crushing_hammer::def,
     por::judge::def,
+    por::mega_skarmory_ex::def,
     por::meowth_ex::def,
     por::telepathic_psychic_energy::def,
     ssp::cyrano::def,
+    ssp::chien_pao::def,
     ssp::enriching_energy::def,
     ssp::fuecoco::def,
     ssp::latias_ex::def,
     ssp::lively_stadium::def,
+    ssp::megaton_blower::def,
     ssp::precious_trolley::def,
     tef::ancient_booster_energy_capsule::def,
     tef::hero_s_cape::def,
@@ -824,8 +834,8 @@ mod tests {
         assert_eq!(status_of("PRE-80"), Status::Supported(Review::Draft));
         // Mr. Mime (TEF-63): Eerie Wave in its card file, Look-Alike Show not.
         assert_eq!(status_of("TEF-63"), Status::Unsupported);
-        // Meowth ex (POR-62): Last-Ditch Catch in its card file, Tuck Tail not.
-        assert_eq!(status_of("POR-62"), Status::Unsupported);
+        // Meowth ex (POR-62): Last-Ditch Catch and Tuck Tail in its card file.
+        assert_eq!(status_of("POR-62"), Status::Supported(Review::Draft));
         // Ultra Ball (30C-128) has a card file; Gravity Mountain (SSP-177) doesn't.
         assert_eq!(status_of("30C-128"), Status::Supported(Review::Draft));
         assert_eq!(status_of("SSP-177"), Status::Unsupported);

@@ -522,6 +522,31 @@ attack's damage to Pokémon other than the Active (M6d 11, Damage to other Poké
   - **The choice** is one `InPlay` pick of that many different Pokémon, or of all of them when there
     are fewer (no ruling found; the attack does as much as it can). One whose damage is prevented
     may be chosen.
+- **Cards leaving play** ("Put this Pokémon and all attached cards into your hand", "Discard 2 Energy
+  from this Pokémon", "discard a Stadium in play"): one step, `Effect::Leave` (`leaves_play`), for
+  Abilities, attacks and Trainers. Its fields say which cards (attached ones that pass a filter, whole
+  Pokémon, or the Stadium), how many, from which Pokémon (this one, some the player chooses, or
+  every one; whose, and where), and where they go (the hand, the discard pile, or the deck, then
+  shuffled), each card its owner's. Built (M6d 12):
+  - **After the damage**, whichever the text says first: the player chooses the Energy, does the
+    damage, then discards ([2002](https://compendium.pokegym.net/ruling/2002/), 2024-07-11). The
+    engine asks after the damage: nothing the damage does changes the choice.
+    "Before doing damage, discard …" isn't built.
+  - **How many.** "2 Energy" counts what each card provides there ("2 Energy cards", which counts
+    cards, isn't built: [2340](https://compendium.pokegym.net/ruling/2340/), 2026-04-16); never more cards than the
+    number ([2127](https://compendium.pokegym.net/ruling/2127/), 2025-03-27, of the Retreat Cost);
+    with fewer there, all of them ([2031](https://compendium.pokegym.net/ruling/2031/), 2024-09-12).
+    A Special Energy is of each type it provides
+    ([1776](https://compendium.pokegym.net/ruling/1776/), 2022-10-13).
+  - **What it was doing ends** when it leaves, as each effect is asked of what is in play. A Pokémon
+    played again is a new one: it can't evolve that turn, and may use its "once during your turn"
+    Ability, but not one limited by name
+    ([72](https://compendium.pokegym.net/ruling/72/), 2020-08-13).
+  - **The Active leaving** makes its player promote (above); a player with no Pokémon left loses.
+  - In an attack, nothing leaves an opponent's Pokémon protected from the effects of attacks (Mist
+    Energy).
+  - As a cost of an Ability ("You must discard a … Energy from this Pokémon"), only cards attached
+    to that Pokémon.
 - **An attack's own damage rules** (**attack rules**), on the attack's script in its card file: "If …, this attack
   does nothing" (checked before any damage or text; no damage, no text, the turn still ends);
   "isn't affected by Weakness or Resistance" (skips steps 3–4); "isn't affected by any
@@ -712,8 +737,8 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
   restriction apply (the Stadium's `playCard`, an `attachEnergy`), as `condition` changes in
   that action, and a Special Condition put on it writes nothing. Card files: Flutter Mane
   PRE-43, Psyduck ASC-39, Genesect SFA-40, Festival Grounds PRE-108,
-  Tool Scrapper ASC-212 (`discard_tools_in_play(up_to(2))`: a `Discard` choice of the Tools
-  on both sides' Pokémon, each to its owner's discard pile).
+  Tool Scrapper ASC-212 (`leaves_play`: a `Discard` choice of the Tools on both sides' Pokémon,
+  each to its owner's discard pile).
 - **Lockouts** are lasting effects from an attack, read from the history (the turn and its
   boundary, "The turn and when effects end"): "during your next turn, this Pokémon can't use
   Mega Brave" (Mega Lucario ex ASC-113, Riolu ASC-112) and the opponent's ("the Defending

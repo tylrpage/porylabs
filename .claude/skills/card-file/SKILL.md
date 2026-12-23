@@ -38,7 +38,7 @@ EOF
 ```
 
 (Run it from the repo root.) Take the highest name with a print that isn't `{"review": …}` (supported). A partly
-supported card (e.g. Meowth ex POR-62, `{"unsupported": ["Tuck Tail"]}`) shows as
+supported card (e.g. Mr. Mime TEF-63, `{"unsupported": ["Look-Alike Show"]}`) shows as
 unsupported there; that's expected.
 
 **No partial card files** (owner, 2026-11-29, and again 2026-12-21 for a file with only the Ability: "There is no point in writing the card file if
@@ -51,9 +51,9 @@ continuous effect of a kind declared but not applied yet is fine: support is aga
 `docs/engine.md`, "Status"): a part without its effect makes the card unsupported only when an
 offered goal kind under an offered horizon reads what it affects (`cards::support::reads`).
 So such a modifier leaves a card supported while no goal reads its value;
-attack text always counts (the setup horizons span your turn 1). The only exceptions are Zeraora (TEF-57),
-Mr. Mime (TEF-63) and Meowth ex (POR-62), kept as tests of the Paralyzed and Confused
-attacks and of a triggered Ability (owner, 2026-11-29); don't copy them as a pattern. Each name has
+attack text always counts (the setup horizons span your turn 1). The only exception is
+Mr. Mime (TEF-63), kept as a test of the Confused attack (owner, 2026-11-29); don't copy it as a
+pattern. Each name has
 one card per distinct game text; the card file is keyed by that card's `id` (its **display
 print**), which is what `card-support.json` lists.
 
@@ -217,16 +217,21 @@ card that added it. Read the doc comment before using a word.
 | `attach(Discard, filter, Bench, onto)` | attach a … card from your discard pile to 1 of your Benched … Pokémon | Wondrous Patch |
 | `move_between_your_pokemon(filter)` | Move a Basic Energy from 1 of your Pokémon to another of your Pokémon (an `Attached` choice of the card, then an `InPlay` choice of another Pokémon; none with one; would do nothing with no such card attached or one Pokémon in play) | Energy Switch |
 | `devolve(filter)` | devolve 1 of your evolved … Pokémon by putting any number of Evolution cards on it into your hand | Strange Timepiece |
-| `shuffle_this_pokemon_into_deck()` | shuffle this Pokémon and all attached cards into your deck | Dudunsparce |
+| `leaves_play(what, Hand \| Discard \| Deck)` | cards in play leave it: "put … into your hand", "discard …", "shuffle … into your deck"; each card its owner's; in an attack it comes after the damage, whatever the order of the text | Dudunsparce, Tool Scrapper, Meowth ex |
+| `whole(from)` | what: the Pokémon "and all attached cards" (`whole(this_pokemon())`, `whole(choose(1, benched_pokemon(Yours)))`) | Dudunsparce, Scoop Up Cyclone |
+| `attached(filter, n, from)` | what: "2 Energy from this Pokémon" (`attached(energy(), 2, this_pokemon())`), "all Pokémon Tools from all of your opponent's Pokémon" (`attached(pokemon_tool(), all(), every(pokemon_in_play(Opponents)))`); an Energy card counts for the Energy it provides | Tool Scrapper, Zeraora DRI-78 |
+| `the_stadium()` | what: "a Stadium in play" | Chien-Pao SSP-56 |
+| `this_pokemon()`, or `choose(…)` / `every(…)` | from: "this Pokémon"; some or all Pokémon of a side, of both with `any_pokemon_in_play()` | Meowth ex, Tool Scrapper |
+| `all()` | the count "all", for `attached` (no choice) | Zeraora DRI-78 |
+| `only_if(leaves_play(attached(…, this_pokemon()), Discard))` | "You must discard a … Energy from this Pokémon in order to use this Ability" (a cost) | Iono's Kilowattrel |
 | `during_this_turn(effect)` | "During this turn, …" + a continuous effect, in force for your side for the rest of the turn when the played Trainer always runs it (Briar); inside a mode not applied yet (Kieran's `damage_done(30).to(opponents_active().that(pokemon().ex()))`), so its value's goals make the card unsupported. "During this turn, your Pokémon's attacks do n more damage to your opponent's Active Pokémon" is `during_this_turn(damage_done(n).to(opponents_active()))` | Kieran, Briar, the test-only Damage Item |
 | `unclassified()` | test-only: does nothing, no speed-up rule lists it as safe | test-only kit (M6 35) |
 | `opponents_active_is_now(Poisoned)` (Burned, Asleep, Confused, Paralyzed) | Special Condition | Exeggcute |
-| `discard_tools_in_play(up_to(2))` | Choose up to 2 Pokémon Tools attached to Pokémon (yours or your opponent's) and discard them. | Tool Scrapper |
 | `self_damage(70)` | "This Pokémon also does 70 damage to itself." (after the damage to the opponent) | Hariyama |
 | `damage_to(100, to)` | "This attack does 100 damage to …", "This attack also does 100 damage to …": an attack's damage to Pokémon other than the printed damage's, whole or on top (the word is the same); no Weakness or Resistance on the Bench; "both yours and your opponent's" is two steps | Fezandipiti ex |
 | `damage_to_for_each(10, count, to)` | "This attack also does 10 damage to … for each …" (`damage_for_each`'s counts with no coin flip) | Kyurem ex BLK-28 |
-| `choose(1, pokemon_in_play(Opponents))` | where, for `damage_to`: "1 of your opponent's Pokémon" (`benched_pokemon(…)`: Benched; one `InPlay` choice of n, or all with fewer) | Fezandipiti ex, Steven's Skarmory |
-| `every(benched_pokemon(Yours))` | where, for `damage_to`: "each of your Benched Pokémon" (no choice; the Active alone panics) | Emolga TWM-69 |
+| `choose(1, pokemon_in_play(Opponents))` | where, for `damage_to` and `leaves_play`: "1 of your opponent's Pokémon" (`benched_pokemon(…)`: Benched; one `InPlay` choice of n, or all with fewer) | Fezandipiti ex, Steven's Skarmory |
+| `every(benched_pokemon(Yours))` | where, for `damage_to` and `leaves_play`: "each of your Benched Pokémon" (no choice; for `damage_to` the Active alone panics) | Emolga TWM-69 |
 | `.that(filter)`, `.with_damage_counters()` (on `choose` or `every`) | "Pokémon ex"; "that has any damage counters on it" | Mewtwo ex 30C-64, Hippowdon DRI-106 |
 | `flip_a_coin()` | Flip a coin. | Zeraora |
 | `.if_heads(step)` (on a coin flip) | If heads, … | Zeraora |
@@ -278,6 +283,7 @@ card that added it. Read the doc comment before using a word.
 | `stadium_card()` | a Stadium card | the map's Stadium action (M6c 05) |
 | `basic_energy()` | a Basic Energy card | Night Stretcher |
 | `energy()` | an Energy card (Basic or Special) | Hilda |
+| `special_energy()` | a Special Energy card | Megaton Blower |
 | `.of_stage(Stage1)` (or `Stage2`) | a Stage 1 Pokémon | Dawn |
 | `.without_rule_box()` | "that doesn't have a Rule Box" | Poké Pad |
 | `.hp_at_most(n)` | "with 70 HP or less" (printed HP) | Buddy-Buddy Poffin |

@@ -6,6 +6,7 @@ pub(super) mod buddy_buddy_poffin;
 pub(super) mod dragapult_ex;
 pub(super) mod fezandipiti_ex;
 pub(super) mod fighting_gong;
+pub(super) mod iono_s_kilowattrel;
 pub(super) mod lillies_determination;
 pub(super) mod lunatone;
 pub(super) mod mega_lucario_ex;

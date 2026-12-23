@@ -17,7 +17,7 @@ Each row is a value of the word's fields, and what its description says:
 
 What a card may do now, what it costs and which cards it takes at least are the engine's.
 
-**171 words: 98 read, 63 needing nothing, 10 not known for some value** (6 of those only for what they may bring besides what is read).
+**177 words: 104 read, 63 needing nothing, 10 not known for some value** (6 of those only for what they may bring besides what is read).
 
 ## Not known
 
@@ -314,9 +314,16 @@ The shape of a script or an Ability: its conditions, costs, steps, limits and tr
 </details>
 
 <details>
-<summary><b>Moves of cards</b> (25 words: 19 read, 1 needing nothing, 5 not known for some value)</summary>
+<summary><b>Moves of cards</b> (29 words: 23 read, 1 needing nothing, 5 not known for some value)</summary>
 
 The effects that move cards.
+
+<details>
+<summary><code>any_pokemon_in_play</code>: read</summary>
+
+- moves a card that is `Tool` (either player's), chosen, at most 2: attached to a Pokémon → the discard pile
+
+</details>
 
 <details>
 <summary><code>attach</code>: not known for some values</summary>
@@ -325,6 +332,14 @@ The effects that move cards.
 - `Discard` to `Active`: moves a card that is `Energy` (yours), chosen, at most 1: the discard pile → attached to the Active; needs a card that is `Pokemon` in play
 - `Discard` to `Bench`: moves a card that is `Energy` (yours), chosen, at most 1: the discard pile → attached to a Benched Pokémon; needs a card that is `Pokemon` on the Bench
 - `Discard` to anywhere else: moves a card that is `Energy` (yours), chosen, at most 1: the discard pile → attached to a Pokémon; needs a card that is `Pokemon` in play
+
+</details>
+
+<details>
+<summary><code>attached</code>: read</summary>
+
+- `Yours`: moves a card that is `Energy` (yours), chosen, at most 1: attached to a Pokémon → the discard pile
+- `Opponents`: moves a card that is `Energy` (the opponent's), chosen, at most 1: attached to a Pokémon → the discard pile
 
 </details>
 
@@ -340,13 +355,6 @@ The effects that move cards.
 
 - from `Hand`: moves any card (yours), chosen, at most 1: the hand → the discard pile
 - from `Deck`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Discard`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
-
-</details>
-
-<details>
-<summary><code>discard_tools_in_play</code>: read</summary>
-
-- moves a card that is `Tool` (either player's), chosen, at most 2: attached to a Pokémon → the discard pile
 
 </details>
 
@@ -426,6 +434,24 @@ The effects that move cards.
 </details>
 
 <details>
+<summary><code>leaves_play</code>: read</summary>
+
+- `whole(this_pokemon())` to `Hand`: moves any card (yours), of the Pokémon whose text it is: in play → the hand; moves any card (yours), of the Pokémon whose text it is: under or on a Pokémon, in its stack → the hand; moves any card (yours), of the Pokémon whose text it is: attached to a Pokémon → the hand
+- `whole(this_pokemon())` to `Discard`: moves any card (yours), of the Pokémon whose text it is: in play → the discard pile; moves any card (yours), of the Pokémon whose text it is: under or on a Pokémon, in its stack → the discard pile; moves any card (yours), of the Pokémon whose text it is: attached to a Pokémon → the discard pile
+- `whole(this_pokemon())` to `Deck`: moves any card (yours), of the Pokémon whose text it is: in play → the deck; moves any card (yours), of the Pokémon whose text it is: under or on a Pokémon, in its stack → the deck; moves any card (yours), of the Pokémon whose text it is: attached to a Pokémon → the deck; moves any card (yours), every one: a known place in the deck → the deck
+- `attached(energy(), all(), this_pokemon())` to `Hand`: moves a card that is `Energy` (yours), of the Pokémon whose text it is: attached to a Pokémon → the hand
+- `attached(energy(), all(), this_pokemon())` to `Discard`: moves a card that is `Energy` (yours), of the Pokémon whose text it is: attached to a Pokémon → the discard pile
+- `attached(energy(), all(), this_pokemon())` to `Deck`: moves a card that is `Energy` (yours), of the Pokémon whose text it is: attached to a Pokémon → the deck; moves any card (yours), every one: a known place in the deck → the deck
+- `attached(pokemon_tool(), 1, every(pokemon_in_play(Opponents)))` to `Hand`: moves a card that is `Tool` (the opponent's), chosen, at most 1: attached to a Pokémon → the hand
+- `attached(pokemon_tool(), 1, every(pokemon_in_play(Opponents)))` to `Discard`: moves a card that is `Tool` (the opponent's), chosen, at most 1: attached to a Pokémon → the discard pile
+- `attached(pokemon_tool(), 1, every(pokemon_in_play(Opponents)))` to `Deck`: moves a card that is `Tool` (the opponent's), chosen, at most 1: attached to a Pokémon → the deck; moves any card (the opponent's), every one: a known place in the deck → the deck
+- `the_stadium()` to `Hand`: moves a card that is `Stadium` (either player's), every one, at most 1: the Stadium's place → the hand
+- `the_stadium()` to `Discard`: moves a card that is `Stadium` (either player's), every one, at most 1: the Stadium's place → the discard pile
+- `the_stadium()` to `Deck`: moves a card that is `Stadium` (either player's), every one, at most 1: the Stadium's place → the deck; moves any card (either player's), every one: a known place in the deck → the deck
+
+</details>
+
+<details>
 <summary><code>move_between_your_pokemon</code>: read</summary>
 
 - moves a card that is `Energy` (yours), chosen, at most 1: attached to a Pokémon → attached to a Pokémon
@@ -488,13 +514,6 @@ The effects that move cards.
 </details>
 
 <details>
-<summary><code>shuffle_this_pokemon_into_deck</code>: read</summary>
-
-- moves any card (yours), of the Pokémon whose text it is: in play → the deck; moves any card (yours), of the Pokémon whose text it is: under or on a Pokémon, in its stack → the deck; moves any card (yours), of the Pokémon whose text it is: attached to a Pokémon → the deck; moves any card (yours), every one: a known place in the deck → the deck
-
-</details>
-
-<details>
 <summary><code>switch_active</code>: read</summary>
 
 - moves any card (yours), chosen, at most 1: the Bench → the Active Spot; moves any card (yours), every one, at most 1: the Active Spot → the Bench
@@ -509,18 +528,48 @@ The effects that move cards.
 </details>
 
 <details>
+<summary><code>the_stadium</code>: read</summary>
+
+- moves a card that is `Stadium` (either player's), every one, at most 1: the Stadium's place → the discard pile
+
+</details>
+
+<details>
+<summary><code>this_pokemon</code>: read</summary>
+
+- as a step: moves a card that is `Energy` (yours), chosen, at most 1: attached to a Pokémon → the discard pile
+- as a cost: needs on its Pokémon a card that is `Energy`; moves a card that is `Energy` (yours), chosen, at most 1: attached to a Pokémon → the discard pile
+
+</details>
+
+<details>
 <summary><code>unclassified</code>: not known</summary>
 
 - **not known**: a kind of effect nobody has read
 
 </details>
 
+<details>
+<summary><code>whole</code>: read</summary>
+
+- `Yours`: moves any card (yours), chosen, at most 1: in play → the hand; moves any card (yours), chosen: under or on a Pokémon, in its stack → the hand; moves any card (yours), chosen: attached to a Pokémon → the hand
+- `Opponents`: moves any card (the opponent's), chosen, at most 1: in play → the hand; moves any card (the opponent's), chosen: under or on a Pokémon, in its stack → the hand; moves any card (the opponent's), chosen: attached to a Pokémon → the hand
+
+</details>
+
 </details>
 
 <details>
-<summary><b>Amounts</b> (9 words: 4 read, 5 needing nothing, 0 not known for some value)</summary>
+<summary><b>Amounts</b> (10 words: 5 read, 5 needing nothing, 0 not known for some value)</summary>
 
 How many cards a step takes, or what an amount counts.
+
+<details>
+<summary><code>all</code>: read</summary>
+
+- moves a card that is `Energy` (yours), of the Pokémon whose text it is: attached to a Pokémon → the discard pile
+
+</details>
 
 <details>
 <summary><code>any_number</code>: read</summary>
@@ -679,7 +728,7 @@ What a `provided`, a `when`, an `instead` or a continuous effect's `.when` check
 </details>
 
 <details>
-<summary><b>Filters</b> (20 words: 20 read, 0 needing nothing, 0 not known for some value)</summary>
+<summary><b>Filters</b> (21 words: 21 read, 0 needing nothing, 0 not known for some value)</summary>
 
 Which cards a step takes or a need asks for: passed on as written, and whether a card passes is the engine's.
 
@@ -805,6 +854,13 @@ Which cards a step takes or a need asks for: passed on as written, and whether a
 <summary><code>pokemon_tool</code>: read</summary>
 
 - a card that is `Tool`
+
+</details>
+
+<details>
+<summary><code>special_energy</code>: read</summary>
+
+- a card that is `SpecialEnergy`
 
 </details>
 

@@ -19,8 +19,9 @@ pub use crate::engine::Type::{
 };
 pub use crate::engine::Whose::{Opponents, Yours};
 pub use crate::engine::{
-    BenchOf, BenchedFrom, BenchedPokemon, BenchedWhen, Condition, Count, CountersOn, DamageCount, Damaged,
-    Each, Effect, Filter, Flips, Lockout, Pokemons, Property, PutOntoBench, Stage, Trigger, Type, Whose,
+    BenchOf, BenchedFrom, BenchedPokemon, BenchedWhen, Condition, Count, CountersOn, DamageCount, Each,
+    Effect, Filter, Flips, Leaving, LeavingFrom, Lockout, Pokemons, Property, PutOntoBench, Stage, Trigger,
+    Type, WhichPokemon, Whose,
 };
 pub use crate::game::action::ConditionKind::{Asleep, Burned, Confused, Paralyzed, Poisoned};
 pub use crate::game::action::Zone::{Bench, Deck, Discard, Hand};
@@ -566,13 +567,78 @@ pub fn evolve_skipping_stage_1() -> Effect {
     Effect::EvolveSkippingStage1
 }
 
-/// "Choose up to 2 Pokémon Tools attached to Pokémon (yours or your opponent's) and discard
-/// them" (`discard_tools_in_play(up_to(2))`). Choice: `Discard`, options every Tool attached
-/// to a Pokémon in play (yours first, each side's Active first), min to max of `count`
-/// (capped at the Tools there are; `up_to` is at least 1 in a Trainer). Changes: one `move` of the chosen Tools to the discard
-/// pile (each its owner's). Would do nothing with no Tool in play.
-pub fn discard_tools_in_play(count: Count) -> Effect {
-    Effect::DiscardTools { count }
+/// Cards in play leave it: `what` into `to`, the `Hand`, the `Discard` pile, or the `Deck` ("shuffle
+/// … into the deck": it is then shuffled), each card its owner's.
+///
+/// - `whole(this_pokemon())`: "Put this Pokémon and all attached cards into your hand";
+///   `whole(choose(1, benched_pokemon(Yours)))`: "1 of your Benched Pokémon and all attached cards".
+/// - `attached(energy(), 2, this_pokemon())`: "2 Energy from this Pokémon";
+///   `attached(pokemon_tool(), all(), every(pokemon_in_play(Opponents)))`: "all Pokémon Tools from
+///   all of your opponent's Pokémon"; `attached(energy(), 1, choose(1, …))`: "an Energy from 1 of
+///   your opponent's Pokémon".
+/// - `the_stadium()`: "a Stadium in play".
+///
+/// Choices: with `choose(n, …)` first an `InPlay` choice of the Pokémon (by bottom card, of those
+/// with a card that may leave; min = max = `n`, or all of them when there are fewer). Then of
+/// `attached` cards, unless `all()`, which (`Discard` into the discard pile, else `Attached`): the
+/// count, or as many as there are (compendium 2031, 2024-09-12: do as much as you can). An Energy
+/// card counts for as many Energy as it provides there, never more cards than
+/// the number asked for (`Choice::only`). Each choice is asked with one allowed answer too.
+///
+/// Writes one `move`, or for the deck one `toDeck` (into the pool) and a `shuffle`; nothing when no
+/// card leaves. In an attack nothing of an opponent's Pokémon protected from its effects leaves
+/// (Mist Energy). It comes where the card file puts it: after an attack's damage, also one whose
+/// text says it first (compendium 2002, 2024-07-11: "do the damage …, and THEN discard the
+/// energy"). A player whose Active leaves promotes a Benched Pokémon once the action is over, and
+/// with none loses (owner, 2026-11-29).
+///
+/// Would do nothing with no such card in play. As a cost (`only_if`), only `attached` cards of
+/// `this_pokemon()`: "You must discard … from this Pokémon in order to use this Ability".
+/// Added by Dudunsparce PRE-80, Tool Scrapper ASC-212, Meowth ex POR-62.
+pub fn leaves_play(what: Leaving, to: Zone) -> Effect {
+    assert!(
+        matches!(to, Zone::Hand | Zone::Discard | Zone::Deck),
+        "cards leave play for the hand, the discard pile or the deck"
+    );
+    Effect::Leave { what, to }
+}
+
+/// "all attached cards" with the Pokémon: whole Pokémon, for `leaves_play`.
+pub fn whole(from: impl Into<LeavingFrom>) -> Leaving {
+    Leaving::Pokemon(from.into())
+}
+
+/// "2 Energy from this Pokémon", "up to 2 Pokémon Tools attached to Pokémon": `count` cards that
+/// pass `filter` attached to the Pokémon `from` says, for `leaves_play`. An Energy of a type is one
+/// that provides it there. With `every(…)` the count is over all of them, with `choose(…)` for each
+/// one chosen.
+pub fn attached(filter: Filter, count: impl Into<Count>, from: impl Into<LeavingFrom>) -> Leaving {
+    Leaving::Attached {
+        filter,
+        count: count.into(),
+        from: from.into(),
+    }
+}
+
+/// "a Stadium in play", whoever's: for `leaves_play`.
+pub fn the_stadium() -> Leaving {
+    Leaving::Stadium
+}
+
+/// "this Pokémon": the one whose Ability or attack it is, for `whole` and `attached`.
+pub fn this_pokemon() -> LeavingFrom {
+    LeavingFrom::ThisPokemon
+}
+
+impl From<WhichPokemon> for LeavingFrom {
+    fn from(which: WhichPokemon) -> LeavingFrom {
+        LeavingFrom::Of(which)
+    }
+}
+
+/// "all": every card that passes, for `attached`. No choice.
+pub fn all() -> Count {
+    Count::all()
 }
 
 /// "Then, shuffle your deck." Writes one `shuffle`. No choice. On its own it isn't an effect:
@@ -757,18 +823,18 @@ pub fn self_damage(n: u32) -> Effect {
 /// answer too), one whose damage is prevented among them. `every(…)`: none. Writes one `damage`
 /// change per Pokémon (none for one it comes to 0 on). Does nothing with no Pokémon that passes;
 /// the attack is legal all the same. Only in an attack. Added by Fezandipiti ex ASC-142.
-pub fn damage_to(n: u32, to: Damaged) -> Effect {
+pub fn damage_to(n: u32, to: WhichPokemon) -> Effect {
     Effect::Damage {
         per: n,
         count: None,
-        to,
+        to: not_the_active_alone(to),
     }
 }
 
 /// "This attack also does `per` damage to … for each …": `damage_to`, `per` × the count read as
 /// the step runs. The count is one of `damage_for_each`'s that needs no coin flip; coin heads
 /// panics. Added by Kyurem ex BLK-28.
-pub fn damage_to_for_each(per: u32, count: DamageCount, to: Damaged) -> Effect {
+pub fn damage_to_for_each(per: u32, count: DamageCount, to: WhichPokemon) -> Effect {
     assert!(
         !matches!(count, DamageCount::Heads(_)),
         "damage to other Pokémon for coin heads: not a word yet"
@@ -776,28 +842,33 @@ pub fn damage_to_for_each(per: u32, count: DamageCount, to: Damaged) -> Effect {
     Effect::Damage {
         per,
         count: Some(count),
-        to,
+        to: not_the_active_alone(to),
     }
 }
 
 /// "`n` of your opponent's Benched Pokémon", for `damage_to`: `choose(1,
 /// benched_pokemon(Opponents))`. The player chooses `n` different ones, or all when there are fewer.
-pub fn choose(n: u32, among: Pokemons) -> Damaged {
-    Damaged {
+pub fn choose(n: u32, among: Pokemons) -> WhichPokemon {
+    WhichPokemon {
         choose: Some(n),
         ..every(among)
     }
 }
 
-/// "each of your opponent's Pokémon", for `damage_to`: `every(pokemon_in_play(Opponents))`. The
-/// Active alone (`active_pokemon`) panics: an attack's damage to it is the printed damage, and
-/// damage to "the new Active Pokémon" after a switch in the same attack isn't a word yet.
-pub fn every(among: Pokemons) -> Damaged {
+fn not_the_active_alone(to: WhichPokemon) -> WhichPokemon {
     assert!(
-        among.only != Some(Zone::Active),
+        to.among.only != Some(Zone::Active),
         "damage to only the Active Pokémon: not a word yet"
     );
-    Damaged {
+    to
+}
+
+/// "each of your opponent's Pokémon", for `damage_to`: `every(pokemon_in_play(Opponents))`. The
+/// Active alone (`active_pokemon`) panics there: an attack's damage to it is the printed damage, and
+/// damage to "the new Active Pokémon" after a switch in the same attack isn't a word yet. For
+/// `leaves_play` too, "your opponent's Active Pokémon" included.
+pub fn every(among: Pokemons) -> WhichPokemon {
+    WhichPokemon {
         among,
         filter: Filter::any(),
         with_counters: false,
@@ -805,15 +876,15 @@ pub fn every(among: Pokemons) -> Damaged {
     }
 }
 
-impl Damaged {
+impl WhichPokemon {
     /// "1 of your opponent's Benched Pokémon ex": only those whose top card passes.
-    pub fn that(self, filter: Filter) -> Damaged {
-        Damaged { filter, ..self }
+    pub fn that(self, filter: Filter) -> WhichPokemon {
+        WhichPokemon { filter, ..self }
     }
 
     /// "that has any damage counters on it", as the step runs.
-    pub fn with_damage_counters(self) -> Damaged {
-        Damaged {
+    pub fn with_damage_counters(self) -> WhichPokemon {
+        WhichPokemon {
             with_counters: true,
             ..self
         }
@@ -930,14 +1001,25 @@ impl Effect {
 /// "your Pokémon", "your opponent's Pokémon": `whose` side's Pokémon in play (Active and
 /// Benched). For `move_damage_counters`.
 pub fn pokemon_in_play(whose: Whose) -> Pokemons {
-    Pokemons { whose, only: None }
+    Pokemons {
+        whose: Some(whose),
+        only: None,
+    }
+}
+
+/// "Pokémon (yours or your opponent's)": every Pokémon in play, yours first.
+pub fn any_pokemon_in_play() -> Pokemons {
+    Pokemons {
+        whose: None,
+        only: None,
+    }
 }
 
 /// "your opponent's Benched Pokémon": `whose` side's Benched Pokémon. For
 /// `move_damage_counters`.
 pub fn benched_pokemon(whose: Whose) -> Pokemons {
     Pokemons {
-        whose,
+        whose: Some(whose),
         only: Some(Zone::Bench),
     }
 }
@@ -945,7 +1027,7 @@ pub fn benched_pokemon(whose: Whose) -> Pokemons {
 /// "their Active Pokémon": `whose` side's Active Pokémon. For `move_damage_counters`.
 pub fn active_pokemon(whose: Whose) -> Pokemons {
     Pokemons {
-        whose,
+        whose: Some(whose),
         only: Some(Zone::Active),
     }
 }
@@ -1021,18 +1103,6 @@ pub fn when(condition: Condition, then: Effect) -> Effect {
 /// draw of at least 1 card. Never with an empty deck. For `when`.
 pub fn drew_any() -> Condition {
     Condition::DrewCards
-}
-
-/// "Shuffle this Pokémon and all attached cards into your deck": every card of the Pokémon
-/// using the effect (its whole stack and what's attached to it) into the deck, then a shuffle.
-/// It leaves play; if it was the Active, a new Active is promoted.
-///
-/// No choice. Writes one `toDeck` (into the deck's pool) of its stack and attached cards, then
-/// `shuffle`. Only in an Ability: elsewhere it is `EngineError::Unsupported`. It never does
-/// nothing. Dudunsparce's Run Away Draw with an empty Bench leaves its player with no Pokémon,
-/// and they lose (owner, 2026-11-29).
-pub fn shuffle_this_pokemon_into_deck() -> Effect {
-    Effect::ShuffleThisPokemonIntoDeck
 }
 
 /// "Your opponent's Active Pokémon is now Poisoned" (or Burned, Asleep, Confused, Paralyzed).
@@ -1347,6 +1417,14 @@ pub fn evolution_pokemon() -> Filter {
 pub fn basic_energy() -> Filter {
     Filter {
         all: vec![Property::BasicEnergy],
+        or: None,
+    }
+}
+
+/// "a Special Energy card".
+pub fn special_energy() -> Filter {
+    Filter {
+        all: vec![Property::SpecialEnergy],
         or: None,
     }
 }

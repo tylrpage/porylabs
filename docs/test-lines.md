@@ -53,7 +53,7 @@ any card that neither draws, searches nor is a piece of the line.
 
 ## 3. Dragapult ex: Nighttime Mine in the way (waits)
 
-- **Waits for:** Crispin, Chien-Pao (SSP 56, Snow Sink).
+- **Waits for:** Crispin.
 - **Goal:** Dragapult ex can use Phantom Dive. Nighttime Mine makes a Tera Pokémon's attack cost
   1 Colorless more.
 - **In play:** Dragapult ex Active, no Energy; Nighttime Mine; 2 free Bench spots.
@@ -102,8 +102,7 @@ any card that neither draws, searches nor is a piece of the line.
 
 ## 6. Mega Rayquaza ex: 5 Energy in one turn (waits)
 
-- **Waits for:** Mega Rayquaza ex, Terapagos ex, Crispin, Glass Trumpet, Blowtorch, and the goal of
-  line 5.
+- **Waits for:** Mega Rayquaza ex, Terapagos ex, Crispin, Glass Trumpet, and the goal of line 5.
 - **Goal:** as line 5.
 - **In play:** Terapagos ex Active; Mega Rayquaza ex with no Energy, Latias ex (your Basic Pokémon
   have no Retreat Cost) and another Colorless Pokémon on the Bench; 2 Fire or Lightning Energy, none on

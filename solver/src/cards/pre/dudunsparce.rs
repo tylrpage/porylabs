@@ -8,7 +8,7 @@ card! {
     name: "Dudunsparce",
     print: "PRE-80",
     review: Draft,
-    ability: once_per_turn(draw(3).then(when(drew_any(), shuffle_this_pokemon_into_deck()))),
+    ability: once_per_turn(draw(3).then(when(drew_any(), leaves_play(whole(this_pokemon()), Deck)))),
 }
 
 #[cfg(test)]

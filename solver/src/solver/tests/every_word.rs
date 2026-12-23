@@ -23,8 +23,8 @@ use crate::card_data::{Card, Kind};
 use crate::cards::{self, BenchTrigger, CardDef, CardEffect, Script};
 use crate::engine::continuous::Role;
 use crate::engine::{
-    BenchedPokemon, Command, Condition, ContinuousEffect, Effect, Filter, Outcome, Pause, Trigger, Whose,
-    skips_stage_1,
+    BenchedPokemon, Command, Condition, ContinuousEffect, Effect, Filter, Leaving, LeavingFrom, Outcome,
+    Pause, Trigger, Whose, skips_stage_1,
 };
 use crate::game::action::{ActionKind, ChangeKind, ConditionKind, DeckPos, Loc, NewCard, Zone};
 use crate::game::{Id, Player};
@@ -237,12 +237,33 @@ pub(super) fn moves(e: &Effect) -> Vec<(Kinds, Filter)> {
         }
         Effect::MoveAttached { filter } => vec![((Spot::Attached, Spot::Attached, false), filter.clone())],
         Effect::Devolve { filter } => vec![((Spot::Stack, Spot::Hand, false), filter.clone())],
-        // With every card on it.
-        Effect::ShuffleThisPokemonIntoDeck => vec![((Spot::Attached, Spot::Deck, false), any())],
-        Effect::DiscardTools { .. } => vec![(
-            (Spot::Attached, Spot::Discard, false),
-            crate::cards::dsl::pokemon_tool(),
-        )],
+        Effect::Leave { what, to } => {
+            let to = spot(*to).unwrap();
+            // The Pokémon chosen itself, from either place; "this Pokémon" is the card's own.
+            let on = |from: &LeavingFrom| match from {
+                LeavingFrom::ThisPokemon => Some(Vec::new()),
+                LeavingFrom::Of(w) if w.among.whose == Some(Whose::Opponents) => None,
+                LeavingFrom::Of(w) => Some(
+                    [(Zone::Active, Spot::Active), (Zone::Bench, Spot::Bench)]
+                        .into_iter()
+                        .filter(|(zone, _)| w.among.only.is_none_or(|only| only == *zone))
+                        .map(|(_, from)| ((from, to, false), w.filter.clone()))
+                        .collect(),
+                ),
+            };
+            match what {
+                Leaving::Attached { filter, from, .. } => on(from)
+                    .map(|_| ((Spot::Attached, to, false), filter.clone()))
+                    .into_iter()
+                    .collect(),
+                // With every card on it.
+                Leaving::Pokemon(from) => match on(from) {
+                    Some(pokemon) => [pokemon, vec![((Spot::Attached, to, false), any())]].concat(),
+                    None => Vec::new(),
+                },
+                Leaving::Stadium => vec![((Spot::Stadium, to, false), any())],
+            }
+        }
         Effect::HandToDeckBottom { whose: Whose::Yours } => {
             vec![((Spot::Hand, Spot::Deck, false), any())]
         }
@@ -280,6 +301,8 @@ pub(super) struct Wants {
     skips_stage_1: bool,
     /// Something to take off or put right: a Tool that raises a Retreat Cost.
     tool: bool,
+    /// A Stadium in play to take away.
+    takes_stadium: bool,
     /// Damage counters on one of the player's Pokémon.
     counters: bool,
 }
@@ -347,7 +370,18 @@ impl Wants {
                     Effect::ThisTurn(e) => out.lasting(e),
                     Effect::Attach { onto, .. } => out.at.push((Spot::Bench, onto.clone())),
                     Effect::EvolveSkippingStage1 => out.skips_stage_1 = true,
-                    Effect::DiscardTools { .. } => out.tool = true,
+                    Effect::Leave { what, .. } => match what {
+                        Leaving::Attached {
+                            filter,
+                            from: LeavingFrom::ThisPokemon,
+                            ..
+                        } => out.at.push((Spot::Hand, filter.clone())),
+                        Leaving::Attached { filter, .. } => {
+                            out.tool = filter.passes(card_of(HEAVY_TOOL));
+                        }
+                        Leaving::Stadium => out.takes_stadium = true,
+                        Leaving::Pokemon(_) => {}
+                    },
                     Effect::MoveCounters { .. } => out.counters = true,
                     _ => {}
                 }
@@ -881,6 +915,9 @@ pub(super) fn board_for(
         if let Some(name) = w.stadium {
             b.hand.push(named(name));
         }
+        if w.takes_stadium {
+            b.stadium = b.stadium.or(Some(HEAVY_STADIUM));
+        }
         if let Some(t) = w.energy {
             let energy = crate::cards::dsl::basic_energy().of_type(t);
             b.hand.extend(passing(&energy, &names));
@@ -1050,9 +1087,9 @@ fn put(
         }
         // Devolved, it goes back onto another.
         Spot::Stack => b.pokemon[0].stack = stack(print),
-        // Onto the Pokémon that takes it along into the deck, else the Active.
+        // Onto the Pokémon in play that takes it out of play, else the Active.
         Spot::Attached => {
-            let along = route.1.first().is_some_and(|(_, to, _)| *to == Spot::Deck);
+            let along = route.1.first().is_some_and(|(_, to, _)| *to != Spot::Attached);
             let on = brought.first().filter(|_| along).map(|(p, _)| stack(p));
             let on = b.pokemon.iter().position(|p| Some(&p.stack) == on.as_ref());
             let tool = |p: &InPlayNow| p.attached.iter().any(|a| card_of(a).is_tool());
@@ -1316,7 +1353,7 @@ fn a_card_by_a_route_has_the_plain_references_odds() {
 
 /// Every board. Prints where each card isn't and why, and the odds that are lower by thinning.
 #[test]
-#[ignore = "the full run, by hand (about a minute)"]
+#[ignore = "the full run, by hand (about two minutes)"]
 fn every_card_by_every_route_has_the_plain_references_odds() {
     let mut why: BTreeMap<String, Vec<&str>> = BTreeMap::new();
     for def in defs() {

@@ -10,7 +10,7 @@ use super::inert::{SOLROCK, contents, play_first};
 use super::*;
 use crate::cards::{self, CardDef, CardEffect, Script};
 use crate::engine::{Condition, ContinuousEffect, Effect, continuous::Source};
-use crate::game::action::{ChangeKind, ConditionKind, DeckPos};
+use crate::game::action::{ChangeKind, ConditionKind, DeckPos, Zone};
 use crate::solver::by_thinning::without_thinning;
 use crate::solver::describe::{Reader, Word};
 use crate::solver::forward::{Found, NotSupported, Odds, With, forward_with};
@@ -312,17 +312,15 @@ const OPPONENTS: &str = "only the opponent's cards or Pokémon";
 
 /// The words whose hiding lowers no odds on these small boards, and why, or where they do.
 /// `every_word.rs` has more boards and its own shorter list.
-pub(super) const NO_DIFFERENCE: [(&str, &str); 37] = [
+pub(super) const NO_DIFFERENCE: [(&str, &str); 35] = [
     ("Damage", DAMAGE),
     ("Devolve", ANOTHER_BOARD),
-    ("DiscardTools", ANOTHER_BOARD),
     ("EvolveSkippingStage1", ANOTHER_BOARD),
     (
         "NoAbilities",
         "`an_ability_that_takes_away_the_one_in_the_way_helps`",
     ),
     ("NoSpecialConditions", ANOTHER_BOARD),
-    ("ShuffleThisPokemonIntoDeck", ANOTHER_BOARD),
     (
         "AttackCost",
         "no goal here is an attack a card file makes cheaper",
@@ -473,7 +471,14 @@ fn a_line_that_needs_the_word_is_lost_without_it() {
         // Abra's Retreat Cost is 1 more with the Tool.
         (
             riolu_benched(ABRA, &[HEAVY_TOOL, TOOL_SCRAPPER, FIGHTING], &[HEAVY_TOOL]),
-            Word::of(&dsl::discard_tools_in_play(dsl::up_to(2))),
+            Word::of(&dsl::leaves_play(
+                dsl::attached(
+                    dsl::pokemon_tool(),
+                    dsl::up_to(2),
+                    dsl::every(dsl::any_pokemon_in_play()),
+                ),
+                Zone::Discard,
+            )),
         ),
         // Festival Grounds wakes Abra once it has an Energy.
         (
@@ -483,7 +488,7 @@ fn a_line_that_needs_the_word_is_lost_without_it() {
         // Run Away Draw shuffles the Active into the deck.
         (
             riolu_benched(DUNSPARCE, &[DUDUNSPARCE], &[DUDUNSPARCE]),
-            Word::of(&dsl::shuffle_this_pokemon_into_deck()),
+            Word::of(&dsl::leaves_play(dsl::whole(dsl::this_pokemon()), Zone::Deck)),
         ),
         (
             riolu_benched(DUNSPARCE, &[DUDUNSPARCE], &[DUDUNSPARCE]),

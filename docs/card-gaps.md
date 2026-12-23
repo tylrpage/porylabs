@@ -10,7 +10,6 @@ file lands.
   ASC-113 (Aura Jab; its Mega Brave has a card file); nearest word attaches one card to one
   Pokémon.
 - **Look at the top N cards, take some** (1): Bug Catching Set PRE-102.
-- **Discard an Energy from the opponent's Active** (1): Goldeen PRE-20 (Whirlpool).
 - **Ability condition ("has the Festival Lead Ability")** (1): Thwackey TWM-15.
 
 - **An attack's damage to Pokémon other than the Active** (`damage_to`, built, #276). Written with
@@ -26,9 +25,39 @@ file lands.
   MEG-108, Gloom PFL-2, Prinplup PFL-28, Glastrier ASC-54, Mega Starmie ex POR-21, Diggersby POR-65,
   Pikachu 30C-25, Pikachu 30C-38, Zeraora 30C-57, Groudon 30C-82, Lucario 30C-83, Ferrothorn
   30C-104, Shaymin DLR-8, Meowscarada ex DLR-14, Cyclizar DLR-76.
-- **Discard or shuffle away Energy from this Pokémon**, beside `damage_to` (4, most played first):
-  Kyurem SFA-47 (Trifrost; also Plasma Bane), Wellspring Mask Ogerpon ex PRE-27 (Torrential Pump),
-  Zeraora DRI-78 (Thunder Raid), Mega Skarmory ex POR-55 (Sonic Ripper).
+- **Cards leaving play** (`leaves_play`, built, #277). Written with it: Meowth ex POR-62, Chien-Pao
+  SSP-56, Zeraora DRI-78, Mega Skarmory ex POR-55, Blowtorch PFL-86, Iono's Kilowattrel ASC-72, Scoop
+  Up Cyclone PRE-128, Megaton Blower SSP-182, Zeraora TEF-57 (Strong Volt),
+  Crushing Hammer POR-71, Darmanitan BLK-14, Duraludon PFL-74. It completes these with no
+  other word, most played first: Goldeen PRE-20, Enhanced Hammer TWM-148, Abra
+  TWM-80 (the tests' example of an unsupported Ability); then, in none of the test decklists: Armarouge
+  ex PR-SV-105, Deerling TEF-16, Gastly TEF-102, Monferno TWM-32, Lampent TWM-37, Cramorant TWM-58,
+  Zapdos TWM-65, Hisuian Growlithe TWM-99, Glimmet TWM-108, Skarmory TWM-119, Rhydon SCR-75, Tauros
+  SCR-112, Charcadet SSP-33, Armarouge SSP-34, Ceruledge SSP-35, Primeape SSP-99, Duraludon SSP-129,
+  Durant JTG-14, Reshiram ex JTG-30, Larvitar JTG-80, Bombirdier JTG-101, Salamence ex JTG-114, Dipplin
+  DRI-17, Ethan's Cyndaquil DRI-32, Team Rocket's Houndoom DRI-38, Blaziken DRI-42, Floatzel DRI-58,
+  Steven's Claydol DRI-84, Marnie's Scraggy DRI-132, Accelgor WHT-9, Lampent WHT-17, Reshiram ex
+  WHT-20, Ducklett WHT-25, Swanna WHT-26, Swoobat WHT-37, Volcanion MEG-25,
+  Tinkatuff MEG-97, Charmander MEP-38, Tepig MEP-50, Fuecoco MEP-62, Drifblim MEP-6, Lokix PFL-10,
+  Honchkrow PFL-58, Dustox ASC-15, Mega Charizard Y ex ASC-22, Salandit ASC-34,
+  Croconaw ASC-42, Weavile ASC-45, Raichu ASC-56, Dartrix POR-11, Probopass POR-38, Braixen CRI-12,
+  Emolga CRI-30, Trubbish CRI-56, Shieldon PBL-61, Rust Syndicate Grunt PBL-81, Pikachu 30C-51,
+  Miraidon 30C-62, Koraidon 30C-86, Minior 30C-124, Heatmor DLR-24, Jolteon DLR-32, Sharpedo DLR-62.
+- **"You may" in an attack** (leave cards or not, "If you do, …", "and have this attack do n more
+  damage"), most played first: Metagross CRI-61 (also "Your opponent chooses the new Active
+  Pokémon"), Wellspring Mask Ogerpon ex PRE-27 (Torrential Pump), Unfezant TEF-135, Slowking PRE-19,
+  Wooloo SCR-124, Mega Latias ex MEG-100, Drifloon 30C-73, Gholdengo SSP-131, Mega Manectric ex
+  MEG-50, Dialga MEG-95, Mega Greninja ex CRI-22.
+- **An attack's cost set while a card with a word in its name is in the opponent's discard pile**:
+  Kyurem SFA-47 (Plasma Bane; Trifrost is `damage_to` and `leaves_play`).
+- **"If a Stadium is in play, … more damage. Then, discard that Stadium"** (a condition of any
+  Stadium): Chi-Yu TWM-39, Ting-Lu TWM-110, Mamoswine PFL-25, Mega Hawlucha ex ASC-116.
+- **Values `leaves_play` doesn't take yet**: "Before doing damage, discard all Pokémon Tools from your
+  opponent's Active Pokémon" (Seaking TWM-45, Mow Rotom SCR-8, Raticate POR-61, Zamazenta 30C-107, and
+  more); a count of Energy **cards**, and damage "for
+  each card you discarded in this way" (Scizor ex TEF-111, Heatran TWM-123, Mega
+  Diancie ex PFL-41); an Energy for each heads (Klawf JTG-90, Lugia ex PRE-82); every Benched Pokémon
+  not chosen (Shiftry TEF-5).
 - **Damage to the new Active Pokémon after a switch in the same attack**: Mawile TEF-112
   (`every(active_pokemon(…))` panics until this is a word).
 - **Values `damage_to` doesn't take yet**: a count of Energy attached (Ferrothorn WHT-69) or of
@@ -83,4 +112,4 @@ Active Spot, Abilities or lockouts; pure damage, prevention and prize cards wait
   MEG-56 (Powerful Hand and Psychic Draw; registering it moved Alakazam games' kept nodes,
   accepted by the owner with the tests' cap raised to 500,000).
 - **A second attack** (built, M8 07): Festival Lead on Seaking PRE-21; Goldeen PRE-20 still
-  needs Whirlpool, Dipplin PRE-10 a Benched-Pokémon count for its non-flat damage.
+  needs its card file, Dipplin PRE-10 a Benched-Pokémon count for its non-flat damage.

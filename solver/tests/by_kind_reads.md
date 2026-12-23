@@ -19,7 +19,7 @@ items, `` - `read` (count): reason ``. The test checks every summary's counts ag
 reads under it, so they can't drift.
 
 <details>
-<summary><b>A limit of the game</b> (138 places, 177 reads)</summary>
+<summary><b>A limit of the game</b> (137 places, 176 reads)</summary>
 
 Reads that are a limit or a fact of the game (the turn's Supporter, attachment and Stadium play, Bench spots, Tool slots, a card's printed stage), the goal's own words, the card file's shape, or proposals the engine decides.
 
@@ -292,7 +292,7 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>relevance.rs</code> (6 places, 6 reads)</summary>
+<summary><code>relevance.rs</code> (5 places, 5 reads)</summary>
 
 <details>
 <summary><code>no_card_file</code> (1 read)</summary>
@@ -305,13 +305,6 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 <summary><code>played_by_the_rules</code> (1 read)</summary>
 
 - `Kind::Energy` (1): Any Energy card pays a Retreat Cost or an attack's cost: a rule of the game.
-
-</details>
-
-<details>
-<summary><code>turn</code> (1 read)</summary>
-
-- `is_tool` (1): The Tools in play, whose lasting effects may be in the way (each judged by its effect).
 
 </details>
 

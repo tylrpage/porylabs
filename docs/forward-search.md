@@ -80,6 +80,10 @@ either while an effect moves cards between Pokémon (`Returns::between`).
 - A switch wants the Pokémon its text asks for. One that takes any wants any only while the Bench
   may run out: fewer than two of the player's Pokémon in play stay there whatever is still played (none may
   leave play or be Knocked Out, as it is or as what it may evolve or be devolved into).
+- A play that takes a whole Pokémon out of play, not one from the Bench, wants another Pokémon in play
+  while the Bench may run out in that sense: with none left the game is lost.
+- **A loop of plays ends**: a position met again on its own line brings nothing new (`docs/solver.md`,
+  "A loop of plays ends").
 - **What a draw counts as alike holds for the rest of the turn.** So a condition read off this board has to
   cover every board the plays still possible can lead to: once it says a card doesn't matter, no play may
   make it matter. The Bench above counts the Pokémon that stay, not the copies the player has; a copy in
@@ -90,7 +94,8 @@ either while an effect moves cards between Pokémon (`Returns::between`).
 - **The player's own Pokémon may be Knocked Out** by a play that moves or places damage counters, or, with
   counters on it now, by a change of HP that starts or ends (Lively Stadium replaced). It then counts as one
   that may leave play, and the Active as one that any Benched Pokémon may follow.
-- A Tool or a Stadium leaving play helps when it is in the way, or a wanted Tool has no room.
+- A card attached to a Pokémon (either player's) or a Stadium leaving play helps when it is in the way, or
+  a wanted Tool has no room.
 - A move into the deck, the discard pile or the prizes (the retreat's cost too) helps when other moves that help take a wanted card on
   from there, to somewhere it couldn't go from where it was. A shuffle moves the deck's known
   top and bottom cards in among the others, so it helps a draw while there are any.
