@@ -6,5 +6,5 @@ card! {
     name: "Any Energy Attach Item",
     print: "TEST-28",
     review: Draft,
-    item: attach(Discard, energy(), Bench, pokemon()),
+    item: attach(Discard, energy(), exactly(1), all_on_1(benched_pokemon(Yours))),
 }

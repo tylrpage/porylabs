@@ -48,7 +48,7 @@ fn all_of(prints: &[&str]) -> Goal {
 }
 
 /// The goal has the odds given, and the plain reference's.
-fn has(board: Board, goal: Goal, odds: f64) {
+pub(super) fn has(board: Board, goal: Goal, odds: f64) {
     let found = searched(&board.build(), &goal, None);
     assert!(
         (found.odds - odds).abs() < 1e-9,

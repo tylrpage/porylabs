@@ -20,9 +20,9 @@ pub use crate::engine::Type::{
 };
 pub use crate::engine::Whose::{Opponents, Yours};
 pub use crate::engine::{
-    BenchOf, BenchedFrom, BenchedPokemon, BenchedWhen, Condition, Count, CountersOn, DamageCount, Each,
-    Effect, Filter, Flips, Leaving, LeavingFrom, Lockout, Pokemons, Property, PutOntoBench, Rest, Stage,
-    Trigger, Type, WhichPokemon, Whose,
+    AttachTo, BenchOf, BenchedFrom, BenchedPokemon, BenchedWhen, Condition, Count, CountersOn, DamageCount,
+    Each, Effect, Filter, Flips, Leaving, LeavingFrom, Lockout, Pokemons, Property, PutOntoBench, Rest,
+    Share, Stage, Trigger, Type, WhichPokemon, Whose,
 };
 pub use crate::game::action::ConditionKind::{Asleep, Burned, Confused, Paralyzed, Poisoned};
 pub use crate::game::action::Zone::{Bench, Deck, Discard, Hand};
@@ -327,7 +327,16 @@ impl Script {
 /// this name. For `provided` or `when`. A `when` never counts it as unable to hold, since an
 /// earlier step may change the table.
 pub fn in_play_named(name: &'static str) -> Condition {
-    Condition::InPlayNamed { name, bench: false }
+    let mut filter = pokemon();
+    filter.all.push(Property::Named(name));
+    in_play(filter)
+}
+
+/// "if you have any Tera Pokémon in play": a Pokémon of yours (Active or Benched) whose top card
+/// passes `filter`. For `provided` or `when`, as `in_play_named`, which is this with a name. Added
+/// by Glass Trumpet ASC-189.
+pub fn in_play(filter: Filter) -> Condition {
+    Condition::InPlay { filter, bench: false }
 }
 
 /// "If Festival Grounds is in play": a Stadium with this name is in play, either player's.
@@ -337,13 +346,12 @@ pub fn stadium_in_play(name: &'static str) -> Condition {
 }
 
 impl Condition {
-    /// "if you have Lunatone on your Bench", on `in_play_named`: only a Benched Pokémon with
-    /// that name counts, not the Active. Added by Solrock ASC-106. Only `in_play_named` takes
-    /// it.
+    /// "if you have Lunatone on your Bench", on `in_play_named` or `in_play`: only a Benched
+    /// Pokémon counts, not the Active. Added by Solrock ASC-106. Only those two take it.
     pub fn on_bench(self) -> Condition {
         match self {
-            Condition::InPlayNamed { name, .. } => Condition::InPlayNamed { name, bench: true },
-            c => panic!("only in_play_named is on the Bench, not {c:?}"),
+            Condition::InPlay { filter, .. } => Condition::InPlay { filter, bench: true },
+            c => panic!("only a Pokémon in play is on the Bench, not {c:?}"),
         }
     }
 }
@@ -686,7 +694,8 @@ impl From<WhichPokemon> for LeavingFrom {
     }
 }
 
-/// "all": every card that passes, for `attached`. No choice.
+/// "all": every card that passes, for `attached` (no choice); for `attach`, as many as there are
+/// Pokémon for.
 pub fn all() -> Count {
     Count::all()
 }
@@ -789,21 +798,73 @@ pub fn opponent_has_prizes_at_most(n: u32) -> Condition {
     }
 }
 
-/// "Attach a Basic Psychic Energy card from your discard pile to 1 of your Benched Psychic
-/// Pokémon": `attach(Discard, basic_energy().of_type(Psychic), Bench, pokemon().of_type(Psychic))`.
+/// "you have more Prize cards remaining than your opponent" (Rosa's Encouragement, with `provided`:
+/// the card can't be played otherwise, `ConditionNotMet`). Both counts are public. No choice, no
+/// change.
+pub fn more_prizes_than_opponent() -> Condition {
+    Condition::MorePrizes
+}
+
+/// The one word for attaching by an effect: `count` cards that pass `filter`, from `from`, to the
+/// Pokémon `to` says, shared as it says.
+/// - "Attach a Basic Psychic Energy card from your discard pile to 1 of your Benched Psychic
+///   Pokémon": `attach(Discard, basic_energy().of_type(Psychic), exactly(1),
+///   all_on_1(benched_pokemon(Yours)).that(pokemon().of_type(Psychic)))`.
+/// - "Attach up to 2 Basic Energy cards … to 1 of your Stage 2 Pokémon": `up_to(2)` and `all_on_1(…)`.
+/// - "Choose up to 2 of your Benched Colorless Pokémon and attach a Basic Energy card … to each of
+///   them": `up_to(2)` and `one_on_each(…)`.
+/// - "Attach a Basic Energy card … to each of your Future Pokémon": `all()` and `one_on_each(…)`: as
+///   many as there are cards and Pokémon for.
+/// - "Attach up to 3 … to your Benched Pokémon in any way you like": `up_to(3)` and `in_any_way(…)`.
 ///
-/// Choices: a `Search` choice of the card (by card, in pile order; exactly 1; none with one),
-/// then a choice of the Pokémon in `to` whose top card passes `onto` (by bottom card; exactly
-/// 1; none with one): `Benched` for `Bench`, `InPlay` otherwise. `to` is `Bench` ("Benched")
-/// or `Active`. Writes one `move` onto the Pokémon. It is not the turn's Energy attachment.
-/// It would do nothing when no card in the pile passes `filter` or no Pokémon passes `onto`.
+/// Choices: a `Search` choice of the cards (by card, in pile order; `count` of them, fewer when
+/// there aren't that many, or with `one_on_each` not that many Pokémon), then of the Pokémon whose
+/// top card passes (by bottom card, exactly 1; `Benched` when only the Bench may get them, `InPlay`
+/// otherwise): one for all the cards with `all_on_1`; else one for each card in turn, with
+/// `one_on_each` never one that got a card already. An attack that takes no card asks no Pokémon.
+/// Writes one `move` onto the Pokémon for each such answer. It is not the turn's Energy attachment.
+/// It would do nothing when no card in the pile passes `filter` or no Pokémon may get one.
 /// Only from the discard pile so far.
-pub fn attach(from: Zone, filter: Filter, to: Zone, onto: Filter) -> Effect {
+pub fn attach(from: Zone, filter: Filter, count: Count, to: AttachTo) -> Effect {
     Effect::Attach {
         from,
         filter,
+        count,
         to,
-        onto,
+    }
+}
+
+fn attach_to(among: Pokemons, share: Share) -> AttachTo {
+    assert!(
+        among.whose == Some(Yours),
+        "an attach is to the player's own Pokémon"
+    );
+    AttachTo {
+        among,
+        filter: pokemon(),
+        share,
+    }
+}
+
+/// "to 1 of your Benched Pokémon", for `attach`: every card on the one Pokémon chosen.
+pub fn all_on_1(among: Pokemons) -> AttachTo {
+    attach_to(among, Share::AllOnOne)
+}
+
+/// "to each of your … Pokémon", for `attach`: at most one card on each.
+pub fn one_on_each(among: Pokemons) -> AttachTo {
+    attach_to(among, Share::OneEach)
+}
+
+/// "to your Benched Pokémon in any way you like", for `attach`.
+pub fn in_any_way(among: Pokemons) -> AttachTo {
+    attach_to(among, Share::AnyWay)
+}
+
+impl AttachTo {
+    /// "1 of your Benched Psychic Pokémon": only those whose top card passes.
+    pub fn that(self, filter: Filter) -> AttachTo {
+        AttachTo { filter, ..self }
     }
 }
 
@@ -1570,6 +1631,13 @@ impl Filter {
     pub fn ancient(mut self) -> Filter {
         assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
         self.all.push(Property::Ancient);
+        self
+    }
+
+    /// "Future Pokémon": a Pokémon card with the Future tag. Added by Reboot Pod TEF-158.
+    pub fn future(mut self) -> Filter {
+        assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
+        self.all.push(Property::Future);
         self
     }
 

@@ -5,7 +5,7 @@ card! {
     name: "Energy Attach Item",
     print: "TEST-17",
     review: Draft,
-    item: attach(Discard, basic_energy().of_type(Fighting), Bench, pokemon().of_type(Fighting)),
+    item: attach(Discard, basic_energy().of_type(Fighting), exactly(1), all_on_1(benched_pokemon(Yours)).that(pokemon().of_type(Fighting))),
 }
 
 #[cfg(test)]

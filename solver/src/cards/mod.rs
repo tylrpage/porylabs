@@ -198,6 +198,14 @@ pub use dsl::{Ability, AttachTrigger, BenchTrigger, DamagedTrigger, Script};
 /// Every card file.
 const ALL: &[fn() -> CardDef] = &[
     asc::air_balloon::def,
+    por::rosa_s_encouragement::def,
+    asc::glass_trumpet::def,
+    tef::reboot_pod::def,
+    cri::philippe::def,
+    asc::eelektrik::def,
+    dlr::pawmot::def,
+    jtg::blaziken_ex::def,
+    ssp::archaludon_ex::def,
     asc::boss_s_orders::def,
     asc::buddy_buddy_poffin::def,
     asc::dragapult_ex::def,

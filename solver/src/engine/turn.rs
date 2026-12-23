@@ -262,7 +262,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
         Step::Resolve { player, attack } => {
             let script = attack_script(s, player, attack);
             // "If …, this attack does nothing": no damage, no text; the turn still ends.
-            if let Some(condition) = script.as_ref().and_then(|sc| sc.rules.unless)
+            if let Some(condition) = script.as_ref().and_then(|sc| sc.rules.unless.clone())
                 && !condition.holds(s, player, active_bottom(s, player))
             {
                 s.queue.push_front(Step::Finish);

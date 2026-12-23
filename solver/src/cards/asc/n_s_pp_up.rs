@@ -5,7 +5,7 @@ card! {
     name: "N's PP Up",
     print: "ASC-195",
     review: Draft,
-    item: attach(Discard, basic_energy(), Bench, pokemon().of_trainer("N's")),
+    item: attach(Discard, basic_energy(), exactly(1), all_on_1(benched_pokemon(Yours)).that(pokemon().of_trainer("N's"))),
 }
 
 #[cfg(test)]

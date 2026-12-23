@@ -57,7 +57,7 @@ use std::collections::HashMap;
 
 use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, CardEffect, Script};
-use crate::engine::{Command, Condition, Effect, Session};
+use crate::engine::{Command, Effect, Session};
 use crate::game::action::Zone;
 use crate::game::queries::{energy_attached_this_turn, supporter_played_this_turn};
 use crate::game::record::Contents;
@@ -99,11 +99,6 @@ pub(super) fn scripts_of(effect: &'static CardEffect) -> Vec<&'static Script> {
 /// Putting one into play can let a card be used, so it's never a play that only moves a card
 /// out of the hand.
 pub(super) fn names_read_in_play(cards: &Cards, list: &Contents) -> Vec<String> {
-    fn read(condition: &Condition, names: &mut Vec<String>) {
-        if let Some(name) = condition.named_in_play() {
-            names.push(name.to_string());
-        }
-    }
     let mut names = Vec::new();
     let mut kinds = Vec::new();
     for (print, _) in list {
@@ -111,13 +106,11 @@ pub(super) fn names_read_in_play(cards: &Cards, list: &Contents) -> Vec<String> 
             continue;
         };
         for script in scripts_of(&def.effect) {
-            script.conditions.iter().for_each(|c| read(c, &mut names));
-            // `kinds`: filters an effect reads Pokémon in play by (Wondrous Patch's "Benched
-            // Psychic Pokémon"); every name in the decklist that passes one counts as read.
+            // `kinds`: filters an effect or a condition reads Pokémon in play by (Wondrous Patch's
+            // "Benched Psychic Pokémon"); every name in the decklist that passes one counts as read.
+            kinds.extend(script.conditions.iter().filter_map(|c| c.in_play().cloned()));
             for f in facts::of_script(script) {
-                if let Some(c) = &f.condition {
-                    read(c, &mut names);
-                }
+                kinds.extend(f.condition.and_then(|c| c.in_play().cloned()));
                 if let Some(filter) = f.reads_in_play {
                     kinds.push(filter.clone());
                 }

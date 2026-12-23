@@ -335,7 +335,7 @@ pub(super) struct Relevance<'a> {
     fires_knock_out: bool,
     /// The limits of the plays here, and the needs only an earlier turn decides.
     limits: BTreeSet<Limit>,
-    fixed: Vec<Condition>,
+    fixed: Vec<&'static Condition>,
     goal: &'a Goal,
     player: Player,
     /// The player's prints: how many of each, the card and its card file.
@@ -516,7 +516,7 @@ impl<'a> Relevance<'a> {
             if let Needs::Fixed(condition) = needs
                 && !out.fixed.contains(condition)
             {
-                out.fixed.push(*condition);
+                out.fixed.push(condition);
             }
         }
         out.runs_unread = texts.iter().any(|text| text.runs_unread);
@@ -965,7 +965,7 @@ impl<'a> Relevance<'a> {
                     .any(|c| comes_in.iter().any(|which| which.passes(c)))
         };
         // One is Active at a time: with two that are so and stay so in play, one stays on the Bench.
-        let alone = || self.fewer_than_two(now, |n| named(n).iter().any(|c| so(c)) && !leaves(n));
+        let alone = || self.fewer_than_two(now, |n| named(n).iter().all(|c| so(c)) && !leaves(n));
         leaves(name) || (bench && becomes_active() && alone())
     }
 
@@ -1243,9 +1243,13 @@ impl<'a> Relevance<'a> {
     fn could_hold(&self, needs: &Needs, now: &Now<'a, '_>) -> bool {
         let mine = || self.prints.iter().enumerate();
         match needs {
-            Needs::Named { name, bench: _ } => {
-                now.in_play.contains(name)
-                    || mine().any(|(i, (_, _, c, _))| c.name == *name && now.comes_into_play(i))
+            Needs::Passing {
+                filter,
+                bench: _,
+                most: _,
+            } => {
+                now.in_play.iter().any(|name| self.any_named(name, filter))
+                    || mine().any(|(i, (_, _, c, _))| filter.passes(c) && now.comes_into_play(i))
             }
             Needs::Stadium(name) => {
                 self.stadium_is(name, now)
@@ -1258,7 +1262,6 @@ impl<'a> Relevance<'a> {
             // The table changes with the plays, and the engine says when it holds.
             Needs::ThisActive
             | Needs::ThisHas(_)
-            | Needs::Passing { .. }
             | Needs::HandSize
             | Needs::Bench(_)
             | Needs::Room(_)
@@ -1292,7 +1295,9 @@ impl<'a> Relevance<'a> {
         let favors = |lasting: &Lasting| {
             let changes = |change| lasting.changes.contains(&change);
             lasting.needs.iter().any(|needs| match needs {
-                Needs::Passing { filter, bench: false } => match (filter.passes(new), filter.passes(old)) {
+                Needs::Passing {
+                    filter, bench: false, ..
+                } => match (filter.passes(new), filter.passes(old)) {
                     (true, false) => changes(Change::RetreatLess),
                     (false, true) => changes(Change::RetreatMore),
                     (true, true) | (false, false) => false,
@@ -1607,16 +1612,21 @@ impl<'a> Relevance<'a> {
         }
     }
 
+    /// Whether a card of this name passes: what a Pokémon in play, known by its name, may be.
+    fn any_named(&self, name: &str, filter: &Filter) -> bool {
+        self.cards.named(name).iter().any(|c| filter.passes(c))
+    }
+
+    /// Whether every card of this name passes (two Miraidon ex, one Future and one Tera): a Pokémon in
+    /// play, known by its name, surely does.
+    fn all_named(&self, name: &str, filter: &Filter) -> bool {
+        self.cards.named(name).iter().all(|c| filter.passes(c))
+    }
+
     /// Adds what makes this so, nothing if it is so already and no play may undo it
     /// (`may_end`).
     fn want(&self, needs: &Needs, now: &Now<'a, '_>, w: &mut Wants<'a>) {
         match needs {
-            Needs::Named { name, bench } => {
-                let there = if *bench { &now.benched } else { &now.in_play };
-                if !there.contains(name) || self.may_end(name, *bench, now, w, |c| c.name == *name) {
-                    self.want_in_play(now, w, |c| c.name == *name);
-                }
-            }
             Needs::Stadium(name) => {
                 // Another Stadium card can't end it for a need: one is played a turn, so this one
                 // couldn't follow it.
@@ -1634,12 +1644,21 @@ impl<'a> Relevance<'a> {
                 w.energy |= self.prints.iter().any(|(_, _, c, _)| energy(c) && passing(c));
                 self.want_played(w, |c| passing(c) && !energy(c));
             }
-            Needs::Passing { filter, bench } => {
+            Needs::Passing { filter, bench, most } => {
                 let there = if *bench { &now.benched } else { &now.in_play };
-                let is = |name: &&str| self.cards.named(name).iter().any(|c| filter.passes(c));
-                let stays =
-                    |name: &&&'a str| is(name) && !self.may_end(name, *bench, now, w, |c| filter.passes(c));
-                if !there.iter().any(|name| stays(&name)) {
+                let stays = |name: &'a str| {
+                    self.all_named(name, filter) && !self.may_end(name, *bench, now, w, |c| filter.passes(c))
+                };
+                // Of a name on the Bench, one is counted: another may be the Active.
+                let staying: u32 = there
+                    .iter()
+                    .filter(|name| stays(name))
+                    .map(|name| 1 + (!*bench && now.several.contains(name)) as u32)
+                    .sum();
+                // One is Active at a time: of several on the Bench, one may go there (of one,
+                // `may_end` says it).
+                let goes = *bench && *most > 1 && (w.active || !self.comes_in(now, w).is_empty());
+                if staying < most.saturating_add(goes as u32) {
                     self.want_in_play(now, w, |c| filter.passes(c));
                 }
             }

@@ -56,7 +56,7 @@ fn a_switch_wants_a_pokemon_it_can_bring_in() {
     let odds = searched(&s, &in_play(MAKUHITA, Place::Active), None);
     assert_eq!(odds.odds, 1.0);
     // Its "If you do" not known, the Ability isn't supported.
-    let switched = Word::of_condition(Condition::Switched);
+    let switched = Word::of_condition(&Condition::Switched);
     let hidden = searched(&s, &in_play(MAKUHITA, Place::Active), Some(switched));
     assert_eq!(hidden.odds, 0.0);
     // With no Darkness Pokémon to bring in, 1 Energy doesn't pay for Riolu.
@@ -93,7 +93,7 @@ fn an_ability_of_the_active_wants_its_pokemon_active() {
     next_turn(&mut s, HARIYAMA);
     let goal = in_hand(SOLROCK, 1);
     assert_eq!(searched(&s, &goal, None).odds, 1.0);
-    let active = Word::of_condition(Condition::ThisPokemonActive);
+    let active = Word::of_condition(&Condition::ThisPokemonActive);
     assert_eq!(searched(&s, &goal, Some(active)).odds, 0.0);
 }
 
@@ -294,7 +294,7 @@ fn an_attacks_own_cost_text_wants_what_its_condition_asks() {
     );
     let goal = super::can_attack::can_attack(STADIUM_DISCOUNT_POKEMON, "Fair Tackle");
     assert_eq!(searched(&s, &goal, None).odds, 1.0);
-    let hidden = Word::of_condition(Condition::StadiumInPlay("Lively Stadium"));
+    let hidden = Word::of_condition(&Condition::StadiumInPlay("Lively Stadium"));
     let hidden = searched(&s, &goal, Some(hidden));
     assert_eq!(hidden.odds, 0.0);
     // The goal asks whether the attack can be used, so its text could matter this turn.

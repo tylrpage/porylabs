@@ -714,7 +714,7 @@ pub(super) fn draw_range(cards: &Cards, state: &State, player: Player, print: &s
 /// the turn (Unfair Stamp's Knock Out last turn: blocked or not for the whole turn,
 /// `draw_range`), and after the draw it may only make the opponent draw, which nothing in the
 /// search reads (`Search::opponents_unread`).
-pub(super) fn shuffle_then_draw(script: &Script) -> Option<(u32, Option<(Condition, u32)>)> {
+pub(super) fn shuffle_then_draw(script: &Script) -> Option<(u32, Option<(&Condition, u32)>)> {
     if !script.conditions.iter().all(|c| c.is_fixed_for_the_turn()) || !script.costs.is_empty() {
         return None;
     }
@@ -723,7 +723,9 @@ pub(super) fn shuffle_then_draw(script: &Script) -> Option<(u32, Option<(Conditi
             Effect::ShuffleHandIntoDeck { .. },
             Effect::Draw { count, instead, .. },
             rest @ ..,
-        ] if rest.iter().all(|e| matches!(e, Effect::OpponentDraws { .. })) => Some((*count, *instead)),
+        ] if rest.iter().all(|e| matches!(e, Effect::OpponentDraws { .. })) => {
+            Some((*count, instead.as_ref().map(|(c, n)| (c, *n))))
+        }
         _ => None,
     }
 }

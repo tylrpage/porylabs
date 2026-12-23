@@ -27,9 +27,9 @@ use crate::cards::{
 };
 use crate::engine::continuous::{CostChange, Source, Target};
 use crate::engine::{
-    BenchOf, BenchedFrom, BenchedPokemon, Condition, ContinuousEffect, ContinuousKind, Count, Each, Effect,
-    Filter, InPlay, Leaving, LeavingFrom, ModifierKind, Pokemons, Property, PutOntoBench, Rest, Restriction,
-    Role, Session, Trigger, WhichPokemon, Whose, skips_stage_1,
+    AttachTo, BenchOf, BenchedFrom, BenchedPokemon, Condition, ContinuousEffect, ContinuousKind, Count, Each,
+    Effect, Filter, InPlay, Leaving, LeavingFrom, ModifierKind, Pokemons, Property, PutOntoBench, Rest,
+    Restriction, Role, Session, Share, Trigger, WhichPokemon, Whose, skips_stage_1,
 };
 use crate::game::action::{ConditionKind, Zone};
 use crate::game::queries::{
@@ -191,17 +191,20 @@ pub(crate) enum Change {
 /// A fact of the board or the turn that a play, a lasting effect or an effect's own text reads.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Needs<'a> {
-    /// A Pokémon of this name in play on the player's side, on the Bench if `bench`.
-    Named { name: &'static str, bench: bool },
     /// The Stadium of this name in play.
     Stadium(&'static str),
     /// The Pokémon whose text it is, or the one it is attached to, is in the Active Spot.
     ThisActive,
     /// That Pokémon has a card that passes attached (of which type an Energy is: the engine's).
     ThisHas(&'a Filter),
-    /// A Pokémon of the player's that passes is in play, on the Bench if `bench`: the one whose
-    /// text it is or that it is attached to, or one the text acts on.
-    Passing { filter: &'a Filter, bench: bool },
+    /// A Pokémon of the player's that passes is in play, on the Bench if `bench`: one a condition
+    /// asks for, the one whose text it is or that it is attached to, or one the text acts on.
+    /// `most`: how many of them the text can do something with (`u32::MAX`: every one).
+    Passing {
+        filter: &'a Filter,
+        bench: bool,
+        most: u32,
+    },
     /// How many cards are in the player's hand.
     HandSize,
     /// How many Pokémon that side has on the Bench.
@@ -214,7 +217,7 @@ pub(crate) enum Needs<'a> {
     Prizes,
     /// Nothing changes it during a turn, and the engine says whether it holds
     /// (`Condition::fixed_for_the_turn`).
-    Fixed(Condition),
+    Fixed(&'a Condition),
     /// An earlier step of the same play moved a card this way.
     Earlier(At, At),
 }
@@ -431,8 +434,8 @@ impl Word {
         Word::Effect(std::mem::discriminant(effect))
     }
 
-    pub(crate) fn of_condition(condition: Condition) -> Word {
-        Word::Condition(std::mem::discriminant(&condition))
+    pub(crate) fn of_condition(condition: &Condition) -> Word {
+        Word::Condition(std::mem::discriminant(condition))
     }
 
     pub(crate) fn of_continuous(effect: &ContinuousEffect) -> Word {
@@ -494,7 +497,7 @@ impl Reader {
     }
 
     /// What must hold for the condition to.
-    fn condition<'a>(self, condition: Condition) -> Result<Needs<'a>, NotKnown> {
+    fn condition<'a>(self, condition: &'a Condition) -> Result<Needs<'a>, NotKnown> {
         if self.hidden == Some(Word::of_condition(condition)) {
             return Err(NotKnown {
                 what: HIDDEN,
@@ -502,14 +505,18 @@ impl Reader {
             });
         }
         Ok(match condition {
-            Condition::PrizesRemaining { whose: _, n: _ } | Condition::PrizesAtMost { whose: _, n: _ } => {
-                Needs::Prizes
-            }
+            Condition::PrizesRemaining { whose: _, n: _ }
+            | Condition::PrizesAtMost { whose: _, n: _ }
+            | Condition::MorePrizes => Needs::Prizes,
             Condition::KnockedOutLastTurn => Needs::Fixed(condition),
             Condition::DrewCards => Needs::Earlier(At::Deck, At::Hand),
             Condition::PutAnyInDeck => Needs::Earlier(At::Hand, At::PlaceInDeck),
             Condition::Switched => Needs::Earlier(At::Bench, At::Active),
-            Condition::InPlayNamed { name, bench } => Needs::Named { name, bench },
+            Condition::InPlay { filter, bench } => Needs::Passing {
+                filter,
+                bench: *bench,
+                most: 1,
+            },
             Condition::StadiumInPlay(name) => Needs::Stadium(name),
             Condition::ThisPokemonActive => Needs::ThisActive,
             Condition::ThisPokemonHasEnergy(_) => Needs::ThisHas(&ENERGIES),
@@ -517,7 +524,7 @@ impl Reader {
     }
 
     /// `does`, whose text reads the condition: not known when the condition isn't.
-    fn reading<'a>(self, condition: Option<Condition>, does: Does<'a>) -> Does<'a> {
+    fn reading<'a>(self, condition: Option<&'a Condition>, does: Does<'a>) -> Does<'a> {
         match condition.map(|c| self.condition(c)) {
             None => does,
             Some(Ok(needs)) => does.needing([needs]),
@@ -554,12 +561,13 @@ impl Reader {
             Role::YourBenched => needs.push(Needs::Passing {
                 filter: filter.as_ref().unwrap_or(&ANY),
                 bench: true,
+                most: 1,
             }),
             _ => needs.extend(filter.as_ref().filter(|_| own).map(passing)),
         }
         let does = match self.hidden == Some(Word::of_continuous(effect)) {
             true => Does::not_known(HIDDEN),
-            false => self.reading(*when, changed(kind)),
+            false => self.reading(when.as_ref(), changed(kind)),
         };
         needs.extend(does.needs);
         Lasting {
@@ -605,7 +613,7 @@ impl Reader {
         let mut needs: Vec<Needs> = costs.iter().filter_map(cost_in_play).collect();
         let mut missing = Vec::new();
         for condition in conditions.iter().chain(unless) {
-            match self.condition(*condition) {
+            match self.condition(condition) {
                 Ok(need) => needs.push(need),
                 Err(not_known) => missing.push(not_known),
             }
@@ -828,16 +836,19 @@ impl Reader {
                 instead,
                 each_player,
             } => {
-                let most = instead.map_or(*count, |(_, n)| n.max(*count));
+                let most = instead.as_ref().map_or(*count, |(_, n)| *n.max(count));
                 let mut moves = vec![draws(most)];
                 if *each_player {
                     moves.push(of(Side::Opponents, &ANY, At::Deck, At::Hand, How::Drawn, most));
                 }
-                self.reading(instead.map(|(condition, _)| condition), Does::moves(moves))
+                self.reading(
+                    instead.as_ref().map(|(condition, _)| condition),
+                    Does::moves(moves),
+                )
             }
             // `then` is read on its own (`Effect::inner`).
             Effect::When { condition, then: _ } => {
-                self.reading(Some(*condition), Does::nothing("it only asks a condition"))
+                self.reading(Some(condition), Does::nothing("it only asks a condition"))
             }
             Effect::Leave { what, to } => leaving(what, *to),
             Effect::SpecialCondition { whose, condition } => match (whose, condition) {
@@ -871,33 +882,37 @@ impl Reader {
             Effect::Attach {
                 from,
                 filter,
-                to,
-                onto,
+                count,
+                to:
+                    AttachTo {
+                        among,
+                        filter: onto,
+                        share,
+                    },
             } => {
-                let on = match to {
-                    Zone::Active => On::Active,
-                    Zone::Bench => On::Benched,
-                    // The engine reads any other as "1 of your Pokémon".
-                    Zone::Hand
-                    | Zone::Deck
-                    | Zone::DeckTop
-                    | Zone::DeckBottom
-                    | Zone::Discard
-                    | Zone::Prizes
-                    | Zone::LostZone
-                    | Zone::Stadium
-                    | Zone::Pending
-                    | Zone::Stack { .. }
-                    | Zone::Attached { .. } => On::Any,
+                let Pokemons {
+                    whose: Some(Whose::Yours),
+                    only,
+                } = among
+                else {
+                    return Does::not_known("cards attached to a Pokémon that isn't the player's");
+                };
+                let on = spot(*only);
+                // How many Pokémon it can give a card to. With one that may take every card, another
+                // that passes adds nothing by being there: where the Energy is wanted is the goal's
+                // to say. At most one each, more of them take more cards out of the pile.
+                let most = match share {
+                    Share::AllOnOne | Share::AnyWay => 1,
+                    Share::OneEach => count.max,
                 };
                 match from {
                     Zone::Discard => {
-                        Does::moves([yours(filter, At::Discard, At::Attached(on), How::Chosen, 1)]).needing([
-                            Needs::Passing {
-                                filter: onto,
-                                bench: on == On::Benched,
-                            },
-                        ])
+                        let attached = yours(filter, At::Discard, At::Attached(on), How::Chosen, count.max);
+                        Does::moves([attached]).needing([Needs::Passing {
+                            filter: onto,
+                            bench: on == On::Benched,
+                            most,
+                        }])
                     }
                     Zone::Hand
                     | Zone::Deck
@@ -988,7 +1003,11 @@ fn cost_in_play(cost: &Effect) -> Option<Needs<'_>> {
 }
 
 fn passing(filter: &Filter) -> Needs<'_> {
-    Needs::Passing { filter, bench: false }
+    Needs::Passing {
+        filter,
+        bench: false,
+        most: 1,
+    }
 }
 
 fn put_onto_bench(on: &PutOntoBench) -> Fires<'_> {
@@ -1206,6 +1225,7 @@ fn leaving(what: &Leaving, to: Zone) -> Does<'_> {
             does.needing([Needs::Passing {
                 filter,
                 bench: among.only == Some(Zone::Bench),
+                most: 1,
             }])
         }
         Some(_) => does,
@@ -1218,13 +1238,17 @@ fn left(from: &LeavingFrom) -> (Side, On, Option<&WhichPokemon>) {
         return (Side::Yours, On::Any, None);
     };
     let Pokemons { whose, only } = which.among;
-    let on = match only {
+    (whose.map_or(Side::Both, Side::from), spot(only), Some(which))
+}
+
+/// Which of a side's Pokémon `Pokemons::only` says.
+fn spot(only: Option<Zone>) -> On {
+    match only {
         Some(Zone::Active) => On::Active,
         Some(Zone::Bench) => On::Benched,
         // The engine reads any other as both.
         _ => On::Any,
-    };
-    (whose.map_or(Side::Both, Side::from), on, Some(which))
+    }
 }
 
 /// The cards attached that may pass: which types a Special Energy is of there is the engine's to say,

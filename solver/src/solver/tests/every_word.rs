@@ -52,7 +52,7 @@ pub(super) const MOST: u64 = 600_000;
 const PART: usize = 12;
 
 /// The words whose hiding lowers no odds on any of these boards; why is in `NO_DIFFERENCE`.
-pub(super) const SILENT: [&str; 23] = [
+pub(super) const SILENT: [&str; 24] = [
     "AttackDamage",
     "Counters",
     "Damage",
@@ -73,6 +73,7 @@ pub(super) const SILENT: [&str; 23] = [
     "SelfDamage",
     "Unclassified",
     "Weakness",
+    "if MorePrizes",
     "if PrizesAtMost",
     "if PutAnyInDeck",
     "if ThisPokemonHasEnergy",
@@ -304,8 +305,8 @@ pub(super) fn moves(e: &Effect) -> Vec<(Kinds, Filter)> {
 pub(super) struct Wants {
     /// Cards that pass, in these places.
     at: Vec<(Spot, Filter)>,
-    /// A Pokémon of the name on the Bench.
-    named: Vec<&'static str>,
+    /// A Pokémon that passes in play.
+    in_play: Vec<Filter>,
     pub(super) stadium: Option<&'static str>,
     energy: Option<crate::engine::Type>,
     their_prizes: Option<u32>,
@@ -320,9 +321,10 @@ pub(super) struct Wants {
 }
 
 impl Wants {
-    fn condition(&mut self, c: Condition) {
-        match c {
-            Condition::InPlayNamed { name, .. } => self.named.push(name),
+    fn condition(&mut self, c: &Condition) {
+        match *c {
+            Condition::InPlay { ref filter, .. } => self.in_play.push(filter.clone()),
+            Condition::MorePrizes => self.their_prizes = Some(5),
             Condition::StadiumInPlay(name) => self.stadium = Some(name),
             Condition::ThisPokemonHasEnergy(t) => self.energy = Some(t),
             Condition::PrizesAtMost {
@@ -345,7 +347,7 @@ impl Wants {
     }
 
     fn lasting(&mut self, e: &ContinuousEffect) {
-        e.when.into_iter().for_each(|c| self.condition(c));
+        e.when.iter().for_each(|c| self.condition(c));
         self.at
             .extend(e.condition.iter().map(|f| (Spot::Active, f.clone())));
         if e.target.role == Role::YourBenched {
@@ -373,14 +375,24 @@ impl Wants {
             out.at.push((Spot::Hand, filter.clone()));
         }
         for (_, script) in scripts(def) {
-            script.conditions.iter().for_each(|c| out.condition(*c));
+            script.conditions.iter().for_each(|c| out.condition(c));
             for e in effects(script) {
                 let from = moves(e).into_iter().map(|((from, ..), filter)| (from, filter));
                 out.at.extend(from.filter(|(_, f)| !f.is_any()));
                 match e {
-                    Effect::When { condition, .. } => out.condition(*condition),
+                    Effect::When { condition, .. } => out.condition(condition),
                     Effect::ThisTurn(e) => out.lasting(e),
-                    Effect::Attach { onto, .. } => out.at.push((Spot::Bench, onto.clone())),
+                    Effect::Attach {
+                        from,
+                        filter,
+                        count,
+                        to,
+                    } => {
+                        out.at.push((Spot::Bench, to.filter.clone()));
+                        // With more than one to take, there are two.
+                        let another = spot(*from).filter(|_| count.max > 1);
+                        out.at.extend(another.map(|from| (from, filter.clone())));
+                    }
                     Effect::EvolveSkippingStage1 => out.skips_stage_1 = true,
                     Effect::Leave { what, .. } => match what {
                         Leaving::Attached {
@@ -921,8 +933,8 @@ pub(super) fn board_for(
                 _ => {}
             }
         }
-        for name in &w.named {
-            b.bench(stack(named(name)));
+        for filter in &w.in_play {
+            b.bench(stack(passing(filter, &[]).unwrap()));
         }
         if let Some(name) = w.stadium {
             b.hand.push(named(name));

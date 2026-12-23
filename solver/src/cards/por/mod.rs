@@ -5,4 +5,5 @@ pub(super) mod growing_grass_energy;
 pub(super) mod judge;
 pub(super) mod mega_skarmory_ex;
 pub(super) mod meowth_ex;
+pub(super) mod rosa_s_encouragement;
 pub(super) mod telepathic_psychic_energy;

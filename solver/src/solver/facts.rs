@@ -116,7 +116,7 @@ pub(crate) struct EffectFacts<'a> {
     /// (effects on damage, switching an Active, Special Conditions and a deck shuffle alone).
     pub(crate) harmless: bool,
     /// A condition the effect reads (`When`'s, or a draw's count instead).
-    pub(crate) condition: Option<Condition>,
+    pub(crate) condition: Option<&'a Condition>,
     pub(crate) discard: Option<DiscardFact<'a>>,
     pub(crate) search: Option<SearchFact<'a>>,
     /// The filter of the cards an attach picks.
@@ -356,15 +356,15 @@ impl Effect {
                 each_player,
             } => EffectFacts {
                 harmless: false,
-                condition: instead.map(|(c, _)| c),
+                condition: instead.as_ref().map(|(c, _)| c),
                 touches_opponents_hand: *each_player,
                 moves_cards: true,
                 draws: true,
-                draws_most: instead.map_or(*count, |(_, n)| n.max(*count)),
+                draws_most: instead.as_ref().map_or(*count, |(_, n)| *n.max(count)),
                 ..q
             },
             Effect::When { condition, .. } => EffectFacts {
-                condition: Some(*condition),
+                condition: Some(condition),
                 ..q
             },
             Effect::FlipCoin { .. } => q,
@@ -419,16 +419,19 @@ impl Effect {
                 ..q
             },
             Effect::Attach {
-                from, filter, onto, ..
+                from,
+                filter,
+                count,
+                to,
             } => EffectFacts {
                 harmless: false,
                 classified: false,
                 attach: Some(filter),
-                reads_in_play: Some(onto),
+                reads_in_play: Some(&to.filter),
                 from_discard: Some(if *from == Zone::Discard { filter } else { &ANY }),
                 returns_from_play: *from != Zone::Discard,
                 moves_cards: true,
-                attaches: 1,
+                attaches: count.max,
                 ..q
             },
             // A move between the player's Pokémon: no line rule reads it yet. It can add one
@@ -574,12 +577,13 @@ pub(crate) fn of_card_script(script: &'static Script) -> std::rc::Rc<[(usize, Ef
 }
 
 impl Condition {
-    /// The name of the player's Pokémon in play the condition reads, if it reads one.
-    pub(crate) fn named_in_play(self) -> Option<&'static str> {
+    /// The filter the condition reads the player's Pokémon in play by, if it reads any.
+    pub(crate) fn in_play(&self) -> Option<&Filter> {
         match self {
-            Condition::InPlayNamed { name, .. } => Some(name),
+            Condition::InPlay { filter, bench: _ } => Some(filter),
             Condition::PrizesRemaining { .. }
             | Condition::PrizesAtMost { .. }
+            | Condition::MorePrizes
             | Condition::KnockedOutLastTurn
             | Condition::DrewCards
             | Condition::PutAnyInDeck
@@ -590,9 +594,17 @@ impl Condition {
         }
     }
 
+    /// The name it asks for, when it asks for one: all the line rules' outs read of `in_play`.
+    pub(crate) fn named_in_play(&self) -> Option<&'static str> {
+        self.in_play()?.all.iter().find_map(|p| match p {
+            Property::Named(name) => Some(*name),
+            _ => None,
+        })
+    }
+
     /// `Some(n)` when the condition holds exactly while the player has `n` Prize cards left.
-    pub(crate) fn prizes_exactly(self) -> Option<u32> {
-        match self {
+    pub(crate) fn prizes_exactly(&self) -> Option<u32> {
+        match *self {
             Condition::PrizesRemaining {
                 whose: Whose::Yours,
                 n,
@@ -602,8 +614,9 @@ impl Condition {
                 ..
             }
             | Condition::KnockedOutLastTurn
-            | Condition::InPlayNamed { .. }
+            | Condition::InPlay { .. }
             | Condition::PrizesAtMost { .. }
+            | Condition::MorePrizes
             | Condition::DrewCards
             | Condition::PutAnyInDeck
             | Condition::ThisPokemonActive

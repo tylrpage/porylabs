@@ -75,6 +75,7 @@ mod setup;
 mod several_energy;
 mod several_wanted;
 mod share;
+mod sharing;
 mod small_boards;
 mod spent_outs;
 mod stadium_in_play;

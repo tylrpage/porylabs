@@ -578,6 +578,7 @@ fn holder_holds(s: &Session, placed: &Placed) -> bool {
         .is_none_or(|want| placed.holder.is_some_and(|h| is(s, h, want)));
     let board_ok = e
         .when
+        .as_ref()
         .is_none_or(|condition| placed.holder.is_some_and(|h| condition.holds(s, placed.owner, h)));
     card_ok && in_play_ok && board_ok
 }

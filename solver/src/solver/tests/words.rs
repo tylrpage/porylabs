@@ -112,11 +112,17 @@ fn changes(change: Change) -> &'static str {
 fn needed(needs: &Needs) -> String {
     let where_ = |bench: bool| if bench { "on the Bench" } else { "in play" };
     match needs {
-        Needs::Named { name, bench } => format!("needs a Pokémon named {name} {}", where_(*bench)),
         Needs::Stadium(name) => format!("needs the Stadium {name} in play"),
         Needs::ThisActive => "needs its Pokémon Active".into(),
         Needs::ThisHas(filter) => format!("needs on its Pokémon {}", which(filter)),
-        Needs::Passing { filter, bench } => format!("needs {} {}", which(filter), where_(*bench)),
+        Needs::Passing { filter, bench, most } => {
+            let more = match *most {
+                1 => String::new(),
+                u32::MAX => ", as many as there are".into(),
+                n => format!(", up to {n} of them"),
+            };
+            format!("needs {} {}{more}", which(filter), where_(*bench))
+        }
         Needs::HandSize => "reads the hand's size".into(),
         Needs::Bench(side) => format!("reads how many are on the Bench ({})", whose(*side)),
         Needs::Room(at) => format!("needs room: {}", place(*at)),
@@ -226,7 +232,7 @@ fn continuous(e: ContinuousEffect) -> Row {
 }
 
 fn condition(c: Condition) -> Row {
-    match Reader::default().condition(c) {
+    match Reader::default().condition(&c) {
         Ok(needs) => Row::Read(needed(&needs)),
         Err(not_known) => Row::NotKnown(not_known),
     }
@@ -454,6 +460,16 @@ fn zone_pairs(make: impl Fn(Zone, Zone) -> Effect) -> Vec<(String, Row)> {
     out
 }
 
+/// An attach of up to 2 Energy shared this way, by which of the player's Pokémon may get them.
+fn given(share: impl Fn(crate::engine::Pokemons) -> AttachTo) -> Vec<(String, Row)> {
+    let to = |among| effect(attach(Discard, energy(), up_to(2), share(among)));
+    rows([
+        ("`benched_pokemon(Yours)`", to(benched_pokemon(Yours))),
+        ("`active_pokemon(Yours)`", to(active_pokemon(Yours))),
+        ("`pokemon_in_play(Yours)`", to(pokemon_in_play(Yours))),
+    ])
+}
+
 /// The continuous effects a card file builds, each value of each kind.
 fn continuous_kinds() -> Vec<(&'static str, &'static str, ContinuousEffect)> {
     vec![
@@ -522,6 +538,7 @@ fn filters() -> Vec<(&'static str, Vec<(String, Row)>)> {
         ("except_named", any_card().except_named("X")),
         ("tera", any_card().tera()),
         ("ancient", any_card().ancient()),
+        ("future", any_card().future()),
         ("ex", any_card().ex()),
     ]
     .into_iter()
@@ -962,11 +979,29 @@ fn listed() -> Vec<Listed> {
             moves,
             each_of(&sides(), |side| effect(hand_to_bottom_of_deck(side))),
         ),
-        word(
-            "attach",
-            moves,
-            zone_pairs(|from, to| attach(from, energy(), to, pokemon())),
-        ),
+        word("attach", moves, {
+            let to = || all_on_1(benched_pokemon(Yours));
+            let from = zones().into_iter().filter(|(name, _)| *name != "Discard");
+            let elsewhere = from.map(|(name, from)| {
+                let row = effect(attach(from, energy(), exactly(1), to()));
+                (format!("from `{name}`"), row)
+            });
+            let from_discard = |count, to| effect(attach(Discard, energy(), count, to));
+            let mut out = rows([
+                ("`exactly(1)`", from_discard(exactly(1), to())),
+                ("`up_to(2)`", from_discard(up_to(2), to())),
+                ("`any_number()`", from_discard(any_number(), to())),
+                (
+                    "`all()`, `one_on_each`",
+                    from_discard(all(), one_on_each(benched_pokemon(Yours))),
+                ),
+            ]);
+            out.extend(elsewhere);
+            out
+        }),
+        word("all_on_1", moves, given(all_on_1)),
+        word("one_on_each", moves, given(one_on_each)),
+        word("in_any_way", moves, given(in_any_way)),
         word(
             "move_between_your_pokemon",
             moves,
@@ -1117,6 +1152,12 @@ fn listed() -> Vec<Listed> {
         word("card_discarded", amounts, one(from_discards())),
         // ---- conditions ----
         word("in_play_named", conditions, one(condition(in_play_named("X")))),
+        word("in_play", conditions, one(condition(in_play(pokemon().tera())))),
+        word(
+            "more_prizes_than_opponent",
+            conditions,
+            one(condition(more_prizes_than_opponent())),
+        ),
         word(
             "on_bench",
             conditions,

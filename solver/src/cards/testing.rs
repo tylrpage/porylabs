@@ -2,8 +2,10 @@
 //! called outcomes up to your first turn's commands.
 
 use crate::card_data::Cards;
-use crate::engine::{Choice, Command, Opponent, Outcome, Pause, Pick, Session};
-use crate::game::action::{Action, ActionKind, Change, ChangeKind, Coin, ConditionKind, Loc, Note, Zone};
+use crate::engine::{Choice, ChoiceKind, Command, Opponent, Outcome, Pause, Pick, Session};
+use crate::game::action::{
+    Action, ActionKind, Change, ChangeKind, Coin, ConditionKind, Loc, NewCard, Note, Zone,
+};
 use crate::game::record::{Contents, Node};
 use crate::game::state::Conditions;
 use crate::game::{Id, Player, Print};
@@ -996,6 +998,60 @@ pub fn attack_choosing(s: &mut Session, position: u8, picks: &[Id]) -> Vec<Chang
     node.action.changes.iter().map(|c| c.kind.clone()).collect()
 }
 
+/// Going second, at your turn 1's commands: `active` and each of `bench` is a Pokémon (its stack,
+/// the lowest first), `hand` is in your hand, and `discarded` in your discard pile, whose cards come
+/// with it. Dealt from your deck by hand, a stand-in for earlier turns; the rest is Makuhita (`MEG-72`).
+pub fn with_discard_pile(
+    active: &[&str],
+    bench: &[&[&str]],
+    hand: &[&str],
+    discarded: &[&str],
+) -> (Session<'static>, Vec<Id>) {
+    const FILLER: &str = "MEG-72";
+    let mut deck: Contents = Vec::new();
+    let mut add = |print: &str, n: u32| match deck.iter_mut().find(|(p, _)| p == print) {
+        Some((_, copies)) => *copies += n,
+        None => deck.push((print.into(), n)),
+    };
+    let dealt = active.iter().chain(bench.iter().copied().flatten());
+    let dealt: Vec<&str> = dealt.chain(hand).chain(discarded).copied().collect();
+    dealt.iter().for_each(|print| add(print, 1));
+    add(FILLER, 60 - dealt.len() as u32);
+    let mut opening = [FILLER; 7];
+    opening[0] = active[0];
+    let s = your_turn_1_going_second(deck, &opening, 0, &[FILLER; 6], FILLER);
+    let mut next = s.state().cards.keys().max().unwrap() + 1000;
+    let mut changes = Vec::new();
+    let mut deal = |print: &str, zone: Zone| {
+        next += 1;
+        changes.push(ChangeKind::FromDeck {
+            player: 0,
+            cards: vec![NewCard {
+                id: next,
+                card: Some(print.into()),
+            }],
+            to: Loc { zone, player: None },
+            seen: None,
+        });
+        next
+    };
+    let first = s.state().players[0].active.as_ref().unwrap().stack[0];
+    for print in &active[1..] {
+        deal(print, Zone::Stack { on: first });
+    }
+    for stack in bench {
+        let on = deal(stack[0], Zone::Bench);
+        for print in &stack[1..] {
+            deal(print, Zone::Stack { on });
+        }
+    }
+    for print in hand {
+        deal(print, Zone::Hand);
+    }
+    let pile = discarded.iter().map(|print| deal(print, Zone::Discard)).collect();
+    (with_changes(&s, changes), pile)
+}
+
 /// The player's Benched Pokémon, by their bottom cards.
 pub fn benched(s: &Session, player: Player) -> Vec<Id> {
     let bench = &s.state().players[player as usize].bench;
@@ -1026,4 +1082,35 @@ pub fn assert_checks(s: &Session) {
         let errors = crate::game::check(&crate::game::project(record, viewer).unwrap());
         assert!(errors.is_empty(), "seen by player {viewer}: {errors:?}");
     }
+}
+
+/// The options of the choice asked, of this kind, and how many it takes at least and at most.
+pub fn asked(s: &Session, kind: ChoiceKind) -> (Vec<Id>, u32, u32) {
+    let Pause::Choice(choice) = s.pause() else {
+        panic!("{:?}", s.pause());
+    };
+    assert_eq!(choice.kind, kind);
+    let card = |pick: &Pick| match pick {
+        Pick::Card(id) => *id,
+        pick => panic!("{pick:?}"),
+    };
+    (choice.options.iter().map(card).collect(), choice.min, choice.max)
+}
+
+/// Answers the choice with these cards.
+pub fn pick(s: &mut Session, cards: &[Id]) {
+    let picks: Vec<Pick> = cards.iter().map(|&id| Pick::Card(id)).collect();
+    s.answer(&picks).unwrap();
+}
+
+/// The cards attached to your Pokémon with this bottom card.
+pub fn attached_to(s: &Session, pokemon: Id) -> Vec<Id> {
+    let me = &s.state().players[0];
+    let mut mine = me.active.iter().chain(&me.bench);
+    mine.find(|pk| pk.stack[0] == pokemon).unwrap().attached.clone()
+}
+
+/// Your Active Pokémon, by its bottom card.
+pub fn your_active(s: &Session) -> Id {
+    s.state().players[0].active.as_ref().unwrap().stack[0]
 }

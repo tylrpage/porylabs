@@ -85,13 +85,13 @@ pub(super) fn in_play(print: &str, place: Place) -> Goal {
 
 /// A condition, as a word.
 fn asked(condition: Condition) -> (String, Word) {
-    (format!("if {condition:?}"), Word::of_condition(condition))
+    (format!("if {condition:?}"), Word::of_condition(&condition))
 }
 
 /// The words of a continuous effect: what it changes, and the condition it holds under.
 pub(super) fn lasting_words(e: &ContinuousEffect) -> Vec<(String, Word)> {
     let kind = (format!("{:?}", e.kind), Word::of_continuous(e));
-    [kind].into_iter().chain(e.when.map(asked)).collect()
+    [kind].into_iter().chain(e.when.clone().map(asked)).collect()
 }
 
 /// The words of a script, those inside others too.
@@ -100,13 +100,13 @@ pub(super) fn words_of(script: &Script) -> BTreeMap<String, Word> {
         match effect {
             Effect::ThisTurn(e) => out.extend(lasting_words(e)),
             Effect::When { condition, then } => {
-                out.extend([asked(*condition)]);
+                out.extend([asked(condition.clone())]);
                 walk(then, out);
             }
             Effect::Draw {
                 instead: Some((condition, _)),
                 ..
-            } => out.extend([asked(*condition)]),
+            } => out.extend([asked(condition.clone())]),
             Effect::FlipCoin { heads: Some(heads) } => walk(heads, out),
             Effect::Modes(modes) => modes.iter().flatten().for_each(|e| walk(e, out)),
             _ => {}
@@ -114,7 +114,7 @@ pub(super) fn words_of(script: &Script) -> BTreeMap<String, Word> {
         out.insert(format!("{effect:?}"), Word::of(effect));
     }
     let conditions = script.conditions.iter().chain(&script.rules.unless);
-    let mut out: BTreeMap<String, Word> = conditions.map(|c| asked(*c)).collect();
+    let mut out: BTreeMap<String, Word> = conditions.map(|c| asked(c.clone())).collect();
     script
         .costs
         .iter()
@@ -312,7 +312,7 @@ const OPPONENTS: &str = "only the opponent's cards or Pokémon";
 
 /// The words whose hiding lowers no odds on these small boards, and why, or where they do.
 /// `every_word.rs` has more boards and its own shorter list.
-pub(super) const NO_DIFFERENCE: [(&str, &str); 35] = [
+pub(super) const NO_DIFFERENCE: [(&str, &str); 36] = [
     ("Damage", DAMAGE),
     ("Devolve", ANOTHER_BOARD),
     ("EvolveSkippingStage1", ANOTHER_BOARD),
@@ -363,6 +363,10 @@ pub(super) const NO_DIFFERENCE: [(&str, &str); 35] = [
         "none was Knocked Out here, so the play is out as it is",
     ),
     ("if PrizesAtMost", OPPONENTS),
+    (
+        "if MorePrizes",
+        "only a Knock Out changes it, and none is read as a gain",
+    ),
     ("if PutAnyInDeck", OPPONENTS),
     ("if ThisPokemonHasEnergy", KNOCK_OUT),
     ("if StadiumInPlay", DAMAGE),
@@ -492,7 +496,7 @@ fn a_line_that_needs_the_word_is_lost_without_it() {
         ),
         (
             riolu_benched(DUNSPARCE, &[DUDUNSPARCE], &[DUDUNSPARCE]),
-            Word::of_condition(Condition::DrewCards),
+            Word::of_condition(&Condition::DrewCards),
         ),
     ];
     let goal = in_play(RIOLU, Place::Active);

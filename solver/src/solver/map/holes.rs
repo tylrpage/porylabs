@@ -28,7 +28,7 @@ use crate::engine::continuous::Source as From;
 use crate::engine::{
     Amount, Condition, ContinuousEffect, ContinuousKind, CostChange, Count, CountersOn, DamageCount, Each,
     Effect, Filter, Flips, InPlay, KnockedOutBy, Leaving, LeavingFrom, Lockout, ModifierKind, Prevented,
-    Prizes, Property, Restriction, Role, Stage, Target, Trigger, Type, Whose,
+    Prizes, Property, Restriction, Role, Share, Stage, Target, Trigger, Type, Whose,
 };
 use crate::game::action::{ConditionKind, Zone};
 use crate::solver::facts::{self, Spot};
@@ -258,15 +258,16 @@ pub(crate) fn effect(effect: &Effect) -> Sort {
         Effect::Attach {
             from,
             filter: _,
+            count,
             to,
-            onto: _,
         } => {
-            if (place(*from), place(*to)) == (Place::Of(Spot::Discard), Place::Of(Spot::Bench)) {
+            let bench = to.among.only == Some(Zone::Bench) && to.share == Share::AllOnOne;
+            if place(*from) == Place::Of(Spot::Discard) && bench && count.max == 1 {
                 Read(Move, "a card from the discard pile onto a Benched Pokémon")
             } else {
                 Hole(
                     Decklist,
-                    "an attachment from somewhere other than the discard pile, or to the Active",
+                    "an attachment from somewhere other than the discard pile, of more than one card, or to the Active",
                 )
             }
         }
@@ -384,13 +385,14 @@ fn count(count: Count) -> Sort {
 
 // ---- conditions ----------------------------------------------------------------------------
 
-fn condition(condition: Condition) -> Sort {
+fn condition(condition: &Condition) -> Sort {
     match condition {
         Condition::PrizesRemaining { whose: _, n: _ }
         | Condition::PrizesAtMost { whose: _, n: _ }
+        | Condition::MorePrizes
         | Condition::KnockedOutLastTurn
         | Condition::DrewCards
-        | Condition::InPlayNamed { name: _, bench: _ }
+        | Condition::InPlay { filter: _, bench: _ }
         | Condition::PutAnyInDeck
         | Condition::ThisPokemonActive
         | Condition::Switched
@@ -431,6 +433,8 @@ fn property(property: &Property) -> Sort {
         | Property::SpecialEnergy
         | Property::Tera
         | Property::Ancient
+        | Property::Future
+        | Property::Named(_)
         | Property::Ex
         | Property::InName(_)
         | Property::NotNamed(_)
@@ -488,7 +492,7 @@ fn script(script: &Script, out: &mut Vec<Sort>) {
         first_turn_going_first,
     } = script;
     out.extend(conditions.iter().map(|_| PROVIDED));
-    out.extend(conditions.iter().map(|c| condition(*c)));
+    out.extend(conditions.iter().map(|c| condition(c)));
     out.extend(costs.iter().map(|_| COST));
     if !steps.is_empty() {
         out.push(STEPS);
@@ -579,23 +583,22 @@ fn fields(e: &Effect, out: &mut Vec<Sort>) {
             each_player: _,
         } => {
             if let Some((c, _)) = instead {
-                out.push(condition(*c));
+                out.push(condition(c));
             }
         }
         Effect::When {
             condition: c,
             then: _,
-        } => out.push(condition(*c)),
+        } => out.push(condition(c)),
         Effect::Attach {
             from,
             filter: f,
+            count: _,
             to,
-            onto,
         } => {
             out.push(place_sort(place(*from)));
-            out.push(place_sort(place(*to)));
             out.extend(filter(f));
-            out.extend(filter(onto));
+            out.extend(filter(&to.filter));
         }
         Effect::MoveAttached { filter: f } | Effect::Devolve { filter: f } => out.extend(filter(f)),
         Effect::Leave {

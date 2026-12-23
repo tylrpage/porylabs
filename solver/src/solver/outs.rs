@@ -1034,7 +1034,7 @@ impl Requirements<'static> {
         let mut named: Vec<&'static str> = script
             .conditions
             .iter()
-            .filter_map(|c| c.named_in_play())
+            .filter_map(Condition::named_in_play)
             .collect();
         let mut discards = Vec::new();
         for (_, f) in facts::of_card_script(script).iter() {

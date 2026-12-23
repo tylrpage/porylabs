@@ -6,10 +6,11 @@
 //! that asks both solvers in the browser's build (`web/scripts/solvers/`).
 
 use super::can_attack::{active, attach, benched, can_attack, decklist};
+use super::every_word::{Board, InPlayNow};
 use super::inert::{LUNATONE, MEOWTH_EX, SOLROCK, play_first};
 use super::*;
 use crate::cards::testing::{after_taking_a_prize, in_hand, with_changes, with_in_discard};
-use crate::engine::{ChoiceKind, Command, Pause, Pick};
+use crate::engine::{ChoiceKind, Command, Outcome, Pause, Pick};
 use crate::game::action::{ChangeKind, Loc, NewCard, Zone};
 use crate::solver::forward::{Found, Odds, forward};
 use crate::solver::{Expand, Question, Thinning};
@@ -20,6 +21,11 @@ const ABRA: &str = "MEG-54"; // Basic, Psychic
 const ALAKAZAM: &str = "MEG-56"; // Stage 2, draws 3 when it evolves; Powerful Hand {P}
 const RARE_CANDY: &str = "MEG-125"; // Item: a Basic Pokémon in play to its Stage 2
 const PETREL: &str = "ASC-207"; // Supporter: any Trainer card
+const DREEPY: &str = "ASC-158";
+const DRAKLOAK: &str = "ASC-159"; // Recon Directive: the top 2, 1 to the hand, the other on the bottom
+const DRAGAPULT_EX: &str = "ASC-160"; // Stage 2, Phantom Dive {R}{P}
+const ROSA: &str = "POR-84"; // Supporter, behind on Prize cards: 2 Basic Energy from the discard pile
+const FIRE: &str = "MEE-2";
 
 /// A line: the board it starts from (the end of the session's record), its goal, and its exact
 /// odds.
@@ -40,10 +46,11 @@ impl Line {
 }
 
 /// Every line.
-fn lines() -> [Line; 5] {
+fn lines() -> [Line; 6] {
     [
         retreat_for_the_energy(),
         no_lunatone(),
+        three_recon_directives(),
         petrel_for_rare_candy(),
         lillies_instead_of_petrel(),
         ultra_ball_first(),
@@ -126,6 +133,61 @@ fn no_lunatone() -> Line {
         board: solrock_active_with_the_energy(HARIYAMA),
         goal: can_attack(MEGA_LUCARIO_EX, "Aura Jab"),
         odds: 0.0,
+    }
+}
+
+/// Your turn 2: Drakloak Active, Drakloak and Dreepy on the Bench, no Energy. In hand: Rosa's
+/// Encouragement, Poké Pad, Fire Energy and Boss's Orders. You have 4 Prize cards left, known, and
+/// your opponent 3; no Energy or Pokémon in the discard pile. The deck's 20: Drakloak, 2 Dragapult ex, 2
+/// Ultra Ball, 3 Psychic Energy, 2 Fire Energy, 10 that can't help.
+fn two_drakloak_and_dreepy() -> Session<'static> {
+    let on = |stack: &[&'static str]| InPlayNow {
+        stack: stack.to_vec(),
+        attached: Vec::new(),
+    };
+    let deck = [
+        (DRAKLOAK, 1),
+        (DRAGAPULT_EX, 2),
+        (ULTRA_BALL, 2),
+        (PSYCHIC, 3),
+        (FIRE, 2),
+        (LILLIES_DETERMINATION, 3),
+        (BOSSS_ORDERS, 2),
+        ("ASC-184", 2), // Buddy-Buddy Poffin
+        (NIGHT_STRETCHER, 2),
+        ("MEE-7", 1), // Darkness Energy
+    ];
+    let board = Board {
+        pokemon: vec![on(&[DREEPY, DRAKLOAK]), on(&[DREEPY, DRAKLOAK]), on(&[DREEPY])],
+        hand: vec![ROSA, POKE_PAD, FIRE, BOSSS_ORDERS],
+        deck: deck.iter().flat_map(|&(p, n)| vec![p; n]).collect(),
+        their_prizes: Some(3),
+        ..Board::default()
+    };
+    let s = board.build();
+    // 2 of your Prize cards are gone.
+    let taken = ChangeKind::Move {
+        cards: s.state().players[0].prizes[..2].to_vec(),
+        to: Loc {
+            zone: Zone::LostZone,
+            player: None,
+        },
+    };
+    let s = with_changes(&s, vec![taken]);
+    let [me, them] = &s.state().players;
+    assert_eq!((me.deck.size(), me.prizes.len(), them.prizes.len()), (20, 4, 3));
+    s
+}
+
+/// Dragapult ex to attack with Phantom Dive {R}{P}: Poké Pad for the third Drakloak, onto Dreepy, three
+/// Recon Directives, Ultra Ball for Dragapult ex discarding Energy, Rosa's Encouragement for it. The
+/// odds were counted outside the solver, over the orders of the cards looked at (`docs/test-lines.md`).
+fn three_recon_directives() -> Line {
+    Line {
+        name: "2, Recon Directives, Ultra Ball and Rosa's Encouragement",
+        board: two_drakloak_and_dreepy(),
+        goal: can_attack(DRAGAPULT_EX, "Phantom Dive"),
+        odds: 24389.0 / 77520.0,
     }
 }
 
@@ -249,6 +311,45 @@ fn retreating_for_the_energy_lunar_cycle_discards() {
 #[test]
 fn without_lunatone_the_same_board_has_no_line() {
     no_lunatone().check();
+}
+
+#[test]
+fn recon_directives_ultra_ball_and_rosas_encouragement() {
+    three_recon_directives().check();
+}
+
+/// Its decision to check: the first Recon Directive shows Ultra Ball and Psychic Energy. Ultra Ball,
+/// played at once, is better (57.94%) than the Psychic Energy (23.53%).
+#[test]
+fn of_ultra_ball_and_psychic_energy_ultra_ball_is_the_one_to_take() {
+    for (taken, percent) in [(ULTRA_BALL, 57.94), (PSYCHIC, 23.53)] {
+        let mut s = two_drakloak_and_dreepy();
+        let card = in_hand(&s, POKE_PAD)[0];
+        s.submit(Command::PlayCard { card }).unwrap();
+        s.answer(&[Pick::Print(DRAKLOAK.into())]).unwrap();
+        assert_eq!(s.pause(), &Pause::Commands(0));
+        let (card, onto) = (in_hand(&s, DRAKLOAK)[0], benched(&s, 1));
+        s.submit(Command::Evolve { card, onto }).unwrap();
+        s.submit(Command::UseAbility { pokemon: active(&s) }).unwrap();
+        s.call(Outcome::Cards(vec![ULTRA_BALL.into(), PSYCHIC.into()]))
+            .unwrap();
+        let seen = s.state().players[0].pending.clone();
+        let card = seen
+            .into_iter()
+            .find(|&c| s.state().print_of(c) == Some(taken))
+            .unwrap();
+        s.answer(&[Pick::Card(card)]).unwrap();
+        while s.pause() != &Pause::Commands(0) {
+            s.roll().unwrap();
+        }
+        let found = searched(&s, &can_attack(DRAGAPULT_EX, "Phantom Dive"));
+        assert!(found.whole);
+        assert!(
+            (found.odds * 100.0 - percent).abs() < 0.005,
+            "{taken}: {}",
+            found.odds
+        );
+    }
 }
 
 #[test]

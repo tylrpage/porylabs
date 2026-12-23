@@ -17,14 +17,14 @@ Each row is a value of the word's fields, and what its description says:
 
 What a card may do now, what it costs and which cards it takes at least are the engine's.
 
-**178 words: 104 read, 63 needing nothing, 11 not known for some value** (6 of those only for what they may bring besides what is read).
+**184 words: 110 read, 63 needing nothing, 11 not known for some value** (6 of those only for what they may bring besides what is read).
 
 ## Not known
 
 - `whenever_put_onto_bench` a script that moves or changes something: **not known**, though the rest of the part counts: what it does each time a Pokémon is put onto a Bench
 - `discard` from `Deck`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Discard`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `search` `Hand` to anywhere, `Deck` to anywhere else, `DeckTop` to anywhere, `DeckBottom` to anywhere, `Active` to anywhere, `Bench` to anywhere, `Discard` to anywhere else, `Prizes` to anywhere, `LostZone` to anywhere, `Stadium` to anywhere, `Pending` to anywhere, `Stack` to anywhere, `Attached` to anywhere: **not known**: cards moved from or to a place the engine doesn't move them for this word
-- `attach` `Hand` to anywhere, `Deck` to anywhere, `DeckTop` to anywhere, `DeckBottom` to anywhere, `Active` to anywhere, `Bench` to anywhere, `Prizes` to anywhere, `LostZone` to anywhere, `Stadium` to anywhere, `Pending` to anywhere, `Stack` to anywhere, `Attached` to anywhere: **not known**: cards moved from or to a place the engine doesn't move them for this word
+- `attach` from `Hand`, from `Deck`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `look_at_top` to `Bench`, not known: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `during_this_turn` `hp` (more), `hp` (more) for the opponent's Active, `hp` (less), `hp` (less) for the opponent's Active: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
 - `unclassified`: **not known**: a kind of effect nobody has read
@@ -271,7 +271,7 @@ The shape of a script or an Ability: its conditions, costs, steps, limits and tr
 <details>
 <summary><code>provided</code>: read</summary>
 
-- `provided(in_play_named("X"))`: needs a Pokémon named X in play
+- `provided(in_play_named("X"))`: needs a card that is `Pokemon` and `Named("X")` in play
 
 </details>
 
@@ -292,7 +292,7 @@ The shape of a script or an Ability: its conditions, costs, steps, limits and tr
 <details>
 <summary><code>when</code>: read</summary>
 
-- `when(in_play_named("X"), …)`: needs a Pokémon named X in play
+- `when(in_play_named("X"), …)`: needs a card that is `Pokemon` and `Named("X")` in play
 - `.when(stadium_in_play("X"))` on a continuous effect: makes a Retreat Cost less; in force while its card is: attached to a Pokémon; needs the Stadium X in play
 - `.when(filter)` on what an Energy provides: nothing: how it pays a cost is the engine's: any Energy card counts as one that may pay
 
@@ -315,9 +315,18 @@ The shape of a script or an Ability: its conditions, costs, steps, limits and tr
 </details>
 
 <details>
-<summary><b>Moves of cards</b> (30 words: 23 read, 1 needing nothing, 6 not known for some value)</summary>
+<summary><b>Moves of cards</b> (33 words: 26 read, 1 needing nothing, 6 not known for some value)</summary>
 
 The effects that move cards.
+
+<details>
+<summary><code>all_on_1</code>: read</summary>
+
+- `benched_pokemon(Yours)`: moves a card that is `Energy` (yours), chosen, at most 2: the discard pile → attached to a Benched Pokémon; needs a card that is `Pokemon` on the Bench
+- `active_pokemon(Yours)`: moves a card that is `Energy` (yours), chosen, at most 2: the discard pile → attached to the Active; needs a card that is `Pokemon` in play
+- `pokemon_in_play(Yours)`: moves a card that is `Energy` (yours), chosen, at most 2: the discard pile → attached to a Pokémon; needs a card that is `Pokemon` in play
+
+</details>
 
 <details>
 <summary><code>any_pokemon_in_play</code>: read</summary>
@@ -329,10 +338,11 @@ The effects that move cards.
 <details>
 <summary><code>attach</code>: not known for some values</summary>
 
-- `Hand` to anywhere, `Deck` to anywhere, `DeckTop` to anywhere, `DeckBottom` to anywhere, `Active` to anywhere, `Bench` to anywhere, `Prizes` to anywhere, `LostZone` to anywhere, `Stadium` to anywhere, `Pending` to anywhere, `Stack` to anywhere, `Attached` to anywhere: **not known**: cards moved from or to a place the engine doesn't move them for this word
-- `Discard` to `Active`: moves a card that is `Energy` (yours), chosen, at most 1: the discard pile → attached to the Active; needs a card that is `Pokemon` in play
-- `Discard` to `Bench`: moves a card that is `Energy` (yours), chosen, at most 1: the discard pile → attached to a Benched Pokémon; needs a card that is `Pokemon` on the Bench
-- `Discard` to anywhere else: moves a card that is `Energy` (yours), chosen, at most 1: the discard pile → attached to a Pokémon; needs a card that is `Pokemon` in play
+- `exactly(1)`: moves a card that is `Energy` (yours), chosen, at most 1: the discard pile → attached to a Benched Pokémon; needs a card that is `Pokemon` on the Bench
+- `up_to(2)`: moves a card that is `Energy` (yours), chosen, at most 2: the discard pile → attached to a Benched Pokémon; needs a card that is `Pokemon` on the Bench
+- `any_number()`: moves a card that is `Energy` (yours), chosen: the discard pile → attached to a Benched Pokémon; needs a card that is `Pokemon` on the Bench
+- `all()`, `one_on_each`: moves a card that is `Energy` (yours), chosen: the discard pile → attached to a Benched Pokémon; needs a card that is `Pokemon` on the Bench, as many as there are
+- from `Hand`, from `Deck`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
 
 </details>
 
@@ -428,6 +438,15 @@ The effects that move cards.
 </details>
 
 <details>
+<summary><code>in_any_way</code>: read</summary>
+
+- `benched_pokemon(Yours)`: moves a card that is `Energy` (yours), chosen, at most 2: the discard pile → attached to a Benched Pokémon; needs a card that is `Pokemon` on the Bench
+- `active_pokemon(Yours)`: moves a card that is `Energy` (yours), chosen, at most 2: the discard pile → attached to the Active; needs a card that is `Pokemon` in play
+- `pokemon_in_play(Yours)`: moves a card that is `Energy` (yours), chosen, at most 2: the discard pile → attached to a Pokémon; needs a card that is `Pokemon` in play
+
+</details>
+
+<details>
 <summary><code>instead</code>: read</summary>
 
 - moves any card (yours), whichever come off the deck, at most 8: the deck → the hand; needs a number of Prize cards left, which only a Knock Out changes this turn
@@ -482,6 +501,15 @@ The effects that move cards.
 <summary><code>of_active</code>: read</summary>
 
 - moves any card (yours), chosen, at most 1: the Bench → the Active Spot; moves a card that is `Pokemon` and `Stage(Basic)` (yours), every one, at most 1: the Active Spot → the Bench
+
+</details>
+
+<details>
+<summary><code>one_on_each</code>: read</summary>
+
+- `benched_pokemon(Yours)`: moves a card that is `Energy` (yours), chosen, at most 2: the discard pile → attached to a Benched Pokémon; needs a card that is `Pokemon` on the Bench, up to 2 of them
+- `active_pokemon(Yours)`: moves a card that is `Energy` (yours), chosen, at most 2: the discard pile → attached to the Active; needs a card that is `Pokemon` in play, up to 2 of them
+- `pokemon_in_play(Yours)`: moves a card that is `Energy` (yours), chosen, at most 2: the discard pile → attached to a Pokémon; needs a card that is `Pokemon` in play, up to 2 of them
 
 </details>
 
@@ -649,7 +677,7 @@ How many cards a step takes, or what an amount counts.
 </details>
 
 <details>
-<summary><b>Conditions</b> (12 words: 12 read, 0 needing nothing, 0 not known for some value)</summary>
+<summary><b>Conditions</b> (14 words: 14 read, 0 needing nothing, 0 not known for some value)</summary>
 
 What a `provided`, a `when`, an `instead` or a continuous effect's `.when` checks.
 
@@ -661,9 +689,16 @@ What a `provided`, a `when`, an `instead` or a continuous effect's `.when` check
 </details>
 
 <details>
+<summary><code>in_play</code>: read</summary>
+
+- needs a card that is `Pokemon` and `Tera` in play
+
+</details>
+
+<details>
 <summary><code>in_play_named</code>: read</summary>
 
-- needs a Pokémon named X in play
+- needs a card that is `Pokemon` and `Named("X")` in play
 
 </details>
 
@@ -675,9 +710,16 @@ What a `provided`, a `when`, an `instead` or a continuous effect's `.when` check
 </details>
 
 <details>
+<summary><code>more_prizes_than_opponent</code>: read</summary>
+
+- needs a number of Prize cards left, which only a Knock Out changes this turn
+
+</details>
+
+<details>
 <summary><code>on_bench</code>: read</summary>
 
-- needs a Pokémon named X on the Bench
+- needs a card that is `Pokemon` and `Named("X")` on the Bench
 
 </details>
 
@@ -740,7 +782,7 @@ What a `provided`, a `when`, an `instead` or a continuous effect's `.when` check
 </details>
 
 <details>
-<summary><b>Filters</b> (21 words: 21 read, 0 needing nothing, 0 not known for some value)</summary>
+<summary><b>Filters</b> (22 words: 22 read, 0 needing nothing, 0 not known for some value)</summary>
 
 Which cards a step takes or a need asks for: passed on as written, and whether a card passes is the engine's.
 
@@ -790,6 +832,13 @@ Which cards a step takes or a need asks for: passed on as written, and whether a
 <summary><code>except_named</code>: read</summary>
 
 - a card that is `NotNamed("X")`
+
+</details>
+
+<details>
+<summary><code>future</code>: read</summary>
+
+- a card that is `Future`
 
 </details>
 

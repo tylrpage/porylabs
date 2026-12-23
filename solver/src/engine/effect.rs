@@ -121,14 +121,14 @@ pub enum Effect {
         count: u32,
         each: Each,
     },
-    /// The player attaches a card that passes `filter` from `from` (only the discard pile so
-    /// far) to 1 of their Pokémon in `to` (the Bench) whose top card passes `onto`: a choice of
-    /// the card, then of the Pokémon.
+    /// The player attaches `count` cards that pass `filter` from `from` (only the discard pile so
+    /// far) to the Pokémon of theirs `to` says, shared as it says: a choice of the cards, then of
+    /// the Pokémon (one for all of them, or one for each card in turn).
     Attach {
         from: Zone,
         filter: Filter,
-        to: Zone,
-        onto: Filter,
+        count: Count,
+        to: AttachTo,
     },
     /// The player moves a card attached to 1 of their Pokémon that passes `filter` to another
     /// of their Pokémon (Energy Switch): a choice of the card, then of the Pokémon.
@@ -278,6 +278,49 @@ impl WhichPokemon {
                         .is_some_and(|top| passes(s, top, &self.filter))
             })
             .collect()
+    }
+}
+
+/// The Pokémon an `Attach` may give cards to: those of `among` (the player's own) whose top card
+/// passes `filter`, and how the cards are shared among them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AttachTo {
+    pub among: Pokemons,
+    pub filter: Filter,
+    pub share: Share,
+}
+
+/// How the cards an `Attach` takes are shared.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Share {
+    /// All on one Pokémon: "to 1 of your … Pokémon".
+    AllOnOne,
+    /// At most one card on each: "to each of your … Pokémon".
+    OneEach,
+    /// "in any way you like".
+    AnyWay,
+}
+
+impl AttachTo {
+    /// The Pokémon (by bottom card, the Active first) that may get one now.
+    fn list(&self, s: &Session, player: Player) -> Vec<Id> {
+        let all = self.among.list(s, player).into_iter();
+        all.map(|(id, _)| id)
+            .filter(|&id| {
+                self.filter.is_any()
+                    || super::turn::top_id(s, owner_in_play(s, id), id)
+                        .is_some_and(|top| passes(s, top, &self.filter))
+            })
+            .collect()
+    }
+
+    /// The most cards `pokemon` of them can take.
+    fn room(&self, pokemon: usize) -> u32 {
+        match self.share {
+            Share::OneEach => pokemon as u32,
+            Share::AllOnOne | Share::AnyWay if pokemon > 0 => u32::MAX,
+            Share::AllOnOne | Share::AnyWay => 0,
+        }
     }
 }
 
@@ -539,7 +582,7 @@ impl Whose {
 }
 
 /// Something about the table a step's text depends on, checked as the step runs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Condition {
     /// `whose` side has exactly this many Prize cards remaining.
     PrizesRemaining { whose: Whose, n: u32 },
@@ -548,9 +591,12 @@ pub enum Condition {
     KnockedOutLastTurn,
     /// An earlier step of this effect drew a card ("If you drew any cards in this way").
     DrewCards,
-    /// The player has a Pokémon with this name in play ("if you have Solrock in play"), or on
-    /// the Bench only ("if you have Lunatone on your Bench").
-    InPlayNamed { name: &'static str, bench: bool },
+    /// The player has a Pokémon in play whose top card passes `filter` ("if you have Solrock in
+    /// play", "if you have any Tera Pokémon in play"), or on the Bench only ("if you have Lunatone
+    /// on your Bench").
+    InPlay { filter: Filter, bench: bool },
+    /// The player has more Prize cards remaining than their opponent.
+    MorePrizes,
     /// `whose` side has `n` or fewer Prize cards remaining ("if your opponent has 3 or fewer
     /// Prize cards remaining").
     PrizesAtMost { whose: Whose, n: u32 },
@@ -574,8 +620,8 @@ pub enum Condition {
 
 impl Condition {
     /// `source` is the card played or the Pokémon using its Ability (any card of it).
-    pub(super) fn holds(self, s: &Session, player: Player, source: Id) -> bool {
-        match self {
+    pub(super) fn holds(&self, s: &Session, player: Player, source: Id) -> bool {
+        match *self {
             Condition::ThisPokemonActive => s.state.players[player as usize]
                 .active
                 .as_ref()
@@ -621,13 +667,16 @@ impl Condition {
                     })
                 })
             }
-            Condition::InPlayNamed { name, bench } => {
+            Condition::InPlay { ref filter, bench } => {
                 let me = &s.state.players[player as usize];
                 me.active
                     .iter()
                     .filter(|_| !bench)
                     .chain(&me.bench)
-                    .any(|pk| pk.stack.last().and_then(|&id| s.card(id)).is_some_and(|c| c.name == name))
+                    .any(|pk| pk.stack.last().and_then(|&id| s.card(id)).is_some_and(|c| filter.passes(c)))
+            }
+            Condition::MorePrizes => {
+                prizes_remaining(&s.state, player) > prizes_remaining(&s.state, 1 - player)
             }
         }
     }
@@ -635,15 +684,16 @@ impl Condition {
     /// Whether the condition reads only facts that can't change for the rest of the turn
     /// (`docs/game-format.md`, "State and query registry", the Fixed for the turn column).
     /// Nothing during a turn writes an earlier turn's history, so a query of only that is fixed.
-    pub fn is_fixed_for_the_turn(self) -> bool {
+    pub fn is_fixed_for_the_turn(&self) -> bool {
         match self {
             Condition::KnockedOutLastTurn => true,
             // Prizes are taken during a turn (a Knock Out by an Ability or an attack); the
             // others read the table, or what an earlier step of the effect did.
             Condition::PrizesRemaining { .. }
             | Condition::PrizesAtMost { .. }
+            | Condition::MorePrizes
             | Condition::DrewCards
-            | Condition::InPlayNamed { .. }
+            | Condition::InPlay { .. }
             | Condition::StadiumInPlay(_)
             | Condition::PutAnyInDeck
             | Condition::ThisPokemonActive
@@ -654,7 +704,7 @@ impl Condition {
 
     /// Whether the condition, for `player`'s card, holds now, when it is fixed for the turn
     /// (`is_fixed_for_the_turn`); `None` when it may change during the turn.
-    pub fn fixed_for_the_turn(self, state: &crate::game::State, player: Player) -> Option<bool> {
+    pub fn fixed_for_the_turn(&self, state: &crate::game::State, player: Player) -> Option<bool> {
         match self {
             Condition::KnockedOutLastTurn => Some(crate::game::queries::knocked_out_last_turn(state, player)),
             _ => {
@@ -665,14 +715,16 @@ impl Condition {
     }
 
     /// Whether what both players can see shows the condition can't hold when its step runs.
-    fn cannot_hold(self, s: &Session, player: Player) -> bool {
+    fn cannot_hold(&self, s: &Session, player: Player) -> bool {
         match self {
-            Condition::PrizesRemaining { .. } | Condition::PrizesAtMost { .. } => false,
+            Condition::PrizesRemaining { .. } | Condition::PrizesAtMost { .. } | Condition::MorePrizes => {
+                false
+            }
             // The history is public and no step changes it.
             Condition::KnockedOutLastTurn => !crate::game::queries::knocked_out_last_turn(&s.state, player),
             Condition::DrewCards => s.state.players[player as usize].deck.size() == 0,
             // The table is public, but a step before this one may change it.
-            Condition::InPlayNamed { .. }
+            Condition::InPlay { .. }
             | Condition::StadiumInPlay(_)
             | Condition::PutAnyInDeck
             | Condition::ThisPokemonActive
@@ -684,7 +736,7 @@ impl Condition {
 
 /// What a card must be: every property holds, or the `or` filter passes ("a Pokémon or a
 /// Basic Energy card").
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Filter {
     pub all: Vec<Property>,
     pub or: Option<Box<Filter>>,
@@ -724,11 +776,15 @@ pub enum Property {
     Tera,
     /// An Ancient Pokémon.
     Ancient,
+    /// A Future Pokémon.
+    Future,
     /// A Pokémon ex (Mega Evolution Pokémon ex too).
     Ex,
     /// These words in its name, whole words anywhere in it: "has "Team Rocket" in its name", and
     /// a trainer's Pokémon ("Lillie's Pokémon", with `Pokemon`).
     InName(&'static str),
+    /// A card with this name.
+    Named(&'static str),
     /// Not a card with this name ("except any Pecharunt ex").
     NotNamed(&'static str),
     /// Not of this type ("non-Darkness"): not a Pokémon of it, nor an Energy that provides it.
@@ -880,8 +936,10 @@ impl Filter {
             Property::Ancient => {
                 card.kind == Kind::Pokemon && card.tags.iter().any(|t| t == "Ancient")
             }
+            Property::Future => card.kind == Kind::Pokemon && card.tags.iter().any(|t| t == "Future"),
             Property::Ex => card.kind == Kind::Pokemon && card.tags.iter().any(|t| t == "ex"),
             Property::InName(words) => has_in_name(&card.name, words),
+            Property::Named(name) => card.name == *name,
             Property::NotNamed(name) => card.name != *name,
             Property::NotOfType(t) => !is_of(*t),
         }) || self.or.as_ref().is_some_and(|f| f.passes_as(card, is_of))
@@ -1239,9 +1297,9 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
         Effect::Attach {
             from: Zone::Discard,
             filter,
+            count: _,
             to,
-            onto,
-        } => discard_found(s, player, filter).is_empty() || attach_targets(s, player, *to, onto).is_empty(),
+        } => discard_found(s, player, filter).is_empty() || to.list(s, player).is_empty(),
         Effect::Attach { .. } => false,
         Effect::MoveAttached { filter } => movable_attached(s, player, filter).is_empty(),
         Effect::Devolve { filter } => devolve_targets(s, player, filter).is_empty(),
@@ -1436,22 +1494,6 @@ fn can_pay(s: &Session, player: Player, card: Id, cost: &Effect) -> bool {
         }
         _ => false,
     }
-}
-
-/// The player's Pokémon in `to` (the Bench, or the Active Spot) whose top card passes `onto`,
-/// by bottom card.
-fn attach_targets(s: &Session, player: Player, to: Zone, onto: &Filter) -> Vec<Id> {
-    let me = &s.state.players[player as usize];
-    let pokemon: Vec<&crate::game::state::Pokemon> = match to {
-        Zone::Bench => me.bench.iter().collect(),
-        Zone::Active => me.active.iter().collect(),
-        _ => me.active.iter().chain(&me.bench).collect(),
-    };
-    pokemon
-        .into_iter()
-        .filter(|pk| pk.stack.last().is_some_and(|&id| passes(s, id, onto)))
-        .map(|pk| pk.stack[0])
-        .collect()
 }
 
 /// The cards attached to the player's Pokémon that pass `filter`, the Active's first; none
@@ -1914,21 +1956,23 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             Effect::Attach {
                 from: Zone::Discard,
                 ref filter,
-                to,
-                ref onto,
+                count,
+                ref to,
             } => {
                 let found = s.listed(|| discard_found(s, player, filter));
                 // A card's attach is checked before (`does_nothing`); an attack's does nothing
                 // without a card or a Pokémon for it.
-                if found.is_empty() || attach_targets(s, player, to, onto).is_empty() {
+                let room = to.room(to.list(s, player).len());
+                let max = count.max.min(found.len() as u32).min(room);
+                if max == 0 {
                     return Ok(None);
                 }
                 let choice = Choice {
                     player,
                     kind: ChoiceKind::Search,
                     options: found.into_iter().map(Pick::Card).collect(),
-                    min: 1,
-                    max: 1,
+                    min: count.least(in_attack(s)).min(max),
+                    max,
                     only: Vec::new(),
                     alike: Vec::new(),
                 };
@@ -2372,14 +2416,18 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
         }
         Step::AttachOnto {
             player,
-            effect: Effect::Attach { to, ref onto, .. },
+            effect: Effect::Attach { ref to, .. },
+            ref given,
             ..
         } => {
-            let targets = s.listed(|| attach_targets(s, player, to, onto));
+            let mut targets = s.listed(|| to.list(s, player));
+            if to.share == Share::OneEach {
+                targets.retain(|id| !given.contains(id));
+            }
             let choice = Choice {
                 player,
-                kind: match to {
-                    Zone::Bench => ChoiceKind::Benched,
+                kind: match to.among.only {
+                    Some(Zone::Bench) => ChoiceKind::Benched,
                     _ => ChoiceKind::InPlay,
                 },
                 options: targets.into_iter().map(Pick::Card).collect(),
@@ -2392,10 +2440,11 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
         }
         Step::AttachOnto {
             player,
-            card,
+            ref cards,
             effect: Effect::MoveAttached { .. },
+            ..
         } => {
-            let targets = s.listed(|| other_pokemon(s, player, card));
+            let targets = s.listed(|| other_pokemon(s, player, cards[0]));
             let choice = Choice {
                 player,
                 kind: ChoiceKind::InPlay,
@@ -2573,10 +2622,10 @@ fn devolve(s: &mut Session, player: Player, pokemon: Id, to: Id) -> Result<(), E
     })
 }
 
-/// `card` attached to the Pokémon whose bottom card is `onto`.
-fn attach(s: &mut Session, card: Id, onto: Id) -> Result<(), EngineError> {
+/// `cards` attached to the Pokémon whose bottom card is `onto`.
+fn attach(s: &mut Session, cards: Vec<Id>, onto: Id) -> Result<(), EngineError> {
     s.change(ChangeKind::Move {
-        cards: vec![card],
+        cards,
         to: at(Zone::Attached { on: onto }),
     })
 }
@@ -2823,9 +2872,30 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
             let onto = card_pick(picks.into_iter().next().expect("min 1"));
             return attach_tool(s, player, card, onto);
         }
-        Step::AttachOnto { card, .. } => {
+        Step::AttachOnto {
+            player,
+            mut cards,
+            effect,
+            mut given,
+        } => {
             let onto = card_pick(picks.into_iter().next().expect("min 1"));
-            return attach(s, card, onto);
+            // All of them, or the first: the others are asked next.
+            let now = match &effect {
+                Effect::Attach { to, .. } if to.share != Share::AllOnOne => 1,
+                _ => cards.len(),
+            };
+            let left = cards.split_off(now);
+            attach(s, cards, onto)?;
+            if !left.is_empty() {
+                given.push(onto);
+                s.queue.push_front(Step::AttachOnto {
+                    player,
+                    cards: left,
+                    effect,
+                    given,
+                });
+            }
+            return Ok(());
         }
         Step::LookFound {
             player,
@@ -2881,7 +2951,12 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         Effect::Discard { .. }
         | Effect::Search {
             from: Zone::Discard, ..
-        } if picks.is_empty() => Ok(()),
+        }
+        | Effect::Attach { .. }
+            if picks.is_empty() =>
+        {
+            Ok(())
+        }
         Effect::Discard { .. } => {
             let cards = picks.into_iter().map(card_pick).collect();
             discard(s, cards)
@@ -2895,8 +2970,13 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
             put_found(s, cards, to)
         }
         Effect::Attach { .. } | Effect::MoveAttached { .. } => {
-            let card = card_pick(picks.into_iter().next().expect("min 1"));
-            s.queue.push_front(Step::AttachOnto { player, card, effect });
+            let cards = picks.into_iter().map(card_pick).collect();
+            s.queue.push_front(Step::AttachOnto {
+                player,
+                cards,
+                effect,
+                given: Vec::new(),
+            });
             Ok(())
         }
         Effect::Leave { ref what, .. } => {

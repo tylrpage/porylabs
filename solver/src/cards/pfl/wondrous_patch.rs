@@ -5,7 +5,7 @@ card! {
     name: "Wondrous Patch",
     print: "PFL-94",
     review: Draft,
-    item: attach(Discard, basic_energy().of_type(Psychic), Bench, pokemon().of_type(Psychic)),
+    item: attach(Discard, basic_energy().of_type(Psychic), exactly(1), all_on_1(benched_pokemon(Yours)).that(pokemon().of_type(Psychic))),
 }
 
 #[cfg(test)]
