@@ -152,6 +152,7 @@ export function sortOf(
 /** Different cards shown. */
 const FEWEST_CARDS = 3
 const MOST_CARDS = 10
+/** A medium question's right answers, when they are variants of one deck. */
 const MOST_ANSWERS = 3
 /** Different cards an easy question shows beyond what it needs. */
 const EXTRA_CARDS = 2
@@ -269,6 +270,15 @@ export function giveaways(
     known.set(key, is)
     return is
   }
+}
+
+/** Whether two archetypes are variants of one deck: their names start with the same Pokémon, whatever form
+ *  or owner they give it, or one has the other's whole name in it. Dragapult and Dragapult Dudunsparce,
+ *  Mega Lucario and Lucario Hariyama, but not Alakazam Dudunsparce and Lopunny Dudunsparce. */
+export function areVariants(a: string, b: string): boolean {
+  const main = (name: string) =>
+    name.split(' ').find((word) => word !== 'Mega' && !word.endsWith("'s"))
+  return main(a) === main(b) || ` ${a} `.includes(` ${b} `) || ` ${b} `.includes(` ${a} `)
 }
 
 /** Whether the card and the archetype name the same owner: N's PP Up and N's Zoroark, Team Rocket's
@@ -772,7 +782,12 @@ export function questionWriter(
       )
       const answers = rightAnswers(odds)
       const right = new Set(answers.map((a) => a.archetype))
-      if (answers.length > MOST_ANSWERS || !right.has(archetype)) return undefined
+      if (!right.has(archetype)) return undefined
+      // One deck to learn, or in a medium question variants of it (owner, 2026-12-22): else another
+      // card is shown.
+      const most = difficulty === 'medium' ? MOST_ANSWERS : 1
+      if (answers.length > most || !answers.every((a) => areVariants(a.archetype, archetype)))
+        return undefined
       // No card gives any right answer away, not only the deck the cards are from.
       const hints = ([card]: [Card, number]) =>
         answers.some(
@@ -781,8 +796,6 @@ export function questionWriter(
             (difficulty !== 'hard' && isGiveaway(card, a.archetype)),
         )
       if (shown.some(hints)) return undefined
-      // An easy question's cards settle on one deck: that is what tells it from the most alike.
-      if (difficulty === 'easy' && answers.length > 1) return undefined
       const wrong = (alike.get(archetype) ?? []).filter((a) => !right.has(a))
       if (difficulty === 'easy' && wrong.length < WRONG_CHOICES) return undefined
       const choices =

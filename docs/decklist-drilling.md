@@ -99,7 +99,7 @@ Pokémon 35%, Items 24%, Energy 19%, Supporters 10%, Stage 1 4%, Stadiums 4%, St
 
 - Drawn from the list with roughly that mix of kinds.
 - **As many as the question needs** (owner): from 3 cards, one is added at a time until the
-  question has few enough right answers to ask (below), so it can be worked out from what it
+  question has the right answers it may have (below), so it can be worked out from what it
   shows. An easy one then gets a couple more. At most 10.
 - Always at least one Basic Pokémon: a game can't start without one.
 - An evolved Pokémon only with the Pokémon it evolves from (or its Basic and Rare Candy).
@@ -257,9 +257,10 @@ entries is as likely as any other, and a rarer one less, by its entries out of 6
 the cards fit each deck, not the chance of facing it. How often an archetype is asked about still follows its play.
 
 **Archetypes:** the fewest archetypes that together hold 80% of the model's odds, plus any other
-at 10% or more. Meowth ex and Energy Switch: Basic Box 62%, Mega Rayquaza 30%, so either is right.
-Asked when there are at most three, and the deck shown is one of them. In an easy question the
-other choices are never right answers, and only one of the right ones is offered.
+at 10% or more. **An easy or hard question has one right answer** (owner, 2026-12-22), so there is one deck to learn: while
+there are more, another card is shown. **A medium question can have up to three, when they are variants of one deck**
+(owner, 2026-12-22): Dragapult and Dragapult Dudunsparce, but not N's Zoroark and Mega Malamar. Variants are told by name:
+the names start with the same Pokémon, whatever form or owner they give it, or one has the other's whole name in it.
 
 **Counts** (owner: the more a count varies, the more wiggle room): the right
 counts are the narrowest run of counts that 80% of the archetype's lists play (for a count from a
@@ -317,7 +318,8 @@ What the first questions settle, where the rules above leave it open (proposed):
 - **An archetype question's why** (owner, 2026-12-22) is the fewest cards shown, up to three, that rule out the other decks:
   the right archetypes hold 90% or more of the lists that play them all, each archetype counting the same, and each
   right one plays them in 5% or more of its lists. An easy question rules out only its other choices. Of two or three
-  cards it also says what each could be alone: "Alone, Risky Ruins could be Mega Golisopod."
+  cards it also says what each could be alone, where that is one to three decks: "Alone, Risky Ruins could be Mega
+  Golisopod." A card more decks play isn't mentioned.
 - **Each clue settles one question** of a sort on the drill sheet, and a thing's 5 questions in the day's set have
   different clues while there are enough. No card shown gives away any right answer, not only the deck it is from.
 - **A question no three cards settle isn't asked** (proposed), at any difficulty: another card is drawn, up to 10.

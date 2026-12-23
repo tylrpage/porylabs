@@ -8,7 +8,14 @@ import { describe, expect, it } from 'vitest'
 import { CardDb } from '../../src/cards/db.ts'
 import type { CardData } from '../../src/cards/types.ts'
 import type { SavedList, SavedTournament } from '../decklists/standings.ts'
-import { type Difficulty, questionWriter, seeded, sortOf, writeQuestions } from './questions.ts'
+import {
+  areVariants,
+  type Difficulty,
+  questionWriter,
+  seeded,
+  sortOf,
+  writeQuestions,
+} from './questions.ts'
 
 const db = new CardDb(
   JSON.parse(
@@ -138,14 +145,21 @@ describe('the question', () => {
     // The same list under two names, 1,000 plays to 60: nothing shown tells them apart.
     const cards = { ...SHARED, 'Ultra Ball': 4 }
     const questions = write(
-      [on('2026-12-20', ...times(1000, list('Known', cards)), ...times(60, list('Twin', cards)))],
+      [
+        on(
+          '2026-12-20',
+          ...times(1000, list('Known', cards)),
+          ...times(60, list('Known Twin', cards)),
+        ),
+      ],
       { seed: 1, count: 50 },
     )
-    expect(questions).toHaveLength(100)
+    // Medium ones: only those can have two right answers.
+    expect(questions).toHaveLength(50)
     for (const q of questions)
       expect(q.answers.map((a) => [a.archetype, a.odds.toFixed(2)])).toEqual([
         ['Known', '0.50'],
-        ['Twin', '0.50'],
+        ['Known Twin', '0.50'],
       ])
   })
 
@@ -528,6 +542,45 @@ describe('a medium question', () => {
   })
 })
 
+describe('several right answers (owner, 2026-12-22)', () => {
+  const cards = { ...TRAINERS, Lunatone: 3, 'Meowth ex': 2, 'Premium Power Pro': 4 }
+  const twins = (a: string, b: string) =>
+    questionWriter(
+      [...FIELD, on('2026-12-20', ...times(60, list(a, cards)), ...times(60, list(b, cards)))],
+      db,
+    )
+  const made = (writer: ReturnType<typeof twins>, archetype: string, difficulty: Difficulty) =>
+    ask(archetype, difficulty, cards, writer).filter((q) => q !== undefined)
+
+  it('are for medium questions, about variants of one deck', () => {
+    const writer = twins('Mega Lucario', 'Lucario Hariyama')
+    const medium = made(writer, 'Mega Lucario', 'medium')
+    expect(medium.length).toBeGreaterThan(0)
+    for (const q of medium)
+      expect(q.answers.map((a) => a.archetype)).toEqual(['Lucario Hariyama', 'Mega Lucario'])
+    for (const difficulty of ['easy', 'hard'] as const)
+      expect(made(writer, 'Mega Lucario', difficulty)).toEqual([])
+  })
+
+  it('are never different decks', () => {
+    const writer = twins('Mega Lucario', 'Basic Box')
+    for (const difficulty of ['easy', 'medium', 'hard'] as const)
+      expect(made(writer, 'Mega Lucario', difficulty)).toEqual([])
+  })
+
+  it.each([
+    ['Dragapult', 'Dragapult Dudunsparce', true],
+    ['Mega Lucario', 'Lucario Hariyama', true],
+    ['Festival Lead', 'Seaking Festival Lead', true],
+    ['Alakazam Dudunsparce', 'Lopunny Dudunsparce', false],
+    ["N's Zoroark", "N's Zekrom", false],
+    ['Basic Box', 'Raging Bolt Ogerpon', false],
+  ])('%s and %s: variants %s', (a, b, are) => {
+    expect(areVariants(a, b)).toBe(are)
+    expect(areVariants(b, a)).toBe(are)
+  })
+})
+
 describe('the clue of an archetype question', () => {
   it('settles one question of a sort only, so no card is the answer to several', () => {
     const easy = writeQuestions(
@@ -546,25 +599,24 @@ describe('the clue of an archetype question', () => {
   })
 
   it('never has a card that gives away another right answer', () => {
-    // Two decks with the same cards but their names: Raging Bolt ex is in only one of the names.
-    const cards = { ...TRAINERS, 'Raging Bolt ex': 2, Passimian: 3, 'Meowth ex': 2, Crispin: 4 }
+    // Two variants with the same cards: Makuhita gives away only the one with Hariyama in its name.
+    const cards = { ...TRAINERS, Makuhita: 2, Lunatone: 3, 'Meowth ex': 2, 'Premium Power Pro': 4 }
     const writer = questionWriter(
       [
         ...FIELD,
         on(
           '2026-12-20',
-          ...times(60, list('Basic Box', cards)),
-          ...times(60, list('Raging Bolt Ogerpon', cards)),
+          ...times(60, list('Mega Lucario', cards)),
+          ...times(60, list('Lucario Hariyama', cards)),
         ),
       ],
       db,
-      { 'Raging Bolt Ogerpon': ['raging-bolt', 'ogerpon'] },
     )
-    const made = ask('Basic Box', 'medium', cards, writer).filter((q) => q !== undefined)
+    const made = ask('Mega Lucario', 'medium', cards, writer).filter((q) => q !== undefined)
     expect(made.length).toBeGreaterThan(0)
     for (const q of made) {
       expect(q.answers).toHaveLength(2)
-      expect(names(q)).not.toContain('Raging Bolt ex')
+      expect(names(q)).not.toContain('Makuhita')
     }
   })
 })
@@ -581,6 +633,7 @@ describe("an owner's name that the deck's name has too", () => {
       Munkidori: 2,
       'Pecharunt ex': 2,
       'Night Stretcher': 3,
+      'Binding Mochi': 4,
       'Darkness Energy': 7,
     }
     const writer = questionWriter(

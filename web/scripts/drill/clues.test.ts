@@ -38,16 +38,29 @@ describe('the why of an archetype question', () => {
     )
   })
 
-  it('says nearly where a few other lists play them, and names a card many decks play once', () => {
+  it('says nearly where a few other lists play them, and nothing of a card many decks play (owner, 2026-12-22)', () => {
     const other = deck([50, 'Budew'], [50, 'Dawn'])
     const lists = new Map([
       ['Greninja', deck([96, 'Budew', 'Dawn'], [4, 'Budew'])],
       ['Froslass', deck([4, 'Budew', 'Dawn'], [46, 'Budew'], [50, 'Dawn'])],
       ['A', other],
       ['B', other],
+      ['C', other],
     ])
     expect(whyOf(cards('Budew', 'Dawn'), ['Greninja'], undefined, lists)).toBe(
-      'Greninja is nearly the only deck that plays both Budew and Dawn (96% of its lists). Alone, Budew and Dawn could be many decks.',
+      'Greninja is nearly the only deck that plays both Budew and Dawn (96% of its lists).',
+    )
+  })
+
+  it('names up to three other decks a card could be (owner, 2026-12-22)', () => {
+    const lists = new Map([
+      ['Greninja', deck([100, 'Budew', 'Dawn'])],
+      ['A', deck([90, 'Budew'], [10, 'Judge'])],
+      ['B', deck([80, 'Budew'], [20, 'Judge'])],
+      ['C', deck([70, 'Budew'], [30, 'Dawn'])],
+    ])
+    expect(whyOf(cards('Budew', 'Dawn'), ['Greninja'], undefined, lists)).toBe(
+      'Greninja is the only deck that plays both Budew and Dawn (100% of its lists). Alone, Budew could be A, B or C and Dawn could be C.',
     )
   })
 

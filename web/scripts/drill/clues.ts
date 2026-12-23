@@ -19,12 +19,12 @@ const PLAYED = 0.05
 const MOST_CLUES = 3
 /** A deck a card could also be from plays it in this share of its lists. */
 const USUAL = 0.25
-/** More decks than this are "many". */
-const NAMED = 2
+/** A card more decks than this play says nothing alone, so it isn't mentioned. */
+const NAMED = 3
 
 const percent = (x: number) => `${Math.round(100 * x)}%`
-const all = (names: string[]) =>
-  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+const all = (names: string[], word = 'and') =>
+  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${word} ${names.at(-1)}`
 
 interface Lists {
   archetype: string
@@ -102,7 +102,6 @@ export function clueText(
     const main = `${choices ? 'Of these choices, ' : ''}${only} ${played} (${percent(often)} of ${one ? 'its' : 'their'} lists).`
     const found = clue.map((c) => c.name)
     if (clue.length === 1) return { why: main, clue: found }
-    const many: string[] = []
     const alone = clue.flatMap(({ name, bit }) => {
       const usual = outside
         .filter((d) => d.entries >= ENOUGH_ENTRIES)
@@ -110,10 +109,8 @@ export function clueText(
         .filter((d) => d.plays >= USUAL)
         .sort((a, b) => b.plays - a.plays)
         .map((d) => d.archetype)
-      if (usual.length > NAMED) many.push(name)
-      return usual.length && usual.length <= NAMED ? [`${name} could be ${usual.join(' or ')}`] : []
+      return usual.length && usual.length <= NAMED ? [`${name} could be ${all(usual, 'or')}`] : []
     })
-    if (many.length) alone.push(`${all(many)} could be many decks`)
     return { why: alone.length ? `${main} Alone, ${all(alone)}.` : main, clue: found }
   }
 }

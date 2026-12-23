@@ -92,6 +92,26 @@ function choose(c: number, n: number): number {
   return ways
 }
 
+const likelihoodsKnown = new WeakMap<Candidate[], Map<string, Float64Array>>()
+
+/** How likely each candidate is to show this many of the card. Kept, since questions ask it of the same
+ *  few cards over and over. */
+function likelihoodsOf(candidates: Candidate[], name: string, n: number): Float64Array {
+  const known = likelihoodsKnown.get(candidates) ?? new Map<string, Float64Array>()
+  likelihoodsKnown.set(candidates, known)
+  const key = `${n} ${name}`
+  let made = known.get(key)
+  if (!made) {
+    made = Float64Array.from(candidates, ({ counts }) => {
+      const plays = counts[name] ?? 0
+      const have = Math.min(n, plays)
+      return choose(plays, have) * Math.exp((n - have) * MISS)
+    })
+    known.set(key, made)
+  }
+  return made
+}
+
 /** Every archetype's odds given the cards shown, likeliest first. */
 export function archetypeOdds(
   candidates: Candidate[],
@@ -100,13 +120,10 @@ export function archetypeOdds(
   const seen = Object.entries(countsByName(shown.map((s) => ({ ...s, print: '' }))))
   const totals = new Map<string, number>()
   let total = 0
-  for (const { counts, weights } of candidates) {
+  const likelihoods = seen.map(([name, n]) => likelihoodsOf(candidates, name, n))
+  for (const [i, { weights }] of candidates.entries()) {
     let likelihood = 1
-    for (const [name, n] of seen) {
-      const plays = counts[name] ?? 0
-      const have = Math.min(n, plays)
-      likelihood *= choose(plays, have) * Math.exp((n - have) * MISS)
-    }
+    for (const of of likelihoods) likelihood *= of[i]
     for (const [archetype, weight] of weights) {
       totals.set(archetype, (totals.get(archetype) ?? 0) + weight * likelihood)
       total += weight * likelihood
