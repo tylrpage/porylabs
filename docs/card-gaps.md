@@ -9,7 +9,6 @@ file lands.
 - **Attach several Energy from the discard pile in any way you like** (1): Mega Lucario ex
   ASC-113 (Aura Jab; its Mega Brave has a card file); nearest word attaches one card to one
   Pokémon.
-- **Look at the top N cards, take some** (1): Bug Catching Set PRE-102.
 - **Ability condition ("has the Festival Lead Ability")** (1): Thwackey TWM-15.
 
 - **An attack's damage to Pokémon other than the Active** (`damage_to`, built, #276). Written with
@@ -25,6 +24,20 @@ file lands.
   MEG-108, Gloom PFL-2, Prinplup PFL-28, Glastrier ASC-54, Mega Starmie ex POR-21, Diggersby POR-65,
   Pikachu 30C-25, Pikachu 30C-38, Zeraora 30C-57, Groudon 30C-82, Lucario 30C-83, Ferrothorn
   30C-104, Shaymin DLR-8, Meowscarada ex DLR-14, Cyclizar DLR-76.
+- **Look at the top cards of the deck, take some into the hand** (`look_at_top`, built, #278). Written
+  with it: Drakloak ASC-159, Bug Catching Set PRE-102, Pokégear 3.0 BLK-84, Tatsugiri TWM-131, Roto-Stick
+  PRE-127, Delibird DLR-79, Hassel TWM-151, Explorer's Guidance PRE-107. It completes Tropius PBL-1
+  with no other word. Each of these needs one more thing:
+  - **One of each of two kinds** ("a Pokémon and a Trainer card"): Drayton SSP-174.
+  - **A look whose cards go onto the Bench**: Reuniclus TEF-72, Tatsugiri ex SSP-142, Mega Delphox ex
+    PBL-8; Grimsley's Move PFL-90 also "You can't use this card during your first turn".
+  - **A look whose cards are attached**: Waitress ASC-215 (1), Mega Rayquaza ex DLR-84 (1, to this
+    Pokémon), Metang TEF-114, Grumpig MEG-63, Kommo-o DLR-75, Lapras ex SCR-32 (any number, in any way).
+  - **The bottom of the deck**: Dusk Ball SSP-175.
+  - **Cards put back in any order**: Deduction Kit SSP-171 (or shuffled onto the bottom), Raifort TWM-161
+    (discard any number first), Iron Valiant TEF-80.
+  - **A look at the top card, which may be discarded**: Morpeko TWM-72, Rockruff JTG-84, Litwick WHT-16.
+  - **The opponent's deck**: Inkay SFA-33, Team Rocket's Dottler DRI-88, Gothorita WHT-42.
 - **Cards leaving play** (`leaves_play`, built, #277). Written with it: Meowth ex POR-62, Chien-Pao
   SSP-56, Zeraora DRI-78, Mega Skarmory ex POR-55, Blowtorch PFL-86, Iono's Kilowattrel ASC-72, Scoop
   Up Cyclone PRE-128, Megaton Blower SSP-182, Zeraora TEF-57 (Strong Volt),

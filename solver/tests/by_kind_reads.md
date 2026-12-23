@@ -19,7 +19,7 @@ items, `` - `read` (count): reason ``. The test checks every summary's counts ag
 reads under it, so they can't drift.
 
 <details>
-<summary><b>A limit of the game</b> (137 places, 176 reads)</summary>
+<summary><b>A limit of the game</b> (136 places, 175 reads)</summary>
 
 Reads that are a limit or a fact of the game (the turn's Supporter, attachment and Stadium play, Bench spots, Tool slots, a card's printed stage), the goal's own words, the card file's shape, or proposals the engine decides.
 
@@ -44,20 +44,13 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>describe.rs</code> (3 places, 3 reads)</summary>
+<summary><code>describe.rs</code> (2 places, 2 reads)</summary>
 
 <details>
 <summary><code>card</code> (2 reads)</summary>
 
 - `CardEffect::Stadium` (1): The card file's shape: a Stadium has no script of its own; its use and what it watches are read from `stadium_use` and `when_benched`.
 - `CardEffect::Tool` (1): The card file's shape: a Tool has no script; its lasting effects are read apart.
-
-</details>
-
-<details>
-<summary><code>reached</code> (1 read)</summary>
-
-- `is_supporter` (1): The turn's Supporter: one being played counts as played.
 
 </details>
 
@@ -76,7 +69,7 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>inert.rs</code> (5 places, 7 reads)</summary>
+<summary><code>inert.rs</code> (6 places, 8 reads)</summary>
 
 <details>
 <summary><code>of</code> (6 reads)</summary>
@@ -95,10 +88,17 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 
 </details>
 
+<details>
+<summary><code>playing_a_supporter</code> (1 read)</summary>
+
+- `is_supporter` (1): One Supporter a turn: the turn's Supporter is being played. A card a look at the deck saw isn't one being played.
+
+</details>
+
 </details>
 
 <details>
-<summary><code>key.rs</code> (4 places, 4 reads)</summary>
+<summary><code>key.rs</code> (3 places, 3 reads)</summary>
 
 <details>
 <summary><code>class</code> (1 read)</summary>
@@ -112,13 +112,6 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 
 - `is_stadium` (1): A Tool or Stadium stays in play once played; another card goes to the discard pile.
 - `is_tool` (1): A Tool or Stadium stays in play once played; another card goes to the discard pile.
-
-</details>
-
-<details>
-<summary><code>supporters_dead</code> (1 read)</summary>
-
-- `is_supporter` (1): One Supporter a turn: the turn's Supporter is played or being played.
 
 </details>
 

@@ -101,8 +101,14 @@ either while an effect moves cards between Pokémon (`Returns::between`).
 - A card attached to a Pokémon (either player's) or a Stadium leaving play helps when it is in the way, or
   a wanted Tool has no room.
 - A move into the deck, the discard pile or the prizes (the retreat's cost too) helps when other moves that help take a wanted card on
-  from there, to somewhere it couldn't go from where it was. A shuffle moves the deck's known
-  top and bottom cards in among the others, so it helps a draw while there are any.
+  from there, to somewhere it couldn't go from where it was. A look at the top cards that puts the others on
+  the bottom or in the discard pile is such a move. A shuffle moves the deck's known
+  top and bottom cards in among the others, so it helps a draw or a look while there are any.
+- **A look at the top cards** is a chance and then a choice (`How::Found`): like a draw it is only worth it
+  while the search may go through one, and like a search it brings only cards that pass. From the chance
+  to the choice its cards count as coming, whether or not another draw may follow. A card it saw and
+  that doesn't matter is alike with the others of its kind, as in the hand. Cards put on the bottom
+  together have no order, so two positions that differ only by it are one (`key.rs`).
 - A change helps when what it changes is wanted, or when an Ability it takes away is in the way.
 - While who is Active matters, the retreat is still to be made and another play may bring a
   Benched Pokémon in (a switch that takes it, or the Active leaving play), an Energy attached to it on

@@ -522,6 +522,26 @@ attack's damage to Pokémon other than the Active (M6d 11, Damage to other Poké
   - **The choice** is one `InPlay` pick of that many different Pokémon, or of all of them when there
     are fewer (no ruling found; the attack does as much as it can). One whose damage is prevented
     may be chosen.
+- **A look at the top cards of the deck** ("Look at the top 7 cards of your deck. You may reveal a
+  Supporter card you find there and put it into your hand. Shuffle the other cards back into your
+  deck"): one step, `Effect::Look` (`look_at_top`), for Abilities, attacks and Trainers. Its fields say how many
+  cards, which may be taken, how few and how many, where they go (the hand only so far), whether both
+  players see them, and what becomes of the others. Built (M6d 13):
+  - **Which cards**: as a draw's: the known top cards, then the pool's (a `Cards` chance), then the known
+    bottom ones. The unknown prizes count in that chance as in a draw's. A deck with fewer shows all it
+    has ([1976](https://compendium.pokegym.net/ruling/1976/), Twilight Masquerade FAQ, 2024-05-23); with an
+    empty one the look would do nothing. They wait among the player's pending cards.
+  - **The choice** is a `Search` one among the cards seen that pass, by card. Of a kind the player may
+    take none, as in a search ([903](https://compendium.pokegym.net/ruling/903/), 2008-05-08): only they
+    see them. Of any kind they must take the number, or all there are
+    ([968](https://compendium.pokegym.net/ruling/968/), 2013-08-15, of Computer Search), and "up to" is at
+    least 1 ([2301](https://compendium.pokegym.net/ruling/2301/), 2026-02-19). With none that pass it
+    isn't asked.
+  - **The others** are shuffled in (the whole deck, also when every card was taken:
+    [2377](https://compendium.pokegym.net/ruling/2377/), 2026-07-09), put on the bottom as one group in
+    no known order (one card is in a known place), or discarded.
+  - **A card being played and the cards seen are both pending**: `Session::card_being_played` and
+    `looked_at` tell them apart.
 - **Cards leaving play** ("Put this Pokémon and all attached cards into your hand", "Discard 2 Energy
   from this Pokémon", "discard a Stadium in play"): one step, `Effect::Leave` (`leaves_play`), for
   Abilities, attacks and Trainers. Its fields say which cards (attached ones that pass a filter, whole
@@ -971,7 +991,7 @@ general rules:
     is outside it: no chance, and the search finds among the known cards alone. After the
     search they're seen cards in the pool: later draws count them in Known in your deck,
     with the unnamed prizes still beside them. A look at the top N isn't a whole-deck
-    search and leaves them where they are.
+    search and leaves them where they are (below).
   With no unknown card outside the deck (prizes unknown once, all taken since) the unseen
   cards are the pool and there is no chance. A search of a deck whose decklist the session
   doesn't know (the opponent's, in a player-view record) stops with

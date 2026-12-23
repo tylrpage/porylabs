@@ -233,7 +233,8 @@ The fold applies these rulebook facts itself, because no card changes them:
   (a search of the whole deck) returns the known top and bottom cards to the pool, their
   prints counted in its contents (M6a 21; owner, 2026-12-07: every whole-deck search ends
   with a shuffle, and which copy it found doesn't matter). A look at the top N isn't a
-  whole-deck search and leaves them.
+  whole-deck search: it takes the known cards it reaches as they are (a `fromDeck` into `pending` that
+  names them), leaves the rest where they are, and only a `shuffle` after it returns those.
 - Healing more than a Pokémon's damage heals it to 0. Damage must be a multiple of 10.
 
 Effects of attacks also end when a Pokémon evolves or goes to the Bench. Those effects

@@ -8,6 +8,7 @@ use super::every_word::{Board, Case, InPlayNow, MOST, assert_right, run};
 use super::inert::SOLROCK;
 use super::*;
 use crate::cards::testing::{DRAW_2_POKEMON, FILLER_STAGE_2 as F};
+use crate::engine::Command;
 
 const DREEPY: &str = "ASC-158";
 const DRAKLOAK: &str = "ASC-159"; // the top 2: 1 to the hand, the other on the bottom
@@ -169,4 +170,51 @@ fn a_card_a_look_discards_is_taken_from_the_discard_pile() {
         // All 3 among the 6 of 8.
         20.0 / 56.0,
     );
+}
+
+/// Which cards are prizes isn't known: 6 of the 10 unseen are, and a look sees the deck's.
+fn unknown_prizes(hand: [&'static str; 7], unseen: [&'static str; 10]) -> Session<'static> {
+    let mut deck: Contents = Vec::new();
+    for print in hand.iter().chain(&unseen).chain(&[F, F]) {
+        match deck.iter_mut().find(|(p, _)| p == print) {
+            Some((_, n)) => *n += 1,
+            None => deck.push((print.to_string(), 1)),
+        }
+    }
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &unseen[4..], F);
+    crate::cards::testing::next_turn(&mut s, F);
+    let onto = s.state().players[0].active.as_ref().unwrap().stack[0];
+    if let Some(&card) = crate::cards::testing::in_hand(&s, DRAKLOAK).first() {
+        s.submit(Command::Evolve { card, onto }).unwrap();
+    }
+    s
+}
+
+fn has_with_unknown_prizes(s: &Session<'static>, goal: &Goal, odds: f64) {
+    let found = searched(s, goal, None).odds;
+    let record = s.record();
+    let at = record.main_line_end();
+    let reference = number(super::odds(cards(), record, at, goal, Horizon::ThisTurn).unwrap());
+    assert!(close(reference, odds), "the reference: {reference} not {odds}");
+    assert!(close(found, odds), "{found} not {odds}");
+}
+
+#[test]
+fn a_look_sees_the_deck_and_not_the_prizes() {
+    let unseen = [BOSS, F, F, F, F, F, F, F, F, F];
+    let s = unknown_prizes([RIOLU, POKEGEAR, F, F, F, F, F], unseen);
+    has_with_unknown_prizes(&s, &in_hand(BOSS, 1), 4.0 / 10.0);
+    let s = unknown_prizes([DREEPY, DRAKLOAK, F, F, F, F, F], unseen);
+    has_with_unknown_prizes(&s, &in_hand(BOSS, 1), 2.0 / 10.0);
+}
+
+/// Boss's Orders is among the 10 unseen, 6 of them prizes; the look puts a card on the bottom, and
+/// Poké Pad's shuffle and search tell the rest. Solrock takes the Poké Pad.
+#[test]
+fn a_look_before_the_first_search_with_unknown_prizes() {
+    let unseen = [BOSS, SOLROCK, F, F, F, F, F, F, F, F];
+    let s = unknown_prizes([DREEPY, DRAKLOAK, POKE_PAD, F, F, F, F], unseen);
+    // Solrock in the deck (4/10), out of it first: then Boss's Orders among the 3 left is 3/9, and the
+    // look sees 2 of them. With Solrock prized or not, taking Boss's Orders first is no better.
+    has_with_unknown_prizes(&s, &all_of(&[BOSS, SOLROCK]), 0.4 * 3.0 / 9.0 * 2.0 / 3.0);
 }

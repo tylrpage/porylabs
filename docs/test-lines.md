@@ -31,7 +31,7 @@ any card that neither draws, searches nor is a piece of the line.
 
 ## 2. Dragapult ex: Recon Directive, Ultra Ball and Rosa's Encouragement (waits)
 
-- **Waits for:** Drakloak, Rosa's Encouragement.
+- **Waits for:** Rosa's Encouragement.
 - **Goal:** Dragapult ex can use Phantom Dive (Fire, Psychic).
 - **In play:** Drakloak Active; Drakloak and Dreepy on the Bench. No Energy attached.
 - **Hand:** Rosa's Encouragement, Poké Pad, Fire Energy, Boss's Orders.
