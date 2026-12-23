@@ -62,6 +62,16 @@ Each solver ticket opens with a **General rule** line: the kind of fact and what
 every value it can hold, naming no card. Before writing, read the open ideas and tickets that
 touch the same DSL words or pieces: a slice of a planned general read says so.
 
+**A new card word is two tickets** (owner, 2026-12-23), so engine work runs beside solver work:
+- **Engine half**, with the line `**Areas:** words` under its blockers: the word, its rules tests and its card
+  files, with the word listed as not known in the solver (`docs/queue-instructions.md`). No solver seam, so no
+  General rule line.
+- **Solver half**, blocked by it: the description, its small boards and the pillar review. One ticket may describe
+  two or three finished words.
+
+Keep it one ticket, with no Areas line, when it changes something existing cards or odds already use
+(a count, a limit, what Energy provides): the solver can't be left behind there.
+
 Name the **test seams** each ticket tests at (see the `tdd` skill), e.g. "engine: record +
 command → actions or a rejection with a reason". Prefer seams the project already has and as
 few as possible.

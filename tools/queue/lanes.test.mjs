@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import test from 'node:test'
-import { areasFor, lanesOf, mutex, parseAreas, pick } from './lanes.mjs'
+import { areasFor, lanesOf, mutex, parseAreas, pick, statedAreas } from './lanes.mjs'
 
 const AREAS = { solver: 's', engine: 'e', replay: 'r', drill: 'd' }
 const ALL = Object.keys(AREAS)
@@ -31,6 +31,37 @@ test('areas that cannot be told are all of them', () => {
   assert.deepEqual(areasFor({ title: 't' }, AREAS, fails).areas, ALL)
   assert.deepEqual(areasFor({ title: 't' }, AREAS, () => 'hmm').areas, ALL)
   assert.deepEqual(areasFor({ title: 't' }, AREAS, () => 'drill').areas, ['drill'])
+})
+
+test("a ticket's own Areas line is used, and nobody is asked", () => {
+  const never = () => assert.fail('asked')
+  const of = (body) => areasFor({ title: 't', body }, AREAS, never).areas
+  assert.deepEqual(of('**Blocked by:** none\n**Areas:** drill, `engine`\n\nx'), ['engine', 'drill'])
+  assert.deepEqual(of('**Areas:** drill, typo'), ALL)
+  assert.deepEqual(statedAreas('**Areas:** drill, typo', ALL).unknown, ['typo'])
+  assert.equal(statedAreas('it names areas: drill', ALL), null)
+})
+
+test('a shared area takes as many tickets as it says, and one that changes more has it alone', () => {
+  const shared = { drill: 2 }
+  const drill = (lane) => ({ lane, areas: ['drill'] })
+  const more = t(2, ['drill', 'solver'])
+  const at = (running, candidates = [t(1, ['drill'])]) =>
+    number({ lane: 'queue-3', candidates, running, shared })
+  assert.equal(at([drill('queue')]), 1)
+  assert.equal(at([drill('queue'), drill('queue-2')]), null)
+  assert.equal(at([drill('queue')], [more]), null)
+  assert.equal(at([], [more]), 2)
+  assert.equal(at([{ lane: 'queue', areas: more.areas }]), null)
+  // One that waits to have it alone isn't overtaken.
+  assert.equal(at([drill('queue')], [more, t(3, ['drill'])]), null)
+})
+
+test("a lane's held and running work are one use of a shared area", () => {
+  const o = { lane: 'queue-2', candidates: [t(1, ['drill'])], shared: { drill: 2 } }
+  const held = { queue: { issues: [9], areas: ['drill'] } }
+  assert.equal(number({ ...o, held }), 1)
+  assert.equal(number({ ...o, held, running: [{ lane: 'queue', areas: ['drill'] }] }), 1)
 })
 
 test('a free lane takes the first ticket that shares no area with a running one', () => {

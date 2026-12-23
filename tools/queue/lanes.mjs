@@ -44,9 +44,26 @@ export function parseAreas(answer, names) {
   return null
 }
 
-// A ticket whose areas can't be told gets all of them, so it runs alone.
+// "**Areas:** words" in the body: the ticket says its areas itself. Null without the line.
+// `unknown` are names the config doesn't have.
+export function statedAreas(body, names) {
+  const line = (body ?? '').match(/^\*\*Areas:\*\*(.*)$/m)
+  if (!line) return null
+  const words = line[1].toLowerCase().match(/[a-z0-9-]+/g) ?? []
+  return {
+    areas: names.filter((n) => words.includes(n)),
+    unknown: words.filter((w) => !names.includes(w)),
+  }
+}
+
+// The ticket's own line, else what the classifier reads from it. A ticket whose areas can't be
+// told gets all of them, so it runs alone.
 export function areasFor(ticket, areas, classify) {
   const names = Object.keys(areas ?? {})
+  const stated = statedAreas(ticket.body, names)
+  if (stated?.areas.length && !stated.unknown.length)
+    return { areas: stated.areas, why: 'stated in the ticket' }
+  if (stated) return { areas: names, why: 'its Areas line names no known area, so it runs alone' }
   try {
     const found = parseAreas(classify(areasPrompt(ticket, areas)), names)
     if (found) return { areas: found, why: 'read from the ticket' }
@@ -59,23 +76,33 @@ export function areasFor(ticket, areas, classify) {
 const overlap = (a, b) => a.some((x) => b.includes(x))
 
 // The first ticket `lane` may start, or null. `candidates` are in queue order, their blockers
-// met: { number, blockers, areas }. `running` is the tickets being built now: { areas }.
+// met: { number, blockers, areas }. `running` is the tickets being built now: { lane, areas }.
 // `held` is, per lane name, what sits on that lane's branch and not yet on main:
-// { issues, areas }.
+// { issues, areas }. `shared` is the areas several tickets may change at once, with how many.
 //
+// - A shared area is shared only between tickets that change nothing else: one that changes
+//   another area too reworks what the others build on, so it has the shared one to itself.
 // - A ticket that has work, or a blocker's work, on a lane's branch runs only in that lane.
 // - Unlanded work holds its areas against every other lane: building there again would conflict.
 // - A ticket that has to wait holds its areas too, so a later one never overtakes it there and a
 //   ticket that needs every area gets its turn.
-export function pick({ lane, candidates, running, held = {} }) {
-  const taken = running.flatMap((r) => r.areas)
+export function pick({ lane, candidates, running, held = {}, shared = {} }) {
   const others = Object.entries(held).filter(([name]) => name !== lane)
-  const heldElsewhere = others.flatMap(([, h]) => h.areas)
+  const limit = (area) => shared[area] ?? 1
+  const share = (areas, area) => (areas.length === 1 ? 1 : limit(area))
+  const used = {}
+  const take = (areas) => {
+    for (const a of areas) used[a] = (used[a] ?? 0) + share(areas, a)
+  }
+  const fits = (areas) => areas.every((a) => (used[a] ?? 0) + share(areas, a) <= limit(a))
+  // A lane's running ticket and the work held on its branch are one use of an area, not two.
+  for (const r of running) take([...new Set([...r.areas, ...(held[r.lane]?.areas ?? [])])])
+  for (const [name, h] of others) if (!running.some((r) => r.lane === name)) take(h.areas)
   for (const c of candidates) {
     const needs = [c.number, ...(c.blockers ?? [])]
     const pinnedElsewhere = others.some(([, h]) => overlap(needs, h.issues))
-    if (!pinnedElsewhere && !overlap(c.areas, taken) && !overlap(c.areas, heldElsewhere)) return c
-    taken.push(...c.areas)
+    if (!pinnedElsewhere && fits(c.areas)) return c
+    take(c.areas)
   }
   return null
 }

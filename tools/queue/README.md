@@ -94,6 +94,11 @@ its own branch: `../porytools-queue` on `queue`, `../porytools-queue-2` on `queu
 - **Which run together:** a cheap model (the model classifier) reads each ticket and names the
   `areas` it will change. Two tickets run together only when they share none. When the areas
   can't be told the ticket runs alone. The run prints them, and `run --dry-run` shows them all.
+- **A ticket can say its areas itself:** a line `**Areas:** words` in the body (names from the
+  config, separated by commas). Then no model is asked. `create` and `edit` refuse a name that isn't there.
+- **Shared areas** (`sharedAreas` in the config: the area, and how many tickets at once): for work
+  that mostly adds new files and list entries. Only tickets that change nothing else share it: one
+  that changes another area too has it to itself, since it may rework what the others build on.
 - **Order:** a ticket that has to wait holds its areas, so a later one never overtakes it there.
 - **Unlanded work** (built but not landed, or parked with commits) stays on its lane's branch.
   Its areas are closed to the other lanes, and that ticket, or one it blocks, runs only in that
@@ -102,6 +107,18 @@ its own branch: `../porytools-queue` on `queue`, `../porytools-queue-2` on `queu
   being built, `landCheck` runs on the rebased branch first. If it fails, the ticket is "built,
   not landed", and nothing on that branch lands until the checks pass. They are type checks and
   lint, not the tests: CI before the push is still the net for those.
+- **Conflicts when landing** (owner, 2026-12-23: the ones that are safe don't wait for the owner). When
+  the rebase onto `main` conflicts:
+  1. A script resolves it when nothing needs judgement: where both sides only added lines, all are
+     kept (`main`'s first); generated files (`conflict.generated`) take `main`'s version.
+  2. A session resolves the files left, or all of them when the script's result fails the checks
+     (`conflict-rules.md`, and the project's `conflict.instructions`; at most `conflict.minutes`).
+  3. After either, `conflict.regenerate` makes the generated files again, then `landCheck` and
+     `conflict.check` (porylabs: the solver's library tests, about 5 minutes) must pass.
+
+  If the session gives up or the checks fail, the branch goes back as it was and the ticket is
+  "built, not landed", for the owner. The ticket's comment says how a conflict was resolved. Other
+  lanes wait to land meanwhile.
 - **Cargo:** the first lane shares the main folder's `solver/target`; every other lane has its
   own (about 6 GB fresh, more over time), because two folders building into one overwrite each
   other's outputs.
@@ -119,7 +136,7 @@ the run lock, logs and history stay in the main folder's.
 **Landing.** Before each ticket the runner rebases `queue` onto `main`, so tickets build on
 the owner's manual commits. After each built ticket it rebases again and fast-forwards `main`
 (no merge commit) when the main folder is on `main`. When it can't, the ticket's comment says
-"built, not landed" and why: a rebase conflict (aborted, worktree clean at its previous tip),
+"built, not landed" and why: a rebase conflict nothing could resolve (Lanes, above; worktree clean at its previous tip),
 the main folder on another branch, its uncommitted edits overlapping the incoming files
 (git refuses; nothing is lost), or failed checks. That lane then keeps going **stacked**: its next
 ticket builds on top, and landing is tried again after it. `status` lists "Built, not landed" commits

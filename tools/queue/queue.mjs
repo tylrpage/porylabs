@@ -23,8 +23,16 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { areasFor, lanesOf, mutex, pick } from './lanes.mjs'
-import { land, notLanded, REASONS, rebaseOntoMain } from './land.mjs'
+import { areasFor, lanesOf, mutex, pick, statedAreas } from './lanes.mjs'
+import {
+  land,
+  notLanded,
+  REASONS,
+  rebaseKeepingBoth,
+  rebaseOntoMain,
+  rebaseProblem,
+  undoRebase,
+} from './land.mjs'
 import { modelFor as pickModel } from './model.mjs'
 import { tickBoxes } from './tick.mjs'
 import { cardNames, checkTicket } from './ticket-check.mjs'
@@ -324,13 +332,13 @@ const classify = (prompt) =>
 const modelFor = (issue) =>
   pickModel({ labels: labelNames(issue), title: issue.title, body: issue.body }, CONFIG, classify)
 
-function runSession({ lane, model, logPath, prompt }) {
+function runSession({ lane, model, logPath, prompt, minutes = CONFIG.timeoutMinutes, extraEnv }) {
   const args = ['-p', '--permission-mode', 'auto', '--output-format', 'text']
   if (model) args.push('--model', model)
   return new Promise((resolve) => {
     const log = fs.createWriteStream(logPath)
     // The session never talks to GitHub: keep the bot's token out of its environment.
-    const env = { ...process.env }
+    const env = { ...process.env, ...extraEnv }
     for (const k of [CONFIG.botTokenEnv, 'GH_TOKEN', 'GITHUB_TOKEN']) delete env[k]
     env.CARGO_TARGET_DIR = lane.target
     const child = spawn(CLAUDE, [...CLAUDE_ARGS, ...args], {
@@ -340,10 +348,10 @@ function runSession({ lane, model, logPath, prompt }) {
     })
     const timer = setTimeout(
       () => {
-        log.write(`\n[queue] timed out after ${CONFIG.timeoutMinutes} min\n`)
+        log.write(`\n[queue] timed out after ${minutes} min\n`)
         child.kill()
       },
-      CONFIG.timeoutMinutes * 60 * 1000,
+      minutes * 60 * 1000,
     )
     child.stdout.pipe(log, { end: false })
     child.stderr.pipe(log, { end: false })
@@ -372,12 +380,12 @@ function commitsSince(start, dir) {
   return git(['log', '--format=%h %s', `${start}..HEAD`], dir).trim()
 }
 
-// The config's `landCheck` commands, in a lane whose branch was just rebased onto work it
-// wasn't built on. Returns the first failure, or null.
-async function landCheck(lane) {
+// Runs a list of the config's commands in a lane, by default `landCheck`: for a branch that was
+// just rebased onto work it wasn't built on. Returns the first failure, or null.
+async function landCheck(lane, commands = CONFIG.landCheck ?? []) {
   const env = { ...process.env, CARGO_TARGET_DIR: lane.target }
   env.PATH = `${path.join(os.homedir(), '.cargo', 'bin')}${path.delimiter}${env.PATH}`
-  for (const { dir, run: command } of CONFIG.landCheck ?? []) {
+  for (const { dir, run: command } of commands) {
     const { code, out } = await new Promise((resolve) => {
       const child = spawn(command, { cwd: path.join(lane.dir, dir), env, shell: true })
       let out = ''
@@ -391,24 +399,117 @@ async function landCheck(lane) {
   return null
 }
 
-// Lands a lane's branch on main; returns '' or why it couldn't. When main moved since the
-// ticket started, the rebased branch is checked first.
+// A lane's branch conflicts with main: rebases it anyway, without the owner. A script resolves the
+// files that need no judgement (rebaseKeepingBoth) and a session the rest; when the script did it all
+// but its result fails the checks, a session does it all. Either way the generated files are made
+// again and `landCheck` and `conflict.check` must pass, or the branch goes back as it was.
+// Returns { note } for the ticket's comment, with how many commits it added (`extra`), or { why }.
+async function resolveConflict(lane) {
+  const {
+    generated = [],
+    regenerate = [],
+    check = [],
+    instructions,
+    minutes = 45,
+  } = CONFIG.conflict ?? {}
+  const before = headOf(lane.dir)
+  const issues = notLanded(lane.land)
+    .map((c) => c.issue)
+    .filter(Boolean)
+  let extra = 0
+  const sound = async () => {
+    const problem =
+      rebaseProblem(lane.land, issues) ??
+      (await landCheck(lane, [...regenerate, ...(CONFIG.landCheck ?? []), ...check]))
+    if (problem) return problem
+    if (!isClean(lane.dir)) {
+      git(['add', '-A'], lane.dir)
+      git(['commit', '-m', 'Generated files, after a rebase onto newer work'], lane.dir)
+      extra = 1
+    }
+    return null
+  }
+
+  const scripted = rebaseKeepingBoth(lane.land, { generated })
+  let why = scripted.left?.length
+    ? `these need judgement: ${scripted.left.join(', ')}${scripted.files.length ? `; already resolved and added by script: ${scripted.files.join(', ')}` : ''}`
+    : scripted.detail
+  if (scripted.ok) {
+    why = await sound()
+    if (!why)
+      return {
+        extra,
+        note: `Conflicts with newer work resolved by script (added lines kept from both, generated files made again), then checked: ${scripted.files.join(', ')}.`,
+      }
+    undoRebase(lane.land, before)
+  }
+  console.log(`queue: ${lane.name}: a session resolves the conflict (${why})`)
+
+  const id = `${stamp()}-conflict-${lane.name}`
+  const resultPath = path.join(lane.dir, '.queue', 'result-conflict.json')
+  fs.mkdirSync(path.dirname(resultPath), { recursive: true })
+  fs.rmSync(resultPath, { force: true })
+  // The script may have left the rebase open at the files it couldn't do.
+  if (!scripted.left?.length) rebaseOntoMain(lane.land, { keepConflict: true })
+  await runSession({
+    lane,
+    model: CONFIG.model,
+    logPath: path.join(STATE, 'logs', `${id}.log`),
+    minutes,
+    // `git rebase --continue` would open an editor.
+    extraEnv: { GIT_EDITOR: 'true' },
+    prompt: [
+      fs.readFileSync(path.join(HERE, 'conflict-rules.md'), 'utf8'),
+      instructions ? fs.readFileSync(path.join(ROOT, instructions), 'utf8') : '',
+      `# This conflict\n\nYour worktree is ${lane.dir}, on branch \`${lane.branch}\`, in the middle of a rebase onto \`${CONFIG.branch}\`. Its tickets: ${issues.map((i) => `#${i}`).join(', ')}. Why the script couldn't finish: ${why}`,
+      `# Result file\n\nWrite your result JSON to: ${resultPath}`,
+    ].join('\n\n---\n\n'),
+  })
+  let result = {}
+  try {
+    result = JSON.parse(fs.readFileSync(resultPath, 'utf8'))
+  } catch {
+    // missing or not JSON: not resolved
+  }
+  const summary = String(result.summary ?? '').trim()
+  const problem =
+    result.outcome === 'resolved' ? await sound() : summary || 'the session gave no result'
+  if (!problem)
+    return {
+      extra,
+      note: `Conflicts with newer work resolved by a session, then checked. ${summary}`,
+    }
+  undoRebase(lane.land, before)
+  console.log(`queue: ${lane.name}: conflict not resolved: ${problem}`)
+  return { why: `${REASONS.unresolved}: ${problem}` }
+}
+
+// Lands a lane's branch on main; returns { why } it couldn't ('' when it did), with a { note } when
+// a conflict was resolved. When main moved since the ticket started, the rebased branch is
+// checked first.
 const landing = mutex()
 const landLane = (lane) =>
   landing(async () => {
     const before = headOf(lane.dir)
-    const r = rebaseOntoMain(lane.land)
-    if (!r.ok) return REASONS.conflict
-    if (headOf(lane.dir) !== before || readHeld()[lane.name]?.unchecked) {
+    let resolved = {}
+    if (!rebaseOntoMain(lane.land).ok) {
+      resolved = await resolveConflict(lane)
+      if (resolved.why) return resolved
+      hold(lane, { unchecked: false })
+    } else if (headOf(lane.dir) !== before || readHeld()[lane.name]?.unchecked) {
       const failed = await landCheck(lane)
       hold(lane, { unchecked: Boolean(failed) })
       if (failed) {
         console.log(`queue: ${lane.name}: ${failed}`)
-        return REASONS.checks
+        return { why: REASONS.checks }
       }
     }
     const landed = land(lane.land)
-    return landed.landed ? '' : REASONS[landed.reason]
+    return {
+      why: landed.landed ? '' : REASONS[landed.reason],
+      note: resolved.note,
+      extra: resolved.extra,
+    }
   })
 
 function tickCheckboxes(issue, except = []) {
@@ -522,13 +623,24 @@ async function run(opts) {
     for (const lane of free) {
       if (started >= opts.max) return stop(`--max ${opts.max} reached`)
       const beside = [...running.values()]
-      const next = pick({ lane: lane.name, candidates, running: beside, held })
+      const next = pick({
+        lane: lane.name,
+        candidates,
+        running: beside,
+        held,
+        shared: CONFIG.sharedAreas,
+      })
       if (!next) continue
       candidates.splice(candidates.indexOf(next), 1)
       const full = viewIssue(next.number)
       setLabels(full.number, [L.inProgress], [L.queued])
       started++
-      const entry = { number: full.number, title: full.title, areas: next.areas }
+      const entry = {
+        lane: lane.name,
+        number: full.number,
+        title: full.title,
+        areas: next.areas,
+      }
       console.log(
         `queue: ${lane.name} takes #${full.number} (areas: ${next.areas.join(', ')}; ${next.why})`,
       )
@@ -576,14 +688,25 @@ function dryRun(lanes) {
   for (const c of candidates)
     console.log(`queue: #${c.number} ${c.issue.title}: ${c.areas.join(', ')} (${c.why})`)
   for (const lane of lanes) {
-    const next = pick({ lane: lane.name, candidates, running, held })
+    const next = pick({
+      lane: lane.name,
+      candidates,
+      running,
+      held,
+      shared: CONFIG.sharedAreas,
+    })
     if (!next) continue
     candidates.splice(candidates.indexOf(next), 1)
     const full = viewIssue(next.number)
     const { model, why } = modelFor(full)
     console.log(`queue: ${lane.name} would take #${full.number} (${model}, ${why})`)
     first ??= promptFor(full, '<result path>', { lane, areas: next.areas })
-    running.push({ number: full.number, title: full.title, areas: next.areas })
+    running.push({
+      lane: lane.name,
+      number: full.number,
+      title: full.title,
+      areas: next.areas,
+    })
   }
   console.log(first ? `\n${first}` : 'queue: nothing runnable.')
 }
@@ -619,10 +742,15 @@ async function buildIssue(lane, full, areas, beside) {
   if (commits || leftDirty) hold(lane, { issue: full.number, areas })
 
   const lines = [result.summary?.trim() ?? '']
-  const landWhy = result.outcome === 'built' ? await landLane(lane) : ''
+  const {
+    why: landWhy,
+    note,
+    extra = 0,
+  } = result.outcome === 'built' ? await landLane(lane) : { why: '' }
+  if (note) lines.push(note)
   if (commits) {
     // Read again: landing may have rebased them, which changes their hashes.
-    const count = commits.split('\n').length
+    const count = commits.split('\n').length + extra
     const now = git(['log', '--format=- %h %s', '-n', String(count)], lane.dir).trim()
     lines.push(`**Commits** (not pushed yet):\n${now}`)
   }
@@ -804,6 +932,13 @@ function refuseUnchecked(title, body) {
   die("a special case the owner has OK'd passes with --special-case (ADR 0009, pillar 7).")
 }
 
+function refuseUnknownAreas(body) {
+  const names = Object.keys(CONFIG.areas ?? {})
+  const stated = statedAreas(body, names)
+  if (stated && (stated.unknown.length || !stated.areas.length))
+    die(`refused. The Areas line may only name: ${names.join(', ')}.`)
+}
+
 const withFooter = (body) => [body.trim(), '', '---', footer, ''].join('\n')
 
 const [cmd, ...argv] = process.argv.slice(2)
@@ -881,6 +1016,7 @@ switch (cmd) {
       die('usage: create --title T --file body.md [--milestone M] [--label L]...')
     }
     const body = fs.readFileSync(flags.file === '-' ? 0 : flags.file, 'utf8')
+    refuseUnknownAreas(body)
     if (!flags.add.includes(L.idea)) refuseUnchecked(flags.title, body)
     const args = ['issue', 'create', '--title', flags.title, '--body-file', '-']
     args.push(...milestoneArgs(flags.milestone))
@@ -892,6 +1028,7 @@ switch (cmd) {
     const [n] = flags.rest
     if (!n || !flags.file) die('usage: edit <issue> --file body.md [--title T] [--milestone M]')
     const body = fs.readFileSync(flags.file === '-' ? 0 : flags.file, 'utf8')
+    refuseUnknownAreas(body)
     const issue = viewIssue(n)
     // Tickets written before the check (no General rule line yet) are edited as they are.
     const checked = /^\*\*General rule:\*\*/m.test(issue.body ?? '')

@@ -4,7 +4,15 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { land, notLanded, rebaseOntoMain } from './land.mjs'
+import {
+  keepBothAdditions,
+  land,
+  notLanded,
+  rebaseKeepingBoth,
+  rebaseOntoMain,
+  rebaseProblem,
+  undoRebase,
+} from './land.mjs'
 import { ensureWorktree, git, headOf, isClean } from './worktree.mjs'
 
 function setup() {
@@ -27,6 +35,8 @@ const commit = (cwd, file, text, msg) => {
   git(['add', file], cwd)
   git(['commit', '-m', msg], cwd)
 }
+// Git may check files out with Windows line endings.
+const text = (dir, f) => fs.readFileSync(path.join(dir, f), 'utf8').replace(/\r\n/g, '\n')
 const merges = (root) => git(['rev-list', '--merges', 'main'], root).trim()
 
 test('main unchanged: fast-forwards', () => {
@@ -59,6 +69,60 @@ test('conflicting rebase: aborted, worktree clean at its previous tip, reported'
   assert.equal(headOf(o.dir), tip)
   assert.equal(isClean(o.dir), true)
   assert.equal(git(['branch', '--show-current'], o.dir).trim(), 'queue')
+})
+
+test('both sides added lines at the same place: main’s are kept, then the ticket’s', () => {
+  const o = setup()
+  commit(o.dir, 'a.txt', 'start\nticket\n', 'one')
+  commit(o.dir, 'a.txt', 'start\nticket\nmore\n', 'two')
+  commit(o.root, 'a.txt', 'start\nmain\n', 'manual')
+  assert.deepEqual(rebaseKeepingBoth(o), { ok: true, files: ['a.txt'] })
+  assert.equal(text(o.dir, 'a.txt'), 'start\nmain\nticket\nmore\n')
+  assert.equal(git(['log', '--format=%s', '-3'], o.dir).trim(), 'two\none\nmanual')
+  assert.equal(isClean(o.dir), true)
+})
+
+test('a changed line, or a file both made, is left; the files that need no judgement are done', () => {
+  for (const [file, ours, theirs] of [
+    ['a.txt', 'ticket\n', 'main\n'],
+    ['new.txt', 'ticket\n', 'main\n'],
+  ]) {
+    const o = setup()
+    fs.writeFileSync(path.join(o.dir, 'b.txt'), 'start\nticket\n')
+    git(['add', 'b.txt'], o.dir)
+    commit(o.dir, file, ours, 'work')
+    const tip = headOf(o.dir)
+    fs.writeFileSync(path.join(o.root, 'b.txt'), 'start\nmain\n')
+    git(['add', 'b.txt'], o.root)
+    commit(o.root, file, theirs, 'manual')
+    assert.deepEqual(rebaseKeepingBoth(o), { ok: false, files: ['b.txt'], left: [file] })
+    assert.equal(git(['diff', '--name-only', '--diff-filter=U'], o.dir).trim(), file)
+    assert.equal(text(o.dir, 'b.txt'), 'start\nmain\nticket\n')
+    assert.match(rebaseProblem(o, []), /not finished/)
+    undoRebase(o, tip)
+    assert.equal(headOf(o.dir), tip)
+    assert.equal(isClean(o.dir), true)
+    assert.equal(git(['branch', '--show-current'], o.dir).trim(), 'queue')
+  }
+})
+
+test("a finished rebase that lost a ticket's commit is a problem", () => {
+  const o = setup()
+  commit(o.dir, 'a.txt', 'x\n', 'work\n\nFixes #1')
+  assert.equal(rebaseProblem(o, [1]), null)
+  assert.match(rebaseProblem(o, [1, 2]), /lost: #2/)
+})
+
+test('a generated file takes main’s version', () => {
+  const o = setup()
+  commit(o.dir, 'a.txt', 'ticket\n', 'work')
+  commit(o.root, 'a.txt', 'main\n', 'manual')
+  assert.equal(rebaseKeepingBoth(o, { generated: ['a.txt'] }).ok, true)
+  assert.equal(text(o.dir, 'a.txt'), 'main\n')
+})
+
+test('markers left open are not resolved', () => {
+  assert.equal(keepBothAdditions('<<<<<<< a\nx\n'), null)
 })
 
 test('main folder on another branch: not landed, with the reason', () => {

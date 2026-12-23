@@ -19,6 +19,13 @@ applies as always; this file says what changes when nobody is watching.
   that breaks a pillar (a play judged by zone, route, name or kind; something not read that
   nothing names) is parked as a question, never a default or a "known limit" (ADR
   0009, "How a session checks itself").
+- **The engine half of a card word** (a ticket with `**Areas:** words`): build the word, its rules tests and its card
+  files. In the solver, add only the entries the code doesn't compile without: the description is
+  `not_known` with what is missing, the facts are `EffectFacts::UNKNOWN`, and the word gets its rows in the list of
+  words. Change no other solver code. A new value of an effect that is already described is not known
+  for that value only; the values described stay as they are. If a card or kept odds would change for
+  a card that works today, park it: that ticket can't be split. No pillar review and no full
+  small-board run: those belong to the solver half.
 - **Odds that differ are findings.** The forward search is never above the exhaustive search,
   finished or cut off, and a change never lowers odds that weren't too high. When a check
   differs, find the play or the card behind it and fix it, or say exactly what it is. Never

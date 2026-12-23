@@ -39,6 +39,18 @@ import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
 const log = process.argv[2]
 const prompt = fs.readFileSync(0, 'utf8')
+if (prompt.includes('# This conflict')) {
+  fs.appendFileSync(log, 'resolve\\n')
+  const how = fs.readFileSync('how.txt', 'utf8').trim()
+  if (how === 'keeps both') {
+    fs.writeFileSync('a.txt', 'both\\n')
+    execFileSync('git', ['add', 'a.txt'])
+    execFileSync('git', ['rebase', '--continue'])
+  }
+  fs.writeFileSync(prompt.match(/Write your result JSON to: (.*)/)[1], JSON.stringify(
+    { outcome: how === 'gives up' ? 'gave-up' : 'resolved', summary: 'SAID' }))
+  process.exit()
+}
 const areas = prompt.match(/areas: (.*)/)[1]
 if (prompt.includes('The areas:')) { console.log(areas); process.exit() }
 if (!prompt.includes('# The issue: #')) { console.log('opus'); process.exit() }
@@ -46,7 +58,8 @@ const n = prompt.match(/# The issue: #(\\d+)/)[1]
 fs.appendFileSync(log, 'start ' + n + '\\n')
 await new Promise((r) => setTimeout(r, 1500))
 const file = prompt.match(/writes: (.*)/)[1]
-fs.appendFileSync(file, n + '\\n')
+if (/^replaces/m.test(prompt)) fs.writeFileSync(file, n + '\\n')
+else fs.appendFileSync(file, n + '\\n')
 const parks = /^parks/m.test(prompt)
 execFileSync('git', ['add', file])
 execFileSync('git', ['commit', '-m', 'build ' + n + (parks ? '' : '\\n\\nFixes #' + n)])
@@ -56,7 +69,7 @@ fs.writeFileSync(prompt.match(/Write your result JSON to: (.*)/)[1], JSON.string
 fs.appendFileSync(log, 'end ' + n + '\\n')
 `
 
-function setup(bodies, config = {}) {
+function setup(bodies, config = {}, files = {}) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'queue-run-'))
   const root = path.join(base, 'main')
   fs.mkdirSync(root)
@@ -96,6 +109,7 @@ function setup(bodies, config = {}) {
   }
   fs.writeFileSync(path.join(root, 'queue.config.json'), JSON.stringify(cfg))
   fs.writeFileSync(path.join(root, '.gitignore'), '.queue/\n')
+  for (const [f, text] of Object.entries(files)) fs.writeFileSync(path.join(root, f), text)
   git(['init', '-b', 'main'], root)
   git(['config', 'user.email', 't@example.com'], root)
   git(['config', 'user.name', 't'], root)
@@ -179,3 +193,70 @@ test('a lane left dirty stops; the other goes on', async () => {
   assert.deepEqual(r.labels, { 1: 'needsOwner', 2: 'built', 3: 'built' }, out)
   assert.deepEqual(r.main, ['build 2', 'build 3'], out)
 })
+
+const shares = { sharedAreas: { a: 2 } }
+const read = (s, f) => fs.readFileSync(path.join(s.root, f), 'utf8').replace(/\r\n/g, '\n')
+const comments = (s) =>
+  JSON.parse(fs.readFileSync(s.at('issues.json'), 'utf8'))
+    .flatMap((i) => i.comments.map((c) => c.body))
+    .join('\n')
+
+test('two tickets in a shared area add to one file: both land, with no session and no owner', async () => {
+  const s = setup(
+    { 1: 'areas: a\nwrites: a.txt', 2: 'areas: a\nwrites: a.txt' },
+    {
+      ...shares,
+      conflict: { regenerate: [{ dir: '.', run: "node -e \"fs.writeFileSync('made.txt','1')\"" }] },
+    },
+    { 'a.txt': 'start\n' },
+  )
+  const out = await run(s.root)
+  const r = after(s)
+  assert.deepEqual(r.log.slice(0, 2).sort(), ['start 1', 'start 2'], out)
+  assert.ok(!r.log.includes('resolve'), out)
+  assert.deepEqual(read(s, 'a.txt').trim().split('\n').sort(), ['1', '2', 'start'], out)
+  assert.equal(read(s, 'made.txt'), '1')
+  assert.deepEqual(r.labels, { 1: 'built', 2: 'built' })
+  assert.match(comments(s), /resolved by script/)
+})
+
+// The two tickets rewrite the same line, so the script can't do it.
+const rewrites = (how, config = {}) =>
+  setup(
+    { 1: 'areas: a\nwrites: a.txt\nreplaces', 2: 'areas: a\nwrites: a.txt\nreplaces' },
+    { ...shares, ...config },
+    { 'a.txt': 'start\n', 'how.txt': how },
+  )
+
+test('a conflict that needs judgement is resolved by a session', async () => {
+  const s = rewrites('keeps both')
+  const out = await run(s.root)
+  const r = after(s)
+  assert.ok(r.log.includes('resolve'), out)
+  assert.equal(read(s, 'a.txt'), 'both\n', out)
+  assert.deepEqual([...r.main].sort(), ['build 1', 'build 2'], out)
+  assert.match(comments(s), /resolved by a session, then checked. SAID/)
+})
+
+for (const [name, how, config] of [
+  ['the session gives up', 'gives up'],
+  ['the session says resolved but left the rebase open', 'lies'],
+  [
+    'the checks fail after it',
+    'keeps both',
+    { conflict: { check: [{ dir: '.', run: 'node -e "process.exit(1)"' }] } },
+  ],
+]) {
+  test(`${name}: built, not landed, and the branch is as it was`, async () => {
+    const s = rewrites(how, config)
+    const out = await run(s.root)
+    const r = after(s)
+    assert.equal(r.main.length, 1, out)
+    assert.deepEqual(r.labels, { 1: 'built', 2: 'built' }, out)
+    assert.match(comments(s), /Built, not landed/)
+    for (const dir of ['q', 'q-2']) {
+      assert.equal(git(['status', '--porcelain'], s.at(dir)).trim(), '')
+      assert.equal(git(['log', '--format=%s', '-2'], s.at(dir)).trim().split('\n')[1], 'start', out)
+    }
+  })
+}
