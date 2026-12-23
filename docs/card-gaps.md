@@ -165,6 +165,12 @@ a discard-pile search into the deck, one-of-each searches (no word: one search p
 the Stage, Evolution and Energy filters, draws for each Benched Pokémon or discarded card,
 "up to n" discards, attaching from the discard pile, devolving, and Special Red Card's words.
 
+Postponed (owner, 2026-12-23), each for a word that serves one or two cards: Boomerang Energy TWM-166 (a card
+that returns after an attack's effect discards it), Brock's Scouting JTG-146 (up to 2 of one kind or 1 of
+another in one search, chosen after the deck is seen), Phantump CRI-38 (evolving from the hand). Battle Cage
+PFL-85 waits until the solver reads Knock Outs (#285). Mew ex 30C-66 (it has its Benched Pokémon's attacks)
+needs a ticket of its own.
+
 ## Rules layer (needs a ruling or engine layer, not just a word)
 
 Split by the M6b grill (2026-12-05): a card goes to M6b when any part touches costs, the

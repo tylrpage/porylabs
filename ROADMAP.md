@@ -236,6 +236,10 @@ Out queries and Prize-card modifiers, non-flat damage, an attack's own rules, da
 by effects, a second attack, damaged-by-an-attack triggers.
 [Tickets](https://github.com/tylrpage/porylabs/issues?q=milestone%3AM8)
 
+Then the words the most played unsupported cards need (owner, 2026-12-23): a value or field on a word
+there is before a new word, since each new word costs the solver. Batch 1 is the 43 most played in the
+test lists; each word's ticket names the cards it completes. The next batches follow the same way.
+
 Later:
 - ☐ Win and lose beyond prizes and no Pokémon (deck-out, Sudden Death)
 - ☐ **[owner + me]** Log-text audit of PTCG Live: per effect kind (and per card

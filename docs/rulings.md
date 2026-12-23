@@ -106,6 +106,10 @@ Where each is built is in brackets; the spec there has the detail.
   flip for a side effect ("If heads, … is now Paralyzed") comes after it, as Zeraora's
   does. Confusion's flip comes before the attack. (2026-11-29)
 
+### Energy attached
+- "3 or more Energy attached" (Jumbo Ice Cream) counts the Energy provided, not the cards: a card
+  that provides 2 counts as 2. (2026-12-23)
+
 ### Setup
 - Player 0 (the decklist's player) calls the opening coin flip; the rulebook doesn't say
   who calls. (2026-11-28) [`docs/engine.md`, Setup]
