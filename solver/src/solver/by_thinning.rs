@@ -66,7 +66,7 @@ pub fn without_thinning_or(
     )?;
     let (search, s) = match opened {
         Opened::AlreadyTrue => return Ok((1.0, 1.0)),
-        Opened::Search(search, s) => (search.with_known_cards(&s, texts.to_vec()), s),
+        Opened::Search(search, s) => (search.within_what_is_read(&s, texts.to_vec()), s),
     };
     let of = Unthinned {
         search,
@@ -137,7 +137,7 @@ impl<'a> Unthinned<'a> {
 
     fn commands(&self, s: &Session<'a>) -> Result<f64, SolveError> {
         let mut best = self.search.checked(s);
-        if best >= 1.0 {
+        if best >= 1.0 || self.search.took_a_prize(s) {
             return Ok(best);
         }
         let key = self.search.keys.position(s, self.search.player);
@@ -263,6 +263,10 @@ impl<'a> Unthinned<'a> {
         let Pair { with, without, same } = &pair;
         if self.search.left_out(without) {
             return Ok(false);
+        }
+        // The other one ended there, with the goal checked.
+        if self.mine(without) && self.search.took_a_prize(without) {
+            return Ok(self.search.holds(without));
         }
         // The line is in a play that the other one leaves out.
         let alone = self.mine(without) && !self.mine(with);

@@ -24,6 +24,8 @@ enum Row {
     Read(String),
     Nothing(&'static str),
     NotKnown(NotKnown),
+    /// What it says is read, and this is what it may bring besides.
+    ReadBut(String, NotKnown),
 }
 
 fn all_of(parts: &[String]) -> String {
@@ -230,6 +232,7 @@ pub(super) fn kind_of(part: &Part) -> String {
 /// The row of one description: what isn't known, else what it says, else why it says nothing.
 fn row(said: &[String], not_known: Option<NotKnown>, why: Option<&'static str>) -> Row {
     match (not_known, said.is_empty()) {
+        (Some(not_known), false) if !not_known.wholly => Row::ReadBut(all_of(said), not_known),
         (Some(not_known), _) => Row::NotKnown(not_known),
         (None, false) => Row::Read(all_of(said)),
         (None, true) => Row::Nothing(why.expect("a word that does nothing says why")),
@@ -1694,10 +1697,13 @@ fn show(row: &Row) -> String {
     match row {
         Row::Read(what) => what.clone(),
         Row::Nothing(why) => format!("nothing: {why}"),
-        Row::NotKnown(NotKnown { what, wholly: true }) => format!("**not known**: {what}"),
-        Row::NotKnown(NotKnown { what, wholly: false }) => {
+        Row::NotKnown(NotKnown {
+            what, wholly: true, ..
+        }) => format!("**not known**: {what}"),
+        Row::NotKnown(NotKnown { what, .. }) => {
             format!("**not known**, though the rest of the part counts: {what}")
         }
+        Row::ReadBut(read, NotKnown { what, .. }) => format!("{read}; **not known**: {what}"),
     }
 }
 
@@ -1716,7 +1722,7 @@ fn sum(rows: &[(String, Row)]) -> Sum {
     let any = |is: fn(&Row) -> bool| rows.iter().any(|(_, r)| is(r));
     if any(|r| matches!(r, Row::NotKnown(n) if n.wholly)) {
         Sum::NotKnown
-    } else if any(|r| matches!(r, Row::NotKnown(_))) {
+    } else if any(|r| matches!(r, Row::NotKnown(_) | Row::ReadBut(..))) {
         Sum::Partly
     } else if any(|r| matches!(r, Row::Read(_))) {
         Sum::Read
@@ -1731,6 +1737,7 @@ fn status(rows: &[(String, Row)]) -> &'static str {
         Sum::Read => "read",
         Sum::Nothing => "nothing",
         Sum::NotKnown | Sum::Partly if unknown == rows.len() => "not known",
+        Sum::Partly if unknown == 0 => "read, but for a Knock Out it may bring",
         Sum::NotKnown | Sum::Partly => "not known for some values",
     }
 }
@@ -1789,7 +1796,7 @@ fn render() -> String {
     .unwrap();
     for w in &words {
         for (labels, row) in items(&w.rows) {
-            if matches!(row, Row::NotKnown(_)) {
+            if matches!(row, Row::NotKnown(_) | Row::ReadBut(..)) {
                 let labels = if labels.is_empty() {
                     labels
                 } else {
@@ -1976,9 +1983,11 @@ fn the_card_macros_keys_are_words() {
 fn what_isnt_known_of_any_card_is_on_the_list() {
     let words = listed();
     let on_the_list = |n: &NotKnown| {
-        words
-            .iter()
-            .any(|w| w.rows.iter().any(|(_, r)| *r == Row::NotKnown(*n)))
+        words.iter().any(|w| {
+            w.rows
+                .iter()
+                .any(|(_, r)| matches!(r, Row::NotKnown(m) | Row::ReadBut(_, m) if m == n))
+        })
     };
     let mut some = 0;
     for def in cards::defs() {

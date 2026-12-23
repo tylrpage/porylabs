@@ -93,8 +93,6 @@ struct Turn<'a> {
     placed: bool,
     /// The Active is Asleep, Confused or Paralyzed.
     stuck: bool,
-    /// One of the opponent's Pokémon has damage counters.
-    damaged: bool,
     /// The names of the player's Pokémon that have.
     hurt: BTreeSet<&'a str>,
     /// The names in `in_play` on the Bench.
@@ -770,7 +768,6 @@ impl<'a> Relevance<'a> {
                 .filter(|(pk, _)| pk.counters > 0)
                 .map(|(_, c)| c.name.as_str())
                 .collect(),
-            damaged: in_play(theirs).iter().any(|pk| pk.counters > 0),
             benched: me
                 .bench
                 .iter()
@@ -1062,9 +1059,10 @@ impl<'a> Relevance<'a> {
         let own = |set: &BTreeSet<&str>| set.iter().map(|p| p.to_string()).collect::<BTreeSet<Print>>();
         let roomy = self.roomy_searches(now, &w);
         let ignored = self.kinds(turn, &roomy, &w);
+        let out_of_prizes = self.out_of_prizes(now, &w);
         Relevant {
             more_with_draws: false,
-            deck: self.deck_kinds(now, &w, &ignored, &roomy),
+            deck: self.deck_kinds(now, &w, &ignored, &roomy, &out_of_prizes),
             ignored,
             roomy,
             in_play: own(&w.in_play),
@@ -1073,7 +1071,7 @@ impl<'a> Relevance<'a> {
             brought_in: self.brought_in(now, &w).into_iter().map(String::from).collect(),
             energy: w.energy,
             hand_size: w.hand_size,
-            out_of_prizes: self.out_of_prizes(now),
+            out_of_prizes,
             worth_discarding: self.worth_discarding(now, &w),
         }
     }
@@ -1246,12 +1244,13 @@ impl<'a> Relevance<'a> {
     }
 
     /// Whether a play that can still be made may Knock Out one of the player's Pokémon of this name:
-    /// one that moves or places damage counters, or with counters on it now, any that starts or
-    /// ends a change of HP.
+    /// one that moves or places damage counters, or with counters on it now, any that changes its HP,
+    /// or starts or ends a change of it.
     fn may_be_knocked_out(&self, name: &str, now: &Now<'a, '_>) -> bool {
+        let hurt = now.hurt.contains(name);
         self.fires_knock_out
-            || self.any_run(now, |run| run.does.not_known.is_some())
-            || (now.hurt.contains(name) && self.hp_may_change(now))
+            || self.any_run(now, |run| run.does.not_known.is_some_and(|n| hurt || !n.if_hurt))
+            || (hurt && self.hp_may_change(now))
     }
 
     /// Whether a play that can still be made may take a Pokémon of this name out of play.
@@ -2060,26 +2059,14 @@ impl<'a> Relevance<'a> {
         [&now.stadium, &now.on_pokemon, &now.theirs].into_iter().any(hp) || may_change_hp()
     }
 
-    /// Whether one of the opponent's Pokémon may be Knocked Out: the Prize cards taken then go
-    /// into the hand, whatever they are.
-    fn may_take_prizes(&self, now: &Now<'a, '_>, runs: &[Run]) -> bool {
-        self.fires_knock_out
-            || runs.iter().any(|run| run.does.not_known.is_some())
-            || (now.damaged && self.hp_may_change(now))
-    }
-
-    /// `Relevant::out_of_prizes`: by a move of a play that can still be made, or for a Knock Out one
-    /// may bring. Any print where something not read may run.
-    fn out_of_prizes(&self, now: &Now<'a, '_>) -> Vec<Print> {
-        let runs: Vec<Run> = now
-            .runs
-            .iter()
-            .flatten()
-            .chain(&now.stadium_runs)
-            .cloned()
-            .collect();
-        let any = self.runs_unread(now) || self.may_take_prizes(now, &runs);
-        let plays = || now.game.iter().copied().chain(runs.iter().map(|run| &**run));
+    /// `Relevant::out_of_prizes`: by a move of a play that can still be made, or of the one being made.
+    /// Any print where something not read may run. A Prize card taken for a Knock Out never counts, and
+    /// the line ends there (`Search::took_a_prize`).
+    fn out_of_prizes(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> Vec<Print> {
+        let left = self.runs_left(now, w);
+        let runs = || now.runs.iter().flatten().chain(&now.stadium_runs).chain(&left);
+        let any = self.runs_unread(now);
+        let plays = || now.game.iter().copied().chain(runs().map(|run| &**run));
         let takes = |card: &Card| {
             let mut moves = plays().flat_map(|play| &play.does.moves);
             moves.any(|m| m.whose.yours() && m.from == At::Prizes && m.cards.passes(card))
@@ -2118,11 +2105,11 @@ impl<'a> Relevance<'a> {
         w: &Wants<'a>,
         ignored: &[Vec<Print>],
         roomy: &[&'static Filter],
+        out_of_prizes: &[Print],
     ) -> Option<Vec<Vec<Print>>> {
         let runs = self.runs_left(now, w);
         let moves = || runs.iter().flat_map(|run| &run.does.moves);
-        let from_prizes = moves().any(|m| m.whose.yours() && m.from == At::Prizes);
-        let any_print = self.all_apart(now, w) || from_prizes || self.may_take_prizes(now, &runs);
+        let any_print = self.all_apart(now, w) || !out_of_prizes.is_empty();
         if any_print || (now.draws && (now.drawing || moves().any(draws))) {
             return None;
         }

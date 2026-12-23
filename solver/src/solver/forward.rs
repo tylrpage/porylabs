@@ -67,6 +67,9 @@ pub struct Odds {
     /// The parts of the player's cards and of the cards in play that aren't supported: left out
     /// of the search.
     pub not_supported: Vec<NotSupported>,
+    /// The plays after which the search tried no other, short of the goal, since the player took a
+    /// Prize card for a Knock Out (`Search::took_a_prize`): the odds may be low by what follows.
+    pub ended_by_prizes: Vec<String>,
     pub work: Work,
 }
 
@@ -230,6 +233,8 @@ struct Forward<'a, 'f> {
     /// The play being resolved, and each play's positions and draws, by number.
     playing: Cell<usize>,
     plays: RefCell<Vec<(String, u64, Draws)>>,
+    /// The plays after which the player had taken a Prize card, short of the goal, by number.
+    ended_by_prizes: RefCell<BTreeSet<usize>>,
     /// The cards the groups of the line's draws count together, if any (ADR 0012).
     unseen: RefCell<Option<Rc<Unseen>>>,
     /// The player's prints, numbered.
@@ -294,7 +299,7 @@ pub(crate) fn forward_with(
         u64::MAX,
     )? {
         Opened::AlreadyTrue => return Ok(Found::AlreadyTrue),
-        Opened::Search(search, s) => (search.with_known_cards(&s, Vec::new()), s),
+        Opened::Search(search, s) => (search.within_what_is_read(&s, Vec::new()), s),
     };
     let keys = Keys::classes(
         question.cards,
@@ -332,6 +337,7 @@ pub(crate) fn forward_with(
         told_apart: RefCell::default(),
         playing: Cell::new(0),
         plays: RefCell::new(vec![("the start".into(), 0, Draws::default())]),
+        ended_by_prizes: RefCell::default(),
         unseen: RefCell::default(),
         prints: prints.iter().map(|(print, _)| print.clone()).zip(0..).collect(),
         wins: RefCell::default(),
@@ -387,6 +393,10 @@ pub(crate) fn forward_with(
         pass.further(took);
     }
     out.work = forward.work();
+    let plays = forward.plays.borrow();
+    let ended = forward.ended_by_prizes.borrow();
+    out.ended_by_prizes = ended.iter().map(|play| plays[*play].0.clone()).collect();
+    drop((plays, ended));
     Ok(Found::Odds(out))
 }
 
@@ -506,6 +516,13 @@ impl<'a> Forward<'a, '_> {
         }
         let me = self.search.player;
         match s.pause() {
+            Pause::Commands(p) if *p == me && self.search.took_a_prize(s) => {
+                let odds = self.search.checked(s);
+                if odds == 0.0 {
+                    self.ended_by_prizes.borrow_mut().insert(self.playing.get());
+                }
+                Ok(odds)
+            }
             Pause::Commands(p) if *p == me && self.stopped.get() => Ok(self.found_before(s)),
             Pause::Commands(p) if *p == me => self.commands(s, least),
             Pause::Commands(_) => Ok(self.search.checked(s)),

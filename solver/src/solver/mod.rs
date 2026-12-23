@@ -20,10 +20,10 @@ use crate::cards;
 use crate::engine::{
     Chance, ChanceKind, Choice, ChoiceKind, Command, EngineError, Outcome, Pause, Pick, Session,
 };
-use crate::game::action::Coin;
+use crate::game::action::{ActionKind, Coin};
 use crate::game::knowledge::PrizeWeights;
 use crate::game::queries::bench_limit;
-use crate::game::state::{Phase, Pokemon};
+use crate::game::state::{Phase, Pokemon, Step};
 use crate::game::{self, Player, Print, Record, RecordError, State, Viewer};
 use crate::profile::profile;
 
@@ -543,7 +543,8 @@ pub fn odds_within(
 }
 
 /// The exhaustive search as the forward search's tests compare with it: no card with no card file is
-/// played or attached (`unread.rs`). `speed_ups`: the exhaustive search's, not the question's.
+/// played or attached (`unread.rs`), and no play made once the player took a Prize card
+/// (`Search::took_a_prize`). `speed_ups`: the exhaustive search's, not the question's.
 pub fn odds_with_known_cards(
     question: &Question,
     speed_ups: SpeedUps,
@@ -561,7 +562,7 @@ pub fn odds_with_known_cards(
     )?;
     let (search, s) = match opened {
         Opened::AlreadyTrue => return Ok((GoalOdds::AlreadyTrue, SearchStats::default())),
-        Opened::Search(search, s) => (search.with_known_cards(&s, Vec::new()), s),
+        Opened::Search(search, s) => (search.within_what_is_read(&s, Vec::new()), s),
     };
     let odds = search.value(&s, &[])?;
     Ok((GoalOdds::Odds { odds }, search.stats()))
@@ -809,8 +810,11 @@ struct Search<'a> {
     /// The horizon's turn, at whose end the goal is checked.
     last_turn: u32,
     speed_ups: SpeedUps,
-    /// No card nobody has read is played or attached (`with_known_cards`). `None`: they are played as blank.
+    /// No card nobody has read is played or attached (`within_what_is_read`). `None`: they are played as blank.
     unread: Option<unread::Unread>,
+    /// The history's length where the search starts, for `took_a_prize`. `None`: a Prize card taken ends
+    /// no line.
+    start: Option<usize>,
     max_positions: u64,
     keys: Keys<'a>,
     /// A search from the setup, against the passive opponent from the start.
@@ -880,6 +884,7 @@ impl<'a> Search<'a> {
             last_turn,
             speed_ups,
             unread: None,
+            start: None,
             max_positions,
             keys,
             setup,
@@ -894,13 +899,25 @@ impl<'a> Search<'a> {
         }
     }
 
-    /// The search from `s` that never plays or attaches a card nobody has read (`unread.rs`), nor uses
-    /// these cards' texts.
-    fn with_known_cards(self, s: &Session, texts: Vec<Print>) -> Search<'a> {
+    /// The search from `s` kept to what the forward search reads: it never plays or attaches a card
+    /// nobody has read (`unread.rs`), nor uses these cards' texts, and makes no play once the player took
+    /// a Prize card (`took_a_prize`).
+    fn within_what_is_read(self, s: &Session, texts: Vec<Print>) -> Search<'a> {
         Search {
             unread: Some(unread::Unread::at(s, texts)),
+            start: Some(s.state().history.len()),
             ..self
         }
+    }
+
+    /// Whether the player took a Prize card for a Knock Out on the way here, as the engine writes it
+    /// (`takePrizes`): the line goes no further, and the goal is checked. One taken before the question
+    /// doesn't count, nor one the opponent takes. Stands in for reading a Knock Out with all it
+    /// does (#285).
+    fn took_a_prize(&self, s: &Session) -> bool {
+        let took = |step: &Step| matches!(step.action.kind, ActionKind::TakePrizes { player, .. } if player == self.player);
+        self.start
+            .is_some_and(|start| s.state().history[start..].iter().any(took))
     }
 
     /// Whether the search leaves the command out for the card it plays.
@@ -1159,6 +1176,7 @@ impl<'a> Search<'a> {
             return Ok(self.checked(s));
         }
         match s.pause() {
+            Pause::Commands(player) if *player == self.player && self.took_a_prize(s) => Ok(self.checked(s)),
             Pause::Commands(player) if *player == self.player => {
                 // Only in the horizon's turn: before it, what holds now may not hold at its
                 // end, and the next turn's draw brings a card.

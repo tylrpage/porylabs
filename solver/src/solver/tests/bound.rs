@@ -18,8 +18,6 @@ use crate::solver::bound::Bound;
 use crate::solver::describe::{Reader, Word};
 use crate::solver::forward::{Found, Odds, With, forward_with};
 
-const MUNKIDORI: &str = "ASC-99"; // moves damage counters to an opponent's Pokémon
-
 /// The search with the bound and without it, each stopped at `most` positions.
 fn both(question: &Question, most: u64) -> Option<[Odds; 2]> {
     let search = |with| match forward_with(question, with, &|n| n >= most, &mut |_| {}).unwrap() {
@@ -33,7 +31,7 @@ fn both(question: &Question, most: u64) -> Option<[Odds; 2]> {
     Some([search(With::default())?, search(no_bound)?])
 }
 
-fn finished(s: &Session, goal: &Goal) -> [Odds; 2] {
+pub(super) fn finished(s: &Session, goal: &Goal) -> [Odds; 2] {
     let record = s.record().clone();
     let found = both(&question(&record, goal), u64::MAX).unwrap();
     assert!(found.iter().all(|odds| odds.whole));
@@ -130,15 +128,6 @@ fn every_copy_of_a_wanted_card_prized_is_a_final_0() {
     assert_eq!(bound.at(s.state(), &[], None), 0.0);
     assert_eq!(bound.at(s.state(), &prints(&[PSYCHIC]), None), 0.0);
     assert_eq!(bound.at(s.state(), &prints(&[RIOLU]), None), 1.0);
-}
-
-/// Munkidori may Knock Out a Pokémon, and Prize cards are taken for it. The search doesn't read
-/// that as a gain, but the bound doesn't call the goal impossible for it either.
-#[test]
-fn a_play_that_may_knock_out_leaves_the_prizes_open() {
-    let [with, _] = finished(&every_riolu_prized(MUNKIDORI), &in_hand(RIOLU, 1));
-    assert!(with.work.positions > 1);
-    assert_eq!(with.work.bounded, 0);
 }
 
 /// Real games, every goal of one or two of these cards at every third node both searches finish:

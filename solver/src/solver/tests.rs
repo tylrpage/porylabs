@@ -44,6 +44,7 @@ mod in_play_piece;
 mod inert;
 mod judged_thins;
 pub(crate) mod keys;
+mod knock_outs;
 mod leaving_play;
 mod line_rules;
 mod line_tree;

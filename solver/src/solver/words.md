@@ -17,7 +17,7 @@ Each row is a value of the word's fields, and what its description says:
 
 What a card may do now, what it costs and which cards it takes at least are the engine's.
 
-**193 words: 116 read, 65 needing nothing, 12 not known for some value** (5 of those only for what they may bring besides what is read).
+**193 words: 115 read, 65 needing nothing, 13 not known for some value** (6 of those only for what they may bring besides what is read).
 
 ## Not known
 
@@ -27,6 +27,7 @@ What a card may do now, what it costs and which cards it takes at least are the 
 - `attach` from `Hand`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `attach` from `AnotherPokemon`, more than 1: **not known**: several cards moved from the player's Pokémon to others
 - `of_different_types` with `first_into_your_hand(2)`, not known: **not known**: several cards of different types found for the hand
+- `devolve`: moves a card that is `Pokemon` and `Evolution` (yours), chosen: under or on a Pokémon, in its stack → the hand; moves any card (yours), chosen, at most 1: under or on a Pokémon, in its stack → in play; changes the Active's Special Conditions; needs a card that is `Pokemon` in play; **not known**: a Knock Out it may bring, and the Prize cards taken for it
 - `look_at_top` to `Bench`, not known: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `during_this_turn` `can_evolve_the_turn_played`, `can_evolve_on_your_first_turn_or_the_turn_played`: **not known**: a Pokémon that may evolve early for the rest of a turn
 - `during_this_turn` `hp` (more), `hp` (more) for the opponent's Active, `hp` (less), `hp` (less) for the opponent's Active: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
@@ -318,7 +319,7 @@ The shape of a script or an Ability: its conditions, costs, steps, limits and tr
 </details>
 
 <details>
-<summary><b>Moves of cards</b> (35 words: 27 read, 1 needing nothing, 7 not known for some value)</summary>
+<summary><b>Moves of cards</b> (35 words: 26 read, 1 needing nothing, 8 not known for some value)</summary>
 
 The effects that move cards.
 
@@ -365,9 +366,9 @@ The effects that move cards.
 </details>
 
 <details>
-<summary><code>devolve</code>: read</summary>
+<summary><code>devolve</code>: read, but for a Knock Out it may bring</summary>
 
-- moves a card that is `Pokemon` and `Evolution` (yours), chosen: under or on a Pokémon, in its stack → the hand; moves any card (yours), chosen, at most 1: under or on a Pokémon, in its stack → in play; changes the Active's Special Conditions; needs a card that is `Pokemon` in play
+- moves a card that is `Pokemon` and `Evolution` (yours), chosen: under or on a Pokémon, in its stack → the hand; moves any card (yours), chosen, at most 1: under or on a Pokémon, in its stack → in play; changes the Active's Special Conditions; needs a card that is `Pokemon` in play; **not known**: a Knock Out it may bring, and the Prize cards taken for it
 
 </details>
 
