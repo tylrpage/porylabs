@@ -27,8 +27,8 @@ use crate::cards::{
 };
 use crate::engine::continuous::{CostChange, Source, Target};
 use crate::engine::{
-    BenchOf, BenchedFrom, BenchedPokemon, Condition, ContinuousEffect, ContinuousKind, Count, Each, Effect,
-    Filter, InPlay, ModifierKind, Property, PutOntoBench, Restriction, Role, Session, Trigger, Whose,
+    BenchOf, BenchedFrom, BenchedPokemon, Condition, ContinuousEffect, ContinuousKind, Count, Damaged, Each,
+    Effect, Filter, InPlay, ModifierKind, Property, PutOntoBench, Restriction, Role, Session, Trigger, Whose,
     skips_stage_1,
 };
 use crate::game::action::{ConditionKind, Zone};
@@ -538,11 +538,17 @@ impl Reader {
         needs.extend(condition.as_ref().map(passing));
         // One of the player's own that it changes; the opponent's they can't put into play.
         let (own, on_their_active) = match role {
-            Role::Holder | Role::YourPokemon | Role::EachPokemonInPlay => (true, false),
+            Role::Holder | Role::YourPokemon | Role::YourBenched | Role::EachPokemonInPlay => (true, false),
             Role::OpponentsActive => (false, true),
             Role::Opponent => (false, false),
         };
-        needs.extend(filter.as_ref().filter(|_| own).map(passing));
+        match role {
+            Role::YourBenched => needs.push(Needs::Passing {
+                filter: filter.as_ref().unwrap_or(&ANY),
+                bench: true,
+            }),
+            _ => needs.extend(filter.as_ref().filter(|_| own).map(passing)),
+        }
         let does = match self.hidden == Some(Word::of_continuous(effect)) {
             true => Does::not_known(HIDDEN),
             false => self.reading(*when, changed(kind)),
@@ -926,9 +932,19 @@ impl Reader {
             Effect::Lockout(_) | Effect::Lasting(_) => {
                 Does::nothing("an attack's, in force during a later turn")
             }
-            Effect::SelfDamage { amount: _ } | Effect::AttackDamage { per: _, count: _ } => {
-                Does::nothing("an attack's damage, and the turn ends with the attack")
-            }
+            Effect::SelfDamage { amount: _ }
+            | Effect::AttackDamage { per: _, count: _ }
+            | Effect::Damage {
+                per: _,
+                count: _,
+                to:
+                    Damaged {
+                        among: _,
+                        filter: _,
+                        with_counters: _,
+                        choose: _,
+                    },
+            } => Does::nothing("an attack's damage, and the turn ends with the attack"),
             Effect::Counters {
                 per: _,
                 count: _,

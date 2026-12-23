@@ -2,9 +2,11 @@
 // Pokémon from your hand to evolve 1 of your Pokémon, you may use this Ability. Switch in 1 of
 // your opponent's Benched Pokémon to the Active Spot."
 // Attack Wild Press {F}{F}{F}, 210: "This Pokémon also does 70 damage to itself."
-// Self-damage comes after the damage to the opponent, with no Weakness, Resistance or effects
-// on the Defending Pokémon; a prevention on Hariyama that covers its own attacks stops it
-// (`docs/engine.md`, "Knock Outs, prizes and attacks (M8)").
+// Self-damage comes after the damage to the opponent, with no Weakness or Resistance. Effects on
+// Hariyama that change the damage its attacks do or that it takes from attacks count (Eviolite and
+// Bolt Strike: Noble Victories FAQ, 2011-11-17, https://compendium.pokegym.net/ruling/995/;
+// Moonblast: 2023-03-30, https://compendium.pokegym.net/ruling/1822/), and a prevention on it that
+// covers its own attacks stops it (`docs/engine.md`, "Knock Outs, prizes and attacks (M8)").
 
 card! {
     name: "Hariyama",
@@ -63,6 +65,26 @@ mod tests {
         let mut s = hariyama_ready(&[GUARD_TOOL]);
         let target = opponents_active(&s);
         assert_eq!(attack(&mut s, WILD_PRESS), [damage(target, 210)]);
+        assert_checks(&s);
+    }
+
+    #[test]
+    fn pokemon_that_take_less_damage_from_attacks_take_less_from_their_own() {
+        // Soft Test Stadium: each Pokémon in play takes 10 less damage from attacks.
+        let s = facing_going_second(
+            &[MAKUHITA, HARIYAMA, FIGHTING, FIGHTING, FIGHTING, SOFT_STADIUM],
+            0,
+            &[MAKUHITA],
+            0,
+        );
+        let mut s = with_on_active(&s, 0, &[HARIYAMA, FIGHTING, FIGHTING, FIGHTING]);
+        let card = in_hand(&s, SOFT_STADIUM)[0];
+        s.submit(Command::PlayCard { card }).unwrap();
+        let (hariyama, target) = (active(&s, 0), opponents_active(&s));
+        assert_eq!(
+            attack(&mut s, WILD_PRESS),
+            [damage(target, 200), damage(hariyama, 60)]
+        );
         assert_checks(&s);
     }
 

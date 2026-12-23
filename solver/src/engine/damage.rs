@@ -1,6 +1,6 @@
-//! The damage order (`docs/engine.md`, "Modifiers"; ticket M8 02): an attack's damage to the
-//! opponent's Active, and self-damage. The steps are worked out from the modifiers in force
-//! (`continuous`) and combined by `order`, a plain function of them.
+//! The damage order (`docs/engine.md`, "Modifiers"; tickets M8 02, #276): an attack's damage to
+//! any Pokémon, the opponent's Active, a Benched one or the attacker itself. The steps are worked
+//! out from the modifiers in force (`continuous`) and combined by `order`, a plain function of them.
 
 use crate::cards::dsl::AttackRules;
 use crate::game::{Id, Player};
@@ -80,46 +80,49 @@ pub fn order(base: u32, steps: &Steps) -> u32 {
 }
 
 /// The steps for an attack by `player`'s Active `attacker`, using the attack named `attack`,
-/// on the opponent's Active `defender`. Weakness and Resistance read the attacker's top card's
-/// types against the defender's Weakness and Resistance after their modifiers. With the
-/// attack rule "isn't affected by any effects on your opponent's Active Pokémon" (`rules`),
-/// steps 5 and 6 leave out every effect on the defender itself (its Ability, its attached
-/// cards: `continuous::on_it`) and keep those from elsewhere (the Stadium, another Pokémon's
-/// Ability); Weakness and Resistance stay (compendium 874).
+/// on `hit`, a Pokémon in play of `whose`: the opponent's Active, a Benched Pokémon, or the
+/// attacker itself.
+///
+/// - Weakness and Resistance count only on the opponent's Active ("Don't apply Weakness and
+///   Resistance for Benched Pokémon"; none for self-damage). They read the attacker's top card's
+///   types against the Pokémon's Weakness and Resistance after their modifiers.
+/// - Effects on the attacker change all its attacks' damage, to a Benched Pokémon and to its own
+///   side too, unless they name whom it is done to ("to your opponent's Active Pokémon")
+///   (compendium 158, 2019-05-02; 437, 2011-12-15; 1822, 2023-03-30; 2345, 2026-05-21).
+/// - "Takes less damage from attacks" counts for an attack of either player (995, 2011-11-17:
+///   Eviolite and Bolt Strike's damage to itself; 678, 2008-09-11).
+/// - With the attack rule "isn't affected by any effects on your opponent's Active Pokémon"
+///   (`rules`), steps 5 and 6 leave out every effect on that Pokémon itself (its Ability, its
+///   attached cards: `continuous::on_it`) and keep those from elsewhere (the Stadium, another
+///   Pokémon's Ability); Weakness and Resistance stay (compendium 874).
 pub(crate) fn steps(
     s: &Session,
     player: Player,
     attacker: Id,
     attack: &str,
-    defender: Id,
+    (whose, hit): (Player, Id),
     rules: &AttackRules,
 ) -> Steps {
     use super::continuous as c;
-    let on_attacker = c::damage_done(s, player, attacker, attack, Some(defender));
+    let defending = whose != player
+        && s.state.players[whose as usize]
+            .active
+            .as_ref()
+            .is_some_and(|pk| pk.stack[0] == hit);
+    let on_attacker = c::damage_done(s, player, attacker, attack, (whose, hit));
     let types: Vec<String> = top(s, player, attacker)
         .map(|c| c.types.clone())
         .unwrap_or_default();
-    let of_type = |t: Option<String>| t.is_some_and(|t| types.contains(&t));
-    let them = 1 - player;
+    let of_type = |t: Option<String>| defending && t.is_some_and(|t| types.contains(&t));
+    let skip_on_it = defending && rules.no_effects_on_defending;
     Steps {
         attacker: on_attacker,
-        weakness: of_type(c::weakness(s, them, defender)),
-        resistance: of_type(c::resistance(s, them, defender)),
-        defender: c::damage_taken(s, them, defender, rules.no_effects_on_defending),
-        prevented: c::attack_damage_prevented(s, them, defender, true, rules.no_effects_on_defending),
+        weakness: of_type(c::weakness(s, whose, hit)),
+        resistance: of_type(c::resistance(s, whose, hit)),
+        defender: c::damage_taken(s, whose, hit, skip_on_it),
+        prevented: c::attack_damage_prevented(s, whose, hit, whose != player, skip_on_it),
     }
     .under(rules)
-}
-
-/// Self-damage ("This Pokémon also does 70 damage to itself"): no Weakness, Resistance or
-/// effects on the Defending Pokémon, but a prevention on the attacker that covers its own
-/// attacks stops it.
-pub(crate) fn self_damage(s: &Session, player: Player, attacker: Id, amount: u32) -> u32 {
-    let steps = Steps {
-        prevented: super::continuous::attack_damage_prevented(s, player, attacker, false, false),
-        ..Steps::default()
-    };
-    order(amount, &steps)
 }
 
 fn top<'s>(s: &'s Session, player: Player, bottom: Id) -> Option<&'s crate::card_data::Card> {
@@ -345,6 +348,24 @@ mod tests {
             their_hand.extend_from_slice(bench);
             let s = facing_going_second(&[attacker, FIGHTING], 0, &their_hand, bench.len());
             with_on_active(&s, 0, &[FIGHTING])
+        }
+
+        #[test]
+        fn more_damage_to_the_opponents_active_is_not_more_to_a_benched_pokemon() {
+            const FEZANDIPITI_EX: &str = "ASC-142"; // Cruel Arrow {C}{C}{C}: 100 to 1 of their Pokémon
+            for on_active in [true, false] {
+                let yours = [FEZANDIPITI_EX, FIGHTING, FIGHTING, FIGHTING, DAMAGE_ITEM];
+                let s = facing_going_second(&yours, 0, &[PIKACHU_EX, PIKACHU_EX], 1);
+                let mut s = with_on_active(&s, 0, &yours[1..4]);
+                let card = in_hand(&s, DAMAGE_ITEM)[0];
+                s.submit(Command::PlayCard { card }).unwrap();
+                let (on, amount) = match on_active {
+                    true => (opponents_active(&s), 130),
+                    false => (benched(&s, 1)[0], 100),
+                };
+                let hit = ChangeKind::Damage { pokemon: on, amount };
+                assert_eq!(attack_choosing(&mut s, 0, &[on]), [hit]);
+            }
         }
 
         // "This attack's damage isn't affected by any effects on your opponent's Active

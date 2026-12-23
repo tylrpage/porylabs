@@ -630,11 +630,29 @@ fn listed() -> Vec<Listed> {
                 effect(damage_counters(2, on())),
                 HOW_MUCH,
             );
-            out.extend(rows([("in `damage_counters_for_each`", counters)]));
+            let to = || every(benched_pokemon(Opponents));
+            let damage = unread(
+                effect(damage_to_for_each(2, c, to())),
+                effect(damage_to(2, to())),
+                HOW_MUCH,
+            );
+            out.extend(rows([
+                ("in `damage_counters_for_each`", counters),
+                ("in `damage_to_for_each`", damage),
+            ]));
         }
         out
     };
     let moving = |from, to| move_damage_counters(up_to(3), from, to);
+    let theirs = || every(pokemon_in_play(Opponents));
+    // Which Pokémon an attack does its damage to.
+    let done_to = |to: Damaged| {
+        unread(
+            effect(damage_to(100, to)),
+            effect(damage_to(100, theirs())),
+            HOW_MUCH,
+        )
+    };
     let which_pokemon = |make: fn(Whose) -> Pokemons| {
         each_of(&sides(), |side| {
             let base = || effect(moving(pokemon_in_play(Yours), pokemon_in_play(Opponents)));
@@ -1079,6 +1097,31 @@ fn listed() -> Vec<Listed> {
                 HOW_MUCH,
             )),
         ),
+        word("damage_to", damage, one(effect(damage_to(100, theirs())))),
+        word(
+            "damage_to_for_each",
+            damage,
+            one(effect(damage_to_for_each(
+                10,
+                prize_cards_your_opponent_took(),
+                theirs(),
+            ))),
+        ),
+        word(
+            "choose",
+            damage,
+            each_of(&sides(), |side| done_to(choose(1, benched_pokemon(side)))),
+        ),
+        word(
+            "every",
+            damage,
+            each_of(&sides(), |side| done_to(every(benched_pokemon(side)))),
+        ),
+        word(
+            "with_damage_counters",
+            damage,
+            one(done_to(theirs().with_damage_counters())),
+        ),
         word("pokemon_in_play", damage, which_pokemon(pokemon_in_play)),
         word("benched_pokemon", damage, which_pokemon(benched_pokemon)),
         word("active_pokemon", damage, which_pokemon(active_pokemon)),
@@ -1163,6 +1206,17 @@ fn listed() -> Vec<Listed> {
             cont,
             one(unread(on(your_pokemon()), on(holder()), WHOSE)),
         ),
+        word(
+            "your_benched_pokemon",
+            cont,
+            rows([
+                ("any", on(your_benched_pokemon())),
+                (
+                    "`.that(filter)`",
+                    on(your_benched_pokemon().that(basic_pokemon())),
+                ),
+            ]),
+        ),
         word("opponents_active", cont, one(on(opponents_active()))),
         word(
             "each_pokemon_in_play",
@@ -1189,6 +1243,10 @@ fn listed() -> Vec<Listed> {
                 (
                     "on the opponent's Active",
                     on(opponents_active().that(basic_pokemon())),
+                ),
+                (
+                    "on `damage_to`'s Pokémon",
+                    done_to(theirs().that(basic_pokemon())),
                 ),
             ]),
         ),

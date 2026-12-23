@@ -281,8 +281,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                         Damage::Flat(n) => n,
                         _ => unreachable!("checked: only printed flat damage"),
                     });
-                let damage = attack_damage(s, player, attack, damage);
-                hit_defending(s, player, damage)?;
+                attack_damages(s, player, damage, &defending(s, player))?;
             }
             // Then the attack's text, inside the same action.
             s.queue.push_front(Step::Finish);
@@ -428,17 +427,32 @@ fn active_attack<'a>(s: &'a Session, player: Player, attack: u8) -> Option<&'a A
     active_card(s, player)?.attacks.get(attack as usize)
 }
 
-/// The opponent's Active takes `damage` (none when it comes to 0).
-fn hit_defending(s: &mut Session, player: Player, damage: u32) -> Result<(), EngineError> {
-    let target = s.state.players[1 - player as usize]
-        .active
-        .as_ref()
-        .map(|pk| pk.stack[0]);
-    if let (Some(target), true) = (target, damage > 0) {
-        s.change(ChangeKind::Damage {
-            pokemon: target,
-            amount: damage,
-        })?;
+/// The opponent's Active, whose Pokémon an attack's damage lands on by itself.
+fn defending(s: &Session, player: Player) -> Vec<Id> {
+    let them = &s.state.players[1 - player as usize];
+    them.active.iter().map(|pk| pk.stack[0]).collect()
+}
+
+/// The attack being built does `base` damage to each Pokémon of `hit` (by bottom card, either
+/// player's), each worked out on the board before any of it lands: one `damage` change each,
+/// none for one it comes to 0 on. A Knock Out waits for the check ladder after the attack.
+pub(super) fn attack_damages(
+    s: &mut Session,
+    player: Player,
+    base: u32,
+    hit: &[Id],
+) -> Result<(), EngineError> {
+    let Some(&ActionKind::Attack { attack, .. }) = s.building.as_ref().map(|b| &b.action.kind) else {
+        return Err(EngineError::Unsupported("an attack's damage outside an attack"));
+    };
+    let amounts: Vec<(Id, u32)> = hit
+        .iter()
+        .map(|&pokemon| (pokemon, attack_damage(s, player, attack, base, pokemon)))
+        .collect();
+    for (pokemon, amount) in amounts {
+        if amount > 0 {
+            s.change(ChangeKind::Damage { pokemon, amount })?;
+        }
     }
     Ok(())
 }
@@ -463,37 +477,30 @@ pub(super) fn place_attack_damage(s: &mut Session, player: Player, worked: u32) 
             ));
         }
     };
-    let damage = attack_damage(s, player, attack, base);
-    hit_defending(s, player, damage)
+    attack_damages(s, player, base, &defending(s, player))
 }
 
-/// The damage an attack by the player's Active does to the opponent's Active, in the
+/// The damage an attack by the player's Active does to `hit`, a Pokémon in play, in the
 /// rulebook's order (`docs/engine.md`, Modifiers; `damage`): 1. base damage, 2. effects on
 /// the attacker (the modifiers in force, this turn's "During this turn" boosts among them),
-/// 3. Weakness (×2), 4. Resistance (−30), 5. effects on the Defending Pokémon, 6. prevention;
-/// never below 0, less the steps the attack's own rules skip (`Steps::under`). Only an attack
-/// that does damage: a base of 0 stays 0.
-fn attack_damage(s: &Session, player: Player, attack: u8, base: u32) -> u32 {
-    if base == 0 {
-        return 0;
-    }
-    let (Some(attacker), Some(defender)) = (
-        s.state.players[player as usize]
-            .active
-            .as_ref()
-            .map(|pk| pk.stack[0]),
-        s.state.players[1 - player as usize]
-            .active
-            .as_ref()
-            .map(|pk| pk.stack[0]),
-    ) else {
+/// 3. Weakness (×2), 4. Resistance (−30), both only on the opponent's Active, 5. effects on
+/// the Pokémon hit, 6. prevention; never below 0, less the steps the attack's own rules skip
+/// (`Steps::under`). Only an attack that does damage: a base of 0 stays 0.
+fn attack_damage(s: &Session, player: Player, attack: u8, base: u32, hit: Id) -> u32 {
+    let attacker = s.state.players[player as usize].active.as_ref();
+    let (true, Some(attacker)) = (base > 0, attacker.map(|pk| pk.stack[0])) else {
         return base;
     };
     let name = active_attack(s, player, attack).map_or("", |a| a.name.as_str());
     let rules = attack_script(s, player, attack)
         .map(|sc| sc.rules.clone())
         .unwrap_or_default();
-    let steps = super::damage::steps(s, player, attacker, name, defender, &rules);
+    let whose = if in_play(s, player).contains(&hit) {
+        player
+    } else {
+        1 - player
+    };
+    let steps = super::damage::steps(s, player, attacker, name, (whose, hit), &rules);
     super::damage::order(base, &steps)
 }
 
@@ -536,6 +543,13 @@ fn attached_units(s: &Session, player: Player) -> Vec<(Id, Vec<cards::Unit>)> {
 pub(super) fn in_play(s: &Session, player: Player) -> Vec<Id> {
     let me = &s.state.players[player as usize];
     me.active.iter().chain(&me.bench).map(|pk| pk.stack[0]).collect()
+}
+
+/// The top card of the player's Pokémon whose bottom card is `bottom`.
+pub(super) fn top_id(s: &Session, player: Player, bottom: Id) -> Option<Id> {
+    let me = &s.state.players[player as usize];
+    let mut all = me.active.iter().chain(&me.bench);
+    all.find(|pk| pk.stack[0] == bottom)?.stack.last().copied()
 }
 
 /// The card data of the top card of the player's Pokémon that `card` is part of.

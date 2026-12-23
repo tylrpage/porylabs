@@ -19,8 +19,8 @@ pub use crate::engine::Type::{
 };
 pub use crate::engine::Whose::{Opponents, Yours};
 pub use crate::engine::{
-    BenchOf, BenchedFrom, BenchedPokemon, BenchedWhen, Condition, Count, CountersOn, DamageCount, Each,
-    Effect, Filter, Flips, Lockout, Pokemons, Property, PutOntoBench, Stage, Trigger, Type, Whose,
+    BenchOf, BenchedFrom, BenchedPokemon, BenchedWhen, Condition, Count, CountersOn, DamageCount, Damaged,
+    Each, Effect, Filter, Flips, Lockout, Pokemons, Property, PutOntoBench, Stage, Trigger, Type, Whose,
 };
 pub use crate::game::action::ConditionKind::{Asleep, Burned, Confused, Paralyzed, Poisoned};
 pub use crate::game::action::Zone::{Bench, Deck, Discard, Hand};
@@ -728,13 +728,96 @@ pub fn draw_until(n: u32) -> Effect {
 }
 
 /// "This Pokémon also does `n` damage to itself." Self-damage (`docs/engine.md`, "Knock Outs,
-/// prizes and attacks"): a step of the attack's text, so after its damage to the opponent. No
-/// Weakness, Resistance or effects on the Defending Pokémon; a prevention on the attacker that
-/// covers its own attacks (`prevent_all_damage_from_attacks`) stops it. No choice; writes one
+/// prizes and attacks"): a step of the attack's text, so after its damage to the opponent. The
+/// damage order without Weakness or Resistance: effects on this Pokémon that change the damage it
+/// does (all of it, not only to the opponent's Active) or takes from attacks count, and a
+/// prevention that covers its own attacks (`prevent_all_damage_from_attacks`) stops it. No choice; writes one
 /// `damage` change on the attacker (none when it comes to 0); the check ladder after the attack
 /// Knocks it Out with the Defending Pokémon. Added by Hariyama MEG-73.
 pub fn self_damage(n: u32) -> Effect {
     Effect::SelfDamage { amount: n }
+}
+
+/// "This attack does `n` damage to …", "This attack also does `n` damage to …": an attack's
+/// damage to the Pokémon `to` says: `choose(1, pokemon_in_play(Opponents))` ("1 of your opponent's
+/// Pokémon"), `every(benched_pokemon(Yours))` ("each of your Benched Pokémon"), with
+/// `.that(filter)` and `.with_damage_counters()`. "each Benched Pokémon (both yours and your
+/// opponent's)" is two steps, one a side. It is the attack's whole damage when the card prints
+/// none, and on top of the printed damage otherwise, which comes first: the word is the same.
+///
+/// The damage order (`docs/engine.md`, "Damage to other Pokémon"): Weakness and Resistance only on
+/// the opponent's Active; effects that change the damage this Pokémon's attacks do, unless they
+/// name whom it is done to ("to your opponent's Active Pokémon"); effects on the Pokémon damaged,
+/// and preventions, which stop only the opponent's attacks when they say so. All of it is worked
+/// out before any lands, and a Knock Out waits for the end of the attack (compendium 2160,
+/// 2025-05-29: Flower Curtain still protects while its own Pokémon takes enough to be Knocked Out).
+///
+/// Choices: with `choose(n, …)` one `InPlay` choice of the Pokémon that pass (by bottom card, the
+/// Active first; min = max = `n`, or all of them when there are fewer; asked with one allowed
+/// answer too), one whose damage is prevented among them. `every(…)`: none. Writes one `damage`
+/// change per Pokémon (none for one it comes to 0 on). Does nothing with no Pokémon that passes;
+/// the attack is legal all the same. Only in an attack. Added by Fezandipiti ex ASC-142.
+pub fn damage_to(n: u32, to: Damaged) -> Effect {
+    Effect::Damage {
+        per: n,
+        count: None,
+        to,
+    }
+}
+
+/// "This attack also does `per` damage to … for each …": `damage_to`, `per` × the count read as
+/// the step runs. The count is one of `damage_for_each`'s that needs no coin flip; coin heads
+/// panics. Added by Kyurem ex BLK-28.
+pub fn damage_to_for_each(per: u32, count: DamageCount, to: Damaged) -> Effect {
+    assert!(
+        !matches!(count, DamageCount::Heads(_)),
+        "damage to other Pokémon for coin heads: not a word yet"
+    );
+    Effect::Damage {
+        per,
+        count: Some(count),
+        to,
+    }
+}
+
+/// "`n` of your opponent's Benched Pokémon", for `damage_to`: `choose(1,
+/// benched_pokemon(Opponents))`. The player chooses `n` different ones, or all when there are fewer.
+pub fn choose(n: u32, among: Pokemons) -> Damaged {
+    Damaged {
+        choose: Some(n),
+        ..every(among)
+    }
+}
+
+/// "each of your opponent's Pokémon", for `damage_to`: `every(pokemon_in_play(Opponents))`. The
+/// Active alone (`active_pokemon`) panics: an attack's damage to it is the printed damage, and
+/// damage to "the new Active Pokémon" after a switch in the same attack isn't a word yet.
+pub fn every(among: Pokemons) -> Damaged {
+    assert!(
+        among.only != Some(Zone::Active),
+        "damage to only the Active Pokémon: not a word yet"
+    );
+    Damaged {
+        among,
+        filter: Filter::any(),
+        with_counters: false,
+        choose: None,
+    }
+}
+
+impl Damaged {
+    /// "1 of your opponent's Benched Pokémon ex": only those whose top card passes.
+    pub fn that(self, filter: Filter) -> Damaged {
+        Damaged { filter, ..self }
+    }
+
+    /// "that has any damage counters on it", as the step runs.
+    pub fn with_damage_counters(self) -> Damaged {
+        Damaged {
+            with_counters: true,
+            ..self
+        }
+    }
 }
 
 /// "Put `n` damage counters on …": damage counters placed by an effect (`docs/engine.md`,
@@ -1537,6 +1620,15 @@ pub fn holder() -> Target {
 pub fn your_pokemon() -> Target {
     Target {
         role: Role::YourPokemon,
+        filter: None,
+        is: None,
+    }
+}
+
+/// "your Benched Pokémon": each of the source's owner's Benched Pokémon. Added by Shaymin DRI-10.
+pub fn your_benched_pokemon() -> Target {
+    Target {
+        role: Role::YourBenched,
         filter: None,
         is: None,
     }

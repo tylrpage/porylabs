@@ -303,9 +303,6 @@ fn an_unsupported_special_energy_uses_the_attachment_and_pays_no_cost() {
 /// Active Spot, you may shuffle it and all attached cards into your deck."), and Beam {P} 10.
 const ABRA: &str = "TWM-80";
 const PSYCHIC: &str = "MEE-5";
-/// Fezandipiti ex (ASC-142): the Flip the Script Ability, and Cruel Arrow {C}{C}{C}: "This
-/// attack does 100 damage to 1 of your opponent's Pokémon. (…)"
-const FEZANDIPITI_EX: &str = "ASC-142";
 const DARKNESS: &str = "MEE-7";
 
 #[test]
@@ -329,11 +326,11 @@ fn an_unsupported_ability_is_not_offered_but_a_supported_attack_works() {
 
 #[test]
 fn an_unsupported_pokemons_attack_and_ability_are_not_offered() {
-    unsupported(FEZANDIPITI_EX);
-    let s = testing::attacker_ready(FEZANDIPITI_EX, DARKNESS, 1);
-    let fezandipiti = s.state().players[0].active.as_ref().unwrap().stack[0];
+    unsupported(testing::UNSUPPORTED_POKEMON);
+    let s = testing::attacker_ready(testing::UNSUPPORTED_POKEMON, DARKNESS, 1);
+    let pokemon = s.state().players[0].active.as_ref().unwrap().stack[0];
     assert_eq!(
-        offered(&s, &Command::UseAbility { pokemon: fezandipiti }),
+        offered(&s, &Command::UseAbility { pokemon }),
         Some(Err(Reason::AbilityUnsupported))
     );
     assert_eq!(

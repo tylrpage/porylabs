@@ -2,3 +2,4 @@
 
 pub(super) mod brave_bangle;
 pub(super) mod hilda;
+pub(super) mod sigilyph;

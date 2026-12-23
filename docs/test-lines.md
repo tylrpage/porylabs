@@ -82,7 +82,7 @@ any card that neither draws, searches nor is a piece of the line.
 
 ## 5. Mega Rayquaza ex: 7 Energy, Fezandipiti ex or a second Rayquaza (waits)
 
-- **Waits for:** Mega Rayquaza ex, Terapagos ex, Fezandipiti ex, Crispin, Glass Trumpet,
+- **Waits for:** Mega Rayquaza ex, Terapagos ex, Crispin, Glass Trumpet,
   and a goal the language can't say yet: an amount of Energy in total, across all your Pokémon
   (owner: the total only, no count for the Bench), of Fire and Lightning together.
 - **Goal:** Mega Rayquaza ex can use Storm Emerald, with at least 7 Fire and Lightning Energy on

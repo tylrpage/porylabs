@@ -17,7 +17,7 @@ Each row is a value of the word's fields, and what its description says:
 
 What a card may do now, what it costs and which cards it takes at least are the engine's.
 
-**165 words: 97 read, 58 needing nothing, 10 not known for some value** (6 of those only for what they may bring besides what is read).
+**171 words: 98 read, 63 needing nothing, 10 not known for some value** (6 of those only for what they may bring besides what is read).
 
 ## Not known
 
@@ -539,7 +539,7 @@ How many cards a step takes, or what an amount counts.
 <details>
 <summary><code>cards_in_your_hand</code>: nothing</summary>
 
-- in `damage_for_each`, in `damage_counters_for_each`: nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
+- in `damage_for_each`, in `damage_counters_for_each`, in `damage_to_for_each`: nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
 
 </details>
 
@@ -574,7 +574,7 @@ How many cards a step takes, or what an amount counts.
 <details>
 <summary><code>prize_cards_your_opponent_took</code>: nothing</summary>
 
-- in `damage_for_each`, in `damage_counters_for_each`: nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
+- in `damage_for_each`, in `damage_counters_for_each`, in `damage_to_for_each`: nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
 
 </details>
 
@@ -846,7 +846,7 @@ Which cards a step takes or a need asks for: passed on as written, and whether a
 </details>
 
 <details>
-<summary><b>Damage, Special Conditions and the next turn</b> (23 words: 1 read, 19 needing nothing, 3 not known for some value)</summary>
+<summary><b>Damage, Special Conditions and the next turn</b> (28 words: 1 read, 24 needing nothing, 3 not known for some value)</summary>
 
 What an attack or an effect does to Pokémon rather than to where cards are.
 
@@ -859,6 +859,13 @@ What an attack or an effect does to Pokémon rather than to where cards are.
 
 <details>
 <summary><code>benched_pokemon</code>: nothing</summary>
+
+- `Yours`, `Opponents`: nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
+
+</details>
+
+<details>
+<summary><code>choose</code>: nothing</summary>
 
 - `Yours`, `Opponents`: nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
 
@@ -880,6 +887,20 @@ What an attack or an effect does to Pokémon rather than to where cards are.
 
 <details>
 <summary><code>damage_for_each</code>: nothing</summary>
+
+- nothing: an attack's damage, and the turn ends with the attack
+
+</details>
+
+<details>
+<summary><code>damage_to</code>: nothing</summary>
+
+- nothing: an attack's damage, and the turn ends with the attack
+
+</details>
+
+<details>
+<summary><code>damage_to_for_each</code>: nothing</summary>
 
 - nothing: an attack's damage, and the turn ends with the attack
 
@@ -910,6 +931,13 @@ What an attack or an effect does to Pokémon rather than to where cards are.
 <summary><code>during_your_next_turn</code>: nothing</summary>
 
 - nothing: an attack's, in force during a later turn
+
+</details>
+
+<details>
+<summary><code>every</code>: nothing</summary>
+
+- `Yours`, `Opponents`: nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
 
 </details>
 
@@ -1005,6 +1033,13 @@ What an attack or an effect does to Pokémon rather than to where cards are.
 </details>
 
 <details>
+<summary><code>with_damage_counters</code>: nothing</summary>
+
+- nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
+
+</details>
+
+<details>
 <summary><code>your_active_is_now</code>: read</summary>
 
 - `Asleep`, `Confused`, `Paralyzed` (read alike: which one isn't read): changes the Active's Special Conditions
@@ -1015,7 +1050,7 @@ What an attack or an effect does to Pokémon rather than to where cards are.
 </details>
 
 <details>
-<summary><b>Continuous effects</b> (39 words: 21 read, 17 needing nothing, 1 not known for some value)</summary>
+<summary><b>Continuous effects</b> (40 words: 22 read, 17 needing nothing, 1 not known for some value)</summary>
 
 Modifiers and restrictions of a card in play, or of a play "during this turn".
 
@@ -1238,6 +1273,7 @@ Modifiers and restrictions of a card in play, or of a play "during this turn".
 
 - on the player's Pokémon: makes a Retreat Cost less; in force while its card is: attached to a Pokémon; needs a card that is `Pokemon` and `Stage(Basic)` in play
 - on the opponent's Active: makes a Retreat Cost less; for the opponent's Active; in force while its card is: attached to a Pokémon
+- on `damage_to`'s Pokémon: nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
 
 </details>
 
@@ -1281,6 +1317,14 @@ Modifiers and restrictions of a card in play, or of a play "during this turn".
 <summary><code>while_holder</code>: read</summary>
 
 - makes a Retreat Cost less; in force while its card is: attached to a Pokémon; needs its Pokémon Active
+
+</details>
+
+<details>
+<summary><code>your_benched_pokemon</code>: read</summary>
+
+- any: makes a Retreat Cost less; in force while its card is: attached to a Pokémon; needs any card on the Bench
+- `.that(filter)`: makes a Retreat Cost less; in force while its card is: attached to a Pokémon; needs a card that is `Pokemon` and `Stage(Basic)` on the Bench
 
 </details>
 

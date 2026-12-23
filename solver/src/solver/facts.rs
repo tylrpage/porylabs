@@ -279,7 +279,8 @@ impl Effect {
             | Effect::Modes(_)
             | Effect::Lockout(_)
             | Effect::SelfDamage { .. }
-            | Effect::AttackDamage { .. } => q,
+            | Effect::AttackDamage { .. }
+            | Effect::Damage { .. } => q,
             // Its Knock Out may take Prize cards; a count of the hand reads its size.
             Effect::Counters { count, .. } => EffectFacts {
                 classified: false,
@@ -463,6 +464,7 @@ impl Effect {
             | Effect::ThisTurn(_)
             | Effect::SelfDamage { .. }
             | Effect::AttackDamage { .. }
+            | Effect::Damage { .. }
             | Effect::Counters { .. }
             | Effect::MoveCounters { .. }
             | Effect::Unclassified => Vec::new(),

@@ -434,7 +434,8 @@ Built so far: when the check ladder runs, HP, taking Prize cards and the solver'
 (M8 01, "Turns" above); the whole damage order and self-damage (M8 02, Modifiers below;
 `engine/damage.rs`); the Knock Out queries and Prize-card modifiers (M8 03:
 `queries::knocked_out_last_turn`, `knocked_out_by_attack_damage`, `continuous::prizes_owed`);
-damage counters placed by an effect (M8 06); "is damaged by an attack" triggers (M8 08).
+damage counters placed by an effect (M8 06); "is damaged by an attack" triggers (M8 08); an
+attack's damage to Pokémon other than the Active (M6d 11, Damage to other Pokémon below).
 
 - **When the check ladder runs**: after each complete action (an attack, an Ability, a
   played Trainer, a retreat) and after Checkup, never in the middle of one: a Pokémon that an
@@ -488,13 +489,39 @@ damage counters placed by an effect (M8 06); "is damaged by an attack" triggers 
   and Abilities) is a modifier kind still to add with its card. A Knock Out they cause waits
   for the check ladder after the action; after an Ability or a Trainer the turn goes on.
 - **Self-damage** ("This Pokémon also does 70 damage to itself") is damage from an attack,
-  placed after the damage to the opponent: no Weakness, Resistance or effects on the
-  Defending Pokémon, but prevention on the attacker stops it. When both Pokémon are Knocked
-  Out, each player takes their prizes and the promote order is as above. Built (M8 02): a
-  step of the attack's text (`self_damage(n)`, Hariyama's Wild Press), so after the damage to
-  the opponent; effects on the attacker don't apply to it either, and only a prevention that
-  covers the Pokémon's own attacks stops it ("prevent all damage done to this Pokémon by
-  attacks"), not one limited to "attacks from your opponent's Pokémon".
+  placed after the damage to the opponent, in the same damage order as any other damage the
+  attack does (Damage to other Pokémon, next). When both Pokémon are Knocked Out, each player
+  takes their prizes and the promote order is as above. Built (M8 02): a step of the attack's
+  text (`self_damage(n)`, Hariyama's Wild Press), so after the damage to the opponent. An effect
+  that changes the damage the Pokémon's attacks do changes it, unless it names the opponent's
+  Pokémon; so does "takes less damage from attacks" on the attacker
+  ([compendium 1822](https://compendium.pokegym.net/ruling/1822/), 2023-03-30;
+  [995](https://compendium.pokegym.net/ruling/995/), 2011-11-17; until M6d 11 the engine left
+  both out). Only a prevention that covers the Pokémon's own attacks stops it ("prevent all
+  damage done to this Pokémon by attacks"), not one limited to "attacks from your opponent's
+  Pokémon".
+- **Damage to other Pokémon** ("This attack (also) does 30 damage to 1 of your opponent's Benched
+  Pokémon", "… to each of your Benched Pokémon"): one step, `Effect::Damage` (`damage_to`), for
+  every such attack. Its fields say whose Pokémon, where (the Bench, or anywhere in play), which of
+  them (a filter, "that has any damage counters on it"), and how many the player chooses, or all of
+  them; it is the attack's whole damage when the card prints none and on top of it otherwise. "Both
+  yours and your opponent's" is two steps. Built (M6d 11):
+  - **The damage order** is the one of all attack damage (`engine::damage::steps`, asked with the
+    Pokémon hit): Weakness, Resistance and "isn't affected by any effects on your opponent's Active
+    Pokémon" count only on the opponent's Active. An effect on the attacker changes it, unless it
+    names whom the damage is done to ("to your opponent's Active Pokémon")
+    ([437](https://compendium.pokegym.net/ruling/437/), 2011-12-15;
+    [158](https://compendium.pokegym.net/ruling/158/), 2019-05-02;
+    [2345](https://compendium.pokegym.net/ruling/2345/), 2026-05-21). Effects on the Pokémon hit
+    and prevention apply wherever it is; "by attacks from your opponent's Pokémon" doesn't stop
+    damage to the attacker's own side.
+  - **All at once.** The step works out every amount before any lands, and Knock Outs wait for the
+    check ladder after the attack, so an Ability that prevents damage still protects the others
+    while its own Pokémon takes enough to be Knocked Out
+    ([2160](https://compendium.pokegym.net/ruling/2160/), 2025-05-29).
+  - **The choice** is one `InPlay` pick of that many different Pokémon, or of all of them when there
+    are fewer (no ruling found; the attack does as much as it can). One whose damage is prevented
+    may be chosen.
 - **An attack's own damage rules** (**attack rules**), on the attack's script in its card file: "If …, this attack
   does nothing" (checked before any damage or text; no damage, no text, the turn still ends);
   "isn't affected by Weakness or Resistance" (skips steps 3–4); "isn't affected by any

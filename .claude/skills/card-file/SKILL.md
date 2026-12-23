@@ -45,7 +45,7 @@ unsupported there; that's expected.
 it can't be fully supported"). Skip, and say so in your report, any card whose file can't
 make it fully supported (every Ability and every attack with text has an effect), and take
 the next one. That rules out a card with any part that needs a rules layer the engine hasn't
-built (damage other than a flat number is built: `damage_for_each`; a count it doesn't have yet
+built (damage other than a flat number is built: `damage_for_each`; damage to other Pokémon: `damage_to`; a count it doesn't have yet
 is a new word). A
 continuous effect of a kind declared but not applied yet is fine: support is against the analyses offered (ADR 0006,
 `docs/engine.md`, "Status"): a part without its effect makes the card unsupported only when an
@@ -223,6 +223,11 @@ card that added it. Read the doc comment before using a word.
 | `opponents_active_is_now(Poisoned)` (Burned, Asleep, Confused, Paralyzed) | Special Condition | Exeggcute |
 | `discard_tools_in_play(up_to(2))` | Choose up to 2 Pokémon Tools attached to Pokémon (yours or your opponent's) and discard them. | Tool Scrapper |
 | `self_damage(70)` | "This Pokémon also does 70 damage to itself." (after the damage to the opponent) | Hariyama |
+| `damage_to(100, to)` | "This attack does 100 damage to …", "This attack also does 100 damage to …": an attack's damage to Pokémon other than the printed damage's, whole or on top (the word is the same); no Weakness or Resistance on the Bench; "both yours and your opponent's" is two steps | Fezandipiti ex |
+| `damage_to_for_each(10, count, to)` | "This attack also does 10 damage to … for each …" (`damage_for_each`'s counts with no coin flip) | Kyurem ex BLK-28 |
+| `choose(1, pokemon_in_play(Opponents))` | where, for `damage_to`: "1 of your opponent's Pokémon" (`benched_pokemon(…)`: Benched; one `InPlay` choice of n, or all with fewer) | Fezandipiti ex, Steven's Skarmory |
+| `every(benched_pokemon(Yours))` | where, for `damage_to`: "each of your Benched Pokémon" (no choice; the Active alone panics) | Emolga TWM-69 |
+| `.that(filter)`, `.with_damage_counters()` (on `choose` or `every`) | "Pokémon ex"; "that has any damage counters on it" | Mewtwo ex 30C-64, Hippowdon DRI-106 |
 | `flip_a_coin()` | Flip a coin. | Zeraora |
 | `.if_heads(step)` (on a coin flip) | If heads, … | Zeraora |
 | `damage_for_each(per, count)` | damage other than a flat number, from the printed sign: "60×" per × count, "10+" printed + per × count, "100-" printed − per × count (not below 0); the attack's first step, it places the damage (flips first); required for such an attack, never on a flat one | Riolu PRE-50, Pecharunt ex, Mega Kangaskhan ex |
@@ -325,7 +330,7 @@ card that added it. Read the doc comment before using a word.
 |---|---|---|
 | `attack_cost(more(&[Colorless]))` | "attacks … cost {C} more" (`less(…)`, `set(&[…])` too) | Nighttime Mine |
 | `retreat_cost(less(&[Colorless, Colorless]))` | "The Retreat Cost of … is {C}{C} less" (`set(&[])`: "has no Retreat Cost") | Air Balloon |
-| `.to(target)` | whom it applies to, when not the holder: `your_pokemon()`, `opponents_active()`, `each_pokemon_in_play()` | Nighttime Mine |
+| `.to(target)` | whom it applies to, when not the holder: `your_pokemon()`, `your_benched_pokemon()` (Shaymin DRI-10), `opponents_active()`, `each_pokemon_in_play()` | Nighttime Mine |
 | `.that(filter)` | on a target: only those whose top card passes ("each Tera Pokémon": `.that(pokemon().tera())`) | Nighttime Mine |
 | `.when_holder(filter)` | "If the Pokémon this card is attached to …", "The {G} Pokémon this card is attached to" | Growing Grass Energy |
 | `.of_attack("Name")` | the attack's own cost text, on a Pokémon's `continuous:` | test-only Discount Test Pokémon |

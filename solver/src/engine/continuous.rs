@@ -132,6 +132,8 @@ pub enum Role {
     Holder,
     /// Each of the source owner's Pokémon in play.
     YourPokemon,
+    /// Each of the source owner's Benched Pokémon ("your Benched Pokémon").
+    YourBenched,
     /// The opponent's Active Pokémon.
     OpponentsActive,
     /// Each Pokémon in play, both players' ("each Tera Pokémon in play (both yours and your
@@ -590,6 +592,7 @@ fn applies(s: &Session, placed: &Placed, whose: Player, target: Id) -> bool {
     let role = match e.target.role {
         Role::Holder => placed.holder == Some(target),
         Role::YourPokemon => whose == placed.owner,
+        Role::YourBenched => whose == placed.owner && !is(s, target, InPlay::Active),
         Role::OpponentsActive => whose != placed.owner && is(s, target, InPlay::Active),
         Role::EachPokemonInPlay => true,
         Role::Opponent => false,
@@ -607,7 +610,11 @@ fn applies(s: &Session, placed: &Placed, whose: Player, target: Id) -> bool {
 fn applies_to_player(s: &Session, placed: &Placed, player: Player) -> bool {
     let role = match placed.effect.target.role {
         Role::Opponent => player != placed.owner,
-        Role::Holder | Role::YourPokemon | Role::OpponentsActive | Role::EachPokemonInPlay => false,
+        Role::Holder
+        | Role::YourPokemon
+        | Role::YourBenched
+        | Role::OpponentsActive
+        | Role::EachPokemonInPlay => false,
     };
     role && holder_holds(s, placed)
 }
@@ -898,16 +905,16 @@ fn modifiers_from(s: &Session, whose: Player, bottom: Id, skip_on_it: bool) -> V
 }
 
 /// Damage step 2's modifiers for an attack by `attacker` (owned by `player`, using the attack
-/// named `attack`) on `defender`: each `DamageDone` amount that applies. One that targets the
-/// opponent's Active (Brave Bangle) applies to its holder's attacks against that Pokémon when
-/// it passes the target's filter; any other applies to the attacks of the Pokémon it targets
-/// (the holder, your Pokémon), an attack's own only to that attack.
+/// named `attack`) on `hit`, a Pokémon of `whose`: each `DamageDone` amount that applies. One
+/// that targets the opponent's Active (Brave Bangle) applies to its holder's attacks against that
+/// Pokémon when it passes the target's filter; any other applies to the attacks of the Pokémon it
+/// targets (the holder, your Pokémon), an attack's own only to that attack.
 pub(crate) fn damage_done(
     s: &Session,
     player: Player,
     attacker: Id,
     attack: &str,
-    defender: Option<Id>,
+    (whose, hit): (Player, Id),
 ) -> Vec<Amount> {
     in_play(s)
         .into_iter()
@@ -926,7 +933,7 @@ pub(crate) fn damage_done(
                         Some(holder) => holder == attacker,
                         None => placed.owner == player,
                     };
-                    by_holder && defender.is_some_and(|d| applies(s, &placed, 1 - player, d))
+                    by_holder && applies(s, &placed, whose, hit)
                 }
                 _ => applies(s, &placed, player, attacker),
             };
@@ -935,7 +942,7 @@ pub(crate) fn damage_done(
         .collect()
 }
 
-/// Damage step 5's modifiers: each `DamageTaken` amount that applies to the Defending Pokémon
+/// Damage step 5's modifiers: each `DamageTaken` amount that applies to the Pokémon damaged,
 /// `bottom`, owned by `whose`.
 /// `skip_on_it`: leave out the effects on the Pokémon itself (`on_it`), for an attack whose
 /// damage "isn't affected by any effects on your opponent's Active Pokémon".

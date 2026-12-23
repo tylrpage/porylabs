@@ -13,6 +13,32 @@ file lands.
 - **Discard an Energy from the opponent's Active** (1): Goldeen PRE-20 (Whirlpool).
 - **Ability condition ("has the Festival Lead Ability")** (1): Thwackey TWM-15.
 
+- **An attack's damage to Pokémon other than the Active** (`damage_to`, built, #276). Written with
+  it: Fezandipiti ex ASC-142, Steven's Skarmory DRI-142, Emolga TWM-69, Mewtwo ex 30C-64, Hippowdon
+  DRI-106, Kyurem ex BLK-28, Sigilyph WHT-38, Shaymin DRI-10. It completes these with no other word
+  (the most played, Fezandipiti ex, is written; none of these is in the test decklists, so they are
+  in set order): Cinderace ex ASC-38, Shaymin TEF-13 ("ex or V": no Pokémon V is
+  Standard), Turtonator TEF-35, Pikachu TEF-51, Iron
+  Valiant TEF-79, Girafarig TWM-83, Sandslash TWM-98, Pawmi SCR-56, Ninetales SSP-17, Centiskorch
+  SSP-28, Mantine SSP-40, Latios SSP-77, Vaporeon ex PRE-23, Suicune PRE-24, Regice JTG-42, Hop's
+  Sandaconda JTG-87, Hop's Corviknight JTG-108, Hop's Zacian ex JTG-111, Cynthia's Milotic DRI-53,
+  Manectric DRI-76, Zebstrika WHT-32, Raboot MEG-27, Frosmoth MEG-43, Stonjourner MEG-81, Lopunny
+  MEG-108, Gloom PFL-2, Prinplup PFL-28, Glastrier ASC-54, Mega Starmie ex POR-21, Diggersby POR-65,
+  Pikachu 30C-25, Pikachu 30C-38, Zeraora 30C-57, Groudon 30C-82, Lucario 30C-83, Ferrothorn
+  30C-104, Shaymin DLR-8, Meowscarada ex DLR-14, Cyclizar DLR-76.
+- **Discard or shuffle away Energy from this Pokémon**, beside `damage_to` (4, most played first):
+  Kyurem SFA-47 (Trifrost; also Plasma Bane), Wellspring Mask Ogerpon ex PRE-27 (Torrential Pump),
+  Zeraora DRI-78 (Thunder Raid), Mega Skarmory ex POR-55 (Sonic Ripper).
+- **Damage to the new Active Pokémon after a switch in the same attack**: Mawile TEF-112
+  (`every(active_pokemon(…))` panics until this is a word).
+- **Values `damage_to` doesn't take yet**: a count of Energy attached (Ferrothorn WHT-69) or of
+  damage counters on the Pokémon hit (Team Rocket's Sneasel DRI-128); "isn't affected by any effects
+  on those Pokémon" (Iron Crown ex TEF-81); "except this Pokémon" (Raichu TEF-52); the same Pokémon
+  chosen more than once (Arboliva ex); a coin for each Pokémon (Mega Zygarde ex); "that has any
+  Special Energy attached" (Mandibuzz PBL-50).
+- **"isn't affected by Resistance" alone**: Excadrill ex BLK-46 (Rock Tumble; Piercing Drill is
+  `damage_to`).
+
 Closed 2026-12-04 (words in `docs/engine.md`, "Words from card-gaps.md"): the evolve trigger,
 a discard-pile search into the deck, one-of-each searches (no word: one search per kind),
 the Stage, Evolution and Energy filters, draws for each Benched Pokémon or discarded card,
@@ -34,10 +60,9 @@ Active Spot, Abilities or lockouts; pure damage, prevention and prize cards wait
 
 **M8** (the engine parts card text needs, built before the card run; order and design in
 `docs/engine.md`, "Knock Outs, prizes and attacks (M8)"; written as each layer lands):
-- **Damage order, prevention**: Battle Cage PFL-85, Shaymin DRI-10 (Flower Curtain), Rabsca
+- **Damage order, prevention**: Battle Cage PFL-85, Rabsca
   TEF-24 (Spherical Shield), Gladion's Final Battle PBL-77 (also a "last card in hand"
-  condition), Lillie's Clefairy ex ASC-76 (Fairy Zone is Weakness), Hariyama MEG-73 (Wild
-  Press self-damage; Heave-Ho Catcher uses existing words), Rellor TEF-23 (self-damage).
+  condition), Lillie's Clefairy ex ASC-76 (Fairy Zone is Weakness), Rellor TEF-23 (self-damage).
 - **Knock Out queries and prizes**: Unfair Stamp TWM-165 (its card file is written in
   `solver/src/cards/twm/`, not registered; owner call, #138). The solver handles it
   (blocked for the turn without a Knock Out, an Item that shuffles the hand in and draws;

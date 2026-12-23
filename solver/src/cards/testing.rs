@@ -204,6 +204,10 @@ pub const STURDY_POKEMON: &str = "TEST-49";
 /// for the unsupported-card tests (a real card there gets supported later and breaks them).
 pub const UNSUPPORTED_TOOL: &str = "TEST-50";
 
+/// A test-only Basic Pokémon with an Ability and an attack with text, and no card file, so both
+/// stay without an effect (Fezandipiti ex did until it got its card file).
+pub const UNSUPPORTED_POKEMON: &str = "TEST-63";
+
 /// A test-only Item: "Put an Item card from your discard pile into your hand."
 /// (`test_only/item_recovery_item.rs`). No real card file takes an Item back from the discard
 /// pile; this one lets the map of ways' tests take Switch back (ticket M6c 06).
@@ -410,7 +414,11 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "pokemon", "name": "Filler Test Pokémon ex", "stage": "Stage 2", "evolvesFrom": "No Pokémon", "hp": 320,
      "types": ["Dragon"], "tags": ["Tera", "ex"], "abilities": [],
      "attacks": [{"name": "Fill", "cost": ["Colorless"], "damage": "70", "text": ""}],
-     "retreat": 1, "rules": [], "id": "TEST-62"}
+     "retreat": 1, "rules": [], "id": "TEST-62"},
+    {"kind": "pokemon", "name": "Unsupported Test Pokémon", "stage": "Basic", "hp": 70, "types": ["Colorless"], "tags": [],
+     "abilities": [{"name": "Unread", "text": "A test-only Ability with no effect in a card file."}],
+     "attacks": [{"name": "Unread Arrow", "cost": ["Colorless"], "damage": "", "text": "A test-only attack with no effect in a card file."}],
+     "retreat": 1, "rules": [], "id": "TEST-63"}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {
@@ -977,6 +985,23 @@ pub fn attack(s: &mut Session, position: u8) -> Vec<ChangeKind> {
     let node = &s.record().nodes[at];
     assert!(matches!(node.action.kind, ActionKind::Attack { .. }), "{node:?}");
     node.action.changes.iter().map(|c| c.kind.clone()).collect()
+}
+
+/// As `attack`, answering its one choice with these Pokémon (by bottom card).
+pub fn attack_choosing(s: &mut Session, position: u8, picks: &[Id]) -> Vec<ChangeKind> {
+    let at = s.record().nodes.len();
+    s.submit(Command::Attack { attack: position }).unwrap();
+    let picks: Vec<Pick> = picks.iter().map(|&id| Pick::Card(id)).collect();
+    s.answer(&picks).unwrap();
+    let node = &s.record().nodes[at];
+    assert!(matches!(node.action.kind, ActionKind::Attack { .. }), "{node:?}");
+    node.action.changes.iter().map(|c| c.kind.clone()).collect()
+}
+
+/// The player's Benched Pokémon, by their bottom cards.
+pub fn benched(s: &Session, player: Player) -> Vec<Id> {
+    let bench = &s.state().players[player as usize].bench;
+    bench.iter().map(|pk| pk.stack[0]).collect()
 }
 
 /// The opponent's Active Pokémon, by its bottom card.

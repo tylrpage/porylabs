@@ -271,9 +271,13 @@ pub(crate) fn effect(effect: &Effect) -> Sort {
         ),
         Effect::Modes(_) => Read(Steps, "each mode's steps read as their own entry"),
         Effect::ThisTurn(e) => continuous(e),
-        Effect::SelfDamage { amount: _ } | Effect::AttackDamage { per: _, count: _ } => {
-            Hole(Decklist, KNOCK_OUT)
-        }
+        Effect::SelfDamage { amount: _ }
+        | Effect::AttackDamage { per: _, count: _ }
+        | Effect::Damage {
+            per: _,
+            count: _,
+            to: _,
+        } => Hole(Decklist, KNOCK_OUT),
         Effect::Counters { per: _, count: _, on } => counters_on(*on),
         Effect::MoveCounters {
             count: _,
@@ -566,6 +570,10 @@ fn fields(e: &Effect, out: &mut Vec<Sort>) {
         Effect::MoveAttached { filter: f } | Effect::Devolve { filter: f } => out.extend(filter(f)),
         Effect::DiscardTools { count: c } | Effect::MoveCounters { count: c, .. } => out.push(count(*c)),
         Effect::AttackDamage { per: _, count: c } => out.push(damage_count(*c)),
+        Effect::Damage { per: _, count: c, to } => {
+            out.extend(c.map(damage_count));
+            out.extend(filter(&to.filter));
+        }
         Effect::Counters {
             per: _,
             count: c,
@@ -716,7 +724,7 @@ fn continuous(effect: &ContinuousEffect) -> Sort {
     };
     let opponents = match target.role {
         Role::OpponentsActive | Role::Opponent => true,
-        Role::Holder | Role::YourPokemon | Role::EachPokemonInPlay => false,
+        Role::Holder | Role::YourPokemon | Role::YourBenched | Role::EachPokemonInPlay => false,
     };
     if played && opponents {
         return Nothing(OPPONENTS);
@@ -820,6 +828,7 @@ fn target(target: &Target) -> Sort {
     match role {
         Role::Holder
         | Role::YourPokemon
+        | Role::YourBenched
         | Role::OpponentsActive
         | Role::EachPokemonInPlay
         | Role::Opponent => Read(Judged, APPLIED),

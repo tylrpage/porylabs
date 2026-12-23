@@ -52,9 +52,10 @@ pub(super) const MOST: u64 = 600_000;
 const PART: usize = 12;
 
 /// The words whose hiding lowers no odds on any of these boards; why is in `NO_DIFFERENCE`.
-pub(super) const SILENT: [&str; 22] = [
+pub(super) const SILENT: [&str; 23] = [
     "AttackDamage",
     "Counters",
+    "Damage",
     "DamageTaken",
     "FlipCoin",
     "HandToDeckBottom",
@@ -256,6 +257,7 @@ pub(super) fn moves(e: &Effect) -> Vec<(Kinds, Filter)> {
         | Effect::Lasting(_)
         | Effect::SelfDamage { .. }
         | Effect::AttackDamage { .. }
+        | Effect::Damage { .. }
         | Effect::Counters { .. }
         | Effect::MoveCounters { .. }
         | Effect::Unclassified => Vec::new(),
@@ -311,6 +313,10 @@ impl Wants {
         e.when.into_iter().for_each(|c| self.condition(c));
         self.at
             .extend(e.condition.iter().map(|f| (Spot::Active, f.clone())));
+        if e.target.role == Role::YourBenched {
+            let which = e.target.filter.clone().unwrap_or_else(crate::cards::dsl::pokemon);
+            self.at.push((Spot::Bench, which));
+        }
         if matches!(e.target.role, Role::YourPokemon | Role::EachPokemonInPlay) {
             self.at
                 .extend(e.target.filter.iter().map(|f| (Spot::Active, f.clone())));

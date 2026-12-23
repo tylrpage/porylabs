@@ -312,7 +312,8 @@ const OPPONENTS: &str = "only the opponent's cards or Pokémon";
 
 /// The words whose hiding lowers no odds on these small boards, and why, or where they do.
 /// `every_word.rs` has more boards and its own shorter list.
-pub(super) const NO_DIFFERENCE: [(&str, &str); 36] = [
+pub(super) const NO_DIFFERENCE: [(&str, &str); 37] = [
+    ("Damage", DAMAGE),
     ("Devolve", ANOTHER_BOARD),
     ("DiscardTools", ANOTHER_BOARD),
     ("EvolveSkippingStage1", ANOTHER_BOARD),

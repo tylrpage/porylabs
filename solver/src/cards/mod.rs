@@ -200,8 +200,10 @@ const ALL: &[fn() -> CardDef] = &[
     asc::boss_s_orders::def,
     asc::buddy_buddy_poffin::def,
     asc::dragapult_ex::def,
+    asc::fezandipiti_ex::def,
     asc::fighting_gong::def,
     set_30c::exeggcute::def,
+    set_30c::mewtwo_ex::def,
     set_30c::poke_pad::def,
     set_30c::switch::def,
     set_30c::ultra_ball::def,
@@ -219,10 +221,14 @@ const ALL: &[fn() -> CardDef] = &[
     asc::team_rocket_s_transceiver::def,
     asc::tool_scrapper::def,
     blk::genesect_ex::def,
+    blk::kyurem_ex::def,
     cri::magnetic_metal_energy::def,
     cri::special_red_card::def,
     dri::cynthia_s_power_weight::def,
+    dri::hippowdon::def,
     dri::sacred_ash::def,
+    dri::shaymin::def,
+    dri::steven_s_skarmory::def,
     jtg::dunsparce::def,
     jtg::lillies_pearl::def,
     jtg::spiky_energy::def,
@@ -240,6 +246,7 @@ const ALL: &[fn() -> CardDef] = &[
     pfl::wondrous_patch::def,
     pfl::dawn::def,
     pfl::gligar::def,
+    pfl::pawmi::def,
     pfl::punk_helmet::def,
     pre::dudunsparce::def,
     pre::festival_grounds::def,
@@ -268,11 +275,13 @@ const ALL: &[fn() -> CardDef] = &[
     tef::mr_mime::def,
     tef::sableye::def,
     tef::zeraora::def,
+    twm::emolga::def,
     twm::lana_s_aid::def,
     twm::lucky_helmet::def,
     twm::secret_box::def,
     wht::brave_bangle::def,
     wht::hilda::def,
+    wht::sigilyph::def,
 ];
 
 /// A card file's effect, keyed by the card's display print.
@@ -832,8 +841,8 @@ mod tests {
         assert_eq!(parts_of("TEF-63"), ["Look-Alike Show"]);
         // Abra (TWM-80): the Teleporter Ability, and Beam 10 vanilla.
         assert_eq!(parts_of("TWM-80"), ["Teleporter"]);
-        // Fezandipiti ex (ASC-142): the Flip the Script Ability and Cruel Arrow.
-        assert_eq!(parts_of("ASC-142"), ["Flip the Script", "Cruel Arrow"]);
+        // Both, on a test-only card.
+        assert_eq!(parts_of(testing::UNSUPPORTED_POKEMON), ["Unread", "Unread Arrow"]);
         // Supported, or a card that's unsupported as a whole: no parts to name.
         assert!(parts_of("PRE-80").is_empty());
         assert!(parts_of("SSP-177").is_empty());
