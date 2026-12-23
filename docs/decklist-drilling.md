@@ -282,6 +282,10 @@ the two tech questions. Another link (`/facts`) lists every deck fact, with the 
 rests on and how it did in the newer ones. The build prints how many questions each archetype gave, of the times it was
 picked. The lists come from `node tools/deck-reading/fetch.mjs`.
 
+Archetypes among the choices and right answers show Limitless's icons beside the name (owner, 2026-12-22: names
+alone confuse, such as Lucario Hariyama beside Mega Lucario). The sheet loads them from Limitless; where the
+site's page gets its pictures is open.
+
 A bad question is marked with a note. Marks are saved at once in `drill-marks.json` at the repo's
 root (not committed), each with its whole question, so they stay when the questions are rebuilt; one the
 new build doesn't have is shown at the end.

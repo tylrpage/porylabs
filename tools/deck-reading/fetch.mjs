@@ -2,17 +2,19 @@
 // data/.cache/limitless-api/ (not committed), for the accuracy test (ADR 0016).
 // Keeps each card's print and count, date, placing and archetype name; player names are dropped
 // before saving (web/scripts/decklists/standings.ts). Prints cards.json doesn't have are listed.
+// Each archetype's icon names go to data/.cache/limitless-icons.json, for the drill sheet.
 // The API allows 50 requests per 5 minutes: one run sends at most `--budget` (default 45, never
 // over 50), and a run 5 minutes later carries on with the tournaments it doesn't have yet, or
 // has in an older form.
 //   node tools/deck-reading/fetch.mjs [--budget 45] [--days 42]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { isCurrentForm, readStandings } from '../../web/scripts/decklists/standings.ts'
+import { archetypeIcons, isCurrentForm, readStandings } from '../../web/scripts/decklists/standings.ts'
 import { CardDb } from '../../web/src/cards/db.ts'
 
 const API = 'https://play.limitlesstcg.com/api'
 const DIR = fileURLToPath(new URL('../../data/.cache/limitless-api/', import.meta.url))
+const ICONS = fileURLToPath(new URL('../../data/.cache/limitless-icons.json', import.meta.url))
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`)
   return i < 0 ? fallback : Number(process.argv[i + 1])
@@ -68,11 +70,13 @@ console.log(`${tournaments.length} tournaments over ${byDay.size} days, ${queue.
 
 let saved = 0
 const unknown = new Set()
+const icons = existsSync(ICONS) ? JSON.parse(readFileSync(ICONS, 'utf8')) : {}
 async function worker() {
   while (budget > 0 && queue.length) {
     const t = queue.shift()
     const standings = await get(`/tournaments/${t.id}/standings`).catch((e) => console.log(String(e)))
     if (!standings) continue
+    Object.assign(icons, archetypeIcons(standings))
     const result = readStandings(t.date, standings, db)
     for (const print of result.unknown) unknown.add(print)
     writeFileSync(`${DIR}${t.id}.json`, JSON.stringify(result.saved))
@@ -80,5 +84,6 @@ async function worker() {
   }
 }
 await Promise.all([worker(), worker(), worker(), worker()])
+writeFileSync(ICONS, JSON.stringify(icons))
 console.log(`saved ${saved} tournaments`)
 if (unknown.size) console.log(`${unknown.size} prints not in cards.json: ${[...unknown].sort().join(', ')}`)

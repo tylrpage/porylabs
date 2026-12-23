@@ -13,10 +13,13 @@ export interface ApiCard {
   number: string
 }
 
+/** Limitless's icon names by archetype name: "Alakazam Dudunsparce" → alakazam, dudunsparce. */
+export type ArchetypeIcons = Record<string, string[]>
+
 /** One player's standing, as the API sends it. It has more fields, all about the player. */
 export interface ApiStanding {
   placing: number
-  deck?: { name?: string; [other: string]: unknown }
+  deck?: { name?: string; icons?: string[]; [other: string]: unknown }
   decklist?: Record<string, ApiCard[]>
   [other: string]: unknown
 }
@@ -58,6 +61,13 @@ export function isCurrentForm(saved: unknown): saved is SavedTournament {
 export function cardOf({ name, print }: SavedCard, db: CardDb): Card | undefined {
   const card = db.cardOfPrint(print)
   return card && db.cardsByName(name).includes(card) ? card : undefined
+}
+
+/** The icons of every archetype in a tournament's standings. */
+export function archetypeIcons(standings: ApiStanding[]): ArchetypeIcons {
+  const icons: ArchetypeIcons = {}
+  for (const { deck } of standings) if (deck?.name && deck.icons) icons[deck.name] = deck.icons
+  return icons
 }
 
 /** Copies of each name, all prints and kinds together. */

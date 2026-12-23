@@ -141,6 +141,8 @@ const TRUMPET: TechQuestion = {
 const { otherCard: _, evidence: __, ...rest } = TRUMPET
 const MIGHT: TechQuestion = { ...rest, difficulty: 'medium', why: '10% play it.' }
 
+const ICONS = { Dragapult: ['dragapult'], 'Mega Lucario': ['lucario-mega', 'hariyama'] }
+
 let dir: string
 let file: string
 let close: () => Promise<void> = async () => {}
@@ -156,7 +158,7 @@ afterEach(async () => {
 /** Builds the sheet from these questions and serves it, in place of the one before. */
 async function build(...questions: DrillQuestion[]) {
   await close()
-  const server = sheetServer(questions, [FACT], db, file)
+  const server = sheetServer(questions, [FACT], db, file, ICONS)
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
   close = () => new Promise((done) => server.close(() => done()))
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`
@@ -177,11 +179,24 @@ describe('the drill sheet', () => {
     for (const { print } of [...DRAGAPULT.cards, ...DUSKULL.cards])
       expect(html).toContain(`src="${db.cardOfPrint(print)!.image}"`)
     expect(html).toContain('×2')
-    expect(html).toContain('<strong>Dragapult</strong> 90%')
-    expect(html).toContain('<strong>Dusknoir</strong> 85%')
+    expect(html).toContain('Dragapult</span></strong> 90%')
+    expect(html).toContain('Dusknoir</span></strong> 85%')
     expect(html).toContain('Dreepy says the most.')
     expect(html).toContain('Boss&#39;s Orders')
     expect(html).toContain('Not affiliated with Nintendo')
+  })
+
+  it("shows each choice and right answer with its archetype's icons, or its name alone", async () => {
+    const html = await (await build(EASY)).page()
+    const icon = (name: string) =>
+      `<img src="https://r2.limitlesstcg.net/pokemon/gen9/${name}.png" alt="" height="36">`
+    expect(html).toContain(
+      `<li><span class="archetype">${icon('lucario-mega')}${icon('hariyama')}Mega Lucario</span></li>`,
+    )
+    expect(html).toContain('<li><span class="archetype">Crustle</span></li>')
+    expect(html).toContain(
+      `<strong><span class="archetype">${icon('dragapult')}Dragapult</span></strong> 90%`,
+    )
   })
 
   it('shows count questions with the kinds counted and the spread of counts', async () => {

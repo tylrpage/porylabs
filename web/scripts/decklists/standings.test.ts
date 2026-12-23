@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { CardDb } from '../../src/cards/db.ts'
 import type { CardData } from '../../src/cards/types.ts'
 import {
+  archetypeIcons,
   cardOf,
   countsByName,
   isCurrentForm,
@@ -138,6 +139,14 @@ describe('reading standings', () => {
   it('counts cards by name, all prints and kinds together', () => {
     const { cards } = read(standing([...DUNSPARCE, ...BOSS])).saved.lists[0]
     expect(countsByName(cards)).toEqual({ Dunsparce: 4, "Boss's Orders": 3, 'Fire Energy': 53 })
+  })
+
+  it("reads each archetype's icons, and none for a list without an archetype", () => {
+    const icons = ['alakazam', 'dudunsparce']
+    const decks = [{ name: 'Alakazam Dudunsparce', icons }, { name: 'Unpictured' }, undefined]
+    expect(archetypeIcons(decks.map((deck) => standing([], { deck })))).toEqual({
+      'Alakazam Dudunsparce': icons,
+    })
   })
 
   it('knows the old form, without prints, from the current one', () => {

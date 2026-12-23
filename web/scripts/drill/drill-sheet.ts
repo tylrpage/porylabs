@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { SORTS, writeQuestions } from './questions.ts'
-import { readSaved } from './savedLists.ts'
+import { readIcons, readSaved } from './savedLists.ts'
 import { sheetServer } from './sheet.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -33,7 +33,7 @@ for (const g of gave)
   )
 console.log(`${facts.length} deck facts. Newer lists did not bear out ${failed} more links.`)
 const marks = join(root, 'drill-marks.json')
-sheetServer(questions, facts, db, marks).listen(port, '127.0.0.1', () => {
+sheetServer(questions, facts, db, marks, readIcons(root)).listen(port, '127.0.0.1', () => {
   console.log(`${questions.length} questions from ${tournaments.length} tournaments`)
   console.log(`Open http://localhost:${port}/ (Ctrl+C to stop). Marks are saved in ${marks}`)
 })

@@ -7,6 +7,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { CardDb } from '../../src/cards/db.ts'
+import type { ArchetypeIcons } from '../decklists/standings.ts'
 import type { DeckFact, Evidence, FactLink } from './facts.ts'
 import type { ArchetypeOdds } from './model.ts'
 import { ALL_ENERGY, type CountShare, countsText } from './counts.ts'
@@ -71,13 +72,17 @@ function picture({ print, name, count }: ShownCard, db: CardDb): string {
   return `<li>${image}<span>${escape(name)}${copies}</span></li>`
 }
 
-const oddsLine = (odds: ArchetypeOdds[], bold: boolean) =>
-  odds
-    .map(({ archetype, odds }) => {
-      const name = escape(archetype)
-      return `${bold ? `<strong>${name}</strong>` : name} ${percent(odds)}`
-    })
-    .join(', ')
+/** An archetype as Limitless shows it: its Pokémon's icons, then its name. */
+function archetypeLabel(archetype: string, icons: ArchetypeIcons): string {
+  const images = (icons[archetype] ?? []).map(
+    (icon) =>
+      `<img src="https://r2.limitlesstcg.net/pokemon/gen9/${encodeURIComponent(icon)}.png" alt="" height="36">`,
+  )
+  return `<span class="archetype">${images.join('')}${escape(archetype)}</span>`
+}
+
+const oddsLine = (odds: ArchetypeOdds[]) =>
+  odds.map(({ archetype, odds }) => `${escape(archetype)} ${percent(odds)}`).join(', ')
 
 const LABEL: Record<Sort, string> = {
   easy: 'Easy',
@@ -99,14 +104,20 @@ interface Shown {
   made: string
 }
 
-function archetypeParts(q: SheetArchetypeQuestion): Shown {
+function archetypeParts(q: SheetArchetypeQuestion, icons: ArchetypeIcons): Shown {
   const right = new Set(q.answers.map((a) => a.archetype))
   const others = q.odds.filter((o) => !right.has(o.archetype))
-  const choices = q.choices ? `<p>Choices: ${escape(q.choices.join(', '))}</p>\n` : ''
+  const choices = q.choices
+    ? `<p>Choices:</p>\n<ul class="choices">${q.choices.map((c) => `<li>${archetypeLabel(c, icons)}</li>`).join('')}</ul>\n`
+    : ''
+  const answers = q.answers.map(
+    ({ archetype, odds }) =>
+      `<strong>${archetypeLabel(archetype, icons)}</strong> ${percent(odds)}`,
+  )
   return {
     asks: 'Which deck is this?',
-    right: `${choices}<p>Right: ${oddsLine(q.answers, true)}</p>`,
-    made: `The cards are from: ${escape(q.archetype)}. Not right: ${oddsLine(others, false) || 'nothing at 1% or more'}.`,
+    right: `${choices}<p>Right: ${answers.join(', ')}</p>`,
+    made: `The cards are from: ${escape(q.archetype)}. Not right: ${oddsLine(others) || 'nothing at 1% or more'}.`,
   }
 }
 
@@ -158,10 +169,16 @@ function countParts(q: CountQuestion, db: CardDb): Shown {
   }
 }
 
-function section(q: SheetQuestion, title: string, mark: BadMark | undefined, db: CardDb): string {
+function section(
+  q: SheetQuestion,
+  title: string,
+  mark: BadMark | undefined,
+  db: CardDb,
+  icons: ArchetypeIcons,
+): string {
   const { asks, right, made } =
     q.type === 'archetype'
-      ? archetypeParts(q)
+      ? archetypeParts(q, icons)
       : q.type === 'tech'
         ? techParts(q, db)
         : countParts(q, db)
@@ -253,6 +270,7 @@ function page(
   facts: DeckFact[],
   marks: BadMark[],
   db: CardDb,
+  icons: ArchetypeIcons,
   sort: Sort | undefined,
 ): string {
   const wanted = (q: SheetQuestion) => !sort || sortOf(q) === sort
@@ -261,9 +279,11 @@ function page(
   const here = new Set(all.map(questionKey))
   const earlier = marks.filter((m) => !here.has(questionKey(m.question)) && wanted(m.question))
   const sections = questions.map((q, i) =>
-    section(q, String(i + 1), markOf.get(questionKey(q)), db),
+    section(q, String(i + 1), markOf.get(questionKey(q)), db, icons),
   )
-  const marked = earlier.map((m) => section(m.question, `Marked ${m.markedAt.slice(0, 10)}`, m, db))
+  const marked = earlier.map((m) =>
+    section(m.question, `Marked ${m.markedAt.slice(0, 10)}`, m, db, icons),
+  )
   return document(
     `${questions.length} questions`,
     `${filters(all, facts, sort)}
@@ -288,6 +308,9 @@ h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
 p { margin: .5rem 0; }
 .cards { display: flex; flex-wrap: wrap; gap: .75rem; list-style: none; margin: 0; padding: 0; }
 .cards li { width: 150px; } .cards img { display: block; border-radius: 7px; min-height: 209px; }
+.choices { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; margin: 0; padding: 0; }
+.choices li { border: 1px solid #ccc; border-radius: 7px; padding: .25rem .75rem; }
+.archetype { display: inline-flex; align-items: center; gap: .25rem; vertical-align: middle; }
 .made, footer { color: #666; font-size: .85rem; }
 .mark { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
 .mark textarea { font: inherit; width: 24rem; max-width: 100%; vertical-align: middle; }
@@ -300,7 +323,7 @@ footer { border-top: 1px solid #ccc; padding-top: 1rem; }
 <body>
 <h1>Drill sheet: ${title}</h1>
 ${body}
-<footer>Not affiliated with Nintendo, The Pokémon Company, Creatures or GAME FREAK. Card images link to TCGdex. Lists from Limitless.</footer>
+<footer>Not affiliated with Nintendo, The Pokémon Company, Creatures or GAME FREAK. Card images link to TCGdex. Lists and deck icons from Limitless.</footer>
 <script>${SCRIPT}</script>
 </body>
 </html>
@@ -320,6 +343,7 @@ export function sheetServer(
   facts: DeckFact[],
   db: CardDb,
   marksFile: string,
+  icons: ArchetypeIcons = {},
 ): Server {
   readMarks(marksFile)
   // Every question a page may have open: a mark taken back can be made again.
@@ -349,7 +373,7 @@ export function sheetServer(
         if (json && mark(body)) send(200, 'text/plain', 'saved')
         else send(400, 'text/plain', 'not a question on this sheet')
       } else if (req.method === 'GET' && pathname === '/') {
-        send(200, 'text/html', page(questions, facts, readMarks(marksFile), db, sort))
+        send(200, 'text/html', page(questions, facts, readMarks(marksFile), db, icons, sort))
       } else if (req.method === 'GET' && pathname === '/facts') {
         send(200, 'text/html', factsPage(questions, facts))
       } else send(404, 'text/plain', 'not found')
