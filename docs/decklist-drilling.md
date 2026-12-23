@@ -320,6 +320,13 @@ What the first questions settle, where the rules above leave it open (proposed):
   right one plays them in 5% or more of its lists. An easy question rules out only its other choices. Of two or three
   cards it also says what each could be alone, where that is one to three decks: "Alone, Risky Ruins could be Mega
   Golisopod." A card more decks play isn't mentioned.
+- **A count question shows no unusual card** (owner, 2026-12-22): none that under 10% of the archetype's lists play. Such a
+  card looks like a hint and is only that list's own choice: Chien-Pao in Dhelmise.
+- **A count question's why adds what shifts the count** (owner, 2026-12-22): "Lists with Terapagos ex play more: 86% play
+  2 or more, against 55% without it." It names a card shown, else the one that shifts it most. A card shifts a count
+  (proposed) when it moves the share of lists that play some number or more by 25 points, with 15 different older lists
+  with it and 15 without, and by 15 points the same way in newer lists, with 5 of each. A card
+  in over 80% of the lists is what the deck usually plays, so it isn't named. Not said for all Energy together.
 - **Each clue settles one question** of a sort on the drill sheet, and a thing's 5 questions in the day's set have
   different clues while there are enough. No card shown gives away any right answer, not only the deck it is from.
 - **A question no three cards settle isn't asked** (proposed), at any difficulty: another card is drawn, up to 10.

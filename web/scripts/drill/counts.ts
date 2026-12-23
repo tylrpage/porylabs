@@ -63,6 +63,8 @@ export interface CountTopic {
   type: 'count' | 'energy'
   /** The name counted, or `ALL_ENERGY`. */
   card: string
+  /** The name as the lists write it. None for all Energy. */
+  listName?: string
   /** A print of each kind the archetype plays, the usual one first. None for all Energy. */
   kinds: string[]
   answers: number[]
@@ -135,7 +137,7 @@ export function countTopics(archetype: string, lists: SavedList[], db: CardDb): 
   const topic = (
     copies: number[],
     widest: number,
-    rest: Pick<CountTopic, 'type' | 'card' | 'counts' | 'ownCount'>,
+    rest: Pick<CountTopic, 'type' | 'card' | 'listName' | 'counts' | 'ownCount'>,
     name?: string,
   ): CountTopic[] => {
     const right = rightCounts(copies, widest)
@@ -156,6 +158,7 @@ export function countTopics(archetype: string, lists: SavedList[], db: CardDb): 
       {
         type: basicEnergy ? 'energy' : 'count',
         card: cards[0].name,
+        listName: name,
         counts: (card) => cards.includes(card),
         ownCount: (list) => countsByName(list.cards)[name],
       },

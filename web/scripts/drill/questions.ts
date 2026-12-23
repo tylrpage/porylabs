@@ -15,9 +15,11 @@ import {
 } from '../decklists/standings.ts'
 import { clueText } from './clues.ts'
 import { type CountShare, type CountTopic, countTopics } from './counts.ts'
+import { type CountShift, shiftsOf } from './shifts.ts'
 import {
   type DeckFact,
   type Evidence,
+  evolvesInto,
   factArchetype,
   type FactTopic,
   factTopics,
@@ -163,6 +165,9 @@ export const RULE_SHARE = 0.2
 const MANY_ARCHETYPES = 0.25
 /** each playing it in this share of its lists. */
 const PLAYS_IT = 0.1
+/** A count question shows no card that fewer of the archetype's lists than this play: one looks like a
+ *  hint, and is only one list's own choice (owner, 2026-12-22). */
+const UNUSUAL = 0.1
 /** An archetype is asked about from its lists that this many entries played. */
 const WELL_KNOWN = 5
 /** Hands drawn from one list before it can't be asked about, */
@@ -569,6 +574,41 @@ export function questionWriter(
     return made
   }
 
+  /** The share of the archetype's lists that play each name. */
+  const shares = new Map<string, Map<string, number>>()
+  const sharesIn = (archetype: string): Map<string, number> => {
+    const known = shares.get(archetype)
+    if (known) return known
+    const all = byArchetype.get(archetype) ?? []
+    const playing = new Map<string, number>()
+    for (const { counts } of all)
+      for (const name of Object.keys(counts)) playing.set(name, (playing.get(name) ?? 0) + 1)
+    const made = new Map([...playing].map(([name, n]) => [name, n / all.length]))
+    shares.set(archetype, made)
+    return made
+  }
+
+  const shifts = new Map<CountTopic, CountShift[]>()
+  /** What the why adds of a card that shifts this count: one shown, or what evolves from it, else the
+   *  one that shifts it most. */
+  const shiftWhy = (archetype: string, topic: CountTopic, shown: [Card, number][]): string => {
+    const { listName } = topic
+    const all =
+      shifts.get(topic) ??
+      (listName === undefined
+        ? []
+        : shiftsOf(
+            listName,
+            byArchetype.get(archetype)!.map((e) => ({ list: e.list, newer: e.date >= recent })),
+            db,
+          ))
+    shifts.set(topic, all)
+    const isShown = ({ card }: CountShift) =>
+      shown.some(([c]) => c.name === card.name || evolvesInto(card, c.name, db))
+    const shift = all.find(isShown) ?? all[0]
+    return shift ? ` ${shift.why}` : ''
+  }
+
   /** A question about this count, from a list whose own is a right one. */
   const askCountOf = (
     archetype: string,
@@ -577,7 +617,12 @@ export function questionWriter(
     random: () => number,
   ): CountQuestion | undefined => {
     // Without what is counted: copies of it shown would give the count away, or rule one out.
-    const deck: Deck = new Map([...deckOf(list, db)].filter(([card]) => !topic.counts(card)))
+    const usual = sharesIn(archetype)
+    const deck: Deck = new Map(
+      [...deckOf(list, db)].filter(
+        ([card, { listName }]) => !topic.counts(card) && (usual.get(listName) ?? 0) >= UNUSUAL,
+      ),
+    )
     const { type, card, kinds, answers, why, spread } = topic
     return draw(ANY_HAND, deck, db, random, (shown) => ({
       type,
@@ -587,7 +632,7 @@ export function questionWriter(
       kinds,
       cards: shown.map(shownCard),
       answers,
-      why,
+      why: `${why}${shiftWhy(archetype, topic, shown)}`,
       spread,
     }))
   }

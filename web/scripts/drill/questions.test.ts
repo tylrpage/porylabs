@@ -754,6 +754,57 @@ describe('a card count question', () => {
     expect(boss.why).toBe('100% of Alakazam decks play 2 or 3.')
   })
 
+  it('shows no card that under 10% of the lists play (owner, 2026-12-22)', () => {
+    const shown = (playing: number) =>
+      countsOf(
+        hundred(
+          () => PSYCHIC,
+          () => 0,
+        ).map((t) => ({
+          ...t,
+          lists: t.lists.map((l, i) =>
+            i < playing ? alakazam({ ...PSYCHIC, 'Chien-Pao': 1 }) : l,
+          ),
+        })),
+        alakazam({ ...PSYCHIC, 'Chien-Pao': 1 }),
+        'count',
+      ).flatMap((q) => q.cards.map((c) => c.name))
+    expect(shown(9)).not.toContain('Chien-Pao')
+    expect(shown(10)).toContain('Chien-Pao')
+  })
+
+  it('says which card shifts the count: one shown, else the one that shifts it most', () => {
+    // Of 60 lists on each day Judge goes with the 4th Ultra Ball in 20 of 30, and Dawn in 25 of 30.
+    const lists = Array.from({ length: 60 }, (_, i) =>
+      alakazam({
+        ...PSYCHIC,
+        'Psychic Energy': i + 1,
+        'Ultra Ball': i < 30 ? 4 : 3,
+        ...((i < 20 || i >= 50) && { Judge: 1 }),
+        ...((i < 25 || i >= 55) && { Dawn: 1 }),
+      }),
+    )
+    const newer = lists.map((l) => ({
+      ...l,
+      cards: [...l.cards, ...alakazam({ Switch: 1 }).cards.filter((c) => c.name === 'Switch')],
+    }))
+    const whys = (extra: Record<string, number>) =>
+      countsOf(
+        [on('2026-10-20', ...lists), on('2026-12-20', ...newer)],
+        alakazam({ ...PSYCHIC, 'Ultra Ball': 4, ...extra }),
+        'count',
+      )
+        .filter((q) => q.card === 'Ultra Ball')
+        .map((q) => ({ judge: q.cards.some((c) => c.name === 'Judge'), why: q.why }))
+    const dawn =
+      '100% of Alakazam decks play 3 or 4. Lists with Dawn play more: 83% play 4, against 17% without it.'
+    const judge =
+      '100% of Alakazam decks play 3 or 4. Lists with Judge play more: 67% play 4, against 33% without it.'
+    const made = whys({ Judge: 1 })
+    expect(made.some((q) => q.judge)).toBe(true)
+    for (const q of made) expect(q.why).toBe(q.judge ? judge : dawn)
+  })
+
   it('is not made of a card whose count in the list shown is not a right one', () => {
     const odd = countsOf(VARIED, alakazam({ ...usual, 'Ultra Ball': 4 }), 'count')
     expect(about(odd)).not.toContain('Ultra Ball')
