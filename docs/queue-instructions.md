@@ -32,7 +32,10 @@ applies as always; this file says what changes when nobody is watching.
   finished or cut off, and a change never lowers odds that weren't too high. When a check
   differs, find the play or the card behind it and fix it, or say exactly what it is. Never
   record new expected odds to make a check pass, skip the board, or call it thinning without
-  showing that nothing later in the line read a card the left-out play moved.
+  showing that nothing later in the line read a card the left-out play moved. The exception is a
+  card file added or changed: odds it moves are recorded again when what the card does explains
+  them (`docs/solver.md`, "A card that changes moves the tests that hold it"); your summary
+  gives each fall and its reason.
 - **A pillar review of what you built** (owner, 2026-12-21). When a ticket changes the solver
   (relevance, the search, a card word's description) and its checks pass, before you write the
   result file: commit, then spawn one fresh `general-purpose` agent (model unset: it judges)

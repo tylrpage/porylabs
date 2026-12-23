@@ -592,6 +592,8 @@ diff for anything that mustn't be in a public repo.
       commands are in each list's test; `docs/solver.md`, "Testing a speed-up")
 - [ ] If the card moves the positions baseline or a kept node past the tests' cap, record
       it again and update those tests in the same change (owner, 2026-12-11; `docs/solver.md`,
-      the positions baseline); note the nodes that moved. Don't leave the card unregistered for it
+      the positions baseline); note the nodes that moved. Don't leave the card unregistered for it.
+      Odds that fall need a reason from what the card does; ask the owner only about a fall you
+      can't explain (owner, 2026-12-23)
 - [ ] The card ends fully supported: `cargo test` green and `card-support.json` shows it as
       `{"review":"draft"}`; committed

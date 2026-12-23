@@ -2847,11 +2847,13 @@ positions at the baseline (743 of them, a few seconds); all 812 are
 `cargo test --test solver_missed_lines -- --ignored --nocapture` (under a minute on 20 cores since M6b 39; its nodes run on every core and it prints the slowest), run at the
 end of each step of the build. The baseline stays as recorded;
 `PORYLABS_REWRITE_POSITIONS=1` records it again, on purpose (a kept node added or removed, or
-a fall the owner accepts). **A card that changes moves the tests that hold it** (owner,
+a fall accepted: by the session when a card explains it, below, else by the owner). **A card that changes moves the tests that hold it** (owner,
 2026-12-11): when a card file is added or changed and a kept node's positions or odds move
 because of what the card now does, record the baseline again and update the tests (a node
 past the cap now expects Too big) in the same change; don't hold the card back for it. The
-change notes which nodes moved. The report fixtures run one per thread, so the slowest sets the
+change notes which nodes moved. Odds that fall this way don't need the owner's OK when the session is
+confident they make sense given the card, and says why; a fall it can't explain goes to the owner
+(owner, 2026-12-23). The report fixtures run one per thread, so the slowest sets the
 time.
 
 ## The map of ways (M6c; decided, being built)

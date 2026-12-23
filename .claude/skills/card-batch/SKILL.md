@@ -33,9 +33,10 @@ card or a word is in the `card-file` skill; how to write tickets is in
   - fmt, clippy and the full `cargo test`, in parts that run side by side; the timing tests on their own;
   - the kept-node test the suite skips: `cargo test --test solver_missed_lines -- --ignored`. It found
     nine falls the suite didn't.
-- **A fall in any kept odds needs the owner's OK.** Collect every fall first, from both kinds of test, and ask
-  once. For each: the goal, before and after, and the reason, shown from the game's record or log. Take
-  the card out and rerun to be sure it is the cause. Then record only the accepted entries in
+- **A fall in kept odds needs a reason, not the owner's OK** (owner, 2026-12-23). Accept it when you are confident
+  it makes sense given what the new card does. For each: the goal, before and after, and the reason, shown from
+  the game's record or log. Take the card out and rerun to be sure it is the cause. Ask the owner only about a
+  fall you can't explain. Tell them the accepted ones when you finish, and record only those entries in
   `positions.json`; `PORYLABS_REWRITE_POSITIONS=1` rewrites others too, so put those back. Cards with no fall
   don't wait for the ones that have one.
 - Land on `main` without pushing, rebuild the WASM, remove the worktree, and name the wide-run games that

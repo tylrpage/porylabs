@@ -2,8 +2,8 @@
 //! rules' odds on each kept node and how many positions they visited when the one model's
 //! build started (M6b 14), kept in `solver/tests/fixtures/positions.json`. The tests that run
 //! the kept nodes compare against it: a node that answered at the baseline and no longer does
-//! (Too big) fails, and so do odds below the baseline's (no kept odds fall without the owner's
-//! say); the rest is printed (the positions then and now, the biggest rises, the odds that
+//! (Too big) fails, and so do odds below the baseline's (a fall is accepted
+//! only when a card added or changed explains it, or by the owner); the rest is printed (the positions then and now, the biggest rises, the odds that
 //! rose), to show where the time goes. The baseline stays as it was recorded;
 //! `PORYLABS_REWRITE_POSITIONS=1` records it again, on purpose.
 //!
@@ -172,7 +172,7 @@ pub fn check_file(path: &str, owns: impl Fn(&Positions) -> bool, found: &[Positi
     assert!(
         compared.problems.is_empty(),
         "{path} (a node that answered must still answer, with odds no lower; for a kept node \
-         added or removed, or a fall the owner accepts, rerun with \
+         added or removed, or a fall a new or changed card explains or the owner accepts, rerun with \
          PORYLABS_REWRITE_POSITIONS=1):\n{}",
         compared.problems.join("\n")
     );
