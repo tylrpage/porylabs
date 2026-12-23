@@ -153,12 +153,14 @@ is shown. They are their own section, and each is easy, medium or hard by the sa
 hardness as above. Count questions always show a Basic: they are what a player asks during the game,
 with the opponent's Pokémon in play.
 
+They show as many cards as the question needs, then extra ones that make it easier, like the other archetype
+questions (owner, 2026-12-23), not the 7 or 14 of a real mulligan.
+
 Proposed, for the owner to confirm:
-- The cards are a real mulligan: 7 cards drawn from the list with no Basic Pokémon among them, or 14 after two. Copies count
-  towards the 7, so fewer different cards are shown.
 - An evolved Pokémon can be shown without what it evolves from, since nothing is in play. One that gives the
   archetype away still can't.
-- Energy can be shown at every difficulty, as it is drawn. An easy one adds none.
+- Energy is in easy ones only, as in the other archetype questions.
+- A mixed batch of 20 has 2, in place of 2 of its 8 other archetype questions.
 
 What the first questions of each difficulty settle (proposed):
 - **In the archetype's name:** the name has the Pokémon's own name in it, whatever form or owner either gives: Greninja
