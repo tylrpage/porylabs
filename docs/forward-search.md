@@ -224,7 +224,7 @@ with why, worked out from the card files (one is only
 in attacks, only Supporters have them, each needs another Stadium, one Stadium or one once-a-turn Ability has both). The same
 test lists the boards left out: two that take each other's Ability away, where the engine stops. The
 suite asks the questions of one board in 60; the full run is by hand
-(`cargo test --lib every_pair_of -- --ignored --nocapture`, about 6 minutes for 16,522 boards; 199,045 questions, none wrong, 2026-12-22).
+(`cargo test --lib every_pair_of -- --ignored --nocapture`, about 9 minutes for 18,980 boards; 230,591 questions, none wrong, 2026-12-22).
 Every board of two copies of one card is in the suite (`two_copies_have`, about 2 s). The suite's tests of
 words and pairs take 7 to 9 s in all.
 
