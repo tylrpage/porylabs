@@ -160,10 +160,11 @@ Energy can be shown at every difficulty, but it tends to give the deck away soon
 (owner, 2026-12-23). The hardness already counts Energy like any card shown: one that says a lot alone lowers it. Whether that is
 enough is judged on the drill sheet.
 
-Proposed, for the owner to confirm:
-- An evolved Pokémon can be shown without what it evolves from, since nothing is in play. One that gives the
-  archetype away still can't.
-- A mixed batch of 20 has 2, in place of 2 of its 8 other archetype questions.
+An evolved Pokémon can be shown without what it evolves from, since nothing is in play. The rules on giving the
+archetype away are those of the other archetype questions (owner, 2026-12-23).
+
+A mixed batch of 20 has 2 for now, in place of 2 of its 8 other archetype questions (owner, 2026-12-23). The mix of
+all the sorts gets a tuning pass later.
 
 What the first questions of each difficulty settle (proposed):
 - **In the archetype's name:** the name has the Pokémon's own name in it, whatever form or owner either gives: Greninja
