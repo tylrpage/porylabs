@@ -20,12 +20,12 @@
 use crate::card_data::Cards;
 use crate::cards::{self, CardEffect, Script};
 use crate::engine::{Filter, Session};
-use crate::game::queries::abilities_used_this_turn;
+use crate::game::queries::{abilities_used_this_turn, supporter_played_this_turn};
 use crate::game::record::Contents;
 use crate::game::{Id, Player, Print, State};
 
 use super::facts;
-use super::inert::supporter_spent_or_playing;
+use super::inert::playing_a_supporter;
 use super::reach::{scripts_of, shuffles_hand, shuffles_hand_effect};
 
 /// How the player would use a card's script.
@@ -260,7 +260,8 @@ impl Shufflers {
         if s.effects_ahead().any(shuffles_hand_effect) {
             return true;
         }
-        let supporter_spent = supporter_spent_or_playing(state, cards, player);
+        let supporter_spent =
+            supporter_played_this_turn(state, cards, player) || playing_a_supporter(s, player);
         let mut used = None;
         self.cards.iter().any(|c| {
             c.always

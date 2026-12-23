@@ -86,6 +86,7 @@ fn moved(m: &Move) -> String {
     let how = match how {
         How::Chosen => "chosen",
         How::Drawn => "whichever come off the deck",
+        How::Found => "chosen among those that come off the deck",
         How::All => "every one",
         How::This => "of the Pokémon whose text it is",
     };
@@ -972,6 +973,32 @@ fn listed() -> Vec<Listed> {
             one(effect(move_between_your_pokemon(energy()))),
         ),
         word("devolve", moves, one(effect(devolve(pokemon())))),
+        word(
+            "look_at_top",
+            moves,
+            rows([
+                (
+                    "`ShuffledIn`",
+                    effect(look_at_top(7, supporter(), up_to(1), Hand, ShuffledIn)),
+                ),
+                (
+                    "`OnTheBottom`",
+                    effect(look_at_top(2, any_card(), exactly(1), Hand, OnTheBottom)),
+                ),
+                (
+                    "`Discarded`",
+                    effect(look_at_top(6, any_card(), exactly(2), Hand, Discarded)),
+                ),
+                (
+                    "`any_number()`",
+                    effect(look_at_top(4, supporter(), any_number(), Hand, ShuffledIn)),
+                ),
+                (
+                    "to `Bench`, not known",
+                    effect(look_at_top(6, pokemon(), up_to(1), Bench, OnTheBottom)),
+                ),
+            ]),
+        ),
         word("leaves_play", moves, {
             type What = (&'static str, fn() -> Leaving);
             let whats: [What; 4] = [

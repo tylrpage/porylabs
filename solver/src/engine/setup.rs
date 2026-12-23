@@ -221,10 +221,12 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
         Step::Cards { player, count, to } => {
             let deck = &s.state.players[player as usize].deck;
             let from_pool = from_pool(deck, count);
-            if to != Zone::Hand && from_pool < count {
-                // Only draws take known deck cards; setup deals prizes from a shuffled deck.
+            // A draw, or a look at the top cards.
+            let taken = matches!(to, Zone::Hand | Zone::Pending);
+            if !taken && from_pool < count {
+                // Only those take known deck cards; setup deals prizes from a shuffled deck.
                 return Err(EngineError::Unsupported(
-                    "cards from a known deck top or bottom, but not to the hand",
+                    "cards from a known deck top or bottom, but not drawn or looked at",
                 ));
             }
             // In a record from the player's view, their prizes are dealt face down.
@@ -251,11 +253,9 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     };
                     s.wait(step, Pause::Chance(chance))
                 }
-                // A draw from your own deck whose contents you don't know: a chance from what
+                // One from your own deck whose contents you don't know: a chance from what
                 // you knew.
-                None if to == Zone::Hand
-                    && let Some(chance) = s.unknown_draw(player, from_pool)? =>
-                {
+                None if taken && let Some(chance) = s.unknown_draw(player, from_pool)? => {
                     s.wait(step, Pause::Chance(chance))
                 }
                 // Cards the viewer can't know (the passive opponent's, your face-down prizes):

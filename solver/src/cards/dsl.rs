@@ -13,6 +13,7 @@
 //! only what both players can see, never the deck's contents or the prizes. The general
 //! rules are in `docs/engine.md`, "Card files".
 
+pub use crate::engine::Rest::{Discarded, OnTheBottom, ShuffledIn};
 pub use crate::engine::Stage::{Stage1, Stage2};
 pub use crate::engine::Type::{
     Colorless, Darkness, Dragon, Fighting, Fire, Grass, Lightning, Metal, Psychic, Water,
@@ -20,8 +21,8 @@ pub use crate::engine::Type::{
 pub use crate::engine::Whose::{Opponents, Yours};
 pub use crate::engine::{
     BenchOf, BenchedFrom, BenchedPokemon, BenchedWhen, Condition, Count, CountersOn, DamageCount, Each,
-    Effect, Filter, Flips, Leaving, LeavingFrom, Lockout, Pokemons, Property, PutOntoBench, Stage, Trigger,
-    Type, WhichPokemon, Whose,
+    Effect, Filter, Flips, Leaving, LeavingFrom, Lockout, Pokemons, Property, PutOntoBench, Rest, Stage,
+    Trigger, Type, WhichPokemon, Whose,
 };
 pub use crate::game::action::ConditionKind::{Asleep, Burned, Confused, Paralyzed, Poisoned};
 pub use crate::game::action::Zone::{Bench, Deck, Discard, Hand};
@@ -242,8 +243,9 @@ impl Effect {
     }
 
     /// "Reveal it": the cards a search of the deck finds are seen by both players (`fromDeck`
-    /// with `seen: all`). A search of a public zone needs none. It adds no choice and doesn't
-    /// change when the search would do nothing. Only a `search` takes it.
+    /// with `seen: all`), and so are those a look at the top cards takes (a `reveal` to all before the
+    /// `move`). A search of a public zone needs none. It adds no choice and doesn't
+    /// change when the step would do nothing. Only a `search` or a `look_at_top` takes it.
     pub fn reveal(self) -> Effect {
         match self {
             Effect::Search {
@@ -258,6 +260,21 @@ impl Effect {
                 count,
                 to,
                 reveal: true,
+            },
+            Effect::Look {
+                count,
+                filter,
+                take,
+                to,
+                rest,
+                ..
+            } => Effect::Look {
+                count,
+                filter,
+                take,
+                to,
+                reveal: true,
+                rest,
             },
             step => panic!("only a search reveals what it finds, not {step:?}"),
         }
@@ -432,6 +449,33 @@ pub fn search(from: Zone, filter: Filter, count: Count, to: Zone) -> Effect {
         count,
         to,
         reveal: false,
+    }
+}
+
+/// "Look at the top 7 cards of your deck. You may reveal a Supporter card you find there and put it
+/// into your hand. Shuffle the other cards back into your deck": `look_at_top(7, supporter(),
+/// up_to(1), Hand, ShuffledIn).reveal()`. The player sees the top `count` cards, all of them when the
+/// deck has fewer, puts `take` of those that pass `filter` into `to` (only `Hand` so far), and the
+/// others go where `rest` says: `ShuffledIn` ("Shuffle the other cards back into your deck"; add no
+/// `shuffle_deck()`), `OnTheBottom` ("Put the other card on the bottom of your deck", "Shuffle the other
+/// cards and put them on the bottom": one group in no known order) or `Discarded` ("Discard the other
+/// cards").
+///
+/// The top cards are the known top ones, then the pool's (a chance, as a draw's), then the known bottom
+/// ones. Then a `Search` choice among the cards seen that pass, by card. For cards of a kind its min is
+/// 0: only the player sees whether there is one. For `any_card()` it is the count's (`exactly(1)`: 1;
+/// `up_to(3)`: at least 1 in a Trainer or an Ability; `any_number()`: 0), or all there are when they are fewer. With none that
+/// pass there is no choice. Writes a `fromDeck` into pending, a `move` to the hand, then a `toDeck` or a
+/// `move` of the others, and a `shuffle` for `ShuffledIn` (also when every card was taken). It would do
+/// nothing with an empty deck, never for what the cards are.
+pub fn look_at_top(count: u32, filter: Filter, take: Count, to: Zone, rest: Rest) -> Effect {
+    Effect::Look {
+        count,
+        filter,
+        take,
+        to,
+        reveal: false,
+        rest,
     }
 }
 

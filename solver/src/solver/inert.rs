@@ -219,16 +219,15 @@ impl Inert {
             return u32::MAX;
         };
         let state = s.state();
-        let me = &state.players[player as usize];
-        let supporter_spent = supporter_spent_or_playing(state, cards, player);
+        let supporter_spent =
+            supporter_played_this_turn(state, cards, player) || playing_a_supporter(s, player);
         let usable = self.shufflers.usable();
         let mut used = None;
         let mut mask = 0u32;
         for (i, of) in carriers.iter().enumerate() {
             let live = of.iter().any(|c| {
-                me.pending
-                    .iter()
-                    .any(|&id| state.print_of(id) == Some(c.print.as_str()))
+                s.card_being_played(player)
+                    .is_some_and(|id| state.print_of(id) == Some(c.print.as_str()))
                     || usable.may_use(state, player, &c.print, c.by, supporter_spent, &mut used)
             });
             if live {
@@ -339,7 +338,15 @@ pub(super) fn harmless_effect(e: &Effect) -> bool {
     e.walk().all(|f| f.harmless)
 }
 
-/// The player's Supporter for the turn is played, or is being played.
+/// The player is playing a Supporter now.
+pub(super) fn playing_a_supporter(s: &Session, player: Player) -> bool {
+    let playing = s.card_being_played(player);
+    playing.is_some_and(|id| s.card(id).is_some_and(Card::is_supporter))
+}
+
+/// The player's Supporter for the turn is played, or is being played. The line rules' only: it takes
+/// every pending card for one being played, and no line of theirs goes through a look at the deck,
+/// whose cards are pending too (`playing_a_supporter`).
 pub(super) fn supporter_spent_or_playing(state: &State, cards: &Cards, player: Player) -> bool {
     supporter_played_this_turn(state, cards, player)
         || state.players[player as usize].pending.iter().any(|&id| {

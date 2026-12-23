@@ -55,6 +55,9 @@ struct Turn<'a> {
     /// The cards being played now, and the Pokémon whose Ability is being used, by the
     /// decklist's print.
     pending: BTreeSet<&'a str>,
+    /// The player is in a look at the top of the deck (`Session::looking`): its cards come, whether
+    /// or not the search may go through another draw.
+    looking: bool,
     /// The steps left of the play being resolved draw, and the player's prints that a deck
     /// search among them finds.
     drawing: bool,
@@ -455,13 +458,13 @@ fn leaves_play(m: &Move) -> bool {
     is_pokemon_spot(m.from) && m.from != At::Stack && !in_play(m.to)
 }
 
-/// Whether the move is a choice of the player's own cards from their deck.
+/// Whether the move is a choice of the player's own cards from their deck, or from those a look saw.
 fn searches_deck(m: &Move) -> bool {
     m.whose.yours() && m.from == At::Deck && m.how != How::Drawn
 }
 
 fn draws(m: &Move) -> bool {
-    m.whose.yours() && m.how == How::Drawn
+    m.whose.yours() && m.how.by_chance()
 }
 
 /// Whether the move is a search of the player's into their hand.
@@ -624,6 +627,7 @@ impl<'a> Relevance<'a> {
         let ahead: Vec<&Move> = ahead.iter().flat_map(|does| &does.moves).collect();
         Turn {
             draws,
+            looking: s.looking(),
             drawing: ahead.iter().any(|m| self::draws(m)),
             finding: self
                 .prints
@@ -645,10 +649,9 @@ impl<'a> Relevance<'a> {
             new_may_evolve: s.could_evolve_once_put_into_play(),
             evolved_may_evolve: s.could_evolve_twice(),
             attached: attached().filter_map(listed).collect(),
-            pending: me
-                .pending
-                .iter()
-                .copied()
+            pending: s
+                .card_being_played(self.player)
+                .into_iter()
                 .chain(s.ability_in_use())
                 .filter_map(listed)
                 .collect(),
@@ -1341,8 +1344,14 @@ impl<'a> Relevance<'a> {
             let moves = play.does.moves.iter().filter(|m| m.whose.yours() && is(m));
             moves.fold(0u32, |sum, m| sum.saturating_add(m.most))
         };
-        let gained = most(&|m| m.to == At::Hand && (now.draws || !draws(m)));
+        let gained = most(&|m| m.to == At::Hand && self.comes(m, now));
         gained > most(&|m| m.from == At::Hand).saturating_add(takes_its_card as u32)
+    }
+
+    /// Whether the cards the move takes can still come: those off the deck by chance only while the
+    /// search may go through a draw, or in the look that sees them.
+    fn comes(&self, m: &Move, now: &Now<'a, '_>) -> bool {
+        !draws(m) || now.draws || (now.looking && m.how == How::Found)
     }
 
     /// Whether making this play can bring something wanted.
@@ -1361,7 +1370,8 @@ impl<'a> Relevance<'a> {
             })
         };
         let arrives = match m.to {
-            At::Hand if m.how == How::Drawn => now.draws && !w.loose.is_empty(),
+            _ if !self.comes(m, now) => false,
+            At::Hand if m.how == How::Drawn => !w.loose.is_empty(),
             At::Hand => brings(&w.loose),
             At::Active | At::Bench | At::InPlay | At::Evolving(_) => match m.from {
                 // Who is Active changes.
@@ -1460,8 +1470,8 @@ impl<'a> Relevance<'a> {
                 || (is_pokemon_spot(on.from) && is_pokemon_spot(at))
                 || (same_place(on.from, at) && matches!(at, At::Attached(_)));
             // Out of a known place the cards only join the others: a draw may then find another
-            // card, a search finds the same ones.
-            if !there || !on.cards.passes(card) || (from == At::PlaceInDeck && on.how != How::Drawn) {
+            // card, and a look see another; a search finds the same ones.
+            if !there || !on.cards.passes(card) || (from == At::PlaceInDeck && !draws(on)) {
                 return false;
             }
             match on.to {
@@ -1789,14 +1799,20 @@ impl<'a> Relevance<'a> {
             }
             if now.pending.contains(print) {
                 let text = self.text(def);
-                // The one the player plays from the hand.
-                let is = |play: &Play| play.at == At::Hand && play.fires.is_none();
+                // The Trainer's own play, or the Pokémon's Ability.
+                let is = |play: &Play| match play.at {
+                    At::Hand => play.fires.is_none(),
+                    at => at == At::InPlay,
+                };
                 let which = text.plays.iter().position(is);
-                out.extend(which.map(|which| Run {
+                let run = which.map(|which| Run {
                     text,
                     which,
                     of: Some(i),
-                }));
+                });
+                // An Ability is tried wherever its Pokémon matters, so one may be in use that doesn't help.
+                let counts = |run: &Run| run.at == At::Hand || self.helps(run, Some(i), now, w);
+                out.extend(run.filter(counts));
             }
         }
         out

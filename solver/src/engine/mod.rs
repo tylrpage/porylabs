@@ -26,6 +26,8 @@ mod known_cards_search;
 mod known_deck_order;
 pub mod lockout;
 #[cfg(test)]
+mod look_at_top;
+#[cfg(test)]
 mod one_answer;
 #[cfg(test)]
 mod reads;
@@ -64,7 +66,7 @@ pub use continuous::{
 };
 pub use effect::{
     Condition, Count, CountersOn, DamageCount, Each, Effect, Filter, Flips, Leaving, LeavingFrom, Pokemons,
-    Property, Stage, Type, WhichPokemon, Whose, is_a_cost, skips_stage_1,
+    Property, Rest, Stage, Type, WhichPokemon, Whose, is_a_cost, skips_stage_1,
 };
 pub use lockout::{Locked, Lockout, Lockouts};
 pub use rng::Rng;
@@ -281,6 +283,13 @@ enum Step {
         player: Player,
         effect: Effect,
         pool: Contents,
+    },
+    /// A look at the top of the deck, once its `count` cards are among the player's pending ones: the
+    /// choice of which to take (`effect` is the `Look`), and where the others go.
+    LookFound {
+        player: Player,
+        effect: Effect,
+        count: u32,
     },
     /// Rare Candy, once the Basic is chosen: a Stage 2 from the hand onto it.
     Stage2Onto {
@@ -1439,6 +1448,29 @@ impl<'c> Session<'c> {
         }
     }
 
+    /// The Trainer of the player's being played, while its action is. It waits among their pending cards,
+    /// as the cards a look at the deck saw do.
+    pub fn card_being_played(&self, player: Player) -> Option<Id> {
+        match self.building.as_ref()?.action.kind {
+            ActionKind::PlayCard { player: by, card } if by == player => Some(card),
+            _ => None,
+        }
+    }
+
+    /// The cards a look at the top of the deck saw, while the player chooses among them.
+    pub fn looked_at(&self) -> &[Id] {
+        match self.waiting {
+            Some(Step::LookFound { player, count, .. }) => effect::looked_at(self, player, count),
+            _ => &[],
+        }
+    }
+
+    /// Whether the player is in a look at the top of the deck: from which cards come up to which they take.
+    pub fn looking(&self) -> bool {
+        let look = |step: &Step| matches!(step, Step::LookFound { .. });
+        self.waiting.as_ref().is_some_and(look) || self.queue.iter().any(look)
+    }
+
     /// The card effects still to run in the action being played: the one waiting for the
     /// pause's choice or chance, then the queued ones.
     pub fn effects_ahead(&self) -> impl Iterator<Item = &Effect> {
@@ -1446,7 +1478,9 @@ impl<'c> Session<'c> {
             .iter()
             .chain(&self.queue)
             .filter_map(|step| match step {
-                Step::Effect { effect, .. } | Step::SearchFound { effect, .. } => Some(effect),
+                Step::Effect { effect, .. }
+                | Step::SearchFound { effect, .. }
+                | Step::LookFound { effect, .. } => Some(effect),
                 _ => None,
             })
     }
@@ -2025,6 +2059,7 @@ impl<'c> Session<'c> {
             | Step::TakePrizes { .. } => turn::resume(self, step, input),
             Step::Effect { .. }
             | Step::SearchFound { .. }
+            | Step::LookFound { .. }
             | Step::Stage2Onto { .. }
             | Step::AttachOnto { .. }
             | Step::CountersFrom { .. }
@@ -2087,6 +2122,7 @@ impl<'c> Session<'c> {
             | Step::UseStadium { .. }
             | Step::Effect { .. }
             | Step::SearchFound { .. }
+            | Step::LookFound { .. }
             | Step::Stage2Onto { .. }
             | Step::AttachOnto { .. }
             | Step::CountersFrom { .. }

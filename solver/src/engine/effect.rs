@@ -16,7 +16,7 @@ use crate::game::queries::{
     has_seen_deck, prizes_remaining, stadium_played_this_turn, stadium_used_this_turn,
     supporter_played_this_turn, tool_limit, unseen,
 };
-use crate::game::record::Contents;
+use crate::game::record::{Contents, Viewer};
 use crate::game::{Id, Player};
 
 use super::setup::{at, cards as cards_step};
@@ -48,6 +48,18 @@ pub enum Effect {
         reveal: bool,
     },
     ShuffleDeck,
+    /// The player looks at the top `count` cards of their deck (all of them, with fewer): the known
+    /// top cards, then the pool's, then the bottom ones, as a draw takes them. They put `take` of those
+    /// that pass `filter` into `to` (only the hand so far), and the others go where `rest` says.
+    Look {
+        count: u32,
+        filter: Filter,
+        take: Count,
+        to: Zone,
+        /// Both players see the cards taken.
+        reveal: bool,
+        rest: Rest,
+    },
     /// The Active of `whose` side switches with 1 of that side's Benched Pokémon whose top
     /// card passes `filter`, of the player's choice (Switch: yours; Boss's Orders: your
     /// opponent's; Subjugating Chains: a Benched Darkness Pokémon except any Pecharunt ex),
@@ -199,6 +211,18 @@ pub enum Effect {
     /// Test-only (M6 35): does nothing, standing in for a kind of effect the solver's rules
     /// haven't classified. No real card file uses it (the fast guard).
     Unclassified,
+}
+
+/// What becomes of the cards a `Look` saw and didn't take.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rest {
+    /// "Shuffle the other cards back into your deck": the whole deck is shuffled.
+    ShuffledIn,
+    /// "Shuffle the other cards and put them on the bottom of your deck", or "Put the other card on
+    /// the bottom": one group in no known order, so a lone card is in a known place.
+    OnTheBottom,
+    /// "Discard the other cards."
+    Discarded,
 }
 
 /// The cards that leave play in a `Leave` step.
@@ -1139,7 +1163,9 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
             to,
             ..
         } => discard_found(s, player, filter).is_empty() || room(s, player, *to) == 0,
-        Effect::Search { to, .. } => me.deck.size() == 0 || room(s, player, *to) == 0,
+        Effect::Search { to, .. } | Effect::Look { to, .. } => {
+            me.deck.size() == 0 || room(s, player, *to) == 0
+        }
         // "Then, shuffle your deck" only follows a search: on its own it isn't an effect.
         Effect::ShuffleDeck => true,
         Effect::SwitchActive {
@@ -1759,6 +1785,22 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 s.change(ChangeKind::Shuffle { player })?;
                 Ok(None)
             }
+            Effect::Look {
+                count,
+                to: Zone::Hand,
+                ..
+            } => {
+                let count = count.min(s.state.players[player as usize].deck.size());
+                if count > 0 {
+                    s.queue.push_front(Step::LookFound {
+                        player,
+                        effect: effect.clone(),
+                        count,
+                    });
+                    s.queue.push_front(cards_step(player, count, Zone::Pending));
+                }
+                Ok(None)
+            }
             Effect::SwitchActive {
                 whose,
                 ref filter,
@@ -2273,6 +2315,42 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             };
             s.wait(step, Pause::Choice(choice))
         }
+        Step::LookFound {
+            player,
+            effect:
+                Effect::Look {
+                    ref filter,
+                    take,
+                    rest,
+                    ..
+                },
+            count,
+        } => {
+            let found: Vec<Id> = s.listed(|| {
+                let seen = looked_at(s, player, count);
+                seen.iter().copied().filter(|&id| passes(s, id, filter)).collect()
+            });
+            let max = take.max.min(found.len() as u32);
+            if max == 0 {
+                put_rest(s, player, count, rest)?;
+                return Ok(None);
+            }
+            let choice = Choice {
+                player,
+                kind: ChoiceKind::Search,
+                options: found.into_iter().map(Pick::Card).collect(),
+                // Only the player sees them, so of a kind they may find none; that there are cards at all
+                // both players know.
+                min: match filter.is_any() {
+                    true => take.least(in_attack(s)).min(max),
+                    false => 0,
+                },
+                max,
+                only: Vec::new(),
+                alike: Vec::new(),
+            };
+            s.wait(step, Pause::Choice(choice))
+        }
         Step::Stage2Onto { player, onto } => {
             let stage_2s = s.listed(|| {
                 stage_2_targets(s, player)
@@ -2551,6 +2629,37 @@ fn look_at_deck(
     Ok(None)
 }
 
+/// The `count` cards a look put among the player's pending cards, in the order they came.
+pub(super) fn looked_at<'a>(s: &'a Session, player: Player, count: u32) -> &'a [Id] {
+    let pending = &s.state.players[player as usize].pending;
+    &pending[pending.len() - count as usize..]
+}
+
+/// The `count` cards a look saw and didn't take go where its text says.
+fn put_rest(s: &mut Session, player: Player, count: u32, rest: Rest) -> Result<(), EngineError> {
+    let cards = looked_at(s, player, count).to_vec();
+    if !cards.is_empty() {
+        s.change(match rest {
+            Rest::ShuffledIn => ChangeKind::ToDeck {
+                cards,
+                pos: DeckPos::Pool,
+            },
+            Rest::OnTheBottom => ChangeKind::ToDeck {
+                cards,
+                pos: DeckPos::BottomGroup,
+            },
+            Rest::Discarded => ChangeKind::Move {
+                cards,
+                to: at(Zone::Discard),
+            },
+        })?;
+    }
+    match rest {
+        Rest::ShuffledIn => s.change(ChangeKind::Shuffle { player }),
+        Rest::OnTheBottom | Rest::Discarded => Ok(()),
+    }
+}
+
 /// The player's unseen cards (`queries::unseen`), when the session knows their deck at the
 /// start.
 fn unseen_cards(s: &Session, player: Player) -> Option<Contents> {
@@ -2588,6 +2697,7 @@ fn unsupported(effect: &Effect) -> &'static str {
         Effect::Leave { .. } => "cards leaving play for anywhere but the hand, the discard pile or the deck",
         Effect::Attach { .. } => "an attach from anywhere but the discard pile",
         Effect::ShuffleDeck => "shuffling the deck",
+        Effect::Look { .. } => "a look at the top of the deck for cards that go anywhere but the hand",
         Effect::SwitchActive { .. }
         | Effect::ShuffleHandIntoDeck { .. }
         | Effect::Draw { .. }
@@ -2717,6 +2827,28 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
             let onto = card_pick(picks.into_iter().next().expect("min 1"));
             return attach(s, card, onto);
         }
+        Step::LookFound {
+            player,
+            effect: Effect::Look { to, reveal, rest, .. },
+            count,
+        } => {
+            let taken: Vec<Id> = picks.into_iter().map(card_pick).collect();
+            if !taken.is_empty() {
+                if reveal {
+                    let known = |&id: &Id| Some((id, s.state.print_of(id)?.to_string()));
+                    let cards = taken.iter().filter_map(known).collect();
+                    s.change(ChangeKind::Reveal {
+                        cards,
+                        to: Viewer::All,
+                    })?;
+                }
+                s.change(ChangeKind::Move {
+                    cards: taken.clone(),
+                    to: at(to),
+                })?;
+            }
+            return put_rest(s, player, count - taken.len() as u32, rest);
+        }
         Step::LeaveFrom {
             effect: Effect::Leave { to, .. },
             ..
@@ -2838,6 +2970,7 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
             Ok(())
         }
         Effect::ShuffleDeck
+        | Effect::Look { .. }
         | Effect::ShuffleHandIntoDeck { .. }
         | Effect::Draw { .. }
         | Effect::When { .. }

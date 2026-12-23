@@ -177,6 +177,14 @@ pub(crate) fn effect(effect: &Effect) -> Sort {
             (Some(_), Some(_)) => Read(Move, "the chosen cards from where it looks to where it puts them"),
             (None, _) | (_, None) => Hole(Decklist, "a search from or to a place the map has no piece for"),
         },
+        Effect::Look {
+            count: _,
+            filter: _,
+            take: _,
+            to: _,
+            reveal: _,
+            rest: _,
+        } => Hole(Decklist, "a look at the top cards of the deck"),
         Effect::ShuffleDeck => Nothing("the deck's order: the map reads the deck as one pool"),
         Effect::SwitchActive {
             whose,
@@ -534,6 +542,21 @@ fn fields(e: &Effect, out: &mut Vec<Sort>) {
             out.push(place_sort(place(*from)));
             out.push(place_sort(place(*to)));
             out.push(count(*c));
+            out.extend(filter(f));
+            if *reveal {
+                out.push(REVEAL);
+            }
+        }
+        Effect::Look {
+            count: _,
+            filter: f,
+            take,
+            to,
+            reveal,
+            rest: _,
+        } => {
+            out.push(place_sort(place(*to)));
+            out.push(count(*take));
             out.extend(filter(f));
             if *reveal {
                 out.push(REVEAL);

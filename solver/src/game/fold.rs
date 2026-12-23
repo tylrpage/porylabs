@@ -432,7 +432,7 @@ pub(crate) fn apply_change(state: &mut State, change: &Change, face_down: bool) 
 
 /// Takes one card from a player's deck. A draw (`top_first`) takes the known top card if
 /// there is one, else a new instance from the pool, else the upper known bottom card; a
-/// search or look takes a new instance from the pool.
+/// search takes a new instance from the pool, and a look that or a known top or bottom card.
 fn take_from_deck(state: &mut State, player: Player, card: &NewCard, top_first: bool) -> Result<Id, String> {
     let deck = &mut state.players[player as usize].deck;
     if top_first && let Some(&top) = deck.top.first() {
@@ -452,6 +452,12 @@ fn take_from_deck(state: &mut State, player: Player, card: &NewCard, top_first: 
                 deck.first_bottom_group()
             ));
         }
+        deck.take_from_bottom(card.id);
+        return known_as(state, card.id, card).map(|()| card.id);
+    }
+    // A look at the top cards takes the known ones it reaches as they are.
+    if !top_first && (deck.top.contains(&card.id) || deck.bottom.contains(&card.id)) {
+        deck.top.retain(|&id| id != card.id);
         deck.take_from_bottom(card.id);
         return known_as(state, card.id, card).map(|()| card.id);
     }

@@ -251,7 +251,7 @@ impl<'a> Keys<'a> {
             .as_ref()
             .filter(|inert| state.turn == self.last_turn && inert.settled(s, self.cards, player));
         Mode::On {
-            supporters: self.supporters_dead(state, player),
+            supporters: self.supporters_dead(s, player),
             inert: settled.is_some(),
             live: settled.map_or(0, |inert| inert.live(s, self.cards, player)),
             blocked: settled.map_or(0, |inert| inert.blocked(state, player)),
@@ -260,17 +260,12 @@ impl<'a> Keys<'a> {
 
     /// Whether the turn player's Supporters are all alike now: in the horizon's turn, they've
     /// played their Supporter, or are playing it (it's pending while its effect runs).
-    fn supporters_dead(&self, state: &State, player: Player) -> bool {
+    fn supporters_dead(&self, s: &Session, player: Player) -> bool {
+        let state = s.state();
         if state.turn != self.last_turn {
             return false;
         }
-        let playing = state.players[player as usize].pending.iter().any(|&id| {
-            state
-                .print_of(id)
-                .and_then(|print| self.cards.of_print(print))
-                .is_some_and(|card| card.is_supporter())
-        });
-        playing || supporter_played_this_turn(state, self.cards, player)
+        super::inert::playing_a_supporter(s, player) || supporter_played_this_turn(state, self.cards, player)
     }
 
     /// The key of a position where `player` has a command to give (`position`), with the
@@ -562,7 +557,13 @@ impl<'a> Keys<'a> {
             };
             key.extend(me.deck.top.iter().map(|&id| class(id)));
             key.push(END);
-            key.extend(me.deck.bottom.iter().map(|&id| class(id)));
+            // A group has no order inside.
+            let mut bottom = me.deck.bottom.iter().map(|&id| class(id));
+            for &n in &me.deck.bottom_groups {
+                let mut group: Vec<u32> = bottom.by_ref().take(n as usize).collect();
+                group.sort_unstable();
+                key.extend(group);
+            }
             key.push(END);
             key.extend(&me.deck.bottom_groups);
             key.push(END);

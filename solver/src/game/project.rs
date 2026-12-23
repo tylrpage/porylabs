@@ -148,7 +148,14 @@ fn project_change(progress: &mut Progress, change: &Change, viewer: Player) -> O
             // Prizes are face down: not even the owner sees them.
             let owner_sees = *player == viewer && to.zone != Zone::Prizes;
             let sees = to.zone.is_public() || *seen == Some(Seen::All) || owner_sees;
-            let cards = cards.iter().map(|card| learn(progress, card, sees)).collect();
+            let cards = cards
+                .iter()
+                .map(|card| {
+                    // A look may take a known top or bottom card.
+                    let knew = progress.known.contains(&card.id);
+                    learn(progress, card, sees || knew)
+                })
+                .collect();
             ChangeKind::FromDeck {
                 player: *player,
                 cards,

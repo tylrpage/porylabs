@@ -17,7 +17,7 @@ Each row is a value of the word's fields, and what its description says:
 
 What a card may do now, what it costs and which cards it takes at least are the engine's.
 
-**177 words: 104 read, 63 needing nothing, 10 not known for some value** (6 of those only for what they may bring besides what is read).
+**178 words: 104 read, 63 needing nothing, 11 not known for some value** (6 of those only for what they may bring besides what is read).
 
 ## Not known
 
@@ -25,6 +25,7 @@ What a card may do now, what it costs and which cards it takes at least are the 
 - `discard` from `Deck`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Discard`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `search` `Hand` to anywhere, `Deck` to anywhere else, `DeckTop` to anywhere, `DeckBottom` to anywhere, `Active` to anywhere, `Bench` to anywhere, `Discard` to anywhere else, `Prizes` to anywhere, `LostZone` to anywhere, `Stadium` to anywhere, `Pending` to anywhere, `Stack` to anywhere, `Attached` to anywhere: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `attach` `Hand` to anywhere, `Deck` to anywhere, `DeckTop` to anywhere, `DeckBottom` to anywhere, `Active` to anywhere, `Bench` to anywhere, `Prizes` to anywhere, `LostZone` to anywhere, `Stadium` to anywhere, `Pending` to anywhere, `Stack` to anywhere, `Attached` to anywhere: **not known**: cards moved from or to a place the engine doesn't move them for this word
+- `look_at_top` to `Bench`, not known: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `during_this_turn` `hp` (more), `hp` (more) for the opponent's Active, `hp` (less), `hp` (less) for the opponent's Active: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
 - `unclassified`: **not known**: a kind of effect nobody has read
 - `damage_counters`: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
@@ -314,7 +315,7 @@ The shape of a script or an Ability: its conditions, costs, steps, limits and tr
 </details>
 
 <details>
-<summary><b>Moves of cards</b> (29 words: 23 read, 1 needing nothing, 5 not known for some value)</summary>
+<summary><b>Moves of cards</b> (30 words: 23 read, 1 needing nothing, 6 not known for some value)</summary>
 
 The effects that move cards.
 
@@ -448,6 +449,17 @@ The effects that move cards.
 - `the_stadium()` to `Hand`: moves a card that is `Stadium` (either player's), every one, at most 1: the Stadium's place → the hand
 - `the_stadium()` to `Discard`: moves a card that is `Stadium` (either player's), every one, at most 1: the Stadium's place → the discard pile
 - `the_stadium()` to `Deck`: moves a card that is `Stadium` (either player's), every one, at most 1: the Stadium's place → the deck; moves any card (either player's), every one: a known place in the deck → the deck
+
+</details>
+
+<details>
+<summary><code>look_at_top</code>: not known for some values</summary>
+
+- `ShuffledIn`: moves a card that is `Supporter` (yours), chosen among those that come off the deck, at most 1: the deck → the hand; moves any card (yours), every one: a known place in the deck → the deck
+- `OnTheBottom`: moves any card (yours), chosen among those that come off the deck, at most 1: the deck → the hand; moves any card (yours), whichever come off the deck, at most 2: the deck → a known place in the deck
+- `Discarded`: moves any card (yours), chosen among those that come off the deck, at most 2: the deck → the hand; moves any card (yours), whichever come off the deck, at most 6: the deck → the discard pile
+- `any_number()`: moves a card that is `Supporter` (yours), chosen among those that come off the deck, at most 4: the deck → the hand; moves any card (yours), every one: a known place in the deck → the deck
+- to `Bench`, not known: **not known**: cards moved from or to a place the engine doesn't move them for this word
 
 </details>
 

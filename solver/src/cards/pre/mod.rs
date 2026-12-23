@@ -1,11 +1,14 @@
 //! PRE: the card files keyed by a PRE print.
 
 pub(super) mod briar;
+pub(super) mod bug_catching_set;
 pub(super) mod carmine;
 pub(super) mod dudunsparce;
+pub(super) mod explorer_s_guidance;
 pub(super) mod festival_grounds;
 pub(super) mod flutter_mane;
 pub(super) mod kieran;
 pub(super) mod riolu;
+pub(super) mod roto_stick;
 pub(super) mod scoop_up_cyclone;
 pub(super) mod seaking;

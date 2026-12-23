@@ -25,7 +25,7 @@ use super::describe::{At, How, On, describe};
 use crate::cards::{self, Script};
 use crate::engine::{
     BenchOf, BenchedFrom, BenchedPokemon, Condition, Count, Effect, Filter, Leaving, LeavingFrom, Property,
-    Trigger, Whose,
+    Rest, Trigger, Whose,
 };
 use crate::game::action::Zone;
 
@@ -284,6 +284,24 @@ impl Effect {
                 },
                 ..q
             },
+            // No line rule reads it: `classified` keeps them from proposing a line through it.
+            Effect::Look {
+                count: _,
+                filter: _,
+                take,
+                to: _,
+                reveal: _,
+                rest,
+            } => EffectFacts {
+                classified: false,
+                harmless: false,
+                moves_cards: true,
+                draws: true,
+                draws_most: take.max,
+                reads_sizes: true,
+                fills_deck: *rest != Rest::Discarded,
+                ..q
+            },
             // A switch limited to some Benched Pokémon, or to an Active of a kind, isn't a way
             // to any wanted Active.
             Effect::SwitchActive {
@@ -468,7 +486,7 @@ impl Effect {
                         cards: m.cards,
                         from,
                         to,
-                        drawn: m.how == How::Drawn,
+                        drawn: m.how.by_chance(),
                         this: m.how == How::This,
                     });
                 }
@@ -487,6 +505,7 @@ impl Effect {
             Effect::Discard { .. }
             | Effect::Search { .. }
             | Effect::ShuffleDeck
+            | Effect::Look { .. }
             | Effect::SwitchActive { .. }
             | Effect::ShuffleHandIntoDeck { .. }
             | Effect::EvolveSkippingStage1

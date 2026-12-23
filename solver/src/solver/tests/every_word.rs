@@ -24,7 +24,7 @@ use crate::cards::{self, BenchTrigger, CardDef, CardEffect, Script};
 use crate::engine::continuous::Role;
 use crate::engine::{
     BenchedPokemon, Command, Condition, ContinuousEffect, Effect, Filter, Leaving, LeavingFrom, Outcome,
-    Pause, Trigger, Whose, skips_stage_1,
+    Pause, Rest, Trigger, Whose, skips_stage_1,
 };
 use crate::game::action::{ActionKind, ChangeKind, ConditionKind, DeckPos, Loc, NewCard, Zone};
 use crate::game::{Id, Player};
@@ -214,6 +214,18 @@ pub(super) fn moves(e: &Effect) -> Vec<(Kinds, Filter)> {
             (Some(from), Some(to)) => vec![((from, to, false), filter.clone())],
             _ => Vec::new(),
         },
+        // The cards seen are the deck's by chance; the ones not taken go to the bottom or the discard pile.
+        Effect::Look { filter, to, rest, .. } => {
+            let to = spot(*to).unwrap();
+            let others = match rest {
+                Rest::ShuffledIn => None,
+                Rest::OnTheBottom => Some(Spot::DeckBottom),
+                Rest::Discarded => Some(Spot::Discard),
+            };
+            std::iter::once(((Spot::Deck, to, true), filter.clone()))
+                .chain(others.map(|to| ((Spot::Deck, to, true), any())))
+                .collect()
+        }
         Effect::Draw { .. } | Effect::DrawUntil { .. } | Effect::DrawFor { .. } => {
             vec![((Spot::Deck, Spot::Hand, true), any())]
         }

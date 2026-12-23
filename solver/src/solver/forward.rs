@@ -861,7 +861,11 @@ impl<'a> Forward<'a, '_> {
         let ignored = |pick: &Pick| -> Option<usize> {
             let print = match pick {
                 Pick::Print(print) => print.as_str(),
-                Pick::Card(id) if me.hand.contains(id) || me.discard.contains(id) => state.print_of(*id)?,
+                Pick::Card(id)
+                    if me.hand.contains(id) || me.discard.contains(id) || s.looked_at().contains(id) =>
+                {
+                    state.print_of(*id)?
+                }
                 _ => return None,
             };
             relevant

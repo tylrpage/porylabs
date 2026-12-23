@@ -167,6 +167,7 @@ mod unsupported;
 mod asc;
 mod blk;
 mod cri;
+mod dlr;
 mod dri;
 mod jtg;
 mod meg;
@@ -200,9 +201,15 @@ const ALL: &[fn() -> CardDef] = &[
     asc::boss_s_orders::def,
     asc::buddy_buddy_poffin::def,
     asc::dragapult_ex::def,
+    asc::drakloak::def,
     asc::fezandipiti_ex::def,
     asc::fighting_gong::def,
     asc::iono_s_kilowattrel::def,
+    blk::pokegear_3_0::def,
+    dlr::delibird::def,
+    pre::bug_catching_set::def,
+    pre::explorer_s_guidance::def,
+    pre::roto_stick::def,
     set_30c::exeggcute::def,
     set_30c::mewtwo_ex::def,
     set_30c::poke_pad::def,
@@ -286,9 +293,11 @@ const ALL: &[fn() -> CardDef] = &[
     tef::sableye::def,
     tef::zeraora::def,
     twm::emolga::def,
+    twm::hassel::def,
     twm::lana_s_aid::def,
     twm::lucky_helmet::def,
     twm::secret_box::def,
+    twm::tatsugiri::def,
     wht::brave_bangle::def,
     wht::hilda::def,
     wht::sigilyph::def,

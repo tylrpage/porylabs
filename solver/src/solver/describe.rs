@@ -28,8 +28,8 @@ use crate::cards::{
 use crate::engine::continuous::{CostChange, Source, Target};
 use crate::engine::{
     BenchOf, BenchedFrom, BenchedPokemon, Condition, ContinuousEffect, ContinuousKind, Count, Each, Effect,
-    Filter, InPlay, Leaving, LeavingFrom, ModifierKind, Pokemons, Property, PutOntoBench, Restriction, Role,
-    Session, Trigger, WhichPokemon, Whose, skips_stage_1,
+    Filter, InPlay, Leaving, LeavingFrom, ModifierKind, Pokemons, Property, PutOntoBench, Rest, Restriction,
+    Role, Session, Trigger, WhichPokemon, Whose, skips_stage_1,
 };
 use crate::game::action::{ConditionKind, Zone};
 use crate::game::queries::{
@@ -143,10 +143,19 @@ pub(crate) enum How {
     Chosen,
     /// Whichever come off the deck.
     Drawn,
+    /// The player picks them among those that come off the deck: a look at its top cards.
+    Found,
     /// Every one that passes.
     All,
     /// The Pokémon whose Ability it is, or its cards.
     This,
+}
+
+impl How {
+    /// Whether which cards move is a chance step's to say, wholly or before the player picks.
+    pub(crate) fn by_chance(self) -> bool {
+        matches!(self, How::Drawn | How::Found)
+    }
 }
 
 /// Cards of `whose` that pass `cards` moved from one place to another, `most` of them at most
@@ -242,12 +251,11 @@ impl Limit {
     /// A limit for each Pokémon is never reached for all of them.
     pub(crate) fn reached(self, s: &Session, player: Player) -> bool {
         let (state, cards) = (s.state(), s.card_data());
-        let pending = |id: &Id| s.card(*id).is_some_and(Card::is_supporter);
         match self {
             // One being played counts.
             Limit::Supporter => {
                 supporter_played_this_turn(state, cards, player)
-                    || state.players[player as usize].pending.iter().any(pending)
+                    || super::inert::playing_a_supporter(s, player)
             }
             Limit::NotTurn1 => going_firsts_first_turn(state),
             Limit::ItemsLockedOut => s.lockouts(player).items,
@@ -772,6 +780,27 @@ impl Reader {
             },
             // The cards of a known place join the others.
             Effect::ShuffleDeck => Does::moves([yours(&ANY, At::PlaceInDeck, At::Deck, How::All, u32::MAX)]),
+            Effect::Look {
+                count,
+                filter,
+                take,
+                to: Zone::Hand,
+                // What the opponent sees: nothing the goal reads.
+                reveal: _,
+                rest,
+            } => {
+                let others = |to| yours(&ANY, At::Deck, to, How::Drawn, *count);
+                Does::moves([
+                    yours(filter, At::Deck, At::Hand, How::Found, take.max.min(*count)),
+                    match rest {
+                        // As a `ShuffleDeck`.
+                        Rest::ShuffledIn => yours(&ANY, At::PlaceInDeck, At::Deck, How::All, u32::MAX),
+                        Rest::OnTheBottom => others(At::PlaceInDeck),
+                        Rest::Discarded => others(At::Discard),
+                    },
+                ])
+            }
+            Effect::Look { .. } => Does::not_known(MOVED_ELSEWHERE),
             Effect::SwitchActive {
                 whose,
                 filter,

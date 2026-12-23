@@ -495,28 +495,27 @@ fn an_evolved_pokemon_counts_by_its_top_card_only() {
     assert_eq!(odds_at(record, at, &both), 0.0);
 }
 
-// In play against a brute force. The tiny deck: 3 Dreepy, 2 Makuhita (Basic Pokémon), 2
-// Drakloak (Stage 1 from Dreepy), 3 Dragapult ex (Stage 2 from Drakloak), 3 Rare Candy, 3 Risky
-// Ruins (a Stadium). Drakloak's Recon Directive has no effect in the engine yet, so it's blank
-// here too (not Abra's line: Kadabra's Psychic Draw has a card file now). Risky Ruins puts
+// In play against a brute force. The tiny deck: 3 Mareep, 2 Makuhita (Basic Pokémon), 2
+// Flaaffy (Stage 1 from Mareep), 3 Ampharos (Stage 2 from Flaaffy), 3 Rare Candy, 3 Risky
+// Ruins (a Stadium). None of the three has any text. Risky Ruins puts
 // 2 damage counters on a Basic put onto the Bench, which Knocks none of these out and which no
-// in-play goal reads, so the brute force leaves it out. Going second, Dreepy Active and Dreepy on the Bench since setup; you drew
-// Dragapult ex for your turn 1 and did nothing. From before your turn 2's draw: in hand
-// Drakloak, Rare Candy, 2 Dragapult ex, Makuhita, Risky Ruins; unseen Dreepy, Makuhita,
-// Drakloak, Dragapult ex, 2 Rare Candy, 2 Risky Ruins. No Energy, so no retreating.
+// in-play goal reads, so the brute force leaves it out. Going second, Mareep Active and Mareep on the Bench since setup; you drew
+// Ampharos for your turn 1 and did nothing. From before your turn 2's draw: in hand
+// Flaaffy, Rare Candy, 2 Ampharos, Makuhita, Risky Ruins; unseen Mareep, Makuhita,
+// Flaaffy, Ampharos, 2 Rare Candy, 2 Risky Ruins. No Energy, so no retreating.
 // Rules: Basics to the Bench (5 at most); a Pokémon evolves once a turn, never the turn it
 // came into play; Rare Candy puts a Stage 2 from the hand on a Basic the same way; one
 // Stadium a turn, not while one of the same name is in play.
 
-const DREEPY: &str = "ASC-158"; // Basic
-const DRAKLOAK: &str = "ASC-159"; // Stage 1, evolves from Dreepy
-const DRAGAPULT_EX: &str = "ASC-160"; // Stage 2, evolves from Drakloak
+const MAREEP: &str = "PR-SV-107"; // Basic
+const FLAAFFY: &str = "PR-SV-108"; // Stage 1, evolves from Dreepy
+const AMPHAROS: &str = "PR-SV-109"; // Stage 2, evolves from Drakloak
 
 const IN_PLAY_DECK: [(&str, u32); 6] = [
-    (DREEPY, 3),
+    (MAREEP, 3),
     (MAKUHITA, 2),
-    (DRAKLOAK, 2),
-    (DRAGAPULT_EX, 3),
+    (FLAAFFY, 2),
+    (AMPHAROS, 3),
     (RARE_CANDY, 3),
     (RISKY_RUINS, 3),
 ];
@@ -550,16 +549,14 @@ fn table_best(hand: &Bag, t: &Table, goal: &dyn Fn(&Table, &Bag) -> bool) -> boo
     hand.keys().any(|&c| {
         let rest = without(hand, c);
         match c {
-            DREEPY | MAKUHITA if t.mons.len() < 6 => {
+            MAREEP | MAKUHITA if t.mons.len() < 6 => {
                 let mut next = t.clone();
                 next.mons.push((c, true));
                 table_best(&rest, &next, goal)
             }
-            DRAKLOAK => evolve(&rest, DREEPY, DRAKLOAK),
-            DRAGAPULT_EX => evolve(&rest, DRAKLOAK, DRAGAPULT_EX),
-            RARE_CANDY if rest.contains_key(DRAGAPULT_EX) => {
-                evolve(&without(&rest, DRAGAPULT_EX), DREEPY, DRAGAPULT_EX)
-            }
+            FLAAFFY => evolve(&rest, MAREEP, FLAAFFY),
+            AMPHAROS => evolve(&rest, FLAAFFY, AMPHAROS),
+            RARE_CANDY if rest.contains_key(AMPHAROS) => evolve(&without(&rest, AMPHAROS), MAREEP, AMPHAROS),
             RISKY_RUINS if !t.stadium_played && t.stadium != Some(RISKY_RUINS) => {
                 let mut next = t.clone();
                 next.stadium = Some(RISKY_RUINS);
@@ -582,31 +579,31 @@ fn count_in_play(t: &Table, prints: &[&str], place: Place) -> u32 {
 }
 
 fn in_play_goals() -> Vec<(Goal, TableCheck)> {
-    const POKEMON: [&str; 4] = [DREEPY, MAKUHITA, DRAKLOAK, DRAGAPULT_EX];
+    const POKEMON: [&str; 4] = [MAREEP, MAKUHITA, FLAAFFY, AMPHAROS];
     let n = |b: &Bag, p: &str| b.get(p).copied().unwrap_or(0);
     vec![
         (
-            in_play(&[DRAGAPULT_EX], 1, Place::InPlay),
-            Box::new(|t, _| count_in_play(t, &[DRAGAPULT_EX], Place::InPlay) >= 1),
+            in_play(&[AMPHAROS], 1, Place::InPlay),
+            Box::new(|t, _| count_in_play(t, &[AMPHAROS], Place::InPlay) >= 1),
         ),
         (
-            in_play(&[DRAGAPULT_EX], 2, Place::InPlay),
-            Box::new(|t, _| count_in_play(t, &[DRAGAPULT_EX], Place::InPlay) >= 2),
+            in_play(&[AMPHAROS], 2, Place::InPlay),
+            Box::new(|t, _| count_in_play(t, &[AMPHAROS], Place::InPlay) >= 2),
         ),
         (
-            in_play(&[DRAGAPULT_EX], 1, Place::Bench),
-            Box::new(|t, _| count_in_play(t, &[DRAGAPULT_EX], Place::Bench) >= 1),
+            in_play(&[AMPHAROS], 1, Place::Bench),
+            Box::new(|t, _| count_in_play(t, &[AMPHAROS], Place::Bench) >= 1),
         ),
         (
             Goal::And {
                 parts: vec![
-                    in_play(&[DRAKLOAK], 1, Place::Active),
-                    in_play(&[DRAGAPULT_EX], 1, Place::Bench),
+                    in_play(&[FLAAFFY], 1, Place::Active),
+                    in_play(&[AMPHAROS], 1, Place::Bench),
                 ],
             },
             Box::new(|t, _| {
-                count_in_play(t, &[DRAKLOAK], Place::Active) >= 1
-                    && count_in_play(t, &[DRAGAPULT_EX], Place::Bench) >= 1
+                count_in_play(t, &[FLAAFFY], Place::Active) >= 1
+                    && count_in_play(t, &[AMPHAROS], Place::Bench) >= 1
             }),
         ),
         (
@@ -628,32 +625,30 @@ fn in_play_goals() -> Vec<(Goal, TableCheck)> {
         (
             Goal::And {
                 parts: vec![
-                    in_play(&[DREEPY], 2, Place::InPlay),
-                    in_play(&[DRAGAPULT_EX], 1, Place::Active),
+                    in_play(&[MAREEP], 2, Place::InPlay),
+                    in_play(&[AMPHAROS], 1, Place::Active),
                 ],
             },
             Box::new(|t, _| {
-                count_in_play(t, &[DREEPY], Place::InPlay) >= 2
-                    && count_in_play(t, &[DRAGAPULT_EX], Place::Active) >= 1
+                count_in_play(t, &[MAREEP], Place::InPlay) >= 2
+                    && count_in_play(t, &[AMPHAROS], Place::Active) >= 1
             }),
         ),
         (
             // A Stadium is in play, never Active.
             Goal::Or {
                 parts: vec![
-                    in_play(&[DRAKLOAK], 2, Place::InPlay),
+                    in_play(&[FLAAFFY], 2, Place::InPlay),
                     in_play(&[RISKY_RUINS], 1, Place::Active),
                 ],
             },
-            Box::new(|t, _| count_in_play(t, &[DRAKLOAK], Place::InPlay) >= 2),
+            Box::new(|t, _| count_in_play(t, &[FLAAFFY], Place::InPlay) >= 2),
         ),
         (
             Goal::And {
-                parts: vec![in_hand(RARE_CANDY, 1), in_play(&[DRAGAPULT_EX], 1, Place::InPlay)],
+                parts: vec![in_hand(RARE_CANDY, 1), in_play(&[AMPHAROS], 1, Place::InPlay)],
             },
-            Box::new(move |t, h| {
-                n(h, RARE_CANDY) >= 1 && count_in_play(t, &[DRAGAPULT_EX], Place::InPlay) >= 1
-            }),
+            Box::new(move |t, h| n(h, RARE_CANDY) >= 1 && count_in_play(t, &[AMPHAROS], Place::InPlay) >= 1),
         ),
     ]
 }
@@ -662,38 +657,31 @@ fn in_play_goals() -> Vec<(Goal, TableCheck)> {
 fn in_play_active_bench_and_stadium_goals_match_brute_force_on_a_tiny_deck() {
     let deck: Contents = IN_PLAY_DECK.iter().map(|(p, n)| (p.to_string(), *n)).collect();
     let hand = [
-        DREEPY,
-        DREEPY,
-        DRAKLOAK,
+        MAREEP,
+        MAREEP,
+        FLAAFFY,
         RARE_CANDY,
-        DRAGAPULT_EX,
+        AMPHAROS,
         MAKUHITA,
         RISKY_RUINS,
     ];
-    let prizes = [DREEPY, MAKUHITA, DRAKLOAK, DRAGAPULT_EX, RARE_CANDY, RISKY_RUINS];
-    let mut s = your_turn_1_going_second(deck, &hand, 1, &prizes, DRAGAPULT_EX);
+    let prizes = [MAREEP, MAKUHITA, FLAAFFY, AMPHAROS, RARE_CANDY, RISKY_RUINS];
+    let mut s = your_turn_1_going_second(deck, &hand, 1, &prizes, AMPHAROS);
     next_turn(&mut s, RARE_CANDY);
     let record = s.record();
     let before = Some(record.nodes.len() - 2);
 
-    let in_hand = bag(&[
-        DRAKLOAK,
-        RARE_CANDY,
-        DRAGAPULT_EX,
-        DRAGAPULT_EX,
-        MAKUHITA,
-        RISKY_RUINS,
-    ]);
+    let in_hand = bag(&[FLAAFFY, RARE_CANDY, AMPHAROS, AMPHAROS, MAKUHITA, RISKY_RUINS]);
     let table = Table {
-        mons: vec![(DREEPY, false), (DREEPY, false)],
+        mons: vec![(MAREEP, false), (MAREEP, false)],
         stadium: None,
         stadium_played: false,
     };
     let unseen = bag(&[
-        DREEPY,
+        MAREEP,
         MAKUHITA,
-        DRAKLOAK,
-        DRAGAPULT_EX,
+        FLAAFFY,
+        AMPHAROS,
         RARE_CANDY,
         RARE_CANDY,
         RISKY_RUINS,
@@ -711,7 +699,7 @@ fn in_play_active_bench_and_stadium_goals_match_brute_force_on_a_tiny_deck() {
         assert!(close(solved, brute), "{goal:?}: {solved} vs {brute}");
     }
     // Worked by hand: two Alakazam need a second Rare Candy (2 of the 8 unseen).
-    let solved = odds_at(record, before, &in_play(&[DRAGAPULT_EX], 2, Place::InPlay));
+    let solved = odds_at(record, before, &in_play(&[AMPHAROS], 2, Place::InPlay));
     assert!(close(solved, 2.0 / 8.0), "{solved}");
 }
 

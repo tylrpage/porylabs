@@ -44,6 +44,7 @@ mod leaving_play;
 mod line_rules;
 mod line_tree;
 mod live_shufflers;
+mod looking;
 mod map_abilities;
 mod map_active;
 mod map_choices;

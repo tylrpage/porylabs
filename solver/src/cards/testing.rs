@@ -246,9 +246,7 @@ pub const ATTACK_DISCOUNT_ITEM: &str = "TEST-58";
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
 /// card, once one gets a card file.
-pub const USED_AS_BLANK: &[&str] = &[
-    "ASC-159", // Drakloak
-];
+pub const USED_AS_BLANK: &[&str] = &[];
 
 const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "trainer", "name": "Blank Item", "trainer": "Item", "id": "TEST-1",
