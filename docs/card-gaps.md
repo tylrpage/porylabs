@@ -6,9 +6,6 @@ file lands.
 
 ## DSL word / Effect
 
-- **Attach several Energy from the discard pile in any way you like** (1): Mega Lucario ex
-  ASC-113 (Aura Jab; its Mega Brave has a card file); nearest word attaches one card to one
-  Pokémon.
 - **Ability condition ("has the Festival Lead Ability")** (1): Thwackey TWM-15.
 
 - **An attack's damage to Pokémon other than the Active** (`damage_to`, built, #276). Written with
@@ -38,6 +35,20 @@ file lands.
     (discard any number first), Iron Valiant TEF-80.
   - **A look at the top card, which may be discarded**: Morpeko TWM-72, Rockruff JTG-84, Litwick WHT-16.
   - **The opponent's deck**: Inkay SFA-33, Team Rocket's Dottler DRI-88, Gothorita WHT-42.
+- **Attaching Energy from the discard pile** (`attach`, built, #279: which cards, how many, which of your
+  Pokémon may get them, and all on one, one each or in any way). Written with it: Rosa's Encouragement
+  POR-84, Glass Trumpet ASC-189, Mega Lucario ex ASC-113 (Aura Jab), Philippe CRI-79, Reboot Pod TEF-158,
+  Eelektrik ASC-60, Pawmot DLR-39, Blaziken ex JTG-24, Archaludon ex SSP-130, and before them Wondrous Patch
+  and N's PP Up. It completes these with no other word (set order): Lycanroc TEF-90, Mudsdale TEF-92,
+  Furfrou SFA-51, Jirachi SCR-98, Oricorio SSP-26, Oricorio SSP-89, Druddigon JTG-115, Mewtwo 30C-63. Each of
+  these needs one more thing:
+  - **"to this Pokémon"**: Team Rocket's Spidops ASC-19 (Rocket Rush also damage for each of your Team
+    Rocket's Pokémon), Regice ex ASC-48, Regirock ex ASC-107, Registeel ex ASC-145, Varoom TWM-124, Landorus
+    SSP-110 (any Energy card), Landorus BLK-53.
+  - **A named Special Energy, to this Pokémon**: Lycanroc JTG-85 (Spiky Energy; Clamping Fangs also damage for
+    each damage counter on the opponent's Active).
+  - **"this Pokémon is Knocked Out"**, a Knock Out by its own Ability: Magneton SSP-59.
+  - **How many from coin flips** ("up to the number of heads"): Pachirisu PR-SV-158, Smeargle PFL-80.
 - **Cards leaving play** (`leaves_play`, built, #277). Written with it: Meowth ex POR-62, Chien-Pao
   SSP-56, Zeraora DRI-78, Mega Skarmory ex POR-55, Blowtorch PFL-86, Iono's Kilowattrel ASC-72, Scoop
   Up Cyclone PRE-128, Megaton Blower SSP-182, Zeraora TEF-57 (Strong Volt),
@@ -103,7 +114,7 @@ Active Spot, Abilities or lockouts; pure damage, prevention and prize cards wait
 - Brave Bangle WHT-80 (03: supported, its damage declared)
 - Flutter Mane PRE-43 (04; Hex Hurl built in M8 06), Psyduck ASC-39, Genesect SFA-40,
   Festival Grounds PRE-108, Tool Scrapper ASC-212 (04)
-- Riolu ASC-112, Mega Lucario ex ASC-113 Mega Brave (05; Aura Jab stays a DSL gap)
+- Riolu ASC-112, Mega Lucario ex ASC-113 Mega Brave (05)
 - Kieran PRE-113 (07)
 
 **M8** (the engine parts card text needs, built before the card run; order and design in

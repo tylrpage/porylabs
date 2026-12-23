@@ -29,27 +29,28 @@ any card that neither draws, searches nor is a piece of the line.
   forward search has it exactly.
 - **Filled in:** the deck, and that Solrock is the Active with the Energy.
 
-## 2. Dragapult ex: Recon Directive, Ultra Ball and Rosa's Encouragement (waits)
+## 2. Dragapult ex: Recon Directive, Ultra Ball and Rosa's Encouragement (a test)
 
-- **Waits for:** Rosa's Encouragement.
 - **Goal:** Dragapult ex can use Phantom Dive (Fire, Psychic).
 - **In play:** Drakloak Active; Drakloak and Dreepy on the Bench. No Energy attached.
 - **Hand:** Rosa's Encouragement, Poké Pad, Fire Energy, Boss's Orders.
 - **Prizes:** you 4, your opponent 3. **Discard pile:** no Energy or Pokémon.
 - **Deck (20):** 1 Drakloak, 2 Dragapult ex, 2 Ultra Ball, 3 Psychic Energy, 2 Fire Energy, 10 that
-  can't help (3 Lillie's Determination: the Supporter is Rosa's; 2 Boss's Orders, 2 Buddy-Buddy
-  Poffin, 2 Night Stretcher, 1 Darkness Energy).
+  can't help.
 - **Line:** Poké Pad for the third Drakloak and evolve Dreepy, then the Recon Directives, the
   Active's before it evolves. Ultra Ball discards Fire (and Psychic, if it's there) for Dragapult
   ex; Rosa's Encouragement attaches from the discard pile, the attachment does the rest.
-- **Odds: 31.46%** (24389/77520).
+- **Odds: 31.46%** (24389/77520). The forward search has it exactly, in 2.5 million positions (about 100 s,
+  2026-12-23), so that test is by hand; the suite has the decision below.
 - **Mistakes:** Poké Pad after two Recon Directives 28.44% (its shuffle brings back the cards put on
   the bottom); every Ultra Ball held until the last Recon Directive 31.18%; no Poké Pad 15.52%;
   the Active evolved before its Recon Directive 12.77%.
 - **The decision to check:** the first Recon Directive shows Ultra Ball and Psychic Energy. Take
   Ultra Ball and play it at once: its shuffle takes the Psychic off the bottom (57.94% from
   there). Holding it gives 42.65%, taking the Psychic 23.53%.
-- **Filled in:** everything but the cards of the line.
+- **Filled in:** everything but the cards of the line. Until 2026-12-23 the 10 were Lillie's Determination,
+  Boss's Orders, Buddy-Buddy Poffin, Night Stretcher and a Darkness Energy. Most of those draw or search, and
+  with them the search isn't finished after 100 s.
 
 ## 3. Dragapult ex: Nighttime Mine in the way (waits)
 
@@ -82,7 +83,7 @@ any card that neither draws, searches nor is a piece of the line.
 
 ## 5. Mega Rayquaza ex: 7 Energy, Fezandipiti ex or a second Rayquaza (waits)
 
-- **Waits for:** Mega Rayquaza ex, Terapagos ex, Crispin, Glass Trumpet,
+- **Waits for:** Mega Rayquaza ex, Terapagos ex, Crispin,
   and a goal the language can't say yet: an amount of Energy in total, across all your Pokémon
   (owner: the total only, no count for the Bench), of Fire and Lightning together.
 - **Goal:** Mega Rayquaza ex can use Storm Emerald, with at least 7 Fire and Lightning Energy on
@@ -102,7 +103,7 @@ any card that neither draws, searches nor is a piece of the line.
 
 ## 6. Mega Rayquaza ex: 5 Energy in one turn (waits)
 
-- **Waits for:** Mega Rayquaza ex, Terapagos ex, Crispin, Glass Trumpet, and the goal of line 5.
+- **Waits for:** Mega Rayquaza ex, Terapagos ex, Crispin, and the goal of line 5.
 - **Goal:** as line 5.
 - **In play:** Terapagos ex Active; Mega Rayquaza ex with no Energy, Latias ex (your Basic Pokémon
   have no Retreat Cost) and another Colorless Pokémon on the Bench; 2 Fire or Lightning Energy, none on

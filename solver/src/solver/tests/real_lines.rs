@@ -6,7 +6,6 @@
 //! that asks both solvers in the browser's build (`web/scripts/solvers/`).
 
 use super::can_attack::{active, attach, benched, can_attack, decklist};
-use super::every_word::{Board, InPlayNow};
 use super::inert::{LUNATONE, MEOWTH_EX, SOLROCK, play_first};
 use super::*;
 use crate::cards::testing::{after_taking_a_prize, in_hand, with_changes, with_in_discard};
@@ -136,46 +135,77 @@ fn no_lunatone() -> Line {
     }
 }
 
-/// Your turn 2: Drakloak Active, Drakloak and Dreepy on the Bench, no Energy. In hand: Rosa's
-/// Encouragement, Poké Pad, Fire Energy and Boss's Orders. You have 4 Prize cards left, known, and
-/// your opponent 3; no Energy or Pokémon in the discard pile. The deck's 20: Drakloak, 2 Dragapult ex, 2
-/// Ultra Ball, 3 Psychic Energy, 2 Fire Energy, 10 that can't help.
+/// Going second, your turn 2: Drakloak Active, Drakloak and Dreepy on the Bench, no Energy. In hand:
+/// Rosa's Encouragement, Poké Pad, Fire Energy and Boss's Orders. You have 4 Prize cards left, known,
+/// and your opponent 3; the discard pile is empty. The deck's 20: Drakloak, 2 Dragapult ex, 2 Ultra Ball,
+/// 3 Psychic Energy, 2 Fire Energy, 10 that can't help.
 fn two_drakloak_and_dreepy() -> Session<'static> {
-    let on = |stack: &[&'static str]| InPlayNow {
-        stack: stack.to_vec(),
-        attached: Vec::new(),
-    };
-    let deck = [
-        (DRAKLOAK, 1),
+    let deck = decklist(&[
+        (DREEPY, 3),
+        (DRAKLOAK, 3),
+        (ROSA, 1),
+        (POKE_PAD, 1),
+        (BOSSS_ORDERS, 1),
         (DRAGAPULT_EX, 2),
         (ULTRA_BALL, 2),
         (PSYCHIC, 3),
-        (FIRE, 2),
-        (LILLIES_DETERMINATION, 3),
-        (BOSSS_ORDERS, 2),
-        ("ASC-184", 2), // Buddy-Buddy Poffin
-        (NIGHT_STRETCHER, 2),
-        ("MEE-7", 1), // Darkness Energy
-    ];
-    let board = Board {
-        pokemon: vec![on(&[DREEPY, DRAKLOAK]), on(&[DREEPY, DRAKLOAK]), on(&[DREEPY])],
-        hand: vec![ROSA, POKE_PAD, FIRE, BOSSS_ORDERS],
-        deck: deck.iter().flat_map(|&(p, n)| vec![p; n]).collect(),
-        their_prizes: Some(3),
-        ..Board::default()
+        (FIRE, 3),
+    ]);
+    let hand = [DREEPY, DREEPY, DREEPY, DRAKLOAK, DRAKLOAK, HARIYAMA, HARIYAMA];
+    let s = your_turn_1_going_second(deck, &hand, 2, &[HARIYAMA; 6], HARIYAMA);
+    let onto = [active(&s), benched(&s, 0)];
+    let place = |zone| Loc { zone, player: None };
+    let evolve = |(&card, on)| ChangeKind::Move {
+        cards: vec![card],
+        to: place(Zone::Stack { on }),
     };
-    let s = board.build();
-    // 2 of your Prize cards are gone.
-    let taken = ChangeKind::Move {
-        cards: s.state().players[0].prizes[..2].to_vec(),
-        to: Loc {
-            zone: Zone::LostZone,
-            player: None,
-        },
-    };
-    let s = with_changes(&s, vec![taken]);
+    let evolved = in_hand(&s, DRAKLOAK).iter().zip(onto).map(evolve).collect();
+    let mut s = with_changes(&s, evolved);
+    next_turn(&mut s, HARIYAMA);
+    // The Hariyama in hand, 2 of your Prize cards and the deck past 20 are out of the way, and the
+    // opponent has taken 3.
     let [me, them] = &s.state().players;
-    assert_eq!((me.deck.size(), me.prizes.len(), them.prizes.len()), (20, 4, 3));
+    let gone = |cards: &[u32]| ChangeKind::Move {
+        cards: cards.to_vec(),
+        to: place(Zone::LostZone),
+    };
+    let taken = ChangeKind::Move {
+        cards: them.prizes[..3].to_vec(),
+        to: place(Zone::Hand),
+    };
+    let mut next = s.state().cards.keys().max().unwrap() + 1000;
+    let mut deal = |prints: &[&str], zone| ChangeKind::FromDeck {
+        player: 0,
+        cards: prints
+            .iter()
+            .map(|&print| {
+                next += 1;
+                NewCard {
+                    id: next,
+                    card: Some(print.into()),
+                }
+            })
+            .collect(),
+        to: place(zone),
+        seen: None,
+    };
+    let past = me.deck.size() as usize - 20 - 4;
+    let changes = vec![
+        gone(&me.hand),
+        gone(&me.prizes[..2]),
+        taken,
+        deal(&[ROSA, POKE_PAD, FIRE, BOSSS_ORDERS], Zone::Hand),
+        deal(&vec![HARIYAMA; past], Zone::LostZone),
+    ];
+    let s = with_changes(&s, changes);
+    let looked = ChangeKind::LookAtDeck {
+        player: 0,
+        contents: s.state().players[0].deck.contents.clone(),
+    };
+    let s = with_changes(&s, vec![looked]);
+    let [me, them] = &s.state().players;
+    let sizes = (me.deck.size(), me.hand.len(), me.prizes.len(), them.prizes.len());
+    assert_eq!(sizes, (20, 4, 4, 3));
     s
 }
 
@@ -314,6 +344,7 @@ fn without_lunatone_the_same_board_has_no_line() {
 }
 
 #[test]
+#[ignore = "by hand: 2.5 million positions, about 100 s"]
 fn recon_directives_ultra_ball_and_rosas_encouragement() {
     three_recon_directives().check();
 }

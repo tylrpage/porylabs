@@ -851,7 +851,8 @@ impl<'a> Forward<'a, '_> {
 
     /// The answers worth trying: one per set of classes. A search the ignored kinds are split by
     /// takes as many ignored cards as it has room for beside the wanted ones (a thinner deck,
-    /// for nothing), any other as few as it can, and a discard takes ignored cards first.
+    /// for nothing), any other as few as it can. A discard takes ignored cards first, for each choice of
+    /// the cards that may be worth more in the discard pile (`Relevant::worth_discarding`).
     fn pick_sets(&self, s: &Session<'a>, choice: &Choice) -> Vec<Vec<Pick>> {
         let relevant = self.relevant(s);
         let state = s.state();
@@ -902,6 +903,13 @@ impl<'a> Forward<'a, '_> {
             }
         };
         let count = |set: &[Pick]| set.iter().filter(|pick| ignored(pick).is_some()).count();
+        let class_of = |pick: &Pick| options.iter().position(|o| o == pick).map(|i| &classes[i]);
+        // The classes of a choice's cards that pass.
+        let those = |set: &[Pick], passes: &dyn Fn(&Pick) -> bool| -> Vec<Option<&Key>> {
+            let mut those: Vec<_> = set.iter().filter(|p| passes(p)).map(class_of).collect();
+            those.sort();
+            those
+        };
         match choice.kind {
             ChoiceKind::Search => {
                 let roomy = s.effects_ahead().next().is_some_and(|effect| {
@@ -909,16 +917,7 @@ impl<'a> Forward<'a, '_> {
                     let mut found = moves.iter().filter(|m| searches_to_hand(m));
                     found.any(|m| relevant.roomy.contains(&m.cards))
                 });
-                let class_of = |pick: &Pick| options.iter().position(|o| o == pick).map(|i| &classes[i]);
-                let wanted = |set: &[Pick]| {
-                    let mut wanted: Vec<_> = set
-                        .iter()
-                        .filter(|p| ignored(p).is_none())
-                        .map(class_of)
-                        .collect();
-                    wanted.sort();
-                    wanted
-                };
+                let wanted = |set: &[Pick]| those(set, &|pick| ignored(pick).is_none());
                 // How many ignored cards go with each choice of wanted ones.
                 let mut taken: HashMap<Vec<Option<&Key>>, usize> = HashMap::new();
                 for set in &sets {
@@ -930,8 +929,18 @@ impl<'a> Forward<'a, '_> {
                 sets.sort_by_key(|set| std::cmp::Reverse(set.len()));
             }
             ChoiceKind::Discard => {
-                let most = sets.iter().map(|set| count(set)).max().unwrap_or(0);
-                sets.retain(|set| count(set) == most);
+                let worth = |pick: &Pick| match pick {
+                    Pick::Card(id) => state
+                        .print_of(*id)
+                        .is_some_and(|p| relevant.worth_discarding.contains(p)),
+                    _ => false,
+                };
+                let mut most: HashMap<Vec<Option<&Key>>, usize> = HashMap::new();
+                for set in &sets {
+                    let most = most.entry(those(set, &worth)).or_default();
+                    *most = count(set).max(*most);
+                }
+                sets.retain(|set| count(set) == most[&those(set, &worth)]);
             }
             _ => {}
         }

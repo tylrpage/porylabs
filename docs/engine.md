@@ -778,8 +778,8 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
   `RetreatLockedOut` (switching by an effect stays legal), `ItemsLockedOut` (Item cards only:
   Pokémon Tools aren't Items). An opponent's attack with no card file has no script, so no
   lockout. The solver's Can attack reads it (`attack_ready`), and the position key holds the
-  lockouts in force. Card files: Riolu ASC-112, Mega Lucario ex ASC-113 (Mega Brave; Aura Jab
-  a gap), test-only Clinging Test Pokémon (the opponent's three).
+  lockouts in force. Card files: Riolu ASC-112, Mega Lucario ex ASC-113 (Mega Brave),
+  test-only Clinging Test Pokémon (the opponent's three).
 - **Lasting effects of attacks** (M8 14): "During your opponent's next turn, prevent all
   damage done to this Pokémon by attacks", "… this Pokémon takes 30 less damage", "during your
   next turn, the Defending Pokémon takes 30 more damage", and any other continuous effect an

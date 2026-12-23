@@ -22,6 +22,9 @@ const IRON_HANDS: &str = "TEF-61"; // Future
 const MIRAIDON_FUTURE: &str = "TEF-122"; // Miraidon ex, Future; Repulsion Bolt {L}{P}
 const MIRAIDON_TERA: &str = "ASC-73"; // Miraidon ex, not Future
 const ENERGY_SWITCH: &str = "MEG-115";
+const WONDROUS_PATCH: &str = "PFL-94"; // a Psychic Energy from the discard pile to a Benched Psychic
+const ABRA: &str = "MEG-54"; // Psychic
+const BOSS: &str = "ASC-183";
 const FIRE: &str = "MEE-2";
 const LIGHTNING: &str = "MEE-4";
 const PSYCHIC: &str = "MEE-5";
@@ -187,4 +190,25 @@ fn all_to_one_takes_the_types_the_attack_costs() {
     has(ahead(&[ROSA], &[FIRE, FIRE], 5), dive(), 0.0);
     // Both players have 6 Prize cards.
     has(ahead(&[ROSA], &[FIRE, FIRE, PSYCHIC], 6), dive(), 0.0);
+}
+
+/// A cost gives up a card that can't help first, but not when an Energy is worth more in the discard
+/// pile: from there it is attached beside the turn's attachment.
+#[test]
+fn a_cost_discards_the_energy_to_attach_not_only_cards_that_cannot_help() {
+    let dive = || can_attack(DRAGAPULT_EX, "Phantom Dive");
+    let pokemon: &[(&[&str], &[&str])] = &[(&DRAGAPULT[..2], &[])];
+    let behind = |hand: &[&'static str], deck: &[&'static str]| Board {
+        their_prizes: Some(3),
+        ..board(pokemon, hand, &[], deck)
+    };
+    let hand = [ULTRA_BALL, ROSA, FIRE, PSYCHIC, BOSS];
+    has(behind(&hand, &[DRAGAPULT_EX, F, F, F]), dive(), 1.0);
+    // Ultra Ball discards Fire and shuffles, then Recon Directive sees 2 of the 3 cards left.
+    let hand = [ULTRA_BALL, ROSA, FIRE, BOSS];
+    has(behind(&hand, &[DRAGAPULT_EX, PSYCHIC, F, F]), dive(), 2.0 / 3.0);
+    // Another card that attaches, another goal, and a search that finds nothing wanted.
+    let pokemon: &[(&[&str], &[&str])] = &[(&[RIOLU], &[]), (&[ABRA], &[])];
+    let hand = [ULTRA_BALL, WONDROUS_PATCH, PSYCHIC, PSYCHIC, BOSS, BOSS];
+    has(board(pokemon, &hand, &[], &[F, F]), energy_on(ABRA, None, 2), 1.0);
 }

@@ -80,6 +80,10 @@ either while an effect moves cards between Pokémon (`Returns::between`).
 - A switch wants the Pokémon its text asks for. One that takes any wants any only while the Bench
   may run out: fewer than two of the player's Pokémon in play stay there whatever is still played (none may
   leave play or be Knocked Out, as it is or as what it may evolve or be devolved into).
+- A play that attaches one card to each of several Pokémon wants more Pokémon that pass in play, while fewer
+  than the cards it may attach pass and stay (one more than that on the Bench, while one of them may become
+  Active). A Pokémon in play is known by its name, so it counts as passing only when every card of that name
+  passes (one Miraidon ex is a Future Pokémon, another isn't).
 - A play that takes a whole Pokémon out of play, not one from the Bench, wants another Pokémon in play
   while the Bench may run out in that sense: with none left the game is lost.
 - Play is a place a card can wait in, as the deck and the discard pile are: a move that puts a wanted card
@@ -102,7 +106,9 @@ either while an effect moves cards between Pokémon (`Returns::between`).
   a wanted Tool has no room.
 - A move into the deck, the discard pile or the prizes (the retreat's cost too) helps when other moves that help take a wanted card on
   from there, to somewhere it couldn't go from where it was. A look at the top cards that puts the others on
-  the bottom or in the discard pile is such a move. A shuffle moves the deck's known
+  the bottom or in the discard pile is such a move. The turn's attachment is used up by a card attached from the
+  hand, so an Energy that an effect attaches from the discard pile is worth discarding. A cost takes cards that can't help first, for
+  each choice of the cards worth discarding (`Relevant::worth_discarding`, the same rule). A shuffle moves the deck's known
   top and bottom cards in among the others, so it helps a draw or a look while there are any.
 - **A look at the top cards** is a chance and then a choice (`How::Found`): like a draw it is only worth it
   while the search may go through one, and like a search it brings only cards that pass. From the chance

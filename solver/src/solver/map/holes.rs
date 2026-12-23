@@ -492,7 +492,7 @@ fn script(script: &Script, out: &mut Vec<Sort>) {
         first_turn_going_first,
     } = script;
     out.extend(conditions.iter().map(|_| PROVIDED));
-    out.extend(conditions.iter().map(|c| condition(c)));
+    out.extend(conditions.iter().map(condition));
     out.extend(costs.iter().map(|_| COST));
     if !steps.is_empty() {
         out.push(STEPS);

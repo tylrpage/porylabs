@@ -153,6 +153,9 @@ pub(super) struct Relevant {
     pub(super) hand_size: bool,
     /// The prints a play that can still be made may take from the player's prizes.
     pub(super) out_of_prizes: Vec<Print>,
+    /// The prints that a card in the hand may be worth discarding for: a move that helps takes one on
+    /// from the discard pile to somewhere it couldn't go from the hand.
+    pub(super) worth_discarding: BTreeSet<Print>,
 }
 
 /// Where the cards a chance step dealt went.
@@ -832,6 +835,7 @@ impl<'a> Relevance<'a> {
             energy: w.energy,
             hand_size: w.hand_size,
             out_of_prizes: self.out_of_prizes(now, &w),
+            worth_discarding: self.worth_discarding(now, &w),
         }
     }
 
@@ -1458,12 +1462,27 @@ impl<'a> Relevance<'a> {
         if m.from == At::PlaceInDeck && !now.placed && !self.places {
             return false;
         }
-        self.prints.iter().enumerate().any(|(i, (p, _, c, _))| {
-            (w.loose.contains(p) || w.in_play.contains(p))
-                && m.cards.passes(c)
+        (0..self.prints.len()).any(|i| {
+            m.cards.passes(self.prints[i].2)
                 && self.may_be_at(m.from, now, i)
-                && self.goes_on(m.to, m.from, i, now, w, &mut Vec::new())
+                && self.worth_moving(m.from, m.to, i, now, w)
         })
+    }
+
+    /// Whether the card matters and moves that help take it on from `to`, to somewhere it couldn't go
+    /// from `from`.
+    fn worth_moving(&self, from: At, to: At, i: usize, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
+        let print = self.prints[i].0;
+        (w.loose.contains(print) || w.in_play.contains(print))
+            && self.goes_on(to, from, i, now, w, &mut Vec::new())
+    }
+
+    /// `Relevant::worth_discarding`.
+    fn worth_discarding(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> BTreeSet<Print> {
+        (0..self.prints.len())
+            .filter(|&i| self.worth_moving(At::Hand, At::Discard, i, now, w))
+            .map(|i| self.prints[i].0.to_string())
+            .collect()
     }
 
     /// Whether moves that help take the card from `at`, through any places it is stored at, to

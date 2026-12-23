@@ -167,8 +167,9 @@ card that added it. Read the doc comment before using a word.
 | `only_if(step)` | "You can use this card only if you discard 2 other cards" (a cost) | Ultra Ball |
 | `provided(condition)` | "if you have Solrock in play" (a condition of playing it) | Lunatone |
 | `.usable_on_your_first_turn_going_first()` | "If you go first, you may use this card during your first turn" (a Supporter's exception, on the script) | Carmine |
+| `in_play(filter)` | "if you have any Tera Pokémon in play": a Pokémon of yours whose top card passes | Glass Trumpet |
 | `in_play_named("Solrock")` | a Pokémon of yours in play with that name | Lunatone |
-| `.on_bench()` (on `in_play_named`) | "if you have Lunatone on your Bench" (the Active doesn't count) | Solrock ASC-106 |
+| `.on_bench()` (on `in_play` or `in_play_named`) | "if you have Lunatone on your Bench" (the Active doesn't count) | Solrock ASC-106 |
 | `when(condition, step)` | "If …, step" | Dudunsparce |
 | `choose_one([mode, mode, …])` | "Choose 1: • … • …" (each mode a script of steps; a mode that would do nothing isn't offered; `Mode` choice, none with one left) | Kieran |
 
@@ -179,6 +180,7 @@ card that added it. Read the doc comment before using a word.
 | `drew_any()` | "If you drew any cards in this way" | Dudunsparce |
 | `put_any_in_deck()` | "If they put any cards on the bottom of their deck in this way" | Special Red Card |
 | `prizes_remaining(n)` | "If you have exactly n Prize cards remaining" | Lillie's Determination |
+| `more_prizes_than_opponent()` | "if you have more Prize cards remaining than your opponent" | Rosa's Encouragement |
 | `opponent_has_prizes(n)` | "if your opponent has exactly n Prize cards remaining" | Briar |
 | `knocked_out_during_opponents_last_turn()` | "if any of your Pokémon were Knocked Out during your opponent's last turn" (not in Checkup between turns) | Unfair Stamp (written, not registered yet) |
 | `opponent_has_prizes_at_most(n)` | "If your opponent has n or fewer Prize cards remaining" | Special Red Card |
@@ -214,7 +216,11 @@ card that added it. Read the doc comment before using a word.
 | `switch_active()` | switch your Active with 1 of your Benched Pokémon | Switch |
 | `switch_in_opponents_benched()` | switch in 1 of your opponent's Benched Pokémon | Boss's Orders |
 | `evolve_skipping_stage_1()` | Rare Candy's evolve | Rare Candy |
-| `attach(Discard, filter, Bench, onto)` | attach a … card from your discard pile to 1 of your Benched … Pokémon | Wondrous Patch |
+| `attach(Discard, filter, count, to)` | "attach … cards from your discard pile to …": a `Search` choice of the cards (at most as many as there are and have room), then the Pokémon that get them. Fewer cards or Pokémon than the text says: it does as much as it can; none of either: would do nothing | Wondrous Patch, Rosa's Encouragement |
+| `all_on_1(pokemon_in_play(Yours))` | to, for `attach`: "to 1 of your Pokémon", every card (one `InPlay` or `Benched` choice) | Rosa's Encouragement, Philippe |
+| `one_on_each(benched_pokemon(Yours))` | to: "Choose up to 2 of your Benched … Pokémon and attach a … card to each of them", "to each of your … Pokémon" with the count `all()` (a choice for each card, no Pokémon twice) | Glass Trumpet, Reboot Pod |
+| `in_any_way(benched_pokemon(Yours))` | to: "to your Benched Pokémon in any way you like" (a choice for each card, the same Pokémon again allowed) | Mega Lucario ex, Archaludon ex |
+| `.that(filter)` (on one of these) | "your Benched Colorless Pokémon", "your Stage 2 Pokémon" | Rosa's Encouragement |
 | `move_between_your_pokemon(filter)` | Move a Basic Energy from 1 of your Pokémon to another of your Pokémon (an `Attached` choice of the card, then an `InPlay` choice of another Pokémon; none with one; would do nothing with no such card attached or one Pokémon in play) | Energy Switch |
 | `devolve(filter)` | devolve 1 of your evolved … Pokémon by putting any number of Evolution cards on it into your hand | Strange Timepiece |
 | `look_at_top(7, filter, count, Hand, rest)` | "Look at the top 7 cards of your deck", take `count` of those that pass into your hand, and `rest` says where the others go: `ShuffledIn` (it shuffles: no `shuffle_deck()` after it), `OnTheBottom` (as one group, in no known order) or `Discarded`. A `Search` choice among the cards seen. A card of a kind is always `up_to(n)`, min 0: only the player sees whether there is one, whether or not the text says "may"; with `any_card()` the player must take: `exactly(2)`, and `up_to(3)` is at least 1. A deck with fewer cards shows them all; an empty one: would do nothing. `.reveal()` when the text reveals what it takes | Drakloak, Pokégear 3.0, Delibird, Explorer's Guidance |
@@ -223,7 +229,7 @@ card that added it. Read the doc comment before using a word.
 | `attached(filter, n, from)` | what: "2 Energy from this Pokémon" (`attached(energy(), 2, this_pokemon())`), "all Pokémon Tools from all of your opponent's Pokémon" (`attached(pokemon_tool(), all(), every(pokemon_in_play(Opponents)))`); an Energy card counts for the Energy it provides | Tool Scrapper, Zeraora DRI-78 |
 | `the_stadium()` | what: "a Stadium in play" | Chien-Pao SSP-56 |
 | `this_pokemon()`, or `choose(…)` / `every(…)` | from: "this Pokémon"; some or all Pokémon of a side, of both with `any_pokemon_in_play()` | Meowth ex, Tool Scrapper |
-| `all()` | the count "all", for `attached` (no choice) | Zeraora DRI-78 |
+| `all()` | the count "all", for `attached` (no choice) and `attach` ("to each of your …") | Zeraora DRI-78, Reboot Pod |
 | `only_if(leaves_play(attached(…, this_pokemon()), Discard))` | "You must discard a … Energy from this Pokémon in order to use this Ability" (a cost) | Iono's Kilowattrel |
 | `during_this_turn(effect)` | "During this turn, …" + a continuous effect, in force for your side for the rest of the turn when the played Trainer always runs it (Briar); inside a mode not applied yet (Kieran's `damage_done(30).to(opponents_active().that(pokemon().ex()))`), so its value's goals make the card unsupported. "During this turn, your Pokémon's attacks do n more damage to your opponent's Active Pokémon" is `during_this_turn(damage_done(n).to(opponents_active()))` | Kieran, Briar, the test-only Damage Item |
 | `unclassified()` | test-only: does nothing, no speed-up rule lists it as safe | test-only kit (M6 35) |
@@ -356,6 +362,7 @@ card that added it. Read the doc comment before using a word.
 | `.tera()` | on a filter: "Tera Pokémon" | Nighttime Mine |
 | `.ex()` | on a filter: "Pokémon ex" (Mega Evolution Pokémon ex too) | Brave Bangle |
 | `.ancient()` | on a filter: "Ancient Pokémon" (a Pokémon card with the Ancient tag) | Ancient Booster Energy Capsule |
+| `.future()` | on a filter: "Future Pokémon" (a Pokémon card with the Future tag) | Reboot Pod |
 
 **Ability words**
 
@@ -372,7 +379,8 @@ Real files to copy from: Ultra Ball and Poké Pad (`30c/`, cost, search, reveal)
 Poffin (`asc/`, Bench search), Lillie's Determination (`asc/`, draw instead), Boss's Orders
 (`asc/`, against an opponent with a deck), Rare Candy (`meg/`), Dudunsparce (`pre/`,
 activated Ability), Meowth ex (`por/`, triggered Ability), Precious Trolley (`ssp/`),
-Night Stretcher (`asc/`, discard pile search), Fighting Gong (`asc/`, `of_type`), Mist Energy
+Night Stretcher (`asc/`, discard pile search), Fighting Gong (`asc/`, `of_type`), Glass Trumpet and Rosa's Encouragement (`asc/`, `por/`, a condition and
+`attach`), Mist Energy
 (`tef/`, a Special Energy's `provides` and `continuous`), Spiky Energy and Lucky Helmet
 (`jtg/`, `twm/`, a damaged-by-an-attack trigger, tested with an opponent attacking), Air Balloon (`asc/`, a Tool), Brave
 Bangle (`wht/`, a Tool with a target, a condition and a damage kind), Hariyama (`meg/`,
