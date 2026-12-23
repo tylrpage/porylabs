@@ -8,9 +8,15 @@ use super::inert::{LUNATONE, SOLROCK, contents, play_first};
 use super::keys::import_log;
 use super::small_boards::all_in_hand;
 use super::*;
+use crate::cards::testing::{
+    DRAW_2_POKEMON, ENERGY_DRAW_2_POKEMON, ENERGY_DRAW_3_SUPPORTER, ENERGY_HAND_DRAW_SUPPORTER, NEW_HAND_ITEM,
+};
 use crate::solver::by_thinning::without_thinning;
 use crate::solver::forward::{Found, Odds, With, forward_with};
 use crate::solver::{Question, choose};
+
+const CARMINE: &str = "PRE-103";
+const MAKUHITA: &str = "MEG-72";
 
 fn searched(question: &Question, fine_groups: bool, most: u64) -> Odds {
     let with = With {
@@ -106,4 +112,87 @@ fn a_turn_that_chains_draws_has_its_likely_lines_early() {
     };
     let [coarse, fine] = [false, true].map(|fine| searched(&question, fine, 75_000).odds);
     assert!(coarse > fine + 0.1, "{coarse}, {fine}");
+}
+
+/// Draw 2 Pokémon Active, then a Supporter: Carmine ("Discard your hand and draw 5 cards") or the test-only
+/// "Discard all Basic Energy cards from your hand, and draw a card for each". In a hand of Energy both leave
+/// the same position before their draw, but the second read every card to get there: a group that counts the
+/// drawn card with others doesn't have that line, though Carmine's odds from there are known. By hand: 4
+/// Fighting Energy in the hand, 2 cards drawn of a Riolu, one of each of the two, `threes` Supporters that
+/// discard a Fighting Energy to draw 3, and `energy` Fighting Energy; then the best Supporter's draw.
+#[test]
+fn a_play_that_read_a_card_the_group_doesnt_know_has_no_odds_from_another_plays_draw() {
+    for (threes, energy) in [(3, 3), (4, 3), (2, 4), (3, 4), (2, 5)] {
+        let deck = contents(&[
+            (DRAW_2_POKEMON, 1),
+            (MAKUHITA, 2),
+            (POKE_PAD, 1),
+            (RIOLU, 1),
+            (ENERGY_HAND_DRAW_SUPPORTER, 1),
+            (CARMINE, 1),
+            (ENERGY_DRAW_3_SUPPORTER, threes),
+            (FIGHTING, 10 + energy),
+        ]);
+        let hand = [
+            DRAW_2_POKEMON,
+            MAKUHITA,
+            MAKUHITA,
+            POKE_PAD,
+            FIGHTING,
+            FIGHTING,
+            FIGHTING,
+        ];
+        let mut s = your_turn_1_going_second(deck, &hand, 2, &[FIGHTING; 6], FIGHTING);
+        play_first(&mut s, POKE_PAD);
+        let record = s.record().clone();
+
+        let cards = 3 + threes + energy;
+        // The Riolu is one of the cards left: `n` of them drawn.
+        let then = |n: u32| f64::from(n) / f64::from(cards - 2);
+        let with_carmine = f64::from(cards - 2) * then(5);
+        let reads_two_energy = f64::from(energy) * then(5);
+        let reads_one_other = f64::from(threes) * then(4);
+        let draws_3 = (choose(threes, 2) + f64::from(threes * energy)) * then(3);
+        let riolu = f64::from(cards - 1);
+        let by_hand =
+            (riolu + with_carmine + reads_two_energy + reads_one_other + draws_3) / choose(cards, 2);
+
+        let goal = in_hand(RIOLU, 1);
+        for fine_groups in [false, true] {
+            let found = searched(&question(&record, &goal), fine_groups, u64::MAX);
+            assert!(found.whole);
+            assert!(close(found.odds, by_hand), "{} vs {by_hand}", found.odds);
+            let over = found.floors.iter().find(|floor| floor.odds > by_hand + 1e-9);
+            assert!(over.is_none(), "{over:?} over {by_hand}");
+        }
+    }
+}
+
+/// A turn of many draws in any order: the draw 4 Supporter, Lunar Cycle, a Pokémon that discards a Fighting
+/// Energy to draw 2 and an Item, "Discard your hand and draw 3 cards". A position met again after it was
+/// found to be worth at most some odds with few draws left still has its other plays to try with more.
+#[test]
+fn a_position_worth_at_most_some_odds_with_few_draws_left_isnt_done() {
+    let deck = contents(&[
+        (SOLROCK, 1),
+        (DRAW_4_SUPPORTER, 1),
+        (RIOLU, 1),
+        (NEW_HAND_ITEM, 2),
+        (ENERGY_DRAW_2_POKEMON, 2),
+        (LUNATONE, 1),
+        (FIGHTING, 18),
+    ]);
+    let mut hand = [FIGHTING; 7];
+    hand[..2].copy_from_slice(&[SOLROCK, DRAW_4_SUPPORTER]);
+    let s = your_turn_1_going_second(deck, &hand, 0, &[FIGHTING; 6], FIGHTING);
+    let record = s.record().clone();
+    let goal = in_hand(RIOLU, 1);
+    let question = question(&record, &goal);
+    // The exhaustive search's, with no play that only thins (`without_thinning`, 2026-12-22, about 10 s).
+    let plain = 0.259_007_613_758_269_64;
+    for fine_groups in [false, true] {
+        let found = searched(&question, fine_groups, u64::MAX);
+        assert!(found.whole);
+        assert!(close(found.odds, plain), "{} vs {plain}", found.odds);
+    }
 }

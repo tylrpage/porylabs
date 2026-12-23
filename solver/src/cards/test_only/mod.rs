@@ -21,6 +21,7 @@ pub mod draw_or_switch_supporter;
 pub mod energy_attach_item;
 pub mod energy_draw_2_pokemon;
 pub mod energy_draw_3_supporter;
+pub mod energy_hand_draw_supporter;
 pub mod every_type_energy;
 pub mod evolve_draw_pokemon;
 pub mod evolve_draw_stage_2;
@@ -41,6 +42,7 @@ pub mod lasting_test_pokemon;
 pub mod light_test_stadium;
 pub mod lucky_damage_item;
 pub mod makuhita_draw_pokemon;
+pub mod new_hand_item;
 pub mod piercing_test_pokemon;
 pub mod plain_test_stadium;
 pub mod recycle_item;
@@ -79,6 +81,7 @@ pub const ALL: &[fn() -> CardDef] = &[
     energy_draw_2_pokemon::def,
     energy_attach_item::def,
     energy_draw_3_supporter::def,
+    energy_hand_draw_supporter::def,
     evolve_draw_pokemon::def,
     evolve_draw_stage_2::def,
     every_type_energy::def,
@@ -99,6 +102,7 @@ pub const ALL: &[fn() -> CardDef] = &[
     light_test_stadium::def,
     lucky_damage_item::def,
     makuhita_draw_pokemon::def,
+    new_hand_item::def,
     piercing_test_pokemon::def,
     plain_test_stadium::def,
     recycle_item::def,

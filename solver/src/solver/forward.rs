@@ -562,6 +562,7 @@ impl<'a> Forward<'a, '_> {
             .and_then(|own| self.position_key(s, &relevant, own.as_ref()));
         // The most it can be worth with this reach left.
         let mut most = 1.0f64;
+        let mut at_any_reach = true;
         let reach = self.reach.get();
         if let Some(kept) = self.kept(key.as_ref()) {
             if kept.answers(reach, least) {
@@ -569,6 +570,7 @@ impl<'a> Forward<'a, '_> {
             }
             if kept.holds_at(reach) {
                 most = kept.odds;
+                at_any_reach = kept.whole;
             }
         }
         // The most it can be worth at any reach.
@@ -587,7 +589,11 @@ impl<'a> Forward<'a, '_> {
         // The plays that only draw aren't tried without a draw left: cut off.
         let outer = self.cut.replace(relevant.more_with_draws);
         let enough = |odds: f64| odds >= most.min(bound) - NEAR;
-        let odds = self.best_play(s, &relevant, &enough, least, key.as_ref())?;
+        let (odds, all_tried) = self.best_play(s, &relevant, &enough, least, key.as_ref())?;
+        // `most` was only so with this reach left: with more, a play not tried may be worth more.
+        if !all_tried && !at_any_reach {
+            self.cut.set(true);
+        }
         // Nothing deeper beats the bound.
         let whole = !self.cut.get() || (odds > 0.0 && odds >= bound - NEAR);
         // Out of time partway: the best of what this pass and the ones before it found.
@@ -663,6 +669,7 @@ impl<'a> Forward<'a, '_> {
         }
     }
 
+    /// The best play's odds, and whether every play was tried.
     fn best_play(
         &self,
         s: &Session<'a>,
@@ -670,7 +677,7 @@ impl<'a> Forward<'a, '_> {
         enough: &dyn Fn(f64) -> bool,
         least: f64,
         key: Option<&Key>,
-    ) -> Result<f64, SolveError> {
+    ) -> Result<(f64, bool), SolveError> {
         let state = s.state();
         let table = self.keys.table(s);
         let mut plays: Vec<(Key, Command)> = {
@@ -691,7 +698,9 @@ impl<'a> Forward<'a, '_> {
             (first.as_ref() != Some(class), std::cmp::Reverse(hint))
         });
         let mut best = 0.0f64;
+        let mut left = plays.len();
         for (class, command) in plays {
+            left -= 1;
             self.playing.set(self.play_number(s, &command));
             let odds = self.value(&after(s, |n| n.submit(command).is_ok()), best.max(least))?;
             if odds > best {
@@ -704,7 +713,7 @@ impl<'a> Forward<'a, '_> {
                 break;
             }
         }
-        Ok(best)
+        Ok((best, left == 0))
     }
 
     /// The number the play's work is counted under, by the card played.

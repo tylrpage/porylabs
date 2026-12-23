@@ -52,6 +52,11 @@ pub const EVOLVE_DRAW_POKEMON: &str = "TEST-12";
 /// A Stage 1 Fighting Pokémon (from Makuhita) whose Ability draws 2, once a turn for all copies
 /// together (`test_only/shared_draw_test_pokemon.rs`).
 pub const SHARED_DRAW_POKEMON: &str = "TEST-59";
+/// A Supporter: "Discard all Basic Energy cards from your hand, and draw a card for each card you
+/// discarded in this way."
+pub const ENERGY_HAND_DRAW_SUPPORTER: &str = "TEST-60";
+/// An Item: "Discard your hand and draw 3 cards."
+pub const NEW_HAND_ITEM: &str = "TEST-61";
 /// A Stage 2 Fighting Pokémon (from Evolve Draw Pokémon) whose Ability draws 3 when it's played
 /// from the hand to evolve, Rare Candy included.
 pub const EVOLVE_DRAW_STAGE_2: &str = "TEST-13";
@@ -395,7 +400,11 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "pokemon", "name": "Shared Draw Test Pokémon", "stage": "Stage 1", "evolvesFrom": "Makuhita", "hp": 100,
      "types": ["Fighting"], "tags": [],
      "abilities": [{"name": "Shared Draw", "text": "Once during your turn, you may draw 2 cards. You can't use more than 1 Shared Draw Ability each turn."}],
-     "attacks": [], "retreat": 2, "rules": [], "id": "TEST-59"}
+     "attacks": [], "retreat": 2, "rules": [], "id": "TEST-59"},
+    {"kind": "trainer", "name": "Energy Hand Draw Supporter", "trainer": "Supporter", "id": "TEST-60",
+     "rules": ["Discard all Basic Energy cards from your hand, and draw a card for each card you discarded in this way."]},
+    {"kind": "trainer", "name": "New Hand Item", "trainer": "Item", "id": "TEST-61",
+     "rules": ["Discard your hand and draw 3 cards."]}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {
