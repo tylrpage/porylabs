@@ -27,7 +27,8 @@ use crate::cards::{self, CardDef, CardEffect, Script, dsl};
 use crate::engine::continuous::{Role, Source, in_force};
 use crate::engine::{Command, Condition, ContinuousKind, Effect, InPlay, Pause, Pick, Restriction};
 use crate::game::Id;
-use crate::solver::describe::Word;
+use crate::solver::describe::{Reader, Word};
+use crate::solver::relevance::Relevance;
 use crate::solver::{Place, answer_sets};
 
 /// The suite runs one board in this many.
@@ -647,13 +648,45 @@ fn an_energy_in_play_that_can_be_moved_counts_for_another_pokemon() {
         dsl::all_on_1(dsl::pokemon_in_play(dsl::Yours)),
     ));
     assert_eq!(searched(&b.build(), &goal, Some(attach)).odds, 0.0);
-    // Moving adds none: with nothing to attach from the hand there is only the one.
-    let b = board(
-        &[(&[RIOLU], &[]), (&[MAKUHITA], &[FIGHTING])],
-        &[ENERGY_SWITCH, ENERGY_SWITCH],
-        &[],
-    );
-    assert_eq!(odds(&b, &goal), 0.0);
+}
+
+/// With the turn's attachment used, an Energy outside play is wanted when an effect can attach it from
+/// the discard pile, and not when one can only move an Energy already in play.
+#[test]
+fn moving_an_energy_in_play_wants_none_from_outside() {
+    // Not an Energy goal, which wants every Energy for itself: here one may only pay the retreat.
+    let goal = in_play(RIOLU, Place::Active);
+    let ignored = |item| {
+        let b = board(
+            &[(&[MAKUHITA], &[]), (&[RIOLU], &[])],
+            &[item, FIGHTING],
+            &[FIGHTING],
+        );
+        let mut s = b.build();
+        let card = s.state().players[0].hand.iter().copied();
+        let card = card
+            .into_iter()
+            .find(|&id| s.state().print_of(id) == Some(FIGHTING));
+        let onto = s.state().players[0].active.as_ref().unwrap().stack[0];
+        s.submit(Command::AttachEnergy {
+            card: card.unwrap(),
+            onto,
+        })
+        .unwrap();
+        let prints = [(MAKUHITA, 1), (RIOLU, 1), (item, 1), (FIGHTING, 2), (FILLER, 5)];
+        let relevance = Relevance::new(
+            crate::cards::testing::cards(),
+            &goal,
+            0,
+            prints,
+            Reader::default(),
+        );
+        let relevant = relevance.at(&s, true);
+        assert!(relevant.plays.contains(item), "{item} helps: {relevant:?}");
+        relevant.ignored.iter().flatten().any(|p| p.as_str() == FIGHTING)
+    };
+    assert!(ignored(ENERGY_SWITCH));
+    assert!(!ignored(crate::cards::testing::ENERGY_ATTACH_ITEM));
 }
 
 /// The Energy goes onto Hariyama before Draw 4 Supporter shuffles the hand's other card (this

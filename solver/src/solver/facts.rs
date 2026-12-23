@@ -424,11 +424,12 @@ impl Effect {
                 from: AttachFrom::AnotherPokemon,
                 filter: _,
                 count,
-                to,
+                // The Pokémon it comes from is any of the player's.
+                to: _,
             } => EffectFacts {
                 harmless: false,
                 classified: false,
-                reads_in_play: Some(&to.filter),
+                reads_in_play: Some(&ANY),
                 moves_cards: true,
                 attaches: count.max,
                 ..q

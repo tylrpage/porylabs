@@ -344,7 +344,8 @@ The effects that move cards.
 - `any_number()`: moves a card that is `Energy` (yours), chosen: the discard pile → attached to a Benched Pokémon; needs a card that is `Pokemon` on the Bench
 - `all()`, `one_on_each`: moves a card that is `Energy` (yours), chosen: the discard pile → attached to a Benched Pokémon; needs a card that is `Pokemon` on the Bench, as many as there are
 - from `Hand`, from `Deck`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
-- from `AnotherPokemon`, `exactly(1)`: moves a card that is `Energy` (yours), chosen, at most 1: attached to a Pokémon → attached to a Pokémon; needs a card that is `Pokemon` in play, up to 2 of them
+- from `AnotherPokemon`, `exactly(1)`: moves a card that is `Energy` (yours), chosen, at most 1: attached to a Pokémon → attached to a Pokémon; needs a card that is `Pokemon` in play; needs a card that is `Pokemon` in play, up to 2 of them
+- from `AnotherPokemon`, `exactly(1)`, to `benched_pokemon(Yours)`: moves a card that is `Energy` (yours), chosen, at most 1: attached to a Pokémon → attached to a Benched Pokémon; needs a card that is `Pokemon` on the Bench; needs a card that is `Pokemon` in play, up to 2 of them
 - from `AnotherPokemon`, more than 1: **not known**: several cards moved from the player's Pokémon to others
 
 </details>

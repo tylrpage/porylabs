@@ -45,6 +45,7 @@ fn with(property: Property) -> Filter {
     }
 }
 
+static POKEMON: LazyLock<Filter> = LazyLock::new(cards::dsl::pokemon);
 static BASICS: LazyLock<Filter> = LazyLock::new(cards::dsl::basic_pokemon);
 static ENERGIES: LazyLock<Filter> = LazyLock::new(|| with(Property::Energy));
 static STADIUMS: LazyLock<Filter> = LazyLock::new(|| with(Property::Stadium));
@@ -420,10 +421,11 @@ impl<'a> Does<'a> {
     }
 }
 
-/// A word of an effect or a continuous effect, whatever its fields hold: what a test hides.
+/// A word of an effect or a continuous effect, whatever its fields hold: what a test hides. An attach
+/// is a word for each kind of place it takes from, as each is described on its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Word {
-    Effect(Discriminant<Effect>),
+    Effect(Discriminant<Effect>, Option<Discriminant<AttachFrom>>),
     Modifier(Discriminant<ModifierKind>),
     Restriction(Discriminant<Restriction>),
     Condition(Discriminant<Condition>),
@@ -431,7 +433,11 @@ pub(crate) enum Word {
 
 impl Word {
     pub(crate) fn of(effect: &Effect) -> Word {
-        Word::Effect(std::mem::discriminant(effect))
+        let from = match effect {
+            Effect::Attach { from, .. } => Some(std::mem::discriminant(from)),
+            _ => None,
+        };
+        Word::Effect(std::mem::discriminant(effect), from)
     }
 
     pub(crate) fn of_condition(condition: &Condition) -> Word {
@@ -905,11 +911,21 @@ impl Reader {
                     Share::AllOnOne | Share::AnyWay => 1,
                     Share::OneEach => count.max,
                 };
-                let (at, most) = match from {
-                    AttachFrom::Zone(Zone::Discard) => (At::Discard, most),
-                    // To another Pokémon than the one it is on, which may be one that passes.
+                let mut needs = vec![Needs::Passing {
+                    filter: onto,
+                    bench: on == On::Benched,
+                    most,
+                }];
+                let at = match from {
+                    AttachFrom::Zone(Zone::Discard) => At::Discard,
+                    // One Pokémon holds the card and another gets it: the holder is any of theirs.
                     AttachFrom::AnotherPokemon if count.max == 1 => {
-                        (At::Attached(On::Any), most.saturating_add(1))
+                        needs.push(Needs::Passing {
+                            filter: &POKEMON,
+                            bench: false,
+                            most: 2,
+                        });
+                        At::Attached(On::Any)
                     }
                     AttachFrom::AnotherPokemon => {
                         return Does::not_known("several cards moved from the player's Pokémon to others");
@@ -930,11 +946,7 @@ impl Reader {
                     ) => return Does::not_known(MOVED_ELSEWHERE),
                 };
                 let attached = yours(filter, at, At::Attached(on), How::Chosen, count.max);
-                Does::moves([attached]).needing([Needs::Passing {
-                    filter: onto,
-                    bench: on == On::Benched,
-                    most,
-                }])
+                Does::moves([attached]).needing(needs)
             }
             // `filter` is the Pokémon's top card: the cards moved are the Evolution cards on it, and
             // the card under them is the Pokémon in play again. It loses its Special Conditions.

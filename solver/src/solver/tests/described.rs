@@ -377,6 +377,10 @@ pub(super) fn label(text: &str) -> String {
     if let Some(condition) = text.strip_prefix("if ") {
         return format!("if {}", label(condition));
     }
+    // A word of its own (`Word::of`).
+    if text.starts_with("Attach { from: AnotherPokemon") {
+        return "Attach from AnotherPokemon".into();
+    }
     let inner = text
         .strip_prefix("Modifier(")
         .or(text.strip_prefix("Restriction("));

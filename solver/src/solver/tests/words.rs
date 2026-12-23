@@ -1003,6 +1003,10 @@ fn listed() -> Vec<Listed> {
             };
             out.extend(rows([
                 ("from `AnotherPokemon`, `exactly(1)`", moved(exactly(1))),
+                (
+                    "from `AnotherPokemon`, `exactly(1)`, to `benched_pokemon(Yours)`",
+                    effect(attach(AnotherPokemon, energy(), exactly(1), to())),
+                ),
                 ("from `AnotherPokemon`, more than 1", moved(up_to(2))),
             ]));
             out
