@@ -396,6 +396,12 @@ What the first facts settle (proposed; `web/scripts/drill/facts.ts`):
 - **Cards shown:** the fact's card with all it evolves from (or its Basic and Rare Candy), then others up to 5. The
   fact's other cards, and the evolution line of what is counted, aren't shown unless the card needs them.
 - **A fact about a kind** asks how many "of this kind", with its picture.
+- **A card that only shifts a count is asked about too** (owner, 2026-12-22; `web/scripts/drill/shifts.ts`), as the same sort
+  of question: most Dragapult decks play 3 Dragapult ex, but 97% of those with Blaziken ex play 2. It must shift the count
+  as a count question's why requires (above), decks must play the counted card with it and without it, and the count most lists
+  play must be wrong beside it, so there is something to spot (proposed). Of cards in nearly the same lists (80% of
+  those with either have both), only the one that shifts it most is asked about. On 2026-12-22: 35 pairs, about 20
+  counts, in 9 archetypes.
 
 ## The daily job
 

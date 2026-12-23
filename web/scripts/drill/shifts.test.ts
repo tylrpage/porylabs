@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { CardDb } from '../../src/cards/db.ts'
 import type { CardData } from '../../src/cards/types.ts'
 import type { SavedList } from '../decklists/standings.ts'
-import { shiftsOf } from './shifts.ts'
+import { shiftFinder, shiftTopics } from './shifts.ts'
 
 const db = new CardDb(
   JSON.parse(
@@ -29,7 +29,7 @@ const lists = (n: number, newer: boolean, cards: Record<string, number>) =>
     return { list, newer }
   })
 const whys = (entries: ReturnType<typeof lists>, name = 'Dragapult ex') =>
-  shiftsOf(name, entries, db).map((s) => s.why)
+  shiftFinder(entries, db)(name).map((s) => s.why)
 
 /** 2 Dragapult ex with Blaziken ex and 3 without, in older lists and in newer ones. */
 const blaziken = (older: number, newer: number, newerCount = 2) => [
@@ -67,7 +67,7 @@ describe('a card that shifts a count', () => {
       ...lists(20, newer, line),
       ...lists(20, newer, { 'Dragapult ex': 3 }),
     ])
-    expect(shiftsOf('Dragapult ex', all, db).map((s) => s.card.name)).toEqual(['Blaziken ex'])
+    expect(shiftFinder(all, db)('Dragapult ex').map((s) => s.card.name)).toEqual(['Blaziken ex'])
   })
 
   it('is in 15 older lists or more, and shifts it in 5 newer ones or more too', () => {
@@ -114,5 +114,52 @@ describe('a card that shifts a count', () => {
       ...lists(20, newer, { 'Dragapult ex': 1 }),
     ])
     expect(whys(all)).toEqual([])
+  })
+})
+
+describe('a count question from a shift', () => {
+  const topics = (entries: ReturnType<typeof lists>) =>
+    shiftTopics('Dragapult', entries, db).filter((t) => t.card === 'Dragapult ex')
+  const both = (made: (newer: boolean) => ReturnType<typeof lists>) => [
+    ...made(false),
+    ...made(true),
+  ]
+
+  it('is asked where the count most decks play is wrong beside the card', () => {
+    // 19 of 20 with Blaziken ex play 2, and 4 of 40 without it. 37 of all 60 play 3.
+    const [topic, ...others] = topics(
+      both((newer) => [
+        ...lists(19, newer, { 'Blaziken ex': 2, 'Dragapult ex': 2 }),
+        ...lists(1, newer, { 'Blaziken ex': 2, 'Dragapult ex': 3 }),
+        ...lists(4, newer, { 'Dragapult ex': 2 }),
+        ...lists(36, newer, { 'Dragapult ex': 3 }),
+      ]),
+    )
+    expect(others).toEqual([])
+    expect(topic).toMatchObject({ otherCard: 'Blaziken ex', answers: [2] })
+    expect(topic.why).toBe(
+      'Dragapult decks with Blaziken ex play fewer Dragapult ex: 95% play exactly 2, against 10% without it. Most decks play 3.',
+    )
+  })
+
+  it('is not asked where the usual count is right beside it too', () => {
+    // With Blaziken ex 2 or 3, and most decks play 3.
+    const made = both((newer) => [
+      ...lists(12, newer, { 'Blaziken ex': 2, 'Dragapult ex': 2 }),
+      ...lists(8, newer, { 'Blaziken ex': 2, 'Dragapult ex': 3 }),
+      ...lists(40, newer, { 'Dragapult ex': 3 }),
+    ])
+    expect(topics(made)).toEqual([])
+  })
+
+  it('is one for cards that come together, and none of a card that is then not played', () => {
+    const pair = { 'Blaziken ex': 2, Judge: 1 }
+    const made = (copies: Record<string, number>) =>
+      both((newer) => [
+        ...lists(20, newer, { ...pair, ...copies }),
+        ...lists(40, newer, { 'Dragapult ex': 3 }),
+      ])
+    expect(topics(made({ 'Dragapult ex': 2 }))).toHaveLength(1)
+    expect(topics(made({}))).toEqual([])
   })
 })

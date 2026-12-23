@@ -5,8 +5,16 @@
 import type { CardDb } from '../../src/cards/db.ts'
 import type { Card } from '../../src/cards/types.ts'
 import { countsByName, type SavedList } from '../decklists/standings.ts'
-import { percent } from './counts.ts'
-import { distinct, evolvesInto } from './facts.ts'
+import {
+  countsText,
+  kindsOf,
+  MOST_CARD_COUNTS,
+  MOST_ENERGY_COUNTS,
+  percent,
+  rightCounts,
+  spreadOf,
+} from './counts.ts'
+import { distinct, evolvesInto, type FactTopic, hiddenBeside } from './facts.ts'
 
 /** The share of lists that play some number of copies or more moves this far with the card, */
 const MOVES = 0.25
@@ -21,19 +29,23 @@ const STAPLE = 0.8
 const ROUNDING = 1e-9
 
 export interface CountShift {
-  /** The card that shifts the count. */
+  /** The card that shifts the count, and its name as the lists write it. */
   card: Card
+  given: string
+  /** Whether lists with it play more. */
+  more: boolean
   why: string
 }
 
 type Counts = Record<string, number>
 
-/** What shifts how many copies of `name`, as the lists write it, these lists play: the most first. */
-export function shiftsOf(
-  name: string,
-  entries: { list: SavedList; newer: boolean }[],
-  db: CardDb,
-): CountShift[] {
+export interface ShiftEntry {
+  list: SavedList
+  newer: boolean
+}
+
+/** Finds what shifts how many copies of a name, as the lists write it, these lists play: the most first. */
+export function shiftFinder(entries: ShiftEntry[], db: CardDb): (name: string) => CountShift[] {
   const of = (newer: boolean) =>
     distinct(
       entries.filter((e) => e.newer === newer).map((e) => e.list),
@@ -46,6 +58,16 @@ export function shiftsOf(
     .filter(([key]) => !olderLists.has(key))
     .map(([, l]) => countsByName(l.cards))
   const played = entries.map((e) => countsByName(e.list.cards))
+  const givens = [...new Set(older.flatMap((c) => Object.keys(c)))].sort()
+  return (name) => shiftsOf(name, givens, { older, newer, played }, db)
+}
+
+function shiftsOf(
+  name: string,
+  givens: string[],
+  { older, newer, played }: { older: Counts[]; newer: Counts[]; played: Counts[] },
+  db: CardDb,
+): CountShift[] {
   const counted = db.cardsByName(name)[0]
   if (!counted) return []
 
@@ -62,7 +84,7 @@ export function shiftsOf(
     return share(having, least) - share(lacking, least)
   }
 
-  const found = [...new Set(older.flatMap((c) => Object.keys(c)))].sort().flatMap((given) => {
+  const found = givens.flatMap((given) => {
     const card = db.cardsByName(given)[0]
     if (!card || given === name) return []
     if (played.filter((c) => c[given]).length > STAPLE * played.length) return []
@@ -100,8 +122,71 @@ export function shiftsOf(
               : `play ${least - 1}${least > 2 ? ' or fewer' : ' or none'}`
         return {
           card,
+          given,
+          more: by > 0,
           why: `Lists with ${card.name} play ${by > 0 ? 'more' : 'fewer'}: ${play(true)} ${copies}, against ${play(false)} without it.`,
         }
       })
   )
+}
+
+/** Cards in nearly the same lists shift a count as one: this share of the lists with either have both. */
+const SAME_LISTS = 0.8
+
+const mostPlayedIn = (copies: number[]) =>
+  spreadOf(copies).reduce((a, b) => (b.share > a.share ? b : a)).count
+
+/**
+ * What an archetype's shifts let a count question ask, from all its lists: a card played either way, where
+ * the count most lists play is wrong beside the card that shifts it. Of cards that come together, only the
+ * one that shifts it most.
+ */
+export function shiftTopics(archetype: string, entries: ShiftEntry[], db: CardDb): FactTopic[] {
+  const shiftsFor = shiftFinder(entries, db)
+  const lists = entries.map((e) => e.list)
+  const counts = lists.map((l) => countsByName(l.cards))
+  const names = [...new Set(counts.flatMap((c) => Object.keys(c)))].sort()
+  const together = (a: string, b: string) => {
+    const either = counts.filter((c) => c[a] || c[b])
+    return either.filter((c) => c[a] && c[b]).length >= SAME_LISTS * either.length
+  }
+  return names.flatMap((name) => {
+    const [counted] = db.cardsByName(name)
+    if (!counted) return []
+    const usual = mostPlayedIn(counts.map((c) => c[name] ?? 0))
+    if (usual === 0) return []
+    const kinds = kindsOf(name, lists, db).shown
+    const widest =
+      counted.kind === 'energy' && counted.basic ? MOST_ENERGY_COUNTS : MOST_CARD_COUNTS
+    const kept: string[] = []
+    return shiftsFor(name).flatMap(({ card, given, more }): FactTopic[] => {
+      const copies = (having: boolean) =>
+        counts.filter((c) => (c[given] ?? 0) > 0 === having).map((c) => c[name] ?? 0)
+      const spread = copies(true)
+      const right = rightCounts(spread, widest)
+      if (!right || right.counts[0] === 0 || right.counts.includes(usual)) return []
+      if (kept.some((k) => together(k, given))) return []
+      kept.push(given)
+      const lacking = copies(false)
+      const same = lacking.filter((n) => right.counts.includes(n)).length / lacking.length
+      const exactly = right.counts.length === 1 ? 'exactly ' : ''
+      return [
+        {
+          isGiven: (c) => db.cardsByName(given).includes(c),
+          otherCard: card.name,
+          card: counted.name,
+          oneKind: false,
+          kinds,
+          answers: right.counts,
+          why: `${archetype} decks with ${card.name} play ${more ? 'more' : 'fewer'} ${counted.name}: ${percent(right.share)} play ${exactly}${countsText(right.counts)}, against ${percent(same)} without it. Most decks play ${usual}.`,
+          spread: spreadOf(spread),
+          hides: hiddenBeside(counted, undefined, db),
+          ownCount: (list) => {
+            const own = countsByName(list.cards)
+            return own[given] ? (own[name] ?? 0) : undefined
+          },
+        },
+      ]
+    })
+  })
 }

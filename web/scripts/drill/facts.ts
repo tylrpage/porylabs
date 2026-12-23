@@ -340,9 +340,9 @@ export interface FactTopic {
   answers: number[]
   why: string
   spread: CountShare[]
-  /** The fact, and what it says of these two cards. */
-  fact: DeckFact
-  link: FactLink
+  /** The fact, and what it says of these two cards. None when the card only shifts the count. */
+  fact?: DeckFact
+  link?: FactLink
   /** Whether this card, shown beside the given one, would give the count away. */
   hides: (card: Card) => boolean
   /** The list's own count, if it plays the given card. */

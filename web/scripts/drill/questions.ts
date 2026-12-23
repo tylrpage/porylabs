@@ -15,7 +15,7 @@ import {
 } from '../decklists/standings.ts'
 import { clueText } from './clues.ts'
 import { type CountShare, type CountTopic, countTopics } from './counts.ts'
-import { type CountShift, shiftsOf } from './shifts.ts'
+import { type CountShift, shiftFinder, shiftTopics } from './shifts.ts'
 import {
   type DeckFact,
   type Evidence,
@@ -594,20 +594,19 @@ export function questionWriter(
     return made
   }
 
+  const inTime = (all: Entry[]) => all.map((e) => ({ list: e.list, newer: e.date >= recent }))
+  const finders = new Map<string, ReturnType<typeof shiftFinder>>()
+  const finderOf = (archetype: string) => {
+    const made = finders.get(archetype) ?? shiftFinder(inTime(byArchetype.get(archetype)!), db)
+    finders.set(archetype, made)
+    return made
+  }
   const shifts = new Map<CountTopic, CountShift[]>()
   /** What the why adds of a card that shifts this count: one shown, or what evolves from it, else the
    *  one that shifts it most. */
   const shiftWhy = (archetype: string, topic: CountTopic, shown: [Card, number][]): string => {
     const { listName } = topic
-    const all =
-      shifts.get(topic) ??
-      (listName === undefined
-        ? []
-        : shiftsOf(
-            listName,
-            byArchetype.get(archetype)!.map((e) => ({ list: e.list, newer: e.date >= recent })),
-            db,
-          ))
+    const all = shifts.get(topic) ?? (listName === undefined ? [] : finderOf(archetype)(listName))
     shifts.set(topic, all)
     const isShown = ({ card }: CountShift) =>
       shown.some(([c]) => c.name === card.name || evolvesInto(card, c.name, db))
@@ -665,13 +664,18 @@ export function questionWriter(
   const ofBuilds = Map.groupBy(entries, (e) => factArchetype(e.archetype))
   const topicsFromFacts = new Map<string, FactTopic[]>()
   const factTopicsOf = (archetype: string): FactTopic[] => {
-    const made =
-      topicsFromFacts.get(archetype) ??
-      factTopics(
-        (ofBuilds.get(archetype) ?? []).map((e) => e.list),
-        found.facts.filter((f) => f.archetype === archetype),
-        db,
-      )
+    const known = topicsFromFacts.get(archetype)
+    if (known) return known
+    const ofFacts = factTopics(
+      (ofBuilds.get(archetype) ?? []).map((e) => e.list),
+      found.facts.filter((f) => f.archetype === archetype),
+      db,
+    )
+    // How many, where a fact doesn't already say whether.
+    const ofShifts = shiftTopics(archetype, inTime(ofBuilds.get(archetype) ?? []), db).filter(
+      (s) => !ofFacts.some((f) => f.card === s.card && f.otherCard === s.otherCard),
+    )
+    const made = [...ofFacts, ...ofShifts]
     topicsFromFacts.set(archetype, made)
     return made
   }
@@ -710,7 +714,7 @@ export function questionWriter(
     const askable = factTopicsOf(archetype).filter((t) => isRightIn(t, list))
     if (!askable.length) return undefined
     // Each fact as likely, however many pairs of its cards can be asked about.
-    const facts = [...Map.groupBy(askable, (t) => t.fact).values()]
+    const facts = [...Map.groupBy(askable, (t) => t.fact ?? t.card).values()]
     const topic = pick(
       pick(facts, () => 1, random),
       () => 1,
@@ -922,7 +926,7 @@ export function questionWriter(
             archetype,
             card: topic.oneKind ? topic.kinds[0] : topic.card,
             otherCard: topic.otherCard,
-            about: topic.fact,
+            about: topic.fact ?? `${archetype} ${topic.card}`,
             lists: known.filter((l) => isRightIn(topic, l)),
             ask: (list: SavedList, random: () => number) =>
               askFactOf(archetype, topic, list, random),
