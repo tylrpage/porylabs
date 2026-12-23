@@ -343,8 +343,7 @@ set is. If the set is refused it says why, and the last file stays. The same day
 What it settles (proposed; `web/scripts/drill/set.ts`):
 - **5 questions for each thing**, no two showing the same cards. An archetype has 5 of each
   difficulty, so the difficulty filter has enough to ask.
-- **Not asked:** a thing no well-known list can show. The rule of one ACE SPEC per deck stays at most
-  one in five of the counts from a fact, in the set and in the batches.
+- **Not asked:** a thing no well-known list can show.
 - **How a question was made** (the odds, the spread, what the fact rests on) is kept apart from what the
   page needs, for the developer view. It leaves out how many lists an archetype has in all, which would hint
   at its share of the field.
@@ -366,8 +365,8 @@ list counts once, and keeps one only if:
 - it changes the odds a lot (first cut: by 35 points or more, to 12% or less or 92% or more);
 - it rests on enough lists (first cut: 15);
 - **it also holds in newer lists** it wasn't found in. 83 of 102 did in the first try;
-- it isn't an evolution line, or two ACE SPECs. "One ACE SPEC per deck" is taught as a rule,
-  with its own why.
+- it isn't an evolution line, or two ACE SPECs. That a deck plays only one is too obvious to ask about
+  (owner, 2026-12-22), so no question does and no why says it.
 
 On 2026-12-21, 46 tournaments gave 79 facts over 11 archetypes, 76 of which a count question can ask about;
 75 more links didn't hold in the newer lists.
@@ -391,8 +390,6 @@ What the first facts settle (proposed; `web/scripts/drill/facts.ts`):
 - **Cards shown:** the fact's card with all it evolves from (or its Basic and Rare Candy), then others up to 5. The
   fact's other cards, and the evolution line of what is counted, aren't shown unless the card needs them.
 - **A fact about a kind** asks how many "of this kind", with its picture.
-- **The ACE SPEC rule** is asked where more than one in five of the archetype's lists play the other ACE SPEC, and
-  is at most one in five of these questions, since it is one thing to learn.
 
 ## The daily job
 

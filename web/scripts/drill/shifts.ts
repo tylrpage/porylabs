@@ -66,6 +66,8 @@ export function shiftsOf(
     const card = db.cardsByName(given)[0]
     if (!card || given === name) return []
     if (played.filter((c) => c[given]).length > STAPLE * played.length) return []
+    // A deck plays one ACE SPEC at most, which everyone knows (owner, 2026-12-22).
+    if (card.aceSpec && counted.aceSpec) return []
     if (evolvesInto(card, counted.name, db) || evolvesInto(counted, card.name, db)) return []
     let least = 1
     let by = 0

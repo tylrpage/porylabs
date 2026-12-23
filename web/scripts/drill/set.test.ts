@@ -184,11 +184,8 @@ describe('the questions of a set', () => {
     }
   })
 
-  it('teach the rule on ACE SPECs at most one time in five', () => {
-    const facts = set.questions.filter((q) => q.type === 'fact')
-    const rules = facts.filter((q) => q.question.why.includes('only one ACE SPEC'))
-    expect(rules.length).toBeGreaterThan(0)
-    expect(rules.length).toBeLessThanOrEqual(facts.length / 5)
+  it('never ask about one ACE SPEC beside another', () => {
+    for (const q of set.questions) expect(q.question.why).not.toContain('ACE SPEC')
   })
 
   it('are listed when there are fewer than 5', () => {

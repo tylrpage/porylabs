@@ -900,9 +900,9 @@ describe('a count from a deck fact', () => {
   const hammers = (i: number) =>
     i % 3 === 0 ? { ...WITH, ...(i % 30 === 0 && HAMMER) } : { ...BASE, ...(i % 4 !== 1 && HAMMER) }
   const builds = (i: number) => (i % 3 ? 'Dragapult' : 'Dragapult Blaziken')
-  const asked = (tournaments: SavedTournament[], of: SavedList, by: 'fact' | 'rule' = 'fact') => {
+  const asked = (tournaments: SavedTournament[], of: SavedList) => {
     const writer = questionWriter(tournaments, db)
-    const made = Array.from({ length: 60 }, (_, seed) => writer.askFact(of, by, seeded(seed)))
+    const made = Array.from({ length: 60 }, (_, seed) => writer.askFact(of, seeded(seed)))
     return made.filter((q) => q !== undefined)
   }
   const blaziken = list('Dragapult Blaziken', { ...WITH, 'Psychic Energy': 7 })
@@ -987,35 +987,13 @@ describe('a count from a deck fact', () => {
     expect(q.why).toContain('nearly always play Teleporter Abra')
   })
 
-  it('teaches one ACE SPEC per deck as a rule', () => {
+  it('is never that a deck with one ACE SPEC plays no other (owner, 2026-12-22)', () => {
     const aces = field(
       (i) => ({ ...BASE, [i % 3 ? 'Unfair Stamp' : "Hero's Cape"]: 1 }),
       () => 'Mega Rayquaza',
     )
-    const made = asked(
-      aces,
-      list('Mega Rayquaza', { ...BASE, "Hero's Cape": 1, 'Psychic Energy': 7 }),
-      'rule',
-    )
-    expect(made.length).toBeGreaterThan(0)
-    for (const q of made) {
-      expect(q).toMatchObject({ card: 'Unfair Stamp', otherCard: "Hero's Cape", answers: [0] })
-      expect(q.why).toBe("A deck can play only one ACE SPEC card, and this one plays Hero's Cape.")
-      expect(q.evidence).toBeUndefined()
-      expect(names(q)).toContain("Hero's Cape")
-    }
-  })
-
-  it('is about the rule at most one time in five', () => {
-    // Every list can be asked about both.
-    const both = field(
-      (i) => ({ ...hammers(i), [i % 2 ? 'Unfair Stamp' : "Hero's Cape"]: 1 }),
-      () => 'Dragapult',
-    ).map((t) => ({ ...t, lists: t.lists.flatMap((l) => times(5, l)) }))
-    const { questions } = writeQuestions(both, db, { seed: 1, count: 20 })
-    const facts = questions.filter((q) => q.type !== 'archetype').filter((q) => q.type === 'fact')
-    expect(facts).toHaveLength(20)
-    expect(facts.filter((q) => !q.evidence)).toHaveLength(4)
+    const cape = list('Mega Rayquaza', { ...BASE, "Hero's Cape": 1, 'Psychic Energy': 7 })
+    expect(asked(aces, cape)).toEqual([])
   })
 })
 

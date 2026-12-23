@@ -10,13 +10,11 @@ import { ALL_ENERGY, type CountShare } from './counts.ts'
 import { type Evidence, factArchetype } from './facts.ts'
 import type { ArchetypeOdds } from './model.ts'
 import {
-  ACE_SPEC_RULE,
   type Askable,
   type Difficulty,
   type DrillQuestion,
   pick,
   questionWriter,
-  RULE_SHARE,
   seeded,
   type Sort,
   SORTS,
@@ -33,7 +31,7 @@ export interface Thing {
   /** The card counted, or a tech question's right choice: its name, or a kind's print where a deck
    *  fact is about one. `ALL_ENERGY` for all Energy. Null for an archetype question. */
   card: string | null
-  /** The card shown that a deck fact or the rule on ACE SPECs starts from, named the same way. */
+  /** The card shown that a deck fact starts from, named the same way. */
   otherCard: string | null
 }
 
@@ -90,10 +88,8 @@ export interface SetReport {
   things: number
   /** Things with fewer than 5 questions, an archetype's by difficulty. */
   short: (Thing & { difficulty: Difficulty; made: number })[]
-  /** Things not asked: no well-known list can show them, */
+  /** Things not asked: no well-known list can show them. */
   noList: number
-  /** or they would teach the rule on ACE SPECs too often. */
-  tooManyRules: number
   batches: number
 }
 
@@ -272,9 +268,6 @@ function mix(
       random,
     )
   }
-  const isRule = (a: Asked) => a.askable.about === ACE_SPEC_RULE
-  let facts = 0
-  let rules = 0
 
   const batches: number[][] = []
   const size = Object.values(BATCH).reduce((a, b) => a + b, 0)
@@ -285,10 +278,7 @@ function mix(
       (weights.get(group)! / total) * size * b - (given.get(group) ?? 0)
     for (const { count, pool } of pools)
       for (let i = 0; i < count; i++) {
-        const isFree = (a: Asked) => a.places.some((p) => !batch.has(p))
-        const allowed = pool.filter(
-          (a) => isFree(a) && (!isRule(a) || rules + 1 <= RULE_SHARE * (facts + 1)),
-        )
+        const allowed = pool.filter((a) => a.places.some((p) => !batch.has(p)))
         const unseen = allowed.filter((a) => !inBatch.has(a.thing))
         const choices = Map.groupBy(unseen.length ? unseen : allowed, groupOf)
         if (!choices.size) return undefined
@@ -311,8 +301,6 @@ function mix(
           (p) => p,
         )
         for (const key of [about, chosen, place]) add(key)
-        if (chosen.askable.sort === 'fact') facts++
-        if (isRule(chosen)) rules++
         given.set(group, (given.get(group) ?? 0) + 1)
         inBatch.add(chosen.thing)
         batch.add(place)
@@ -338,7 +326,6 @@ export function buildSet(
   const { archetypes, askables } = questionWriter(tournaments, db, icons)
   const all = askables()
   const withList = all.filter((a) => a.lists.length)
-  const isRule = (a: Askable) => a.about === ACE_SPEC_RULE
   const questions: SetQuestion[] = []
   const asked: Asked[] = []
   const short: SetReport['short'] = []
@@ -349,21 +336,7 @@ export function buildSet(
     asked.push({ askable, thing: thingKey(made[0]), places })
     questions.push(...made)
   }
-  for (const a of withList.filter((a) => !isRule(a))) add(a, askEach(a, random))
-  // The rule is one thing to learn, however many pairs of ACE SPECs there are.
-  let facts = questions.filter((q) => q.type === 'fact').length
-  let ruleQuestions = 0
-  let tooManyRules = 0
-  for (const a of shuffled(withList.filter(isRule), random)) {
-    const made = askEach(a, random)
-    if (ruleQuestions + made.length > RULE_SHARE * (facts + made.length)) {
-      tooManyRules++
-      continue
-    }
-    add(a, made)
-    ruleQuestions += made.length
-    facts += made.length
-  }
+  for (const a of withList) add(a, askEach(a, random))
 
   const having = new Set(questions.filter((q) => q.type === 'archetype').map((q) => q.archetype))
   if (having.size < least.archetypes)
@@ -396,7 +369,6 @@ export function buildSet(
       things: new Set(asked.map((a) => a.thing)).size,
       short,
       noList: all.length - withList.length,
-      tooManyRules,
       batches: batches.length,
     },
   }
@@ -435,7 +407,7 @@ function shortLine({ type, archetype, card, otherCard, difficulty, made }: SetRe
 
 /** What was written, for whoever ran it to read. */
 export function reportText(report: SetReport): string {
-  const { archetypes, things, short, noList, tooManyRules, batches } = report
+  const { archetypes, things, short, noList, batches } = report
   const total = (type: QuestionType) => archetypes.reduce((n, a) => n + a.made[type], 0)
   const totals = Object.fromEntries(TYPES.map((t) => [t, total(t)])) as Record<QuestionType, number>
   const all = Object.values(totals).reduce((a, b) => a + b, 0)
@@ -444,7 +416,7 @@ export function reportText(report: SetReport): string {
     ...archetypes.map((a) => `  ${a.archetype}: ${countsLine(a.made)}`),
     `With fewer than ${EACH} questions: ${short.length}`,
     ...short.map((s) => `  ${shortLine(s)}`),
-    `Not asked: ${noList} that no well-known list can show, and ${tooManyRules} more on the rule of one ACE SPEC per deck.`,
+    `Not asked: ${noList} that no well-known list can show.`,
     `${all} questions about ${things} things: ${countsLine(totals)}.`,
     `${batches} mixed batches.`,
   ].join('\n')

@@ -108,7 +108,7 @@ export interface CountQuestion {
   otherCard?: string
   /** Set when only the kind in `kinds` is counted, not every kind of the name. */
   oneKind?: true
-  /** What the deck fact rests on. A `fact` without it is the rule of one ACE SPEC per deck. */
+  /** What a `fact`'s deck fact rests on. */
   evidence?: { older: Evidence; newer: Evidence }
 }
 
@@ -159,8 +159,6 @@ const MOST_ANSWERS = 3
 /** Different cards an easy question shows beyond what it needs. */
 const EXTRA_CARDS = 2
 const WRONG_CHOICES = 3
-/** Of the counts another card changes, at most this share teach the rule on ACE SPECs. */
-export const RULE_SHARE = 0.2
 /** A Basic many archetypes play is in this share of the archetypes asked about, */
 const MANY_ARCHETYPES = 0.25
 /** each playing it in this share of its lists. */
@@ -476,9 +474,6 @@ export const questionKey = (
     ...q.cards.map((c) => `${c.count} ${c.print}`).sort(),
   ].join('|')
 
-/** What an `Askable` is about when it is the rule of one ACE SPEC per deck, and no deck fact. */
-export const ACE_SPEC_RULE = 'one ACE SPEC per deck'
-
 /** One thing that can be asked, an archetype's difficulties apart, and the lists to ask it from. */
 export interface Askable {
   sort: Sort
@@ -487,9 +482,9 @@ export interface Askable {
   /** The card counted, or a tech question's right choice: its name, or a kind's print where a deck
    *  fact is about one. Null for an archetype question. */
   card: string | null
-  /** The card shown that a deck fact or the rule on ACE SPECs starts from, named the same way. */
+  /** The card shown that a deck fact starts from, named the same way. */
   otherCard: string | null
-  /** The same for all that one deck fact lets be asked, and for the rule on ACE SPECs. */
+  /** The same for all that one deck fact lets be asked. */
   about: unknown
   /** Well-known lists it can be asked from, each as many times as it was played. Can be none. */
   lists: SavedList[]
@@ -696,18 +691,12 @@ export function questionWriter(
     }))
   }
 
-  /** A question about a count that another card of the list changes, with that card shown: by a deck
-   *  fact, or by the rule of one ACE SPEC per deck. */
-  const askFact = (
-    list: SavedList,
-    by: 'fact' | 'rule',
-    random: () => number,
-  ): CountQuestion | undefined => {
+  /** A question about a count that another card of the list changes, with that card shown: by a
+   *  deck fact. */
+  const askFact = (list: SavedList, random: () => number): CountQuestion | undefined => {
     if (!isArchetype(list.archetype)) return undefined
     const archetype = factArchetype(list.archetype)
-    const askable = factTopicsOf(archetype).filter(
-      (t) => (t.fact ? 'fact' : 'rule') === by && isRightIn(t, list),
-    )
+    const askable = factTopicsOf(archetype).filter((t) => isRightIn(t, list))
     if (!askable.length) return undefined
     // Each fact as likely, however many pairs of its cards can be asked about.
     const facts = [...Map.groupBy(askable, (t) => t.fact).values()]
@@ -890,8 +879,8 @@ export function questionWriter(
     }))
     .filter((a) => a.known.length > 0 && a.played > 0)
 
-  /** Everything that can be asked: each archetype at each difficulty, each count, and what deck facts,
-   *  the rule on ACE SPECs and techs let be asked of the builds that count together. */
+  /** Everything that can be asked: each archetype at each difficulty, each count, and what deck
+   *  facts and techs let be asked of the builds that count together. */
   const askables = (): Askable[] => {
     const ofArchetypes = archetypes.flatMap(({ name: archetype, known }): Askable[] => [
       ...DIFFICULTIES.map((sort) => ({
@@ -922,7 +911,7 @@ export function questionWriter(
             archetype,
             card: topic.oneKind ? topic.kinds[0] : topic.card,
             otherCard: topic.otherCard,
-            about: topic.fact ?? ACE_SPEC_RULE,
+            about: topic.fact,
             lists: known.filter((l) => isRightIn(topic, l)),
             ask: (list: SavedList, random: () => number) =>
               askFactOf(archetype, topic, list, random),
@@ -987,7 +976,6 @@ export function writeQuestions(
   const clues = new Set<string>()
   for (const sort of decks.length ? SORTS : []) {
     let made = 0
-    let rules = 0
     for (let picks = 0; made < count && picks < count * 3; picks++) {
       const { known, gave } = pick(decks, (a) => a.played, random)
       gave[sort].tried++
@@ -996,8 +984,7 @@ export function writeQuestions(
         const list = pick(known, () => 1, random)
         const question =
           sort === 'fact'
-            ? ((rules + 1 <= RULE_SHARE * (made + 1) ? askFact(list, 'rule', random) : undefined) ??
-              askFact(list, 'fact', random))
+            ? askFact(list, random)
             : sort === 'count' || sort === 'energy'
               ? askCount(list, sort, random)
               : sort === 'goes-with' || sort === 'might-play'
@@ -1011,7 +998,6 @@ export function writeQuestions(
           clues.add(clue)
         }
         questions.set(questionKey(question), question)
-        if (question.type === 'fact' && !question.evidence) rules++
         gave[sort].made++
         made++
         break

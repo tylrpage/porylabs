@@ -100,6 +100,14 @@ describe('a card that shifts a count', () => {
     ])
   })
 
+  it('is not another ACE SPEC, since a deck plays only one (owner, 2026-12-22)', () => {
+    const all = [true, false].flatMap((newer) => [
+      ...lists(20, newer, { 'Prime Catcher': 1 }),
+      ...lists(20, newer, { 'Secret Box': 1 }),
+    ])
+    expect(whys(all, 'Secret Box')).toEqual([])
+  })
+
   it('is not what the counted Pokémon evolves from or into', () => {
     const all = [true, false].flatMap((newer) => [
       ...lists(20, newer, { Drakloak: 4, 'Dragapult ex': 3 }),

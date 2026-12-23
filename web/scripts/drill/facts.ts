@@ -1,7 +1,6 @@
 // Deck facts (docs/decklist-drilling.md): how one card in a deck changes the odds of another within
 // an archetype. Found in the older distinct lists, and kept only when newer lists they weren't found
-// in bear them out. Also what a count question can ask because of one, and because a deck plays at
-// most one ACE SPEC, which is a rule and no fact.
+// in bear them out. Also what a count question can ask because of one.
 
 import type { CardDb } from '../../src/cards/db.ts'
 import type { Card } from '../../src/cards/types.ts'
@@ -341,9 +340,9 @@ export interface FactTopic {
   answers: number[]
   why: string
   spread: CountShare[]
-  /** The fact, and what it says of these two cards. None for the rule on ACE SPECs. */
-  fact?: DeckFact
-  link?: FactLink
+  /** The fact, and what it says of these two cards. */
+  fact: DeckFact
+  link: FactLink
   /** Whether this card, shown beside the given one, would give the count away. */
   hides: (card: Card) => boolean
   /** The list's own count, if it plays the given card. */
@@ -409,7 +408,7 @@ export function factTopics(lists: SavedList[], facts: DeckFact[], db: CardDb): F
   const topic = (
     given: FactCard,
     other: FactCard,
-    about: { fact: DeckFact; link: FactLink } | undefined,
+    about: { fact: DeckFact; link: FactLink },
     whyOf: (copies: number[], answers: number[], share: number) => string,
   ): FactTopic[] => {
     const cards = other.kind ? [db.cardOfPrint(other.kind)!] : [...db.cardsByName(other.listName)]
@@ -423,7 +422,7 @@ export function factTopics(lists: SavedList[], facts: DeckFact[], db: CardDb): F
     const right = copies.length ? rightCounts(copies, widest) : undefined
     if (!right) return []
     // Whether it is played must be as the fact says in these lists too.
-    if (right.counts[0] > 0 !== (about?.fact.way === 'together')) return []
+    if (right.counts[0] > 0 !== (about.fact.way === 'together')) return []
     const usual = rightCounts(copiesIn(other), widest)
     if (usual && usual.counts.join() === right.counts.join()) return []
     return [
@@ -437,13 +436,13 @@ export function factTopics(lists: SavedList[], facts: DeckFact[], db: CardDb): F
         why: whyOf(copies, right.counts, right.share),
         spread: spreadOf(copies),
         ...about,
-        hides: hiddenBeside(counted, about?.fact, db),
+        hides: hiddenBeside(counted, about.fact, db),
         ownCount: (list) => (copiesOf(given, list, db) > 0 ? copiesOf(other, list, db) : undefined),
       },
     ]
   }
 
-  const ofFacts = facts.flatMap((fact) =>
+  return facts.flatMap((fact) =>
     fact.links.flatMap((link) => {
       const { given, other } = link
       const withGiven = copiesIn(given)
@@ -456,23 +455,4 @@ export function factTopics(lists: SavedList[], facts: DeckFact[], db: CardDb): F
       })
     }),
   )
-  const aceSpecs = [...new Set(lists.flatMap((l) => l.cards.map((c) => c.name)))]
-    .sort()
-    .flatMap((listName): FactCard[] => {
-      const [card] = db.cardsByName(listName)
-      return card?.aceSpec ? [{ listName, label: card.name }] : []
-    })
-  const ofRule = aceSpecs.flatMap((given) =>
-    aceSpecs
-      .filter((other) => other !== given)
-      .flatMap((other) =>
-        topic(
-          given,
-          other,
-          undefined,
-          () => `A deck can play only one ACE SPEC card, and this one plays ${given.label}.`,
-        ),
-      ),
-  )
-  return [...ofFacts, ...ofRule]
 }
