@@ -130,8 +130,8 @@ A Basic is always shown, as in a real game (owner), except in a mulligan questio
 - An archetype is **named after** a card when its name has that Pokémon in it, or one that evolves from it, and 10% or
   more of its lists play the card. So Riolu and Mega Lucario ex point to both Mega Lucario and Lucario Hariyama,
   Froakie to both Greninja decks, and Mega Greninja ex to one of them.
-- The cards shown that point to the right archetype must, together, point to another one too: among those with 60 or
-  more entries for an easy question, among all of them for a medium one. Toucannon's line is never shown for
+- The cards shown that point to the right archetype must, together, point to another one too, with 60 or
+  more entries: a deck hardly anyone plays doesn't make N's Zorua a fair hint. Toucannon's line is never shown for
   Toucannon, nor Dreepy beside Torchic for Dragapult Blaziken.
 - **When they do point to several, an easy question offers only those**, two to four of them. Beside Riolu, Cynthia's
   Garchomp is no real choice. When nothing shown points to the right archetype, it offers four.

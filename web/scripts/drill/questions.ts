@@ -572,16 +572,15 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
     shares.set(key, share)
     return share
   }
-  /** The other archetypes named after every card shown that this one is named after, each playing those
+  /** The other archetypes with enough entries named after every card shown that this one is named after, each playing those
    *  cards: Mega Greninja ex is no Greninja deck's. Undefined when it is named after none. */
   const namedAlike = (
     archetype: string,
     cards: { card: Card; listName: string }[],
-    among: string[],
   ): string[] | undefined => {
     const naming = cards.filter(({ card }) => isNamesake(card, archetype))
     if (!naming.length) return undefined
-    return among.filter(
+    return [...alike.keys()].filter(
       (other) =>
         other !== archetype &&
         naming.every((c) => isNamesake(c.card, other) && playShare(other, c.listName) >= PLAYS_IT),
@@ -813,13 +812,10 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
     const { archetype } = list
     if (!isArchetype(archetype)) return undefined
     const deck = deckOf(list, db)
-    // An easy question's choices are archetypes with enough entries; any can be typed for the others.
-    const offered = [...(difficulty === 'easy' ? alike : byArchetype).keys()]
     const sharing = (cards: Card[]) =>
       namedAlike(
         archetype,
         cards.map((card) => ({ card, listName: deck.get(card)!.listName })),
-        offered,
       )
     const givesAway = (cards: Card[]) => sharing(cards)?.length === 0
     const askWith = (shown: [Card, number][]): ArchetypeQuestion | undefined => {

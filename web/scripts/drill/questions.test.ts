@@ -495,6 +495,21 @@ describe('a medium question', () => {
       expect(names(q).includes('Dreepy') && names(q).includes('Duskull')).toBe(false)
   })
 
+  it('does not count a deck hardly anyone plays as another one named after it', () => {
+    const writer = questionWriter(
+      [
+        on(
+          '2026-12-20',
+          ...Object.entries(LINES).flatMap(([name, cards]) => times(60, list(name, cards))),
+          ...times(5, list('Toucannon Dusknoir', LINES.Toucannon)),
+        ),
+      ],
+      db,
+    )
+    for (const q of ask('Toucannon', 'medium', LINES.Toucannon, writer))
+      if (q) for (const n of ['Pikipek', 'Trumbeak']) expect(names(q)).not.toContain(n)
+  })
+
   it('is not made of a list whose Basics are all named', () => {
     const cards = { ...TRAINERS, 'Teal Mask Ogerpon ex': 4, 'Night Stretcher': 4 }
     const writer = questionWriter(
