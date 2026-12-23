@@ -15,7 +15,7 @@ root; don't do by hand what a command does.
 |---|---|
 | `/queue` or `/queue status` | Run `status`; show its output as is, then one line on what to do next (e.g. "2 need you: `/queue unblock`"). |
 | `/queue unblock` | Walk the owner through what's waiting: see Unblock below. |
-| `/queue run` or `/queue run N` | Start the runner in **its own PowerShell window**, so it outlives this session: `Start-Process powershell -WorkingDirectory (git rev-parse --show-toplevel) -ArgumentList '-NoExit','-Command','node tools/queue/queue.mjs run'` (append ` --max N` inside the command when given). First run `run --dry-run` and tell the owner which issue goes first; refuse if the queue worktree (`../porytools-queue`) is dirty or missing (`setup` creates it). |
+| `/queue run` or `/queue run N` | Start the runner in **its own PowerShell window**, so it outlives this session: `Start-Process powershell -WorkingDirectory (git rev-parse --show-toplevel) -ArgumentList '-NoExit','-Command','node tools/queue/queue.mjs run'` (append ` --max N` inside the command when given). First run `run --dry-run` and tell the owner which issue goes first; refuse if any lane's worktree (`../porytools-queue`, `-2`, ...) is dirty or missing (`setup` creates them). |
 | `/queue idea <text>` | Capture an idea as an issue: a short title from the text, the text as the body (lightly tidied, nothing added), `create --title ... --file - --label idea`. Don't write a ticket or grill now. Show the issue link. |
 | `/queue stop` | Create `.queue/STOP`: the runner stops after the current issues. |
 | `/queue queue 5 6 7` (add `sonnet` to force Sonnet over the queue's pick) | `label <n> --add queued` for each (plus `--add sonnet`), then `status`. |
@@ -34,7 +34,7 @@ public issue gets only a short decision note, posted through the queue (marked a
 
 Run `node tools/queue/queue.mjs status`. If it lists "Built, not landed" commits, landing is
 blocked: show why (`node tools/queue/queue.mjs land` prints the reason; a conflict is fixed in
-`../porytools-queue` with `git rebase --continue`, then `land` again) and help resolve it;
+the lane worktree it names, with `git rebase --continue`, then `land` again) and help resolve it;
 nothing is requeued. If nothing else needs the owner, say so and stop.
 
 ### 2. One issue at a time

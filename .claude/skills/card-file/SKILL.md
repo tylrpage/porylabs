@@ -502,10 +502,10 @@ card, unless no real card fits. Card-writer writes the rest of the batch.
    the engine's own query, and is a `Change`. A value you
    can't describe is `not_known` with what is missing (the card's part is then left out and
    named), never an empty description; one that does nothing says why (`nothing`).
-   Then give each new public word its rows in `solver/tests/words.rs`, one for each value of its
-   fields, and run `cargo test words` twice: the first run writes the list, `solver/words.md`. Name a
+   Then give each new public word its rows in `solver/src/solver/tests/words.rs`, one for each value of its
+   fields, and run `cargo test words` twice: the first run writes the list, `solver/src/solver/words.md`. Name a
    row left not known in your summary.
-   **The small boards** (`solver/tests/every_word.rs`, `every_pair.rs`) take the new cards by
+   **The small boards** (`solver/src/solver/tests/every_word.rs`, `every_pair.rs`) take the new cards by
    themselves; a new `Effect` variant doesn't compile until `moves` there says, from its own fields and
    not from the description, which cards it moves. Run both in full once
    (`cargo test --lib every_card_by -- --ignored`, about a minute, and `every_pair_of`, about 13).

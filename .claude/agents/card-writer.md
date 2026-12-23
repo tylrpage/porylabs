@@ -17,7 +17,8 @@ the next one if it needs any of these:
   variant, or any change in `solver/src/engine/`, `solver/src/game/` or
   `solver/src/cards/dsl.rs`
 - a new query, or a new row in the state and query registry
-- a rules layer (Knock Outs, modifiers, non-flat damage)
+- a rules layer the engine hasn't built (`docs/card-gaps.md`, "Rules layer", says which are
+  built; non-flat damage is, through `damage_for_each`)
 - a ruling you can't find in `docs/engine.md`, the skill (its section 6 settles unmet
   conditions, empty decks and unpayable costs: don't report those), or the card's official
   rulings. Never guess a ruling into a test.

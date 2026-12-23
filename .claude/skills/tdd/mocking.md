@@ -1,6 +1,9 @@
 # What to fake
 
-porylabs has almost no system boundaries: no backend, no network at runtime. So:
+porylabs has few system boundaries. The site computes client-side; its only backend is the
+Pages Functions in `web/functions/` (reports and share links, stored in D1), tested in
+`web/scripts/reports/reportFunction.test.ts` and `web/scripts/shares/shareFunction.test.ts`.
+So:
 
 **Don't mock** the engine, fold, queries, card files or any other code in the repo. Build
 real boards and records instead (builders, fixtures under `solver/tests/fixtures/`).

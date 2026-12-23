@@ -88,7 +88,7 @@ closed forms, never from the code's output.
 - **The report as a regression test:** copy the report and its job into
   `solver/tests/fixtures/reports/` (`<game>-node-<n>-<what>.json` and `.job.json`) and add a
   test to `solver/tests/report.rs` with `Report::load`, the way
-  `lucario_node_67_plays_air_balloon_and_gravity_mountain_before_lillies` does. Assert what
+  `lucario_node_67_plays_air_balloon_and_not_gravity_mountain_before_lillies` does. Assert what
   the fix is about (a play made, odds within a closed form), not the whole tree.
 - **A rule change** also gets a small board in `solver/src/solver/tests/` with a closed-form
   expected value (see `line_rules.rs`), since the real game's odds are hard to check by hand.
