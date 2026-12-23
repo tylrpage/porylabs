@@ -2,11 +2,17 @@
 //! and need its description says, is left out alone, and some board's odds have to fall. What the plays
 //! that only thin the deck explain doesn't count (`by_thinning.rs`).
 //!
-//! A part no board shows is excused only by what is worked out here, never by its description: the
-//! engine's own odds are the same with the effect or the condition taken out of the card file
-//! (`matters`), the rules always give it (`always`), a board's check fails without it (`Sign::Noticed`), or
-//! the same card says it in another part too, and the odds fall with both left out (`beside`). Any other
-//! fails, or is in `OPEN`.
+//! Boards come from the card files, then some made by hand (`by_hand`), with the odds worked out from the card
+//! text. Where another text on the board says the same as the part, that one is left out both times
+//! (`Besides`), so the odds with the part alone are compared with those with neither.
+//!
+//! A part no board shows is excused only by what is worked out here, never by its description: the rules
+//! always give it (`always`), no card file's effect brings it about (`never_brought_about`), the
+//! engine's own odds are the same with the effect or the condition taken out of the card file (`matters`),
+//! for the player whose card it is at least (`only_for_the_opponent`), or a board's check fails without it
+//! (`Sign::Noticed`). Any other fails, or is in `LISTED`. That the engine's odds are the same is only as good
+//! as the boards: they have what a condition asks for already, so a condition the player's cards can
+//! bring about gets a board by hand, where they have to.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Mutex;
@@ -14,7 +20,7 @@ use std::sync::Mutex;
 use super::described::in_play;
 use super::described::{label, lasting_words, parts};
 use super::every_word::{
-    Board, Case, InPlayNow, MOST, PLAIN, Spot, card_of, defs, effects, on_threads, stack,
+    Board, Case, InPlayNow, MOST, PLAIN, Spot, card_of, defs, effects, on_threads, scripts, stack,
 };
 use super::inert::SOLROCK;
 use super::*;
@@ -23,7 +29,7 @@ use crate::engine::continuous::Source;
 use crate::engine::{AttachAmong, Command, Condition, Effect, LookTo, Outcome, Pause, Pokemons};
 use crate::game::action::ConditionKind;
 use crate::solver::by_thinning::without_thinning_or;
-use crate::solver::describe::{PARTS_READ, Reader, Word};
+use crate::solver::describe::{NotKnown, PARTS_READ, Reader, Word, describe};
 use crate::solver::forward::{Found, With, forward_with};
 use crate::solver::odds_with_known_cards;
 use crate::solver::{Expand, Place, Question, Thinning};
@@ -319,6 +325,26 @@ fn removed(l: Left) -> Option<&'static CardDef> {
     any.then(|| &*Box::leak(Box::new(def)))
 }
 
+/// For a word that is known but for a Knock Out it may bring: the issue that reads one.
+fn waits(left: &[Left]) -> &'static str {
+    let but_for_a_knock_out = |n: Option<NotKnown>| n.is_some_and(|n| !n.wholly);
+    let so = left.iter().any(|l| {
+        let def = crate::cards::of(l.print).unwrap();
+        let mut steps = scripts(def).into_iter().flat_map(|(_, s)| effects(s));
+        let mut lasting = def.continuous.iter();
+        steps.any(|e| Word::of(e) == l.word && but_for_a_knock_out(describe(e).not_known))
+            || lasting.any(|e| {
+                Word::of_continuous(e) == l.word
+                    && but_for_a_knock_out(Reader::default().continuous(e).not_known)
+            })
+    });
+    if so {
+        "; a Knock Out it may bring waits for #285"
+    } else {
+        ""
+    }
+}
+
 fn plain(q: &Question) -> Option<f64> {
     match odds_with_known_cards(q, PLAIN, 3_000) {
         Ok((GoalOdds::Odds { odds }, _)) => Some(odds),
@@ -444,9 +470,7 @@ fn adds_to_their_bench(e: &Effect) -> bool {
 
 /// A need that no card file's effect can bring about in the player's turn.
 fn never_brought_about(name: &str) -> Option<String> {
-    let mut all = defs()
-        .flat_map(super::every_word::scripts)
-        .flat_map(|(_, s)| effects(s));
+    let mut all = defs().flat_map(scripts).flat_map(|(_, s)| effects(s));
     (name.ends_with(" needs Bench(Opponents)") && !all.any(adds_to_their_bench))
         .then(|| "no effect puts a Pokémon onto the opponent's Bench".into())
 }
@@ -519,6 +543,12 @@ const METAGROSS_EX: &str = "DRI-145"; // Basic Psychic Energy, deck to a Psychic
 const LILLIE: &str = "ASC-192"; // the hand into the deck, then draws 8 (6 Prize cards left)
 const JUDGE: &str = "POR-76"; // each player's hand into their deck, then draws 4
 const SWITCH: &str = "30C-127";
+const BOSS_S_ORDERS: &str = "ASC-183"; // 1 of the opponent's Benched Pokémon becomes their Active
+const FLUTTER_MANE: &str = "PRE-43"; // Active: the opponent's Active has no Abilities
+const SHINX: &str = "POR-26";
+const LUXIO: &str = "POR-27"; // evolves early while the opponent's Active is a Pokémon ex
+const LUXRAY: &str = "POR-28";
+const MIRAIDON_EX: &str = "TEF-122"; // Basic
 const FESTIVAL_GROUNDS: &str = "PRE-108"; // a Pokémon with Energy has no Special Conditions
 
 fn by_hand() -> Vec<ByHand> {
@@ -758,6 +788,54 @@ fn by_hand() -> Vec<ByHand> {
             goal: in_play(MAKUHITA, Place::Active),
             odds: 1.0,
         },
+        // Luxio, played this turn, evolves again once Boss's Orders brings in the opponent's Pokémon ex.
+        ByHand {
+            part: "if OpponentsActive needs the opponent's Active",
+            print: LUXIO,
+            besides: Besides::Nothing,
+            after_the_retreat: false,
+            board: Board {
+                their_bench: Some(MIRAIDON_EX),
+                ..board(
+                    &[(RIOLU, &[]), (SHINX, &[])],
+                    &[LUXIO, LUXRAY, BOSS_S_ORDERS],
+                    &[],
+                    5,
+                )
+            },
+            goal: in_play(LUXRAY, Place::InPlay),
+            odds: 1.0,
+        },
+        ByHand {
+            part: "SwitchActive moves Bench → Active (Opponents, Chosen)",
+            print: BOSS_S_ORDERS,
+            besides: Besides::Nothing,
+            after_the_retreat: false,
+            board: Board {
+                their_bench: Some(MIRAIDON_EX),
+                ..board(
+                    &[(RIOLU, &[]), (SHINX, &[])],
+                    &[LUXIO, LUXRAY, BOSS_S_ORDERS],
+                    &[],
+                    5,
+                )
+            },
+            goal: in_play(LUXRAY, Place::InPlay),
+            odds: 1.0,
+        },
+        // Flutter Mane takes the Ability of the Active, which draws 2 of the 6 once it is on the Bench.
+        ByHand {
+            part: "SwitchActive moves Active → Bench (Opponents, All)",
+            print: BOSS_S_ORDERS,
+            besides: Besides::TheRest,
+            after_the_retreat: false,
+            board: Board {
+                theirs: Some(FLUTTER_MANE),
+                ..board(&[(DRAW_2_POKEMON, &[])], &[BOSS_S_ORDERS], &[SOLROCK], 5)
+            },
+            goal: in_hand(SOLROCK, 1),
+            odds: 2.0 / 6.0,
+        },
     ]
 }
 
@@ -812,7 +890,7 @@ impl ByHand {
                 ..Reader::default()
             };
             let (odds, apart) = read_by(&asked(s.record(), &self.goal), reader).unwrap();
-            assert!(reader.without.len() > 0 || !apart, "{}", self.part);
+            assert!(!reader.without.is_empty() || !apart, "{}", self.part);
             odds
         })
     }
@@ -923,7 +1001,7 @@ const PART: usize = 12;
 
 /// Every word and every part of its description. Prints which board shows it, or why none can, and the time.
 #[test]
-#[ignore = "the full run, by hand (over 15 minutes)"]
+#[ignore = "the full run, by hand (about 15 minutes)"]
 fn the_odds_fall_without_each_part_of_each_word() {
     let began = std::time::Instant::now();
     let parts = every_part();
@@ -965,7 +1043,7 @@ fn the_odds_fall_without_each_part_of_each_word() {
                 .find_map(|cases| matters(of, cases, &|_| true, &mut seen));
             differs
                 .is_none()
-                .then(|| format!("{} questions, {} more too big", seen.0, seen.1))
+                .then(|| format!("{} questions, {} more too big{}", seen.0, seen.1, waits(of)))
         },
     );
     settle(

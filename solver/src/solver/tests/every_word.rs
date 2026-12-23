@@ -12,8 +12,8 @@
 //! Where a card can't be, or no card file moves it from, `left_out` works out with the reason.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{LazyLock, Mutex};
 
 use super::can_attack::can_attack;
 use super::described::in_play;
@@ -53,14 +53,15 @@ const USUAL: [&str; 7] = [SOLROCK, MAKUHITA, FIGHTING, PSYCHIC, ABRA, HARIYAMA, 
 /// boards of one card and 58 of the boards of two went past 60,000, all with Secret Box (2026-12-22).
 pub(super) const MOST: u64 = 600_000;
 
-/// The suite runs one board in this many.
-const PART: usize = 12;
+/// The most boards a test of the suite asks questions of, evenly spread: a number, not a share, so that the
+/// suite takes no longer as card files are added.
+pub(super) const BOARDS_IN_SUITE: usize = 130;
 
 /// The most positions of a question's search with every speed-up off.
 const MOST_ALL_OFF: u64 = 2_000;
 
 /// The most positions in the suite, which leaves the bigger questions to the full run.
-const MOST_IN_SUITE: u64 = 3_000;
+pub(super) const MOST_IN_SUITE: u64 = 1_000;
 
 /// The plain reference: a position met before is looked up, copies of a card are tried once
 /// and plays that don't touch each other in one order. All three are read off the engine's
@@ -78,13 +79,22 @@ pub(super) fn card_of(print: &str) -> &'static Card {
     cards().of_print(print).unwrap_or_else(|| panic!("{print}"))
 }
 
+/// Kept: the boards ask for them many times each.
 fn every_card() -> impl Iterator<Item = &'static Card> {
-    cards().iter().filter(|c| cards().of_print(&c.id).is_some())
+    static ALL: LazyLock<Vec<&'static Card>> = LazyLock::new(|| {
+        let all = cards().iter();
+        all.filter(|c| cards().of_print(&c.id).is_some()).collect()
+    });
+    ALL.iter().copied()
 }
 
 /// Every card file. `cards::defs` makes them anew each time.
 pub(super) fn defs() -> impl Iterator<Item = &'static CardDef> {
-    cards::defs().into_iter().map(|d| cards::of(d.print).unwrap())
+    static ALL: LazyLock<Vec<&'static CardDef>> = LazyLock::new(|| {
+        let all = cards::defs().into_iter();
+        all.map(|d| cards::of(d.print).unwrap()).collect()
+    });
+    ALL.iter().copied()
 }
 
 /// Each script the player may run this turn, with what sets it off.
@@ -1928,10 +1938,12 @@ pub(super) fn assert_right(out: &Checked) {
     assert!(out.questions > 10 * out.too_big.len(), "{:#?}", out.too_big);
 }
 
-/// One board in `PART`; the rest by hand, below.
+/// `BOARDS_IN_SUITE` of the boards; the rest by hand, below.
 #[test]
 fn a_card_by_a_route_has_the_plain_references_odds() {
-    assert_right(&run(&cases(), PART, false, MOST_IN_SUITE));
+    let cases = cases();
+    let every = cases.len().div_ceil(BOARDS_IN_SUITE);
+    assert_right(&run(&cases, every, false, MOST_IN_SUITE));
 }
 
 /// Every board. Prints where each card isn't and why, and the odds that are lower by thinning.
@@ -1965,7 +1977,7 @@ fn a_board_with_a_card_to_draw_has_the_plain_references_odds() {
     let began = std::time::Instant::now();
     let some = to_draw().into_iter().step_by(8);
     let boards: Vec<Case> = some.chain(super::every_pair::three_cards()).collect();
-    let out = run(&boards, 1, true, MOST_IN_SUITE);
+    let out = run(&boards, 1, true, 3_000);
     println!("{} s", began.elapsed().as_secs());
     out.print();
     assert_right(&out);

@@ -18,8 +18,8 @@ use std::sync::Mutex;
 use super::can_attack::can_attack;
 use super::described::{in_play, label, lasting_words, parts, searched, words_of};
 use super::every_word::{
-    Board, Case, InPlayNow, MOST, Route, Spot, Used, Wants, assert_right, board_for, can_start, card_of,
-    defs, effects, moves, on_threads, run, scripts,
+    BOARDS_IN_SUITE, Board, Case, InPlayNow, MOST, MOST_IN_SUITE, Route, Spot, Used, Wants, assert_right,
+    board_for, can_start, card_of, defs, effects, moves, on_threads, run, scripts,
 };
 use super::inert::{SOLROCK, SWITCH};
 use super::*;
@@ -30,12 +30,6 @@ use crate::game::Id;
 use crate::solver::describe::{Reader, Word};
 use crate::solver::relevance::Relevance;
 use crate::solver::{Place, answer_sets};
-
-/// The suite runs one board in this many.
-const PART: usize = 60;
-
-/// The most positions of a question in the suite.
-const MOST_IN_SUITE: u64 = 3_000;
 
 /// The words of a card's text that can matter before this turn's goal is checked.
 fn words(def: &'static CardDef) -> BTreeSet<String> {
@@ -232,9 +226,17 @@ fn copies() -> Vec<Case> {
     of_cards(|a, b| a == b)
 }
 
+/// Two cards, each with where it starts.
+type Starts = [(&'static str, Spot); 2];
+
 fn of_cards(which: impl Fn(&str, &str) -> bool) -> Vec<Case> {
+    some_of_cards(which, usize::MAX)
+}
+
+/// At most this many of them, evenly spread. Only those are made: making them all takes seconds.
+fn some_of_cards(which: impl Fn(&str, &str) -> bool, most: usize) -> Vec<Case> {
     let all = of_this_turn();
-    let mut out: Vec<(bool, Case)> = Vec::new();
+    let mut out: Vec<(bool, Starts, bool)> = Vec::new();
     for (i, &a) in all.iter().enumerate() {
         for &b in &all[i..] {
             // A deck has one ACE SPEC card.
@@ -242,19 +244,22 @@ fn of_cards(which: impl Fn(&str, &str) -> bool) -> Vec<Case> {
                 continue;
             }
             for (meet, at_a, at_b) in starts(a, b) {
-                let placed: Vec<(&'static str, Route)> =
-                    vec![(a.print, (at_a, Vec::new())), (b.print, (at_b, Vec::new()))];
                 // Asleep too where both can be used at once, as for a card on its own.
                 for asleep in [false, true].into_iter().filter(|asleep| !(*asleep && meet)) {
-                    let mut case = board_for(placed.clone(), &[], asleep);
-                    case.goals.extend(both_goals(&case));
-                    out.push((!meet, case));
+                    out.push((!meet, [(a.print, at_a), (b.print, at_b)], asleep));
                 }
             }
         }
     }
-    out.sort_by_key(|(later, _)| *later);
-    out.into_iter().map(|(_, case)| case).collect()
+    out.sort_by_key(|(later, ..)| *later);
+    let made = |(_, placed, asleep): (bool, Starts, bool)| {
+        let placed = placed.map(|(print, at)| (print, (at, Vec::new())));
+        let mut case = board_for(placed.to_vec(), &[], asleep);
+        case.goals.extend(both_goals(&case));
+        case
+    };
+    let every = out.len().div_ceil(most).max(1);
+    out.into_iter().step_by(every).map(made).collect()
 }
 
 /// Two things at once, which both cards may be needed for: Solrock in the hand with Makuhita
@@ -588,10 +593,15 @@ fn pairs_of(first: &Text, second: &Text, one_card: bool) -> BTreeSet<(String, St
     out
 }
 
-/// One board in `PART`; the rest by hand, below.
+/// `BOARDS_IN_SUITE` of the boards; the rest by hand, below.
 #[test]
 fn a_pair_of_words_has_the_plain_references_odds() {
-    let out = run(&cases(), PART, false, MOST_IN_SUITE);
+    let out = run(
+        &some_of_cards(|a, b| a != b, BOARDS_IN_SUITE),
+        1,
+        false,
+        MOST_IN_SUITE,
+    );
     assert_right(&out);
 }
 
@@ -615,11 +625,28 @@ fn every_two_words_are_both_played_on_a_board() {
     assert!(!why.contains_key("NOT KNOWN"));
 }
 
-/// Every board of two copies of a card.
+/// `BOARDS_IN_SUITE` of the boards of two copies of a card; the rest by hand, below.
 #[test]
 fn two_copies_have_the_plain_references_odds() {
-    let out = run(&copies(), 1, false, MOST);
+    let out = run(
+        &some_of_cards(|a, b| a == b, BOARDS_IN_SUITE),
+        1,
+        false,
+        MOST_IN_SUITE,
+    );
     assert_right(&out);
+}
+
+/// Every board of two copies of a card.
+#[test]
+#[ignore = "the full run, by hand (about 3 minutes)"]
+fn every_two_copies_have_the_plain_references_odds() {
+    let began = std::time::Instant::now();
+    let out = run(&copies(), 1, true, MOST);
+    println!("{} s", began.elapsed().as_secs());
+    out.print();
+    assert_right(&out);
+    assert!(out.too_big.is_empty(), "{:#?}", out.too_big);
 }
 
 /// Every board of two cards.
