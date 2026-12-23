@@ -42,6 +42,10 @@ const FILLER: &str = crate::cards::testing::FILLER_STAGE_2;
 const USUAL: [&str; 7] = [SOLROCK, MAKUHITA, FIGHTING, PSYCHIC, ABRA, HARIYAMA, POKE_PAD];
 
 /// The most positions of the plain reference's search of one question.
+///
+/// Until Secret Box had a card file, 60,000 did for every board. Its boards take more: it discards any
+/// 3 cards and then searches 4 times, and the plain reference tries every way. 4 questions of the
+/// boards of one card and 58 of the boards of two went past 60,000, all with Secret Box (2026-12-22).
 pub(super) const MOST: u64 = 600_000;
 
 /// The suite runs one board in this many.
@@ -1306,7 +1310,7 @@ fn a_card_by_a_route_has_the_plain_references_odds() {
 
 /// Every board. Prints where each card isn't and why, and the odds that are lower by thinning.
 #[test]
-#[ignore = "the full run, by hand (12 s)"]
+#[ignore = "the full run, by hand (about a minute)"]
 fn every_card_by_every_route_has_the_plain_references_odds() {
     let mut why: BTreeMap<String, Vec<&str>> = BTreeMap::new();
     for def in defs() {

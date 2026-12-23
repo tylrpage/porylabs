@@ -7,7 +7,7 @@
 //!
 //! Using an activated Ability: `useAbility` names the Pokémon, and its script's steps run.
 
-use crate::card_data::{Card, Cards, Kind};
+use crate::card_data::{Card, Cards, Kind, has_in_name};
 use crate::cards::{self, Ability, CardEffect, PokemonEffect, Script};
 use crate::game::action::{ActionKind, ChangeKind, Coin, ConditionKind, DeckPos, NewCard, Seen, Zone};
 use crate::game::fold::with_known_cards;
@@ -666,14 +666,6 @@ impl Filter {
     }
 }
 
-/// Whether the name has these words in it, as whole words: "Team Rocket" is in "Team Rocket's
-/// Petrel", "N's" in "N's Zorua".
-fn has_in_name(name: &str, words: &str) -> bool {
-    let ends = |c: Option<char>| !c.is_some_and(char::is_alphanumeric);
-    name.match_indices(words)
-        .any(|(at, _)| ends(name[..at].chars().next_back()) && ends(name[at + words.len()..].chars().next()))
-}
-
 /// A Pokémon of the type, or an Energy that provides it.
 fn of_type(card: &Card, t: Type) -> bool {
     match card.kind {
@@ -825,7 +817,9 @@ pub(super) fn use_mark_read(s: &Session, player: Player, pokemon: Id) -> Option<
         .and_then(|c| c.abilities.first())
         .map(|a| a.name.as_str())
         .unwrap_or_default();
-    let covered = ability.one_per_turn_named.is_some_and(|part| name.contains(part));
+    let covered = ability
+        .one_per_turn_named
+        .is_some_and(|part| has_in_name(name, part));
     Some(ability.once_per_turn && !covered)
 }
 

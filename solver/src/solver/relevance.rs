@@ -1032,10 +1032,10 @@ impl<'a> Relevance<'a> {
         if w.in_play.contains(print) && !(covered && !self.goal.may_tell_apart(print, card)) {
             w.loose.insert(print);
         }
+        self.evolves_to_free(now, i, w);
         for play in &now.game {
             self.played_by_the_rules(play, now, i, w);
         }
-        self.put_on_by_an_effect(now, i, w);
         let Some(def) = def else { return };
         for run in &now.runs[i] {
             if !self.helps(run, run.of, now, w) {
@@ -1067,13 +1067,10 @@ impl<'a> Relevance<'a> {
         }
     }
 
-    /// Wants this card in play when an effect may put it on top of a Pokémon and that may free the
-    /// Active, as the game's own evolving does.
-    fn put_on_by_an_effect(&self, now: &Now<'a, '_>, i: usize, w: &mut Wants<'a>) {
+    /// Wants this card, and in play, when a play that can still be made may put it on top of a Pokémon
+    /// and that may free the Active: the game's own evolving, or an effect.
+    fn evolves_to_free(&self, now: &Now<'a, '_>, i: usize, w: &mut Wants<'a>) {
         let (print, _, card, _) = self.prints[i];
-        if !w.active || w.in_play.contains(print) {
-            return;
-        }
         let frees = |m: &Move| {
             m.whose.yours()
                 && matches!(m.to, At::Evolving(_))
@@ -1081,7 +1078,9 @@ impl<'a> Relevance<'a> {
                 && self.may_be_at(m.from, now, i)
                 && self.frees_the_active(m.to, now, card)
         };
-        if self.any_run(now, |run| run.does.moves.iter().any(frees)) {
+        let by_the_rules = || now.game.iter().any(|play| play.does.moves.iter().any(frees));
+        let by_an_effect = || self.any_run(now, |run| run.does.moves.iter().any(frees));
+        if w.active && (by_the_rules() || by_an_effect()) {
             w.loose.insert(print);
             w.in_play.insert(print);
         }
@@ -1098,7 +1097,8 @@ impl<'a> Relevance<'a> {
             // Any Energy pays a Retreat Cost or an attack's.
             At::Attached(_) => (w.energy || w.active) && card.kind == Kind::Energy,
             At::Bench => w.bench_count,
-            At::Evolving(_) => w.active && self.frees_the_active(m.to, now, card),
+            // Wanted in play already when it may free the Active (`evolves_to_free`).
+            At::Evolving(_) => false,
             // The goal's own Stadium.
             At::Stadium => named_in_play(self.goal, print, card),
             At::Hand

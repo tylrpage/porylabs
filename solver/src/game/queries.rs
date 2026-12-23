@@ -1,7 +1,7 @@
 //! Queries: derived facts over the state and its history (`docs/game-format.md`, "State and
 //! query registry"). Nothing here is stored; each function reads the table and the history.
 
-use crate::card_data::{Card, Cards};
+use crate::card_data::{Card, Cards, has_in_name};
 use crate::profile::profile;
 
 use super::action::{ActionKind, ChangeKind, ConditionKind, Zone};
@@ -155,7 +155,7 @@ pub fn ability_named_used_this_turn(state: &State, cards: &Cards, player: Player
         .into_iter()
         .filter(|&(who, _)| who == player)
         .filter_map(|(_, user)| state.print_of(user).and_then(|print| cards.of_print(print)))
-        .any(|c| c.abilities.iter().any(|a| a.name.contains(part)))
+        .any(|c| c.abilities.iter().any(|a| has_in_name(&a.name, part)))
 }
 
 /// Whether it is the first turn of the player going first: they can't attack or play a Supporter.

@@ -14,7 +14,7 @@ use ts_rs::TS;
 
 use super::log::{Entry, Event, Log, OPPONENT, PlayDest, Spot, Sub, SubEvent, Used, YOU};
 use super::table::{self, Fetch};
-use crate::card_data::{Card, Cards, Kind};
+use crate::card_data::{Card, Cards, Kind, has_in_name};
 use crate::engine::{Command, Effect, Follow, Pick as EnginePick, Reason, Session};
 use crate::game::action::{Coin, ConditionKind, DeckPos, EndReason, Flag, Note};
 use crate::game::fold::{apply_change, begin_action, face_down_now, finish_action, with_known_cards};
@@ -450,7 +450,7 @@ fn limit_covers(text: &str, name: &str) -> bool {
         return false;
     };
     match rest.strip_prefix("Ability that has \"") {
-        Some(r) => r.split('"').next().is_some_and(|part| name.contains(part)),
+        Some(r) => r.split('"').next().is_some_and(|part| has_in_name(name, part)),
         None => rest.starts_with(&format!("{name} Ability")),
     }
 }

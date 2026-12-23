@@ -344,3 +344,11 @@ impl Cards {
         self.by_name.contains_key(name)
     }
 }
+
+/// Whether the name has these words in it, as whole words: "Team Rocket" is in "Team Rocket's
+/// Petrel", "N's" in "N's Zorua". A card's name or an Ability's.
+pub(crate) fn has_in_name(name: &str, words: &str) -> bool {
+    let ends = |c: Option<char>| !c.is_some_and(char::is_alphanumeric);
+    name.match_indices(words)
+        .any(|(at, _)| ends(name[..at].chars().next_back()) && ends(name[at + words.len()..].chars().next()))
+}

@@ -197,7 +197,7 @@ there. The boards are made from the card files, so a new card or word joins by i
 compared with the **plain reference**: the exhaustive search with only the speed-ups that read the
 engine's position (a position met before, copies of a card, plays that don't touch each other),
 none that reads a description. The suite runs one board in twelve, but for its biggest questions; the full run is by hand
-(`cargo test --lib every_card_by -- --ignored --nocapture`, about 12 s) and prints where a card can't be or
+(`cargo test --lib every_card_by -- --ignored --nocapture`, about a minute, most of it Secret Box) and prints where a card can't be or
 isn't brought from, and why. It also fails when hiding a word's description lowers no board's odds
 and the word isn't in its list (`SILENT`; the reasons are in `tests/described.rs`), or is and does.
 
@@ -214,7 +214,7 @@ in attacks, only Supporters have them, each needs another Stadium, one Stadium o
 test lists the boards left out: two that take each other's Ability away, where the engine stops, and two
 Items that take each other back from the discard pile, a turn that never ends. The
 suite asks the questions of one board in 60; the full run is by hand
-(`cargo test --lib every_pair_of -- --ignored --nocapture`, about 4 minutes for 14,415 boards).
+(`cargo test --lib every_pair_of -- --ignored --nocapture`, about 6 minutes for 16,270 boards; 196,509 questions, none wrong, 2026-12-22).
 Every board of two copies of one card is in the suite (`two_copies_have`, about 2 s). The suite's tests of
 words and pairs take 7 to 9 s in all.
 
