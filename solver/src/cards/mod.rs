@@ -211,6 +211,7 @@ const ALL: &[fn() -> CardDef] = &[
     ssp::archaludon_ex::def,
     asc::boss_s_orders::def,
     asc::buddy_buddy_poffin::def,
+    asc::budew::def,
     asc::dragapult_ex::def,
     asc::drakloak::def,
     asc::fezandipiti_ex::def,

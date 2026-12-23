@@ -3,6 +3,7 @@
 pub(super) mod air_balloon;
 pub(super) mod boss_s_orders;
 pub(super) mod buddy_buddy_poffin;
+pub(super) mod budew;
 pub(super) mod dragapult_ex;
 pub(super) mod drakloak;
 pub(super) mod eelektrik;
