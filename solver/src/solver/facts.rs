@@ -24,8 +24,8 @@ use std::sync::LazyLock;
 use super::describe::{At, How, On, describe};
 use crate::cards::{self, Script};
 use crate::engine::{
-    BenchOf, BenchedFrom, BenchedPokemon, Condition, Count, Effect, Filter, Leaving, LeavingFrom, Property,
-    Rest, Trigger, Whose,
+    AttachFrom, BenchOf, BenchedFrom, BenchedPokemon, Condition, Count, Effect, Filter, Leaving, LeavingFrom,
+    Property, Rest, Trigger, Whose,
 };
 use crate::game::action::Zone;
 
@@ -418,8 +418,23 @@ impl Effect {
                 draws_most: u32::MAX,
                 ..q
             },
+            // From another Pokémon it adds no Energy to those in play, but one to the Pokémon it
+            // reaches (the Energy cap). No line rule reads that attach.
             Effect::Attach {
-                from,
+                from: AttachFrom::AnotherPokemon,
+                filter: _,
+                count,
+                to,
+            } => EffectFacts {
+                harmless: false,
+                classified: false,
+                reads_in_play: Some(&to.filter),
+                moves_cards: true,
+                attaches: count.max,
+                ..q
+            },
+            Effect::Attach {
+                from: AttachFrom::Zone(from),
                 filter,
                 count,
                 to,
@@ -432,16 +447,6 @@ impl Effect {
                 returns_from_play: *from != Zone::Discard,
                 moves_cards: true,
                 attaches: count.max,
-                ..q
-            },
-            // A move between the player's Pokémon: no line rule reads it yet. It can add one
-            // Energy to a Pokémon (the Energy cap), and reads every Pokémon in play.
-            Effect::MoveAttached { .. } => EffectFacts {
-                harmless: false,
-                classified: false,
-                reads_in_play: Some(&ANY),
-                moves_cards: true,
-                attaches: 1,
                 ..q
             },
             Effect::Devolve { filter } => EffectFacts {
@@ -520,7 +525,6 @@ impl Effect {
             | Effect::Lasting(_)
             | Effect::DrawFor { .. }
             | Effect::Attach { .. }
-            | Effect::MoveAttached { .. }
             | Effect::Devolve { .. }
             | Effect::HandToDeckBottom { .. }
             | Effect::OpponentDraws { .. }

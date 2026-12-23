@@ -27,9 +27,9 @@ use crate::cards::{
 };
 use crate::engine::continuous::{CostChange, Source, Target};
 use crate::engine::{
-    AttachTo, BenchOf, BenchedFrom, BenchedPokemon, Condition, ContinuousEffect, ContinuousKind, Count, Each,
-    Effect, Filter, InPlay, Leaving, LeavingFrom, ModifierKind, Pokemons, Property, PutOntoBench, Rest,
-    Restriction, Role, Session, Share, Trigger, WhichPokemon, Whose, skips_stage_1,
+    AttachFrom, AttachTo, BenchOf, BenchedFrom, BenchedPokemon, Condition, ContinuousEffect, ContinuousKind,
+    Count, Each, Effect, Filter, InPlay, Leaving, LeavingFrom, ModifierKind, Pokemons, Property,
+    PutOntoBench, Rest, Restriction, Role, Session, Share, Trigger, WhichPokemon, Whose, skips_stage_1,
 };
 use crate::game::action::{ConditionKind, Zone};
 use crate::game::queries::{
@@ -905,36 +905,37 @@ impl Reader {
                     Share::AllOnOne | Share::AnyWay => 1,
                     Share::OneEach => count.max,
                 };
-                match from {
-                    Zone::Discard => {
-                        let attached = yours(filter, At::Discard, At::Attached(on), How::Chosen, count.max);
-                        Does::moves([attached]).needing([Needs::Passing {
-                            filter: onto,
-                            bench: on == On::Benched,
-                            most,
-                        }])
+                let (at, most) = match from {
+                    AttachFrom::Zone(Zone::Discard) => (At::Discard, most),
+                    // To another Pokémon than the one it is on, which may be one that passes.
+                    AttachFrom::AnotherPokemon if count.max == 1 => {
+                        (At::Attached(On::Any), most.saturating_add(1))
                     }
-                    Zone::Hand
-                    | Zone::Deck
-                    | Zone::DeckTop
-                    | Zone::DeckBottom
-                    | Zone::Active
-                    | Zone::Bench
-                    | Zone::Prizes
-                    | Zone::LostZone
-                    | Zone::Stadium
-                    | Zone::Pending
-                    | Zone::Stack { .. }
-                    | Zone::Attached { .. } => Does::not_known(MOVED_ELSEWHERE),
-                }
+                    AttachFrom::AnotherPokemon => {
+                        return Does::not_known("several cards moved from the player's Pokémon to others");
+                    }
+                    AttachFrom::Zone(
+                        Zone::Hand
+                        | Zone::Deck
+                        | Zone::DeckTop
+                        | Zone::DeckBottom
+                        | Zone::Active
+                        | Zone::Bench
+                        | Zone::Prizes
+                        | Zone::LostZone
+                        | Zone::Stadium
+                        | Zone::Pending
+                        | Zone::Stack { .. }
+                        | Zone::Attached { .. },
+                    ) => return Does::not_known(MOVED_ELSEWHERE),
+                };
+                let attached = yours(filter, at, At::Attached(on), How::Chosen, count.max);
+                Does::moves([attached]).needing([Needs::Passing {
+                    filter: onto,
+                    bench: on == On::Benched,
+                    most,
+                }])
             }
-            Effect::MoveAttached { filter } => Does::moves([yours(
-                filter,
-                At::Attached(On::Any),
-                At::Attached(On::Any),
-                How::Chosen,
-                1,
-            )]),
             // `filter` is the Pokémon's top card: the cards moved are the Evolution cards on it, and
             // the card under them is the Pokémon in play again. It loses its Special Conditions.
             Effect::Devolve { filter } => Does {

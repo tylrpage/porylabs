@@ -145,4 +145,35 @@ mod tests {
         );
         assert_checks(&s);
     }
+
+    #[test]
+    fn moved_from_another_pokemon_it_draws_nothing() {
+        // "When you attach this card from your hand": moving isn't that (TPCi Rules Team, 2022-02-24,
+        // https://compendium.pokegym.net/ruling/1653/).
+        let mut s = with_attached_and_hand(MAKUHITA, &[MAKUHITA], &[], &[ANY_ENERGY_MOVE_ITEM, ENRICHING]);
+        let enriching = in_hand(&s, ENRICHING)[0];
+        let onto = active(&s);
+        s = with_changes(
+            &s,
+            vec![ChangeKind::Move {
+                cards: vec![enriching],
+                to: Loc {
+                    zone: Zone::Attached { on: onto },
+                    player: None,
+                },
+            }],
+        );
+        let item = in_hand(&s, ANY_ENERGY_MOVE_ITEM)[0];
+        s.submit(Command::PlayCard { card: item }).unwrap();
+        answer_only(&mut s);
+        answer_only(&mut s);
+        assert_eq!(s.pause(), &Pause::Commands(0));
+        assert_eq!(s.state().players[0].bench[0].attached, [enriching]);
+        assert!(
+            !last_changes(&s)
+                .iter()
+                .any(|c| matches!(c, ChangeKind::Draw { .. }))
+        );
+        assert_checks(&s);
+    }
 }

@@ -65,8 +65,8 @@ pub use continuous::{
     Prizes, Restriction, Role, Target, ValueKind, modified_cost,
 };
 pub use effect::{
-    AttachTo, Condition, Count, CountersOn, DamageCount, Each, Effect, Filter, Flips, Leaving, LeavingFrom,
-    Pokemons, Property, Rest, Share, Stage, Type, WhichPokemon, Whose, is_a_cost, skips_stage_1,
+    AttachFrom, AttachTo, Condition, Count, CountersOn, DamageCount, Each, Effect, Filter, Flips, Leaving,
+    LeavingFrom, Pokemons, Property, Rest, Share, Stage, Type, WhichPokemon, Whose, is_a_cost, skips_stage_1,
 };
 pub use lockout::{Locked, Lockout, Lockouts};
 pub use rng::Rng;
@@ -296,8 +296,8 @@ enum Step {
         player: Player,
         onto: Id,
     },
-    /// An `Attach` or a `MoveAttached`, once its cards are chosen: which Pokémon they go onto, or
-    /// the first of them when they may be shared (`effect` is the `Attach` or the `MoveAttached`).
+    /// An `Attach`, once its cards are chosen: which Pokémon they go onto, or the first of them when
+    /// they may be shared (`effect` is the `Attach`).
     AttachOnto {
         player: Player,
         cards: Vec<Id>,

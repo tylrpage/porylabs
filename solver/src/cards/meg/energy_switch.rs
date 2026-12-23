@@ -1,13 +1,15 @@
 // Energy Switch (MEG-115): "Move a Basic Energy from 1 of your Pokémon to another of your
-// Pokémon." Moving isn't attaching: it isn't the turn's Energy attachment (rulebook, "Attach
-// an Energy card": once a turn, from the hand). It would do nothing with no Basic Energy
+// Pokémon." It isn't the turn's Energy attachment (rulebook, "Attach an Energy card": once a
+// turn, from the hand), and moving isn't attaching to an effect that asks for that ("Special
+// Transfer is "moving" the Special Energy to another Pokemon, not "attaching" it": TPCi Rules
+// Team, 2022-02-24, https://compendium.pokegym.net/ruling/1653/). It would do nothing with no Basic Energy
 // attached or a single Pokémon in play (the card rule on effects that would do nothing).
 
 card! {
     name: "Energy Switch",
     print: "MEG-115",
     review: Draft,
-    item: move_between_your_pokemon(basic_energy()),
+    item: attach(AnotherPokemon, basic_energy(), exactly(1), all_on_1(pokemon_in_play(Yours))),
 }
 
 #[cfg(test)]

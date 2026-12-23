@@ -113,6 +113,10 @@ pub const CLINGING_POKEMON: &str = "TEST-27";
 /// attach trigger.
 pub const ANY_ENERGY_ATTACH_ITEM: &str = "TEST-28";
 
+/// An Item: "Move an Energy from 1 of your Pokémon to another of your Pokémon."
+/// (`test_only/any_energy_move_item.rs`): it can move a Special Energy, as Energy Switch can't.
+pub const ANY_ENERGY_MOVE_ITEM: &str = "TEST-64";
+
 /// A Supporter: "Choose 1: • Draw a card. • Switch your Active Pokémon with 1 of your Benched
 /// Pokémon." (`test_only/draw_or_switch_supporter.rs`): the switch is the second mode.
 pub const DRAW_OR_SWITCH_SUPPORTER: &str = "TEST-29";
@@ -323,6 +327,8 @@ const TEST_ONLY_CARDS: &str = r#"[
      "retreat": 1, "rules": [], "id": "TEST-27"},
     {"kind": "trainer", "name": "Any Energy Attach Item", "trainer": "Item", "id": "TEST-28",
      "rules": ["Attach an Energy card from your discard pile to 1 of your Benched Pokémon."]},
+    {"kind": "trainer", "name": "Any Energy Move Item", "trainer": "Item", "id": "TEST-64",
+     "rules": ["Move an Energy from 1 of your Pokémon to another of your Pokémon."]},
     {"kind": "trainer", "name": "Draw or Switch Supporter", "trainer": "Supporter", "id": "TEST-29",
      "rules": ["Choose 1: • Draw a card. • Switch your Active Pokémon with 1 of your Benched Pokémon."]},
     {"kind": "trainer", "name": "ACE SPEC Switch Test Item", "trainer": "Item", "aceSpec": true, "id": "TEST-30",

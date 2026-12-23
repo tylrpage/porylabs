@@ -26,9 +26,9 @@ use crate::cards::{
 };
 use crate::engine::continuous::Source as From;
 use crate::engine::{
-    Amount, Condition, ContinuousEffect, ContinuousKind, CostChange, Count, CountersOn, DamageCount, Each,
-    Effect, Filter, Flips, InPlay, KnockedOutBy, Leaving, LeavingFrom, Lockout, ModifierKind, Prevented,
-    Prizes, Property, Restriction, Role, Share, Stage, Target, Trigger, Type, Whose,
+    Amount, AttachFrom, Condition, ContinuousEffect, ContinuousKind, CostChange, Count, CountersOn,
+    DamageCount, Each, Effect, Filter, Flips, InPlay, KnockedOutBy, Leaving, LeavingFrom, Lockout,
+    ModifierKind, Prevented, Prizes, Property, Restriction, Role, Share, Stage, Target, Trigger, Type, Whose,
 };
 use crate::game::action::{ConditionKind, Zone};
 use crate::solver::facts::{self, Spot};
@@ -256,7 +256,15 @@ pub(crate) fn effect(effect: &Effect) -> Sort {
         Effect::Lasting(_) => Nothing("in force during a later turn, not this one: an attack ends the turn"),
         Effect::DrawFor { count: _, each: e } => each(*e),
         Effect::Attach {
-            from,
+            from: AttachFrom::AnotherPokemon,
+            ..
+        } => Hole(
+            Decklist,
+            "a card moved between two Benched Pokémon (read from a Benched Pokémon to the Active \
+             and back)",
+        ),
+        Effect::Attach {
+            from: AttachFrom::Zone(from),
             filter: _,
             count,
             to,
@@ -271,11 +279,6 @@ pub(crate) fn effect(effect: &Effect) -> Sort {
                 )
             }
         }
-        Effect::MoveAttached { filter: _ } => Hole(
-            Decklist,
-            "a card moved between two Benched Pokémon (read from a Benched Pokémon to the Active \
-             and back)",
-        ),
         Effect::Devolve { filter: _ } => {
             Hole(Decklist, "Evolution cards from a Pokémon in play into the hand")
         }
@@ -596,11 +599,13 @@ fn fields(e: &Effect, out: &mut Vec<Sort>) {
             count: _,
             to,
         } => {
-            out.push(place_sort(place(*from)));
+            if let AttachFrom::Zone(from) = from {
+                out.push(place_sort(place(*from)));
+            }
             out.extend(filter(f));
             out.extend(filter(&to.filter));
         }
-        Effect::MoveAttached { filter: f } | Effect::Devolve { filter: f } => out.extend(filter(f)),
+        Effect::Devolve { filter: f } => out.extend(filter(f)),
         Effect::Leave {
             what: Leaving::Attached {
                 filter: f, count: c, ..

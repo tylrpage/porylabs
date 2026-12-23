@@ -13,6 +13,7 @@
 //! only what both players can see, never the deck's contents or the prizes. The general
 //! rules are in `docs/engine.md`, "Card files".
 
+pub use crate::engine::AttachFrom::AnotherPokemon;
 pub use crate::engine::Rest::{Discarded, OnTheBottom, ShuffledIn};
 pub use crate::engine::Stage::{Stage1, Stage2};
 pub use crate::engine::Type::{
@@ -20,9 +21,9 @@ pub use crate::engine::Type::{
 };
 pub use crate::engine::Whose::{Opponents, Yours};
 pub use crate::engine::{
-    AttachTo, BenchOf, BenchedFrom, BenchedPokemon, BenchedWhen, Condition, Count, CountersOn, DamageCount,
-    Each, Effect, Filter, Flips, Leaving, LeavingFrom, Lockout, Pokemons, Property, PutOntoBench, Rest,
-    Share, Stage, Trigger, Type, WhichPokemon, Whose,
+    AttachFrom, AttachTo, BenchOf, BenchedFrom, BenchedPokemon, BenchedWhen, Condition, Count, CountersOn,
+    DamageCount, Each, Effect, Filter, Flips, Leaving, LeavingFrom, Lockout, Pokemons, Property,
+    PutOntoBench, Rest, Share, Stage, Trigger, Type, WhichPokemon, Whose,
 };
 pub use crate::game::action::ConditionKind::{Asleep, Burned, Confused, Paralyzed, Poisoned};
 pub use crate::game::action::Zone::{Bench, Deck, Discard, Hand};
@@ -816,18 +817,23 @@ pub fn more_prizes_than_opponent() -> Condition {
 /// - "Attach a Basic Energy card … to each of your Future Pokémon": `all()` and `one_on_each(…)`: as
 ///   many as there are cards and Pokémon for.
 /// - "Attach up to 3 … to your Benched Pokémon in any way you like": `up_to(3)` and `in_any_way(…)`.
+/// - "Move a Basic Energy from 1 of your Pokémon to another of your Pokémon": `attach(AnotherPokemon,
+///   basic_energy(), exactly(1), all_on_1(pokemon_in_play(Yours)))` (Energy Switch).
 ///
 /// Choices: a `Search` choice of the cards (by card, in pile order; `count` of them, fewer when
-/// there aren't that many, or with `one_on_each` not that many Pokémon), then of the Pokémon whose
+/// there aren't that many, or with `one_on_each` not that many Pokémon), or from `AnotherPokemon` an
+/// `Attached` choice of a card attached to one of the player's Pokémon (by card, the Active's
+/// first) that another may get; then of the Pokémon whose
 /// top card passes (by bottom card, exactly 1; `Benched` when only the Bench may get them, `InPlay`
 /// otherwise): one for all the cards with `all_on_1`; else one for each card in turn, with
-/// `one_on_each` never one that got a card already. An attack that takes no card asks no Pokémon.
+/// `one_on_each` never one that got a card already, and never the one the card is on. An attack that takes no card asks no Pokémon.
 /// Writes one `move` onto the Pokémon for each such answer. It is not the turn's Energy attachment.
-/// It would do nothing when no card in the pile passes `filter` or no Pokémon may get one.
-/// Only from the discard pile so far.
-pub fn attach(from: Zone, filter: Filter, count: Count, to: AttachTo) -> Effect {
+/// It fires no attach trigger. It would do nothing (`WouldHaveNoEffect`) when no card there passes
+/// `filter` or no Pokémon (from `AnotherPokemon`, no other) may get one.
+/// Only from the discard pile so far, or `AnotherPokemon` with a count of 1.
+pub fn attach(from: impl Into<AttachFrom>, filter: Filter, count: Count, to: AttachTo) -> Effect {
     Effect::Attach {
-        from,
+        from: from.into(),
         filter,
         count,
         to,
@@ -866,19 +872,6 @@ impl AttachTo {
     pub fn that(self, filter: Filter) -> AttachTo {
         AttachTo { filter, ..self }
     }
-}
-
-/// "Move a Basic Energy from 1 of your Pokémon to another of your Pokémon":
-/// `move_between_your_pokemon(basic_energy())`.
-///
-/// Choices: an `Attached` choice of a card attached to the player's Pokémon that passes
-/// `filter` (by card, the Active's first; exactly 1; none with one), then an `InPlay` choice of
-/// another of their Pokémon (by bottom card, the Active first; exactly 1; none with one).
-/// Writes one `move` onto that Pokémon. It is not the turn's Energy attachment. It would do
-/// nothing (`WouldHaveNoEffect`) when no attached card passes `filter` or the player has
-/// fewer than 2 Pokémon in play. Added by Energy Switch.
-pub fn move_between_your_pokemon(filter: Filter) -> Effect {
-    Effect::MoveAttached { filter }
 }
 
 /// "Devolve 1 of your evolved Psychic Pokémon by putting any number of Evolution cards on it

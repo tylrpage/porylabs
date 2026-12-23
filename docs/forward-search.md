@@ -80,6 +80,9 @@ either while an effect moves cards between Pokémon (`Returns::between`).
 - A switch wants the Pokémon its text asks for. One that takes any wants any only while the Bench
   may run out: fewer than two of the player's Pokémon in play stay there whatever is still played (none may
   leave play or be Knocked Out, as it is or as what it may evolve or be devolved into).
+- A play that moves an Energy from one Pokémon to another (`attach` from `AnotherPokemon`) wants two Pokémon
+  in play that may get it, as one may be where it comes from. It adds no Energy: only an Energy that comes from
+  outside play makes the cards it takes wanted.
 - A play that attaches one card to each of several Pokémon wants more Pokémon that pass in play, while fewer
   than the cards it may attach pass and stay (one more than that on the Bench, while one of them may become
   Active). A Pokémon in play is known by its name, so it counts as passing only when every card of that name

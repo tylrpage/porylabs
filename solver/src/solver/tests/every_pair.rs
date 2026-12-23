@@ -23,10 +23,11 @@ use super::every_word::{
 };
 use super::inert::{SOLROCK, SWITCH};
 use super::*;
-use crate::cards::{self, CardDef, CardEffect, Script};
+use crate::cards::{self, CardDef, CardEffect, Script, dsl};
 use crate::engine::continuous::{Role, Source, in_force};
 use crate::engine::{Command, Condition, ContinuousKind, Effect, InPlay, Pause, Pick, Restriction};
 use crate::game::Id;
+use crate::solver::describe::Word;
 use crate::solver::{Place, answer_sets};
 
 /// The suite runs one board in this many.
@@ -638,6 +639,21 @@ fn an_energy_in_play_that_can_be_moved_counts_for_another_pokemon() {
         at_least: 2,
     };
     assert_eq!(odds(&b, &goal), 1.0);
+    // Only the word's description says so: `attach`, here with nothing that takes from elsewhere.
+    let attach = Word::of(&dsl::attach(
+        dsl::AnotherPokemon,
+        dsl::energy(),
+        dsl::exactly(1),
+        dsl::all_on_1(dsl::pokemon_in_play(dsl::Yours)),
+    ));
+    assert_eq!(searched(&b.build(), &goal, Some(attach)).odds, 0.0);
+    // Moving adds none: with nothing to attach from the hand there is only the one.
+    let b = board(
+        &[(&[RIOLU], &[]), (&[MAKUHITA], &[FIGHTING])],
+        &[ENERGY_SWITCH, ENERGY_SWITCH],
+        &[],
+    );
+    assert_eq!(odds(&b, &goal), 0.0);
 }
 
 /// The Energy goes onto Hariyama before Draw 4 Supporter shuffles the hand's other card (this

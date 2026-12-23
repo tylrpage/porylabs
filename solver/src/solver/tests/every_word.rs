@@ -23,8 +23,8 @@ use crate::card_data::{Card, Kind};
 use crate::cards::{self, BenchTrigger, CardDef, CardEffect, Script};
 use crate::engine::continuous::Role;
 use crate::engine::{
-    BenchedPokemon, Command, Condition, ContinuousEffect, Effect, Filter, Leaving, LeavingFrom, Outcome,
-    Pause, Rest, Share, Trigger, Whose, skips_stage_1,
+    AttachFrom, BenchedPokemon, Command, Condition, ContinuousEffect, Effect, Filter, Leaving, LeavingFrom,
+    Outcome, Pause, Rest, Share, Trigger, Whose, skips_stage_1,
 };
 use crate::game::action::{ActionKind, ChangeKind, ConditionKind, DeckPos, Loc, NewCard, Zone};
 use crate::game::{Id, Player};
@@ -186,6 +186,13 @@ const SPOTS: [Spot; 11] = [
     Spot::Prizes,
 ];
 
+fn attached_from(from: AttachFrom) -> Option<Spot> {
+    match from {
+        AttachFrom::Zone(zone) => spot(zone),
+        AttachFrom::AnotherPokemon => Some(Spot::Attached),
+    }
+}
+
 fn spot(zone: Zone) -> Option<Spot> {
     Some(match zone {
         Zone::Hand => Spot::Hand,
@@ -243,11 +250,10 @@ pub(super) fn moves(e: &Effect) -> Vec<(Kinds, Filter)> {
             crate::cards::dsl::pokemon().of_stage(crate::engine::Stage::Stage2),
         )],
         Effect::Attach { from, filter, .. } => {
-            let from = spot(*from).into_iter();
+            let from = attached_from(*from).into_iter();
             from.map(|from| ((from, Spot::Attached, false), filter.clone()))
                 .collect()
         }
-        Effect::MoveAttached { filter } => vec![((Spot::Attached, Spot::Attached, false), filter.clone())],
         Effect::Devolve { filter } => vec![((Spot::Stack, Spot::Hand, false), filter.clone())],
         Effect::Leave { what, to } => {
             let to = spot(*to).unwrap();
@@ -391,7 +397,7 @@ impl Wants {
                     } => {
                         out.at.push((Spot::Bench, to.filter.clone()));
                         // With more than one to take, there are two.
-                        let another = spot(*from).filter(|_| count.max > 1);
+                        let another = attached_from(*from).filter(|_| count.max > 1);
                         out.at.extend(another.map(|from| (from, filter.clone())));
                         if to.share == Share::OneEach {
                             out.each_gets.push(to.filter.clone());

@@ -121,19 +121,15 @@ pub enum Effect {
         count: u32,
         each: Each,
     },
-    /// The player attaches `count` cards that pass `filter` from `from` (only the discard pile so
-    /// far) to the Pokémon of theirs `to` says, shared as it says: a choice of the cards, then of
-    /// the Pokémon (one for all of them, or one for each card in turn).
+    /// The player attaches `count` cards that pass `filter` from `from` (so far only the discard
+    /// pile, or 1 card from another of their Pokémon) to the Pokémon of theirs `to` says, shared as
+    /// it says: a choice of the cards, then of the Pokémon (one for all of them, or one for each
+    /// card in turn), never one the card is on already.
     Attach {
-        from: Zone,
+        from: AttachFrom,
         filter: Filter,
         count: Count,
         to: AttachTo,
-    },
-    /// The player moves a card attached to 1 of their Pokémon that passes `filter` to another
-    /// of their Pokémon (Energy Switch): a choice of the card, then of the Pokémon.
-    MoveAttached {
-        filter: Filter,
     },
     /// The player devolves 1 of their evolved Pokémon whose top card passes `filter`, putting
     /// the Evolution cards they choose from the top of it into their hand. It can't evolve
@@ -278,6 +274,22 @@ impl WhichPokemon {
                         .is_some_and(|top| passes(s, top, &self.filter))
             })
             .collect()
+    }
+}
+
+/// Where an `Attach` takes its cards from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AttachFrom {
+    Zone(Zone),
+    /// Attached to one of the player's Pokémon: "move … from 1 of your Pokémon to another of your
+    /// Pokémon". It adds no Energy to those in play, and isn't attaching to an effect that asks for
+    /// that (TPCi Rules Team, 2022-02-24, https://compendium.pokegym.net/ruling/1653/).
+    AnotherPokemon,
+}
+
+impl From<Zone> for AttachFrom {
+    fn from(zone: Zone) -> AttachFrom {
+        AttachFrom::Zone(zone)
     }
 }
 
@@ -1295,13 +1307,14 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
                 }
         }
         Effect::Attach {
-            from: Zone::Discard,
+            from,
             filter,
             count: _,
             to,
-        } => discard_found(s, player, filter).is_empty() || to.list(s, player).is_empty(),
-        Effect::Attach { .. } => false,
-        Effect::MoveAttached { filter } => movable_attached(s, player, filter).is_empty(),
+        } => {
+            attachable(s, player, *from, filter, to).is_some_and(|cards| cards.is_empty())
+                || to.list(s, player).is_empty()
+        }
         Effect::Devolve { filter } => devolve_targets(s, player, filter).is_empty(),
         Effect::HandToDeckBottom { whose } => s.state.players[whose.of(player) as usize].hand.is_empty(),
         Effect::OpponentDraws { .. } => opponent.deck.size() == 0,
@@ -1496,31 +1509,39 @@ fn can_pay(s: &Session, player: Player, card: Id, cost: &Effect) -> bool {
     }
 }
 
-/// The cards attached to the player's Pokémon that pass `filter`, the Active's first; none
-/// with fewer than 2 Pokémon in play (no other Pokémon to move one to).
-fn movable_attached(s: &Session, player: Player, filter: &Filter) -> Vec<Id> {
-    let me = &s.state.players[player as usize];
-    if me.active.iter().count() + me.bench.len() < 2 {
-        return Vec::new();
+/// The cards that pass `filter` an `Attach` may take: those of the discard pile, in pile order, or
+/// those attached to the player's Pokémon (the Active's first) that another Pokémon may get. None:
+/// not from there.
+fn attachable(
+    s: &Session,
+    player: Player,
+    from: AttachFrom,
+    filter: &Filter,
+    to: &AttachTo,
+) -> Option<Vec<Id>> {
+    match from {
+        AttachFrom::Zone(Zone::Discard) => Some(discard_found(s, player, filter)),
+        AttachFrom::Zone(_) => None,
+        AttachFrom::AnotherPokemon => {
+            let onto = to.list(s, player);
+            let me = &s.state.players[player as usize];
+            let holders = me.active.iter().chain(&me.bench);
+            Some(
+                holders
+                    .filter(|pk| onto.iter().any(|&id| id != pk.stack[0]))
+                    .flat_map(|pk| pk.attached.iter().copied())
+                    .filter(|&id| passes(s, id, filter))
+                    .collect(),
+            )
+        }
     }
-    me.active
-        .iter()
-        .chain(&me.bench)
-        .flat_map(|pk| pk.attached.iter().copied())
-        .filter(|&id| passes(s, id, filter))
-        .collect()
 }
 
-/// The player's Pokémon in play (by bottom card) but the one `card` is attached to, the
-/// Active first.
-fn other_pokemon(s: &Session, player: Player, card: Id) -> Vec<Id> {
+/// Whether `card` is attached to the player's Pokémon whose bottom card is `pokemon`.
+fn is_on(s: &Session, player: Player, card: Id, pokemon: Id) -> bool {
     let me = &s.state.players[player as usize];
-    me.active
-        .iter()
-        .chain(&me.bench)
-        .filter(|pk| !pk.attached.contains(&card))
-        .map(|pk| pk.stack[0])
-        .collect()
+    let mut mine = me.active.iter().chain(&me.bench);
+    mine.any(|pk| pk.stack[0] == pokemon && pk.attached.contains(&card))
 }
 
 /// The player's evolved Pokémon (2 or more cards in the stack) whose top card passes `filter`,
@@ -1953,13 +1974,17 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 }
                 Ok(None)
             }
+            // Several cards already in play may be on several Pokémon: not built.
             Effect::Attach {
-                from: Zone::Discard,
+                from,
                 ref filter,
                 count,
                 ref to,
-            } => {
-                let found = s.listed(|| discard_found(s, player, filter));
+            } if from == AttachFrom::Zone(Zone::Discard)
+                || (from == AttachFrom::AnotherPokemon && count.max == 1) =>
+            {
+                let found =
+                    s.listed(|| attachable(s, player, from, filter, to).expect("a place it takes from"));
                 // A card's attach is checked before (`does_nothing`); an attack's does nothing
                 // without a card or a Pokémon for it.
                 let room = to.room(to.list(s, player).len());
@@ -1969,26 +1994,13 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 }
                 let choice = Choice {
                     player,
-                    kind: ChoiceKind::Search,
+                    kind: match from {
+                        AttachFrom::AnotherPokemon => ChoiceKind::Attached,
+                        AttachFrom::Zone(_) => ChoiceKind::Search,
+                    },
                     options: found.into_iter().map(Pick::Card).collect(),
                     min: count.least(in_attack(s)).min(max),
                     max,
-                    only: Vec::new(),
-                    alike: Vec::new(),
-                };
-                s.wait(step, Pause::Choice(choice))
-            }
-            Effect::MoveAttached { ref filter } => {
-                let found = s.listed(|| movable_attached(s, player, filter));
-                if found.is_empty() {
-                    return Ok(None);
-                }
-                let choice = Choice {
-                    player,
-                    kind: ChoiceKind::Attached,
-                    options: found.into_iter().map(Pick::Card).collect(),
-                    min: 1,
-                    max: 1,
                     only: Vec::new(),
                     alike: Vec::new(),
                 };
@@ -2417,37 +2429,21 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
         Step::AttachOnto {
             player,
             effect: Effect::Attach { ref to, .. },
+            ref cards,
             ref given,
-            ..
         } => {
             let mut targets = s.listed(|| to.list(s, player));
             if to.share == Share::OneEach {
                 targets.retain(|id| !given.contains(id));
             }
+            // Another Pokémon than the one it is on.
+            targets.retain(|&id| !is_on(s, player, cards[0], id));
             let choice = Choice {
                 player,
                 kind: match to.among.only {
                     Some(Zone::Bench) => ChoiceKind::Benched,
                     _ => ChoiceKind::InPlay,
                 },
-                options: targets.into_iter().map(Pick::Card).collect(),
-                min: 1,
-                max: 1,
-                only: Vec::new(),
-                alike: Vec::new(),
-            };
-            s.wait(step, Pause::Choice(choice))
-        }
-        Step::AttachOnto {
-            player,
-            ref cards,
-            effect: Effect::MoveAttached { .. },
-            ..
-        } => {
-            let targets = s.listed(|| other_pokemon(s, player, cards[0]));
-            let choice = Choice {
-                player,
-                kind: ChoiceKind::InPlay,
                 options: targets.into_iter().map(Pick::Card).collect(),
                 min: 1,
                 max: 1,
@@ -2744,7 +2740,9 @@ fn unsupported(effect: &Effect) -> &'static str {
             "a search of anything but the deck, or of the discard pile into anywhere but the hand or the deck"
         }
         Effect::Leave { .. } => "cards leaving play for anywhere but the hand, the discard pile or the deck",
-        Effect::Attach { .. } => "an attach from anywhere but the discard pile",
+        Effect::Attach { .. } => {
+            "an attach from anywhere but the discard pile, or of several cards already in play"
+        }
         Effect::ShuffleDeck => "shuffling the deck",
         Effect::Look { .. } => "a look at the top of the deck for cards that go anywhere but the hand",
         Effect::SwitchActive { .. }
@@ -2757,7 +2755,6 @@ fn unsupported(effect: &Effect) -> &'static str {
         | Effect::DrawUntil { .. }
         | Effect::DrawFor { .. }
         | Effect::Devolve { .. }
-        | Effect::MoveAttached { .. }
         | Effect::HandToDeckBottom { .. }
         | Effect::OpponentDraws { .. }
         | Effect::Modes(_)
@@ -2969,7 +2966,7 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
             let cards = picks.into_iter().map(card_pick).collect();
             put_found(s, cards, to)
         }
-        Effect::Attach { .. } | Effect::MoveAttached { .. } => {
+        Effect::Attach { .. } => {
             let cards = picks.into_iter().map(card_pick).collect();
             s.queue.push_front(Step::AttachOnto {
                 player,

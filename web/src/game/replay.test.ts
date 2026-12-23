@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { childrenOf, lineThrough, playerName, turnLabel } from './replay'
+import { Describer, childrenOf, lineThrough, playerName, turnLabel } from './replay'
 import type { GameRecord } from './solver'
 import type { Node } from './types/Node'
+import type { State } from './types/State'
 
 const node = (extra: Partial<Node> = {}): Node => ({
   action: { type: 'checkup', changes: [] },
@@ -40,5 +41,27 @@ describe('replay helpers', () => {
     expect(turnLabel(2, 0, 1)).toBe('Your turn 1')
     expect(turnLabel(3, 0, 1)).toBe("Opponent's turn 2")
     expect(turnLabel(4, 0, 'all')).toBe("Player 2's turn 2")
+  })
+
+  it('says which Pokémon an Energy moved in play came from', () => {
+    // Riolu (1) Active, Makuhita (2) on the Bench; Fighting Energy 3 on Riolu, 4 in the hand.
+    const mon = (id: number, attached: number[]) => ({ stack: [id], attached })
+    const before = {
+      cards: Object.fromEntries(
+        ['Riolu', 'Makuhita', 'Fighting', 'Fighting'].map((card, i) => [i + 1, { owner: 0, card }]),
+      ),
+      players: [
+        { active: mon(1, [3]), bench: [mon(2, [])] },
+        { active: null, bench: [] },
+      ],
+    } as unknown as State
+    const names = { attackName: () => undefined, abilityName: () => undefined }
+    const words = (card: number) =>
+      new Describer(0, before, before, names)
+        .change({ type: 'move', cards: [card], to: { zone: 'attached', on: 2 } })
+        .map((part) => (typeof part === 'string' ? part : part.print))
+        .join('')
+    expect(words(3)).toBe('Fighting from Riolu → attached to Makuhita')
+    expect(words(4)).toBe('Fighting → attached to Makuhita')
   })
 })

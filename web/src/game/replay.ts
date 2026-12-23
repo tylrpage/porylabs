@@ -145,6 +145,12 @@ export class Describer {
     return this.card(mon ? mon.stack[mon.stack.length - 1] : id)
   }
 
+  /** The Pokémon (by its bottom card) a card was attached to before the step. */
+  private holder(id: number): number | undefined {
+    const mons = this.before.players.flatMap((p) => [p.active, ...p.bench])
+    return mons.find((mon) => mon?.attached.includes(id))?.stack[0]
+  }
+
   private player = (p: number) => playerName(this.viewpoint, p)
 
   private list(refs: CardRef[]): Part[] {
@@ -309,7 +315,11 @@ export class Describer {
         ]
       case 'move': {
         const owner = this.owner(c.cards[0])
-        return [...this.list(c.cards.map(this.card)), ' → ', ...this.loc(c.to, owner)]
+        const cards = this.list(c.cards.map(this.card))
+        // From one Pokémon to another (Energy Switch), which one it left is part of what happened.
+        const from = c.to.zone === 'attached' ? this.holder(c.cards[0]) : undefined
+        if (from !== undefined) cards.push(' from ', this.pokemon(from))
+        return [...cards, ' → ', ...this.loc(c.to, owner)]
       }
       case 'toDeck': {
         const where = {

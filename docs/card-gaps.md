@@ -49,6 +49,16 @@ file lands.
     each damage counter on the opponent's Active).
   - **"this Pokémon is Knocked Out"**, a Knock Out by its own Ability: Magneton SSP-59.
   - **How many from coin flips** ("up to the number of heads"): Pachirisu PR-SV-158, Smeargle PFL-80.
+- **Moving 1 Energy between your Pokémon** (`attach(AnotherPokemon, …)`, built, #168). Written with it: Energy
+  Switch MEG-115. It completes the texts of Blissey ex TWM-134 and Mega Venusaur ex MEG-3 (Abilities). Each of
+  these needs one more thing:
+  - **From a given Pokémon** ("from this Pokémon", "from 1 of your Benched Pokémon"): Iron Treads TEF-118,
+    Tornadus WHT-78, Frosmoth ASC-53, Dewgong POR-19.
+  - **To this Pokémon**: Azumarill ex ASC-84.
+  - **Several Energy**: N's Plan BLK-83, Delcatty TEF-131, Forretress DRI-140, Yanmega ex DRI-3,
+    Kilowattrel SSP-67, Castform Sunny Form SSP-20.
+  - **After a switch, between the two Pokémon that changed places**: Scramble Switch SSP-186, Zinnia's Trust
+    DLR-103.
 - **Cards leaving play** (`leaves_play`, built, #277). Written with it: Meowth ex POR-62, Chien-Pao
   SSP-56, Zeraora DRI-78, Mega Skarmory ex POR-55, Blowtorch PFL-86, Iono's Kilowattrel ASC-72, Scoop
   Up Cyclone PRE-128, Megaton Blower SSP-182, Zeraora TEF-57 (Strong Volt),

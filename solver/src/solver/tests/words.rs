@@ -997,16 +997,19 @@ fn listed() -> Vec<Listed> {
                 ),
             ]);
             out.extend(elsewhere);
+            let moved = |count| {
+                let to = all_on_1(pokemon_in_play(Yours));
+                effect(attach(AnotherPokemon, energy(), count, to))
+            };
+            out.extend(rows([
+                ("from `AnotherPokemon`, `exactly(1)`", moved(exactly(1))),
+                ("from `AnotherPokemon`, more than 1", moved(up_to(2))),
+            ]));
             out
         }),
         word("all_on_1", moves, given(all_on_1)),
         word("one_on_each", moves, given(one_on_each)),
         word("in_any_way", moves, given(in_any_way)),
-        word(
-            "move_between_your_pokemon",
-            moves,
-            one(effect(move_between_your_pokemon(energy()))),
-        ),
         word("devolve", moves, one(effect(devolve(pokemon())))),
         word(
             "look_at_top",

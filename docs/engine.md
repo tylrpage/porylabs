@@ -809,6 +809,14 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
 - **The opponent's board.** From a replay node, restrictions and modifiers come from the
   opponent's real public board (their Active, Tools, Stadium, last attack); their unknown hand
   is never read. From a decklist or the setup horizons the placeholder has no effects.
+- **Attaching by an effect** is one step, `Effect::Attach` (`attach`), wherever the cards come from
+  (`AttachFrom`): which cards, how many, which of the player's Pokémon may get them, and all on one, one
+  each or in any way. Built from the discard pile, and from another of the player's Pokémon ("Move a
+  Basic Energy from 1 of your Pokémon to another of your Pokémon", Energy Switch: one card so far). A card
+  never goes onto the Pokémon it is on already: moving is to a different Pokémon
+  ([2400](https://compendium.pokegym.net/ruling/2400/), 2026-07-16). Moving isn't attaching to an effect
+  that asks for that ([1653](https://compendium.pokegym.net/ruling/1653/), 2022-02-24). The record has the
+  same `move` onto the Pokémon for each; where the card came from is the state before it.
 - **Attach trigger.** "When you attach this card from your hand to a Pokémon": fires only on
   the `attachEnergy` command, never on an attachment by an effect. Its changes go inside that
   `attachEnergy` action, as a played card's script sits inside its `playCard`; a choice
