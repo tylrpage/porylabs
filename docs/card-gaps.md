@@ -36,6 +36,12 @@ file lands.
   on those Pokémon" (Iron Crown ex TEF-81); "except this Pokémon" (Raichu TEF-52); the same Pokémon
   chosen more than once (Arboliva ex); a coin for each Pokémon (Mega Zygarde ex); "that has any
   Special Energy attached" (Mandibuzz PBL-50).
+- **"takes less damage from attacks from your opponent's Pokémon"**: `damage_taken` counts for the
+  attacks of either player, so it is wrong for these, which name whose attacks, as
+  `prevent_damage_from_attacks` does, or which of them: Full Metal Lab TEF-148, Jasmine's Gaze
+  SSP-178, Granite Cave DRI-166, Iron Defender MEG-118, Bouffalant SCR-119, Bronzong PRE-67, Steven's
+  Carbink DRI-86, Klinklang BLK-63, Aurorus POR-24, Steelix DLR-52; of some kind only: Dewgong PFL-22,
+  Sacred Charm PFL-93, Thick Scale ASC-211, Custom Vest DLR-91, Bronzong PBL-64.
 - **"isn't affected by Resistance" alone**: Excadrill ex BLK-46 (Rock Tumble; Piercing Drill is
   `damage_to`).
 

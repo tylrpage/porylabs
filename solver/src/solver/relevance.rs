@@ -1280,12 +1280,13 @@ impl<'a> Relevance<'a> {
 
     /// Whether an effect that is in force, or may be before the turn ends, tells the two Pokémon
     /// apart to the new one's gain: it makes the Retreat Cost less for what passes, and only the new one
-    /// does, or more, and only the old one does.
+    /// does, or more, and only the old one does. One only for Pokémon on the Bench never frees the
+    /// Active.
     fn an_effect_favors(&self, new: &Card, old: &Card, now: &Now<'a, '_>) -> bool {
         let favors = |lasting: &Lasting| {
             let changes = |change| lasting.changes.contains(&change);
             lasting.needs.iter().any(|needs| match needs {
-                Needs::Passing { filter, .. } => match (filter.passes(new), filter.passes(old)) {
+                Needs::Passing { filter, bench: false } => match (filter.passes(new), filter.passes(old)) {
                     (true, false) => changes(Change::RetreatLess),
                     (false, true) => changes(Change::RetreatMore),
                     (true, true) | (false, false) => false,

@@ -1526,7 +1526,9 @@ pub fn damage_done(by: i32) -> ContinuousEffect {
     modifier(ModifierKind::DamageDone(Amount::By(by)))
 }
 
-/// "This Pokémon takes 30 less damage from attacks" (`damage_taken(-30)`): damage step 5.
+/// "This Pokémon takes 30 less damage from attacks" (`damage_taken(-30)`): damage step 5. From
+/// attacks of either player: a Pokémon's damage to itself or to its own Bench too. "… from attacks
+/// from your opponent's Pokémon" (or from some of them) isn't a word yet (`docs/card-gaps.md`).
 pub fn damage_taken(by: i32) -> ContinuousEffect {
     modifier(ModifierKind::DamageTaken(Amount::By(by)))
 }

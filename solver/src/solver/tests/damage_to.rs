@@ -1,6 +1,6 @@
 //! An attack's damage to Pokémon other than the Active (`damage_to`, #276): its attack ends the
 //! turn, so a goal for this turn keeps its odds and the positions searched with the card in play
-//! and in the deck, as with a card alike but for the text.
+//! and in the deck, as with a card alike but for the text, and nothing of the card is left out.
 
 use super::described::question;
 use super::inert::contents;
@@ -42,7 +42,10 @@ fn this_turns_goals_keep_their_odds_and_positions_beside_an_attack_with_no_text(
             let record = s.record().clone();
             let asked = question(&record, &goal);
             match forward_with(&asked, With::default(), &|_| false, &mut |_| {}).unwrap() {
-                Found::Odds(odds) => Some((odds.odds, odds.whole, odds.work.positions)),
+                Found::Odds(odds) => {
+                    assert!(odds.not_supported.is_empty(), "{:?}", odds.not_supported);
+                    Some((odds.odds, odds.whole, odds.work.positions))
+                }
                 Found::AlreadyTrue => None,
             }
         });
