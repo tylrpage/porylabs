@@ -59,14 +59,15 @@ const FOUR = [
     ...OWN.flatMap((own, i) => times(60, list(`Deck ${i}`, { ...SHARED, [own]: 4 }))),
   ),
 ]
-// No Pokémon or Energy tells them apart, so none are easy: 50 medium and 50 hard.
 const four = write(FOUR, { seed: 1, count: 50 })
+/** Medium and hard ones: easy ones add cards beyond what they need. */
+const plain = four.filter((q) => q.difficulty !== 'easy')
 
 const names = (q: { cards: { name: string }[] }) => q.cards.map((c) => c.name)
 
 describe('the cards shown', () => {
   it('are 3 to 10, with a Basic Pokémon', () => {
-    expect(four).toHaveLength(100)
+    expect(four).toHaveLength(150)
     for (const q of four) {
       expect(q.cards.length).toBeGreaterThanOrEqual(3)
       expect(q.cards.length).toBeLessThanOrEqual(10)
@@ -76,12 +77,12 @@ describe('the cards shown', () => {
   })
 
   it('stop at the first count where the question can be asked', () => {
-    for (const q of four) {
+    for (const q of plain) {
       const own = names(q).findIndex((n) => OWN.includes(n))
       expect(own).toBeGreaterThanOrEqual(0)
       if (q.cards.length > 3) expect(own).toBe(q.cards.length - 1)
     }
-    expect(four.some((q) => q.cards.length > 3)).toBe(true)
+    expect(plain.some((q) => q.cards.length > 3)).toBe(true)
   })
 
   it('never show more copies than the list plays, and show some more than once', () => {
@@ -283,109 +284,215 @@ const asked = (...args: Parameters<typeof ask>) => ask(...args).map((q) => q!)
 const cardOf = (name: string) => db.cardsByName(name)[0]
 const energy = (q: { cards: { name: string }[] }) => names(q).filter((n) => n.endsWith(' Energy'))
 
+// Each played 60 times. Two decks are named after Lucario, two after Greninja (each with its own form of
+// it), three after Dragapult and two after Dusknoir; Toucannon's name is its alone.
+const OTHERS = { Budew: 2, Munkidori: 2, 'Fezandipiti ex': 1 }
+const LINES: Record<string, Record<string, number>> = {
+  'Mega Lucario': {
+    ...TRAINERS,
+    Riolu: 4,
+    'Mega Lucario ex': 3,
+    Lunatone: 2,
+    Dunsparce: 4,
+    'Fighting Energy': 9,
+  },
+  'Lucario Hariyama': {
+    ...TRAINERS,
+    Riolu: 4,
+    'Mega Lucario ex': 3,
+    Lunatone: 2,
+    Makuhita: 3,
+    Hariyama: 3,
+    'Meowth ex': 4,
+    'Fighting Energy': 9,
+  },
+  Toucannon: {
+    ...TRAINERS,
+    Pikipek: 4,
+    Trumbeak: 4,
+    Toucannon: 4,
+    'Fan Rotom': 2,
+    Shaymin: 1,
+    Genesect: 1,
+  },
+  Greninja: {
+    ...TRAINERS,
+    ...OTHERS,
+    Froakie: 4,
+    Frogadier: 4,
+    'Greninja ex': 3,
+    'Water Energy': 8,
+  },
+  'Mega Greninja': {
+    ...TRAINERS,
+    Froakie: 4,
+    Frogadier: 4,
+    'Mega Greninja ex': 3,
+    'Latias ex': 2,
+    'Water Energy': 8,
+  },
+  Dragapult: { ...DRAGAPULT, Budew: 4, Munkidori: 4 },
+  'Dragapult Dusknoir': { ...DRAGAPULT, Duskull: 4, Dusclops: 4, Dusknoir: 2, Shaymin: 2 },
+  'Dragapult Blaziken': {
+    ...DRAGAPULT,
+    Torchic: 4,
+    Combusken: 2,
+    'Blaziken ex': 3,
+    'Meowth ex': 4,
+  },
+  'Alakazam Dusknoir': {
+    ...TRAINERS,
+    Abra: 4,
+    Kadabra: 4,
+    Alakazam: 4,
+    Duskull: 4,
+    Dusclops: 4,
+    Dusknoir: 2,
+    Genesect: 2,
+    'Psychic Energy': 7,
+  },
+}
+const lines = questionWriter(
+  [
+    on(
+      '2026-12-20',
+      ...Object.entries(LINES).flatMap(([name, cards]) => times(60, list(name, cards))),
+    ),
+  ],
+  db,
+)
+/** The questions 40 seeds make of the deck's list: at least one. */
+const madeOf = (name: string, difficulty: Difficulty) => {
+  const made = ask(name, difficulty, LINES[name], lines).filter((q) => q !== undefined)
+  expect(made.length).toBeGreaterThan(0)
+  return made
+}
+
+// Owner, 2026-12-22: a card that only one choice is named after gives the answer away.
 describe('an easy question', () => {
-  it('shows Pokémon, one named in the archetype, with every basic Energy type of the deck', () => {
-    for (const q of asked('Dragapult', 'easy')) {
+  it('shows Trainers only where no named Pokémon can be shown', () => {
+    const trainers = (name: string) =>
+      madeOf(name, 'easy').some((q) => names(q).some((n) => cardOf(n).kind === 'trainer'))
+    expect(trainers('Toucannon')).toBe(true)
+    expect(trainers('Mega Lucario')).toBe(false)
+  })
+
+  it('shows Pokémon, with every basic Energy type of the deck', () => {
+    for (const q of madeOf('Dragapult', 'easy')) {
       expect(q.difficulty).toBe('easy')
-      expect(names(q)).toContain('Dragapult ex')
       expect(energy(q).sort()).toEqual(['Basic Fire Energy', 'Basic Psychic Energy'])
       for (const n of names(q)) expect(cardOf(n).kind).not.toBe('trainer')
     }
-    // "Rocket's" and "Mega" don't make a Pokémon the archetype's: its own name does.
-    for (const q of asked("Rocket's Honchkrow", 'easy'))
-      expect(names(q)).toContain("Team Rocket's Honchkrow")
-    for (const q of asked('Mega Lucario', 'easy')) expect(names(q)).toContain('Mega Lucario ex')
   })
 
-  it('shows the named Pokémon with all it evolves from', () => {
-    for (const q of asked('Alakazam', 'easy'))
-      expect(names(q)).toEqual(expect.arrayContaining(['Abra', 'Kadabra', 'Alakazam']))
+  it('opens with a named Pokémon and all it evolves from, where another deck is named after it too', () => {
+    for (const q of madeOf('Mega Lucario', 'easy'))
+      expect(names(q).slice(0, 2)).toEqual(['Riolu', 'Mega Lucario ex'])
+    for (const q of madeOf('Dragapult', 'easy'))
+      expect(names(q).slice(0, 3)).toEqual(['Dreepy', 'Drakloak', 'Dragapult ex'])
   })
 
-  it('needs no named Pokémon where the archetype names none', () => {
-    const writer = questionWriter(
-      [
-        ...FIELD,
-        on(
-          '2026-12-20',
-          ...times(60, list('Festival Lead', { ...TRAINERS, Goldeen: 4, Seaking: 4, Rellor: 4 })),
-        ),
-      ],
-      db,
-    )
-    const cards = { ...TRAINERS, Goldeen: 4, Seaking: 4, Rellor: 4 }
-    for (const q of asked('Festival Lead', 'easy', cards, writer)) expect(q.cards).toHaveLength(3)
-  })
-
-  it('offers four choices with one right answer, the others the likest that are not right', () => {
-    let three = 0
-    for (const q of asked('Dragapult', 'easy')) {
-      const right = q.answers.map((a) => a.archetype)
-      expect(right.toSorted()).toEqual(['Dragapult', 'Dragapult Blaziken', 'Dragapult Dusknoir'])
-      expect(q.choices).toEqual(['Alakazam', 'Crustle', 'Dragapult', 'Mega Lucario'])
-      three++
+  it('then offers only the decks named after it, however few', () => {
+    for (const q of madeOf('Mega Lucario', 'easy'))
+      expect(q.choices).toEqual(['Lucario Hariyama', 'Mega Lucario'])
+    for (const q of madeOf('Dragapult', 'easy')) {
+      const wrong = q.choices!.filter((c) => c !== 'Dragapult')
+      expect(wrong.length).toBeGreaterThan(0)
+      for (const c of wrong) expect(['Dragapult Blaziken', 'Dragapult Dusknoir']).toContain(c)
     }
-    expect(three).toBe(40)
-    for (const q of asked('Dragapult Dusknoir', 'easy')) {
-      if (q.answers.length > 1) continue
-      expect(q.choices).toEqual([
-        'Alakazam',
-        'Dragapult',
-        'Dragapult Blaziken',
-        'Dragapult Dusknoir',
-      ])
+  })
+
+  it('never shows a Pokémon, or what evolves into it, that only one deck is named after', () => {
+    for (const q of madeOf('Toucannon', 'easy')) {
+      for (const n of ['Pikipek', 'Trumbeak', 'Toucannon']) expect(names(q)).not.toContain(n)
+      // Nothing shown is in a deck's name, so the choices are the four likest.
+      expect(q.choices).toHaveLength(4)
+      expect(q.choices).toContain('Toucannon')
     }
+    for (const q of madeOf('Lucario Hariyama', 'easy'))
+      for (const n of ['Makuhita', 'Hariyama']) expect(names(q)).not.toContain(n)
+  })
+
+  it('never shows two that only one deck is named after together', () => {
+    let dusknoir = 0
+    for (const q of madeOf('Dragapult Dusknoir', 'easy')) {
+      expect(names(q).includes('Dreepy') && names(q).includes('Duskull')).toBe(false)
+      if (!names(q).includes('Duskull')) continue
+      expect(q.choices).toEqual(['Alakazam Dusknoir', 'Dragapult Dusknoir'])
+      dusknoir++
+    }
+    expect(dusknoir).toBeGreaterThan(0)
+    for (const q of madeOf('Dragapult Blaziken', 'easy'))
+      for (const n of ['Torchic', 'Combusken', 'Blaziken ex']) expect(names(q)).not.toContain(n)
+  })
+
+  it("tells a Pokémon's forms apart by which decks play them", () => {
+    let froakie = 0
+    for (const q of madeOf('Mega Greninja', 'easy')) {
+      expect(names(q)).not.toContain('Mega Greninja ex')
+      if (!names(q).includes('Froakie')) continue
+      expect(q.choices).toEqual(['Greninja', 'Mega Greninja'])
+      froakie++
+    }
+    expect(froakie).toBeGreaterThan(0)
   })
 
   it('shows two more cards than it needs', () => {
-    // Riolu, Mega Lucario ex and Fighting Energy settle it at 3. One card is left to add.
-    for (const q of asked('Mega Lucario', 'easy')) expect(q.cards).toHaveLength(4)
-    // Settled at 3 too, by Dwebble, Crustle and Grass Energy, with more than two left to add.
-    const cards = { ...DECKS.Crustle, 'Fezandipiti ex': 1, Budew: 1, Munkidori: 1, Shaymin: 1 }
-    for (const q of asked('Crustle', 'easy', cards)) expect(q.cards).toHaveLength(5)
+    // Fan Rotom is in no other deck: with it among the first 3, the question is settled at 3.
+    const settled = madeOf('Toucannon', 'easy').filter((q) =>
+      names(q).slice(0, 3).includes('Fan Rotom'),
+    )
+    expect(settled.length).toBeGreaterThan(0)
+    for (const q of settled) expect(q.cards).toHaveLength(5)
   })
 
   it('shows at most 10 cards', () => {
     const energies = ['Fire', 'Water', 'Grass', 'Lightning', 'Fighting', 'Metal', 'Darkness']
     const cards = {
-      ...DECKS.Dragapult,
+      ...LINES.Dragapult,
       ...Object.fromEntries(energies.map((e) => [`${e} Energy`, 1])),
-      Budew: 1,
-      Munkidori: 1,
     }
-    const questions = ask('Dragapult', 'easy', cards)
     // Eight types and Dragapult's line are 11 cards.
-    expect(questions.every((q) => q === undefined)).toBe(true)
-    const seven: Record<string, number> = { ...cards }
-    delete seven['Metal Energy']
-    for (const q of ask('Dragapult', 'easy', seven)) if (q) expect(q.cards).toHaveLength(10)
+    expect(ask('Dragapult', 'easy', cards, lines).every((q) => q === undefined)).toBe(true)
+    const { 'Metal Energy': _, ...seven } = cards as Record<string, number>
+    for (const q of ask('Dragapult', 'easy', seven, lines)) if (q) expect(q.cards).toHaveLength(10)
   })
 
-  it('is not made where the list cannot show the named Pokémon, or three wrong choices', () => {
-    const { Drakloak: _, ...candy } = { ...DRAGAPULT, 'Rare Candy': 4 }
-    expect(ask('Dragapult', 'easy', candy).every((q) => q === undefined)).toBe(true)
+  it('is not made where every deck named after the Pokémon shown is right, or with too few choices', () => {
+    // In FIELD the three Dragapult decks share all of Dragapult's cards, so no choice would be wrong.
+    expect(ask('Dragapult', 'easy').every((q) => q === undefined)).toBe(true)
     const small = questionWriter(
       [
         on(
           '2026-12-20',
-          ...['Alakazam', 'Crustle', 'Mega Lucario'].flatMap((n) => times(60, list(n, DECKS[n]))),
+          ...['Toucannon', 'Dragapult', 'Mega Lucario'].flatMap((n) =>
+            times(60, list(n, LINES[n])),
+          ),
         ),
       ],
       db,
     )
-    expect(ask('Crustle', 'easy', DECKS.Crustle, small).every((q) => q === undefined)).toBe(true)
+    expect(ask('Toucannon', 'easy', LINES.Toucannon, small).every((q) => !q)).toBe(true)
   })
 })
 
 describe('a medium question', () => {
   it('shows Pokémon and Trainers, none named in the archetype, and offers no choices', () => {
-    for (const q of asked('Alakazam', 'medium')) {
+    for (const q of madeOf('Mega Lucario', 'medium')) {
       expect(q.difficulty).toBe('medium')
       expect(q.choices).toBeUndefined()
-      expect(names(q)).not.toContain('Alakazam')
+      expect(names(q)).not.toContain('Mega Lucario ex')
       const kinds = names(q).map((n) => cardOf(n).kind)
       expect(new Set(kinds)).toEqual(new Set(['pokemon', 'trainer']))
     }
+  })
+
+  it('shows what a named Pokémon evolves from only where another deck is named after it too', () => {
+    expect(madeOf('Mega Lucario', 'medium').some((q) => names(q).includes('Riolu'))).toBe(true)
+    for (const q of madeOf('Toucannon', 'medium'))
+      for (const n of ['Pikipek', 'Trumbeak']) expect(names(q)).not.toContain(n)
+    for (const q of madeOf('Dragapult Dusknoir', 'medium'))
+      expect(names(q).includes('Dreepy') && names(q).includes('Duskull')).toBe(false)
   })
 
   it('is not made of a list whose Basics are all named', () => {

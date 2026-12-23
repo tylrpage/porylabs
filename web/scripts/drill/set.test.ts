@@ -170,8 +170,7 @@ describe('the questions of a set', () => {
       things.get('archetype|Alakazam||')!.filter((q) => q.difficulty === difficulty)
     expect(alakazam('medium')).toHaveLength(5)
     expect(alakazam('hard')).toHaveLength(5)
-    // An easy one shows its line, its Energy and two of three more Pokémon: 3 ways.
-    expect(alakazam('easy')).toHaveLength(3)
+    expect(alakazam('easy')).toHaveLength(5)
   })
 
   it('teach the rule on ACE SPECs at most one time in five', () => {

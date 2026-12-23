@@ -14,7 +14,7 @@ designed 2026-12-21; the model, the archetype and count questions, the deck fact
 
 | Kind | Asks | Answered by |
 |---|---|---|
-| Archetype, easy | Which deck is this? | Four choices, the wrong ones similar decks (owner) |
+| Archetype, easy | Which deck is this? | Up to four choices, the wrong ones similar decks (owner) |
 | Archetype, medium or hard | Which deck is this? | Typing, then picking from every archetype (owner) |
 | Staple count | How many copies of this card? | 0 to 4 (owner) |
 | Energy count | How many basic Metal Energy? or: how many Energy in all? (owner) | A number |
@@ -120,21 +120,34 @@ An archetype question is made to a difficulty, by choosing which cards to show:
 
 | | Shows | Answered by |
 |---|---|---|
-| Easy | Pokémon, one of them in the archetype's name where there is one, and its basic Energy types | Four choices |
+| Easy | Pokémon, one of them in the archetype's name where that doesn't give it away, and its basic Energy types | Up to four choices |
 | Medium | Pokémon and Trainers, none named in the archetype | Typing |
 | Hard | Trainers, and one Basic Pokémon that many archetypes play | Typing |
 
-A Basic is always shown, as in a real game (owner).
+A Basic is always shown, as in a real game (owner), except in a mulligan question (below).
+
+**A Pokémon shown never gives the answer away** (owner, 2026-12-22), in easy and medium questions:
+- An archetype is **named after** a card when its name has that Pokémon in it, or one that evolves from it, and 10% or
+  more of its lists play the card. So Riolu and Mega Lucario ex point to both Mega Lucario and Lucario Hariyama,
+  Froakie to both Greninja decks, and Mega Greninja ex to one of them.
+- The cards shown that point to the right archetype must, together, point to another one too: among those with 60 or
+  more entries for an easy question, among all of them for a medium one. Toucannon's line is never shown for
+  Toucannon, nor Dreepy beside Torchic for Dragapult Blaziken.
+- **When they do point to several, an easy question offers only those**, two to four of them. Beside Riolu, Cynthia's
+  Garchomp is no real choice. When nothing shown points to the right archetype, it offers four.
+
+**Mulligan questions** (owner, 2026-12-22; not built): an opponent who mulligans shows 7 cards with no Basic, or 14 after
+two. An archetype question can show such a hand.
 
 What the first questions of each difficulty settle (proposed):
 - **Named in the archetype:** the archetype's name has the Pokémon's own name in it, whatever
   form or owner either gives: Greninja ex in "Mega Greninja", Teal Mask Ogerpon ex in "Ogerpon
   Meganium Hydrapple", but not N's Zekrom in "N's Zoroark". What it evolves from isn't named, so
   a medium Dragapult question may show Dreepy.
-- **An easy question** opens with one named Pokémon and all it evolves from, and shows every
+- **An easy question** opens with one named Pokémon and all it evolves from, where that is allowed (above). Where it
+  isn't, or the list plays the named Pokémon by Rare Candy only, it shows other Pokémon and Trainers. It shows every
   basic Energy type the list plays, once each. The Energy counts towards the 10 cards. Two more
-  Pokémon than it needs are added, or as many as the list has. A list that plays a named Pokémon it can't show
-  this way (by Rare Candy only) makes no easy question.
+  cards than it needs are added, or as many as the list has.
 - **A medium question** has at least one Trainer. Energy is in easy questions only.
 - **Many archetypes play it:** a quarter or more of the archetypes with 60 or more entries, each in
   10% or more of its lists. Of 30 on 2026-12-21 that was Fezandipiti ex, Shaymin, Meowth ex, Budew,

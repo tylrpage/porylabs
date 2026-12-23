@@ -69,7 +69,7 @@ export interface ArchetypeQuestion {
   cards: ShownCard[]
   /** The right answers, likeliest first. */
   answers: ArchetypeOdds[]
-  /** An easy question's four archetypes by name, `archetype` the only right one. */
+  /** An easy question's two to four archetypes by name, `archetype` the only right one. */
   choices?: string[]
   why: string
   /** Every archetype at 1% or more, likeliest first: how the question was made. */
@@ -241,6 +241,32 @@ function species(card: PokemonCard): string {
 const isNamed = (card: Card, archetype: string): boolean =>
   card.kind === 'pokemon' && nameKey(archetype).split(' ').includes(species(card))
 
+/** Whether an archetype is named after a card: its name has the Pokémon in it, or one that evolves from
+ *  it, at any distance. */
+export function namesakes(db: CardDb): (card: Card, archetype: string) => boolean {
+  const evolutions = Map.groupBy(
+    db.cards.filter((c) => c.kind === 'pokemon'),
+    (c) => c.evolvesFrom,
+  )
+  const lines = new Map<string, PokemonCard[]>()
+  const known = new Map<string, boolean>()
+  const lineFrom = (card: PokemonCard): PokemonCard[] => {
+    const line = lines.get(card.name) ?? [
+      card,
+      ...(evolutions.get(card.name) ?? []).flatMap((c) => lineFrom(c)),
+    ]
+    lines.set(card.name, line)
+    return line
+  }
+  return (card, archetype) => {
+    if (card.kind !== 'pokemon') return false
+    const key = `${card.name}|${archetype}`
+    const is = known.get(key) ?? lineFrom(card).some((c) => isNamed(c, archetype))
+    known.set(key, is)
+    return is
+  }
+}
+
 /** The Pokémon after all it evolves from, its Basic first. Undefined if the deck lacks one. */
 function lineOf(card: PokemonCard, deck: Deck): PokemonCard[] | undefined {
   if (!card.evolvesFrom) return [card]
@@ -268,7 +294,8 @@ interface Hand {
   /** Shown from the start. When empty, the first card is a Basic that `first` allows. */
   opening: Card[]
   first: (card: Card) => boolean
-  rest: (card: Card) => boolean
+  /** `shown` are the cards already there. */
+  rest: (card: Card, shown: Card[]) => boolean
   /** Shown once each, after the others. */
   energy: Card[]
   /** Different cards to show beyond what the question needs. */
@@ -279,31 +306,40 @@ const any = () => true
 /** Any cards, a Basic first, and a couple more than the question needs. */
 const ANY_HAND: Hand = { opening: [], first: any, rest: any, energy: [], extra: EXTRA_CARDS }
 
-/** The kinds of cards each difficulty shows. Undefined if the deck can't open a hand of it. */
+/** The kinds of cards each difficulty shows. `givesAway` says whether cards shown together leave only
+ *  this archetype named after them. */
 function handOf(
   difficulty: Difficulty,
   archetype: string,
   deck: Deck,
   manyPlay: (listName: string) => boolean,
+  givesAway: (cards: Card[]) => boolean,
   random: () => number,
-): Hand | undefined {
+): Hand {
   const isTrainer = (card: Card) => card.kind === 'trainer'
   const plain = { opening: [], energy: [], extra: 0 }
   if (difficulty === 'hard')
     return { ...plain, first: (c) => manyPlay(deck.get(c)!.listName), rest: isTrainer }
   if (difficulty === 'medium') {
     const unnamed = (c: Card) => c.kind === 'pokemon' && !isNamed(c, archetype)
-    return { ...plain, first: unnamed, rest: (c) => unnamed(c) || isTrainer(c) }
+    return {
+      ...plain,
+      first: (c) => unnamed(c) && !givesAway([c]),
+      rest: (c, shown) => isTrainer(c) || (unnamed(c) && !givesAway([...shown, c])),
+    }
   }
   const cards = [...deck.keys()]
   const isPokemon = (c: Card): c is PokemonCard => c.kind === 'pokemon'
   const named = cards.filter(isPokemon).filter((c) => isNamed(c, archetype))
-  const lines = named.map((c) => lineOf(c, deck)).filter((line) => line !== undefined)
-  if (named.length && !lines.length) return undefined
+  const lines = named
+    .map((c) => lineOf(c, deck))
+    .filter((line) => line !== undefined)
+    .filter((line) => !givesAway(line))
   return {
-    opening: named.length ? pick(lines, (l) => deck.get(l.at(-1)!)!.copies, random) : [],
-    first: isPokemon,
-    rest: isPokemon,
+    opening: lines.length ? pick(lines, (l) => deck.get(l.at(-1)!)!.copies, random) : [],
+    first: (c) => isPokemon(c) && !givesAway([c]),
+    // With no line that several decks share, Trainers too: Pokémon alone are often too few.
+    rest: (c, shown) => (isPokemon(c) ? !givesAway([...shown, c]) : !lines.length && isTrainer(c)),
     energy: cards.filter((c) => c.kind === 'energy' && c.basic),
     extra: EXTRA_CARDS,
   }
@@ -343,7 +379,9 @@ function draw<T>(
     for (const [card, { copies }] of deck) {
       const kind = mixKind(card)
       const left = copies - (shown.get(card) ?? 0)
-      const allowed = shown.size ? hand.rest(card) : kind === 'Basic' && hand.first(card)
+      const allowed = shown.size
+        ? hand.rest(card, [...shown.keys()])
+        : kind === 'Basic' && hand.first(card)
       if (left === 0 || !allowed || !canShow(card, names, db)) continue
       byKind.set(kind, [...(byKind.get(kind) ?? []), [card, left]])
       more ||= !shown.has(card)
@@ -524,6 +562,31 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
   }
   const manyPlay = (listName: string) =>
     (playedIn.get(listName) ?? 0) >= MANY_ARCHETYPES * enough.length
+  const isNamesake = namesakes(db)
+  const shares = new Map<string, number>()
+  /** The share of the archetype's lists that play the name. */
+  const playShare = (archetype: string, name: string): number => {
+    const key = `${archetype}|${name}`
+    const all = byArchetype.get(archetype)!
+    const share = shares.get(key) ?? all.filter((e) => e.counts[name]).length / all.length
+    shares.set(key, share)
+    return share
+  }
+  /** The other archetypes named after every card shown that this one is named after, each playing those
+   *  cards: Mega Greninja ex is no Greninja deck's. Undefined when it is named after none. */
+  const namedAlike = (
+    archetype: string,
+    cards: { card: Card; listName: string }[],
+    among: string[],
+  ): string[] | undefined => {
+    const naming = cards.filter(({ card }) => isNamesake(card, archetype))
+    if (!naming.length) return undefined
+    return among.filter(
+      (other) =>
+        other !== archetype &&
+        naming.every((c) => isNamesake(c.card, other) && playShare(other, c.listName) >= PLAYS_IT),
+    )
+  }
   const alike = new Map(enough.map(([name]) => [name, mostAlike(name, averages)]))
 
   /** Whether the list's own count of what is asked is a right one. */
@@ -750,6 +813,15 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
     const { archetype } = list
     if (!isArchetype(archetype)) return undefined
     const deck = deckOf(list, db)
+    // An easy question's choices are archetypes with enough entries; any can be typed for the others.
+    const offered = [...(difficulty === 'easy' ? alike : byArchetype).keys()]
+    const sharing = (cards: Card[]) =>
+      namedAlike(
+        archetype,
+        cards.map((card) => ({ card, listName: deck.get(card)!.listName })),
+        offered,
+      )
+    const givesAway = (cards: Card[]) => sharing(cards)?.length === 0
     const askWith = (shown: [Card, number][]): ArchetypeQuestion | undefined => {
       // Medium is Pokémon and Trainers: not asked from Pokémon alone.
       if (difficulty !== 'easy' && !shown.some(([c]) => c.kind === 'trainer')) return undefined
@@ -760,8 +832,11 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
       const answers = rightAnswers(odds)
       const right = new Set(answers.map((a) => a.archetype))
       if (answers.length > MOST_ANSWERS || !right.has(archetype)) return undefined
-      const wrong = (alike.get(archetype) ?? []).filter((a) => !right.has(a))
-      if (difficulty === 'easy' && wrong.length < WRONG_CHOICES) return undefined
+      const named = sharing(shown.map(([c]) => c))
+      const wrong = (alike.get(archetype) ?? []).filter(
+        (a) => !right.has(a) && (!named || named.includes(a)),
+      )
+      if (difficulty === 'easy' && wrong.length < (named ? 1 : WRONG_CHOICES)) return undefined
       const cards = shown.map(shownCard)
       return {
         type: 'archetype',
@@ -777,8 +852,8 @@ export function questionWriter(tournaments: SavedTournament[], db: CardDb) {
       }
     }
     for (let hands = 0; hands < HANDS; hands++) {
-      const hand = handOf(difficulty, archetype, deck, manyPlay, random)
-      const question = hand && draw(hand, deck, db, random, askWith)
+      const hand = handOf(difficulty, archetype, deck, manyPlay, givesAway, random)
+      const question = draw(hand, deck, db, random, askWith)
       if (question)
         return { ...question, why: whyOf(question.cards, deck, question.answers, entries) }
     }
