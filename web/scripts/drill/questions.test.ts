@@ -157,11 +157,11 @@ describe('the question', () => {
     for (const q of questions) expect(q.answers.map((a) => a.archetype)).toEqual(['Known'])
   })
 
-  it('says why: every right answer with its odds, and the card that says the most', () => {
+  it('says why in a sentence: the card shown that is the best clue, and no odds (owner)', () => {
     const q = four.find((q) => q.archetype === 'Deck 0' && q.cards.length > 3)!
-    // 4 / (4 + 3 × 0.0498) = 96%, or more when the Item is shown twice.
-    expect(q.why).toMatch(/^Deck 0 9\d%\./)
-    expect(q.why).toContain('Ultra Ball says the most: 100% of Deck 0 lists play it, against 0% of')
+    expect(q.why).toBe(
+      `The best clue is Ultra Ball: 100% of Deck 0 decks play it, and ${q.choices ? 'none of the other choices' : 'no other decks'} do.`,
+    )
   })
 
   it('is never about "Other" or a deck with no name, nor offers them', () => {
@@ -445,8 +445,8 @@ describe('an easy question', () => {
       expect(q.answers.map((a) => a.archetype)).toEqual(['Dragapult'])
       expect(names(q)).toContain('Crushing Hammer')
       expect(q.choices).toEqual(Object.keys(decks).sort())
-      expect(q.why).toContain(
-        'Crushing Hammer says the most: 100% of Dragapult lists play it, against 0% of',
+      expect(q.why).toBe(
+        'The best clue is Crushing Hammer: 100% of Dragapult decks play it, and none of the other choices do.',
       )
     }
   })

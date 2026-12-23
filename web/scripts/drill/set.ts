@@ -44,6 +44,9 @@ export interface AskedQuestion {
   /** Every right one: archetypes, counts, or the one choice by name. */
   answers: string[] | number[]
   why: string
+  /** How well the cards fit each choice of an archetype question, or each right answer where it has no
+   *  choices, from 0 to 1: shown on them once answered. */
+  odds?: number[]
   /** An easy archetype question's four, by name, */
   choices?: string[] | { print: string; name: string }[]
   /** A print of each kind counted. None for all Energy. */
@@ -166,6 +169,9 @@ function parts(q: DrillQuestion): Pick<SetQuestion, 'question' | 'made'> {
         cards,
         ...(q.choices && { choices: q.choices }),
         answers: q.answers.map((a) => a.archetype),
+        odds: (q.choices ?? q.answers.map((a) => a.archetype)).map(
+          (name) => Math.round(100 * (q.odds.find((o) => o.archetype === name)?.odds ?? 0)) / 100,
+        ),
         why,
       },
       made: { odds: q.odds },

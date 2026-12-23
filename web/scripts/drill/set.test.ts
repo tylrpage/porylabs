@@ -173,6 +173,17 @@ describe('the questions of a set', () => {
     expect(alakazam('easy')).toHaveLength(5)
   })
 
+  it('say how well the cards fit each choice, or each right answer without choices', () => {
+    const archetype = set.questions.filter((q) => q.type === 'archetype')
+    for (const { difficulty, question } of archetype) {
+      const { choices, answers, odds } = question
+      expect(odds).toHaveLength((difficulty === 'easy' ? choices! : answers).length)
+      if (difficulty !== 'easy') continue
+      const best = (choices as string[])[odds!.indexOf(Math.max(...odds!))]
+      expect(answers).toEqual([best])
+    }
+  })
+
   it('teach the rule on ACE SPECs at most one time in five', () => {
     const facts = set.questions.filter((q) => q.type === 'fact')
     const rules = facts.filter((q) => q.question.why.includes('only one ACE SPEC'))

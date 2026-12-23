@@ -429,8 +429,8 @@ interface Entry {
   date: number
 }
 
-/** Every right answer with its odds, then the card shown that sets their lists apart the most: from the
- *  other choices' lists where there are choices, else from every other deck's. */
+/** The card shown that sets the right answers' lists apart the most: from the other choices' lists where
+ *  there are choices, else from every other deck's. The page shows the odds on the answers themselves. */
 function whyOf(
   { cards, answers, choices }: ArchetypeQuestion,
   deck: Deck,
@@ -444,7 +444,6 @@ function whyOf(
   )
   const share = (of: Entry[], name: string) =>
     of.length ? of.filter((e) => e.counts[name]).length / of.length : 0
-  const odds = `${answers.map((a) => `${a.archetype} ${percent(a.odds)}`).join(', ')}.`
   const shown = new Set(cards.map((c) => c.print))
   const [most] = [...deck]
     .filter(([card]) => shown.has(card.id))
@@ -455,8 +454,17 @@ function whyOf(
     }))
     // A hundredth on both sides, so a card hardly anyone plays doesn't win by being rare.
     .sort((a, b) => (b.here + 0.01) / (b.elsewhere + 0.01) - (a.here + 0.01) / (a.elsewhere + 0.01))
-  if (!outside.length || most.here <= most.elsewhere) return odds
-  return `${odds} ${most.name} says the most: ${percent(most.here)} of ${either([...right])} lists play it, against ${percent(most.elsewhere)} of ${wrong ? either(wrong) : "other decks'"} lists.`
+  if (!outside.length || most.here <= most.elsewhere)
+    return 'No single card gives it away: it is the mix of cards.'
+  const others = wrong ? 'the other choices' : 'other decks'
+  const elsewhere =
+    most.elsewhere === 0
+      ? `and ${wrong ? 'none of the other choices' : 'no other decks'} do`
+      : most.elsewhere < 0.005
+        ? `and almost ${wrong ? 'none of the other choices' : 'no other decks'} do`
+        : `${most.elsewhere < most.here / 2 ? 'but only' : 'and'} ${percent(most.elsewhere)} of ${others} do`
+  const decks = either([...right]).replace(/ or (?=[^,]*$)/, ' and ')
+  return `The best clue is ${most.name}: ${percent(most.here)} of ${decks} decks play it, ${elsewhere}.`
 }
 
 /** The archetypes by how many cards their average lists share with this one's, the most first. */
