@@ -208,7 +208,7 @@ for a later draw is worked by hand (`solver/src/solver/tests/draw_groups.rs`).
 and what isn't known (above).
 
 **Checks** (`tests/forward.rs`): against the exhaustive search, wherever both finish. On every
-node of the wide run both finish (569, 2026-12-22) it was never above, and equal or lower only
+node of the wide run both finish (571, 2026-12-22) it was never above, and equal or lower only
 by thinning. "X is Active" goals on real nodes have their own test. Lines where one play has to
 meet another's condition or cost first are in `solver/src/solver/tests/plays.rs`.
 
