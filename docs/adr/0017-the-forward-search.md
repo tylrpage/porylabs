@@ -24,6 +24,10 @@ Decided (owner, 2026-12-21): the solver plays the game forward instead.
   every word and pair of words agrees with an exhaustive search that reads no descriptions; and the solver
   names no card and no word.
 - **Plays that only thin the deck** come last. Until then the odds leave them out, and the page says so.
+- **Knock Outs during the turn** (owner, 2026-12-22) are left out until a step of their own (#285), which reads
+  one with everything it does: the Pokémon and its cards leave play, its effects end, a new Active, the Prize
+  cards. Until then all solver work assumes that none happens this turn and no Prize card is taken, and the
+  answer names the parts of cards that could bring one.
 
 **This turn only** (owner, 2026-12-21): the forward search answers goals for the turn the player is in, for now.
 Later turns wait.
