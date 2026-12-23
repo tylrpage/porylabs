@@ -58,6 +58,7 @@ pub(super) fn has(board: Board, goal: Goal, odds: f64) {
     let case = Case {
         cards: Vec::new(),
         asleep: false,
+        moved: None,
         board,
         goals: vec![goal],
     };

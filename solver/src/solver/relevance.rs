@@ -363,7 +363,7 @@ fn no_card_file(goal: &Goal, card: &Card) -> Vec<NotSupported> {
 
 pub(super) struct Relevance<'a> {
     cards: &'a Cards,
-    reader: Reader,
+    pub(super) reader: Reader,
     /// Each card file's text, as asked for.
     texts: RefCell<HashMap<&'static str, Rc<Text>>>,
     /// One of the player's cards may put cards in a known place in their deck.

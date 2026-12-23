@@ -18,8 +18,8 @@ use std::sync::Mutex;
 use super::can_attack::can_attack;
 use super::described::{in_play, label, lasting_words, parts, searched, words_of};
 use super::every_word::{
-    Board, Case, InPlayNow, MOST, Route, SILENT, Spot, Used, Wants, assert_right, board_for, can_start,
-    card_of, defs, effects, moves, on_threads, run, scripts,
+    Board, Case, InPlayNow, MOST, Route, Spot, Used, Wants, assert_right, board_for, can_start, card_of,
+    defs, effects, moves, on_threads, run, scripts,
 };
 use super::inert::{SOLROCK, SWITCH};
 use super::*;
@@ -185,6 +185,48 @@ fn cases() -> Vec<Case> {
     of_cards(|a, b| a != b)
 }
 
+/// Every board of two cards, the same card twice too.
+pub(super) fn all_cases() -> Vec<Case> {
+    cases().into_iter().chain(copies()).collect()
+}
+
+/// Boards of three cards: the opponent's Active with an effect on the player's side, a card of the player's
+/// that takes away its Ability or what is attached to it, and any third, which may be what the effect stops.
+pub(super) fn three_cards() -> Vec<Case> {
+    let all = of_this_turn();
+    // One for every Pokémon in play is the opponent's to have too.
+    let for_all = |d: &CardDef| {
+        let mut effects = d.continuous.iter();
+        effects.any(|e| e.source == Source::Ability && e.target.role == Role::EachPokemonInPlay)
+    };
+    let theirs = all.iter().filter(|d| for_the_other_side(d) || for_all(d));
+    let clears = |d: &&&'static CardDef| {
+        let discards = Wants::of(d).takes_from_theirs();
+        !card_of(d.print).ace_spec && (removes_their_abilities(d) || discards)
+    };
+    let mut out = Vec::new();
+    for opponents in theirs {
+        // Each would take the other's Ability away (`left_out`).
+        let stops = |d: &&&'static CardDef| removes_their_abilities(opponents) && removes_their_abilities(d);
+        for clearer in all.iter().filter(clears).filter(|d| !stops(d)) {
+            for stopped in all.iter().filter(|d| !card_of(d.print).is_stadium() && !stops(d)) {
+                let at = |spot| (spot, Vec::new());
+                let placed = vec![
+                    (opponents.print, at(Spot::Opponents)),
+                    (clearer.print, at(ready(clearer)[0])),
+                    (stopped.print, at(ready(stopped)[0])),
+                ];
+                let mut case = board_for(placed, &[], false);
+                if ready(clearer).contains(&Spot::Active) {
+                    case.board.hand.push(SWITCH);
+                }
+                out.push(case);
+            }
+        }
+    }
+    out
+}
+
 /// Every board of two copies of one card.
 fn copies() -> Vec<Case> {
     of_cards(|a, b| a == b)
@@ -236,8 +278,8 @@ fn both_goals(case: &Case) -> Vec<Goal> {
 
 // ---- whether both can be played ------------------------------------------------------------------
 
-/// The most steps tried on one board for a line where both run.
-const STEPS: u32 = 4_000;
+/// The most steps tried on one board for a line.
+pub(super) const STEPS: u32 = 4_000;
 
 /// A text of a card, or one mode of it: its words, and how the engine shows that it ran.
 struct Text {
@@ -296,26 +338,28 @@ type Of<'t> = (&'static str, &'t Text);
 /// Whether some line of the turn, played by the engine, has both texts run or in force, by the
 /// engine's own report: those of two cards, or with `one_card` of one.
 fn both_run(case: &Case, both: [Of; 2], one_card: bool) -> bool {
-    let mut steps = STEPS;
+    let cards = both.map(|(print, _)| print);
+    // The cards whose text it was each time, so far.
     let ran = [BTreeSet::new(), BTreeSet::new()];
-    line(&case.board.build(), both, one_card, ran, &mut steps)
+    let gains = |s: &Session, command: &Command, ran: &[BTreeSet<Id>; 2]| {
+        let uses = uses(s, command, &cards);
+        uses.iter().zip(ran).any(|(uses, ran)| *uses && ran.is_empty()) || (cards[0] == cards[1] && uses[0])
+    };
+    let is_there = |s: &Session, ran: &mut _| both_ran(s, both, one_card, ran);
+    some_line(
+        &case.board.build(),
+        &cards,
+        ran,
+        &is_there,
+        &gains,
+        &mut STEPS.clone(),
+    )
 }
 
-/// `ran`: the cards whose text it was each time, so far.
-fn line(
-    s: &Session<'static>,
-    both: [Of; 2],
-    one_card: bool,
-    mut ran: [BTreeSet<Id>; 2],
-    steps: &mut u32,
-) -> bool {
-    if *steps == 0 {
-        return false;
-    }
-    *steps -= 1;
-    let state = s.state();
-    let print = |id| state.print_of(id);
-    for ((of, text), ran) in both.iter().zip(&mut ran) {
+/// Notes the texts that ran or are in force at this position.
+fn both_ran(s: &Session, both: [Of; 2], one_card: bool, ran: &mut [BTreeSet<Id>; 2]) -> bool {
+    let print = |id| s.state().print_of(id);
+    for ((of, text), ran) in both.iter().zip(&mut *ran) {
         match &text.ran {
             Ran::Steps(effects) => {
                 let came = s.ran().iter();
@@ -328,11 +372,28 @@ fn line(
             }
         }
     }
-    let [first, second] = &ran;
-    if first.iter().any(|a| second.iter().any(|b| one_card || a != b)) {
+    let [first, second] = &*ran;
+    first.iter().any(|a| second.iter().any(|b| one_card || a != b))
+}
+
+/// Whether `is_there` holds somewhere on a line of the turn, played by the engine: `so_far` is what it
+/// keeps along the line. Lines with these cards are tried first, and of the commands those that gain.
+pub(super) fn some_line<T: Clone>(
+    s: &Session<'static>,
+    cards: &[&str],
+    mut so_far: T,
+    is_there: &dyn Fn(&Session, &mut T) -> bool,
+    gains: &dyn Fn(&Session, &Command, &T) -> bool,
+    steps: &mut u32,
+) -> bool {
+    if *steps == 0 {
+        return false;
+    }
+    *steps -= 1;
+    if is_there(s, &mut so_far) {
         return true;
     }
-    let cards = both.map(|(print, _)| print);
+    let print = |id| s.state().print_of(id);
     match s.pause() {
         Pause::Commands(0) => {
             let mut next = Vec::new();
@@ -342,9 +403,7 @@ fn line(
                     continue;
                 }
                 // One that uses a card whose text is still to run comes first.
-                let uses = uses(s, &command, &cards);
-                let gains = uses.iter().zip(&ran).any(|(uses, ran)| *uses && ran.is_empty())
-                    || (cards[0] == cards[1] && uses[0]);
+                let gains = gains(s, &command, &so_far);
                 // Copies of a card are tried once.
                 let like = alike(s, &command);
                 if !tried.contains(&like) {
@@ -356,7 +415,7 @@ fn line(
             next.into_iter().any(|(_, command)| {
                 let mut then = s.clone();
                 then.submit(command).unwrap();
-                line(&then, both, one_card, ran.clone(), steps)
+                some_line(&then, cards, so_far.clone(), is_there, gains, steps)
             })
         }
         Pause::Choice(choice) => {
@@ -374,7 +433,7 @@ fn line(
             answers.sort_by_key(|(without, fewer, _)| (*without, *fewer));
             answers.into_iter().take(12).any(|(.., picks)| {
                 let mut then = s.clone();
-                then.answer(&picks).is_ok() && line(&then, both, one_card, ran.clone(), steps)
+                then.answer(&picks).is_ok() && some_line(&then, cards, so_far.clone(), is_there, gains, steps)
             })
         }
         Pause::Chance(chance) => {
@@ -387,7 +446,7 @@ fn line(
             outcomes.into_iter().take(4).any(|(outcome, _)| {
                 let mut then = s.clone();
                 then.call(outcome).unwrap();
-                line(&then, both, one_card, ran.clone(), steps)
+                some_line(&then, cards, so_far.clone(), is_there, gains, steps)
             })
         }
         _ => false,
@@ -407,7 +466,7 @@ fn alike(s: &Session, command: &Command) -> String {
 }
 
 /// Whether the command uses each card: only the order `line` tries commands in, never what ran.
-fn uses(s: &Session, command: &Command, cards: &[&'static str]) -> Vec<bool> {
+pub(super) fn uses(s: &Session, command: &Command, cards: &[&'static str]) -> Vec<bool> {
     let state = s.state();
     let of = |print: &&'static str| {
         let is = |id: Id| state.print_of(id) == Some(*print);
@@ -485,6 +544,7 @@ fn not_played() -> (usize, Vec<(String, String)>) {
     let every: Vec<String> = every_word().into_iter().collect();
     let boards: Vec<Case> = super::every_word::cases()
         .into_iter()
+        .filter(|case| cards::of(case.cards[0].0).is_some())
         .chain(cases())
         .chain(copies())
         .collect();
@@ -572,8 +632,6 @@ fn every_pair_of_words_has_the_plain_references_odds() {
     out.print();
     assert_right(&out);
     assert!(out.too_big.is_empty(), "{:#?}", out.too_big);
-    let more: Vec<&str> = out.silent().into_iter().filter(|w| !SILENT.contains(w)).collect();
-    assert!(more.is_empty(), "words no board's odds fall without: {more:?}");
 }
 
 // ---- what the pairs found ---------------------------------------------------------------------

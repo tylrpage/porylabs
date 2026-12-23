@@ -312,7 +312,7 @@ const KNOCK_OUT: &str = "moves nothing; named for the Knock Out it may bring";
 const OPPONENTS: &str = "only the opponent's cards or Pokémon";
 
 /// The words whose hiding lowers no odds on these small boards, and why, or where they do.
-/// `every_word.rs` has more boards and its own shorter list.
+/// `every_part.rs` leaves out one part at a time, on more boards, and works out its reasons.
 pub(super) const NO_DIFFERENCE: [(&str, &str); 41] = [
     ("EvolveEarly", EVERY_WORD),
     ("EvolveFromDeck", EVERY_WORD),

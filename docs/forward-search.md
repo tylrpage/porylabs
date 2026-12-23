@@ -271,9 +271,29 @@ there. The boards are made from the card files, so a new card or word joins by i
 compared with the **plain reference**: the exhaustive search with only the speed-ups that read the
 engine's position (a position met before, copies of a card, plays that don't touch each other),
 none that reads a description. The suite runs one board in twelve, but for its biggest questions; the full run is by hand
-(`cargo test --lib every_card_by -- --ignored --nocapture`, about a minute, most of it Secret Box) and prints where a card can't be or
-isn't brought from, and why. It also fails when hiding a word's description lowers no board's odds
-and the word isn't in its list (`SILENT`; the reasons are in `tests/described.rs`), or is and does.
+(`cargo test --lib every_card_by -- --ignored --nocapture`) and prints where a card can't be or
+isn't brought from, and why. Another run by hand
+(`a_board_with_a_card_to_draw`) takes some of the boards below. Both compare the
+plain reference with the search that has every speed-up off, on each question that takes that one at most 2,000
+positions; it prints how many. On 2026-12-23: 5,147 boards, 63,026 questions, 56,836 of them with every speed-up off too, in
+6.5 minutes; 11 were too low, all with one cause, **still open**: Secret Box is known to be on the bottom of the deck, and Poké Pad is played only
+to shuffle it. The search has it take nothing, so the hand is a card short of Secret Box's cost
+(`a_search_played_to_shuffle_the_deck_takes_a_card_to_pay_with`: 1/6, not 7/22; ignored until it is settled).
+
+A card known to be on the top or the bottom of the deck is brought from there by every kind of move from the deck a card file
+makes, a look at the top cards too: on every such board the engine has to find a line where that move brings it
+(`a_known_top_or_bottom_card_is_brought…`; one board in 23 in the suite, all 2,158 by hand in 11 s). A place the boards can't set up
+stops the test.
+
+**Every part of a word is checked too** (`solver/src/solver/tests/every_part.rs`, by hand:
+`cargo test --lib the_odds_fall_without_each -- --ignored --nocapture`, over 15 minutes). Each move, change
+and need a description says, and each word whole, is left out alone (`Reader::without`), and some board's odds have to fall by more than
+thinning. A need is mostly met on a board made for the card, so there are also boards where what the text needs is in the
+deck and a Pokémon or a Supporter draws. A part no board shows is excused only by a reason worked out there:
+the engine's own odds are the same with the effect or the condition taken out of the card file; the rules always give it (a player always
+has a Pokémon in play); the check of a board fails without it in another way (cards counted as alike are told apart later); or
+another part of the same card says it too, and the odds fall with both left out. On 2026-12-23, of 154 words and parts, 92 are
+shown, 41 are excused by the rules or the engine, and 21 are **still open** (`OPEN`): no board shows them, and the last two reasons haven't been run for them.
 
 A text that gives one card each to several Pokémon has another in the hand that may get one, of a name no
 question asks for. A text that takes a Tool or an Energy from the opponent's Pokémon has one of each kind it may take on

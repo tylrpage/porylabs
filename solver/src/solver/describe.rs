@@ -464,6 +464,8 @@ pub(crate) enum Word {
     Modifier(Discriminant<ModifierKind>),
     Restriction(Discriminant<Restriction>),
     Condition(Discriminant<Condition>),
+    /// "When you attach this card from your hand to a … Pokémon": which Pokémon.
+    AttachedTo,
 }
 
 /// The kinds of place an attach takes from: a search of the deck, a look at its top, cards seen, another
@@ -515,10 +517,21 @@ impl Word {
 const HIDDEN: &str = "a word whose description is hidden";
 const MOVED_ELSEWHERE: &str = "cards moved from or to a place the engine doesn't move them for this word";
 
+/// One move, change or need of a word's description: what a test leaves out on its own.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Part<'a> {
+    Move(Move<'a>),
+    Change(Change),
+    Need(Needs<'a>),
+}
+
 /// Reads the descriptions, as if one word had none when `hidden` (the tests').
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Reader {
     pub(crate) hidden: Option<Word>,
+    /// As if the words' descriptions didn't have these parts, written out in full (`Part`'s `Debug`).
+    #[cfg(test)]
+    pub(crate) without: &'static [(Word, &'static str)],
     /// As if this word took any card from the prizes into the hand, which no word does yet.
     #[cfg(test)]
     pub(crate) from_prizes: Option<Word>,
@@ -528,10 +541,63 @@ pub(crate) struct Reader {
 #[path = "tests/words.rs"]
 mod words;
 
+#[cfg(test)]
+thread_local! {
+    /// Every part read since a test put a list here: its word, written out in full, and its kind.
+    pub(crate) static PARTS_READ: std::cell::RefCell<Option<Vec<(Word, String, String)>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
 impl Reader {
+    /// Whether the word's description has this part: always, but for the one a test leaves out. Every
+    /// part of every description is asked here.
+    #[cfg(not(test))]
+    fn says(self, _: Word, _: Part) -> bool {
+        true
+    }
+
+    #[cfg(test)]
+    fn says(self, word: Word, part: Part) -> bool {
+        PARTS_READ.with_borrow_mut(|read| {
+            if let Some(read) = read {
+                read.push((word, format!("{part:?}"), words::kind_of(&part)));
+            }
+        });
+        let mut without = self.without.iter();
+        !without.any(|(of, without)| *of == word && format!("{part:?}") == *without)
+    }
+
+    /// The parts of the effect's own description, written out in full.
+    #[cfg(test)]
+    pub(crate) fn own_parts(self, effect: &Effect) -> Vec<String> {
+        let does = describe(effect);
+        let moves = does.moves.into_iter().map(Part::Move);
+        let changes = does.changes.into_iter().map(Part::Change);
+        let needs = does.needs.into_iter().chain(cost_in_play(effect)).map(Part::Need);
+        moves
+            .chain(changes)
+            .chain(needs)
+            .map(|part| format!("{part:?}"))
+            .collect()
+    }
+
+    /// What the effect moves by itself.
+    pub(crate) fn moves(self, effect: &Effect) -> Vec<Move<'_>> {
+        self.said(Word::of(effect), describe(effect)).moves
+    }
+
+    /// What the word's description says of it, part by part.
+    fn said<'a>(self, word: Word, mut does: Does<'a>) -> Does<'a> {
+        does.moves.retain(|m| self.says(word, Part::Move(*m)));
+        does.changes.retain(|c| self.says(word, Part::Change(*c)));
+        does.needs.retain(|n| self.says(word, Part::Need(*n)));
+        does
+    }
+
     /// What the effect does, then each effect inside it, depth first.
     pub(crate) fn effect<'a>(self, effect: &'a Effect, out: &mut Vec<Does<'a>>) {
-        out.push(match (self.hidden == Some(Word::of(effect)), effect) {
+        let word = Word::of(effect);
+        out.push(match (self.hidden == Some(word), effect) {
             (true, _) => Does::not_known(HIDDEN),
             // It is the continuous effect it holds, in force from here on for the player.
             (false, Effect::ThisTurn(continuous)) => {
@@ -549,7 +615,7 @@ impl Reader {
                     ..Does::default()
                 }
             }
-            (false, _) => self.describe(effect),
+            (false, _) => self.reading(read_by(effect), self.said(word, describe(effect))),
         });
         #[cfg(test)]
         if self.from_prizes == Some(Word::of(effect)) {
@@ -597,11 +663,18 @@ impl Reader {
         })
     }
 
+    /// The condition's need: none when a test leaves it out.
+    fn asks<'a>(self, condition: &'a Condition) -> Result<Option<Needs<'a>>, NotKnown> {
+        let needs = self.condition(condition)?;
+        let said = self.says(Word::of_condition(condition), Part::Need(needs));
+        Ok(said.then_some(needs))
+    }
+
     /// `does`, whose text reads the condition: not known when the condition isn't.
     fn reading<'a>(self, condition: Option<&'a Condition>, does: Does<'a>) -> Does<'a> {
-        match condition.map(|c| self.condition(c)) {
+        match condition.map(|c| self.asks(c)) {
             None => does,
-            Some(Ok(needs)) => does.needing([needs]),
+            Some(Ok(needs)) => does.needing(needs),
             Some(Err(not_known)) => Does {
                 not_known: Some(not_known),
                 ..does
@@ -652,7 +725,9 @@ impl Reader {
             _ if early.is_some() => {}
             _ => needs.extend(filter.as_ref().filter(|_| own).map(passing)),
         }
-        let does = match self.hidden == Some(Word::of_continuous(effect)) {
+        let word = Word::of_continuous(effect);
+        needs.retain(|n| self.says(word, Part::Need(*n)));
+        let does = match self.hidden == Some(word) {
             true => Does::not_known(HIDDEN),
             false => {
                 let theirs = matches!(kind, ContinuousKind::Modifier(ModifierKind::EvolveEarly(_))) && !own;
@@ -660,9 +735,10 @@ impl Reader {
                     true => Does::nothing("the opponent's Pokémon don't evolve during your turn"),
                     false => changed(kind),
                 };
-                self.reading(when.as_ref(), changed)
+                self.reading(when.as_ref(), self.said(word, changed))
             }
         };
+        let early = early.filter(|_| does.changes.contains(&Change::EvolveEarly) || self.hidden.is_some());
         needs.extend(does.needs);
         Lasting {
             at: match source {
@@ -705,11 +781,13 @@ impl Reader {
         }
         let mut does = Does::default();
         // A cost in play has to be there; one in the hand is among the moves.
-        let mut needs: Vec<Needs> = costs.iter().filter_map(cost_in_play).collect();
+        let in_play = costs.iter().filter_map(|c| Some((Word::of(c), cost_in_play(c)?)));
+        let in_play = in_play.filter(|(word, need)| self.says(*word, Part::Need(*need)));
+        let mut needs: Vec<Needs> = in_play.map(|(_, need)| need).collect();
         let mut missing = Vec::new();
         for condition in conditions.iter().chain(unless) {
-            match self.condition(condition) {
-                Ok(need) => needs.push(need),
+            match self.asks(condition) {
+                Ok(need) => needs.extend(need),
                 Err(not_known) => missing.push(not_known),
             }
         }
@@ -769,7 +847,9 @@ impl Reader {
             }) => {
                 let play = |AttachTrigger { onto, script }: &'static AttachTrigger| {
                     let mut play = self.play(At::Attached(On::Any), script);
-                    play.needs.extend(onto.as_ref().map(passing));
+                    let onto = onto.as_ref().map(passing);
+                    play.needs
+                        .extend(onto.filter(|n| self.says(Word::AttachedTo, Part::Need(*n))));
                     Play {
                         fires: Some(Fires::Moved {
                             from: Some(At::Hand),
@@ -841,263 +921,267 @@ impl Reader {
             ..self.play(At::InPlay, script)
         }
     }
+}
 
-    /// What the effect does by itself (not the effects inside it).
-    fn describe(self, effect: &Effect) -> Does<'_> {
-        let of = |whose: Side, cards, from, to, how, most| Move {
-            whose,
-            cards,
+/// The condition an effect's own text reads.
+fn read_by(effect: &Effect) -> Option<&Condition> {
+    match effect {
+        Effect::When { condition, .. } => Some(condition),
+        Effect::Draw { instead, .. } => instead.as_ref().map(|(condition, _)| condition),
+        _ => None,
+    }
+}
+
+/// What the effect does by itself (not the effects inside it, nor the condition it reads: `read_by`).
+pub(crate) fn describe(effect: &Effect) -> Does<'_> {
+    let of = |whose: Side, cards, from, to, how, most| Move {
+        whose,
+        cards,
+        from,
+        to,
+        how,
+        most,
+    };
+    let yours = |cards, from, to, how, most| of(Side::Yours, cards, from, to, how, most);
+    let draws = |most| yours(&ANY, At::Deck, At::Hand, How::Drawn, most);
+    match effect {
+        Effect::Discard { from, count, filter } => match from {
+            Zone::Hand => Does::moves([yours(filter, At::Hand, At::Discard, chosen(*count), count.max)]),
+            Zone::Deck
+            | Zone::DeckTop
+            | Zone::DeckBottom
+            | Zone::Active
+            | Zone::Bench
+            | Zone::Discard
+            | Zone::Prizes
+            | Zone::LostZone
+            | Zone::Stadium
+            | Zone::Pending
+            | Zone::Stack { .. }
+            | Zone::Attached { .. } => Does::not_known(MOVED_ELSEWHERE),
+        },
+        Effect::Search {
             from,
+            filter,
+            count,
             to,
-            how,
-            most,
-        };
-        let yours = |cards, from, to, how, most| of(Side::Yours, cards, from, to, how, most);
-        let draws = |most| yours(&ANY, At::Deck, At::Hand, How::Drawn, most);
-        match effect {
-            Effect::Discard { from, count, filter } => match from {
-                Zone::Hand => Does::moves([yours(filter, At::Hand, At::Discard, chosen(*count), count.max)]),
-                Zone::Deck
-                | Zone::DeckTop
-                | Zone::DeckBottom
-                | Zone::Active
-                | Zone::Bench
-                | Zone::Discard
-                | Zone::Prizes
-                | Zone::LostZone
-                | Zone::Stadium
-                | Zone::Pending
-                | Zone::Stack { .. }
-                | Zone::Attached { .. } => Does::not_known(MOVED_ELSEWHERE),
-            },
-            Effect::Search {
-                from,
-                filter,
-                count,
-                to,
-                // What the opponent sees: nothing the goal reads.
-                reveal: _,
-            } => match searched(*from, *to) {
-                Some((from, to)) => Does::moves([yours(filter, from, to, chosen(*count), count.max)]),
-                None => Does::not_known(MOVED_ELSEWHERE),
-            },
-            // The cards of a known place join the others.
-            Effect::ShuffleDeck => Does::moves([yours(&ANY, At::PlaceInDeck, At::Deck, How::All, u32::MAX)]),
-            Effect::Look {
-                count,
-                filter,
-                take,
-                to,
-                // What the opponent sees: nothing the goal reads.
-                reveal: _,
-                rest,
-            } => {
-                let others = |to| yours(&ANY, At::Deck, to, How::Drawn, *count);
-                let most = take.max.min(*count);
-                let (to, needs) = match to {
-                    LookTo::Zone(Zone::Hand) => (At::Hand, Vec::new()),
-                    LookTo::Zone(_) => return Does::not_known(MOVED_ELSEWHERE),
-                    LookTo::Pokemon(to) => match given(to, most) {
-                        Ok((on, needs)) => (At::Attached(on), needs),
-                        Err(what) => return Does::not_known(what),
-                    },
-                };
-                Does::moves([
-                    yours(filter, At::Deck, to, How::Found, most),
-                    match rest {
-                        // As a `ShuffleDeck`.
-                        Rest::ShuffledIn => yours(&ANY, At::PlaceInDeck, At::Deck, How::All, u32::MAX),
-                        Rest::OnTheBottom => others(At::PlaceInDeck),
-                        Rest::Discarded => others(At::Discard),
-                    },
-                ])
-                .needing(needs)
-            }
-            Effect::SwitchActive {
-                whose,
-                filter,
-                active,
-            } => Does::moves([
-                of((*whose).into(), filter, At::Bench, At::Active, How::Chosen, 1),
-                of((*whose).into(), active, At::Active, At::Bench, How::All, 1),
-            ]),
-            Effect::ShuffleHandIntoDeck { each_player } => {
-                let whose = if *each_player { Side::Both } else { Side::Yours };
-                Does::moves([
-                    of(whose, &ANY, At::Hand, At::Deck, How::All, u32::MAX),
-                    of(whose, &ANY, At::PlaceInDeck, At::Deck, How::All, u32::MAX),
-                ])
-            }
-            Effect::EvolveSkippingStage1 => Does::moves([yours(
-                &STAGE_2S,
-                At::Hand,
-                At::Evolving(Onto::SkippingStage1),
-                How::Chosen,
-                1,
-            )]),
-            Effect::EvolveFromDeck { filter } => Does::moves([yours(
-                filter,
-                At::Deck,
-                At::Evolving(Onto::EvolvesFromAnyTurn),
-                How::Chosen,
-                1,
-            )]),
-            Effect::Draw {
-                count,
-                instead,
-                each_player,
-            } => {
-                let most = instead.as_ref().map_or(*count, |(_, n)| *n.max(count));
-                let mut moves = vec![draws(most)];
-                if *each_player {
-                    moves.push(of(Side::Opponents, &ANY, At::Deck, At::Hand, How::Drawn, most));
-                }
-                self.reading(
-                    instead.as_ref().map(|(condition, _)| condition),
-                    Does::moves(moves),
-                )
-            }
-            // `then` is read on its own (`Effect::inner`).
-            Effect::When { condition, then: _ } => {
-                self.reading(Some(condition), Does::nothing("it only asks a condition"))
-            }
-            Effect::Leave { what, to } => leaving(what, *to),
-            Effect::SpecialCondition { whose, condition } => match (whose, condition) {
-                // The three replace each other: Confused in place of Asleep may retreat.
-                (
-                    Whose::Yours,
-                    ConditionKind::Asleep | ConditionKind::Confused | ConditionKind::Paralyzed,
-                ) => Does::changes(Change::SpecialConditions),
-                (Whose::Yours, ConditionKind::Poisoned | ConditionKind::Burned) => {
-                    Does::nothing("damage between turns")
-                }
-                (
-                    Whose::Opponents,
-                    ConditionKind::Asleep
-                    | ConditionKind::Confused
-                    | ConditionKind::Paralyzed
-                    | ConditionKind::Poisoned
-                    | ConditionKind::Burned,
-                ) => Does::nothing("no goal or play of the player's reads the opponent's Special Conditions"),
-            },
-            Effect::FlipCoin { heads: _ } => Does::nothing("a chance; what heads does is read on its own"),
-            Effect::DrawUntil { hand_size: _ } => Does::moves([draws(u32::MAX)]).needing([Needs::HandSize]),
-            Effect::DrawFor { count: _, each } => {
-                let draws = Does::moves([draws(u32::MAX)]);
-                match each {
-                    Each::Benched(whose) => draws.needing([Needs::Bench((*whose).into())]),
-                    // An earlier step of the same play, described there.
-                    Each::Discarded => draws,
-                }
-            }
-            Effect::Attach {
-                from,
-                filter,
-                count,
-                to,
-                // It only leaves out some sets of cards that pass: which are allowed is the engine's.
-                different_types,
-                to_hand,
-                // What the opponent sees: nothing the goal reads.
-                reveal: _,
-            } => {
-                // The others go to the hand.
-                let attached = count.max.saturating_sub(*to_hand);
-                let (on, mut needs) = match given(to, attached) {
-                    Ok(given) => given,
+            // What the opponent sees: nothing the goal reads.
+            reveal: _,
+        } => match searched(*from, *to) {
+            Some((from, to)) => Does::moves([yours(filter, from, to, chosen(*count), count.max)]),
+            None => Does::not_known(MOVED_ELSEWHERE),
+        },
+        // The cards of a known place join the others.
+        Effect::ShuffleDeck => Does::moves([yours(&ANY, At::PlaceInDeck, At::Deck, How::All, u32::MAX)]),
+        Effect::Look {
+            count,
+            filter,
+            take,
+            to,
+            // What the opponent sees: nothing the goal reads.
+            reveal: _,
+            rest,
+        } => {
+            let others = |to| yours(&ANY, At::Deck, to, How::Drawn, *count);
+            let most = take.max.min(*count);
+            let (to, needs) = match to {
+                LookTo::Zone(Zone::Hand) => (At::Hand, Vec::new()),
+                LookTo::Zone(_) => return Does::not_known(MOVED_ELSEWHERE),
+                LookTo::Pokemon(to) => match given(to, most) {
+                    Ok((on, needs)) => (At::Attached(on), needs),
                     Err(what) => return Does::not_known(what),
-                };
-                let at = match from {
-                    AttachFrom::Zone(Zone::Discard) => At::Discard,
-                    // Cards that don't matter count together, whatever their types: with room for
-                    // two of them in the hand, which two may be found would be read as alike.
-                    AttachFrom::Zone(Zone::Deck) if *different_types && *to_hand > 1 => {
-                        return Does::not_known("several cards of different types found for the hand");
-                    }
-                    AttachFrom::Zone(Zone::Deck) => At::Deck,
-                    // One Pokémon holds the card and another gets it: the holder is any of theirs.
-                    AttachFrom::AnotherPokemon if count.max == 1 => {
-                        needs.push(Needs::Passing {
-                            filter: &POKEMON,
-                            bench: false,
-                            most: 2,
-                        });
-                        At::Attached(On::Any)
-                    }
-                    AttachFrom::AnotherPokemon => {
-                        return Does::not_known("several cards moved from the player's Pokémon to others");
-                    }
-                    AttachFrom::Zone(
-                        Zone::Hand
-                        | Zone::DeckTop
-                        | Zone::DeckBottom
-                        | Zone::Active
-                        | Zone::Bench
-                        | Zone::Prizes
-                        | Zone::LostZone
-                        | Zone::Stadium
-                        | Zone::Pending
-                        | Zone::Stack { .. }
-                        | Zone::Attached { .. },
-                    ) => return Does::not_known(MOVED_ELSEWHERE),
-                };
-                let into_hand = yours(filter, at, At::Hand, How::Chosen, *to_hand);
-                let attached = yours(filter, at, At::Attached(on), How::Chosen, attached);
-                let into_hand = (*to_hand > 0).then_some(into_hand);
-                Does::moves(into_hand.into_iter().chain([attached])).needing(needs)
-            }
-            // `filter` is the Pokémon's top card: the cards moved are the Evolution cards on it, and
-            // the card under them is the Pokémon in play again. It loses its Special Conditions.
-            Effect::Devolve { filter } => Does {
-                changes: vec![Change::SpecialConditions],
-                needs: vec![passing(filter)],
-                ..Does::moves([
-                    yours(&EVOLUTIONS, At::Stack, At::Hand, How::Chosen, u32::MAX),
-                    yours(&ANY, At::Stack, At::InPlay, How::Chosen, 1),
-                ])
-            },
-            Effect::HandToDeckBottom { whose } => Does::moves([of(
-                (*whose).into(),
-                &ANY,
-                At::Hand,
-                At::PlaceInDeck,
-                How::All,
-                u32::MAX,
-            )]),
-            Effect::OpponentDraws { count } => {
-                Does::moves([of(Side::Opponents, &ANY, At::Deck, At::Hand, How::Drawn, *count)])
-            }
-            Effect::Modes(_) => Does::nothing("a choice; each mode's steps are read on their own"),
-            Effect::ThisTurn(continuous) => changed(&continuous.kind),
-            Effect::Lockout(_) | Effect::Lasting(_) => {
-                Does::nothing("an attack's, in force during a later turn")
-            }
-            Effect::SelfDamage { amount: _ }
-            | Effect::AttackDamage { per: _, count: _ }
-            | Effect::Damage {
-                per: _,
-                count: _,
-                to:
-                    WhichPokemon {
-                        among: _,
-                        filter: _,
-                        with_counters: _,
-                        choose: _,
-                    },
-            } => Does::nothing("an attack's damage, and the turn ends with the attack"),
-            Effect::Counters {
-                per: _,
-                count: _,
-                on: _,
-            }
-            | Effect::MoveCounters {
-                count: _,
-                from: _,
-                one_source: _,
-                to: _,
-            } => Does::may_knock_out(),
-            Effect::Unclassified => Does::not_known("a kind of effect nobody has read"),
+                },
+            };
+            Does::moves([
+                yours(filter, At::Deck, to, How::Found, most),
+                match rest {
+                    // As a `ShuffleDeck`.
+                    Rest::ShuffledIn => yours(&ANY, At::PlaceInDeck, At::Deck, How::All, u32::MAX),
+                    Rest::OnTheBottom => others(At::PlaceInDeck),
+                    Rest::Discarded => others(At::Discard),
+                },
+            ])
+            .needing(needs)
         }
+        Effect::SwitchActive {
+            whose,
+            filter,
+            active,
+        } => Does::moves([
+            of((*whose).into(), filter, At::Bench, At::Active, How::Chosen, 1),
+            of((*whose).into(), active, At::Active, At::Bench, How::All, 1),
+        ]),
+        Effect::ShuffleHandIntoDeck { each_player } => {
+            let whose = if *each_player { Side::Both } else { Side::Yours };
+            Does::moves([
+                of(whose, &ANY, At::Hand, At::Deck, How::All, u32::MAX),
+                of(whose, &ANY, At::PlaceInDeck, At::Deck, How::All, u32::MAX),
+            ])
+        }
+        Effect::EvolveSkippingStage1 => Does::moves([yours(
+            &STAGE_2S,
+            At::Hand,
+            At::Evolving(Onto::SkippingStage1),
+            How::Chosen,
+            1,
+        )]),
+        Effect::EvolveFromDeck { filter } => Does::moves([yours(
+            filter,
+            At::Deck,
+            At::Evolving(Onto::EvolvesFromAnyTurn),
+            How::Chosen,
+            1,
+        )]),
+        Effect::Draw {
+            count,
+            instead,
+            each_player,
+        } => {
+            let most = instead.as_ref().map_or(*count, |(_, n)| *n.max(count));
+            let mut moves = vec![draws(most)];
+            if *each_player {
+                moves.push(of(Side::Opponents, &ANY, At::Deck, At::Hand, How::Drawn, most));
+            }
+            Does::moves(moves)
+        }
+        // `then` is read on its own (`Effect::inner`).
+        Effect::When {
+            condition: _,
+            then: _,
+        } => Does::nothing("it only asks a condition"),
+        Effect::Leave { what, to } => leaving(what, *to),
+        Effect::SpecialCondition { whose, condition } => match (whose, condition) {
+            // The three replace each other: Confused in place of Asleep may retreat.
+            (Whose::Yours, ConditionKind::Asleep | ConditionKind::Confused | ConditionKind::Paralyzed) => {
+                Does::changes(Change::SpecialConditions)
+            }
+            (Whose::Yours, ConditionKind::Poisoned | ConditionKind::Burned) => {
+                Does::nothing("damage between turns")
+            }
+            (
+                Whose::Opponents,
+                ConditionKind::Asleep
+                | ConditionKind::Confused
+                | ConditionKind::Paralyzed
+                | ConditionKind::Poisoned
+                | ConditionKind::Burned,
+            ) => Does::nothing("no goal or play of the player's reads the opponent's Special Conditions"),
+        },
+        Effect::FlipCoin { heads: _ } => Does::nothing("a chance; what heads does is read on its own"),
+        Effect::DrawUntil { hand_size: _ } => Does::moves([draws(u32::MAX)]).needing([Needs::HandSize]),
+        Effect::DrawFor { count: _, each } => {
+            let draws = Does::moves([draws(u32::MAX)]);
+            match each {
+                Each::Benched(whose) => draws.needing([Needs::Bench((*whose).into())]),
+                // An earlier step of the same play, described there.
+                Each::Discarded => draws,
+            }
+        }
+        Effect::Attach {
+            from,
+            filter,
+            count,
+            to,
+            // It only leaves out some sets of cards that pass: which are allowed is the engine's.
+            different_types,
+            to_hand,
+            // What the opponent sees: nothing the goal reads.
+            reveal: _,
+        } => {
+            // The others go to the hand.
+            let attached = count.max.saturating_sub(*to_hand);
+            let (on, mut needs) = match given(to, attached) {
+                Ok(given) => given,
+                Err(what) => return Does::not_known(what),
+            };
+            let at = match from {
+                AttachFrom::Zone(Zone::Discard) => At::Discard,
+                // Cards that don't matter count together, whatever their types: with room for
+                // two of them in the hand, which two may be found would be read as alike.
+                AttachFrom::Zone(Zone::Deck) if *different_types && *to_hand > 1 => {
+                    return Does::not_known("several cards of different types found for the hand");
+                }
+                AttachFrom::Zone(Zone::Deck) => At::Deck,
+                // One Pokémon holds the card and another gets it: the holder is any of theirs.
+                AttachFrom::AnotherPokemon if count.max == 1 => {
+                    needs.push(Needs::Passing {
+                        filter: &POKEMON,
+                        bench: false,
+                        most: 2,
+                    });
+                    At::Attached(On::Any)
+                }
+                AttachFrom::AnotherPokemon => {
+                    return Does::not_known("several cards moved from the player's Pokémon to others");
+                }
+                AttachFrom::Zone(
+                    Zone::Hand
+                    | Zone::DeckTop
+                    | Zone::DeckBottom
+                    | Zone::Active
+                    | Zone::Bench
+                    | Zone::Prizes
+                    | Zone::LostZone
+                    | Zone::Stadium
+                    | Zone::Pending
+                    | Zone::Stack { .. }
+                    | Zone::Attached { .. },
+                ) => return Does::not_known(MOVED_ELSEWHERE),
+            };
+            let into_hand = yours(filter, at, At::Hand, How::Chosen, *to_hand);
+            let attached = yours(filter, at, At::Attached(on), How::Chosen, attached);
+            let into_hand = (*to_hand > 0).then_some(into_hand);
+            Does::moves(into_hand.into_iter().chain([attached])).needing(needs)
+        }
+        // `filter` is the Pokémon's top card: the cards moved are the Evolution cards on it, and
+        // the card under them is the Pokémon in play again. It loses its Special Conditions.
+        Effect::Devolve { filter } => Does {
+            changes: vec![Change::SpecialConditions],
+            needs: vec![passing(filter)],
+            ..Does::moves([
+                yours(&EVOLUTIONS, At::Stack, At::Hand, How::Chosen, u32::MAX),
+                yours(&ANY, At::Stack, At::InPlay, How::Chosen, 1),
+            ])
+        },
+        Effect::HandToDeckBottom { whose } => Does::moves([of(
+            (*whose).into(),
+            &ANY,
+            At::Hand,
+            At::PlaceInDeck,
+            How::All,
+            u32::MAX,
+        )]),
+        Effect::OpponentDraws { count } => {
+            Does::moves([of(Side::Opponents, &ANY, At::Deck, At::Hand, How::Drawn, *count)])
+        }
+        Effect::Modes(_) => Does::nothing("a choice; each mode's steps are read on their own"),
+        Effect::ThisTurn(continuous) => changed(&continuous.kind),
+        Effect::Lockout(_) | Effect::Lasting(_) => Does::nothing("an attack's, in force during a later turn"),
+        Effect::SelfDamage { amount: _ }
+        | Effect::AttackDamage { per: _, count: _ }
+        | Effect::Damage {
+            per: _,
+            count: _,
+            to:
+                WhichPokemon {
+                    among: _,
+                    filter: _,
+                    with_counters: _,
+                    choose: _,
+                },
+        } => Does::nothing("an attack's damage, and the turn ends with the attack"),
+        Effect::Counters {
+            per: _,
+            count: _,
+            on: _,
+        }
+        | Effect::MoveCounters {
+            count: _,
+            from: _,
+            one_source: _,
+            to: _,
+        } => Does::may_knock_out(),
+        Effect::Unclassified => Does::not_known("a kind of effect nobody has read"),
     }
 }
 
@@ -1254,11 +1338,6 @@ pub(crate) static GAME: LazyLock<Vec<Play<'static>>> = LazyLock::new(|| {
         ),
     ]
 });
-
-/// What the effect does by itself (not the effects inside it).
-pub(crate) fn describe(effect: &Effect) -> Does<'_> {
-    Reader::default().describe(effect)
-}
 
 fn chosen(count: Count) -> How {
     match count.is_all() {

@@ -29,6 +29,7 @@ mod early_evolution;
 mod energy_attached;
 mod energy_total;
 mod every_pair;
+mod every_part;
 mod every_word;
 mod folded_parts;
 mod free_thins;

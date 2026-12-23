@@ -195,6 +195,38 @@ fn done(does: &Does) -> Vec<String> {
     out
 }
 
+/// A part's kind, for a list of them: which cards and how many are left out.
+pub(super) fn kind_of(part: &Part) -> String {
+    match part {
+        Part::Move(m) => format!("moves {:?} → {:?} ({:?}, {:?})", m.from, m.to, m.whose, m.how),
+        Part::Change(change) => format!("changes {change:?}"),
+        Part::Need(needs) => match needs {
+            Needs::Stadium(_) => "needs a Stadium".into(),
+            Needs::TheirActive(_) => "needs the opponent's Active".into(),
+            Needs::ThisHas(_) => "needs a card on this Pokémon".into(),
+            Needs::Passing { filter, bench, most } => {
+                let any = filter.is_any() || **filter == crate::cards::dsl::pokemon();
+                let which = if any {
+                    "any Pokémon"
+                } else {
+                    "a Pokémon that passes"
+                };
+                let place = if *bench { "on the Bench" } else { "in play" };
+                let several = if *most > 1 { ", several" } else { "" };
+                format!("needs {which} {place}{several}")
+            }
+            Needs::Fixed(_) => "needs what an earlier turn decided".into(),
+            Needs::ThisActive
+            | Needs::HandSize
+            | Needs::Bench(_)
+            | Needs::Room(_)
+            | Needs::Judged(_)
+            | Needs::Prizes
+            | Needs::Earlier(..) => format!("needs {needs:?}"),
+        },
+    }
+}
+
 /// The row of one description: what isn't known, else what it says, else why it says nothing.
 fn row(said: &[String], not_known: Option<NotKnown>, why: Option<&'static str>) -> Row {
     match (not_known, said.is_empty()) {

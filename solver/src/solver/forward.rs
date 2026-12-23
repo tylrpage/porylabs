@@ -35,7 +35,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use super::bound::Bound;
-use super::describe::{At, Reader, describe};
+use super::describe::{At, Reader};
 use super::key::{Key, Keys, own_deck};
 use super::line_path::LinePath;
 use super::map::chance::{Groups, groups_of};
@@ -941,7 +941,7 @@ impl<'a> Forward<'a, '_> {
         match choice.kind {
             ChoiceKind::Search => {
                 let roomy = s.effects_ahead().next().is_some_and(|effect| {
-                    let moves = describe(effect).moves;
+                    let moves = self.relevance.reader.moves(effect);
                     let mut found = moves.iter().filter(|m| searches_to_hand(m));
                     found.any(|m| relevant.roomy.contains(&m.cards))
                 });

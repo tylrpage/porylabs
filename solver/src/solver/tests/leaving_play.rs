@@ -80,6 +80,7 @@ fn has(board: Board, goals: &[(Goal, f64)]) {
     let case = Case {
         cards: Vec::new(),
         asleep: false,
+        moved: None,
         board,
         goals: goals.iter().map(|(goal, _)| goal.clone()).collect(),
     };
