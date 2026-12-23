@@ -259,3 +259,27 @@ fn without_its_description_the_energy_is_never_attached() {
         assert_eq!(searched(&s, &goal, Some(word)).odds, 0.0);
     }
 }
+
+/// Energy moved from another Pokémon isn't attached to an effect that asks for that
+/// (https://compendium.pokegym.net/ruling/1653/): no text may ask it of a move.
+#[test]
+#[should_panic(expected = "moving Energy isn't attaching it")]
+fn a_move_between_pokemon_is_never_asked_whether_it_attached() {
+    use crate::cards::dsl::*;
+    let moved = attach(
+        AnotherPokemon,
+        energy(),
+        exactly(1),
+        all_on_1(pokemon_in_play(Yours)),
+    );
+    let _ = moved.then(when(attached_to_your_active(), draw(1)));
+}
+
+/// One each is chosen before the search, so none of what is found can go into the hand first.
+#[test]
+#[should_panic(expected = "not one each")]
+fn one_each_puts_none_into_the_hand() {
+    use crate::cards::dsl::*;
+    let each = one_on_each(pokemon_in_play(Yours));
+    let _ = attach(Deck, energy(), up_to(2), each).first_into_your_hand(1);
+}

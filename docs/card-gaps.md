@@ -66,6 +66,9 @@ file lands.
     Snorlax POR-63 and Pikachu 30C-42 ("up to the number of heads", to this Pokémon).
   - **"Your turn ends"**: Misty's Vitality PBL-80.
   - **Damage counters on the Pokémon that got the Energy**: Toxtricity PFL-68.
+- **Several cards of different types found for the hand** (2): Energy Search Pro SSP-176, Eevee SFA-50.
+  `of_different_types()` is only on `attach` so far, and with more than one card for the hand its description is
+  not known: relevance would have to tell the ignored cards apart by type.
 - **Moving 1 Energy between your Pokémon** (`attach(AnotherPokemon, …)`, built, #168). Written with it: Energy
   Switch MEG-115. It completes the texts of Blissey ex TWM-134 and Mega Venusaur ex MEG-3 (Abilities). Each of
   these needs one more thing:

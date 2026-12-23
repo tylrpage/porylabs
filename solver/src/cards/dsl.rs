@@ -182,6 +182,12 @@ impl Script {
         );
         self.steps.extend(next.steps);
         self.rules = self.rules.and(next.rules);
+        let moves_energy = |step: &Effect| matches!(step, Effect::Attach { from, .. } if *from == AttachFrom::AnotherPokemon);
+        let asks_attached = |step: &Effect| matches!(step, Effect::When { condition, .. } if *condition == Condition::AttachedToActive);
+        assert!(
+            !(self.steps.iter().any(moves_energy) && self.steps.iter().any(asks_attached)),
+            "moving Energy isn't attaching it (https://compendium.pokegym.net/ruling/1653/)"
+        );
         self
     }
 
@@ -330,7 +336,8 @@ impl Effect {
     /// go into the hand (Crispin: TPCi Rules Team, 2024-09-12,
     /// https://compendium.pokegym.net/ruling/2027/). With more, a `Search` choice among the cards found
     /// (by card, exactly 1) for each, then the Pokémon for the others. It would then do nothing only
-    /// with an empty deck: with no Pokémon to attach to, a card may still go into the hand.
+    /// with an empty deck: with no Pokémon to attach to, a card may still go into the hand. Not with
+    /// `one_on_each`, whose Pokémon are chosen before the search.
     pub fn first_into_your_hand(self, n: u32) -> Effect {
         match self {
             Effect::Attach {
@@ -341,7 +348,7 @@ impl Effect {
                 different_types,
                 reveal,
                 ..
-            } if n < count.max => Effect::Attach {
+            } if n < count.max && to.share != Share::OneEach => Effect::Attach {
                 from,
                 filter,
                 count,
@@ -351,7 +358,9 @@ impl Effect {
                 reveal,
             },
             step => {
-                panic!("only an attach from the deck of more than {n} puts {n} into the hand, not {step:?}")
+                panic!(
+                    "only an attach from the deck of more than {n}, not one each, puts {n} into the hand, not {step:?}"
+                )
             }
         }
     }
@@ -1330,7 +1339,9 @@ pub fn you_switched() -> Condition {
 
 /// "If you attached Energy to your Active Pokémon in this way": holds when an earlier step of this effect
 /// attached a card to the Pokémon that is the player's Active now. For `when`; such a `when` would do
-/// nothing when every earlier step would. No choice, no change. Added by Janine's Secret Art PRE-112.
+/// nothing when every earlier step would. No choice, no change. Not after a step that moves Energy
+/// between Pokémon, which isn't attaching (`then` refuses it), nor in an attach trigger, whose action has the
+/// turn's own attachment. Added by Janine's Secret Art PRE-112.
 pub fn attached_to_your_active() -> Condition {
     Condition::AttachedToActive
 }

@@ -216,6 +216,11 @@ struct Wants<'a> {
 }
 
 impl Wants<'_> {
+    /// A card attached to a Pokémon matters: for the Energy there, or for the Retreat Cost it pays.
+    fn attached(&self) -> bool {
+        self.energy || self.active
+    }
+
     fn size(&self) -> [usize; 11] {
         [
             self.loose.len(),
@@ -825,7 +830,7 @@ impl<'a> Relevance<'a> {
                 self.card(now, i, &mut w);
             }
             // As `needs` wants them for a play still to be made.
-            if w.energy || w.active {
+            if w.attached() {
                 w.loose.extend(&now.attaching);
             }
             self.on_the_table(now, &mut w);
@@ -1118,7 +1123,7 @@ impl<'a> Relevance<'a> {
         };
         let there = match m.to {
             // Any Energy pays a Retreat Cost or an attack's.
-            At::Attached(_) => (w.energy || w.active) && card.kind == Kind::Energy,
+            At::Attached(_) => w.attached() && card.kind == Kind::Energy,
             At::Bench => w.bench_count,
             // Wanted in play already when it may free the Active (`evolves_to_free`).
             At::Evolving(_) => false,
@@ -1361,7 +1366,7 @@ impl<'a> Relevance<'a> {
                 from: Some(At::Hand),
                 to,
             }) => match to {
-                At::Attached(_) => !(w.energy || w.active),
+                At::Attached(_) => !w.attached(),
                 _ => of.is_none_or(|i| !w.in_play.contains(self.prints[i].0)),
             },
             _ => play.at == At::Hand,
@@ -1422,7 +1427,7 @@ impl<'a> Relevance<'a> {
                     brings(&w.in_play) || (w.bench_count && m.to == At::Bench) || self.taken_on(m, now, w)
                 }
             },
-            At::Attached(_) => w.energy || w.active || brings(&w.plays) || self.taken_on(m, now, w),
+            At::Attached(_) => w.attached() || brings(&w.plays) || self.taken_on(m, now, w),
             At::Deck | At::PlaceInDeck | At::Discard | At::Prizes => self.taken_on(m, now, w),
             At::Stack | At::Stadium => false,
         };
@@ -1591,7 +1596,7 @@ impl<'a> Relevance<'a> {
             w.open_cost |= is_open_cost(m);
             // Any card pays an open cost; a cost that asks for a kind wants cards of it.
             let pays = m.from == At::Hand && !in_play(m.to) && !m.cards.is_any();
-            if pays || (attaches(m) && (w.energy || w.active)) {
+            if pays || (attaches(m) && w.attached()) {
                 self.want_passing(m.cards, w);
             }
             // A switch wants a Pokémon it can move; with nothing else to switch with, any.
