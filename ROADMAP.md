@@ -255,13 +255,13 @@ Grilled with the owner (2026-12-22/23); the spec is `docs/adding-plays.md`,
 (game recorder). Goes on beside M6d: it is mostly the site and the engine, not the solver.
 
 ### M9.1 — By hand and set-up boards ☐
-- ☐ By-hand tools at any node: move cards, damage counters, Special Conditions, name an unknown card
-- ☐ A set-up board, from an empty or pasted decklist or branched off a game, with two switches
-- ☐ Analysis runs on it, and says why when it can't
+By-hand tools at any position, goals on branches, and set-up boards from a decklist, from none, or from a
+position in a game. Until M9.2 every change is by hand: none counts as a play.
+[Tickets](https://github.com/tylrpage/porylabs/issues?q=milestone%3AM9.1)
 
 ### M9.2 — Playing with the engine ☐
 - ☐ Tap a card for its legal plays, from any node; choices, searches, named draws, flips, attacks
-- ☐ Branches; Edit, Add before and Delete in the log; Undo
+- ☐ Edit, Add before and Delete in the log
 - ☐ "Works in play" beside support, for every part of a card
 
 ### M9.3 — The recorder ☐

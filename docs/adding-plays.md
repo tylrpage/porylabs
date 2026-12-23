@@ -33,6 +33,18 @@ The log marks these actions "By hand". Odds carry **no asterisk**: the solver pl
 table as it stands, so an earlier illegal play doesn't matter to it. This replaces the cheats toolbox
 and its asterisk.
 
+**A normal play counts, a change by hand doesn't** (owner, 2026-12-23). Attaching from the hand or
+playing a Supporter as a play uses the turn's attachment or Supporter, for the player and the solver;
+playing a card is always a play, even an unsupported one whose effect is then done by hand. A change by
+hand only edits the table and uses none of the turn's limits. The page makes clear which of the two
+you're doing. (Plays come with M9.2; until then every change is by hand.)
+
+A Pokémon put into play by hand during a game counts as **just played**: it can't evolve that turn. By
+hand mostly stands in for an effect that puts Pokémon onto the Bench.
+
+**Naming a prize by hand** isn't the player knowing it: before their first deck search the odds are
+what they were.
+
 ## Branches and fixes
 
 - Playing from any position but the end of a line starts a **branch**. The game itself is untouched.
@@ -45,14 +57,26 @@ and its asterisk.
 For a calculation question with no game behind it. Two ways in:
 - **A new board**, from an empty decklist or a pasted or saved one. Cards go straight into play, the
   hand, the discard pile, the prizes and the deck.
-- **A branch off a game**, its piles then rearranged by hand.
+- **Set up from here**, off a position in a game: a branch that starts as a copy of that table, then
+  rearranged. It is a set-up board like a new one: the turn starts afresh.
 
-With a decklist, every card not placed is in the deck or the prizes. With an empty one, you type the
-cards that matter and a deck size, and the rest are **blank cards** that do nothing.
+**The deck and the prizes** follow the rules the odds already have, with no option of their own (owner,
+2026-12-23):
+- Prizes you place are known to the player.
+- With a decklist, a card not placed is in the deck or the prizes, not yet searched: the odds weigh each
+  unseen card's chance of being prized.
+- With an empty decklist, you type the cards that matter into the deck and its size, and the rest are
+  **blank cards**. Cards put in the deck are in the deck: "20 cards left, 3 outs" is exactly that. The
+  prizes are unknown, and the page says the odds count none of the outs as prized.
+
+A blank card has no name, type or text. It is a card like any other to the engine: it can be drawn,
+discarded for a cost and shuffled back.
 
 It is the start of your turn, after your draw, with nothing used and every Pokémon in play since an
-earlier turn. Two switches change that: **Supporter already played**, and **one of your Pokémon was
-Knocked Out last turn**. There are no others (owner: no more options than needed): to have attached,
+earlier turn. Two dropdowns change that: **Supporter already played**, and **one of your Pokémon was
+Knocked Out last turn** (by damage from an attack). Each is **No**, **Yes**, or **Yes, this card…**,
+picked from the discard pile, for the few cards that ask which. With a plain Yes, a card that asks which
+isn't answered: the page names it and suggests picking one. There are no others (owner: no more options than needed): to have attached,
 retreated, used an Ability or just played a Pokémon, set the board up before it and play it.
 
 The opponent has the placeholder Pokémon in the Active Spot until a real one is placed.
@@ -66,8 +90,9 @@ switches).
 It says why, and what would turn it on:
 - the player whose turn it is has unknown cards in hand;
 - their deck isn't fully known (no complete decklist);
-- the position can't be real (five copies of a card that isn't a Basic Energy, more Benched Pokémon
-  than allowed);
+- the position can't be real: it breaks the deck rules (five copies of a card that isn't a Basic Energy)
+  or the engine's own limits (more Benched Pokémon than allowed, a Pokémon with no HP left). A limit that
+  a card in play with no effect yet might change is not known, and that card is named;
 - the game is still being recorded.
 
 ## The recorder
