@@ -113,7 +113,7 @@ The first lane's session builds in `../porytools-queue` on branch `queue` (`work
 worktree, `npm install`, `npm run wasm`, with cargo pointed at the main folder's
 `solver/target` (`CARGO_TARGET_DIR`) so dependency builds are shared and two cargo runs wait
 on the build lock. Cold setup took **1.2 min** on the owner's PC (cargo deps already cached
-by the main folder's target). The session's result file lives in the worktree's `.queue/`;
+by the main folder's target); a lane with its own target about **2 min** (two took 4.2). The session's result file lives in the worktree's `.queue/`;
 the run lock, logs and history stay in the main folder's.
 
 **Landing.** Before each ticket the runner rebases `queue` onto `main`, so tickets build on
