@@ -81,8 +81,8 @@ exhaustive search read it too). For Energy a Pokémon is short of, one attached 
 either while an effect moves cards between Pokémon (`Returns::between`).
 
 - **A total of Energy** (an Energy attached part that names no Pokémon) makes where Energy is matter at once,
-  since any Pokémon may have it. A Pokémon is wanted in play for it when one of the player's Energy
-  counts for more on it than on another of their Pokémon (`energy_counted`, the goal's own count, by what the
+  since any Pokémon may have it. A Pokémon is wanted in play for it when an Energy
+  that is attached, or may still be this turn, counts for more on it than on another of their Pokémon in play or to come (`energy_counted`, the goal's own count, by what the
   engine says the card provides there): Neo Upper Energy on a Stage 2, Prism Energy on a Basic. So it is
   evolved into, devolved to or Benched for that alone. Each part of a goal is read this way on its own: one
   whose Pokémon can't come into play adds nothing.
@@ -95,6 +95,9 @@ either while an effect moves cards between Pokémon (`Returns::between`).
 - A play that moves an Energy from one Pokémon to another (`attach` from `AnotherPokemon`) wants a Pokémon
   in play that may get it, and two Pokémon in play, whatever they are: the other holds it. It adds no Energy: only an Energy that comes from
   outside play makes the cards it takes wanted.
+- An effect that puts Energy only on Benched Pokémon (Eelektrik's Ability) makes who is Active matter, when which
+  Pokémon has the Energy does and a wanted Pokémon is the Active or may be brought in: a Switch puts it on the
+  Bench first. One that puts it only on the Active always does.
 - A play that attaches cards it finds in the deck (`attach` from `Deck`) is up to two moves: from the deck to
   the hand, as many as its text keeps, and from the deck onto a Pokémon, the others. Every card that passes
   counts as wanted for the second while Energy matters, whatever its type: with only one found, that one

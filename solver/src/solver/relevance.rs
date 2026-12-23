@@ -32,7 +32,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
 use super::describe::{
-    At, Change, Fires, GAME, How, Lasting, Limit, Move, Needs, NotKnown, Onto, Play, Reader, units_on,
+    At, Change, Fires, GAME, How, Lasting, Limit, Move, Needs, NotKnown, On, Onto, Play, Reader, units_on,
 };
 use super::facts::ANY;
 use super::unread::is_unread;
@@ -377,8 +377,6 @@ pub(super) struct Relevance<'a> {
     fixed: Vec<&'static Condition>,
     goal: &'a Goal,
     player: Player,
-    /// The player's cards, one of each print.
-    mine: Vec<&'a Card>,
     /// The player's prints: how many of each, the card and its card file.
     prints: Vec<(&'a str, u32, &'a Card, Option<&'static CardDef>)>,
     known: RefCell<HashMap<Turn<'a>, Rc<Relevant>>>,
@@ -449,26 +447,20 @@ fn wants_used(goal: &Goal, print: &str, card: &Card) -> bool {
     }
 }
 
-/// Whether the goal wants this card in play. `mine`: the player's cards.
-fn wants_in_play(goal: &Goal, print: &str, card: &Card, mine: &[&Card]) -> bool {
+/// Whether the goal wants this card in play. `favors`: whether an Energy counts for more on the card
+/// than on another Pokémon, for these types.
+fn wants_in_play(goal: &Goal, print: &str, card: &Card, favors: &impl Fn(&[String]) -> bool) -> bool {
     match goal {
         Goal::InHand { .. } => false,
-        Goal::And { parts } | Goal::Or { parts } => parts.iter().any(|g| wants_in_play(g, print, card, mine)),
-        // Any Pokémon may have the Energy: one is wanted for itself when an Energy counts for more on it
-        // than on another.
+        Goal::And { parts } | Goal::Or { parts } => {
+            parts.iter().any(|g| wants_in_play(g, print, card, favors))
+        }
+        // Any Pokémon may have the Energy.
         Goal::EnergyAttached {
             pokemon: None,
             energy,
             ..
-        } => {
-            let is_pokemon = |c: &Card| c.kind == Kind::Pokemon;
-            let more = |e: &Card| {
-                let here = energy_counted(energy, e, card);
-                let mut others = mine.iter().filter(|c| is_pokemon(c));
-                others.any(|other| energy_counted(energy, e, other) < here)
-            };
-            is_pokemon(card) && mine.iter().any(|e| more(e))
-        }
+        } => favors(energy),
         Goal::InPlay { .. } | Goal::CanAttack { .. } | Goal::EnergyAttached { .. } => {
             card.kind == Kind::Pokemon && goal.may_tell_apart(print, card)
         }
@@ -579,7 +571,6 @@ impl<'a> Relevance<'a> {
             fixed: Vec::new(),
             goal,
             player,
-            mine: prints.iter().map(|p| p.2).collect(),
             prints,
             known: RefCell::default(),
         };
@@ -1005,10 +996,28 @@ impl<'a> Relevance<'a> {
         now.in_play.contains(self.prints[i].2.name.as_str()) || now.comes_into_play(i)
     }
 
-    /// Whether the goal, or this part of it, wants this card of the player's in play.
-    fn goal_wants_in_play(&self, goal: &Goal, i: usize) -> bool {
+    /// Whether the goal, or this part of it, wants this card of the player's in play. For Energy in
+    /// total, only what can still be there tells two Pokémon apart: an Energy that is attached or may be,
+    /// and another Pokémon in play or to come.
+    fn goal_wants_in_play(&self, goal: &Goal, now: &Now<'a, '_>, i: usize) -> bool {
         let (print, _, card, _) = self.prints[i];
-        wants_in_play(goal, print, card, &self.mine)
+        let favors = |types: &[String]| {
+            let more = |e: &Card| {
+                let here = energy_counted(types, e, card);
+                let less = |other: &Card| energy_counted(types, e, other) < here;
+                let mut others = self.prints.iter().enumerate();
+                others.any(|(j, p)| self.in_play_this_turn(now, j) && less(p.2))
+            };
+            self.may_be_attached(now).any(more)
+        };
+        wants_in_play(goal, print, card, &favors)
+    }
+
+    /// The player's cards that are attached to a Pokémon, or may be before the turn ends.
+    fn may_be_attached(&self, now: &Now<'a, '_>) -> impl Iterator<Item = &'a Card> {
+        let mine = self.prints.iter().enumerate();
+        mine.filter(|(i, _)| self.placed(At::Attached(On::Any), *i, now))
+            .map(|(_, p)| p.2)
     }
 
     /// The graph, from the goal back, until nothing more joins.
@@ -1019,14 +1028,14 @@ impl<'a> Relevance<'a> {
             if wants_in_hand(self.goal, print, card) {
                 w.loose.insert(print);
             }
-            if self.goal_wants_in_play(self.goal, i) && self.in_play_this_turn(now, i) {
+            if self.goal_wants_in_play(self.goal, now, i) && self.in_play_this_turn(now, i) {
                 w.in_play.insert(print);
             }
         }
         self.want_used(&mut w, |print, card| wants_used(self.goal, print, card));
         let comes = |part: &Goal| {
             let mut mine = 0..self.prints.len();
-            mine.any(|i| self.goal_wants_in_play(part, i) && self.in_play_this_turn(now, i))
+            mine.any(|i| self.goal_wants_in_play(part, now, i) && self.in_play_this_turn(now, i))
         };
         let reads = goal_reads(self.goal, &comes);
         (w.active, w.energy) = (reads.active, reads.energy);
@@ -1268,7 +1277,7 @@ impl<'a> Relevance<'a> {
         let (print, _, card, def) = self.prints[i];
         let covered = self.covered(now, i, w);
         // To be put into play it has to come from somewhere.
-        if w.in_play.contains(print) && !(covered && !self.goal_wants_in_play(self.goal, i)) {
+        if w.in_play.contains(print) && !(covered && !self.goal_wants_in_play(self.goal, now, i)) {
             w.loose.insert(print);
         }
         self.evolves_to_free(now, i, w);
@@ -1533,7 +1542,10 @@ impl<'a> Relevance<'a> {
     fn frees_the_active(&self, to: At, now: &Now<'a, '_>, card: &Card) -> bool {
         self.evolves_from(to, card, now).any(|name| {
             let printed = |from: &Card| card.retreat.unwrap_or(0) < from.retreat.unwrap_or(0);
-            let pays_more = |from: &Card| self.mine.iter().any(|e| units_on(e, card) > units_on(e, from));
+            let pays_more = |from: &Card| {
+                let mut energy = self.may_be_attached(now);
+                energy.any(|e| units_on(e, card) > units_on(e, from))
+            };
             let cheaper =
                 |from: &Card| printed(from) || pays_more(from) || self.an_effect_favors(card, from, now);
             now.stuck || self.cards.named(name).iter().any(|from| cheaper(from))
@@ -1857,6 +1869,14 @@ impl<'a> Relevance<'a> {
             if attaches(m) && w.attached() {
                 self.want_used(w, |_, c| m.cards.passes(c));
             }
+            // One that puts Energy on the Pokémon of one spot only, when which Pokémon has it matters: a
+            // wanted Pokémon in the other spot has to change places first.
+            w.active |= w.energy
+                && match m.to {
+                    At::Attached(On::Benched) => self.wanted_active(now, w),
+                    At::Attached(On::Active) => true,
+                    _ => false,
+                };
             // A switch wants a Pokémon it can move; with nothing else to switch with, any.
             let switches = matches!(m.from, At::Bench | At::Active) && in_play(m.to) && w.active;
             if switches && (!m.cards.is_any() || self.bench_may_run_out(now, w)) {

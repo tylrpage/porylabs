@@ -27,7 +27,7 @@ use crate::game::record::Contents;
 use crate::game::{Id, State};
 
 use super::reach::{Reacher, names};
-use super::{CardGroup, Goal, Place, choose};
+use super::{CardGroup, Goal, Place, choose, energy_may_count};
 
 /// Where the player's prizes may be.
 pub(super) struct Prizes {
@@ -49,10 +49,8 @@ enum Atom<'g> {
     /// An Energy card that may provide a unit of this type, or with none, any unit
     /// (`cards::energy_may_provide`).
     Provides(Option<&'g str>),
-    /// An Energy card that may provide a unit of any of these types.
-    ProvidesAny(&'g [String]),
-    /// Any Energy card.
-    Energy,
+    /// A card that may count for an Energy attached part of these types (`energy_may_count`).
+    Counts(&'g [String]),
 }
 
 impl Atom<'_> {
@@ -67,11 +65,7 @@ impl Atom<'_> {
                     None => !units.is_empty(),
                 }
             }
-            Atom::ProvidesAny(types) => {
-                let units = cards::energy_may_provide(card);
-                units.iter().any(|u| types.iter().any(|t| u.counts_for(t)))
-            }
-            Atom::Energy => card.kind == Kind::Energy,
+            Atom::Counts(types) => energy_may_count(types, card) > 0,
         }
     }
 }
@@ -324,11 +318,7 @@ impl Reacher<'_> {
                 energy,
                 at_least,
             } => {
-                let atom = match energy.as_slice() {
-                    [] => Atom::Energy,
-                    [one] => Atom::Provides(Some(one.as_str())),
-                    types => Atom::ProvidesAny(types),
-                };
+                let atom = Atom::Counts(energy);
                 // A type counts units, which a card may provide several of; Any counts cards.
                 let per_card = if !energy.is_empty() {
                     most_units(self.cards, decklist)
@@ -336,16 +326,8 @@ impl Reacher<'_> {
                     1
                 };
                 let short = |attached: &[(&str, &Card)], plan: &mut Plan<'g>| {
-                    let have = attached
-                        .iter()
-                        .map(|(print, card)| match energy.is_empty() {
-                            false => cards::energy_may_provide(card)
-                                .iter()
-                                .filter(|u| energy.iter().any(|t| u.counts_for(t)))
-                                .count() as u32,
-                            true => u32::from(atom.matches(print, card)),
-                        })
-                        .sum::<u32>();
+                    let have = attached.iter().map(|(_, card)| energy_may_count(energy, card));
+                    let have = have.sum::<u32>();
                     let short = at_least.saturating_sub(have).div_ceil(per_card);
                     if short > self.energy_cap(state) {
                         return Need::No;
@@ -615,7 +597,7 @@ impl Reacher<'_> {
             gone += self.count_atom(atom, state, &me.discard);
         }
         // Energy that a Pokémon is short of may be on another now.
-        let of_energy = matches!(atom, Atom::Provides(_) | Atom::Energy);
+        let of_energy = matches!(atom, Atom::Provides(_) | Atom::Counts(_));
         let attached_comes = self.returns.attached() || (of_energy && self.returns.between);
         if !in_play_counts {
             for pk in me.active.iter().chain(&me.bench) {

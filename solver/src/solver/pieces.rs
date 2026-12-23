@@ -10,7 +10,7 @@
 //! groups read those ways' requirements (`rules/piece_outs.rs`, M6b 25), so `Needs` reads the
 //! goal for them.
 
-use crate::card_data::{Card, Kind};
+use crate::card_data::Card;
 
 use super::reach::names;
 use super::{CardGroup, Goal};
@@ -138,13 +138,7 @@ fn goal_names(goal: &Goal, print: &str, card: &Card) -> bool {
         Goal::InHand { cards, .. } | Goal::InPlay { cards, .. } => names(cards, print, card),
         Goal::CanAttack { pokemon, .. } => card.name == *pokemon,
         Goal::EnergyAttached { pokemon, energy, .. } => {
-            pokemon.as_ref() == Some(&card.name)
-                || match energy.is_empty() {
-                    true => card.kind == Kind::Energy,
-                    false => crate::cards::energy_may_provide(card)
-                        .iter()
-                        .any(|u| energy.iter().any(|t| u.counts_for(t))),
-                }
+            pokemon.as_ref() == Some(&card.name) || super::energy_may_count(energy, card) > 0
         }
         Goal::And { parts } | Goal::Or { parts } => parts.iter().any(|g| goal_names(g, print, card)),
     }

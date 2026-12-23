@@ -157,6 +157,16 @@ fn energy_counted(types: &[String], card: &crate::card_data::Card, holder: &crat
     units.iter().filter(counts).count() as u32
 }
 
+/// The most `energy_counted` may be on any Pokémon: what a card may add, before where it goes is known.
+fn energy_may_count(types: &[String], card: &crate::card_data::Card) -> u32 {
+    if types.is_empty() {
+        return (card.kind == Kind::Energy) as u32;
+    }
+    let units = cards::energy_may_provide(card);
+    let counts = |unit: &&cards::Unit| types.iter().any(|t| unit.counts_for(t));
+    units.iter().filter(counts).count() as u32
+}
+
 /// A kind of goal part, what card support reads against (`cards::support`, ADR 0006).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GoalKind {

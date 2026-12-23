@@ -19,12 +19,12 @@ items, `` - `read` (count): reason ``. The test checks every summary's counts ag
 reads under it, so they can't drift.
 
 <details>
-<summary><b>A limit of the game</b> (137 places, 178 reads)</summary>
+<summary><b>A limit of the game</b> (136 places, 176 reads)</summary>
 
 Reads that are a limit or a fact of the game (the turn's Supporter, attachment and Stadium play, Bench spots, Tool slots, a card's printed stage), the goal's own words, the card file's shape, or proposals the engine decides.
 
 <details>
-<summary><code>ceiling.rs</code> (3 places, 3 reads)</summary>
+<summary><code>ceiling.rs</code> (2 places, 2 reads)</summary>
 
 <details>
 <summary><code>carried</code> (1 read)</summary>
@@ -34,9 +34,8 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>matches</code> (2 reads)</summary>
+<summary><code>matches</code> (1 read)</summary>
 
-- `Kind::Energy` (1): The goal's own words: the Energy atom is any Energy card.
 - `Kind::Pokemon` (1): The goal's own words: X is a Pokémon of the name the goal gives.
 
 </details>
@@ -156,7 +155,7 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>mod.rs</code> (3 places, 3 reads)</summary>
+<summary><code>mod.rs</code> (4 places, 4 reads)</summary>
 
 <details>
 <summary><code>has_basic</code> (1 read)</summary>
@@ -167,6 +166,13 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 
 <details>
 <summary><code>energy_counted</code> (1 read)</summary>
+
+- `Kind::Energy` (1): The goal's own words: Energy attached for Any counts Energy cards, and Energy cards pay attack costs.
+
+</details>
+
+<details>
+<summary><code>energy_may_count</code> (1 read)</summary>
 
 - `Kind::Energy` (1): The goal's own words: Energy attached for Any counts Energy cards, and Energy cards pay attack costs.
 
@@ -227,18 +233,6 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>pieces.rs</code> (1 place, 1 read)</summary>
-
-<details>
-<summary><code>goal_names</code> (1 read)</summary>
-
-- `Kind::Energy` (1): The goal's own words: Energy attached for Any counts Energy cards, and Energy cards pay attack costs.
-
-</details>
-
-</details>
-
-<details>
 <summary><code>reach.rs</code> (12 places, 18 reads)</summary>
 
 <details>
@@ -286,7 +280,7 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>relevance.rs</code> (4 places, 5 reads)</summary>
+<summary><code>relevance.rs</code> (4 places, 4 reads)</summary>
 
 <details>
 <summary><code>played_by_the_rules</code> (1 read)</summary>
@@ -303,9 +297,9 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>wants_in_play</code> (2 reads)</summary>
+<summary><code>wants_in_play</code> (1 read)</summary>
 
-- `Kind::Pokemon` (2): The goal's own words: X in play is a Pokémon of the name the goal gives, and Energy in total is what is on the player's Pokémon, so what an Energy counts for is compared between Pokémon.
+- `Kind::Pokemon` (1): The goal's own words: X in play is a Pokémon of the name the goal gives.
 
 </details>
 

@@ -12,7 +12,8 @@ use super::every_word::{Board, InPlayNow};
 use super::looking::has;
 use super::*;
 use crate::cards::testing::{
-    ANY_ENERGY_MOVE_ITEM, DOUBLE_COLORLESS_ENERGY, DRAW_2_POKEMON, FILLER_STAGE_2 as F,
+    ANY_ENERGY_ATTACH_ITEM, ANY_ENERGY_MOVE_ITEM, DOUBLE_COLORLESS_ENERGY, DRAW_2_POKEMON,
+    FILLER_STAGE_2 as F,
 };
 use crate::solver::{Attempt, Place, SolveError, rules_attempt};
 
@@ -31,6 +32,9 @@ const TIMEPIECE: &str = "MEG-128"; // devolves a {P} Pokémon
 const SOLOSIS: &str = "TEF-70";
 const DUOSION: &str = "TEF-71"; // Stage 1
 const REUNICLUS: &str = "TEF-72"; // Stage 2, no Ability
+const SWITCH: &str = "30C-127";
+const TYNAMO: &str = "ASC-59";
+const EELEKTRIK: &str = "ASC-60"; // from the discard pile, a Basic {L} Energy to a Benched Pokémon
 const RARE_CANDY: &str = "MEG-125";
 
 type InPlay<'a> = (&'a [&'static str], &'a [&'static str]);
@@ -265,6 +269,47 @@ fn several_types_on_one_pokemon() {
     };
     all_say(b(), on_riolu(2), 1.0);
     all_say(b(), on_riolu(3), 0.0);
+}
+
+/// Any Energy Attach Item attaches to a Benched Pokémon only, and Reuniclus, the one Neo Upper Energy
+/// counts 2 on, comes into the Active Spot by the retreat that discards it: Switch puts it back.
+#[test]
+fn a_pokemon_brought_in_goes_back_for_an_effect_that_attaches_to_the_bench() {
+    let kadabra: InPlay = (&[ABRA, KADABRA], &[NEO_UPPER]);
+    let reuniclus: InPlay = (&[SOLOSIS, DUOSION, REUNICLUS], &[]);
+    let b = |hand: &[&'static str]| board(&[kadabra, reuniclus], hand, &[]);
+    all_say(b(&[SWITCH, ANY_ENERGY_ATTACH_ITEM]), total(&["Fire"], 2), 1.0);
+    all_say(b(&[ANY_ENERGY_ATTACH_ITEM]), total(&["Fire"], 2), 0.0);
+}
+
+/// The same for one named: Eelektrik's Ability attaches to a Benched Pokémon only.
+#[test]
+fn a_named_pokemon_brought_in_goes_back_for_an_ability_that_attaches_to_the_bench() {
+    let on_riolu = || Goal::EnergyAttached {
+        pokemon: Some(name(RIOLU)),
+        energy: vec!["Lightning".into()],
+        at_least: 1,
+    };
+    let eelektrik: InPlay = (&[TYNAMO, EELEKTRIK], &[LIGHTNING, LIGHTNING]);
+    let b = |hand: &[&'static str]| board(&[eelektrik, (&[RIOLU], &[])], hand, &[]);
+    all_say(b(&[SWITCH]), on_riolu(), 1.0);
+    all_say(b(&[]), on_riolu(), 0.0);
+}
+
+/// Every Energy that counts is on another Pokémon, and moves.
+#[test]
+fn an_energy_of_several_types_moves_to_the_pokemon_named() {
+    let on_riolu = Goal::EnergyAttached {
+        pokemon: Some(name(RIOLU)),
+        energy: vec!["Fire".into(), "Lightning".into()],
+        at_least: 1,
+    };
+    let b = board(
+        &[(&[RIOLU], &[]), (&[MAKUHITA], &[FIRE])],
+        &[ANY_ENERGY_MOVE_ITEM],
+        &[],
+    );
+    all_say(b, on_riolu, 1.0);
 }
 
 /// Goals saved before there was a total, or a list of types.
