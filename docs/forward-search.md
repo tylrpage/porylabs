@@ -237,7 +237,8 @@ question asks for.
 **Every pair of card words is checked the same way** (`solver/src/solver/tests/every_pair.rs`): one
 board for each two card files with a text of this turn, or two copies of one, and each way they can start, each where it
 is used from, or wherever the other's effects take a card like it from, those first. A continuous
-effect on the other side also starts as the opponent's own. That each two words are both played on
+effect on the other side also starts as the opponent's own. An attach from
+another Pokémon counts as a word apart from one from the discard pile. That each two words are both played on
 some board is the engine's to say, and part of the suite: a line of the turn where the text or the mode that
 holds each word runs (the engine reports every effect it comes to, with the card whose text it is), or its
 continuous effect applies to something. For two copies of a card, one runs for each. Each copy has on the board
@@ -246,7 +247,7 @@ with why, worked out from the card files (one is only
 in attacks, only Supporters have them, each needs another Stadium, one Stadium or one once-a-turn Ability has both). The same
 test lists the boards left out: two that take each other's Ability away, where the engine stops. The
 suite asks the questions of one board in 60; the full run is by hand
-(`cargo test --lib every_pair_of -- --ignored --nocapture`, about 13 minutes for 25,035 boards; 318,973 questions, none wrong, 2026-12-23).
+(`cargo test --lib every_pair_of -- --ignored --nocapture`, about 13 minutes for 25,355 boards; 322,930 questions, none wrong, 2026-12-23).
 Every board of two copies of one card is in the suite (`two_copies_have`, about 2 s). The suite's tests of
 words and pairs take 7 to 9 s in all.
 
