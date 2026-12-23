@@ -86,3 +86,33 @@ describe('the why of an archetype question', () => {
     expect(whyOf(cards('Budew', 'Judge', 'Dawn'), ['Known'], undefined, lists)).toBeUndefined()
   })
 })
+
+describe('Energy in the clue of a mulligan question (owner, 2026-12-23: it makes a question easier)', () => {
+  const shown = (...names: string[]) =>
+    names.map((name) => ({ name, listName: name, isEnergy: ['Fire', 'Psychic'].includes(name) }))
+  // Fire and Psychic are each in another deck, and so are Hammer and Dawn: either pair settles it.
+  const lists = new Map([
+    ['Known', deck([80, 'Fire', 'Psychic', 'Hammer', 'Dawn'], [20, 'Hammer', 'Dawn'])],
+    ['A', deck([100, 'Fire', 'Hammer'])],
+    ['B', deck([100, 'Psychic', 'Dawn'])],
+  ])
+  const settled = (...names: string[]) => clueText(shown(...names), ['Known'], undefined, lists)!
+
+  it('counts as one card however many types it takes, and says as much alone as they do together', () => {
+    expect(settled('Fire', 'Psychic')).toMatchObject({
+      clue: ['Fire', 'Psychic'],
+      size: 1,
+      alone: 1,
+    })
+    // Two other cards are two, and the better of them alone is in one more deck: 1 / (1 + 1).
+    expect(settled('Hammer', 'Dawn')).toMatchObject({
+      clue: ['Hammer', 'Dawn'],
+      size: 2,
+      alone: 0.5,
+    })
+  })
+
+  it('is the clue before two other cards that more lists play, so showing it never adds to the clue', () => {
+    expect(settled('Hammer', 'Dawn', 'Fire', 'Psychic').clue).toEqual(['Fire', 'Psychic'])
+  })
+})

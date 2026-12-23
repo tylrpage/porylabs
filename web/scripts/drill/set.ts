@@ -20,7 +20,7 @@ import {
   SORTS,
 } from './questions.ts'
 
-export const TYPES = ['archetype', 'count', 'energy', 'fact', 'tech'] as const
+export const TYPES = ['archetype', 'mulligan', 'count', 'energy', 'fact', 'tech'] as const
 export type QuestionType = (typeof TYPES)[number]
 
 /** What a question is about. A miss brings back the same thing with other cards shown. */
@@ -29,7 +29,7 @@ export interface Thing {
   /** Limitless's name, or "Dragapult" where a fact or tech is about every Dragapult build. */
   archetype: string
   /** The card counted, or a tech question's right choice: its name, or a kind's print where a deck
-   *  fact is about one. `ALL_ENERGY` for all Energy. Null for an archetype question. */
+   *  fact is about one. `ALL_ENERGY` for all Energy. Null where the archetype is asked for. */
   card: string | null
   /** The card shown that a deck fact starts from, named the same way. */
   otherCard: string | null
@@ -113,9 +113,10 @@ const LEAST = { questions: 2000, archetypes: 15 }
 const BATCHES = 100
 /** How many of each sort a mixed batch of 20 has. */
 const BATCH: Record<Sort, number> = {
-  easy: 3,
-  medium: 3,
+  easy: 2,
+  medium: 2,
   hard: 2,
+  mulligan: 2,
   count: 4,
   energy: 2,
   fact: 3,
@@ -137,31 +138,20 @@ const evidenceOf = (evidence: { older: Evidence; newer: Evidence } | undefined) 
   )
 }
 
-const DIFFICULTY: Record<Sort, Difficulty> = {
-  easy: 'easy',
-  medium: 'medium',
-  hard: 'hard',
-  count: 'very hard',
-  energy: 'very hard',
-  fact: 'very hard',
-  'goes-with': 'hard',
-  'might-play': 'easy',
-}
-
 /** What an askable's questions are found by. */
-const fieldsOf = ({ sort, archetype, card, otherCard }: Askable) => ({
+const fieldsOf = ({ sort, difficulty, archetype, card, otherCard }: Askable) => ({
   type: typeOf(sort),
   archetype,
   card,
   otherCard,
-  difficulty: DIFFICULTY[sort],
+  difficulty,
 })
 
 /** The question and how it was made, apart. */
 function parts(q: DrillQuestion): Pick<SetQuestion, 'question' | 'made'> {
   const cards = q.cards.map(({ print, count }) => ({ print, count }))
   const { why } = q
-  if (q.type === 'archetype')
+  if (q.type === 'archetype' || q.type === 'mulligan')
     return {
       question: {
         cards,
@@ -222,7 +212,7 @@ function askEach(askable: Askable, random: () => number): SetQuestion[] {
       .sort()
       .join()
     if (byCards.has(cards) || sameClue.has(cards)) continue
-    const clue = question.type === 'archetype' ? question.clue.toSorted().join() : cards
+    const clue = 'clue' in question ? question.clue.toSorted().join() : cards
     const into = clues.has(clue) ? sameClue : byCards
     into.set(cards, { ...fieldsOf(askable), ...parts(question) })
     clues.add(clue)
@@ -399,9 +389,11 @@ function shortLine({ type, archetype, card, otherCard, difficulty, made }: SetRe
   const asks =
     type === 'archetype'
       ? `which deck, ${difficulty}`
-      : type === 'tech'
-        ? `likely to play ${card}${beside}`
-        : `how many ${card === ALL_ENERGY ? 'Energy in all' : card}${beside}`
+      : type === 'mulligan'
+        ? `which deck from a mulligan, ${difficulty}`
+        : type === 'tech'
+          ? `likely to play ${card}${beside}`
+          : `how many ${card === ALL_ENERGY ? 'Energy in all' : card}${beside}`
   return `${archetype}: ${asks} (${made})`
 }
 

@@ -9,6 +9,7 @@ import { CardDb } from '../../src/cards/db.ts'
 import type { CardData } from '../../src/cards/types.ts'
 import type { SavedList, SavedTournament } from '../decklists/standings.ts'
 import {
+  ARCHETYPE_DIFFICULTIES,
   areVariants,
   hardnessOf,
   type ArchetypeDifficulty,
@@ -45,9 +46,11 @@ const on = (date: string, ...lists: SavedList[]): SavedTournament => ({
 /** `count` archetype questions of each difficulty, or as many as there are. The made-up decks have few clues,
  *  so one may settle several. */
 const write = (tournaments: SavedTournament[], options: { seed: number; count: number }) =>
-  writeQuestions(tournaments, db, { ...options, repeats: true }).questions.filter(
-    (q) => q.type === 'archetype',
-  )
+  writeQuestions(tournaments, db, {
+    ...options,
+    repeats: true,
+    sorts: ARCHETYPE_DIFFICULTIES,
+  }).questions.filter((q) => q.type === 'archetype')
 
 // Four decks played equally, the same but for four copies of one Item each. Without that Item
 // each is at 25%, so all four would be right: one too many. With it that deck is at
@@ -706,12 +709,166 @@ describe('how hard a typed question is (owner, 2026-12-22)', () => {
   })
 })
 
+// Owner, 2026-12-23: from an opponent's mulligan, so no Basic Pokémon is shown.
+describe('a mulligan question', () => {
+  const isBasic = (name: string) => {
+    const card = cardOf(name)
+    return card.kind === 'pokemon' && card.stage === 'Basic'
+  }
+  const mulligans = (
+    name: string,
+    difficulty: ArchetypeDifficulty,
+    cards = LINES[name],
+    writer = lines,
+  ) =>
+    Array.from({ length: 40 }, (_, seed) =>
+      writer.askArchetype(list(name, cards), difficulty, seeded(seed), 'mulligan'),
+    ).filter((q) => q !== undefined)
+
+  it('shows no Basic, at any difficulty, where every other question shows one', () => {
+    // Night Stretcher alone tells Own, the most played. Only both Ultra Ball and Poké Pad tell Niche, the least.
+    const decks: [number, string, string[]][] = [
+      [180, 'Own', ['Night Stretcher']],
+      [60, 'Niche', ['Ultra Ball', 'Poké Pad']],
+      [120, 'Left', ['Ultra Ball']],
+      [120, 'Right', ['Poké Pad']],
+    ]
+    const lists = decks.flatMap(([n, name, own]) =>
+      times(n, list(name, { ...SHARED, ...Object.fromEntries(own.map((c) => [c, 4])) })),
+    )
+    const { questions } = writeQuestions([on('2026-12-20', ...lists)], db, {
+      seed: 1,
+      count: 20,
+      repeats: true,
+    })
+    const [mulligan, others] = [true, false].map((is) =>
+      questions.filter((q) => (q.type === 'mulligan') === is),
+    )
+    expect(new Set(mulligan.map((q) => q.difficulty))).toEqual(new Set(['easy', 'medium', 'hard']))
+    for (const q of mulligan) {
+      expect(sortOf(q)).toBe('mulligan')
+      expect(names(q).filter(isBasic)).toEqual([])
+      expect(q.cards.length).toBeGreaterThanOrEqual(3)
+      expect(q.cards.length).toBeLessThanOrEqual(10)
+    }
+    expect(others.length).toBeGreaterThan(60)
+    for (const q of others) expect(names(q).some(isBasic)).toBe(true)
+  })
+
+  it('shows an evolved Pokémon without what it evolves from, but none that gives the deck away', () => {
+    // Kirlia is in the archetype's name. Dreepy, which Drakloak evolves from, is a Basic.
+    const cards = { ...TRAINERS, Ralts: 4, Kirlia: 4, Dreepy: 4, Drakloak: 4, 'Night Stretcher': 3 }
+    const writer = questionWriter(
+      [...FIELD, on('2026-12-20', ...times(60, list('Kirlia Box', cards)))],
+      db,
+    )
+    for (const difficulty of ['easy', 'medium'] as const) {
+      const shown = mulligans('Kirlia Box', difficulty, cards, writer).flatMap(names)
+      expect(shown).toContain('Drakloak')
+      expect(shown).not.toContain('Kirlia')
+      expect(shown).not.toContain('Dreepy')
+    }
+  })
+
+  it('has four choices with one right answer when easy, with every basic Energy type', () => {
+    const easy = mulligans(
+      'Dragapult Blaziken',
+      'easy',
+      {
+        ...LINES['Dragapult Blaziken'],
+        Hilda: 4,
+      },
+      questionWriter(
+        [
+          on(
+            '2026-12-20',
+            ...Object.entries(LINES).flatMap(([name, cards]) =>
+              times(60, list(name, name === 'Dragapult Blaziken' ? { ...cards, Hilda: 4 } : cards)),
+            ),
+          ),
+        ],
+        db,
+      ),
+    )
+    expect(easy.length).toBeGreaterThan(0)
+    for (const q of easy) {
+      expect(q.choices).toHaveLength(4)
+      expect(q.answers.map((a) => a.archetype)).toEqual(['Dragapult Blaziken'])
+      expect(energy(q).sort()).toEqual(['Basic Fire Energy', 'Basic Psychic Energy'])
+    }
+  })
+
+  // Three decks that differ only in their Energy: one type settles Single, and Pair is the only one with
+  // both of its types, each of which another deck has too. All are played as much, so none is niche.
+  const BOX = { ...TRAINERS, 'Night Stretcher': 4, 'Energy Switch': 4, Crispin: 4, Budew: 4 }
+  const ENERGIES: Record<string, Record<string, number>> = {
+    Single: { ...BOX, 'Grass Energy': 12 },
+    Pair: { ...BOX, 'Fire Energy': 6, 'Psychic Energy': 6 },
+    Fire: { ...BOX, 'Fire Energy': 6, 'Water Energy': 6 },
+    Psychic: { ...BOX, 'Psychic Energy': 6, 'Water Energy': 6 },
+  }
+  const energies = questionWriter(
+    [
+      on(
+        '2026-12-20',
+        ...Object.entries(ENERGIES).flatMap(([name, cards]) => times(60, list(name, cards))),
+      ),
+    ],
+    db,
+  )
+
+  it('can show Energy when typed, and a clue of two types is no harder than a clue of one', () => {
+    const made = (name: string) => mulligans(name, 'medium', ENERGIES[name], energies)
+    const [one, two] = [made('Single'), made('Pair')]
+    expect(one.length).toBeGreaterThan(0)
+    expect(two.length).toBeGreaterThan(0)
+    for (const q of one) expect(q.clue).toEqual(['Basic Grass Energy'])
+    for (const q of two)
+      expect(q.clue.toSorted()).toEqual(['Basic Fire Energy', 'Basic Psychic Energy'])
+    // By hand, from the cards beyond the clue alone: 2 × (1 - beyond / 9) / 5.
+    for (const q of [...one, ...two])
+      expect(q.hardness).toBeCloseTo((2 * (1 - (q.cards.length - q.clue.length) / 9)) / 5, 5)
+  })
+
+  it('keeps to the hardness limits, and shows no card with the owner of the deck when typed', () => {
+    const cards = {
+      ...DECKS["Rocket's Honchkrow"],
+      "Team Rocket's Energy": 4,
+      "Team Rocket's Petrel": 4,
+      'Night Stretcher': 4,
+      Crispin: 4,
+      'Buddy-Buddy Poffin': 4,
+      'Crushing Hammer': 4,
+      Judge: 4,
+      Dawn: 4,
+    }
+    const writer = questionWriter(
+      [
+        ...FIELD.map((t) => ({
+          ...t,
+          lists: t.lists.filter((l) => l.archetype !== "Rocket's Honchkrow"),
+        })),
+        on('2026-12-20', ...times(60, list("Rocket's Honchkrow", cards))),
+      ],
+      db,
+    )
+    const medium = mulligans("Rocket's Honchkrow", 'medium', cards, writer)
+    expect(medium.length).toBeGreaterThan(0)
+    for (const q of medium) {
+      expect(q.hardness).toBeLessThanOrEqual(0.5)
+      expect(names(q).filter((n) => n.startsWith('Team Rocket'))).toEqual([])
+    }
+    const shown = mulligans("Rocket's Honchkrow", 'easy', cards, writer).flatMap(names)
+    expect(shown).toContain("Team Rocket's Petrel")
+  })
+})
+
 describe('what each archetype gave', () => {
   it('counts the questions of each sort, none included', () => {
     const { questions, gave } = writeQuestions(FIELD, db, { seed: 1, count: 30 })
     expect(gave.map((g) => g.archetype).toSorted()).toEqual(Object.keys(DECKS).toSorted())
     for (const g of gave)
-      for (const s of ['easy', 'medium', 'hard', 'count', 'energy', 'fact'] as const)
+      for (const s of ['easy', 'medium', 'hard', 'mulligan', 'count', 'energy', 'fact'] as const)
         expect(g[s].made).toBe(
           questions.filter((q) => q.archetype === g.archetype && sortOf(q) === s).length,
         )

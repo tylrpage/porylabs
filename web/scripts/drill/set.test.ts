@@ -155,7 +155,7 @@ describe('the questions of a set', () => {
     for (const q of about) expect(q.question).toMatchObject({ kinds: [other], oneKind: true })
   })
 
-  it('are 5 for each thing, with different cards shown, and an archetype 5 of each difficulty', () => {
+  it('are 5 for each thing, with different cards shown, and an archetype 5 of each difficulty, from a mulligan too', () => {
     const short = new Set(
       report.short.map((s) => [s.type, s.archetype, s.card, s.otherCard].join('|')),
     )
@@ -164,7 +164,8 @@ describe('the questions of a set', () => {
       expect(new Set(questions.map((q) => `${q.difficulty} ${shown(q)}`)).size).toBe(
         questions.length,
       )
-      if (!short.has(thing)) expect(questions).toHaveLength(thing.startsWith('archetype') ? 15 : 5)
+      if (!short.has(thing))
+        expect(questions).toHaveLength(/^(archetype|mulligan)/.test(thing) ? 15 : 5)
     }
     const alakazam = (difficulty: string) =>
       things.get('archetype|Alakazam||')!.filter((q) => q.difficulty === difficulty)
@@ -183,6 +184,22 @@ describe('the questions of a set', () => {
       const best = (choices as string[])[odds!.indexOf(Math.max(...odds!))]
       expect(answers).toEqual([best])
     }
+  })
+
+  it('are of a mulligan too, at each difficulty: a thing of its own, with no Basic shown', () => {
+    const mulligan = set.questions.filter((q) => q.type === 'mulligan')
+    expect(new Set(mulligan.map((q) => q.difficulty))).toEqual(new Set(['easy', 'medium', 'hard']))
+    for (const q of mulligan) {
+      expect([q.card, q.otherCard]).toEqual([null, null])
+      expect(q.question.choices?.length).toBe(q.difficulty === 'easy' ? 4 : undefined)
+      for (const { print } of q.question.cards)
+        expect(db.cardOfPrint(print)).not.toMatchObject({ stage: 'Basic' })
+    }
+    const all = made(FIELD).report.short.filter((s) => s.type === 'mulligan')
+    for (const s of all)
+      expect(reportText({ ...report, short: [s] })).toContain(
+        `${s.archetype}: which deck from a mulligan, ${s.difficulty} (${s.made})`,
+      )
   })
 
   it('never ask about one ACE SPEC beside another', () => {
@@ -227,11 +244,14 @@ describe('the mixed batches', () => {
       expect(batch).toHaveLength(20)
       expect(new Set(batch).size).toBe(20)
       expect(new Set(batch.map((q) => q.type))).toEqual(
-        new Set(['archetype', 'count', 'energy', 'fact', 'tech']),
+        new Set(['archetype', 'mulligan', 'count', 'energy', 'fact', 'tech']),
       )
       expect(new Set(batch.map((q) => q.difficulty))).toEqual(
         new Set(['easy', 'medium', 'hard', 'very hard']),
       )
+      // Owner, 2026-12-23: 2 from a mulligan, in place of 2 of the 8 others.
+      const of = (type: string) => batch.filter((q) => q.type === type).length
+      expect([of('archetype'), of('mulligan')]).toEqual([6, 2])
     }
   })
 

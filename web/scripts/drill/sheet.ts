@@ -28,7 +28,11 @@ import {
 type SheetArchetypeQuestion = Omit<ArchetypeQuestion, 'difficulty'> & {
   difficulty?: ArchetypeDifficulty
 }
-type SheetQuestion = SheetArchetypeQuestion | CountQuestion | TechQuestion
+type SheetQuestion =
+  | (SheetArchetypeQuestion & { type: 'archetype' })
+  | (SheetArchetypeQuestion & { type: 'mulligan' })
+  | CountQuestion
+  | TechQuestion
 
 export interface BadMark {
   markedAt: string
@@ -100,6 +104,7 @@ const LABEL: Record<Sort, string> = {
   easy: 'Easy',
   medium: 'Medium',
   hard: 'Hard',
+  mulligan: 'Mulligan',
   count: 'Card count',
   energy: 'Energy count',
   fact: 'Count from a fact',
@@ -130,7 +135,10 @@ function archetypeParts(q: SheetArchetypeQuestion, icons: ArchetypeIcons): Shown
       `<strong>${archetypeLabel(archetype, icons)}</strong> ${percent(odds)}`,
   )
   return {
-    asks: 'Which deck is this?',
+    asks:
+      q.type === 'mulligan'
+        ? 'Your opponent mulligans. Which deck is this?'
+        : 'Which deck is this?',
     answer: choices ? options(choices) : TYPED,
     rights: q.answers.map((a) => a.archetype),
     right: `<p>Right: ${answers.join(', ')}</p>`,
@@ -200,14 +208,15 @@ function section(
   icons: ArchetypeIcons,
 ): string {
   const { asks, answer, rights, right, made } =
-    q.type === 'archetype'
+    q.type === 'archetype' || q.type === 'mulligan'
       ? archetypeParts(q, icons)
       : q.type === 'tech'
         ? techParts(q, db)
         : countParts(q, db, `spread-${title.replace(/\W+/g, '-')}-${place}`)
   const sort = sortOf(q)
+  const label = sort && (sort === 'mulligan' ? `${LABEL[sort]}, ${q.difficulty}` : LABEL[sort])
   return `<section data-key="${escape(questionKey(q))}">
-<h2>${escape(title)}${sort ? ` (${LABEL[sort]})` : ''}: ${escape(asks)}</h2>
+<h2>${escape(title)}${label ? ` (${label})` : ''}: ${escape(asks)}</h2>
 <ul class="cards">${q.cards.map((c) => picture(c, db)).join('')}</ul>
 <div class="play" data-rights="${escape(JSON.stringify(rights))}">
 ${answer}
@@ -341,7 +350,7 @@ function filters(
 function deckTemplate(questions: SheetQuestion[], icons: ArchetypeIcons): string {
   const names = new Set([
     ...Object.keys(icons).filter(isArchetype),
-    ...questions.flatMap((q) => (q.type === 'archetype' ? q.odds.map((o) => o.archetype) : [])),
+    ...questions.flatMap((q) => ('odds' in q ? q.odds.map((o) => o.archetype) : [])),
   ])
   const decks = [...names].sort().map((name) => option(name, archetypeLabel(name, icons)))
   return `<template id="decks">${decks.join('')}</template>`

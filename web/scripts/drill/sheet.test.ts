@@ -415,6 +415,21 @@ describe('the drill sheet', () => {
     expect(hard).toContain('From before')
   })
 
+  it('shows mulligan questions on their own, each with its difficulty, and marks a bad one', async () => {
+    const cards = [shown('Drakloak'), shown('Switch'), shown('Ultra Ball')]
+    const mulligan: ArchetypeQuestion = { ...DRAGAPULT, type: 'mulligan', cards }
+    const sheet = await build(DRAGAPULT, mulligan, { ...EASY, type: 'mulligan', cards })
+    expect(await sheet.mark(mulligan, true, 'Unclear')).toBe(200)
+    const html = await sheet.page('?sort=mulligan')
+    expect(html).toContain('<a href="/?sort=mulligan" aria-current="page">Mulligan (2)</a>')
+    expect(html.match(/<section /g)).toHaveLength(2)
+    expect(html).toContain('(Mulligan, medium): Your opponent mulligans. Which deck is this?')
+    expect(html).toContain('(Mulligan, easy): Your opponent mulligans. Which deck is this?')
+    expect(html.match(/ checked/g)).toHaveLength(1)
+    expect(html).toContain('Unclear')
+    expect(await sheet.page('?sort=medium')).not.toContain('Unclear')
+  })
+
   it('still shows a mark saved before questions had a difficulty', async () => {
     const { difficulty: _, ...old } = DRAGAPULT
     const saved = [{ markedAt: '2026-12-21T00:00:00.000Z', note: 'An old one', question: old }]

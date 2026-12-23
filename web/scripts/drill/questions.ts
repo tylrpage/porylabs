@@ -54,10 +54,11 @@ export type ArchetypeDifficulty = (typeof ARCHETYPE_DIFFICULTIES)[number]
 /** Every count question is very hard, a cut above the rest (owner, 2026-12-22). */
 export type Difficulty = ArchetypeDifficulty | 'very hard'
 
-/** What one build writes as many of each: an archetype question by its difficulty, a count, a
- *  count from a deck fact, or one of the two tech questions. */
+/** What one build writes as many of each: an archetype question by its difficulty, or from a mulligan at
+ *  any, a count, a count from a deck fact, or one of the two tech questions. */
 export const SORTS = [
   ...ARCHETYPE_DIFFICULTIES,
+  'mulligan',
   'count',
   'energy',
   'fact',
@@ -68,7 +69,8 @@ export type Sort = (typeof SORTS)[number]
 
 /** "Which deck is this?" */
 export interface ArchetypeQuestion {
-  type: 'archetype'
+  /** `mulligan` asks it from an opponent's mulligan: no Basic Pokémon is shown, and Energy can be. */
+  type: 'archetype' | 'mulligan'
   difficulty: ArchetypeDifficulty
   /** The archetype of the list the cards are from: one of the right answers. */
   archetype: string
@@ -140,7 +142,11 @@ export interface TechQuestion {
   evidence?: { older: Evidence; newer: Evidence }
 }
 
-export type DrillQuestion = ArchetypeQuestion | CountQuestion | TechQuestion
+export type DrillQuestion =
+  | (ArchetypeQuestion & { type: 'archetype' })
+  | (ArchetypeQuestion & { type: 'mulligan' })
+  | CountQuestion
+  | TechQuestion
 
 /** Marks saved before 2026-12-22 have no difficulty, so no sort. */
 export function sortOf(q: DrillQuestion): Sort
@@ -151,6 +157,7 @@ export function sortOf(
   q: DrillQuestion | (Omit<ArchetypeQuestion, 'difficulty'> & { difficulty?: ArchetypeDifficulty }),
 ): Sort | undefined {
   if (q.type === 'archetype') return q.difficulty
+  if (q.type === 'mulligan') return q.type
   if (q.type === 'tech') return q.otherCard === undefined ? 'might-play' : 'goes-with'
   return q.type
 }
@@ -335,42 +342,50 @@ function candyLineOf(card: PokemonCard, deck: Deck, db: CardDb): Card[] | undefi
 
 /** What a hand is drawn from. */
 interface Hand {
-  /** Shown from the start. When empty, the first card is a Basic that `first` allows. */
+  /** Shown from the start. When empty, the first card is a Basic, but for a mulligan. */
   opening: Card[]
-  first: (card: Card) => boolean
-  rest: (card: Card) => boolean
+  /** What it can show. */
+  shows: (card: Card) => boolean
+  /** No Basic is shown, and an evolved Pokémon can be without what it evolves from: nothing is in play. */
+  isMulligan: boolean
   /** Shown once each, after the others. */
   energy: Card[]
   /** Different cards to show beyond what the question needs. */
   extra: number
 }
 
-const any = () => true
 /** Any cards, a Basic first, and a couple more than the question needs. */
-const ANY_HAND: Hand = { opening: [], first: any, rest: any, energy: [], extra: EXTRA_CARDS }
+const ANY_HAND: Hand = {
+  opening: [],
+  shows: () => true,
+  isMulligan: false,
+  energy: [],
+  extra: EXTRA_CARDS,
+}
 
 /** The kinds of cards each difficulty shows. */
 function handOf(
   difficulty: ArchetypeDifficulty,
+  isMulligan: boolean,
   deck: Deck,
   givesAway: (card: Card) => boolean,
   hasItsOwner: (card: Card) => boolean,
 ): Hand {
-  // An owner's name is a hint for easy questions only.
-  const isTrainer = (card: Card) =>
-    card.kind === 'trainer' && (difficulty === 'easy' || !hasItsOwner(card))
-  const plain = { opening: [], energy: [], extra: 0 }
-  const first = (c: Card) =>
-    c.kind === 'pokemon' && !givesAway(c) && (difficulty === 'easy' || !hasItsOwner(c))
-  const rest = (c: Card) => first(c) || isTrainer(c)
-  if (difficulty !== 'easy') return { ...plain, first, rest }
-  const energy = [...deck.keys()].filter((c) => c.kind === 'energy' && c.basic)
-  return { opening: [], first, rest, energy, extra: EXTRA_CARDS }
+  const isEasy = difficulty === 'easy'
+  const shows = (c: Card) => {
+    // An owner's name is a hint for easy questions only.
+    if (!isEasy && hasItsOwner(c)) return false
+    if (c.kind === 'pokemon') return !givesAway(c) && !(isMulligan && c.stage === 'Basic')
+    // An easy question has its Energy apart, below.
+    return c.kind === 'trainer' || (isMulligan && !isEasy)
+  }
+  const energy = isEasy ? [...deck.keys()].filter((c) => c.kind === 'energy' && c.basic) : []
+  return { opening: [], shows, isMulligan, energy, extra: isEasy ? EXTRA_CARDS : 0 }
 }
 
 /**
- * Draws copies from the deck, a Basic Pokémon first and then in the mix of a real game's first
- * turns, until `ask` makes a question of them: from 3 different cards, tried at each new one,
+ * Draws copies from the deck, a Basic Pokémon first (but for a mulligan) and then in the mix of a real game's
+ * first turns, until `ask` makes a question of them: from 3 different cards, tried at each new one,
  * and then with the hand's extra cards. A copy of a card already shown adds to its count.
  * Undefined if it still can't be asked at 10 cards, or with every card the hand can show.
  */
@@ -402,8 +417,8 @@ function draw<T>(
     for (const [card, { copies }] of deck) {
       const kind = mixKind(card)
       const left = copies - (shown.get(card) ?? 0)
-      const allowed = shown.size ? hand.rest(card) : kind === 'Basic' && hand.first(card)
-      if (left === 0 || !allowed || !canShow(card, names, db)) continue
+      const inTurn = hand.isMulligan || (shown.size ? canShow(card, names, db) : kind === 'Basic')
+      if (left === 0 || !inTurn || !hand.shows(card)) continue
       byKind.set(kind, [...(byKind.get(kind) ?? []), [card, left]])
       more ||= !shown.has(card)
     }
@@ -499,6 +514,7 @@ export const questionKey = (
 /** One thing that can be asked, an archetype's difficulties apart, and the lists to ask it from. */
 export interface Askable {
   sort: Sort
+  difficulty: Difficulty
   /** "Dragapult" for every Dragapult build, where deck facts and techs count them together. */
   archetype: string
   /** The card counted, or a tech question's right choice: its name, or a kind's print where a deck
@@ -816,12 +832,15 @@ export function questionWriter(
     return askTechOf(archetype, topic, list, random)
   }
 
-  /** An archetype question of this difficulty from the list, or undefined if it can't make one. */
+  /** An archetype question of this difficulty from the list, or from a mulligan of it. Undefined if it can't
+   *  make one. */
   const askArchetype = (
     list: SavedList,
     difficulty: ArchetypeDifficulty,
     random: () => number,
+    type: ArchetypeQuestion['type'] = 'archetype',
   ): ArchetypeQuestion | undefined => {
+    const isMulligan = type === 'mulligan'
     const { archetype } = list
     if (!isArchetype(archetype)) return undefined
     const deck = deckOf(list, db)
@@ -851,18 +870,24 @@ export function questionWriter(
         difficulty === 'easy' ? [archetype, ...wrong.slice(0, WRONG_CHOICES)].sort() : undefined
       // Asked only when a few of the cards rule out the rest, so the why can say which.
       const settled = clueText(
-        shown.map(([card]) => ({ name: card.name, listName: deck.get(card)!.listName })),
+        shown.map(([card]) => ({
+          name: card.name,
+          listName: deck.get(card)!.listName,
+          isEnergy: isMulligan && card.kind === 'energy',
+        })),
         answers.map((a) => a.archetype),
         choices,
         byArchetype,
       )
       if (!settled) return undefined
-      const { why, clue, alone } = settled
-      const hardness = hardnessOf(shown.length, clue.length, alone, nicheOf(archetype))
+      const { why, clue, size, alone } = settled
+      // As many cards beyond the clue as are shown, however many its Energy is.
+      const beyond = shown.length - clue.length
+      const hardness = hardnessOf(beyond + size, size, alone, nicheOf(archetype))
       if (difficulty === 'medium' && hardness > MEDIUM_MOST) return undefined
       if (difficulty === 'hard' && hardness < HARD_LEAST) return undefined
       return {
-        type: 'archetype',
+        type,
         difficulty,
         archetype,
         cards: shown.map(shownCard),
@@ -876,6 +901,7 @@ export function questionWriter(
     }
     const hand = handOf(
       difficulty,
+      isMulligan,
       deck,
       (card) => isGiveaway(card, archetype),
       (card) => sharesOwner(card, archetype),
@@ -911,6 +937,7 @@ export function questionWriter(
     const ofArchetypes = archetypes.flatMap(({ name: archetype, known }): Askable[] => [
       ...ARCHETYPE_DIFFICULTIES.map((sort) => ({
         sort,
+        difficulty: sort,
         archetype,
         card: null,
         otherCard: null,
@@ -918,8 +945,20 @@ export function questionWriter(
         lists: known,
         ask: (list: SavedList, random: () => number) => askArchetype(list, sort, random),
       })),
+      ...ARCHETYPE_DIFFICULTIES.map((difficulty) => ({
+        sort: 'mulligan' as const,
+        difficulty,
+        archetype,
+        card: null,
+        otherCard: null,
+        about: `mulligan ${difficulty}`,
+        lists: known,
+        ask: (list: SavedList, random: () => number) =>
+          askArchetype(list, difficulty, random, 'mulligan'),
+      })),
       ...topicsOf(archetype).map((topic) => ({
         sort: topic.type,
+        difficulty: 'very hard' as const,
         archetype,
         card: topic.card,
         otherCard: null,
@@ -934,6 +973,7 @@ export function questionWriter(
         return [
           ...factTopicsOf(archetype).map((topic) => ({
             sort: 'fact' as const,
+            difficulty: 'very hard' as const,
             archetype,
             card: topic.oneKind ? topic.kinds[0] : topic.card,
             otherCard: topic.otherCard,
@@ -944,6 +984,7 @@ export function questionWriter(
           })),
           ...techTopicsOf(archetype).map((topic) => ({
             sort: topic.given ? ('goes-with' as const) : ('might-play' as const),
+            difficulty: topic.given ? ('hard' as const) : ('easy' as const),
             archetype,
             card: topic.card,
             otherCard: topic.given?.saved ?? null,
@@ -975,7 +1016,14 @@ export function writeQuestions(
     count,
     icons,
     repeats = false,
-  }: { seed: number; count: number; icons?: ArchetypeIcons; repeats?: boolean },
+    sorts = SORTS,
+  }: {
+    seed: number
+    count: number
+    icons?: ArchetypeIcons
+    repeats?: boolean
+    sorts?: readonly Sort[]
+  },
 ): { questions: DrillQuestion[]; gave: Gave[]; facts: DeckFact[]; failed: number } {
   const { archetypes, askArchetype, askCount, askFact, askTech, facts, failed } = questionWriter(
     tournaments,
@@ -989,6 +1037,7 @@ export function writeQuestions(
       easy: none(),
       medium: none(),
       hard: none(),
+      mulligan: none(),
       count: none(),
       energy: none(),
       fact: none(),
@@ -1002,22 +1051,29 @@ export function writeQuestions(
   const settled = new Set<string>()
   /** What a question teaches: an archetype question's clue, the deck fact, or the card asked about. */
   const lessonOf = (q: DrillQuestion): string => {
-    if (q.type === 'archetype') return q.clue.toSorted().join()
+    if (q.type === 'archetype' || q.type === 'mulligan') return q.clue.toSorted().join()
     const { evidence } = q
     const fact = facts.findIndex((f) => f.links.some((l) => l.older === evidence?.older))
     return fact < 0 ? `${q.archetype} ${q.card}` : `fact ${fact}`
   }
-  for (const sort of decks.length ? SORTS : []) {
+  for (const sort of decks.length ? sorts : []) {
     let made = 0
     for (
       let picks = 0;
       made < count &&
       picks <
-        count * PICKS[sort === 'easy' || sort === 'medium' || sort === 'hard' ? 'deck' : 'other'];
+        count *
+          PICKS[
+            sort === 'easy' || sort === 'medium' || sort === 'hard' || sort === 'mulligan'
+              ? 'deck'
+              : 'other'
+          ];
       picks++
     ) {
       const { known, gave } = pick(decks, (a) => a.played, random)
       gave[sort].tried++
+      // Each difficulty of a mulligan question in turn, so its section has all three.
+      const difficulty = ARCHETYPE_DIFFICULTIES[picks % ARCHETYPE_DIFFICULTIES.length]
       for (let tries = 0; tries < LISTS; tries++) {
         // An entry, not a distinct list: a list comes up as often as it was played.
         const list = pick(known, () => 1, random)
@@ -1028,7 +1084,9 @@ export function writeQuestions(
               ? askCount(list, sort, random)
               : sort === 'goes-with' || sort === 'might-play'
                 ? askTech(list, sort, random)
-                : askArchetype(list, sort, random)
+                : sort === 'mulligan'
+                  ? askArchetype(list, difficulty, random, sort)
+                  : askArchetype(list, sort, random)
         if (!question || questions.has(questionKey(question))) continue
         // Each lesson once in a sort (owner, 2026-12-22).
         const lesson = `${sort} ${lessonOf(question)}`

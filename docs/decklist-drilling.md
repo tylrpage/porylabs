@@ -2,7 +2,7 @@
 
 The page where a player practises reading a deck from a few of its cards (M10). Why it is built
 this way, and the model behind it: [ADR 0016](adr/0016-decklist-drilling-from-real-lists.md). Status:
-designed 2026-12-21; the model, the archetype and count questions, the deck facts with their questions, the tech questions, the drill sheet, and the day's set (as a file) are built
+designed 2026-12-21; the model, the archetype, mulligan and count questions, the deck facts with their questions, the tech questions, the drill sheet, and the day's set (as a file) are built
 (`web/scripts/drill/`), the page isn't. **(owner)** marks what the owner decided; the rest is proposed.
 
 ## The page
@@ -16,6 +16,7 @@ designed 2026-12-21; the model, the archetype and count questions, the deck fact
 |---|---|---|
 | Archetype, easy | Which deck is this? | Four choices, the wrong ones similar decks (owner) |
 | Archetype, medium or hard | Which deck is this? | Typing, then picking from every archetype (owner) |
+| Mulligan (owner) | Which deck is this?, from an opponent's mulligan | As an archetype question of its difficulty |
 | Staple count | How many copies of this card? | 0 to 4 (owner) |
 | Energy count | How many basic Metal Energy? or: how many Energy in all? (owner) | A number |
 | Tech (owner) | Which of these is this deck likely to play? | Four choices, one right |
@@ -148,7 +149,7 @@ question should be like.
 **An owner's name is an easy hint** (owner, 2026-12-22): N's PP Up for N's Zoroark, or a Team Rocket's card for Rocket's
 Honchkrow, is fine in an easy question. Medium and hard ones don't show a card with the archetype's owner in its name.
 
-**Mulligan questions** (owner, 2026-12-23; not built): "Which deck is this?" from an opponent's mulligan, so no Basic
+**Mulligan questions** (owner, 2026-12-23): "Which deck is this?" from an opponent's mulligan, so no Basic
 is shown. They are their own section, and each is easy, medium or hard by the same rules and the same
 hardness as above. Count questions always show a Basic: they are what a player asks during the game,
 with the opponent's Pokémon in play.
@@ -159,6 +160,20 @@ questions (owner, 2026-12-23), not the 7 or 14 of a real mulligan.
 Energy can be shown at every difficulty, but it tends to give the deck away sooner, so it must make a question easier
 (owner, 2026-12-23). The hardness already counts Energy like any card shown: one that says a lot alone lowers it. Whether that is
 enough is judged on the drill sheet.
+
+What the first mulligan questions settle (proposed):
+- **All the Energy of a clue counts as one card** in the hardness, and what it says alone is what it says together. Of the
+  clues that settle a question, the one that counts as the fewest cards is used. So two Energy types that settle it
+  are no harder than one, and no Energy shown makes a question harder.
+- **An easy one shows its Energy like any easy question:** every basic type, once each. A medium or hard one draws basic and
+  special Energy with the other cards, in the mix of a real game without its Basics.
+- **An owner's name** on an Energy is a hint too: no Team Rocket's Energy in a medium or hard one for Rocket's Honchkrow.
+- **Only Basic Pokémon are left out.** A Fossil can be shown: in the hand it is an Item, so it can't start the game
+  ([TPCi Rules Team, 2026-04-02](https://compendium.pokegym.net/?s=fossil+setup)). So can Cinderace, whose player may mulligan all the same
+  ([Mega Evolution FAQ, 2025-09-25](https://compendium.pokegym.net/?s=Explosiveness)).
+- **It is a type of its own** in the day's set, so a missed one comes back as another mulligan.
+
+On the lists up to 2026-12-22, 25 archetypes could be asked about at easy, 26 at medium and 27 at hard.
 
 An evolved Pokémon can be shown without what it evolves from, since nothing is in play. The rules on giving the
 archetype away are those of the other archetype questions (owner, 2026-12-23).
@@ -173,7 +188,7 @@ What the first questions of each difficulty settle (proposed):
   counts towards the 10 cards. It is asked once the cards leave one right answer, so something shown tells it from
   the decks most like it, such as Crushing Hammer for Dragapult. Two more cards than it needs are added, or as many as
   the list has.
-- **Energy** is in easy questions only, except in mulligan questions.
+- **Energy** is in easy questions only, except in mulligan questions (above).
 - **Similar decks:** the wrong choices are the archetypes, of those with 60 or more entries, whose average
   list shares the most cards with the right one's, copy for copy, leaving out every right answer.
   Dragapult's nearest are the other Dragapult decks. The four are listed by name.
@@ -323,7 +338,7 @@ What the first count questions settle (proposed):
 a page on this computer only, for the owner to judge: the cards, the right answers with their
 odds, the why, and the other archetypes' odds, the spread of counts or how many lists play each choice. It isn't part of the site. `-- --seed 2` gives
 other questions, `-- --count 40` more (of each sort; 20 if not given). Links at the top
-show one sort at a time: easy, medium and hard archetype questions, card counts, Energy counts, counts from a fact, and
+show one sort at a time: easy, medium and hard archetype questions, mulligan questions (each with its difficulty, in turn), card counts, Energy counts, counts from a fact, and
 the two tech questions. Another link (`/facts`) lists every deck fact, with the lists it
 rests on and how it did in the newer ones. The build prints how many questions each archetype gave, of the times it was
 picked. The lists come from `node tools/deck-reading/fetch.mjs`.
@@ -377,12 +392,12 @@ set is. If the set is refused it says why, and the last file stays. The same day
 
 What it settles (proposed; `web/scripts/drill/set.ts`):
 - **5 questions for each thing**, no two showing the same cards. An archetype has 5 of each
-  difficulty, so the difficulty filter has enough to ask.
+  difficulty, and 5 more of each from a mulligan, so the difficulty filter has enough to ask.
 - **Not asked:** a thing no well-known list can show.
 - **How a question was made** (the odds, the spread, what the fact rests on) is kept apart from what the
   page needs, for the developer view. It leaves out how many lists an archetype has in all, which would hint
   at its share of the field.
-- **100 mixed batches of 20**, each with 8 archetype questions (3 easy, 3 medium, 2 hard), 4 card
+- **100 mixed batches of 20**, each with 6 archetype questions (2 of each difficulty), 2 mulligan questions, 4 card
   counts, 2 Energy counts, 3 counts from a fact and 3 tech questions, in a mixed order. A batch asks about a thing
   once where it can.
 - **Archetypes in the batches:** over all of them, each has its share of recent entries. Few archetypes
@@ -454,9 +469,9 @@ other endpoints.
 
 | Field | Holds |
 |---|---|
-| type | archetype, count, Energy count, tech, or count from a deck fact |
+| type | archetype, mulligan, count, Energy count, tech, or count from a deck fact |
 | archetype | the deck it is about |
-| card | the card counted, or a tech question's right choice; empty for an archetype question |
+| card | the card counted, or a tech question's right choice; empty for an archetype or mulligan question |
 | other card | the deck fact's other card, else empty: it tells the two tech questions apart |
 | difficulty | easy, medium, hard, very hard |
 | question | the cards shown, the choices, the right answers and the why |

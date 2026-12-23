@@ -285,7 +285,7 @@ Beside M9.1 and M9.2: the cards the test decklists miss (108 on 2026-12-22), don
   2026-12-21): a public page that shows some of a deck's cards and asks its archetype, or how
   many copies of a card it plays. A daily job writes the questions; the site serves them in
   batches. Designed in `docs/decklist-drilling.md`; the accuracy test behind it is done
-  (`tools/deck-reading/`), and archetype, count and tech questions, and deck facts with theirs, are
+  (`tools/deck-reading/`), and archetype, mulligan, count and tech questions, and deck facts with theirs, are
   written to a local drill sheet, and a full day's set to a file
 - ☐ The same model in the replay view, for finished games: archetype labels on Replays, and
   copies left. Never a public lookup

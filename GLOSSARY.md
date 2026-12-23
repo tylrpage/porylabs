@@ -643,6 +643,10 @@ One question on the Decklist drilling page: some cards of a real deck, and eithe
 "how many copies of this card?", or how much Energy, or which of four cards it is likely to play.
 _Avoid_: question alone (that is the import's), quiz
 
+**Mulligan question**:
+A drill question that asks "which archetype?" from an opponent's mulligan: it shows no Basic Pokémon, and can show Energy.
+_Avoid_: archetype question for one of these (that one shows a Basic)
+
 **Kind** (of a Pokémon):
 One of several different cards that share a name, such as the two Dunsparce. Prints with the same
 text are the same kind.

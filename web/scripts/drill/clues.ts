@@ -8,6 +8,9 @@ export interface Clue {
   name: string
   /** As the lists write it. */
   listName: string
+  /** All of a clue's Energy counts as one card, so that no Energy shown makes a question harder (owner,
+   *  2026-12-23). Set in mulligan questions only: no other question's hardness meets Energy. */
+  isEnergy?: boolean
 }
 
 /** Cards settle it when the right decks hold this much of the lists that play them all, with every deck
@@ -26,7 +29,9 @@ export interface Settled {
   why: string
   /** The cards the why names. */
   clue: string[]
-  /** 0 to 1: how far the card that says the most settles it by itself. */
+  /** How many cards the clue takes together, its Energy as one. */
+  size: number
+  /** 0 to 1: how far the card that says the most settles it by itself, or the Energy together. */
   alone: number
 }
 
@@ -63,6 +68,31 @@ function playersOf(lists: ListsOf, listName: string): Map<string, Uint8Array> {
       ]),
     )
     byCard.set(listName, made)
+  }
+  return made
+}
+
+/** Some of the cards shown, a bit for each. */
+interface CardSet {
+  set: number
+  cards: number
+  /** How many cards it counts as, its Energy as one. */
+  size: number
+}
+const setsKnown = new Map<string, CardSet[]>()
+
+/** The sets of so many cards that are few enough for a clue. Kept, since every question asks for them. */
+function setsOf(shown: number, energy: number): CardSet[] {
+  const bits = (set: number) => set.toString(2).replaceAll('0', '').length
+  const key = `${shown} ${energy}`
+  let made = setsKnown.get(key)
+  if (!made) {
+    made = Array.from({ length: 1 << shown }, (_, set) => ({
+      set,
+      cards: bits(set),
+      size: bits(set & ~energy) + (set & energy ? 1 : 0),
+    })).filter((s) => s.cards > 0 && s.cards <= MOST_CLUES)
+    setsKnown.set(key, made)
   }
   return made
 }
@@ -105,24 +135,26 @@ export function clueText(
   const held = (of: Lists[], set: number) =>
     of.reduce((sum, d) => sum + d.weight * share(d, set), 0)
 
-  const ofSize = (size: number) =>
-    Array.from({ length: 1 << cards.length }, (_, set) => set)
-      .filter((set) => set.toString(2).replaceAll('0', '').length === size)
-      .map((set) => {
-        const own = held(inside, set)
-        const others = held(outside, set)
-        return { set, own, others, fit: own ? own / (own + others) : 0 }
-      })
-  const alone = Math.max(...ofSize(1).map((c) => c.fit))
-  for (let size = 1; size <= Math.min(MOST_CLUES, cards.length); size++) {
-    const settling = ofSize(size)
-      .filter(({ set, fit }) => fit >= SETTLED && inside.every((d) => share(d, set) >= PLAYED))
-      .sort((a, b) => b.fit * b.own - a.fit * a.own)
-    if (settling.length) return { ...sentences(settling[0].set, settling[0].others > 0), alone }
-  }
+  const energy = cards.reduce((set, { isEnergy }, i) => (isEnergy ? set | (1 << i) : set), 0)
+  const sets = setsOf(cards.length, energy)
+  const fits = (of: CardSet[]) =>
+    of.map(({ set }) => {
+      const own = held(inside, set)
+      const others = held(outside, set)
+      return { set, own, others, fit: own ? own / (own + others) : 0 }
+    })
+  const alone = Math.max(...fits(sets.filter((s) => s.size === 1)).map((c) => c.fit))
+  for (let size = 1; size <= MOST_CLUES; size++)
+    for (let count = size; count <= MOST_CLUES; count++) {
+      const settling = fits(sets.filter((s) => s.size === size && s.cards === count))
+        .filter(({ set, fit }) => fit >= SETTLED && inside.every((d) => share(d, set) >= PLAYED))
+        .sort((a, b) => b.fit * b.own - a.fit * a.own)
+      if (settling.length)
+        return { ...sentences(settling[0].set, settling[0].others > 0), size, alone }
+    }
   return undefined
 
-  function sentences(set: number, nearly: boolean): Omit<Settled, 'alone'> {
+  function sentences(set: number, nearly: boolean): Pick<Settled, 'why' | 'clue'> {
     const clue = cards.flatMap(({ name }, i) => (set & (1 << i) ? [{ name, bit: 1 << i }] : []))
     const names = all(clue.map((c) => c.name))
     const one = right.length === 1
