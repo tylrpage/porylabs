@@ -162,15 +162,26 @@ cards seen going back into a deck the player doesn't know, whose chances are the
 - **Splitting**: otherwise it splits by how many it has of one more class, while it is likely enough (`SPLIT_LEAST`,
   `SPLIT_WINS`). The classes whose cards most often closed a group come first. Past that it keeps the odds of the
   lines all its hands have, a floor. So the search splits by what has won so far, not by the card one line asked for:
-  that was built and measured too (2026-12-22), and found no better odds on the five questions below.
+  that was built and measured too (2026-12-22), and found no better odds on the five questions below
+  ([ADR 0012](adr/0012-draw-groups-split-on-demand.md), "In the forward search").
 - **The other passes** tell every class apart at once, as the finest groups need fewer positions to finish: with coarse
   passes alone "2 Riolu and Makuhita" at Lucario 26 took 236,000 positions, not 68,000. A coarse pass gives way
   once the coarse ones have taken as many positions as the others (up to 25,000), then one for each 10 of theirs
   (`COARSE_FIRST`, `COARSE_SHARE`). Either kind uses what the other finished.
 
 The finished odds are the same without coarse passes: every small board of the word and pair checks is searched both
-ways (2026-12-22: 172,631 questions), and a board where two hands of one group leave different decks for a later
-draw is worked by hand (`solver/src/solver/tests/draw_groups.rs`).
+ways (2026-12-22: 184,529 questions, none different), and a board where two hands of one group leave different decks
+for a later draw is worked by hand (`solver/src/solver/tests/draw_groups.rs`).
+
+**What is kept of a position or a draw** holds only as far as it was worked out:
+
+- A play that read a card the group counts together has no odds in that group, checked before its draw is looked up: the
+  same draw may be known from a play that read none (62.3%, not 61.1%, on a board worked by hand).
+- "At most this, with this reach left" may end a position early, but it is done at any reach only when every play was
+  tried or the bound is reached. Until 2026-12-22 it was kept as done, in both kinds of pass, and a few small boards
+  finished too low, by up to 0.001 points.
+- A draw left early, once it can't beat what it has to, is worth at most that, whatever the rounding.
+- The bound counts what may come out of the prizes with every draw still to come, also where none is left.
 
 **Left out**, all of which can only lower the odds: a play whose only gain is a thinner deck,
 and what isn't known (above).
@@ -203,7 +214,7 @@ in attacks, only Supporters have them, each needs another Stadium, one Stadium o
 test lists the boards left out: two that take each other's Ability away, where the engine stops, and two
 Items that take each other back from the discard pile, a turn that never ends. The
 suite asks the questions of one board in 60; the full run is by hand
-(`cargo test --lib every_pair_of -- --ignored --nocapture`, about 150 s for 13,800 boards).
+(`cargo test --lib every_pair_of -- --ignored --nocapture`, about 4 minutes for 14,415 boards).
 Every board of two copies of one card is in the suite (`two_copies_have`, about 2 s). The suite's tests of
 words and pairs take 7 to 9 s in all.
 
@@ -236,9 +247,14 @@ With coarse passes (the same day, thinning off, before and after): 164 level, no
 the 227 finish both times, with the same odds. The five questions behind for lack of time went past the site's solver:
 alakazam-gengar 30, Abra 63.4% to 86.4%, Kadabra and Abra 63.4% to 85.3%, Dunsparce and Alakazam 63.4% to 79.8% (the site's
 78.9%); alakazam-mlucario 70 61.4% to 80.2% (67.3%), 72 62.3% to 72.5% (71.0%). Of the 37 cut off, 20 are higher and 7
-lower: six by 0.01 to 0.5 points, and alakazam-dragapult 68, Kadabra and Dudunsparce, 33.9% to 28.3%. Groups for each draw on those five, over all passes in 20 s, before
+lower: six by 0.01 to 0.5 points, and alakazam-dragapult 68, Kadabra and Dudunsparce, 33.9% to 28.3%.
+The questions that finish take about 30% longer (38 s to 50 s in all, at most 1.7 s more on one); the owner accepted both. Groups for each draw on those five, over all passes in 20 s, before
 and after (the four-card draw, which has the most): 570 to 69, 633 to 137, 787 to 176, 82 to 18 and 187 to 21. The
 full passes' own draws have as many as before.
+
+On the final code (the same day, with #270's changes to relevance): the same 190 finish with the same odds, 164 level, 60
+ahead, 1 behind. All five are still past the site's solver: 87.2%, 85.3%, 79.8%, 80.2% and 72.5%. Of the 37 cut off, 21 are higher than
+before coarse passes and 8 lower: the eighth is alakazam-dragapult 41, Alakazam and Dudunsparce, 64.5% to 64.1%.
 
 **Test lines.** `docs/test-lines.md` holds complicated lines from the owner with their exact odds,
 worked out apart from the solver. The ones whose cards all have card files are tests
