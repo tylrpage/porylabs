@@ -1,4 +1,4 @@
-// The drill sheet: drill questions on one local page for the owner to judge, as pictures of the
+// The drill sheet: drill questions on one local page for the owner to answer and judge, as pictures of the
 // cards shown, the choices, the right answers with their odds or the spread of counts, and the why. A question can be marked as bad
 // with a note. Marks are saved to a file as they are made, each with its whole question, so they
 // outlive a rebuild, new lists and new rules. A page opened from disk can't save a file, so the
@@ -9,7 +9,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { CardDb } from '../../src/cards/db.ts'
 import type { ArchetypeIcons } from '../decklists/standings.ts'
 import type { DeckFact, Evidence, FactLink } from './facts.ts'
-import type { ArchetypeOdds } from './model.ts'
+import { type ArchetypeOdds, isArchetype } from './model.ts'
 import { ALL_ENERGY, type CountShare, countsText } from './counts.ts'
 import {
   type ArchetypeQuestion,
@@ -60,7 +60,7 @@ const ESCAPES: Record<string, string> = {
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ESCAPES[c])
 const percent = (x: number) => `${Math.round(100 * x)}%`
 
-function picture({ print, name, count }: ShownCard, db: CardDb): string {
+function picture({ print, name, count }: ShownCard, db: CardDb, tag: 'li' | 'span' = 'li'): string {
   const card = db.cardOfPrint(print)
   const backup = card?.imageBackup
     ? ` onerror="this.onerror=null;this.src='${escape(card.imageBackup)}'"`
@@ -69,7 +69,7 @@ function picture({ print, name, count }: ShownCard, db: CardDb): string {
     ? `<img src="${escape(card.image)}" alt="" width="150" loading="lazy"${backup}>`
     : ''
   const copies = count > 1 ? ` <b>×${count}</b>` : ''
-  return `<li>${image}<span>${escape(name)}${copies}</span></li>`
+  return `<${tag}>${image}<span>${escape(name)}${copies}</span></${tag}>`
 }
 
 /** An archetype as Limitless shows it: its Pokémon's icons, then its name. */
@@ -83,6 +83,15 @@ function archetypeLabel(archetype: string, icons: ArchetypeIcons): string {
 
 const oddsLine = (odds: ArchetypeOdds[]) =>
   odds.map(({ archetype, odds }) => `${escape(archetype)} ${percent(odds)}`).join(', ')
+
+/** One answer to click. `share` shows on it once the question is answered. */
+const option = (value: string, label: string, share?: string) =>
+  `<button type="button" value="${escape(value)}">${label}${share === undefined ? '' : `<span class="share" hidden>${share}</span>`}</button>`
+const options = (all: string[]) => `<div class="options">${all.join('')}</div>`
+/** Typing narrows every archetype down to a few to click. */
+const TYPED = `<label>Type a deck <input class="deck" autocomplete="off"></label>
+<div class="options"></div>`
+const NUMBER = `<form><label>How many? <input class="number" type="number" min="0" max="60" required></label> <button>Answer</button></form>`
 
 const LABEL: Record<Sort, string> = {
   easy: 'Easy',
@@ -98,7 +107,11 @@ const LABEL: Record<Sort, string> = {
 /** What a question asks, and what it shows under the cards. */
 interface Shown {
   asks: string
-  /** HTML. */
+  /** HTML: what is answered with. */
+  answer: string
+  /** What `answer` can give that is right. */
+  rights: string[]
+  /** HTML, shown once answered. */
   right: string
   /** HTML: how the question was made. */
   made: string
@@ -107,16 +120,17 @@ interface Shown {
 function archetypeParts(q: SheetArchetypeQuestion, icons: ArchetypeIcons): Shown {
   const right = new Set(q.answers.map((a) => a.archetype))
   const others = q.odds.filter((o) => !right.has(o.archetype))
-  const choices = q.choices
-    ? `<p>Choices:</p>\n<ul class="choices">${q.choices.map((c) => `<li>${archetypeLabel(c, icons)}</li>`).join('')}</ul>\n`
-    : ''
+  const oddsOf = (name: string) => q.odds.find((o) => o.archetype === name)?.odds ?? 0
+  const choices = q.choices?.map((c) => option(c, archetypeLabel(c, icons), percent(oddsOf(c))))
   const answers = q.answers.map(
     ({ archetype, odds }) =>
       `<strong>${archetypeLabel(archetype, icons)}</strong> ${percent(odds)}`,
   )
   return {
     asks: 'Which deck is this?',
-    right: `${choices}<p>Right: ${answers.join(', ')}</p>`,
+    answer: choices ? options(choices) : TYPED,
+    rights: q.answers.map((a) => a.archetype),
+    right: `<p>Right: ${answers.join(', ')}</p>`,
     made: `The cards are from: ${escape(q.archetype)}. Not right: ${oddsLine(others) || 'nothing at 1% or more'}.`,
   }
 }
@@ -139,13 +153,17 @@ const restsOn = (evidence: CountQuestion['evidence']) =>
 
 function techParts(q: TechQuestion, db: CardDb): Shown {
   const other = q.otherCard && (db.cardOfPrint(q.otherCard)?.name ?? q.otherCard)
-  const choices = q.choices.map((c) => picture({ ...c, count: 1 }, db)).join('')
+  const choices = q.choices.map((c) =>
+    option(c.name, picture({ ...c, count: 1 }, db, 'span'), shareText(c.share)),
+  )
   const shares = q.choices.map((c) => `${escape(c.name)} ${shareText(c.share)}`).join(', ')
   return {
     asks: other
       ? `This ${q.archetype} deck shows ${other}. Which of these is it likely to play too?`
       : `Which of these do some ${q.archetype} decks play?`,
-    right: `<p>Choices:</p>\n<ul class="cards">${choices}</ul>\n<p>Right: <strong>${escape(q.answer)}</strong></p>`,
+    answer: options(choices),
+    rights: [q.answer],
+    right: `<p>Right: <strong>${escape(q.answer)}</strong></p>`,
     made: `Lists ${other ? `with ${escape(other)} ` : ''}that play each choice: ${shares}.${restsOn(q.evidence)}`,
   }
 }
@@ -162,9 +180,12 @@ function countParts(q: CountQuestion, db: CardDb): Shown {
   const kinds = q.kinds.map((print) => picture({ print, name: q.card, count: 1 }, db)).join('')
   const counted = kinds ? `<p>Counted:</p>\n<ul class="cards">${kinds}</ul>\n` : ''
   const other = q.otherCard && (db.cardOfPrint(q.otherCard)?.name ?? q.otherCard)
+  const upTo4 = q.type !== 'energy' && Math.max(...q.answers) <= 4
   return {
     asks: `How many ${what} does this ${q.archetype} deck play?`,
-    right: `${counted}<p>Right: <strong>${countsText(q.answers)}</strong></p>`,
+    answer: `${counted}${upTo4 ? options([0, 1, 2, 3, 4].map((n) => option(String(n), String(n)))) : NUMBER}`,
+    rights: q.answers.map(String),
+    right: `<p>Right: <strong>${countsText(q.answers)}</strong></p>`,
     made: `Lists ${other ? `with ${escape(other)} ` : ''}that play each count: ${spreadLine(q.spread)}.${restsOn(q.evidence)}`,
   }
 }
@@ -176,7 +197,7 @@ function section(
   db: CardDb,
   icons: ArchetypeIcons,
 ): string {
-  const { asks, right, made } =
+  const { asks, answer, rights, right, made } =
     q.type === 'archetype'
       ? archetypeParts(q, icons)
       : q.type === 'tech'
@@ -186,21 +207,71 @@ function section(
   return `<section data-key="${escape(questionKey(q))}">
 <h2>${escape(title)}${sort ? ` (${LABEL[sort]})` : ''}: ${escape(asks)}</h2>
 <ul class="cards">${q.cards.map((c) => picture(c, db)).join('')}</ul>
+<div class="play" data-rights="${escape(JSON.stringify(rights))}">
+${answer}
+<button type="button" class="reveal">Show the answer</button>
+<p class="result" role="status"></p>
+</div>
+<div class="answer" hidden>
 ${right}
 <p>Why: ${escape(q.why)}</p>
 <p class="made">${made}</p>
+</div>
 <div class="mark"><label><input type="checkbox"${mark ? ' checked' : ''}> Bad question</label>
 <label>Note <textarea rows="2">${escape(mark?.note ?? '')}</textarea></label>
 <span role="status"></span></div>
 </section>`
 }
 
-/** Saves a question's mark when its box or note changes. Typing a note marks it. */
+/** Colours the answer given and the right ones, then shows the rest. Saves a question's mark when its box or
+ *  note changes. Typing a note marks it. */
 const SCRIPT = `
+const decks = [...(document.querySelector('#decks')?.content.children ?? [])]
 for (const section of document.querySelectorAll('section')) {
-  const box = section.querySelector('input')
-  const note = section.querySelector('textarea')
-  const status = section.querySelector('[role=status]')
+  const play = section.querySelector('.play')
+  const choices = play.querySelector('.options')
+  const typed = play.querySelector('.deck')
+  const form = play.querySelector('form')
+  const reveal = play.querySelector('.reveal')
+  const rights = JSON.parse(play.dataset.rights)
+  const answer = (given) => {
+    if (typed) {
+      const kept = decks.filter((d) => d.value === given || rights.includes(d.value))
+      choices.replaceChildren(...kept.map((d) => d.cloneNode(true)))
+    }
+    for (const button of choices?.children ?? []) {
+      button.disabled = true
+      if (rights.includes(button.value)) button.className = 'right'
+      else if (button.value === given) button.className = 'wrong'
+    }
+    for (const share of play.querySelectorAll('.share')) share.hidden = false
+    for (const control of play.querySelectorAll('input, form button')) control.disabled = true
+    const right = rights.includes(given)
+    const result = play.querySelector('.result')
+    result.textContent = given === undefined ? '' : right ? 'Right' : 'Wrong'
+    result.className = 'result ' + (right ? 'right' : 'wrong')
+    reveal.hidden = true
+    section.querySelector('.answer').hidden = false
+  }
+  choices?.addEventListener('click', (e) => {
+    const button = e.target.closest('button')
+    if (button && !button.disabled) answer(button.value)
+  })
+  typed?.addEventListener('input', () => {
+    const words = typed.value.toLowerCase().split(' ').filter(Boolean)
+    const found = decks.filter((d) => words.every((w) => d.value.toLowerCase().includes(w)))
+    choices.replaceChildren(...(words.length ? found.slice(0, 8) : []).map((d) => d.cloneNode(true)))
+  })
+  form?.addEventListener('submit', (e) => {
+    e.preventDefault()
+    answer(String(Number(form.querySelector('input').value)))
+  })
+  reveal.addEventListener('click', () => answer(undefined))
+}
+for (const section of document.querySelectorAll('section')) {
+  const box = section.querySelector('.mark input')
+  const note = section.querySelector('.mark textarea')
+  const status = section.querySelector('.mark [role=status]')
   let last = Promise.resolve()
   const save = () => {
     const body = JSON.stringify({ key: section.dataset.key, bad: box.checked, note: note.value })
@@ -264,6 +335,16 @@ function filters(
   return `<nav aria-label="Sort of question">${[undefined, ...SORTS].map(link).join(' ')} <a href="/facts"${chosen === 'facts' ? ' aria-current="page"' : ''}>Deck facts (${facts.length})</a></nav>`
 }
 
+/** Every archetype that can be typed, as the options the page's script copies. */
+function deckTemplate(questions: SheetQuestion[], icons: ArchetypeIcons): string {
+  const names = new Set([
+    ...Object.keys(icons).filter(isArchetype),
+    ...questions.flatMap((q) => (q.type === 'archetype' ? q.odds.map((o) => o.archetype) : [])),
+  ])
+  const decks = [...names].sort().map((name) => option(name, archetypeLabel(name, icons)))
+  return `<template id="decks">${decks.join('')}</template>`
+}
+
 /** The page: this build's questions, then marked ones from earlier builds, of one sort or of all. */
 function page(
   all: DrillQuestion[],
@@ -287,7 +368,8 @@ function page(
   return document(
     `${questions.length} questions`,
     `${filters(all, facts, sort)}
-<p>Would each be a fair question, with the right answers right? Mark the bad ones and say why: marks save as you make them, for the next session to read.</p>
+<p>Answer each, then judge it: is it a fair question, with the right answers right? Mark the bad ones and say why: marks save as you make them, for the next session to read.</p>
+${deckTemplate([...all, ...marks.map((m) => m.question)], icons)}
 ${sections.join('\n')}
 ${marked.length ? `<h1>Marked in earlier sheets</h1>\n${marked.join('\n')}` : ''}`,
   )
@@ -308,13 +390,21 @@ h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
 p { margin: .5rem 0; }
 .cards { display: flex; flex-wrap: wrap; gap: .75rem; list-style: none; margin: 0; padding: 0; }
 .cards li { width: 150px; } .cards img { display: block; border-radius: 7px; min-height: 209px; }
-.choices { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; margin: 0; padding: 0; }
-.choices li { border: 1px solid #ccc; border-radius: 7px; padding: .25rem .75rem; }
+.play { margin: .75rem 0; }
+.play input { font: inherit; padding: .25rem .5rem; } .number { width: 5rem; }
+.options { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
+button { font: inherit; color: inherit; background: #fff; border: 2px solid #ccc; border-radius: 7px; padding: .25rem .75rem; min-height: 44px; cursor: pointer; }
+button:hover:enabled { border-color: #666; } button:disabled { cursor: default; }
+button img { max-width: 150px; } button > span:first-child > img:not([height]) { display: block; border-radius: 7px; }
+.options .right { background: #d9f2df; border-color: #1b7a34; } .options .right::before { content: '✓ '; }
+.options .wrong { background: #fbdcdc; border-color: #b3261e; } .options .wrong::before { content: '✗ '; }
+.share { margin-left: .5rem; font-weight: bold; } .reveal { font-size: .85rem; color: #666; min-height: 0; border-width: 1px; }
+.result { font-weight: bold; } .result.right { color: #1b7a34; } .result.wrong { color: #b3261e; }
 .archetype { display: inline-flex; align-items: center; gap: .25rem; vertical-align: middle; }
 .made, footer { color: #666; font-size: .85rem; }
 .mark { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
 .mark textarea { font: inherit; width: 24rem; max-width: 100%; vertical-align: middle; }
-section:has(input:checked) { background: #fdeeee; }
+section:has(.mark input:checked) { background: #fdeeee; }
 h3 { font-size: 1rem; margin: 1rem 0 0; } h3 + ul { margin: 0; }
 nav { display: flex; flex-wrap: wrap; gap: .25rem 1rem; } nav a[aria-current] { font-weight: bold; color: inherit; text-decoration: none; }
 footer { border-top: 1px solid #ccc; padding-top: 1rem; }

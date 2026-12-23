@@ -6,6 +6,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+// @ts-expect-error jsdom has no types here
+import { JSDOM } from 'jsdom'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { CardDb } from '../../src/cards/db.ts'
 import type { CardData } from '../../src/cards/types.ts'
@@ -191,12 +193,105 @@ describe('the drill sheet', () => {
     const icon = (name: string) =>
       `<img src="https://r2.limitlesstcg.net/pokemon/gen9/${name}.png" alt="" height="36">`
     expect(html).toContain(
-      `<li><span class="archetype">${icon('lucario-mega')}${icon('hariyama')}Mega Lucario</span></li>`,
+      `<button type="button" value="Mega Lucario"><span class="archetype">${icon('lucario-mega')}${icon('hariyama')}Mega Lucario</span>`,
     )
-    expect(html).toContain('<li><span class="archetype">Crustle</span></li>')
+    expect(html).toContain('<span class="archetype">Crustle</span>')
     expect(html).toContain(
       `<strong><span class="archetype">${icon('dragapult')}Dragapult</span></strong> 90%`,
     )
+  })
+
+  /** What the tests use of an element: these files are checked without the browser's types. */
+  interface Found {
+    hidden: boolean
+    value: string
+    className: string
+    textContent: string
+    click: () => void
+    dispatchEvent: (event: object) => void
+    querySelector: (css: string) => Found
+    querySelectorAll: (css: string) => Iterable<Found>
+  }
+  /** The first question, as a browser shows it once the page's script has run. */
+  const opened = async (q: DrillQuestion) => {
+    const html = await (await build(q)).page()
+    const { window } = new JSDOM(html, { runScripts: 'dangerously' }) as {
+      window: { document: Found; Event: new (type: string, init?: object) => object }
+    }
+    const section = window.document.querySelector('section')
+    const find = (css: string) => section.querySelector(css)
+    const buttons = () => [...section.querySelectorAll('.options button')]
+    return {
+      window,
+      find,
+      hidden: () => find('.answer').hidden,
+      buttons,
+      click: (value: string) =>
+        buttons()
+          .find((b) => b.value === value)!
+          .click(),
+      colours: () => Object.fromEntries(buttons().map((b) => [b.value, b.className])),
+      result: () => find('.result').textContent,
+    }
+  }
+
+  it('hides the answer until one is clicked, then colours it and the right one (owner)', async () => {
+    const wrong = await opened(EASY)
+    expect(wrong.hidden()).toBe(true)
+    expect(wrong.find('.share').hidden).toBe(true)
+    wrong.click('Crustle')
+    expect(wrong.hidden()).toBe(false)
+    expect(wrong.find('.share').hidden).toBe(false)
+    expect(wrong.result()).toBe('Wrong')
+    expect(wrong.colours()).toEqual({
+      Alakazam: '',
+      Crustle: 'wrong',
+      Dragapult: 'right',
+      'Mega Lucario': '',
+    })
+    // Answered once: another click changes nothing.
+    wrong.click('Dragapult')
+    expect(wrong.result()).toBe('Wrong')
+
+    const right = await opened(EASY)
+    right.click('Dragapult')
+    expect(right.result()).toBe('Right')
+  })
+
+  it('takes a typed deck where a question has no choices', async () => {
+    const q = await opened(DRAGAPULT)
+    expect(q.buttons()).toEqual([])
+    const input = q.find('.deck')
+    input.value = 'mega luc'
+    input.dispatchEvent(new q.window.Event('input'))
+    expect(q.buttons().map((b) => b.value)).toEqual(['Mega Lucario'])
+    q.click('Mega Lucario')
+    expect(q.colours()).toEqual({ Dragapult: 'right', 'Mega Lucario': 'wrong' })
+  })
+
+  it('takes 0 to 4 for a card, a number for Energy, and a picture for a tech', async () => {
+    const card = await opened(ABRA)
+    expect(card.buttons().map((b) => b.value)).toEqual(['0', '1', '2', '3', '4'])
+    card.click('3')
+    expect(card.result()).toBe('Right')
+    expect(card.colours()).toMatchObject({ 3: 'right', 4: 'right', 2: '' })
+
+    const energy = await opened(ENERGY)
+    energy.find('.number').value = '6'
+    energy.find('form').dispatchEvent(new energy.window.Event('submit', { cancelable: true }))
+    expect(energy.result()).toBe('Wrong')
+    expect(energy.hidden()).toBe(false)
+
+    const tech = await opened(TRUMPET)
+    tech.click('Terapagos ex')
+    expect(tech.result()).toBe('Right')
+  })
+
+  it('shows the answer without one given', async () => {
+    const q = await opened(EASY)
+    q.find('.reveal').click()
+    expect(q.hidden()).toBe(false)
+    expect(q.result()).toBe('')
   })
 
   it('shows count questions with the kinds counted and the spread of counts', async () => {
