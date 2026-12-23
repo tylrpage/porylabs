@@ -49,6 +49,8 @@ enum Atom<'g> {
     /// An Energy card that may provide a unit of this type, or with none, any unit
     /// (`cards::energy_may_provide`).
     Provides(Option<&'g str>),
+    /// An Energy card that may provide a unit of any of these types.
+    ProvidesAny(&'g [String]),
     /// Any Energy card.
     Energy,
 }
@@ -64,6 +66,10 @@ impl Atom<'_> {
                     Some(t) => units.iter().any(|u| u.counts_for(t)),
                     None => !units.is_empty(),
                 }
+            }
+            Atom::ProvidesAny(types) => {
+                let units = cards::energy_may_provide(card);
+                units.iter().any(|u| types.iter().any(|t| u.counts_for(t)))
             }
             Atom::Energy => card.kind == Kind::Energy,
         }
@@ -318,25 +324,26 @@ impl Reacher<'_> {
                 energy,
                 at_least,
             } => {
-                let atom = match energy {
-                    Some(t) => Atom::Provides(Some(t.as_str())),
-                    None => Atom::Energy,
+                let atom = match energy.as_slice() {
+                    [] => Atom::Energy,
+                    [one] => Atom::Provides(Some(one.as_str())),
+                    types => Atom::ProvidesAny(types),
                 };
                 // A type counts units, which a card may provide several of; Any counts cards.
-                let per_card = if energy.is_some() {
+                let per_card = if !energy.is_empty() {
                     most_units(self.cards, decklist)
                 } else {
                     1
                 };
-                self.carried(pokemon, state, decklist, plan, |attached, plan| {
+                let short = |attached: &[(&str, &Card)], plan: &mut Plan<'g>| {
                     let have = attached
                         .iter()
-                        .map(|(print, card)| match energy {
-                            Some(t) => cards::energy_may_provide(card)
+                        .map(|(print, card)| match energy.is_empty() {
+                            false => cards::energy_may_provide(card)
                                 .iter()
-                                .filter(|u| u.counts_for(t))
+                                .filter(|u| energy.iter().any(|t| u.counts_for(t)))
                                 .count() as u32,
-                            None => u32::from(atom.matches(print, card)),
+                            true => u32::from(atom.matches(print, card)),
                         })
                         .sum::<u32>();
                     let short = at_least.saturating_sub(have).div_ceil(per_card);
@@ -351,7 +358,20 @@ impl Reacher<'_> {
                         base: self.outside(atom, state, decklist, false),
                         n: short,
                     }
-                })
+                };
+                match pokemon {
+                    Some(pokemon) => self.carried(pokemon, state, decklist, plan, short),
+                    // On all of them together.
+                    None => {
+                        let me = &state.players[self.player as usize];
+                        let on = me.active.iter().chain(&me.bench).flat_map(|pk| &pk.attached);
+                        let on = on.filter_map(|&id| {
+                            let print = state.print_of(id)?;
+                            Some((print, self.cards.of_print(print)?))
+                        });
+                        short(&on.collect::<Vec<_>>(), plan)
+                    }
+                }
             }
             _ => Need::Yes,
         }

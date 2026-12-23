@@ -62,6 +62,7 @@ pub(super) struct Bound<'a> {
 fn at_least(part: &Goal) -> u32 {
     match part {
         Goal::InHand { at_least, .. } | Goal::InPlay { at_least, .. } => *at_least,
+        Goal::EnergyAttached { pokemon: None, .. } => 0,
         Goal::CanAttack { .. } | Goal::EnergyAttached { .. } => 1,
         Goal::And { .. } | Goal::Or { .. } => 0,
     }
@@ -72,8 +73,9 @@ fn counts(part: &Goal, print: &str, card: &Card) -> bool {
         Goal::InHand { .. } | Goal::InPlay { .. } | Goal::CanAttack { .. } => {
             part.may_tell_apart(print, card)
         }
-        // The Energy it asks for isn't counted, which only makes the bound looser.
-        Goal::EnergyAttached { pokemon, .. } => card.name == *pokemon,
+        // The Energy it asks for isn't counted, which only makes the bound looser: with no Pokémon
+        // named, nothing is.
+        Goal::EnergyAttached { pokemon, .. } => pokemon.as_ref() == Some(&card.name),
         Goal::And { .. } | Goal::Or { .. } => false,
     }
 }

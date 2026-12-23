@@ -499,9 +499,15 @@ fn ceiling_cap(goal: &Goal, print: &str, card: &Card) -> Option<u32> {
         Goal::InHand { cards, at_least } | Goal::InPlay { cards, at_least, .. } => {
             names(cards, print, card).then_some(*at_least)
         }
-        Goal::CanAttack { pokemon, .. } | Goal::EnergyAttached { pokemon, .. } => {
-            (card.name == *pokemon || card.kind == Kind::Energy).then_some(u32::MAX)
+        // What an Energy counts for may depend on the Pokémon it is on, whichever that is.
+        Goal::EnergyAttached { pokemon: None, .. } => {
+            matches!(card.kind, Kind::Pokemon | Kind::Energy).then_some(u32::MAX)
         }
+        Goal::CanAttack { pokemon, .. }
+        | Goal::EnergyAttached {
+            pokemon: Some(pokemon),
+            ..
+        } => (card.name == *pokemon || card.kind == Kind::Energy).then_some(u32::MAX),
         Goal::And { parts } | Goal::Or { parts } => {
             parts.iter().filter_map(|g| ceiling_cap(g, print, card)).max()
         }

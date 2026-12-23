@@ -382,9 +382,11 @@ pub(super) fn alternatives<'g>(
             Place::Active,
             energy_groups(cards, decklist, pokemon, attack),
         ),
+        // Not answered here (`way_facts::covers`).
+        Goal::EnergyAttached { pokemon: None, .. } => return None,
         // The Energy piece, on an X in play (put there first when none is).
         Goal::EnergyAttached {
-            pokemon,
+            pokemon: Some(pokemon),
             energy,
             at_least,
         } => {

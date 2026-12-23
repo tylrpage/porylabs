@@ -71,8 +71,8 @@ fn named(odds: &Odds) -> Vec<&str> {
 
 fn energy_on(print: &str) -> Goal {
     Goal::EnergyAttached {
-        pokemon: name(print),
-        energy: None,
+        pokemon: Some(name(print)),
+        energy: Vec::new(),
         at_least: 1,
     }
 }

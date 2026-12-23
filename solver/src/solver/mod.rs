@@ -111,13 +111,16 @@ pub enum Goal {
         attack: String,
     },
     /// At least `at_least` Energy attached to one of the player's Pokémon in play named
-    /// `pokemon` (by its top card): units of Energy that count as `energy` (`docs/engine.md`,
-    /// "Provides"), or with none, Energy cards.
+    /// `pokemon` (by its top card), or with none, to all of their Pokémon in play together: units of
+    /// Energy that count as any of the types `energy` (`docs/engine.md`, "Provides"), each unit
+    /// once, or with no type, Energy cards. Goals saved before a part could have several types have
+    /// one type, or null, for `energy`.
     #[serde(rename_all = "camelCase")]
     EnergyAttached {
-        pokemon: String,
         #[serde(default)]
-        energy: Option<String>,
+        pokemon: Option<String>,
+        #[serde(default, deserialize_with = "types_asked")]
+        energy: Vec<String>,
         at_least: u32,
     },
     And {
@@ -126,6 +129,32 @@ pub enum Goal {
     Or {
         parts: Vec<Goal>,
     },
+}
+
+/// The types of an Energy attached part: a list, or as saved before there was one, a type or null.
+fn types_asked<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<String>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Asked {
+        Types(Vec<String>),
+        Type(String),
+    }
+    Ok(match Option::deserialize(from)? {
+        Some(Asked::Types(types)) => types,
+        Some(Asked::Type(one)) => vec![one],
+        None => Vec::new(),
+    })
+}
+
+/// How much an Energy card attached to a Pokémon with this top card counts for an Energy attached
+/// part of these types (`Goal::EnergyAttached`): the one count of it.
+fn energy_counted(types: &[String], card: &crate::card_data::Card, holder: &crate::card_data::Card) -> u32 {
+    if types.is_empty() {
+        return (card.kind == Kind::Energy) as u32;
+    }
+    let units = cards::energy_provided(card, holder);
+    let counts = |unit: &&cards::Unit| types.iter().any(|t| unit.counts_for(t));
+    units.iter().filter(counts).count() as u32
 }
 
 /// A kind of goal part, what card support reads against (`cards::support`, ADR 0006).
@@ -149,6 +178,16 @@ impl Goal {
             Goal::CanAttack { .. } => Some(GoalKind::CanAttack),
             Goal::EnergyAttached { .. } => Some(GoalKind::EnergyAttached),
             Goal::And { .. } | Goal::Or { .. } => None,
+        }
+    }
+
+    /// Whether a part asks what only the forward search answers: Energy on all of the player's Pokémon
+    /// together, or of several types (`docs/forward-search.md`).
+    pub(crate) fn only_forward(&self) -> bool {
+        match self {
+            Goal::EnergyAttached { pokemon, energy, .. } => pokemon.is_none() || energy.len() > 1,
+            Goal::And { parts } | Goal::Or { parts } => parts.iter().any(Goal::only_forward),
+            Goal::InHand { .. } | Goal::InPlay { .. } | Goal::CanAttack { .. } => false,
         }
     }
 
@@ -898,12 +937,14 @@ impl<'a> Search<'a> {
         let mut copies: Vec<(&str, Vec<&Goal>)> = Vec::new();
         for &part in parts {
             match part {
-                Goal::CanAttack { pokemon, .. } | Goal::EnergyAttached { pokemon, .. } => {
-                    match copies.iter_mut().find(|(name, _)| *name == pokemon.as_str()) {
-                        Some((_, on)) => on.push(part),
-                        None => copies.push((pokemon, vec![part])),
-                    }
-                }
+                Goal::CanAttack { pokemon, .. }
+                | Goal::EnergyAttached {
+                    pokemon: Some(pokemon),
+                    ..
+                } => match copies.iter_mut().find(|(name, _)| *name == pokemon.as_str()) {
+                    Some((_, on)) => on.push(part),
+                    None => copies.push((pokemon, vec![part])),
+                },
                 _ => {
                     if !self.plain_holds(part, s) {
                         return false;
@@ -921,7 +962,7 @@ impl<'a> Search<'a> {
         })
     }
 
-    /// Whether a part with no Can attack or Energy attached part in it holds.
+    /// Whether a part that names no copy of a Pokémon (`names_a_copy`) holds.
     fn plain_holds(&self, goal: &Goal, s: &Session) -> bool {
         let state = s.state();
         let me = &state.players[self.player as usize];
@@ -958,11 +999,19 @@ impl<'a> Search<'a> {
             }
             Goal::And { parts } => parts.iter().all(|g| self.plain_holds(g, s)),
             Goal::Or { parts } => parts.iter().any(|g| self.plain_holds(g, s)),
+            Goal::EnergyAttached {
+                pokemon: None,
+                energy,
+                at_least,
+            } => {
+                let all = me.active.iter().chain(&me.bench);
+                all.map(|pk| energy_on(energy, pk, s)).sum::<u32>() >= *at_least
+            }
             Goal::CanAttack { .. } | Goal::EnergyAttached { .. } => self.holds_part(goal, s),
         }
     }
 
-    /// Whether a Can attack or Energy attached part holds on the Pokémon `pk` (Active or not):
+    /// Whether a part that names a copy holds on the Pokémon `pk` (Active or not):
     /// each part counted on its own, so one unit may count for several parts.
     fn holds_on(&self, part: &Goal, pk: &Pokemon, is_active: bool, s: &Session) -> bool {
         let Some(holder) = pk.stack.last().and_then(|&id| s.card(id)) else {
@@ -982,19 +1031,7 @@ impl<'a> Search<'a> {
                 pokemon,
                 energy,
                 at_least,
-            } => {
-                // Units that count as the type, or Energy cards for Any (`docs/engine.md`,
-                // "Provides").
-                let attached = pk.attached.iter().filter_map(|&id| s.card(id));
-                let counted = match energy {
-                    None => attached.filter(|c| c.kind == Kind::Energy).count(),
-                    Some(t) => attached
-                        .flat_map(|c| cards::energy_provided(c, holder))
-                        .filter(|u| u.counts_for(t))
-                        .count(),
-                };
-                holder.name == *pokemon && counted as u32 >= *at_least
-            }
+            } => pokemon.as_ref() == Some(&holder.name) && energy_on(energy, pk, s) >= *at_least,
             _ => false,
         }
     }
@@ -1745,6 +1782,15 @@ impl<'a> Search<'a> {
     }
 }
 
+/// How much Energy of these types is attached to the Pokémon (`energy_counted`).
+fn energy_on(types: &[String], pk: &Pokemon, s: &Session) -> u32 {
+    let Some(holder) = pk.stack.last().and_then(|&id| s.card(id)) else {
+        return 0;
+    };
+    let attached = pk.attached.iter().filter_map(|&id| s.card(id));
+    attached.map(|card| energy_counted(types, card, holder)).sum()
+}
+
 /// How far below the ceiling a command's odds may be and still reach it: floating-point sums.
 const CEILING_SLACK: f64 = 1e-12;
 
@@ -1756,12 +1802,13 @@ const CHANCE_KEY: u32 = u32::MAX;
 
 /// The goal's alternatives for the goal check: its `or`s spread out, each alternative the parts
 /// that must all hold, those that name the same Pokémon on one copy of it (`docs/solver.md`,
-/// "Same copy"). A part with no Can attack or Energy attached part in it stays whole, so only
+/// "Same copy"). A part that names no copy (a total of Energy on all of them does not) stays whole, so only
 /// the `or`s the copies need are spread.
 fn spread(goal: &Goal) -> Vec<Vec<&Goal>> {
     fn names_a_copy(goal: &Goal) -> bool {
         match goal {
-            Goal::CanAttack { .. } | Goal::EnergyAttached { .. } => true,
+            Goal::CanAttack { .. } => true,
+            Goal::EnergyAttached { pokemon, .. } => pokemon.is_some(),
             Goal::And { parts } | Goal::Or { parts } => parts.iter().any(names_a_copy),
             Goal::InHand { .. } | Goal::InPlay { .. } => false,
         }

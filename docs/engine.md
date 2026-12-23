@@ -701,7 +701,7 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
   `RetreatCost` choice offers only **minimal** sets (no card could be left out and still
   cover it): cost 1 with a 2-unit Energy and a Basic attached, either one, never both. The
   Energy attached goal part counts units that can pay a type (a Colorless-only unit counts for
-  no type; an "every type" unit for each); **Any** counts Energy cards. M8's "for each Energy
+  no type; an "every type" unit for each, but once when the part asks several types); **Any** counts Energy cards. M8's "for each Energy
   attached" reads the same query. Built in M6b 01: a Special Energy's card file says what it provides
   (`energy: provides(Colorless)`, with `.when(filter)` for a condition on the Pokémon's top
   card; no file, nothing), and the solver's ceiling reads the most a card may provide anywhere

@@ -17,7 +17,7 @@ Each row is a value of the word's fields, and what its description says:
 
 What a card may do now, what it costs and which cards it takes at least are the engine's.
 
-**191 words: 116 read, 63 needing nothing, 12 not known for some value** (5 of those only for what they may bring besides what is read).
+**192 words: 116 read, 64 needing nothing, 12 not known for some value** (5 of those only for what they may bring besides what is read).
 
 ## Not known
 
@@ -81,7 +81,7 @@ The keys of a card file: what kind of play each part of the card is.
 <details>
 <summary><code>energy</code>: read</summary>
 
-- `energy:` in `card!`: nothing: how it pays a cost is the engine's: any Energy card counts as one that may pay
+- `energy:` in `card!`: nothing: what it provides on a Pokémon is the engine's answer, and any Energy card counts as one that may pay a cost
 - `energy()`, a filter: a card that is `Energy`
 
 </details>
@@ -297,7 +297,7 @@ The shape of a script or an Ability: its conditions, costs, steps, limits and tr
 
 - `when(in_play_named("X"), …)`: needs a card that is `Pokemon` and `Named("X")` in play
 - `.when(stadium_in_play("X"))` on a continuous effect: makes a Retreat Cost less; in force while its card is: attached to a Pokémon; needs the Stadium X in play
-- `.when(filter)` on what an Energy provides: nothing: how it pays a cost is the engine's: any Energy card counts as one that may pay
+- `.when(filter)` on what an Energy provides: nothing: what it provides on a Pokémon is the engine's answer, and any Energy card counts as one that may pay a cost
 
 </details>
 
@@ -1223,14 +1223,14 @@ What an attack or an effect does to Pokémon rather than to where cards are.
 </details>
 
 <details>
-<summary><b>Continuous effects</b> (42 words: 24 read, 17 needing nothing, 1 not known for some value)</summary>
+<summary><b>Continuous effects</b> (43 words: 24 read, 18 needing nothing, 1 not known for some value)</summary>
 
 Modifiers and restrictions of a card in play, or of a play "during this turn".
 
 <details>
 <summary><code>and</code>: nothing</summary>
 
-- nothing: how it pays a cost is the engine's: any Energy card counts as one that may pay
+- nothing: what it provides on a Pokémon is the engine's answer, and any Energy card counts as one that may pay a cost
 
 </details>
 
@@ -1428,7 +1428,14 @@ Modifiers and restrictions of a card in play, or of a play "during this turn".
 <details>
 <summary><code>provides</code>: nothing</summary>
 
-- `Grass`, `Fire`, `Water`, `Lightning`, `Psychic`, `Fighting`, `Darkness`, `Metal`, `Dragon`, `Colorless`: nothing: how it pays a cost is the engine's: any Energy card counts as one that may pay
+- `Grass`, `Fire`, `Water`, `Lightning`, `Psychic`, `Fighting`, `Darkness`, `Metal`, `Dragon`, `Colorless`: nothing: what it provides on a Pokémon is the engine's answer, and any Energy card counts as one that may pay a cost
+
+</details>
+
+<details>
+<summary><code>provides_every_type</code>: nothing</summary>
+
+- `1`, `2`: nothing: what it provides on a Pokémon is the engine's answer, and any Energy card counts as one that may pay a cost
 
 </details>
 

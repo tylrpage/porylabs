@@ -90,8 +90,8 @@ fn energy_night_stretcher_takes_a_basic_energy_back_to_attach() {
     // Riolu has one Fighting Energy; the second is in the discard pile.
     let s = with_discarded(&[NIGHT_STRETCHER], &[FIGHTING], &[]);
     let goal = Goal::EnergyAttached {
-        pokemon: name(RIOLU),
-        energy: Some("Fighting".into()),
+        pokemon: Some(name(RIOLU)),
+        energy: vec!["Fighting".into()],
         at_least: 2,
     };
     let (odds, answer) = checked(&s, &goal);

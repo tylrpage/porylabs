@@ -2146,6 +2146,18 @@ pub fn provides(t: Type) -> crate::cards::Provides {
     }
 }
 
+/// "it provides every type of Energy but provides only `n` Energy at a time" (Prism Energy with 1, Neo
+/// Upper Energy with 2): `n` units, each of which counts as any one type. As `provides` otherwise.
+pub fn provides_every_type(n: usize) -> crate::cards::Provides {
+    let every = vec![
+        Grass, Fire, Water, Lightning, Psychic, Fighting, Darkness, Metal, Dragon,
+    ];
+    crate::cards::Provides {
+        units: vec![crate::cards::Unit(every); n],
+        when: None,
+    }
+}
+
 impl crate::cards::Provides {
     /// One more unit, of type `t` ("provides {C}{C}").
     pub fn and(mut self, t: Type) -> Self {

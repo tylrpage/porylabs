@@ -20,6 +20,8 @@ use super::draws_for_player;
 /// board parts in one `and`"): its wanted Pokémon may each ask for Energy.
 pub(super) fn covers(goal: &Goal) -> bool {
     match goal {
+        // A total of Energy, or one of several types: the forward search's (`Goal::only_forward`).
+        goal if goal.only_forward() => false,
         Goal::And { parts } => {
             parts
                 .iter()
@@ -61,8 +63,8 @@ impl Default for Cost {
 }
 
 /// The type an Energy attached part names (`cards.json`'s name), none for Any.
-pub(super) fn energy_type(energy: &Option<String>) -> Option<Type> {
-    energy.as_deref().and_then(cards::type_named)
+pub(super) fn energy_type(energy: &[String]) -> Option<Type> {
+    energy.first().and_then(|t| cards::type_named(t))
 }
 
 impl Ask {

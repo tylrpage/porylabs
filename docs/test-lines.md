@@ -82,9 +82,9 @@ any card that neither draws, searches nor is a piece of the line.
 
 ## 5. Mega Rayquaza ex: 7 Energy, Fezandipiti ex or a second Rayquaza (waits)
 
-- **Waits for:** Mega Rayquaza ex, Terapagos ex,
-  and a goal the language can't say yet: an amount of Energy in total, across all your Pokémon
-  (owner: the total only, no count for the Bench), of Fire and Lightning together.
+- **Waits for:** Mega Rayquaza ex and Terapagos ex. The goal is an amount of Energy in total, across all
+  your Pokémon (owner: the total only, no count for the Bench), of Fire and Lightning together
+  (`Goal::EnergyAttached` with no Pokémon named).
 - **Goal:** Mega Rayquaza ex can use Storm Emerald, with at least 7 Fire and Lightning Energy on
   your Pokémon.
 - **In play:** Mega Rayquaza ex Active with the 3 Energy it needs, 5 in all; Terapagos ex and
@@ -102,7 +102,7 @@ any card that neither draws, searches nor is a piece of the line.
 
 ## 6. Mega Rayquaza ex: 5 Energy in one turn (waits)
 
-- **Waits for:** Mega Rayquaza ex, Terapagos ex, and the goal of line 5.
+- **Waits for:** Mega Rayquaza ex and Terapagos ex.
 - **Goal:** as line 5.
 - **In play:** Terapagos ex Active; Mega Rayquaza ex with no Energy, Latias ex (your Basic Pokémon
   have no Retreat Cost) and another Colorless Pokémon on the Bench; 2 Fire or Lightning Energy, none on

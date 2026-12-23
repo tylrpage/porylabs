@@ -19,6 +19,7 @@ pub(super) mod n_s_pp_up;
 pub(super) mod n_s_zekrom;
 pub(super) mod night_stretcher;
 pub(super) mod nighttime_mine;
+pub(super) mod prism_energy;
 pub(super) mod psyduck;
 pub(super) mod riolu;
 pub(super) mod solrock;

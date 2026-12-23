@@ -6,4 +6,4 @@ import type { Place } from "./Place.ts";
  * What the player wants to reach, checked once at the end of the horizon's turn (when they
  * would attack or end it).
  */
-export type Goal = { "part": "inHand", cards: CardGroup, atLeast: number, } | { "part": "inPlay", cards: CardGroup, atLeast: number, place: Place, } | { "part": "canAttack", pokemon: string, attack: string, } | { "part": "energyAttached", pokemon: string, energy: string | null, atLeast: number, } | { "part": "and", parts: Array<Goal>, } | { "part": "or", parts: Array<Goal>, };
+export type Goal = { "part": "inHand", cards: CardGroup, atLeast: number, } | { "part": "inPlay", cards: CardGroup, atLeast: number, place: Place, } | { "part": "canAttack", pokemon: string, attack: string, } | { "part": "energyAttached", pokemon: string | null, energy: Array<string>, atLeast: number, } | { "part": "and", parts: Array<Goal>, } | { "part": "or", parts: Array<Goal>, };

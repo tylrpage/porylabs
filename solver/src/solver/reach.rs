@@ -79,7 +79,9 @@ impl Goal {
         match self {
             Goal::InHand { cards, .. } | Goal::InPlay { cards, .. } => names(cards, print, card),
             Goal::CanAttack { pokemon, .. } => card.name == *pokemon,
-            Goal::EnergyAttached { pokemon, .. } => card.name == *pokemon || card.kind == Kind::Energy,
+            Goal::EnergyAttached { pokemon, .. } => {
+                pokemon.as_ref() == Some(&card.name) || card.kind == Kind::Energy
+            }
             Goal::And { parts } | Goal::Or { parts } => parts.iter().any(|g| g.may_tell_apart(print, card)),
             _ => true,
         }

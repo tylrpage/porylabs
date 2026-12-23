@@ -24,8 +24,8 @@ const FIGHTING_GONG: &str = "ASC-187";
 /// At least `at_least` Energy of `energy` (Any with none) on the Pokémon.
 fn energy_on(pokemon: &str, energy: Option<&str>, at_least: u32) -> Goal {
     Goal::EnergyAttached {
-        pokemon: name(pokemon),
-        energy: energy.map(Into::into),
+        pokemon: Some(name(pokemon)),
+        energy: energy.map(Into::into).into_iter().collect(),
         at_least,
     }
 }

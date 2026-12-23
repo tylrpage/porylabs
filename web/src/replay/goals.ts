@@ -163,7 +163,12 @@ export function goalOf(db: CardDb, parts: ResolvedPart[][]): Goal {
       case 'canAttack':
         return { part: 'canAttack', pokemon: p.pokemon, attack: p.attack }
       case 'energyAttached':
-        return { part: 'energyAttached', pokemon: p.pokemon, energy: p.energy, atLeast: p.atLeast }
+        return {
+          part: 'energyAttached',
+          pokemon: p.pokemon,
+          energy: p.energy === null ? [] : [p.energy],
+          atLeast: p.atLeast,
+        }
     }
   }
   const any = (part: ResolvedPart[]): Goal =>

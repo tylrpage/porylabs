@@ -663,7 +663,7 @@ fn listed() -> Vec<Listed> {
     let attack_words = |s: Script| one(unread(attack(s), attack(run()), AFTER_THE_GOAL));
     let on = |target: Target| continuous(less_retreat().to(target));
     let provided_energy = |p| whole(energy_file(p));
-    let pays = "how it pays a cost is the engine's: any Energy card counts as one that may pay";
+    let pays = "what it provides on a Pokémon is the engine's answer, and any Energy card counts as one that may pay a cost";
     let on_play = |c: CountersOn| {
         unread(
             effect(damage_counters(2, c)),
@@ -1532,6 +1532,14 @@ fn listed() -> Vec<Listed> {
                     provided_energy(provides(Colorless)),
                     pays,
                 )
+            }),
+        ),
+        word(
+            "provides_every_type",
+            cont,
+            each_of(&[("1", 1), ("2", 2)], |n| {
+                let one = provided_energy(provides(Colorless));
+                unread(provided_energy(provides_every_type(n)), one, pays)
             }),
         ),
         word(

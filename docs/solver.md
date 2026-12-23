@@ -101,7 +101,7 @@ end; a goal about using it names what it gets into play instead.
 | In hand | At least N (default 1) of a card name or group in the player's hand. |
 | In play | At least N (default 1) of a card name or a **group** (as on the odds page: Pokémon, Basic Pokémon, custom groups…) **in play** (default), **Active**, or on the **Bench**. A Pokémon counts by its top card only. "At least 4 Pokémon in play" (Dipplin) is a group count. A **Stadium in play** is a place too. |
 | Can attack | Pokémon X is Active, attack Y's cost is payable from its attached Energy, and nothing stops it (Paralyzed, Asleep, "can't attack during your next turn"…), **ignoring only** the going-first turn 1 rule: players know it, and they want to know whether everything else is ready. Lines may include retreating or switching X in. |
-| Energy attached | At least N Energy (of given types, or any) attached to a chosen Pokémon in play ("Dragapult ex has Fire + Psychic"). |
+| Energy attached | At least N Energy (of given types, or any) attached to a chosen Pokémon in play ("Dragapult ex has Fire + Psychic"), or with none chosen, to all of the player's Pokémon in total. |
 | Knock Out | A chosen opponent's Pokémon is Knocked Out (needs the full rules: damage pipeline and KO ladder). |
 | Opponent's hand | The opponent has at most N cards in hand at the end of your turn: "disrupt their hand" (Iono, Unfair Stamp, Judge…). |
 | Played this turn | The player played a Trainer card of that name (Item, Supporter, Tool, Stadium) or used an Ability of that name this turn, at least N times (default 1). Counts even if its effect found nothing (an Ultra Ball that missed). Pokémon put into play are In play. With `and` it asks questions anchored on a card: "Played Lillie's Determination **and** Basic Fighting Energy in hand", "Played Lillie's Determination **and** used Lunar Cycle **and** Riolu in hand" (the line tree's order answers "before or after"). Owner, 2026-12-02 (M6 22). |
@@ -116,6 +116,11 @@ end; a goal about using it names what it gets into play instead.
   attack. Energy attached of a type counts the units that can pay it (Provides,
   `docs/engine.md`; a Colorless unit counts for no type, M6b 01); **Any** counts every
   Energy card attached.
+- Built (#283): with no Pokémon named, Energy attached counts all of the player's Pokémon together; with
+  several types, the units that count for any of them, each unit once. One count serves both
+  (`energy_counted`): what the engine says each card provides on the Pokémon it is on now. Only the forward
+  search answers a total or several types: the line rules say "not answered yet", and the page offers
+  neither until the switch. A saved goal's one type, or null, still reads.
 - Built (M6b 23): Energy attached goals are answered by the one loop ("One model", "Energy
   attached").
 - **Same copy** (owner grill, 2026-12-09, #87): within one `and`, after

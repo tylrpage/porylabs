@@ -1213,8 +1213,16 @@ pub(super) fn board_for(
     for p in &benched {
         goals.push(in_play(p, Place::Active));
         goals.push(Goal::EnergyAttached {
-            pokemon: name(p),
-            energy: None,
+            pokemon: Some(name(p)),
+            energy: Vec::new(),
+            at_least: 2,
+        });
+    }
+    // In total, on all of them.
+    for types in [&[][..], &["Fighting", "Psychic"]] {
+        goals.push(Goal::EnergyAttached {
+            pokemon: None,
+            energy: types.iter().map(|t| t.to_string()).collect(),
             at_least: 2,
         });
     }

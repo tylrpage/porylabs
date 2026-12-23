@@ -635,8 +635,8 @@ fn an_energy_in_play_that_can_be_moved_counts_for_another_pokemon() {
         &[],
     );
     let goal = Goal::EnergyAttached {
-        pokemon: name(RIOLU),
-        energy: None,
+        pokemon: Some(name(RIOLU)),
+        energy: Vec::new(),
         at_least: 2,
     };
     assert_eq!(odds(&b, &goal), 1.0);
@@ -796,8 +796,8 @@ fn a_condition_on_the_bench_still_wants_its_pokemon_when_the_active_may_leave() 
     );
     b.discard = vec![PSYCHIC];
     let goal = Goal::EnergyAttached {
-        pokemon: name(ABRA),
-        energy: None,
+        pokemon: Some(name(ABRA)),
+        energy: Vec::new(),
         at_least: 1,
     };
     let odds = odds(&b, &goal);
@@ -866,8 +866,8 @@ fn an_energy_attached_from_the_hand_counts_the_same_before_and_after() {
         )
     };
     let goal = Goal::EnergyAttached {
-        pokemon: name(MAKUHITA),
-        energy: None,
+        pokemon: Some(name(MAKUHITA)),
+        energy: Vec::new(),
         at_least: 1,
     };
     let odds = odds(&b, &goal);

@@ -32,11 +32,11 @@ use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
 use super::describe::{
-    At, Change, Fires, GAME, How, Lasting, Limit, Move, Needs, NotKnown, Onto, Play, Reader,
+    At, Change, Fires, GAME, How, Lasting, Limit, Move, Needs, NotKnown, Onto, Play, Reader, units_on,
 };
 use super::facts::ANY;
 use super::unread::is_unread;
-use super::{Goal, Place};
+use super::{Goal, Place, energy_counted};
 use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, CardDef};
 use crate::engine::{Condition, Filter, Lifts, Session};
@@ -377,6 +377,8 @@ pub(super) struct Relevance<'a> {
     fixed: Vec<&'static Condition>,
     goal: &'a Goal,
     player: Player,
+    /// The player's cards, one of each print.
+    mine: Vec<&'a Card>,
     /// The player's prints: how many of each, the card and its card file.
     prints: Vec<(&'a str, u32, &'a Card, Option<&'static CardDef>)>,
     known: RefCell<HashMap<Turn<'a>, Rc<Relevant>>>,
@@ -389,8 +391,18 @@ struct GoalReads {
     energy: bool,
 }
 
-fn goal_reads(goal: &Goal) -> GoalReads {
+/// `comes`: whether a Pokémon that a part wants in play is there, or may be before the turn ends.
+/// A part with none reads nothing: it can't hold.
+fn goal_reads(goal: &Goal, comes: &impl Fn(&Goal) -> bool) -> GoalReads {
     match goal {
+        // On any of the player's Pokémon, and they always have one.
+        Goal::EnergyAttached { pokemon: None, .. } => GoalReads {
+            active: false,
+            energy: true,
+        },
+        Goal::InPlay { .. } | Goal::CanAttack { .. } | Goal::EnergyAttached { .. } if !comes(goal) => {
+            GoalReads::default()
+        }
         Goal::InHand { .. } => GoalReads::default(),
         Goal::InPlay { place, .. } => GoalReads {
             active: *place == Place::Active,
@@ -407,7 +419,7 @@ fn goal_reads(goal: &Goal) -> GoalReads {
         Goal::And { parts } | Goal::Or { parts } => {
             parts
                 .iter()
-                .map(goal_reads)
+                .map(|part| goal_reads(part, comes))
                 .fold(GoalReads::default(), |a, b| GoalReads {
                     active: a.active || b.active,
                     energy: a.energy || b.energy,
@@ -437,11 +449,26 @@ fn wants_used(goal: &Goal, print: &str, card: &Card) -> bool {
     }
 }
 
-/// Whether the goal wants this card in play.
-fn wants_in_play(goal: &Goal, print: &str, card: &Card) -> bool {
+/// Whether the goal wants this card in play. `mine`: the player's cards.
+fn wants_in_play(goal: &Goal, print: &str, card: &Card, mine: &[&Card]) -> bool {
     match goal {
         Goal::InHand { .. } => false,
-        Goal::And { parts } | Goal::Or { parts } => parts.iter().any(|g| wants_in_play(g, print, card)),
+        Goal::And { parts } | Goal::Or { parts } => parts.iter().any(|g| wants_in_play(g, print, card, mine)),
+        // Any Pokémon may have the Energy: one is wanted for itself when an Energy counts for more on it
+        // than on another.
+        Goal::EnergyAttached {
+            pokemon: None,
+            energy,
+            ..
+        } => {
+            let is_pokemon = |c: &Card| c.kind == Kind::Pokemon;
+            let more = |e: &Card| {
+                let here = energy_counted(energy, e, card);
+                let mut others = mine.iter().filter(|c| is_pokemon(c));
+                others.any(|other| energy_counted(energy, e, other) < here)
+            };
+            is_pokemon(card) && mine.iter().any(|e| more(e))
+        }
         Goal::InPlay { .. } | Goal::CanAttack { .. } | Goal::EnergyAttached { .. } => {
             card.kind == Kind::Pokemon && goal.may_tell_apart(print, card)
         }
@@ -552,6 +579,7 @@ impl<'a> Relevance<'a> {
             fixed: Vec::new(),
             goal,
             player,
+            mine: prints.iter().map(|p| p.2).collect(),
             prints,
             known: RefCell::default(),
         };
@@ -977,6 +1005,12 @@ impl<'a> Relevance<'a> {
         now.in_play.contains(self.prints[i].2.name.as_str()) || now.comes_into_play(i)
     }
 
+    /// Whether the goal, or this part of it, wants this card of the player's in play.
+    fn goal_wants_in_play(&self, goal: &Goal, i: usize) -> bool {
+        let (print, _, card, _) = self.prints[i];
+        wants_in_play(goal, print, card, &self.mine)
+    }
+
     /// The graph, from the goal back, until nothing more joins.
     fn walk(&self, turn: &Turn<'a>) -> Relevant {
         let now = &self.now(turn);
@@ -985,16 +1019,17 @@ impl<'a> Relevance<'a> {
             if wants_in_hand(self.goal, print, card) {
                 w.loose.insert(print);
             }
-            if wants_in_play(self.goal, print, card) && self.in_play_this_turn(now, i) {
+            if self.goal_wants_in_play(self.goal, i) && self.in_play_this_turn(now, i) {
                 w.in_play.insert(print);
             }
         }
         self.want_used(&mut w, |print, card| wants_used(self.goal, print, card));
-        // Who is Active and where Energy is matter only for a Pokémon that can be in play.
-        if !w.in_play.is_empty() {
-            let reads = goal_reads(self.goal);
-            (w.active, w.energy) = (reads.active, reads.energy);
-        }
+        let comes = |part: &Goal| {
+            let mut mine = 0..self.prints.len();
+            mine.any(|i| self.goal_wants_in_play(part, i) && self.in_play_this_turn(now, i))
+        };
+        let reads = goal_reads(self.goal, &comes);
+        (w.active, w.energy) = (reads.active, reads.energy);
         loop {
             let before = w.size();
             // Its Ability is off only while it is Active, so who is Active matters; also for one
@@ -1233,7 +1268,7 @@ impl<'a> Relevance<'a> {
         let (print, _, card, def) = self.prints[i];
         let covered = self.covered(now, i, w);
         // To be put into play it has to come from somewhere.
-        if w.in_play.contains(print) && !(covered && !self.goal.may_tell_apart(print, card)) {
+        if w.in_play.contains(print) && !(covered && !self.goal_wants_in_play(self.goal, i)) {
             w.loose.insert(print);
         }
         self.evolves_to_free(now, i, w);
@@ -1492,12 +1527,15 @@ impl<'a> Relevance<'a> {
     }
 
     /// Whether evolving into this card may let the Active retreat: the Pokémon loses its Special
-    /// Conditions and takes the card's Retreat Cost, printed and as effects change it. Any Pokémon
+    /// Conditions and takes the card's Retreat Cost, printed and as effects change it, and an Energy on it
+    /// may provide more. Any Pokémon
     /// that may evolve now counts, since a switch may make it Active first.
     fn frees_the_active(&self, to: At, now: &Now<'a, '_>, card: &Card) -> bool {
         self.evolves_from(to, card, now).any(|name| {
             let printed = |from: &Card| card.retreat.unwrap_or(0) < from.retreat.unwrap_or(0);
-            let cheaper = |from: &Card| printed(from) || self.an_effect_favors(card, from, now);
+            let pays_more = |from: &Card| self.mine.iter().any(|e| units_on(e, card) > units_on(e, from));
+            let cheaper =
+                |from: &Card| printed(from) || pays_more(from) || self.an_effect_favors(card, from, now);
             now.stuck || self.cards.named(name).iter().any(|from| cheaper(from))
         })
     }

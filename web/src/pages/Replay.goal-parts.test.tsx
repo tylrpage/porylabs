@@ -172,7 +172,7 @@ describe('a stored Energy attached goal', () => {
     expect(sentGoal()).toEqual({
       part: 'energyAttached',
       pokemon: 'Riolu',
-      energy: 'Fighting',
+      energy: ['Fighting'],
       atLeast: 2,
     })
     fireEvent.click(within(goalCards(sheet)[0]).getByRole('button', { name: 'Edit' }))

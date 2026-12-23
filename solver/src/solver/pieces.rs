@@ -138,12 +138,12 @@ fn goal_names(goal: &Goal, print: &str, card: &Card) -> bool {
         Goal::InHand { cards, .. } | Goal::InPlay { cards, .. } => names(cards, print, card),
         Goal::CanAttack { pokemon, .. } => card.name == *pokemon,
         Goal::EnergyAttached { pokemon, energy, .. } => {
-            card.name == *pokemon
-                || match energy {
-                    Some(energy) => crate::cards::energy_may_provide(card)
+            pokemon.as_ref() == Some(&card.name)
+                || match energy.is_empty() {
+                    true => card.kind == Kind::Energy,
+                    false => crate::cards::energy_may_provide(card)
                         .iter()
-                        .any(|u| u.counts_for(energy)),
-                    None => card.kind == Kind::Energy,
+                        .any(|u| energy.iter().any(|t| u.counts_for(t))),
                 }
         }
         Goal::And { parts } | Goal::Or { parts } => parts.iter().any(|g| goal_names(g, print, card)),

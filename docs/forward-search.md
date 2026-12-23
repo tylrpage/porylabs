@@ -80,6 +80,12 @@ discard pile, since the retreat discards Energy (`Returns::attached`; the line r
 exhaustive search read it too). For Energy a Pokémon is short of, one attached to another isn't gone
 either while an effect moves cards between Pokémon (`Returns::between`).
 
+- **A total of Energy** (an Energy attached part that names no Pokémon) makes where Energy is matter at once,
+  since any Pokémon may have it. A Pokémon is wanted in play for it when one of the player's Energy
+  counts for more on it than on another of their Pokémon (`energy_counted`, the goal's own count, by what the
+  engine says the card provides there): Neo Upper Energy on a Stage 2, Prism Energy on a Basic. So it is
+  evolved into, devolved to or Benched for that alone. Each part of a goal is read this way on its own: one
+  whose Pokémon can't come into play adds nothing.
 - A move **helps** when it brings a wanted card to the hand or into play, changes who is Active or
   where Energy is when that matters, takes something in the way out of play, or makes room.
 - Playing a Stadium helps when the goal names it in play.
@@ -146,7 +152,9 @@ either while an effect moves cards between Pokémon (`Returns::between`).
   by an effect or by the game's own evolving. So when who is Active matters, a card that would
   free a stuck Active or make it cheaper to retreat is wanted in play. Cheaper is the printed cost, or an
   effect that tells the two apart: it makes the cost less for what passes and only the new card does,
-  or more and only the old one does (Magnetic Metal Energy on Onix, which evolves into Steelix).
+  or more and only the old one does (Magnetic Metal Energy on Onix, which evolves into Steelix). An Energy that
+  provides more on the new card than on the old one counts the same (`units_on`): Neo Upper Energy pays 2
+  once Duosion is Reuniclus.
 
 **Not known.** A value nobody has read, or that the engine can't run, says what is missing. The
 part of a card that uses it (an Ability, an attack, a Trainer's or Energy's text) isn't supported:
@@ -192,7 +200,7 @@ position before any play is tried when it can't beat what another play is worth 
 prized), and once a play reaches it. It reads no card: a copy in the prizes counts as stuck unless relevance
 says a play that can still be made may take it from there (`Relevant::out_of_prizes`: a described move from
 `At::Prizes`, a Knock Out a play or a change of HP still to come may bring, or something not read that may run). No word takes a Prize card
-yet; one that does says so in its description, and the bound follows. The odds are the same with it off:
+yet; one that does says so in its description, and the bound follows. A total of Energy isn't counted, so the bound says nothing of it. The odds are the same with it off:
 every small board of the word and pair checks is searched both ways, and real nodes are
 (`solver/src/solver/tests/bound.rs`). Measured on 2026-12-22: the attack costs, the Energy and the discard pile
 that the line rules' ceiling (`ceiling.rs`) also reads ended no more positions, nor did its check of whether a

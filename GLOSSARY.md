@@ -241,6 +241,11 @@ the types it allows (Basic Fighting Energy provides one Fighting; Mist Energy on
 Worked out each time, from the card and what it's attached to.
 _Avoid_: gives, counts as, energy value
 
+**Energy in total**:
+The Energy attached to all of the player's Pokémon in play together, for a goal that names none: the
+units that count for any of the types asked, each once, or with no type asked, the Energy cards.
+_Avoid_: sum, global Energy, board Energy
+
 **Limit**:
 How many times something may happen in a turn, or how many fit (one Supporter, a Bench of
 5). A query that modifiers can change.

@@ -34,8 +34,8 @@ fn and(parts: Vec<Goal>) -> Goal {
 
 fn energy_on(pokemon: &str, energy: Option<&str>, at_least: u32) -> Goal {
     Goal::EnergyAttached {
-        pokemon: name(pokemon),
-        energy: energy.map(Into::into),
+        pokemon: Some(name(pokemon)),
+        energy: energy.map(Into::into).into_iter().collect(),
         at_least,
     }
 }

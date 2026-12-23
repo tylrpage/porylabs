@@ -90,8 +90,8 @@ fn can_attack(pokemon: &str, attack: &str) -> Goal {
 
 fn energy_attached(pokemon: &str, energy: Option<&str>, at_least: u32) -> Goal {
     Goal::EnergyAttached {
-        pokemon: name(pokemon),
-        energy: energy.map(String::from),
+        pokemon: Some(name(pokemon)),
+        energy: energy.map(String::from).into_iter().collect(),
         at_least,
     }
 }

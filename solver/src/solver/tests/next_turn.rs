@@ -41,8 +41,8 @@ fn in_play(print: &str, place: Place) -> Goal {
 
 fn energy_on(pokemon: &str, at_least: u32) -> Goal {
     Goal::EnergyAttached {
-        pokemon: name(pokemon),
-        energy: None,
+        pokemon: Some(name(pokemon)),
+        energy: Vec::new(),
         at_least,
     }
 }

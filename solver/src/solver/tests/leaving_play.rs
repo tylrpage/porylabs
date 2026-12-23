@@ -60,8 +60,8 @@ fn active(print: &str) -> Goal {
 
 fn attached(print: &str) -> Goal {
     Goal::EnergyAttached {
-        pokemon: name(print),
-        energy: None,
+        pokemon: Some(name(print)),
+        energy: Vec::new(),
         at_least: 1,
     }
 }
@@ -222,8 +222,8 @@ fn a_play_that_only_helps_by_its_cost() {
         ..board(vec![pokemon(&BLAZIKEN_EX, &[])], &[BLOWTORCH, FIRE, FIRE])
     };
     let two = || Goal::EnergyAttached {
-        pokemon: name(BLAZIKEN_EX[2]),
-        energy: None,
+        pokemon: Some(name(BLAZIKEN_EX[2])),
+        energy: Vec::new(),
         at_least: 2,
     };
     has(with(Some(PLAIN_STADIUM), vec![]), &[(two(), 1.0)]);

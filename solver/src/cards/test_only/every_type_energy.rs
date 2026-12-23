@@ -3,24 +3,9 @@
 // as every type, as Prism Energy (ASC-216) gives a Basic Pokémon; it tests that one unit
 // counts for several Energy attached parts of a goal (`docs/solver.md`, "Same copy").
 
-use crate::cards::{Provides, Unit};
-
 card! {
     name: "Every Type Test Energy",
     print: "TEST-34",
     review: Draft,
-    energy: Provides {
-        units: vec![Unit(vec![
-            Type::Grass,
-            Type::Fire,
-            Type::Water,
-            Type::Lightning,
-            Type::Psychic,
-            Type::Fighting,
-            Type::Darkness,
-            Type::Metal,
-            Type::Dragon,
-        ])],
-        when: None,
-    },
+    energy: provides_every_type(1),
 }

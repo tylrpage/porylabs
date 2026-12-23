@@ -218,8 +218,8 @@ fn a_word_with_no_description_leaves_out_the_parts_that_use_it_and_names_them() 
         (
             true,
             Goal::EnergyAttached {
-                pokemon: name(MAKUHITA),
-                energy: None,
+                pokemon: Some(name(MAKUHITA)),
+                energy: Vec::new(),
                 at_least: 2,
             },
         ),

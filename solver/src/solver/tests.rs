@@ -27,6 +27,7 @@ mod drawing_abilities;
 mod draws_on_pieces;
 mod early_evolution;
 mod energy_attached;
+mod energy_total;
 mod every_pair;
 mod every_word;
 mod folded_parts;

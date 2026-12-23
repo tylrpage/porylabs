@@ -54,6 +54,12 @@ static STAGE_2S: LazyLock<Filter> =
     LazyLock::new(|| cards::dsl::pokemon().of_stage(crate::engine::Stage::Stage2));
 static TOOLS: LazyLock<Filter> = LazyLock::new(cards::dsl::pokemon_tool);
 
+/// How many units an Energy provides on a Pokémon with this top card, the engine's answer: what it
+/// pays of a Retreat Cost there.
+pub(super) fn units_on(energy: &Card, holder: &Card) -> u32 {
+    cards::energy_provided(energy, holder).len() as u32
+}
+
 /// Whose cards an effect moves, from the side of the player whose card it is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Side {

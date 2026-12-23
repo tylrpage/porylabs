@@ -321,6 +321,7 @@ card that added it. Read the doc comment before using a word.
 | Word | Text it means | Added by |
 |---|---|---|
 | `provides(Grass)` | "As long as this card is attached to a Pokémon, it provides {G} Energy" (one unit) | Mist Energy, Growing Grass Energy |
+| `provides_every_type(1)` | "it provides every type of Energy but provides only 1 Energy at a time" (n units, each of any one type) | Prism Energy, Neo Upper Energy |
 | `.and(Colorless)` | one more unit ("provides {C}{C}") | test-only Double Colorless Test Energy |
 | `.when(filter)` | "If this card is attached to a Basic Pokémon, it provides …" (the Pokémon's top card) | test-only Basic Fighting Test Energy |
 | `when_attached_from_hand: script` (after `energy:`) | "When you attach this card from your hand to a Pokémon, …": an attach trigger, run inside `attachEnergy` (skipped when every step would do nothing, as a card's check) | Enriching Energy |
