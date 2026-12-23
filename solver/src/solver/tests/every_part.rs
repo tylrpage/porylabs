@@ -8,19 +8,19 @@
 //!
 //! A part no board shows is excused only by what is worked out here, never by its description: the rules
 //! always give it (`always`), no card file's effect brings it about (`never_brought_about`), the
-//! engine's own odds are the same with the effect or the condition taken out of the card file (`matters`),
-//! for the player whose card it is at least (`only_for_the_opponent`), or a board's check fails without it
-//! (`Sign::Noticed`). Any other fails, or is in `LISTED`. That the engine's odds are the same is only as good
-//! as the boards: they have what a condition asks for already, so a condition the player's cards can
-//! bring about gets a board by hand, where they have to.
+//! engine's own odds are the same with the effect taken out of the card file (`matters`), or a board's check
+//! fails without it (`Sign::Noticed`). For a need the whole effect that asks for it is taken out: the boards
+//! have it met already. Only one that nothing in the turn brings about (`decided_already`) is taken
+//! out alone. Any other fails, or is in `LISTED`.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Mutex;
 
+use super::can_attack::can_attack;
 use super::described::in_play;
 use super::described::{label, lasting_words, parts};
 use super::every_word::{
-    Board, Case, InPlayNow, MOST, PLAIN, Spot, card_of, defs, effects, on_threads, scripts, stack,
+    Board, Case, InPlayNow, MOST, PLAIN, card_of, defs, effects, on_threads, scripts, stack,
 };
 use super::inert::SOLROCK;
 use super::*;
@@ -345,6 +345,33 @@ fn waits(left: &[Left]) -> &'static str {
     }
 }
 
+/// The card file without all that asks for a need: the whole effect, or every text with the condition.
+fn without_what_asks(l: Left) -> Option<&'static CardDef> {
+    if !matches!(l.word, Word::Condition(_)) {
+        return removed(Left::new(l.print, l.word, None));
+    }
+    let is = |c: &Condition| Word::of_condition(c) == l.word;
+    let mut def = of_this_turn(crate::cards::of(l.print).unwrap()).clone();
+    let blank = |s: &mut Script| {
+        s.conditions.clear();
+        s.costs.clear();
+        // The card can still be played, for nothing of the player's.
+        s.steps = vec![crate::cards::dsl::opponents_active_is_now(
+            ConditionKind::Poisoned,
+        )];
+    };
+    match &mut def.effect {
+        CardEffect::Item(s) | CardEffect::Supporter(s) => blank(s),
+        CardEffect::Pokemon(p) => p.ability.iter_mut().for_each(|a| blank(&mut a.script)),
+        CardEffect::Energy(e) => e.on_attach.iter_mut().for_each(|t| blank(&mut t.script)),
+        CardEffect::Tool | CardEffect::Stadium => {}
+    }
+    def.stadium_use.iter_mut().for_each(&blank);
+    def.when_benched.iter_mut().for_each(|t| blank(&mut t.script));
+    def.continuous.retain(|e| !e.when.as_ref().is_some_and(is));
+    Some(Box::leak(Box::new(def)))
+}
+
 fn plain(q: &Question) -> Option<f64> {
     match odds_with_known_cards(q, PLAIN, 3_000) {
         Ok((GoalOdds::Odds { odds }, _)) => Some(odds),
@@ -364,16 +391,16 @@ fn unthinned(q: &Question) -> Option<f64> {
 fn matters(
     left: &[Left],
     cases: &[Case],
-    of: &dyn Fn(&Case) -> bool,
+    made: &dyn Fn(Left) -> Option<&'static CardDef>,
     seen: &mut (u32, u32),
 ) -> Option<String> {
     for l in left {
-        let Some(def) = removed(*l) else {
+        let Some(def) = made(*l) else {
             return Some(format!("the engine runs nothing of {} to leave out", l.print));
         };
         for case in cases
             .iter()
-            .filter(|c| of(c) && c.cards.iter().any(|(p, _)| *p == l.print))
+            .filter(|c| c.cards.iter().any(|(p, _)| *p == l.print))
         {
             let s = case.board.build();
             let record = s.record();
@@ -475,30 +502,16 @@ fn never_brought_about(name: &str) -> Option<String> {
         .then(|| "no effect puts a Pokémon onto the opponent's Bench".into())
 }
 
-/// A need of an effect that does nothing for the player whose card it is: with the whole effect taken out,
-/// the engine's odds are the same on every board where the card is the player's. What it needs is only
-/// ever put there by the opponent.
-fn only_for_the_opponent(name: &str, left: &[Left], cases: [&[Case]; 3]) -> Option<String> {
-    if !name.contains(" needs ") {
-        return None;
-    }
-    let whole: Vec<Left> = left.iter().map(|l| Left::new(l.print, l.word, None)).collect();
-    let mut seen = (0, 0);
-    for l in whole {
-        let own = |c: &Case| {
-            let mut placed = c.cards.iter();
-            placed.all(|(p, route)| *p != l.print || route.0 != Spot::Opponents)
-        };
-        for cases in cases {
-            if matters(&[l], cases, &own, &mut seen).is_some() {
-                return None;
-            }
-        }
-    }
-    Some(format!(
-        "on the player's side: {} questions, {} more too big",
-        seen.0, seen.1
-    ))
+/// A need that nothing in the player's turn brings about but the play itself or a Knock Out (#285): the
+/// Prize cards left, what an earlier turn decided, and what an earlier step of the same play did.
+fn decided_already(name: &str) -> bool {
+    [
+        " needs Prizes",
+        " needs what an earlier turn decided",
+        " needs Earlier(",
+    ]
+    .iter()
+    .any(|need| name.contains(need))
 }
 
 /// What else is left out on a board by hand, so that the part is the only one that says it.
@@ -548,6 +561,13 @@ const FLUTTER_MANE: &str = "PRE-43"; // Active: the opponent's Active has no Abi
 const SHINX: &str = "POR-26";
 const LUXIO: &str = "POR-27"; // evolves early while the opponent's Active is a Pokémon ex
 const LUXRAY: &str = "POR-28";
+const NIGHTTIME_MINE: &str = "ASC-197"; // Stadium: a Tera Pokémon's attacks cost {C} more
+const WATCHTOWER: &str = "ASC-210"; // Stadium: Colorless Pokémon have no Abilities
+const GENESECT: &str = "SFA-40"; // with a Tool, the opponent can't play ACE SPECs
+const TOOL_SCRAPPER: &str = "ASC-212";
+const PRECIOUS_TROLLEY: &str = "SSP-185"; // ACE SPEC: Basics from the deck to the Bench
+const GREAT_TUSK: &str = "PRE-55"; // Basic, Ancient, Retreat Cost 3
+const BOOSTER_CAPSULE: &str = "TEF-140"; // an Ancient Pokémon with it has no Special Conditions
 const MIRAIDON_EX: &str = "TEF-122"; // Basic
 const FESTIVAL_GROUNDS: &str = "PRE-108"; // a Pokémon with Energy has no Special Conditions
 
@@ -863,8 +883,9 @@ impl ByHand {
         s
     }
 
-    /// The forward search's odds, those with what is left out besides, and those without the part too.
-    fn odds(&self, parts: &BTreeMap<String, Vec<Left>>) -> [f64; 3] {
+    /// The forward search's odds, those without the part alone, those with what is left out besides, and
+    /// those with neither.
+    fn odds(&self, parts: &BTreeMap<String, Vec<Left>>) -> [f64; 4] {
         let of = |named: &str, print: &str| {
             let all = parts.get(named).unwrap_or_else(|| panic!("no part {named}"));
             let l = all.iter().find(|l| l.print == print);
@@ -884,7 +905,7 @@ impl ByHand {
         };
         let both = [&besides[..], &[own]].concat();
         let s = self.start();
-        [Vec::new(), besides, both].map(|without| {
+        [Vec::new(), vec![own], besides, both].map(|without| {
             let reader = Reader {
                 without: without.leak(),
                 ..Reader::default()
@@ -903,11 +924,11 @@ fn a_board_by_hand_shows_its_part() {
     let parts = every_part();
     let mut wrong = Vec::new();
     for case in by_hand() {
-        let [odds, besides, without] = case.odds(&parts);
+        let [odds, alone, besides, without] = case.odds(&parts);
         let s = case.start();
         let most = plain(&asked(s.record(), &case.goal));
         println!(
-            "{}: {odds}, {besides}, without {without}; plain {most:?}",
+            "{}: {odds}, without it {alone}; with the others left out {besides}, without it {without}",
             case.part
         );
         let right = super::close(odds, case.odds) && most.is_none_or(|most| super::close(odds, most));
@@ -918,36 +939,145 @@ fn a_board_by_hand_shows_its_part() {
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
-/// Listed for the owner: no board can show these, though the engine's odds change without them.
-const LISTED: [(&str, &str); 1] = [(
-    "NoSpecialConditions needs a card on this Pokémon",
-    "it helps only when who is Active matters, and every Energy is wanted then",
-)];
+/// Listed for the owner: relevance reads none of these to the player's gain, so no board's odds can fall
+/// without them, though the engine's change with the effect. Each has a board (`listed_boards`).
+const LISTED: [(&str, &str); 6] = [
+    (
+        "AttackCost needs a Pokémon that passes in play",
+        "only a Stadium that makes attacks dearer has one: it is wanted gone, whichever Pokémon it is for",
+    ),
+    (
+        "NoAbilities needs a Pokémon that passes in play",
+        "only a Stadium that takes Abilities away has one: it is wanted gone, whichever Pokémon it is for",
+    ),
+    (
+        "NoAbilities needs ThisActive",
+        "the opponent's Pokémon is in the way, and is moved, whether or not its need is read",
+    ),
+    (
+        "NoAceSpec needs a card on this Pokémon",
+        "the opponent's Pokémon is in the way, and its Tool is taken, whether or not its need is read",
+    ),
+    (
+        "NoSpecialConditions needs a Pokémon that passes in play",
+        "it is the Active: one that comes in or evolves has no Special Condition",
+    ),
+    (
+        "NoSpecialConditions needs a card on this Pokémon",
+        "it helps only when who is Active matters, and every Energy is wanted then",
+    ),
+];
 
-/// Abra, Asleep, wakes up with an Energy attached under Festival Grounds and retreats for it: Fighting Energy
-/// is drawn, 2 of 6. The line needs the Energy, and the search finds it whether or not the Stadium's
-/// text is read to: the retreat wants it as well.
-#[test]
-fn an_energy_a_stadium_asks_for_is_wanted_by_the_retreat_too() {
-    let of = |top| InPlayNow {
-        stack: vec![top],
-        attached: Vec::new(),
+/// A board for each of `LISTED` where the line has to deal with the need, and its odds by hand.
+fn listed_boards() -> [(Board, Goal, f64); 6] {
+    let on = |top, attached: &[&'static str]| InPlayNow {
+        stack: stack(top),
+        attached: attached.to_vec(),
     };
-    let board = Board {
-        pokemon: [ABRA, MAKUHITA, DRAW_2_POKEMON].map(of).to_vec(),
-        asleep: true,
-        hand: vec![FESTIVAL_GROUNDS],
-        deck: [&[FIGHTING][..], &[FILLER_STAGE_2; 5]].concat(),
+    let board = |pokemon: Vec<InPlayNow>, hand: &[&'static str], deck: &[&'static str]| Board {
+        pokemon,
+        hand: hand.to_vec(),
+        deck: [deck, &[FILLER_STAGE_2; 5]].concat(),
         ..Board::default()
     };
-    let goal = in_play(MAKUHITA, Place::Active);
-    let s = board.build();
-    let q = asked(s.record(), &goal);
-    assert!(super::close(plain(&q).unwrap(), 2.0 / 6.0));
-    let need = every_part()[LISTED[0].0][0];
-    for reader in [Reader::default(), need.reader] {
-        let (odds, _) = read_by(&q, reader).unwrap();
-        assert!(super::close(odds, 2.0 / 6.0), "{odds}");
+    let attack = &card_of(TERA_POKEMON).attacks[0].name;
+    let makuhita_active = || in_play(MAKUHITA, Place::Active);
+    [
+        // Nighttime Mine makes the Tera Pokémon's attack cost {C} more, until another Stadium is played.
+        (
+            Board {
+                stadium: Some(NIGHTTIME_MINE),
+                ..board(
+                    vec![on(TERA_POKEMON, &[FIGHTING])],
+                    &[PLAIN_STADIUM, FIGHTING],
+                    &[],
+                )
+            },
+            can_attack(TERA_POKEMON, attack),
+            1.0,
+        ),
+        // The same for Dudunsparce, Colorless, whose Ability is back: it draws 3 of the 6.
+        (
+            Board {
+                stadium: Some(WATCHTOWER),
+                ..board(
+                    vec![on(RIOLU, &[]), on(DUDUNSPARCE, &[])],
+                    &[PLAIN_STADIUM],
+                    &[SOLROCK],
+                )
+            },
+            in_hand(SOLROCK, 1),
+            3.0 / 6.0,
+        ),
+        // Flutter Mane is no longer the Active: 2 of the 6 are drawn.
+        (
+            Board {
+                theirs: Some(FLUTTER_MANE),
+                ..board(vec![on(DRAW_2_POKEMON, &[])], &[BOSS_S_ORDERS], &[SOLROCK])
+            },
+            in_hand(SOLROCK, 1),
+            2.0 / 6.0,
+        ),
+        // Genesect has no Tool any more, so an ACE SPEC can be played.
+        (
+            Board {
+                theirs: Some(GENESECT),
+                ..board(
+                    vec![on(RIOLU, &[])],
+                    &[TOOL_SCRAPPER, PRECIOUS_TROLLEY],
+                    &[SOLROCK],
+                )
+            },
+            in_play(SOLROCK, Place::InPlay),
+            1.0,
+        ),
+        // Great Tusk, Ancient and Asleep, recovers and retreats for its 3 Energy.
+        (
+            Board {
+                asleep: true,
+                ..board(
+                    vec![on(GREAT_TUSK, &[FIGHTING; 3]), on(MAKUHITA, &[])],
+                    &[BOOSTER_CAPSULE],
+                    &[],
+                )
+            },
+            makuhita_active(),
+            1.0,
+        ),
+        // Abra, Asleep, recovers once it has the Energy, which is drawn 2 times in 6, and retreats for it.
+        (
+            Board {
+                asleep: true,
+                ..board(
+                    vec![on(ABRA, &[]), on(MAKUHITA, &[]), on(DRAW_2_POKEMON, &[])],
+                    &[FESTIVAL_GROUNDS],
+                    &[FIGHTING],
+                )
+            },
+            makuhita_active(),
+            2.0 / 6.0,
+        ),
+    ]
+}
+
+/// The search finds each line, with the need read or not.
+#[test]
+fn a_listed_part_changes_no_odds_and_they_are_right() {
+    let parts = every_part();
+    for ((name, _), (board, goal, by_hand)) in LISTED.iter().zip(listed_boards()) {
+        let s = board.build();
+        let q = asked(s.record(), &goal);
+        let most = plain(&q).unwrap();
+        assert!(super::close(most, by_hand), "{name}: {most}");
+        let here = |l: &&Left| {
+            let theirs = [board.theirs, board.stadium];
+            board.hand.contains(&l.print) || theirs.contains(&Some(l.print))
+        };
+        let need = parts[*name].iter().find(here).unwrap();
+        for reader in [Reader::default(), need.reader] {
+            let (odds, _) = read_by(&q, reader).unwrap();
+            assert!(super::close(odds, by_hand), "{name}: {odds}");
+        }
     }
 }
 
@@ -999,14 +1129,27 @@ fn the_odds_fall_without_a_part_of_a_word() {
 /// One part in this many, in the suite.
 const PART: usize = 12;
 
+/// Which of the parts the full run asks about: all, or with `SHARE=0/2` and `SHARE=1/2` a half each, to run
+/// side by side.
+fn share() -> (usize, usize) {
+    let Ok(share) = std::env::var("SHARE") else {
+        return (0, 1);
+    };
+    let (nth, of) = share.split_once('/').expect("SHARE=0/2");
+    (nth.parse().unwrap(), of.parse().unwrap())
+}
+
 /// Every word and every part of its description. Prints which board shows it, or why none can, and the time.
 #[test]
 #[ignore = "the full run, by hand (about 15 minutes)"]
 fn the_odds_fall_without_each_part_of_each_word() {
     let began = std::time::Instant::now();
     let parts = every_part();
-    let mut left: Vec<(String, Vec<Left>)> = parts.clone().into_iter().collect();
-    println!("{} words and parts", left.len());
+    let (nth, of) = share();
+    let all = parts.clone().into_iter().skip(nth).step_by(of);
+    let mut left: Vec<(String, Vec<Left>)> = all.collect();
+    println!("{} words and parts of {}", left.len(), parts.len());
+    let mine: BTreeSet<String> = left.iter().map(|(name, _)| name.clone()).collect();
     let singles = super::every_word::cases();
     let to_draw = super::every_word::to_draw();
     let pairs = super::every_pair::all_cases();
@@ -1018,41 +1161,55 @@ fn the_odds_fall_without_each_part_of_each_word() {
     show("shown by one card", &singles, &mut left);
     show("shown by one card and a card to draw", &to_draw, &mut left);
     let hand = by_hand();
+    let on_a_board_by_hand = |part: &str, is: &dyn Fn([f64; 4]) -> Option<String>| {
+        let case = hand.iter().find(|case| case.part == part)?;
+        is(case.odds(&parts)).map(|how| format!("{}: {how}", case.print))
+    };
     settle("shown by a board made by hand", &mut left, &|part, _| {
-        hand.iter().find(|case| case.part == part).and_then(|case| {
-            let [_, besides, without] = case.odds(&parts);
-            (without < besides - 1e-9).then(|| format!("{}: {without}, not {besides}", case.print))
+        on_a_board_by_hand(part, &|[odds, alone, ..]| {
+            (alone < odds - 1e-9).then(|| format!("{alone}, not {odds}"))
         })
     });
+    settle(
+        "said by another text on the board too, and shown with that left out",
+        &mut left,
+        &|part, _| {
+            on_a_board_by_hand(part, &|[_, _, besides, without]| {
+                (without < besides - 1e-9).then(|| format!("{without}, not {besides}"))
+            })
+        },
+    );
     settle("always so", &mut left, &always);
     settle("nothing brings it about", &mut left, &|name, _| {
         never_brought_about(name)
     });
-    let some_pairs: Vec<Case> = super::every_pair::all_cases()
-        .into_iter()
-        .step_by(PAIRS_OF_THE_ENGINE)
-        .collect();
+    show("shown by three cards", &three, &mut left);
+    show("shown by two cards", &pairs, &mut left);
+    let some_pairs: Vec<Case> = pairs.into_iter().step_by(PAIRS_OF_THE_ENGINE).collect();
+    // The odds the same on every board, and one at least that was asked.
+    let same = |of: &[Left], made: &dyn Fn(Left) -> Option<&'static CardDef>| {
+        let mut seen = (0, 0);
+        let boards = [&singles, &to_draw, &three, &some_pairs];
+        let differs = boards
+            .iter()
+            .find_map(|cases| matters(of, cases, made, &mut seen));
+        (differs.is_none() && seen.0 > 0)
+            .then(|| format!("{} questions, {} more too big{}", seen.0, seen.1, waits(of)))
+    };
+    // Of a need: a board has it met already, so that it always holds says nothing.
     settle(
-        "the engine's odds are the same without it",
+        "the engine's odds are the same without the effect",
         &mut left,
-        &|_, of| {
-            let mut seen = (0, 0);
-            let boards = [&singles, &to_draw, &three, &some_pairs];
-            let differs = boards
-                .iter()
-                .find_map(|cases| matters(of, cases, &|_| true, &mut seen));
-            differs
-                .is_none()
-                .then(|| format!("{} questions, {} more too big{}", seen.0, seen.1, waits(of)))
+        &|name, of| match name.contains(" needs ") {
+            true => same(of, &without_what_asks),
+            false => same(of, &removed),
         },
     );
     settle(
-        "nothing for the player whose card it is",
+        "nothing in the turn brings it about, and the engine's odds are the same without it",
         &mut left,
-        &|name, of| only_for_the_opponent(name, of, [&singles, &to_draw, &some_pairs]),
+        &|name, of| decided_already(name).then(|| same(of, &removed)).flatten(),
     );
-    show("shown by three cards", &three, &mut left);
-    show("shown by two cards", &pairs, &mut left);
     for (what, cases) in [
         ("a check of one card fails without it", &singles),
         (
@@ -1067,7 +1224,11 @@ fn the_odds_fall_without_each_part_of_each_word() {
     let open: BTreeSet<&str> = left.iter().map(|(name, _)| name.as_str()).collect();
     assert_eq!(
         open,
-        LISTED.iter().map(|(name, _)| *name).collect(),
+        LISTED
+            .iter()
+            .map(|(name, _)| *name)
+            .filter(|name| mine.contains(*name))
+            .collect(),
         "not shown and with no reason, or listed and shown"
     );
 }

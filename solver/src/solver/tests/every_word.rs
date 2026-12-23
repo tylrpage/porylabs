@@ -1904,7 +1904,7 @@ fn a_card_that_only_draws_found_by_a_draw_is_played() {
 /// 12 cards, and Drakloak looks at 2: Air Balloon, or Secret Box to search for it, is there in
 /// 1 - (10 x 9) / (12 x 11) = 7/22.
 #[test]
-#[ignore = "too low today, 1/6: Poké Pad takes nothing there (#287)"]
+#[ignore = "too low today, 1/6: Poké Pad takes nothing there (#317)"]
 fn a_search_played_to_shuffle_the_deck_takes_a_card_to_pay_with() {
     const DREEPY: &str = "ASC-158";
     const DRAKLOAK: &str = "ASC-159";
