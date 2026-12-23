@@ -26,8 +26,10 @@ Decided (owner, 2026-12-21): the solver plays the game forward instead.
 - **Plays that only thin the deck** come last. Until then the odds leave them out, and the page says so.
 - **Knock Outs during the turn** (owner, 2026-12-22) are left out until a step of their own (#285), which reads
   one with everything it does: the Pokémon and its cards leave play, its effects end, a new Active, the Prize
-  cards. Until then all solver work assumes that none happens this turn and no Prize card is taken, and the
-  answer names the parts of cards that could bring one.
+  cards. Until then all solver work assumes that no play is made for one and that the player takes no Prize card
+  this turn: a line goes no further once they take one, with the goal still checked there. A Knock Out they take
+  no Prize card for (their own Pokémon's, as a side effect) ends no line. The answer names the parts of cards
+  that could bring one.
 
 **This turn only** (owner, 2026-12-21): the forward search answers goals for the turn the player is in, for now.
 Later turns wait.

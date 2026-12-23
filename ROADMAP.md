@@ -184,7 +184,7 @@ In order: one description per card word, with its list and checks; long draw cha
 lines and test decks need (a goal for total Energy with them); plays that only thin the deck; the
 page names every part of a card that isn't supported and could matter this turn (owner, 2026-12-22). Then the
 owner approves the switch, and the line rules and the map are removed. After it, Knock Outs during the turn
-(#285); until then the solver assumes there are none (ADR 0017).
+(#285); until then the solver counts on no Prize card taken during the turn (ADR 0017).
 [Tickets](https://github.com/tylrpage/porylabs/issues?q=milestone%3AM6d)
 
 ## M6c — The map of ways (stopped, replaced by M6d)

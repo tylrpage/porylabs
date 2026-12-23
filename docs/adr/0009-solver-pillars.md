@@ -42,9 +42,10 @@ still runs them, reads "relevance" as "the map".
    assumes that no card does. A part of a card that isn't supported (an Ability, an attack, or a
    Trainer's or Energy's text) is ignored, the rest of the card still counts, and the player is
    told which part. Two exceptions, each until it is built: plays that only thin the deck are left
-   out (owner, 2026-12-21), and so are Knock Outs during the turn (owner, 2026-12-22): solver work
-   assumes that none happens before the goal is checked and that no Prize card is taken for one,
-   until #285 reads a Knock Out with everything it does.
+   out (owner, 2026-12-21), and so is what a Knock Out during the turn brings (owner, 2026-12-22): no
+   play is tried for one, and a line goes no further once the player takes a Prize card, though the
+   goal is still checked there, until #285 reads a Knock Out with everything it does. One the player
+   takes no Prize card for (their own Pokémon's) ends no line.
 7. **A special case needs the owner's OK**, with the general rule it stands in for named.
 8. **Everything is written once.** Each card word has one description, and that is all the
    solver learns about cards: this is how pillar 5 works. Each rule the solver has about a kind
