@@ -525,6 +525,36 @@ describe('a medium question', () => {
   })
 })
 
+describe("an owner's name that the deck's name has too", () => {
+  it('is a hint for easy questions only (owner, 2026-12-22)', () => {
+    const cards = {
+      ...TRAINERS,
+      "N's Zorua": 4,
+      "N's Zoroark ex": 4,
+      "N's Zekrom": 2,
+      "N's PP Up": 4,
+      'Fezandipiti ex': 1,
+      Munkidori: 2,
+      'Pecharunt ex': 2,
+      'Night Stretcher': 3,
+      'Darkness Energy': 7,
+    }
+    const writer = questionWriter(
+      [...FIELD, on('2026-12-20', ...times(60, list("N's Zoroark", cards)))],
+      db,
+    )
+    const shows = (difficulty: Difficulty) =>
+      ask("N's Zoroark", difficulty, cards, writer).flatMap((q) => (q ? names(q) : []))
+    expect(shows('easy')).toContain("N's PP Up")
+    for (const difficulty of ['medium', 'hard'] as const) {
+      const shown = shows(difficulty)
+      // Another's name is no hint: Boss's Orders.
+      expect(shown).toContain("Boss's Orders")
+      expect(shown.filter((n) => n.startsWith("N's"))).toEqual([])
+    }
+  })
+})
+
 describe('a hard question', () => {
   it('shows Trainers and one Basic that many archetypes play', () => {
     // Fezandipiti ex is in five of the seven, Abra only in Alakazam.

@@ -131,6 +131,9 @@ is in the archetype's name or its icons, nor anything it evolves from. So no Dre
 Mega Lucario, and no Shuppet for Dhelmise, whose icons have Banette. Victini for Ethan's Typhlosion is what a
 question should be like.
 
+**An owner's name is an easy hint** (owner, 2026-12-22): N's PP Up for N's Zoroark, or a Team Rocket's card for Rocket's
+Honchkrow, is fine in an easy question. Medium and hard ones don't show a card with the archetype's owner in its name.
+
 **Mulligan questions** (owner, 2026-12-22; not built): an opponent who mulligans shows 7 cards with no Basic, or 14 after
 two. An archetype question can show such a hand.
 

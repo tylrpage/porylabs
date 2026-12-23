@@ -268,6 +268,15 @@ export function giveaways(
   }
 }
 
+/** Whether the card and the archetype name the same owner: N's PP Up and N's Zoroark, Team Rocket's
+ *  Articuno and Rocket's Honchkrow. */
+function sharesOwner(card: Card, archetype: string): boolean {
+  const words = nameKey(archetype).split(' ')
+  return nameKey(card.name)
+    .split(' ')
+    .some((word) => word.endsWith("'s") && words.includes(word))
+}
+
 /** The Pokémon after all it evolves from, its Basic first. Undefined if the deck lacks one. */
 function lineOf(card: PokemonCard, deck: Deck): PokemonCard[] | undefined {
   if (!card.evolvesFrom) return [card]
@@ -312,12 +321,16 @@ function handOf(
   deck: Deck,
   manyPlay: (listName: string) => boolean,
   givesAway: (card: Card) => boolean,
+  hasItsOwner: (card: Card) => boolean,
 ): Hand {
-  const isTrainer = (card: Card) => card.kind === 'trainer'
+  // An owner's name is a hint for easy questions only.
+  const isTrainer = (card: Card) =>
+    card.kind === 'trainer' && (difficulty === 'easy' || !hasItsOwner(card))
   const plain = { opening: [], energy: [], extra: 0 }
   if (difficulty === 'hard')
     return { ...plain, first: (c) => manyPlay(deck.get(c)!.listName), rest: isTrainer }
-  const first = (c: Card) => c.kind === 'pokemon' && !givesAway(c)
+  const first = (c: Card) =>
+    c.kind === 'pokemon' && !givesAway(c) && (difficulty === 'easy' || !hasItsOwner(c))
   const rest = (c: Card) => first(c) || isTrainer(c)
   if (difficulty === 'medium') return { ...plain, first, rest }
   const energy = [...deck.keys()].filter((c) => c.kind === 'energy' && c.basic)
@@ -809,7 +822,13 @@ export function questionWriter(
         odds: odds.filter((o) => o.odds >= 0.01),
       }
     }
-    const hand = handOf(difficulty, deck, manyPlay, (card) => isGiveaway(card, archetype))
+    const hand = handOf(
+      difficulty,
+      deck,
+      manyPlay,
+      (card) => isGiveaway(card, archetype),
+      (card) => sharesOwner(card, archetype),
+    )
     for (let hands = 0; hands < HANDS; hands++) {
       const question = draw(hand, deck, db, random, askWith)
       if (question) return { ...question, why: whyOf(question, deck, entries) }
