@@ -16,7 +16,7 @@ terms are in `GLOSSARY.md`. The record format it writes is
 | Rules authority | The official rulebook and rulings. Where PTCG Live behaves differently, the engine follows the official rules and the difference goes in `docs/live-differences.md` (the importer still reads Live's behaviour). The owner rules on anything unclear; owner rulings and the sources to check first are in `docs/rulings.md`. |
 | One mutation path | The engine never changes state itself. It turns a command into record **actions with changes**, and the fold (`solver/src/game/fold.rs`) applies them. Engine output is therefore always a valid, viewable record. |
 | One implementation | The solver, card tests and the test board run the same engine over the fold's state + history. No second, compact rules implementation. Solver-specific caches (per-turn summaries, transposition keys) live in the solver, not in the engine; the engine's queries stay plain. |
-| Hidden information | The engine runs on any viewpoint. Chance outcomes come from what the acting player could get (decklist minus every known card, prizes unknown). Unknown opponent cards stay unknown until a cheat names them. |
+| Hidden information | The engine runs on any viewpoint. Chance outcomes come from what the acting player could get (decklist minus every known card, prizes unknown). Unknown opponent cards stay unknown until they're named by hand. |
 | Opponent | No special goldfish mode: the engine always plays the real rules. A solver run from a decklist alone uses a **passive opponent** (below). |
 | Effects | A Rust DSL, one file per card ([ADR 0002](adr/0002-card-effects-as-rust.md)). |
 
@@ -1161,18 +1161,16 @@ data without them (the card support data).
 
 The goal is every card supported; unsupported is the fallback, not a plan.
 
-## Cheats and the passive opponent
+## Changes by hand and the passive opponent
 
-- **Cheats** (M9, after the solver): a toolbox to change the table outside the rules: add or remove damage
-  counters, put a card in a hand, move or remove cards, name an unknown card (the
-  opponent's hand card is "Boss's Orders"). Each use is an action of its own (`cheat`) with
-  free changes. Analysis after a cheat still runs, with an asterisk: "position includes
-  cheats".
+- **By hand** (M9.1): tools in the replay view that change the table outside the rules, each use an
+  action of its own with free changes. Analysis after one runs as usual, with no asterisk. Spec:
+  `docs/adding-plays.md`.
 - **Passive opponent**: when a solver run starts from a decklist alone, the
   opponent has a 60-card deck: 59 unknown cards (7 in hand, 6 prized, 46 in the deck) and a
   **placeholder Pokémon** in the Active Spot, and takes every turn as draw then end turn. The
   placeholder is a made-up Basic with no attacks, Ability or Weakness, shown as "Opponent's
-  Pokémon" (the one card not from `cards.json`). Cheats can replace it or add Benched Pokémon (so Boss's Orders has a
+  Pokémon" (the one card not from `cards.json`). Changes by hand can replace it or add Benched Pokémon (so Boss's Orders has a
   target). From a real record, the opponent is whatever the record holds; analysis past the
   end of your turn plays their turns as draw then end turn, keeping their real board
   (`docs/solver.md`).
@@ -1183,4 +1181,4 @@ Added with the code that first writes them:
 - `called` on a node whose chance outcome was named (M4 02, the setup).
 - The placeholder Pokémon's print, `"placeholder"`, and the passive opponent's 60-card start
   deck it comes out of (M4 02; `docs/game-format.md`, "State").
-- `cheat` action with free changes (planned, M9, with the cheats toolbox).
+- An action for changes by hand, with free changes (planned, M9.1).

@@ -9,7 +9,9 @@ last set, and a Pages Function hands them out in batches.
 **No public lookup:** porylabs offers no page or endpoint that takes the cards seen and returns
 the likely deck, since that would help a player cheat during a game (owner). The model may be a
 local debugging tool, and may later serve the replay view, which shows finished games; how to
-keep that to finished games is open.
+keep that to finished games is open. One exception (owner, 2026-12-23): the model may order the
+recorder's card picker, without naming a deck, showing odds or listing what it expects
+(`docs/adding-plays.md`, "The card picker").
 
 **The model:** every real list is a candidate. A list starts with a weight (recency,
 how many players copied it), and each card seen, and how many cards have been seen without a

@@ -274,10 +274,25 @@ they've seen, in any zone. Their deck and their unknown prizes are among them. A
 unknown prizes asks which unseen cards are prized (a chance).
 _Avoid_: remaining cards, outs (for these)
 
-**Cheat**:
-A change to the table outside the rules, from the cheats toolbox: add damage counters, put a
-card in a hand, name an unknown card. Odds after a cheat carry an asterisk.
-_Avoid_: edit, adjustment
+**By hand**:
+A change to the table made outside the engine: move a card, add damage counters, name an unknown
+card. For unsupported cards, corrections and illegal shortcuts. The log marks the action "By hand".
+_Avoid_: cheat, edit, adjustment, override
+
+**Set-up board**:
+A position made by placing cards directly, to ask a question about. Its record is a new game whose
+first action places everything.
+_Avoid_: sandbox, custom board, scenario
+
+**Recording**:
+Entering a game into a record as you watch it, from one player's perspective or both. Odds are off
+until it's finished.
+_Avoid_: transcribing (in UI text), logging
+
+**Not filled in**:
+A gap in a recorded game: a card the recorder didn't see. It is unknown in the record, never guessed,
+and can be named later.
+_Avoid_: missing card, skipped
 
 **Analysis**:
 What the replay view shows of a node beyond the public board: what can be inferred (unseen
@@ -285,7 +300,7 @@ cards, known deck top and bottom, the opponent's known cards) and the odds and l
 goal from that node. Its purpose is to show everything the player could have known at that
 moment.
 The replay view shows it in the **Calculate** tab (a sheet on a phone).
-_Avoid_: Explore, what-if, sandbox (playing on freely is not a feature)
+_Avoid_: Explore, what-if, sandbox
 
 **Replay**:
 A shareable bundle: a record, the goals set at its nodes (each with its horizon) and notes. It

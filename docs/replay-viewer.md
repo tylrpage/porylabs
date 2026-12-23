@@ -723,7 +723,7 @@ Top to bottom:
 5. "Includes 2 prizes the log doesn't name: the odds count them as in your deck." when the
    record leaves prizes unnamed after the first search (`docs/engine.md`, Draws from an
    unknown deck).
-6. An asterisk on the number after cheats (M9).
+6. No asterisk after changes by hand (`docs/adding-plays.md`).
 7. The line tree, one line with pickers ("The line tree" below).
 8. No report button (owner, 2026-12-17): the menu bar's Report attaches every goal, this one
    too ("Report (M6.3)"; `docs/solver.md`, "Missed lines"; `web/src/replay/report.ts`). The goal's entry in the

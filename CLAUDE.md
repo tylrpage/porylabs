@@ -5,11 +5,13 @@ A free, non-commercial suite of Pokémon TCG deck-analysis tools at **porylabs.c
 bot**.
 
 **Mission:** help players review their own games. At any node of a replay (imported from
-PTCG Live, later recorded), the replay view shows everything the player could have known
+PTCG Live, later recorded or set up by hand), the replay view shows everything the player could have known
 (public board, unseen cards, known deck top/bottom, the opponent's known cards) and
 **analysis**: odds and a **line tree** toward a goal they choose, within their turn. Setup
 odds from a decklist are the same flow from node 0 of a new record; the odds page stays as
-the quick calculator. No free-play "Explore" mode ([ADR 0003](docs/adr/0003-analysis-not-explore.md)).
+the quick calculator. Plays can be added to a record from any node, to record a game, set up a
+question or try another play ([ADR 0018](docs/adr/0018-adding-plays-to-a-record.md), decided, not
+built); never a practice game with a bot ([ADR 0003](docs/adr/0003-analysis-not-explore.md)).
 
 Out of scope for now (needs strong bots): matchup tables, practice opponents, full
 win-probability game review. Not what the site is for: showing decklists, placements or meta
@@ -17,7 +19,8 @@ shares. Tournament decklists (from Limitless) have two uses: an internal test se
 decklists), and decklist drilling (M10, [ADR 0016](docs/adr/0016-decklist-drilling-from-real-lists.md)),
 which may show archetype names, some of a deck's cards and card counts, never a whole list.
 Never store player names. No public tool takes the cards seen in a game and predicts the deck:
-it would help players cheat.
+it would help players cheat. The one exception: that model may order the recorder's card picker,
+never naming a deck or listing what it expects. No odds while a game is being recorded.
 
 Milestones and their plans live in `ROADMAP.md` (high level, no tickets); tickets are GitHub
 issues. Update the roadmap when a milestone's status or plan changes, and this file as
@@ -125,8 +128,10 @@ merge commit, never pushing): `docs/parallel-sessions.md`.
 - `docs/rulings.md`: owner rulings, and the rulebook and compendium to check before asking
   the owner a ruling.
 - `docs/engine.md`: the one rules engine (generate-then-check commands, step queue with
-  choices and chance, check ladder, passive opponent, cheats). Official rules win; PTCG
+  choices and chance, check ladder, passive opponent). Official rules win; PTCG
   Live differences go in `docs/live-differences.md`.
+- `docs/adding-plays.md`: playing on in the replay view, changes by hand, set-up boards and the
+  phone recorder (M9.1 to M9.3).
 - `docs/solver.md`: goals language and solver correctness. Non-negotiable: **no
   clairvoyance** (draws are chance nodes, searches are decisions, prizes unknown, order
   unknown after a shuffle). **Line rules** propose the lines and **draw groups** value the

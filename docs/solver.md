@@ -3982,7 +3982,7 @@ runs on request.
   (cards no line rule classifies, and unsupported cards, treated as blank), marked inside the
   line tree too, and how many cards aren't reviewed yet (draft). The plain replay board shows
   no marks.
-- A position that includes cheats gets an asterisk.
+- A position with changes by hand gets no asterisk; when analysis is off is in `docs/adding-plays.md`.
 - Each chance step shows its chance ("if you draw Rare Candy: 34%"), worked out from what the
   player knew.
 - **Report issue** on every answer ("Missed lines").

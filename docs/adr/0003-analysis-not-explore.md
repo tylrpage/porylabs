@@ -1,5 +1,8 @@
 # Analysis, not Explore
 
+**Amended by [ADR 0018](0018-adding-plays-to-a-record.md)** (2026-12-23): plays can be added to a record,
+to record a game, set up a question or try another play. The cheats toolbox is part of that now.
+
 The plan was **Explore**: playing on freely from any node of a record with only legal
 commands, calling draws and flips, with a cheats toolbox. porylabs' purpose is to help a
 player review their own games: at any node of a replay, show everything they could have known

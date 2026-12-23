@@ -249,10 +249,29 @@ Later:
   pieces, `docs/solver.md` "Can attack goal"); opponent's hand at most N cards
   at the end of your turn ("disrupt their hand": Iono, Unfair Stamp, Judge…)
 
-## M9 — Cheats toolbox ☐
-- ☐ Cheats (damage counters, cards to and from hands and zones, name an unknown card);
-  asterisk downstream; the format's `cheat` action (Rust + TS types). Kept from the old
-  Explore milestone, after the solver (owner, 2026-11-30); its uses scoped when we get here
+## M9 — Adding plays, set-up boards and the recorder ☐
+Grilled with the owner (2026-12-22/23); the spec is `docs/adding-plays.md`,
+[ADR 0018](docs/adr/0018-adding-plays-to-a-record.md). Replaces the old M9 (cheats toolbox) and M12
+(game recorder). Goes on beside M6d: it is mostly the site and the engine, not the solver.
+
+### M9.1 — By hand and set-up boards ☐
+- ☐ By-hand tools at any node: move cards, damage counters, Special Conditions, name an unknown card
+- ☐ A set-up board, from an empty or pasted decklist or branched off a game, with two switches
+- ☐ Analysis runs on it, and says why when it can't
+
+### M9.2 — Playing with the engine ☐
+- ☐ Tap a card for its legal plays, from any node; choices, searches, named draws, flips, attacks
+- ☐ Branches; Edit, Add before and Delete in the log; Undo
+- ☐ "Works in play" beside support, for every part of a card
+
+### M9.3 — The recorder ☐
+- ☐ Recording on a phone, from one perspective or both, with or without a decklist
+- ☐ Unknown cards, the three answers to a search, the Not filled in list, naming a card later
+- ☐ The card picker (its deck-based order waits for Limitless's answer, M10)
+- ☐ Works with no signal, if that stays a small job
+- ☐ **[owner]** Record a finals video, then a game in person
+
+Beside M9.1 and M9.2: the cards the test decklists miss (108 on 2026-12-22), done before M9.3 ends.
 
 ## M10 — Opponent analysis ☐
 - ☐ Assumed opponent list: built from the cards they showed plus the player's fills; an
@@ -298,11 +317,8 @@ test set (their other use is M10, ADR 0016).
 - ☐ Meta ranking build step (from "Card coverage"; owner, 2026-11-29), folding in the
   existing card orders listed there
 
-## M12 — Game recorder & replays ☐
-- ☐ Tool to record a real game into the M3 format (manual entry UI first)
-- PTCG Live log import moved up to M3.5; "Odds from here" is M6. The old M9 (mid-game
-  analysis) is now M6–M8: analysis always runs on a node of a full record
-- Shareable replay links moved up to M6.5
+## M12 — Game recorder & replays (moved)
+The recorder is M9.3. Live log import was M3.5, "Odds from here" M6, share links M6.5.
 
 ## Later
 - ☐ A "before / after rotation" toggle on the site (the data already supports it; from M1)
