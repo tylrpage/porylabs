@@ -425,7 +425,7 @@ impl Effect {
                 filter: _,
                 count,
                 // The Pokémon it comes from is any of the player's.
-                to: _,
+                ..
             } => EffectFacts {
                 harmless: false,
                 classified: false,
@@ -439,15 +439,28 @@ impl Effect {
                 filter,
                 count,
                 to,
+                different_types: _,
+                to_hand,
+                reveal: _,
             } => EffectFacts {
                 harmless: false,
                 classified: false,
                 attach: Some(filter),
+                // Of what it finds, some may go to the hand.
+                search: (*to_hand > 0).then_some(SearchFact {
+                    from: *from,
+                    to: Zone::Hand,
+                    filter,
+                }),
                 reads_in_play: Some(&to.filter),
-                from_discard: Some(if *from == Zone::Discard { filter } else { &ANY }),
-                returns_from_play: *from != Zone::Discard,
+                from_discard: match from {
+                    Zone::Discard => Some(filter),
+                    Zone::Deck => None,
+                    _ => Some(&ANY),
+                },
+                returns_from_play: !matches!(from, Zone::Discard | Zone::Deck),
                 moves_cards: true,
-                attaches: count.max,
+                attaches: count.max.saturating_sub(*to_hand),
                 ..q
             },
             Effect::Devolve { filter } => EffectFacts {
@@ -595,7 +608,8 @@ impl Condition {
             | Condition::ThisPokemonActive
             | Condition::StadiumInPlay(_)
             | Condition::ThisPokemonHasEnergy(_)
-            | Condition::Switched => None,
+            | Condition::Switched
+            | Condition::AttachedToActive => None,
         }
     }
 
@@ -627,7 +641,8 @@ impl Condition {
             | Condition::ThisPokemonActive
             | Condition::StadiumInPlay(_)
             | Condition::ThisPokemonHasEnergy(_)
-            | Condition::Switched => None,
+            | Condition::Switched
+            | Condition::AttachedToActive => None,
         }
     }
 }

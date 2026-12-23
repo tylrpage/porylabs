@@ -69,6 +69,9 @@ Where each is built is in brackets; the spec there has the detail.
   ([TPCi Rules Team, 2026-02-19](https://compendium.pokegym.net/ruling/2301/)). So a choice
   from the hand takes at least 1 too (Gwynn discards at least 1 Pokémon). [`up_to`,
   `Count::least` in `solver/src/engine/effect.rs`]
+- Crispin with only one Energy found: it goes into the hand, none is attached
+  ([TPCi Rules Team, 2024-09-12](https://compendium.pokegym.net/ruling/2027/)). [`share_found` in
+  `solver/src/engine/effect.rs`]
 - The same rules apply to Abilities (activated and triggered). An attack has no costs or
   "would do nothing" check: an attack is legal whatever its effect does.
 - Switching by an effect isn't the turn's retreat. An effect putting a Pokémon onto the

@@ -249,10 +249,19 @@ pub(super) fn moves(e: &Effect) -> Vec<(Kinds, Filter)> {
             (Spot::Hand, Spot::Stack, false),
             crate::cards::dsl::pokemon().of_stage(crate::engine::Stage::Stage2),
         )],
-        Effect::Attach { from, filter, .. } => {
+        Effect::Attach {
+            from,
+            filter,
+            to_hand,
+            ..
+        } => {
+            let kept = (*to_hand > 0).then_some(Spot::Hand);
             let from = attached_from(*from).into_iter();
-            from.map(|from| ((from, Spot::Attached, false), filter.clone()))
-                .collect()
+            from.flat_map(|from| {
+                let to = std::iter::once(Spot::Attached).chain(kept);
+                to.map(move |to| ((from, to, false), filter.clone()))
+            })
+            .collect()
         }
         Effect::Devolve { filter } => vec![((Spot::Stack, Spot::Hand, false), filter.clone())],
         Effect::Leave { what, to } => {
@@ -314,6 +323,8 @@ pub(super) struct Wants {
     in_play: Vec<Filter>,
     /// Pokémon it gives one card each, more than one of them.
     each_gets: Vec<Filter>,
+    /// Two cards one search of the deck finds together; whether they must be of different types.
+    found_together: Vec<(Filter, bool)>,
     pub(super) stadium: Option<&'static str>,
     energy: Option<crate::engine::Type>,
     their_prizes: Option<u32>,
@@ -349,6 +360,7 @@ impl Wants {
             | Condition::DrewCards
             | Condition::PutAnyInDeck
             | Condition::ThisPokemonActive
+            | Condition::AttachedToActive
             | Condition::Switched => {}
         }
     }
@@ -394,8 +406,14 @@ impl Wants {
                         filter,
                         count,
                         to,
+                        different_types,
+                        to_hand: _,
+                        reveal: _,
                     } => {
                         out.at.push((Spot::Bench, to.filter.clone()));
+                        if *from == AttachFrom::Zone(Zone::Deck) && count.max > 1 {
+                            out.found_together.push((filter.clone(), *different_types));
+                        }
                         // With more than one to take, there are two.
                         let another = attached_from(*from).filter(|_| count.max > 1);
                         out.at.extend(another.map(|from| (from, filter.clone())));
@@ -942,6 +960,20 @@ pub(super) fn board_for(
                 Spot::Stack => as_active(&mut b, &mut active_taken, most, stack(found)),
                 _ => {}
             }
+        }
+        // The second of two found together: the first is there by `at`.
+        for (filter, different) in &w.found_together {
+            let Some(first) = passing(filter, &names) else {
+                continue;
+            };
+            let other =
+                |p: &&str| filter.passes(card_of(p)) && card_of(p).provides != card_of(first).provides;
+            let second = match different {
+                true => every_card().map(|c| c.id.as_str()).find(other),
+                false => Some(first),
+            };
+            b.deck.extend(second);
+            goal_cards.extend(second);
         }
         for filter in &w.in_play {
             b.bench(stack(passing(filter, &[]).unwrap()));

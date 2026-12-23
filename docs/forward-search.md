@@ -83,6 +83,14 @@ either while an effect moves cards between Pokémon (`Returns::between`).
 - A play that moves an Energy from one Pokémon to another (`attach` from `AnotherPokemon`) wants a Pokémon
   in play that may get it, and two Pokémon in play, whatever they are: the other holds it. It adds no Energy: only an Energy that comes from
   outside play makes the cards it takes wanted.
+- A play that attaches cards it finds in the deck (`attach` from `Deck`) is up to two moves: from the deck to
+  the hand, as many as its text keeps, and from the deck onto a Pokémon, the others. Every card that passes
+  counts as wanted for the second while Energy matters, whatever its type: with only one found, that one
+  goes to the hand, so a type no goal needs may be what lets the other be attached.
+- While a play is being resolved, the cards a step of it still to come may attach from outside play count as
+  wanted as they did before it was made (`Turn::attaching`, from the engine's steps ahead): its own limits are
+  reached by then, one Supporter a turn among them, so it isn't a play that can still be made. Without this, a
+  Supporter drawn after the turn's attachment found no Energy (2026-12-23).
 - A play that attaches one card to each of several Pokémon wants more Pokémon that pass in play, while fewer
   than the cards it may attach pass and stay (one more than that on the Bench, while one of them may become
   Active). A Pokémon in play is known by its name, so it counts as passing only when every card of that name
@@ -238,7 +246,8 @@ question asks for.
 board for each two card files with a text of this turn, or two copies of one, and each way they can start, each where it
 is used from, or wherever the other's effects take a card like it from, those first. A continuous
 effect on the other side also starts as the opponent's own. An attach from
-another Pokémon counts as a word apart from one from the discard pile. That each two words are both played on
+another Pokémon, and one from the deck, count as words apart from one from the discard pile. A search that finds two
+cards together has both in the deck, of two types where its text asks for that. That each two words are both played on
 some board is the engine's to say, and part of the suite: a line of the turn where the text or the mode that
 holds each word runs (the engine reports every effect it comes to, with the card whose text it is), or its
 continuous effect applies to something. For two copies of a card, one runs for each. Each copy has on the board

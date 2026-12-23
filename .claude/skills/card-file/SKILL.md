@@ -198,7 +198,7 @@ card that added it. Read the doc comment before using a word.
 | `discard_your_hand()` | discard your hand (a choice with one allowed answer, the whole hand; none with an empty hand) | Carmine |
 | `.of(filter)` (on a discard) | "a Basic Fighting Energy card" (only cards that pass) | Lunatone |
 | `search(Deck, filter, count, Hand \| Bench)` | search your deck for …, put into hand / onto your Bench (Bench: at most the free spaces) | Ultra Ball (Bench: Buddy-Buddy Poffin) |
-| `.reveal()` (on a search) | "reveal it" | Ultra Ball |
+| `.reveal()` (on a search, or an `attach` from the deck) | "reveal it" | Ultra Ball |
 | `search(Discard, filter, exactly(n), Hand)` | put n … from your discard pile into your hand | Night Stretcher |
 | `search(Discard, filter, up_to(n), Deck)` + `shuffle_deck()` | shuffle up to n … from your discard pile into your deck | Sacred Ash |
 | one `search(Deck, …, up_to(1), Hand).reveal()` per kind | "a Basic Pokémon, a Stage 1 Pokémon, and a Stage 2 Pokémon" (no word of its own) | Dawn, Hilda |
@@ -217,6 +217,10 @@ card that added it. Read the doc comment before using a word.
 | `switch_in_opponents_benched()` | switch in 1 of your opponent's Benched Pokémon | Boss's Orders |
 | `evolve_skipping_stage_1()` | Rare Candy's evolve | Rare Candy |
 | `attach(Discard, filter, count, to)` | "attach … cards from your discard pile to …": a `Search` choice of the cards (at most as many as there are and have room), then the Pokémon that get them. Fewer cards or Pokémon than the text says: it does as much as it can; none of either: would do nothing | Wondrous Patch, Rosa's Encouragement |
+| `attach(Deck, filter, count, to)` | "search your deck for up to … Energy cards and attach them to …": a deck search (it may find fewer or none), then the Pokémon as from the discard pile; add `.then(shuffle_deck())`. With `one_on_each`, the Pokémon are chosen before the search. Empty deck, or no Pokémon that may get one: would do nothing | Crispin, Janine's Secret Art, Marnie's Grimmsnarl ex |
+| `.of_different_types()` | on an `attach` from the deck: "of different types", "a Basic Psychic Energy card, a Basic Metal Energy card, or 1 of each" | Crispin, Steven's Metagross ex |
+| `.first_into_your_hand(1)` | on an `attach` from the deck: "put 1 of them into your hand. Attach the other …" (the only one found goes into the hand) | Crispin |
+| `attached_to_your_active()` | a condition for `when`: "If you attached Energy to your Active Pokémon in this way" | Janine's Secret Art |
 | `all_on_1(pokemon_in_play(Yours))` | to, for `attach`: "to 1 of your Pokémon", every card (one `InPlay` or `Benched` choice) | Rosa's Encouragement, Philippe |
 | `one_on_each(benched_pokemon(Yours))` | to: "Choose up to 2 of your Benched … Pokémon and attach a … card to each of them", "to each of your … Pokémon" with the count `all()` (a choice for each card, no Pokémon twice) | Glass Trumpet, Reboot Pod |
 | `in_any_way(benched_pokemon(Yours))` | to: "to your Benched Pokémon in any way you like" (a choice for each card, the same Pokémon again allowed) | Mega Lucario ex, Archaludon ex |

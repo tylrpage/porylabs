@@ -52,9 +52,8 @@ any card that neither draws, searches nor is a piece of the line.
   Boss's Orders, Buddy-Buddy Poffin, Night Stretcher and a Darkness Energy. Most of those draw or search, and
   with them the search isn't finished after 100 s.
 
-## 3. Dragapult ex: Nighttime Mine in the way (waits)
+## 3. Dragapult ex: Nighttime Mine in the way (a test)
 
-- **Waits for:** Crispin.
 - **Goal:** Dragapult ex can use Phantom Dive. Nighttime Mine makes a Tera Pokémon's attack cost
   1 Colorless more.
 - **In play:** Dragapult ex Active, no Energy; Nighttime Mine; 2 free Bench spots.
@@ -83,7 +82,7 @@ any card that neither draws, searches nor is a piece of the line.
 
 ## 5. Mega Rayquaza ex: 7 Energy, Fezandipiti ex or a second Rayquaza (waits)
 
-- **Waits for:** Mega Rayquaza ex, Terapagos ex, Crispin,
+- **Waits for:** Mega Rayquaza ex, Terapagos ex,
   and a goal the language can't say yet: an amount of Energy in total, across all your Pokémon
   (owner: the total only, no count for the Bench), of Fire and Lightning together.
 - **Goal:** Mega Rayquaza ex can use Storm Emerald, with at least 7 Fire and Lightning Energy on
@@ -103,7 +102,7 @@ any card that neither draws, searches nor is a piece of the line.
 
 ## 6. Mega Rayquaza ex: 5 Energy in one turn (waits)
 
-- **Waits for:** Mega Rayquaza ex, Terapagos ex, Crispin, and the goal of line 5.
+- **Waits for:** Mega Rayquaza ex, Terapagos ex, and the goal of line 5.
 - **Goal:** as line 5.
 - **In play:** Terapagos ex Active; Mega Rayquaza ex with no Energy, Latias ex (your Basic Pokémon
   have no Retreat Cost) and another Colorless Pokémon on the Bench; 2 Fire or Lightning Energy, none on

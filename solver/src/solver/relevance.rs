@@ -65,6 +65,9 @@ struct Turn<'a> {
     /// search among them finds.
     drawing: bool,
     finding: BTreeSet<&'a str>,
+    /// The player's prints that a step left of the play being resolved may attach from outside play:
+    /// that play's own limits are reached, so it isn't one that can still be made (`Now::runs`).
+    attaching: BTreeSet<&'a str>,
     /// The names of the player's Pokémon in play that may evolve now.
     evolvable: BTreeSet<&'a str>,
     /// The names of the player's Pokémon in play.
@@ -469,6 +472,11 @@ fn searches_deck(m: &Move) -> bool {
     m.whose.yours() && m.from == At::Deck && m.how != How::Drawn
 }
 
+/// A card from outside play onto a Pokémon.
+fn attaches(m: &Move) -> bool {
+    m.whose.yours() && matches!(m.to, At::Attached(_)) && !in_play(m.from)
+}
+
 fn draws(m: &Move) -> bool {
     m.whose.yours() && m.how.by_chance()
 }
@@ -631,17 +639,18 @@ impl<'a> Relevance<'a> {
         let mut ahead = Vec::new();
         s.effects_ahead().for_each(|e| self.reader.effect(e, &mut ahead));
         let ahead: Vec<&Move> = ahead.iter().flat_map(|does| &does.moves).collect();
+        let moved = |is: &dyn Fn(&Move) -> bool| {
+            let passing = |c: &Card| ahead.iter().any(|m| is(m) && m.cards.passes(c));
+            let prints = self.prints.iter().filter(|(_, _, c, _)| passing(c));
+            prints.map(|(p, ..)| *p).collect()
+        };
         Turn {
             draws,
             looking: s.looking(),
             prizes_unknown: !me.prizes.is_empty() && !has_seen_deck(state, self.player, state.turn),
             drawing: ahead.iter().any(|m| self::draws(m)),
-            finding: self
-                .prints
-                .iter()
-                .filter(|(_, _, c, _)| ahead.iter().any(|m| searches_deck(m) && m.cards.passes(c)))
-                .map(|(p, ..)| *p)
-                .collect(),
+            finding: moved(&searches_deck),
+            attaching: moved(&attaches),
             reached: self
                 .limits
                 .iter()
@@ -814,6 +823,10 @@ impl<'a> Relevance<'a> {
             }
             for i in 0..self.prints.len() {
                 self.card(now, i, &mut w);
+            }
+            // As `needs` wants them for a play still to be made.
+            if w.energy || w.active {
+                w.loose.extend(&now.attaching);
             }
             self.on_the_table(now, &mut w);
             if w.size() == before {
@@ -1578,8 +1591,7 @@ impl<'a> Relevance<'a> {
             w.open_cost |= is_open_cost(m);
             // Any card pays an open cost; a cost that asks for a kind wants cards of it.
             let pays = m.from == At::Hand && !in_play(m.to) && !m.cards.is_any();
-            let attaches = matches!(m.to, At::Attached(_)) && !in_play(m.from) && (w.energy || w.active);
-            if pays || attaches {
+            if pays || (attaches(m) && (w.energy || w.active)) {
                 self.want_passing(m.cards, w);
             }
             // A switch wants a Pokémon it can move; with nothing else to switch with, any.

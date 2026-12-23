@@ -398,7 +398,13 @@ fn step_names(step: &Step, id: Id) -> bool {
         | Step::DevolveTo { pokemon, .. } => *pokemon == id,
         Step::OrderTriggers { pokemon, .. } | Step::LeaveFrom { pokemon, .. } => pokemon.contains(&id),
         Step::Stage2Onto { onto, .. } => *onto == id,
-        Step::AttachOnto { cards, given, .. } => cards.contains(&id) || given.contains(&id),
+        Step::AttachOnto {
+            cards, given: not, ..
+        }
+        | Step::AttachFound {
+            cards, left_out: not, ..
+        } => cards.contains(&id) || not.contains(&id),
+        Step::SearchDeck { left_out, .. } | Step::SearchFound { left_out, .. } => left_out.contains(&id),
         Step::CountersFrom { sources: ids, .. } | Step::CountersOnto { moved: ids, .. } => ids.contains(&id),
         _ => false,
     }

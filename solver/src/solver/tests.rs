@@ -30,6 +30,7 @@ mod every_pair;
 mod every_word;
 mod folded_parts;
 mod free_thins;
+mod from_deck;
 mod full_bench;
 mod goals;
 mod harmless_limits;

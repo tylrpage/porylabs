@@ -246,7 +246,8 @@ impl Effect {
     /// "Reveal it": the cards a search of the deck finds are seen by both players (`fromDeck`
     /// with `seen: all`), and so are those a look at the top cards takes (a `reveal` to all before the
     /// `move`). A search of a public zone needs none. It adds no choice and doesn't
-    /// change when the step would do nothing. Only a `search` or a `look_at_top` takes it.
+    /// change when the step would do nothing. Only a `search`, a `look_at_top` or an `attach` from the
+    /// deck takes it.
     pub fn reveal(self) -> Effect {
         match self {
             Effect::Search {
@@ -277,7 +278,81 @@ impl Effect {
                 reveal: true,
                 rest,
             },
+            Effect::Attach {
+                from: from @ AttachFrom::Zone(Deck),
+                filter,
+                count,
+                to,
+                different_types,
+                to_hand,
+                ..
+            } => Effect::Attach {
+                from,
+                filter,
+                count,
+                to,
+                different_types,
+                to_hand,
+                reveal: true,
+            },
             step => panic!("only a search reveals what it finds, not {step:?}"),
+        }
+    }
+
+    /// "… Basic Energy cards of different types", "a Basic Psychic Energy card, a Basic Metal Energy
+    /// card, or 1 of each": no two of the cards an `attach` from the deck finds are of one type. The
+    /// answers its `Search` choice allows are then listed (`Choice::only`), finding none among them.
+    pub fn of_different_types(self) -> Effect {
+        match self {
+            Effect::Attach {
+                from: from @ AttachFrom::Zone(Deck),
+                filter,
+                count,
+                to,
+                to_hand,
+                reveal,
+                ..
+            } => Effect::Attach {
+                from,
+                filter,
+                count,
+                to,
+                different_types: true,
+                to_hand,
+                reveal,
+            },
+            step => panic!("only an attach from the deck finds cards of different types, not {step:?}"),
+        }
+    }
+
+    /// "Put 1 of them into your hand. Attach the other …": of the cards an `attach` from the deck finds,
+    /// the first `n` go into the hand and the others are attached. With no more than `n` found, all
+    /// go into the hand (Crispin: TPCi Rules Team, 2024-09-12,
+    /// https://compendium.pokegym.net/ruling/2027/). With more, a `Search` choice among the cards found
+    /// (by card, exactly 1) for each, then the Pokémon for the others. It would then do nothing only
+    /// with an empty deck: with no Pokémon to attach to, a card may still go into the hand.
+    pub fn first_into_your_hand(self, n: u32) -> Effect {
+        match self {
+            Effect::Attach {
+                from: from @ AttachFrom::Zone(Deck),
+                filter,
+                count,
+                to,
+                different_types,
+                reveal,
+                ..
+            } if n < count.max => Effect::Attach {
+                from,
+                filter,
+                count,
+                to,
+                different_types,
+                to_hand: n,
+                reveal,
+            },
+            step => {
+                panic!("only an attach from the deck of more than {n} puts {n} into the hand, not {step:?}")
+            }
         }
     }
 }
@@ -819,6 +894,10 @@ pub fn more_prizes_than_opponent() -> Condition {
 /// - "Attach up to 3 … to your Benched Pokémon in any way you like": `up_to(3)` and `in_any_way(…)`.
 /// - "Move a Basic Energy from 1 of your Pokémon to another of your Pokémon": `attach(AnotherPokemon,
 ///   basic_energy(), exactly(1), all_on_1(pokemon_in_play(Yours)))` (Energy Switch).
+/// - "Search your deck for up to 5 Basic Darkness Energy cards and attach them to your Marnie's Pokémon
+///   in any way you like": from `Deck` (Marnie's Grimmsnarl ex). Add `shuffle_deck()` for "Then,
+///   shuffle your deck", and `.reveal()`, `.of_different_types()` or `.first_into_your_hand(1)` when
+///   the text says so (Crispin).
 ///
 /// Choices: a `Search` choice of the cards (by card, in pile order; `count` of them, fewer when
 /// there aren't that many, or with `one_on_each` not that many Pokémon), or from `AnotherPokemon` an
@@ -827,16 +906,28 @@ pub fn more_prizes_than_opponent() -> Condition {
 /// top card passes (by bottom card, exactly 1; `Benched` when only the Bench may get them, `InPlay`
 /// otherwise): one for all the cards with `all_on_1`; else one for each card in turn, with
 /// `one_on_each` never one that got a card already, and never the one the card is on. An attack that takes no card asks no Pokémon.
+///
+/// From `Deck` it is a search (`search`): the player looks at the deck first (with the `Prizes` chance
+/// when the session doesn't know it), then a `Search` choice by print, min 0, since the deck is
+/// hidden. With `one_on_each` ("Choose up to 2 of your Darkness Pokémon. For each of those Pokémon,
+/// search your deck …") the Pokémon are chosen before the look (one `InPlay` or `Benched` choice,
+/// `count` of them), and only those may get a card. The cards found wait as pending ones: one
+/// `fromDeck` there, then a `move` for each place they go.
+///
 /// Writes one `move` onto the Pokémon for each such answer. It is not the turn's Energy attachment.
 /// It fires no attach trigger. It would do nothing (`WouldHaveNoEffect`) when no card there passes
-/// `filter` or no Pokémon (from `AnotherPokemon`, no other) may get one.
-/// Only from the discard pile so far, or `AnotherPokemon` with a count of 1.
+/// `filter` or no Pokémon (from `AnotherPokemon`, no other) may get one; from the deck, when it is
+/// empty or no Pokémon may get one, never for what the deck holds.
+/// Only from the discard pile or the deck so far, or `AnotherPokemon` with a count of 1.
 pub fn attach(from: impl Into<AttachFrom>, filter: Filter, count: Count, to: AttachTo) -> Effect {
     Effect::Attach {
         from: from.into(),
         filter,
         count,
         to,
+        different_types: false,
+        to_hand: 0,
+        reveal: false,
     }
 }
 
@@ -1235,6 +1326,13 @@ pub fn your_active_is_now(condition: ConditionKind) -> Effect {
 /// No choice, no change. Added by Pecharunt ex SFA-39.
 pub fn you_switched() -> Condition {
     Condition::Switched
+}
+
+/// "If you attached Energy to your Active Pokémon in this way": holds when an earlier step of this effect
+/// attached a card to the Pokémon that is the player's Active now. For `when`; such a `when` would do
+/// nothing when every earlier step would. No choice, no change. Added by Janine's Secret Art PRE-112.
+pub fn attached_to_your_active() -> Condition {
+    Condition::AttachedToActive
 }
 
 /// "if this Pokémon is in the Active Spot": the Pokémon using the Ability is the player's

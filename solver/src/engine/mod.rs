@@ -277,12 +277,30 @@ enum Step {
         pokemon: Id,
         source: usize,
     },
-    /// A deck search, once the deck's pool is settled: the choice among what it found in
-    /// `pool` (`effect` is the `Search`).
+    /// A deck search (`effect` is the `Search`, or the `Attach` that takes its cards from the deck),
+    /// until the deck's pool is settled.
+    SearchDeck {
+        player: Player,
+        effect: Effect,
+        /// The Pokémon (by bottom card) the player didn't choose, when they did before an `Attach`'s
+        /// search: they get none of its cards.
+        left_out: Vec<Id>,
+    },
+    /// Then: the choice among what it found in `pool`.
     SearchFound {
         player: Player,
         effect: Effect,
         pool: Contents,
+        left_out: Vec<Id>,
+    },
+    /// An `Attach` that puts some of the `cards` it found into the hand and attaches the others: which
+    /// is the next for the hand, where `in_hand` are already.
+    AttachFound {
+        player: Player,
+        cards: Vec<Id>,
+        effect: Effect,
+        left_out: Vec<Id>,
+        in_hand: u32,
     },
     /// A look at the top of the deck, once its `count` cards are among the player's pending ones: the
     /// choice of which to take (`effect` is the `Look`), and where the others go.
@@ -302,7 +320,8 @@ enum Step {
         player: Player,
         cards: Vec<Id>,
         effect: Effect,
-        /// The Pokémon (by bottom card) this step gave a card to already.
+        /// The Pokémon (by bottom card) that may get no more: this step gave them a card already, or
+        /// the player left them out before the search.
         given: Vec<Id>,
     },
     /// A `MoveCounters`, once its sources (by bottom card) are known: how many counters come
@@ -1481,7 +1500,10 @@ impl<'c> Session<'c> {
             .chain(&self.queue)
             .filter_map(|step| match step {
                 Step::Effect { effect, .. }
+                | Step::SearchDeck { effect, .. }
                 | Step::SearchFound { effect, .. }
+                | Step::AttachFound { effect, .. }
+                | Step::AttachOnto { effect, .. }
                 | Step::LookFound { effect, .. } => Some(effect),
                 _ => None,
             })
@@ -2060,7 +2082,9 @@ impl<'c> Session<'c> {
             | Step::CheckupFlip { .. }
             | Step::TakePrizes { .. } => turn::resume(self, step, input),
             Step::Effect { .. }
+            | Step::SearchDeck { .. }
             | Step::SearchFound { .. }
+            | Step::AttachFound { .. }
             | Step::LookFound { .. }
             | Step::Stage2Onto { .. }
             | Step::AttachOnto { .. }
@@ -2123,7 +2147,9 @@ impl<'c> Session<'c> {
             | Step::UseAbility { .. }
             | Step::UseStadium { .. }
             | Step::Effect { .. }
+            | Step::SearchDeck { .. }
             | Step::SearchFound { .. }
+            | Step::AttachFound { .. }
             | Step::LookFound { .. }
             | Step::Stage2Onto { .. }
             | Step::AttachOnto { .. }

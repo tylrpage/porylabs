@@ -268,6 +268,9 @@ pub(crate) fn effect(effect: &Effect) -> Sort {
             filter: _,
             count,
             to,
+            different_types: _,
+            to_hand: _,
+            reveal: _,
         } => {
             let bench = to.among.only == Some(Zone::Bench) && to.share == Share::AllOnOne;
             if place(*from) == Place::Of(Spot::Discard) && bench && count.max == 1 {
@@ -399,6 +402,7 @@ fn condition(condition: &Condition) -> Sort {
         | Condition::PutAnyInDeck
         | Condition::ThisPokemonActive
         | Condition::Switched
+        | Condition::AttachedToActive
         | Condition::StadiumInPlay(_)
         | Condition::ThisPokemonHasEnergy(_) => Hole(ByWord, CONDITION),
     }
@@ -598,7 +602,13 @@ fn fields(e: &Effect, out: &mut Vec<Sort>) {
             filter: f,
             count: _,
             to,
+            different_types: _,
+            to_hand: _,
+            reveal,
         } => {
+            if *reveal {
+                out.push(REVEAL);
+            }
             if let AttachFrom::Zone(from) = from {
                 out.push(place_sort(place(*from)));
             }

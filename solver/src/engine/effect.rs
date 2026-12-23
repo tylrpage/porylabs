@@ -122,14 +122,22 @@ pub enum Effect {
         each: Each,
     },
     /// The player attaches `count` cards that pass `filter` from `from` (so far only the discard
-    /// pile, or 1 card from another of their Pokémon) to the Pokémon of theirs `to` says, shared as
-    /// it says: a choice of the cards, then of the Pokémon (one for all of them, or one for each
-    /// card in turn), never one the card is on already.
+    /// pile, the deck, or 1 card from another of their Pokémon) to the Pokémon of theirs `to` says,
+    /// shared as it says: a choice of the cards, then of the Pokémon (one for all of them, or one for
+    /// each card in turn), never one the card is on already. From the deck it is a search, which may
+    /// find fewer; with one card each, the Pokémon are chosen before it.
     Attach {
         from: AttachFrom,
         filter: Filter,
         count: Count,
         to: AttachTo,
+        /// No two of the cards are of one type. From the deck only.
+        different_types: bool,
+        /// How many of the cards found go into the hand; only the others are attached. With no more
+        /// found than this, none is. From the deck only.
+        to_hand: u32,
+        /// Both players see the cards found.
+        reveal: bool,
     },
     /// The player devolves 1 of their evolved Pokémon whose top card passes `filter`, putting
     /// the Evolution cards they choose from the top of it into their hand. It can't evolve
@@ -324,6 +332,14 @@ impl AttachTo {
                         .is_some_and(|top| passes(s, top, &self.filter))
             })
             .collect()
+    }
+
+    /// The kind of the choice among them.
+    fn asks(&self) -> ChoiceKind {
+        match self.among.only {
+            Some(Zone::Bench) => ChoiceKind::Benched,
+            _ => ChoiceKind::InPlay,
+        }
     }
 
     /// The most cards `pokemon` of them can take.
@@ -621,6 +637,9 @@ pub enum Condition {
     /// An earlier step of this effect switched the player's Active ("If you do", after a
     /// switch).
     Switched,
+    /// An earlier step of this effect attached a card to the player's Active ("If you attached
+    /// Energy to your Active Pokémon in this way").
+    AttachedToActive,
     /// A Stadium with this name is in play, either player's ("If Festival Grounds is in
     /// play").
     StadiumInPlay(&'static str),
@@ -652,6 +671,16 @@ impl Condition {
                     .iter()
                     .any(|c| matches!(c.kind, ChangeKind::Switch { player: p, .. } if p == player))
             }),
+            Condition::AttachedToActive => {
+                let active = s.state.players[player as usize].active.as_ref();
+                let onto_it = |zone: Zone| matches!(zone, Zone::Attached { on } if active.is_some_and(|pk| pk.stack[0] == on));
+                s.building.as_ref().is_some_and(|b| {
+                    b.action
+                        .changes
+                        .iter()
+                        .any(|c| matches!(&c.kind, ChangeKind::Move { to, .. } if onto_it(to.zone)))
+                })
+            }
             Condition::PutAnyInDeck => s.building.as_ref().is_some_and(|b| {
                 b.action
                     .changes
@@ -710,7 +739,8 @@ impl Condition {
             | Condition::PutAnyInDeck
             | Condition::ThisPokemonActive
             | Condition::ThisPokemonHasEnergy(_)
-            | Condition::Switched => false,
+            | Condition::Switched
+            | Condition::AttachedToActive => false,
         }
     }
 
@@ -741,7 +771,8 @@ impl Condition {
             | Condition::PutAnyInDeck
             | Condition::ThisPokemonActive
             | Condition::ThisPokemonHasEnergy(_)
-            | Condition::Switched => false,
+            | Condition::Switched
+            | Condition::AttachedToActive => false,
         }
     }
 }
@@ -965,6 +996,16 @@ fn of_type(card: &Card, t: Type) -> bool {
         Kind::Energy => card.provides.as_deref() == Some(t.name()),
         _ => false,
     }
+}
+
+/// Whether the two cards have a type in common, as `of_type` reads it.
+fn share_a_type(a: &Card, b: &Card) -> bool {
+    let types = |card: &Card| match card.kind {
+        Kind::Pokemon => card.types.clone(),
+        Kind::Energy => card.provides.iter().cloned().collect(),
+        Kind::Trainer => Vec::new(),
+    };
+    types(a).iter().any(|t| types(b).contains(t))
 }
 
 /// The effect of a card from the hand, if it has a card file.
@@ -1270,11 +1311,13 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
         Effect::When { condition, then } => {
             // "If they put any cards … in this way", "If you do": not when every earlier step
             // does nothing.
-            let none_put = matches!(condition, Condition::PutAnyInDeck | Condition::Switched)
-                && before
-                    .iter()
-                    .enumerate()
-                    .all(|(i, e)| does_nothing(s, player, card, &before[..i], e));
+            let none_put = matches!(
+                condition,
+                Condition::PutAnyInDeck | Condition::Switched | Condition::AttachedToActive
+            ) && before
+                .iter()
+                .enumerate()
+                .all(|(i, e)| does_nothing(s, player, card, &before[..i], e));
             condition.cannot_hold(s, player) || none_put || does_nothing(s, player, card, before, then)
         }
         Effect::Leave { what, .. } => match what {
@@ -1306,12 +1349,14 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
                         .all(|(i, e)| does_nothing(s, player, card, &before[..i], e)),
                 }
         }
+        // A search: what it might find is hidden.
         Effect::Attach {
-            from,
-            filter,
-            count: _,
+            from: AttachFrom::Zone(Zone::Deck),
             to,
-        } => {
+            to_hand,
+            ..
+        } => me.deck.size() == 0 || (*to_hand == 0 && to.list(s, player).is_empty()),
+        Effect::Attach { from, filter, to, .. } => {
             attachable(s, player, *from, filter, to).is_some_and(|cards| cards.is_empty())
                 || to.list(s, player).is_empty()
         }
@@ -1774,50 +1819,12 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 s.wait(step, Pause::Choice(choice))
             }
             Effect::Search { from: Zone::Deck, .. } => {
-                let deck = &s.state.players[player as usize].deck;
-                if let Some(pool) = deck.contents.clone() {
-                    return look_at_deck(s, player, effect.clone(), Some(pool.clone()), pool);
-                }
-                let count = deck.count;
-                let Some(unseen) = unseen_cards(s, player) else {
-                    return Err(EngineError::Unsupported(
-                        "a search of a deck the session doesn't know",
-                    ));
-                };
-                let outside = unseen.iter().map(|(_, n)| n).sum::<u32>() - count;
-                if outside == 0 {
-                    return look_at_deck(s, player, effect.clone(), Some(unseen.clone()), unseen);
-                }
-                // Only known top and bottom cards left: every unseen card is outside the deck.
-                if count == 0 {
-                    return look_at_deck(s, player, effect.clone(), Some(Vec::new()), Vec::new());
-                }
-                // The player has seen their deck, but the record doesn't hold it (a Live log
-                // that didn't list a search): assume the unknown cards outside it aren't the
-                // ones searched for (owner, 2026-11-29). Before the first search the chance stays: the solver needs it.
-                if has_seen_deck(&s.state, player, s.state.turn) {
-                    return look_at_deck(s, player, effect.clone(), None, unseen);
-                }
-                // Cards seen going back into the deck can't be prizes: the prizes' weights
-                // say how likely each split is. (Not seen yet also holds the prizes a Live
-                // import fills in, which the record knows and `unseen` leaves out; the solver
-                // deals them face down, `game::as_they_knew_it`.)
-                let weights = match s.own_deck_now(player)? {
-                    Some((_, weights)) if !weights.0.is_empty() => Some(weights),
-                    _ => None,
-                };
-                let chance = Chance {
-                    kind: ChanceKind::Prizes {
-                        player,
-                        count: outside,
-                    },
-                    pool: unseen,
-                    unknown: weights.map(|weights| UnknownDeck {
-                        prizes: outside,
-                        weights,
-                    }),
-                };
-                s.wait(step, Pause::Chance(chance))
+                s.queue.push_front(Step::SearchDeck {
+                    player,
+                    effect: effect.clone(),
+                    left_out: Vec::new(),
+                });
+                Ok(None)
             }
             Effect::Search {
                 from: Zone::Discard,
@@ -1974,12 +1981,47 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 }
                 Ok(None)
             }
+            // "For each of those Pokémon, search your deck": the player says which before they see it.
+            Effect::Attach {
+                from: AttachFrom::Zone(Zone::Deck),
+                count,
+                ref to,
+                ..
+            } if to.share == Share::OneEach => {
+                let targets = s.listed(|| to.list(s, player));
+                let max = count.max.min(targets.len() as u32);
+                if max == 0 {
+                    return Ok(None);
+                }
+                let choice = Choice {
+                    player,
+                    kind: to.asks(),
+                    options: targets.into_iter().map(Pick::Card).collect(),
+                    min: count.least(in_attack(s)).min(max),
+                    max,
+                    only: Vec::new(),
+                    alike: Vec::new(),
+                };
+                s.wait(step, Pause::Choice(choice))
+            }
+            Effect::Attach {
+                from: AttachFrom::Zone(Zone::Deck),
+                ..
+            } => {
+                s.queue.push_front(Step::SearchDeck {
+                    player,
+                    effect: effect.clone(),
+                    left_out: Vec::new(),
+                });
+                Ok(None)
+            }
             // Several cards already in play may be on several Pokémon: not built.
             Effect::Attach {
                 from,
                 ref filter,
                 count,
                 ref to,
+                ..
             } if from == AttachFrom::Zone(Zone::Discard)
                 || (from == AttachFrom::AnotherPokemon && count.max == 1) =>
             {
@@ -2332,6 +2374,78 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             };
             s.wait(step, Pause::Chance(chance))
         }
+        Step::SearchDeck {
+            player,
+            effect,
+            left_out,
+        } => search_deck(s, player, effect, left_out),
+        Step::SearchFound {
+            player,
+            effect:
+                Effect::Attach {
+                    ref filter,
+                    count,
+                    ref to,
+                    different_types,
+                    to_hand,
+                    ..
+                },
+            ref pool,
+            ref left_out,
+        } => {
+            let found: Vec<(&str, u32)> = pool
+                .iter()
+                .filter(|(print, _)| s.cards.of_print(print).is_some_and(|c| filter.passes(c)))
+                .map(|(print, n)| (print.as_str(), *n))
+                .collect();
+            let there = s.listed(|| to.list(s, player));
+            let there = there.iter().filter(|id| !left_out.contains(id)).count();
+            let most = count
+                .max
+                .min(s.state.players[player as usize].deck.count)
+                .min(to.room(there).saturating_add(to_hand));
+            // Sets of cards no two of which are of one type.
+            let only = match different_types {
+                true => sets_of_different_types(s.cards, &found, most),
+                false => Vec::new(),
+            };
+            let options: Vec<Pick> = found
+                .iter()
+                .flat_map(|(print, n)| std::iter::repeat_n(Pick::Print(print.to_string()), *n as usize))
+                .collect();
+            let max = match different_types {
+                true => only.iter().map(|set| set.len() as u32).max().unwrap_or(0),
+                false => most.min(options.len() as u32),
+            };
+            if max == 0 {
+                return Ok(None);
+            }
+            let choice = Choice {
+                player,
+                kind: ChoiceKind::Search,
+                options,
+                // The deck is hidden: a search for cards of a kind may find none.
+                min: 0,
+                max,
+                only,
+                alike: Vec::new(),
+            };
+            s.wait(step, Pause::Choice(choice))
+        }
+        Step::AttachFound {
+            player, ref cards, ..
+        } => {
+            let choice = Choice {
+                player,
+                kind: ChoiceKind::Search,
+                options: cards.iter().copied().map(Pick::Card).collect(),
+                min: 1,
+                max: 1,
+                only: Vec::new(),
+                alike: Vec::new(),
+            };
+            s.wait(step, Pause::Choice(choice))
+        }
         Step::SearchFound {
             player,
             effect:
@@ -2342,6 +2456,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     ..
                 },
             ref pool,
+            left_out: _,
         } => {
             let found: Vec<Pick> = pool
                 .iter()
@@ -2440,10 +2555,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             targets.retain(|&id| !is_on(s, player, cards[0], id));
             let choice = Choice {
                 player,
-                kind: match to.among.only {
-                    Some(Zone::Bench) => ChoiceKind::Benched,
-                    _ => ChoiceKind::InPlay,
-                },
+                kind: to.asks(),
                 options: targets.into_iter().map(Pick::Card).collect(),
                 min: 1,
                 max: 1,
@@ -2657,6 +2769,65 @@ fn put_found(s: &mut Session, cards: Vec<Id>, to: Zone) -> Result<(), EngineErro
     }
 }
 
+/// A search of the deck (`effect`'s), up to its choice: the cards it may find, or the chance of which
+/// of the player's unseen cards are prizes when the session doesn't know.
+fn search_deck(
+    s: &mut Session,
+    player: Player,
+    effect: Effect,
+    left_out: Vec<Id>,
+) -> Result<Option<Pause>, EngineError> {
+    let deck = &s.state.players[player as usize].deck;
+    if let Some(pool) = deck.contents.clone() {
+        return look_at_deck(s, player, effect, left_out, Some(pool.clone()), pool);
+    }
+    let count = deck.count;
+    let Some(unseen) = unseen_cards(s, player) else {
+        return Err(EngineError::Unsupported(
+            "a search of a deck the session doesn't know",
+        ));
+    };
+    let outside = unseen.iter().map(|(_, n)| n).sum::<u32>() - count;
+    if outside == 0 {
+        return look_at_deck(s, player, effect, left_out, Some(unseen.clone()), unseen);
+    }
+    // Only known top and bottom cards left: every unseen card is outside the deck.
+    if count == 0 {
+        return look_at_deck(s, player, effect, left_out, Some(Vec::new()), Vec::new());
+    }
+    // The player has seen their deck, but the record doesn't hold it (a Live log
+    // that didn't list a search): assume the unknown cards outside it aren't the
+    // ones searched for (owner, 2026-11-29). Before the first search the chance stays: the solver needs it.
+    if has_seen_deck(&s.state, player, s.state.turn) {
+        return look_at_deck(s, player, effect, left_out, None, unseen);
+    }
+    // Cards seen going back into the deck can't be prizes: the prizes' weights
+    // say how likely each split is. (Not seen yet also holds the prizes a Live
+    // import fills in, which the record knows and `unseen` leaves out; the solver
+    // deals them face down, `game::as_they_knew_it`.)
+    let weights = match s.own_deck_now(player)? {
+        Some((_, weights)) if !weights.0.is_empty() => Some(weights),
+        _ => None,
+    };
+    let chance = Chance {
+        kind: ChanceKind::Prizes {
+            player,
+            count: outside,
+        },
+        pool: unseen,
+        unknown: weights.map(|weights| UnknownDeck {
+            prizes: outside,
+            weights,
+        }),
+    };
+    let step = Step::SearchDeck {
+        player,
+        effect,
+        left_out,
+    };
+    s.wait(step, Pause::Chance(chance))
+}
+
 /// The player looks at their deck (`contents` when the session knows them), and the search
 /// finds among `pool`. Both are the pool without the deck's known top and bottom cards: they
 /// rejoin it as the player looks (the search ends with a shuffle), so both gain them here.
@@ -2664,14 +2835,120 @@ fn look_at_deck(
     s: &mut Session,
     player: Player,
     effect: Effect,
+    left_out: Vec<Id>,
     contents: Option<Contents>,
     pool: Contents,
 ) -> Result<Option<Pause>, EngineError> {
     let contents = contents.and_then(|c| with_known_cards(&s.state, player, c));
     let pool = with_known_cards(&s.state, player, pool.clone()).unwrap_or(pool);
     s.change(ChangeKind::LookAtDeck { player, contents })?;
-    s.queue.push_front(Step::SearchFound { player, effect, pool });
+    s.queue.push_front(Step::SearchFound {
+        player,
+        effect,
+        pool,
+        left_out,
+    });
     Ok(None)
+}
+
+/// Every set of up to `most` of these cards no two of which are of one type, none among them (the
+/// deck is hidden, so a search may find none). A card of no type is like no other.
+fn sets_of_different_types(cards: &Cards, found: &[(&str, u32)], most: u32) -> Vec<Vec<Pick>> {
+    let alike = |a: &str, b: &str| {
+        let (card, other) = (cards.of_print(a), cards.of_print(b));
+        a == b
+            || card
+                .zip(other)
+                .is_some_and(|(card, other)| share_a_type(card, other))
+    };
+    let mut sets: Vec<Vec<&str>> = vec![Vec::new()];
+    for (print, _) in found {
+        let with: Vec<Vec<&str>> = sets
+            .iter()
+            .filter(|set| (set.len() as u32) < most && !set.iter().any(|other| alike(print, other)))
+            .map(|set| set.iter().copied().chain([*print]).collect())
+            .collect();
+        sets.extend(with);
+    }
+    let picks = |set: Vec<&str>| set.into_iter().map(|p| Pick::Print(p.into())).collect();
+    sets.into_iter().map(picks).collect()
+}
+
+/// The cards an `Attach` found in the deck come out of it, and go where its text says.
+fn take_to_attach(
+    s: &mut Session,
+    player: Player,
+    effect: Effect,
+    left_out: Vec<Id>,
+    picks: Vec<Pick>,
+) -> Result<(), EngineError> {
+    let &Effect::Attach { reveal, .. } = &effect else {
+        unreachable!("an attach")
+    };
+    if picks.is_empty() {
+        return Ok(());
+    }
+    let new = new_cards(s, picks);
+    let cards: Vec<Id> = new.iter().map(|card| card.id).collect();
+    s.change(ChangeKind::FromDeck {
+        player,
+        cards: new,
+        to: at(Zone::Pending),
+        seen: reveal.then_some(Seen::All),
+    })?;
+    share_found(s, player, effect, cards, left_out, 0)
+}
+
+/// Each of the `cards` an `Attach` found, waiting among the player's pending ones, goes to one place:
+/// first into the hand, as many as its text says (`in_hand` are there already), then onto the Pokémon.
+fn share_found(
+    s: &mut Session,
+    player: Player,
+    effect: Effect,
+    cards: Vec<Id>,
+    left_out: Vec<Id>,
+    in_hand: u32,
+) -> Result<(), EngineError> {
+    let &Effect::Attach { to_hand, .. } = &effect else {
+        unreachable!("an attach")
+    };
+    let more = to_hand - in_hand;
+    if cards.is_empty() {
+        return Ok(());
+    }
+    if cards.len() as u32 <= more {
+        return put_found(s, cards, Zone::Hand);
+    }
+    s.queue.push_front(match more {
+        0 => Step::AttachOnto {
+            player,
+            cards,
+            effect,
+            given: left_out,
+        },
+        _ => Step::AttachFound {
+            player,
+            cards,
+            effect,
+            left_out,
+            in_hand,
+        },
+    });
+    Ok(())
+}
+
+/// Cards picked by print from the deck, as they come out of it.
+fn new_cards(s: &mut Session, picks: Vec<Pick>) -> Vec<NewCard> {
+    picks
+        .into_iter()
+        .map(|p| match p {
+            Pick::Print(print) => NewCard {
+                id: s.new_id(),
+                card: Some(print),
+            },
+            p => unreachable!("{p:?} isn't a card in the deck"),
+        })
+        .collect()
 }
 
 /// The `count` cards a look put among the player's pending cards, in the order they came.
@@ -2741,7 +3018,7 @@ fn unsupported(effect: &Effect) -> &'static str {
         }
         Effect::Leave { .. } => "cards leaving play for anywhere but the hand, the discard pile or the deck",
         Effect::Attach { .. } => {
-            "an attach from anywhere but the discard pile, or of several cards already in play"
+            "an attach from anywhere but the discard pile or the deck, or of several cards already in play"
         }
         Effect::ShuffleDeck => "shuffling the deck",
         Effect::Look { .. } => "a look at the top of the deck for cards that go anywhere but the hand",
@@ -2829,11 +3106,12 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
             }
             return super::turn::place_attack_damage(s, player, per * heads);
         }
-        // A deck search's Prizes chance (a discard pile search asks only a choice).
+        // A deck search's Prizes chance.
         (
-            Step::Effect {
+            Step::SearchDeck {
                 player,
-                effect: effect @ Effect::Search { from: Zone::Deck, .. },
+                effect,
+                left_out,
             },
             input,
         ) => {
@@ -2850,7 +3128,14 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
                         entry.1 -= 1;
                     }
                     deck.retain(|(_, n)| *n > 0);
-                    look_at_deck(s, *player, effect.clone(), Some(deck.clone()), deck)
+                    look_at_deck(
+                        s,
+                        *player,
+                        effect.clone(),
+                        left_out.clone(),
+                        Some(deck.clone()),
+                        deck,
+                    )
                 }
                 input => unreachable!("a search got {input:?}"),
             }
@@ -2860,6 +3145,48 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         (step, _) => unreachable!("{step:?} got an outcome it didn't ask for"),
     };
     let (player, effect) = match step {
+        // The Pokémon chosen before the search: the others get none.
+        Step::Effect {
+            player,
+            effect:
+                effect @ Effect::Attach {
+                    from: AttachFrom::Zone(Zone::Deck),
+                    ..
+                },
+        } => {
+            let Effect::Attach { to, .. } = &effect else {
+                unreachable!("matched")
+            };
+            let chosen: Vec<Id> = picks.into_iter().map(card_pick).collect();
+            let mut left_out = to.list(s, player);
+            left_out.retain(|id| !chosen.contains(id));
+            if !chosen.is_empty() {
+                s.queue.push_front(Step::SearchDeck {
+                    player,
+                    effect,
+                    left_out,
+                });
+            }
+            return Ok(());
+        }
+        Step::SearchFound {
+            player,
+            effect: effect @ Effect::Attach { .. },
+            left_out,
+            ..
+        } => return take_to_attach(s, player, effect, left_out, picks),
+        Step::AttachFound {
+            player,
+            effect,
+            mut cards,
+            left_out,
+            in_hand,
+        } => {
+            let card = card_pick(picks.into_iter().next().expect("min 1"));
+            cards.retain(|&id| id != card);
+            put_found(s, vec![card], Zone::Hand)?;
+            return share_found(s, player, effect, cards, left_out, in_hand + 1);
+        }
         Step::Effect { player, effect } | Step::SearchFound { player, effect, .. } => (player, effect),
         Step::Stage2Onto { onto, .. } => {
             let card = card_pick(picks.into_iter().next().expect("min 1"));
@@ -3010,16 +3337,7 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
             if picks.is_empty() {
                 return Ok(());
             }
-            let cards = picks
-                .into_iter()
-                .map(|p| match p {
-                    Pick::Print(print) => NewCard {
-                        id: s.new_id(),
-                        card: Some(print),
-                    },
-                    p => unreachable!("{p:?} isn't a card in the deck"),
-                })
-                .collect();
+            let cards = new_cards(s, picks);
             s.change(ChangeKind::FromDeck {
                 player,
                 cards,

@@ -306,13 +306,16 @@ fn a_word_with_no_description_leaves_out_the_parts_that_use_it_and_names_them() 
 }
 
 const ANOTHER_BOARD: &str = "`a_line_that_needs_the_word_is_lost_without_it`";
+const FROM_DECK: &str = "`from_deck::without_its_description_the_energy_is_never_attached`";
 const DAMAGE: &str = "an attack's, after the goal is checked";
 const KNOCK_OUT: &str = "moves nothing; named for the Knock Out it may bring";
 const OPPONENTS: &str = "only the opponent's cards or Pokémon";
 
 /// The words whose hiding lowers no odds on these small boards, and why, or where they do.
 /// `every_word.rs` has more boards and its own shorter list.
-pub(super) const NO_DIFFERENCE: [(&str, &str); 36] = [
+pub(super) const NO_DIFFERENCE: [(&str, &str); 38] = [
+    ("Attach from Deck", FROM_DECK),
+    ("if AttachedToActive", FROM_DECK),
     ("Damage", DAMAGE),
     ("Devolve", ANOTHER_BOARD),
     ("EvolveSkippingStage1", ANOTHER_BOARD),
@@ -380,6 +383,9 @@ pub(super) fn label(text: &str) -> String {
     // A word of its own (`Word::of`).
     if text.starts_with("Attach { from: AnotherPokemon") {
         return "Attach from AnotherPokemon".into();
+    }
+    if text.starts_with("Attach { from: Zone(Deck)") {
+        return "Attach from Deck".into();
     }
     let inner = text
         .strip_prefix("Modifier(")

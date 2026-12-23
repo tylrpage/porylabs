@@ -3,10 +3,12 @@
 pub(super) mod briar;
 pub(super) mod bug_catching_set;
 pub(super) mod carmine;
+pub(super) mod crispin;
 pub(super) mod dudunsparce;
 pub(super) mod explorer_s_guidance;
 pub(super) mod festival_grounds;
 pub(super) mod flutter_mane;
+pub(super) mod janine_s_secret_art;
 pub(super) mod kieran;
 pub(super) mod riolu;
 pub(super) mod roto_stick;

@@ -219,8 +219,8 @@ pub(crate) enum Needs<'a> {
     /// Nothing changes it during a turn, and the engine says whether it holds
     /// (`Condition::fixed_for_the_turn`).
     Fixed(&'a Condition),
-    /// An earlier step of the same play moved a card this way.
-    Earlier(At, At),
+    /// An earlier step of the same play moved a card this way (`None`: from anywhere).
+    Earlier(Option<At>, At),
 }
 
 /// How often a play may be made, or a rule that stops it for the whole turn.
@@ -425,16 +425,35 @@ impl<'a> Does<'a> {
 /// is a word for each kind of place it takes from, as each is described on its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Word {
-    Effect(Discriminant<Effect>, Option<Discriminant<AttachFrom>>),
+    Effect(Discriminant<Effect>, Option<TakesFrom>),
     Modifier(Discriminant<ModifierKind>),
     Restriction(Discriminant<Restriction>),
     Condition(Discriminant<Condition>),
 }
 
+/// The kinds of place an attach takes from: a search of the deck, cards seen, another Pokémon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum TakesFrom {
+    Deck,
+    Pile,
+    Pokemon,
+}
+
 impl Word {
     pub(crate) fn of(effect: &Effect) -> Word {
         let from = match effect {
-            Effect::Attach { from, .. } => Some(std::mem::discriminant(from)),
+            Effect::Attach {
+                from: AttachFrom::Zone(Zone::Deck),
+                ..
+            } => Some(TakesFrom::Deck),
+            Effect::Attach {
+                from: AttachFrom::Zone(_),
+                ..
+            } => Some(TakesFrom::Pile),
+            Effect::Attach {
+                from: AttachFrom::AnotherPokemon,
+                ..
+            } => Some(TakesFrom::Pokemon),
             _ => None,
         };
         Word::Effect(std::mem::discriminant(effect), from)
@@ -515,9 +534,11 @@ impl Reader {
             | Condition::PrizesAtMost { whose: _, n: _ }
             | Condition::MorePrizes => Needs::Prizes,
             Condition::KnockedOutLastTurn => Needs::Fixed(condition),
-            Condition::DrewCards => Needs::Earlier(At::Deck, At::Hand),
-            Condition::PutAnyInDeck => Needs::Earlier(At::Hand, At::PlaceInDeck),
-            Condition::Switched => Needs::Earlier(At::Bench, At::Active),
+            Condition::DrewCards => Needs::Earlier(Some(At::Deck), At::Hand),
+            Condition::PutAnyInDeck => Needs::Earlier(Some(At::Hand), At::PlaceInDeck),
+            Condition::Switched => Needs::Earlier(Some(At::Bench), At::Active),
+            // From wherever the step before took it.
+            Condition::AttachedToActive => Needs::Earlier(None, At::Attached(On::Active)),
             Condition::InPlay { filter, bench } => Needs::Passing {
                 filter,
                 bench: *bench,
@@ -895,7 +916,14 @@ impl Reader {
                         filter: onto,
                         share,
                     },
+                // It only leaves out some sets of cards that pass: which are allowed is the engine's.
+                different_types,
+                to_hand,
+                // What the opponent sees: nothing the goal reads.
+                reveal: _,
             } => {
+                // The others go to the hand.
+                let attached = count.max.saturating_sub(*to_hand);
                 let Pokemons {
                     whose: Some(Whose::Yours),
                     only,
@@ -909,7 +937,7 @@ impl Reader {
                 // to say. At most one each, more of them take more cards out of the pile.
                 let most = match share {
                     Share::AllOnOne | Share::AnyWay => 1,
-                    Share::OneEach => count.max,
+                    Share::OneEach => attached,
                 };
                 let mut needs = vec![Needs::Passing {
                     filter: onto,
@@ -918,6 +946,12 @@ impl Reader {
                 }];
                 let at = match from {
                     AttachFrom::Zone(Zone::Discard) => At::Discard,
+                    // Cards that don't matter count together, whatever their types: with room for
+                    // two of them in the hand, which two may be found would be read as alike.
+                    AttachFrom::Zone(Zone::Deck) if *different_types && *to_hand > 1 => {
+                        return Does::not_known("several cards of different types found for the hand");
+                    }
+                    AttachFrom::Zone(Zone::Deck) => At::Deck,
                     // One Pokémon holds the card and another gets it: the holder is any of theirs.
                     AttachFrom::AnotherPokemon if count.max == 1 => {
                         needs.push(Needs::Passing {
@@ -932,7 +966,6 @@ impl Reader {
                     }
                     AttachFrom::Zone(
                         Zone::Hand
-                        | Zone::Deck
                         | Zone::DeckTop
                         | Zone::DeckBottom
                         | Zone::Active
@@ -945,8 +978,10 @@ impl Reader {
                         | Zone::Attached { .. },
                     ) => return Does::not_known(MOVED_ELSEWHERE),
                 };
-                let attached = yours(filter, at, At::Attached(on), How::Chosen, count.max);
-                Does::moves([attached]).needing(needs)
+                let into_hand = yours(filter, at, At::Hand, How::Chosen, *to_hand);
+                let attached = yours(filter, at, At::Attached(on), How::Chosen, attached);
+                let into_hand = (*to_hand > 0).then_some(into_hand);
+                Does::moves(into_hand.into_iter().chain([attached])).needing(needs)
             }
             // `filter` is the Pokémon's top card: the cards moved are the Evolution cards on it, and
             // the card under them is the Pokémon in play again. It loses its Special Conditions.

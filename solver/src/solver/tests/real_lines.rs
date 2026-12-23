@@ -6,6 +6,7 @@
 //! that asks both solvers in the browser's build (`web/scripts/solvers/`).
 
 use super::can_attack::{active, attach, benched, can_attack, decklist};
+use super::every_word::{Board, InPlayNow};
 use super::inert::{LUNATONE, MEOWTH_EX, SOLROCK, play_first};
 use super::*;
 use crate::cards::testing::{after_taking_a_prize, in_hand, with_changes, with_in_discard};
@@ -25,6 +26,9 @@ const DRAKLOAK: &str = "ASC-159"; // Recon Directive: the top 2, 1 to the hand, 
 const DRAGAPULT_EX: &str = "ASC-160"; // Stage 2, Phantom Dive {R}{P}
 const ROSA: &str = "POR-84"; // Supporter, behind on Prize cards: 2 Basic Energy from the discard pile
 const FIRE: &str = "MEE-2";
+const NIGHTTIME_MINE: &str = "ASC-197"; // Stadium: a Tera Pokémon's attacks cost {C} more
+const CHIEN_PAO: &str = "SSP-56"; // Snow Sink: benched, it discards the Stadium
+const CRISPIN: &str = "PRE-105"; // Supporter: 2 Basic Energy of different types, 1 to the hand, 1 attached
 
 /// A line: the board it starts from (the end of the session's record), its goal, and its exact
 /// odds.
@@ -45,11 +49,14 @@ impl Line {
 }
 
 /// Every line.
-fn lines() -> [Line; 6] {
+fn lines() -> [Line; 9] {
     [
         retreat_for_the_energy(),
         no_lunatone(),
         three_recon_directives(),
+        nighttime_mine_in_the_way(),
+        ultra_ball_for_chien_pao(),
+        one_free_bench_spot(),
         petrel_for_rare_candy(),
         lillies_instead_of_petrel(),
         ultra_ball_first(),
@@ -221,6 +228,70 @@ fn three_recon_directives() -> Line {
     }
 }
 
+/// Going second, your turn 2: Dragapult ex Active with no Energy, Nighttime Mine in play, `benched`
+/// Makuhita on the Bench. In hand: Poké Pad, Ultra Ball and 2 that can't help. The prizes are known. The
+/// deck's 15: Chien-Pao, Meowth ex, Crispin, a Fire and a Psychic Energy, 10 that can't help.
+fn dragapult_ex_and_nighttime_mine(benched: usize) -> Session<'static> {
+    let pokemon = |stack: &[&'static str]| InPlayNow {
+        stack: stack.to_vec(),
+        attached: Vec::new(),
+    };
+    let mut in_play = vec![pokemon(&[DREEPY, DRAKLOAK, DRAGAPULT_EX])];
+    in_play.extend((0..benched).map(|_| pokemon(&[MAKUHITA])));
+    let board = Board {
+        pokemon: in_play,
+        stadium: Some(NIGHTTIME_MINE),
+        hand: vec![POKE_PAD, ULTRA_BALL, HARIYAMA, HARIYAMA],
+        deck: [
+            &[CHIEN_PAO, MEOWTH_EX, CRISPIN, FIRE, PSYCHIC][..],
+            &[HARIYAMA; 10],
+        ]
+        .concat(),
+        ..Board::default()
+    };
+    board.build()
+}
+
+/// Dragapult ex to attack with Phantom Dive {R}{P}, {C} more while Nighttime Mine is in play. Poké Pad
+/// finds Chien-Pao, which discards it; Ultra Ball finds Meowth ex, which finds Crispin; Crispin attaches
+/// one Energy and the attachment is the other. Every step is certain.
+fn nighttime_mine_in_the_way() -> Line {
+    Line {
+        name: "3, Nighttime Mine in the way",
+        board: dragapult_ex_and_nighttime_mine(3),
+        goal: can_attack(DRAGAPULT_EX, "Phantom Dive"),
+        odds: 1.0,
+    }
+}
+
+/// Its mistake: Ultra Ball has found Chien-Pao. Poké Pad can't find Meowth ex, which has a Rule Box, so
+/// nothing finds an Energy.
+fn ultra_ball_for_chien_pao() -> Line {
+    let mut s = dragapult_ex_and_nighttime_mine(3);
+    let card = in_hand(&s, ULTRA_BALL)[0];
+    s.submit(Command::PlayCard { card }).unwrap();
+    let discarded = in_hand(&s, HARIYAMA).into_iter().map(Pick::Card);
+    s.answer(&discarded.collect::<Vec<_>>()).unwrap();
+    s.answer(&[Pick::Print(CHIEN_PAO.into())]).unwrap();
+    assert_eq!(s.pause(), &Pause::Commands(0));
+    Line {
+        name: "3, its mistake: Ultra Ball for Chien-Pao",
+        board: s,
+        goal: can_attack(DRAGAPULT_EX, "Phantom Dive"),
+        odds: 0.0,
+    }
+}
+
+/// With 1 free Bench spot, Chien-Pao and Meowth ex don't both fit.
+fn one_free_bench_spot() -> Line {
+    Line {
+        name: "3, with 1 free Bench spot",
+        board: dragapult_ex_and_nighttime_mine(4),
+        goal: can_attack(DRAGAPULT_EX, "Phantom Dive"),
+        odds: 0.0,
+    }
+}
+
 /// Going second, your turn 2, 5 Prize cards left (Lillie's Determination draws 6): Abra Active since
 /// last turn, no Energy. In hand: Meowth ex and Alakazam. The prizes are known, and no Kadabra
 /// is left. The deck's 20: Team Rocket's Petrel, Rare Candy, 3 Psychic Energy, 2 Lillie's
@@ -381,6 +452,21 @@ fn of_ultra_ball_and_psychic_energy_ultra_ball_is_the_one_to_take() {
             found.odds
         );
     }
+}
+
+#[test]
+fn chien_pao_clears_nighttime_mine_and_crispin_pays_for_phantom_dive() {
+    nighttime_mine_in_the_way().check();
+}
+
+#[test]
+fn ultra_ball_for_chien_pao_leaves_meowth_ex_in_the_deck() {
+    ultra_ball_for_chien_pao().check();
+}
+
+#[test]
+fn with_1_free_bench_spot_nighttime_mine_stays_or_crispin_isnt_found() {
+    one_free_bench_spot().check();
 }
 
 #[test]

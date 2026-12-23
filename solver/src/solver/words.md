@@ -17,15 +17,16 @@ Each row is a value of the word's fields, and what its description says:
 
 What a card may do now, what it costs and which cards it takes at least are the engine's.
 
-**183 words: 109 read, 63 needing nothing, 11 not known for some value** (6 of those only for what they may bring besides what is read).
+**186 words: 111 read, 63 needing nothing, 12 not known for some value** (6 of those only for what they may bring besides what is read).
 
 ## Not known
 
 - `whenever_put_onto_bench` a script that moves or changes something: **not known**, though the rest of the part counts: what it does each time a Pokémon is put onto a Bench
 - `discard` from `Deck`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Discard`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `search` `Hand` to anywhere, `Deck` to anywhere else, `DeckTop` to anywhere, `DeckBottom` to anywhere, `Active` to anywhere, `Bench` to anywhere, `Discard` to anywhere else, `Prizes` to anywhere, `LostZone` to anywhere, `Stadium` to anywhere, `Pending` to anywhere, `Stack` to anywhere, `Attached` to anywhere: **not known**: cards moved from or to a place the engine doesn't move them for this word
-- `attach` from `Hand`, from `Deck`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
+- `attach` from `Hand`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `attach` from `AnotherPokemon`, more than 1: **not known**: several cards moved from the player's Pokémon to others
+- `of_different_types` with `first_into_your_hand(2)`, not known: **not known**: several cards of different types found for the hand
 - `look_at_top` to `Bench`, not known: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `during_this_turn` `hp` (more), `hp` (more) for the opponent's Active, `hp` (less), `hp` (less) for the opponent's Active: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
 - `unclassified`: **not known**: a kind of effect nobody has read
@@ -316,7 +317,7 @@ The shape of a script or an Ability: its conditions, costs, steps, limits and tr
 </details>
 
 <details>
-<summary><b>Moves of cards</b> (32 words: 25 read, 1 needing nothing, 6 not known for some value)</summary>
+<summary><b>Moves of cards</b> (34 words: 26 read, 1 needing nothing, 7 not known for some value)</summary>
 
 The effects that move cards.
 
@@ -343,7 +344,11 @@ The effects that move cards.
 - `up_to(2)`: moves a card that is `Energy` (yours), chosen, at most 2: the discard pile → attached to a Benched Pokémon; needs a card that is `Pokemon` on the Bench
 - `any_number()`: moves a card that is `Energy` (yours), chosen: the discard pile → attached to a Benched Pokémon; needs a card that is `Pokemon` on the Bench
 - `all()`, `one_on_each`: moves a card that is `Energy` (yours), chosen: the discard pile → attached to a Benched Pokémon; needs a card that is `Pokemon` on the Bench, as many as there are
-- from `Hand`, from `Deck`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
+- from `Hand`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
+- from `Deck`, `up_to(1)`: moves a card that is `Energy` (yours), chosen, at most 1: the deck → attached to a Benched Pokémon; needs a card that is `Pokemon` on the Bench
+- from `Deck`, `up_to(2)`: moves a card that is `Energy` (yours), chosen, at most 2: the deck → attached to a Benched Pokémon; needs a card that is `Pokemon` on the Bench
+- from `Deck`, `up_to(2)`, `one_on_each`: moves a card that is `Energy` (yours), chosen, at most 2: the deck → attached to a Benched Pokémon; needs a card that is `Pokemon` on the Bench, up to 2 of them
+- from `Deck`, `up_to(5)`, `in_any_way`: moves a card that is `Energy` (yours), chosen, at most 5: the deck → attached to a Benched Pokémon; needs a card that is `Pokemon` on the Bench
 - from `AnotherPokemon`, `exactly(1)`: moves a card that is `Energy` (yours), chosen, at most 1: attached to a Pokémon → attached to a Pokémon; needs a card that is `Pokemon` in play; needs a card that is `Pokemon` in play, up to 2 of them
 - from `AnotherPokemon`, `exactly(1)`, to `benched_pokemon(Yours)`: moves a card that is `Energy` (yours), chosen, at most 1: attached to a Pokémon → attached to a Benched Pokémon; needs a card that is `Pokemon` on the Bench; needs a card that is `Pokemon` in play, up to 2 of them
 - from `AnotherPokemon`, more than 1: **not known**: several cards moved from the player's Pokémon to others
@@ -426,6 +431,14 @@ The effects that move cards.
 </details>
 
 <details>
+<summary><code>first_into_your_hand</code>: read</summary>
+
+- 1 of 2: moves a card that is `Energy` (yours), chosen, at most 1: the deck → the hand; moves a card that is `Energy` (yours), chosen, at most 1: the deck → attached to a Pokémon; needs a card that is `Pokemon` in play
+- 2 of 3: moves a card that is `Energy` (yours), chosen, at most 2: the deck → the hand; moves a card that is `Energy` (yours), chosen, at most 1: the deck → attached to a Pokémon; needs a card that is `Pokemon` in play
+
+</details>
+
+<details>
 <summary><code>for_each</code>: read</summary>
 
 - `opponents_benched_pokemon()`: moves any card (yours), whichever come off the deck: the deck → the hand; reads how many are on the Bench (the opponent's)
@@ -502,6 +515,15 @@ The effects that move cards.
 </details>
 
 <details>
+<summary><code>of_different_types</code>: not known for some values</summary>
+
+- all onto a Pokémon: moves a card that is `Energy` (yours), chosen, at most 2: the deck → attached to a Pokémon; needs a card that is `Pokemon` in play
+- with `first_into_your_hand(1)`: moves a card that is `Energy` (yours), chosen, at most 1: the deck → the hand; moves a card that is `Energy` (yours), chosen, at most 1: the deck → attached to a Pokémon; needs a card that is `Pokemon` in play
+- with `first_into_your_hand(2)`, not known: **not known**: several cards of different types found for the hand
+
+</details>
+
+<details>
 <summary><code>one_on_each</code>: read</summary>
 
 - `benched_pokemon(Yours)`: moves a card that is `Energy` (yours), chosen, at most 2: the discard pile → attached to a Benched Pokémon; needs a card that is `Pokemon` on the Bench, up to 2 of them
@@ -520,7 +542,7 @@ The effects that move cards.
 <details>
 <summary><code>reveal</code>: nothing</summary>
 
-- nothing: what the opponent sees: nothing the goal or a play reads
+- on a search, on an attach from the deck: nothing: what the opponent sees: nothing the goal or a play reads
 
 </details>
 
@@ -674,9 +696,16 @@ How many cards a step takes, or what an amount counts.
 </details>
 
 <details>
-<summary><b>Conditions</b> (14 words: 14 read, 0 needing nothing, 0 not known for some value)</summary>
+<summary><b>Conditions</b> (15 words: 15 read, 0 needing nothing, 0 not known for some value)</summary>
 
 What a `provided`, a `when`, an `instead` or a continuous effect's `.when` checks.
+
+<details>
+<summary><code>attached_to_your_active</code>: read</summary>
+
+- needs an earlier step of the play to have moved a card: anywhere → attached to the Active
+
+</details>
 
 <details>
 <summary><code>drew_any</code>: read</summary>

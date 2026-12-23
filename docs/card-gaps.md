@@ -49,6 +49,23 @@ file lands.
     each damage counter on the opponent's Active).
   - **"this Pokémon is Knocked Out"**, a Knock Out by its own Ability: Magneton SSP-59.
   - **How many from coin flips** ("up to the number of heads"): Pachirisu PR-SV-158, Smeargle PFL-80.
+- **Attaching Energy from the deck** (`attach(Deck, …)`, built, #280: a search, so it may find fewer or none;
+  `.of_different_types()`, `.first_into_your_hand(n)`, and the condition `attached_to_your_active()`). Written
+  with it: Crispin PRE-105, Janine's Secret Art PRE-112, Steven's Metagross ex DRI-145, Marnie's Grimmsnarl ex
+  DRI-136. It completes these texts with no other word (set order): Boltund TEF-59, Miraidon TEF-121, Joltik
+  SCR-50 (two searches, one shuffle), Smoochum SSP-75, Altaria SSP-134, Flareon ex PRE-14, Houndoom PRE-63,
+  Teal Mask Ogerpon DRI-26, Hearthflame Mask Ogerpon DRI-44, Wellspring Mask Ogerpon DRI-67, Cornerstone Mask
+  Ogerpon DRI-111, Whimsicott ex WHT-5, Cinderace MEG-28, Mega Gardevoir ex ASC-89, Terapagos ASC-178, Shaymin
+  POR-3, Mega Floette ex CRI-35, Cherrim 30C-7, Azurill DLR-80. Each of these needs one more thing:
+  - **"to this Pokémon"**: Okidogi ex SFA-36 (also "If you attached Energy to a Pokémon in this way"), Bewear
+    SFA-53, Articuno JTG-32, Thundurus BLK-33, Exeggcute MEG-4, Cresselia PFL-39, Heliolisk ASC-64 (also "if you
+    played Canari from your hand this turn"), Quilladin CRI-6, Deoxys CRI-31, Solgaleo 30C-105 (also "if this
+    Pokémon is on your Bench"), Raikou ex DLR-33 (also an attack on the first turn), Darkrai DLR-63, Yanmega ex
+    DRI-3 (also "when this Pokémon moves from your Bench to the Active Spot").
+  - **Coin flips**: Energy Coin BLK-81 ("If both of them are heads"), Mega Audino ex ASC-172 ("For each heads"),
+    Snorlax POR-63 and Pikachu 30C-42 ("up to the number of heads", to this Pokémon).
+  - **"Your turn ends"**: Misty's Vitality PBL-80.
+  - **Damage counters on the Pokémon that got the Energy**: Toxtricity PFL-68.
 - **Moving 1 Energy between your Pokémon** (`attach(AnotherPokemon, …)`, built, #168). Written with it: Energy
   Switch MEG-115. It completes the texts of Blissey ex TWM-134 and Mega Venusaur ex MEG-3 (Abilities). Each of
   these needs one more thing:

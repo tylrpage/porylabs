@@ -134,7 +134,7 @@ fn needed(needs: &Needs) -> String {
             format!("needs what an earlier turn decided, asked of the engine: `{condition:?}`")
         }
         Needs::Earlier(from, to) => {
-            let (from, to) = (place(*from), place(*to));
+            let (from, to) = (from.map_or("anywhere", place), place(*to));
             format!("needs an earlier step of the play to have moved a card: {from} → {to}")
         }
     }
@@ -905,15 +905,24 @@ fn listed() -> Vec<Listed> {
             moves,
             zone_pairs(|from, to| search(from, any_card(), up_to(1), to)),
         ),
-        word(
-            "reveal",
-            moves,
-            one(unread(
-                effect(search(Deck, any_card(), up_to(1), Hand).reveal()),
-                effect(search(Deck, any_card(), up_to(1), Hand)),
-                "what the opponent sees: nothing the goal or a play reads",
-            )),
-        ),
+        word("reveal", moves, {
+            let seen = "what the opponent sees: nothing the goal or a play reads";
+            let attached = || attach(Deck, energy(), up_to(2), all_on_1(pokemon_in_play(Yours)));
+            rows([
+                (
+                    "on a search",
+                    unread(
+                        effect(search(Deck, any_card(), up_to(1), Hand).reveal()),
+                        effect(search(Deck, any_card(), up_to(1), Hand)),
+                        seen,
+                    ),
+                ),
+                (
+                    "on an attach from the deck",
+                    unread(effect(attached().reveal()), effect(attached()), seen),
+                ),
+            ])
+        }),
         word(
             "of",
             moves,
@@ -981,7 +990,9 @@ fn listed() -> Vec<Listed> {
         ),
         word("attach", moves, {
             let to = || all_on_1(benched_pokemon(Yours));
-            let from = zones().into_iter().filter(|(name, _)| *name != "Discard");
+            let from = zones()
+                .into_iter()
+                .filter(|(name, _)| !["Discard", "Deck"].contains(name));
             let elsewhere = from.map(|(name, from)| {
                 let row = effect(attach(from, energy(), exactly(1), to()));
                 (format!("from `{name}`"), row)
@@ -997,6 +1008,19 @@ fn listed() -> Vec<Listed> {
                 ),
             ]);
             out.extend(elsewhere);
+            let from_deck = |count, to| effect(attach(Deck, energy(), count, to));
+            out.extend(rows([
+                ("from `Deck`, `up_to(1)`", from_deck(up_to(1), to())),
+                ("from `Deck`, `up_to(2)`", from_deck(up_to(2), to())),
+                (
+                    "from `Deck`, `up_to(2)`, `one_on_each`",
+                    from_deck(up_to(2), one_on_each(benched_pokemon(Yours))),
+                ),
+                (
+                    "from `Deck`, `up_to(5)`, `in_any_way`",
+                    from_deck(up_to(5), in_any_way(benched_pokemon(Yours))),
+                ),
+            ]));
             let moved = |count| {
                 let to = all_on_1(pokemon_in_play(Yours));
                 effect(attach(AnotherPokemon, energy(), count, to))
@@ -1010,6 +1034,27 @@ fn listed() -> Vec<Listed> {
                 ("from `AnotherPokemon`, more than 1", moved(up_to(2))),
             ]));
             out
+        }),
+        word("of_different_types", moves, {
+            let found = |n| attach(Deck, energy(), up_to(n), all_on_1(pokemon_in_play(Yours)));
+            rows([
+                ("all onto a Pokémon", effect(found(2).of_different_types())),
+                (
+                    "with `first_into_your_hand(1)`",
+                    effect(found(2).of_different_types().first_into_your_hand(1)),
+                ),
+                (
+                    "with `first_into_your_hand(2)`, not known",
+                    effect(found(3).of_different_types().first_into_your_hand(2)),
+                ),
+            ])
+        }),
+        word("first_into_your_hand", moves, {
+            let found = |n| attach(Deck, energy(), up_to(n), all_on_1(pokemon_in_play(Yours)));
+            rows([
+                ("1 of 2", effect(found(2).first_into_your_hand(1))),
+                ("2 of 3", effect(found(3).first_into_your_hand(2))),
+            ])
         }),
         word("all_on_1", moves, given(all_on_1)),
         word("one_on_each", moves, given(one_on_each)),
@@ -1183,6 +1228,11 @@ fn listed() -> Vec<Listed> {
         ),
         word("drew_any", conditions, one(condition(drew_any()))),
         word("you_switched", conditions, one(condition(you_switched()))),
+        word(
+            "attached_to_your_active",
+            conditions,
+            one(condition(attached_to_your_active())),
+        ),
         word(
             "this_pokemon_is_active",
             conditions,

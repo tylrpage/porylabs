@@ -1103,6 +1103,56 @@ pub fn asked(s: &Session, kind: ChoiceKind) -> (Vec<Id>, u32, u32) {
     (choice.options.iter().map(card).collect(), choice.min, choice.max)
 }
 
+/// The cards of the deck a search may find, by print and in order, and how many it takes at least
+/// and at most.
+pub fn may_find(s: &Session) -> (Vec<String>, u32, u32) {
+    let Pause::Choice(choice) = s.pause() else {
+        panic!("{:?}", s.pause());
+    };
+    assert_eq!(choice.kind, ChoiceKind::Search);
+    let print = |pick: &Pick| match pick {
+        Pick::Print(print) => print.clone(),
+        pick => panic!("{pick:?}"),
+    };
+    let mut options: Vec<String> = choice.options.iter().map(print).collect();
+    options.sort();
+    (options, choice.min, choice.max)
+}
+
+/// Answers the deck's search with cards of these prints.
+pub fn find(s: &mut Session, found: &[&str]) {
+    let picks: Vec<Pick> = found.iter().map(|&print| Pick::Print(print.into())).collect();
+    s.answer(&picks).unwrap();
+}
+
+/// The prints attached to your Pokémon with this bottom card, in order.
+pub fn prints_on<'a>(s: &'a Session, pokemon: Id) -> Vec<&'a str> {
+    let on = attached_to(s, pokemon);
+    let mut out: Vec<&str> = on.into_iter().map(|id| s.state().print_of(id).unwrap()).collect();
+    out.sort();
+    out
+}
+
+/// Going second, at your turn 1's commands: `active` and `bench` in play, `hand` in your hand, and
+/// `deck` the only cards of your deck besides Makuhita (`MEG-72`), which are your prizes too.
+pub fn with_in_deck(active: &str, bench: &[&str], hand: &[&str], deck: &[&str]) -> Session<'static> {
+    const FILLER: &str = "MEG-72";
+    let mut opening = vec![active];
+    opening.extend(bench);
+    opening.extend(hand);
+    assert!(opening.len() <= 7, "too many cards for the opening hand");
+    opening.resize(7, FILLER);
+    let mut list: Contents = Vec::new();
+    let all = opening.iter().chain(deck).copied();
+    for print in all.chain(std::iter::repeat_n(FILLER, 53 - deck.len())) {
+        match list.iter_mut().find(|(p, _)| p == print) {
+            Some((_, n)) => *n += 1,
+            None => list.push((print.into(), 1)),
+        }
+    }
+    your_turn_1_going_second(list, &opening, bench.len(), &[FILLER; 6], FILLER)
+}
+
 /// Answers the choice with these cards.
 pub fn pick(s: &mut Session, cards: &[Id]) {
     let picks: Vec<Pick> = cards.iter().map(|&id| Pick::Card(id)).collect();
