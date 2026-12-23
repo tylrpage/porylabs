@@ -156,10 +156,13 @@ with the opponent's Pokémon in play.
 They show as many cards as the question needs, then extra ones that make it easier, like the other archetype
 questions (owner, 2026-12-23), not the 7 or 14 of a real mulligan.
 
+Energy can be shown at every difficulty, but it tends to give the deck away sooner, so it must make a question easier
+(owner, 2026-12-23). The hardness already counts Energy like any card shown: one that says a lot alone lowers it. Whether that is
+enough is judged on the drill sheet.
+
 Proposed, for the owner to confirm:
 - An evolved Pokémon can be shown without what it evolves from, since nothing is in play. One that gives the
   archetype away still can't.
-- Energy is in easy ones only, as in the other archetype questions.
 - A mixed batch of 20 has 2, in place of 2 of its 8 other archetype questions.
 
 What the first questions of each difficulty settle (proposed):
@@ -169,7 +172,7 @@ What the first questions of each difficulty settle (proposed):
   counts towards the 10 cards. It is asked once the cards leave one right answer, so something shown tells it from
   the decks most like it, such as Crushing Hammer for Dragapult. Two more cards than it needs are added, or as many as
   the list has.
-- **Energy** is in easy questions only.
+- **Energy** is in easy questions only, except in mulligan questions.
 - **Similar decks:** the wrong choices are the archetypes, of those with 60 or more entries, whose average
   list shares the most cards with the right one's, copy for copy, leaving out every right answer.
   Dragapult's nearest are the other Dragapult decks. The four are listed by name.
