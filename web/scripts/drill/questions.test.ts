@@ -806,9 +806,9 @@ describe('a card count question', () => {
         .filter((q) => q.card === 'Ultra Ball')
         .map((q) => ({ judge: q.cards.some((c) => c.name === 'Judge'), why: q.why }))
     const dawn =
-      '100% of Alakazam decks play 3 or 4. Lists with Dawn play more: 83% play 4, against 17% without it.'
+      '100% of Alakazam decks play 3 or 4. Decks with Dawn play more: 83% play 4. Without Dawn, 17% play 4.'
     const judge =
-      '100% of Alakazam decks play 3 or 4. Lists with Judge play more: 67% play 4, against 33% without it.'
+      '100% of Alakazam decks play 3 or 4. Decks with Judge play more: 67% play 4. Without Judge, 33% play 4.'
     const made = whys({ Judge: 1 })
     expect(made.some((q) => q.judge)).toBe(true)
     for (const q of made) expect(q.why).toBe(q.judge ? judge : dawn)
@@ -934,7 +934,7 @@ describe('a count from a deck fact', () => {
       Array.from({ length: n }, (_, i) => i).filter((i) => i % 3 && i % 4 !== 1),
     ).length
     expect(questions[0].why).toBe(
-      `Dragapult decks with Blaziken ex rarely play Crushing Hammer: 12%, against ${Math.round((100 * others) / 66)}% without it.`,
+      `Dragapult decks with Blaziken ex rarely play Crushing Hammer: 12% do. Without Blaziken ex, ${Math.round((100 * others) / 66)}% play Crushing Hammer.`,
     )
     expect(questions[0].spread.map((s) => s.count)).toEqual([0, 4])
   })
@@ -970,7 +970,7 @@ describe('a count from a deck fact', () => {
     }
     const trumpet = made.find((q) => q.card === 'Glass Trumpet' && q.otherCard === 'Terapagos ex')!
     expect(trumpet.why).toContain(
-      'nearly always play Glass Trumpet: 100%, against 0% without it. With it, 100% play exactly 3.',
+      'nearly always play Glass Trumpet: 100% do. Without Terapagos ex, 0% play Glass Trumpet. With Terapagos ex, 100% play exactly 3.',
     )
   })
 
@@ -1115,7 +1115,9 @@ describe('a tech question', () => {
       )!
       expect(q.why).toMatch(/Terapagos ex comes with .*(Glass Trumpet|Area Zero Underdepths) and /)
       expect(q.why).toContain('Area Zero Underdepths')
-      expect(q.why).toContain('nearly always play Glass Trumpet: 100%, against 0% without it.')
+      expect(q.why).toContain(
+        'nearly always play Glass Trumpet: 100% do. Without Terapagos ex, 0% play Glass Trumpet.',
+      )
     })
 
     it('is not asked without three wrong choices, a deck fact, or the tech in the list', () => {

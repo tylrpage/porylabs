@@ -396,7 +396,7 @@ export function factWhy(
   const { archetype, way, cards } = fact
   const often = way === 'together' ? 'nearly always' : 'rarely'
   const group = way === 'together' && cards.length > 2 ? `${comesWith(fact, given)} ` : ''
-  return `${group}${archetype} decks with ${given.label} ${often} play ${other.label}: ${percent(share)}, against ${percent(without)} without it.`
+  return `${group}${archetype} decks with ${given.label} ${often} play ${other.label}: ${percent(share)} do. Without ${given.label}, ${percent(without)} play ${other.label}.`
 }
 
 /**
@@ -456,7 +456,7 @@ export function factTopics(lists: SavedList[], facts: DeckFact[], db: CardDb): F
       const lacking = copiesIn(other).filter((_, i) => withGiven[i] === 0)
       return topic(given, other, { fact, link }, (copies, answers, held) => {
         const count = answers[0]
-          ? ` With it, ${percent(held)} play ${answers.length === 1 ? 'exactly ' : ''}${countsText(answers)}.`
+          ? ` With ${given.label}, ${percent(held)} play ${answers.length === 1 ? 'exactly ' : ''}${countsText(answers)}.`
           : ''
         return `${factWhy(fact, link, share(copies), share(lacking))}${count}`
       })

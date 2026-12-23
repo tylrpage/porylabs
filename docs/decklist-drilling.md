@@ -26,7 +26,7 @@ designed 2026-12-21; the model, the archetype and count questions, the deck fact
   archetype is a percentage on the answers themselves, so the why is only the clue (owner, 2026-12-22): "Mega Lucario is
   nearly the only deck that plays both Dunsparce and Premium Power Pro (62% of its lists)." For a
   count from a fact, the why is the deck fact: "Blaziken ex decks rarely play Crushing Hammer:
-  4%, against 72% without it." It compares with the lists without the card, not with all of them (owner, 2026-12-22).
+  4% do. Without Blaziken ex, 72% play Crushing Hammer." It compares with the lists without the card, not with all of them (owner, 2026-12-22).
   For a staple: "94% of Dragapult decks play exactly 1."
   For Energy, the usual count and the range: "87% of Mega Excadrill decks play 15 or 16."
 - **Score:** right, answered and streak (below).
@@ -328,8 +328,8 @@ What the first questions settle, where the rules above leave it open (proposed):
   Golisopod." A card more decks play isn't mentioned.
 - **A count question shows no unusual card** (owner, 2026-12-22): none that under 10% of the archetype's lists play. Such a
   card looks like a hint and is only that list's own choice: Chien-Pao in Dhelmise.
-- **A count question's why adds what shifts the count** (owner, 2026-12-22): "Lists with Terapagos ex play more: 86% play
-  2 or more, against 55% without it." It names a card shown, else the one that shifts it most. A card shifts a count
+- **A count question's why adds what shifts the count** (owner, 2026-12-22): "Decks with Terapagos ex play more: 86% play
+  2 or more. Without Terapagos ex, 55% play 2 or more." It names a card shown, else the one that shifts it most. A card shifts a count
   (proposed) when it moves the share of lists that play some number or more by 25 points, with 15 different older lists
   with it and 15 without, and by 15 points the same way in newer lists, with 5 of each. A card
   in over 80% of the lists is what the deck usually plays, so it isn't named. Not said for all Energy together.

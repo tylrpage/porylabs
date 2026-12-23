@@ -42,7 +42,7 @@ const blaziken = (older: number, newer: number, newerCount = 2) => [
 describe('a card that shifts a count', () => {
   it('to fewer', () => {
     expect(whys(blaziken(15, 5))).toEqual([
-      'Lists with Blaziken ex play fewer: 100% play 2 or fewer, against 0% without it.',
+      'Decks with Blaziken ex play fewer: 100% play 2 or fewer. Without Blaziken ex, 0% play 2 or fewer.',
     ])
   })
 
@@ -56,8 +56,8 @@ describe('a card that shifts a count', () => {
       ...lists(20, newer, { 'Meowth ex': 1 }),
     ]
     expect(whys([...half(false), ...half(true)], 'Meowth ex')).toEqual([
-      'Lists with Terapagos ex play more: 100% play 2, against 25% without it.',
-      'Lists with Judge play more: 67% play 2, against 33% without it.',
+      'Decks with Terapagos ex play more: 100% play 2. Without Terapagos ex, 25% play 2.',
+      'Decks with Judge play more: 67% play 2. Without Judge, 33% play 2.',
     ])
   })
 
@@ -96,7 +96,7 @@ describe('a card that shifts a count', () => {
     ])
     expect(whys(all)[0]).toContain('play 2 or fewer')
     expect(whys(more)).toEqual([
-      'Lists with Judge play more: 100% play 3 or more, against 5% without it.',
+      'Decks with Judge play more: 100% play 3 or more. Without Judge, 5% play 3 or more.',
     ])
   })
 
@@ -138,7 +138,7 @@ describe('a count question from a shift', () => {
     expect(others).toEqual([])
     expect(topic).toMatchObject({ otherCard: 'Blaziken ex', answers: [2] })
     expect(topic.why).toBe(
-      'Dragapult decks with Blaziken ex play fewer Dragapult ex: 95% play exactly 2, against 10% without it. Most decks play 3.',
+      'Most Dragapult decks play 3 Dragapult ex, but those with Blaziken ex play fewer: 95% play exactly 2. Without Blaziken ex, 10% play exactly 2.',
     )
   })
 

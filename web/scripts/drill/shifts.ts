@@ -124,7 +124,7 @@ function shiftsOf(
           card,
           given,
           more: by > 0,
-          why: `Lists with ${card.name} play ${by > 0 ? 'more' : 'fewer'}: ${play(true)} ${copies}, against ${play(false)} without it.`,
+          why: `Decks with ${card.name} play ${by > 0 ? 'more' : 'fewer'}: ${play(true)} ${copies}. Without ${card.name}, ${play(false)} ${copies}.`,
         }
       })
   )
@@ -178,7 +178,7 @@ export function shiftTopics(archetype: string, entries: ShiftEntry[], db: CardDb
           oneKind: false,
           kinds,
           answers: right.counts,
-          why: `${archetype} decks with ${card.name} play ${more ? 'more' : 'fewer'} ${counted.name}: ${percent(right.share)} play ${exactly}${countsText(right.counts)}, against ${percent(same)} without it. Most decks play ${usual}.`,
+          why: `Most ${archetype} decks play ${usual} ${counted.name}, but those with ${card.name} play ${more ? 'more' : 'fewer'}: ${percent(right.share)} play ${exactly}${countsText(right.counts)}. Without ${card.name}, ${percent(same)} play ${exactly}${countsText(right.counts)}.`,
           spread: spreadOf(spread),
           hides: hiddenBeside(counted, undefined, db),
           ownCount: (list) => {
