@@ -430,6 +430,12 @@ pub fn stadium_in_play(name: &'static str) -> Condition {
     Condition::StadiumInPlay(name)
 }
 
+/// "If your opponent's Active Pokémon is a Pokémon ex": their Active's top card passes `filter`.
+/// For `provided`, `when`, or a continuous effect's `.when(…)`. Added by Luxio POR-27.
+pub fn opponents_active_is(filter: Filter) -> Condition {
+    Condition::OpponentsActive(filter)
+}
+
 impl Condition {
     /// "if you have Lunatone on your Bench", on `in_play_named` or `in_play`: only a Benched
     /// Pokémon counts, not the Active. Added by Solrock ASC-106. Only those two take it.
@@ -691,6 +697,21 @@ pub fn switch_in_opponents_benched() -> Effect {
         filter: any_card(),
         active: any_card(),
     }
+}
+
+/// "Search your deck for a card that … evolves from 1 of your Pokémon, and put it onto that
+/// Pokémon to evolve it" (Salvatore), of the cards that pass `filter`. Add `.then(shuffle_deck())`.
+///
+/// Choices: a `Search` of the deck for up to 1 such card (it may find none), then an `InPlay`
+/// choice of which of your Pokémon it evolves from it goes onto (none asked with none found).
+/// Writes one `fromDeck` onto its stack, seen by both players: the card isn't played from the
+/// hand, so an Ability that needs that doesn't trigger. The timing rule for evolving doesn't
+/// bind it: your first turn, a Pokémon played, evolved or devolved this turn. The Pokémon counts
+/// as evolved this turn. It can't be played with an empty deck, or while no card there is evolves
+/// from one of your Pokémon and passes the filter (`WouldHaveNoEffect`). Added by Salvatore
+/// TEF-160.
+pub fn evolve_from_deck(filter: Filter) -> Effect {
+    Effect::EvolveFromDeck { filter }
 }
 
 /// "Choose 1 of your Basic Pokémon in play. If you have a Stage 2 card in your hand that
@@ -1689,6 +1710,13 @@ impl Filter {
         self
     }
 
+    /// "that has no Abilities": no Ability printed on the card. Added by Salvatore TEF-160.
+    pub fn without_abilities(mut self) -> Filter {
+        assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
+        self.all.push(Property::NoAbilities);
+        self
+    }
+
     /// "that has "Team Rocket" in its name": a card of any kind whose name has these words in it,
     /// whole words anywhere ("Team Rocket's Petrel"). Added by Team Rocket's Transceiver ASC-209.
     pub fn with_in_name(mut self, words: &'static str) -> Filter {
@@ -1764,8 +1792,8 @@ impl Filter {
 
 pub use crate::engine::continuous::Source;
 pub use crate::engine::{
-    Amount, ContinuousEffect, ContinuousKind, CostChange, InPlay, KnockedOutBy, ModifierKind, Prevented,
-    Prizes, Restriction, Role, Target,
+    Amount, ContinuousEffect, ContinuousKind, CostChange, EarlyEvolution, InPlay, KnockedOutBy, Lifts,
+    ModifierKind, Prevented, Prizes, Restriction, Role, Target,
 };
 
 fn continuous(kind: ContinuousKind) -> ContinuousEffect {
@@ -1857,6 +1885,30 @@ pub fn prevent_effects_of_attacks() -> ContinuousEffect {
 /// choice, no change.
 pub fn attack_twice() -> ContinuousEffect {
     modifier(ModifierKind::SecondAttack)
+}
+
+/// "can evolve into {G} Pokémon during the turn they play those Pokémon, except during their
+/// first turn" (`can_evolve_the_turn_played(pokemon().of_type(Grass))`): the target may evolve
+/// into a card that passes `into` though it came into play or evolved this turn. Not on its
+/// owner's first turn, nor the turn it devolved. A Pokémon an effect put into play counts too,
+/// and Rare Candy's own limits stand (`turn::can_evolve_now`). No choice, no change. Added by
+/// Forest of Vitality ASC-188.
+pub fn can_evolve_the_turn_played(into: Filter) -> ContinuousEffect {
+    modifier(ModifierKind::EvolveEarly(EarlyEvolution {
+        into: Some(into),
+        lifts: Lifts::TurnPlayed,
+    }))
+}
+
+/// "can evolve during your first turn or the turn you play it": the target may evolve whenever
+/// it's your turn, whatever the rulebook's timing rule says, the turn it devolved too (TPCi Rules
+/// Team, 2026-04-09). Say when with `.while_holder(…)` or `.when(…)`. Rare Candy's own limits
+/// stand. No choice, no change. Added by Eevee PRE-74.
+pub fn can_evolve_on_your_first_turn_or_the_turn_played() -> ContinuousEffect {
+    modifier(ModifierKind::EvolveEarly(EarlyEvolution {
+        into: None,
+        lifts: Lifts::FirstTurnToo,
+    }))
 }
 
 /// "gets +20 HP" (`hp(20)`): what Knock Outs read (M8 01).

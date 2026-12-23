@@ -66,6 +66,9 @@ fn place(at: At) -> &'static str {
         At::InPlay => "in play",
         At::Stack => "under or on a Pokémon, in its stack",
         At::Evolving(Onto::EvolvesFrom) => "on top of the Pokémon it evolves from",
+        At::Evolving(Onto::EvolvesFromAnyTurn) => {
+            "on top of the Pokémon it evolves from, whatever the timing rule says"
+        }
         At::Evolving(Onto::SkippingStage1) => "on top of a Basic Pokémon two stages below",
         At::Attached(On::Active) => "attached to the Active",
         At::Attached(On::Benched) => "attached to a Benched Pokémon",
@@ -105,6 +108,7 @@ fn changes(change: Change) -> &'static str {
         Change::AttackCost => "changes an attack's cost",
         Change::NoAbilities => "takes Abilities away",
         Change::NoAceSpec => "stops ACE SPEC cards",
+        Change::EvolveEarly => "lets a Pokémon evolve when the timing rule says it can't",
         Change::SpecialConditions => "changes the Active's Special Conditions",
     }
 }
@@ -113,6 +117,7 @@ fn needed(needs: &Needs) -> String {
     let where_ = |bench: bool| if bench { "on the Bench" } else { "in play" };
     match needs {
         Needs::Stadium(name) => format!("needs the Stadium {name} in play"),
+        Needs::TheirActive(filter) => format!("needs the opponent's Active to be {}", which(filter)),
         Needs::ThisActive => "needs its Pokémon Active".into(),
         Needs::ThisHas(filter) => format!("needs on its Pokémon {}", which(filter)),
         Needs::Passing { filter, bench, most } => {
@@ -213,6 +218,7 @@ fn lasting(l: &Lasting) -> Row {
         not_known,
         why,
         needs,
+        evolves,
         on_their_active,
         own_attack: _,
     } = l;
@@ -221,6 +227,25 @@ fn lasting(l: &Lasting) -> Row {
         return row(&[], *not_known, *why);
     }
     let mut said: Vec<String> = changed.iter().map(|c| changes(*c).to_string()).collect();
+    said.extend(evolves.map(|early| {
+        let Early {
+            this,
+            from,
+            into,
+            lifts,
+        } = early;
+        let from = match this {
+            true => "its own Pokémon".to_string(),
+            false => which(from),
+        };
+        let lifts = match lifts {
+            Lifts::TurnPlayed => "the turn it came into play or evolved, not on a player's first turn",
+            Lifts::FirstTurnToo => {
+                "a player's first turn, and the turn it came into play, evolved or was devolved"
+            }
+        };
+        format!("evolves: {from} → {}: {lifts}", which(into))
+    }));
     said.extend(on_their_active.then(|| "for the opponent's Active".to_string()));
     said.push(format!("in force while its card is: {}", place(*at)));
     said.extend(needs.iter().map(needed));
@@ -489,6 +514,17 @@ fn continuous_kinds() -> Vec<(&'static str, &'static str, ContinuousEffect)> {
         ),
         ("prevent_effects_of_attacks", "", prevent_effects_of_attacks()),
         ("attack_twice", "", attack_twice()),
+        (
+            "can_evolve_the_turn_played",
+            "",
+            can_evolve_the_turn_played(pokemon().of_type(Grass))
+                .to(each_pokemon_in_play().that(pokemon().of_type(Grass))),
+        ),
+        (
+            "can_evolve_on_your_first_turn_or_the_turn_played",
+            "",
+            can_evolve_on_your_first_turn_or_the_turn_played(),
+        ),
         ("hp", "more", hp(30)),
         ("hp", "less", hp(-30)),
         ("weakness", "none", weakness(None)),
@@ -533,6 +569,7 @@ fn filters() -> Vec<(&'static str, Vec<(String, Row)>)> {
         ("or", pokemon().or(energy())),
         ("hp_at_most", any_card().hp_at_most(70)),
         ("without_rule_box", any_card().without_rule_box()),
+        ("without_abilities", any_card().without_abilities()),
         ("with_in_name", any_card().with_in_name("X")),
         ("of_trainer", any_card().of_trainer("X")),
         ("except_named", any_card().except_named("X")),
@@ -947,6 +984,11 @@ fn listed() -> Vec<Listed> {
             moves,
             one(effect(evolve_skipping_stage_1())),
         ),
+        word(
+            "evolve_from_deck",
+            moves,
+            one(effect(evolve_from_deck(any_card()))),
+        ),
         word("shuffle_deck", moves, one(effect(shuffle_deck()))),
         word(
             "shuffle_hand_into_deck",
@@ -1230,6 +1272,11 @@ fn listed() -> Vec<Listed> {
             "stadium_in_play",
             conditions,
             one(condition(stadium_in_play("X"))),
+        ),
+        word(
+            "opponents_active_is",
+            conditions,
+            one(condition(opponents_active_is(any_card()))),
         ),
         word("put_any_in_deck", conditions, one(condition(put_any_in_deck()))),
         word(

@@ -446,11 +446,10 @@ pub fn devolved_this_turn(state: &State, card: Id) -> bool {
     }
     for step in &state.history[from..] {
         for change in &step.action.changes {
-            let (cards, zone) = match &change.kind {
-                ChangeKind::Move { cards, to } => (cards, Some(to.zone)),
-                ChangeKind::ToDeck { cards, .. } => (cards, None),
-                _ => continue,
+            let Some((zone, moved)) = moved_cards(&change.kind) else {
+                continue;
             };
+            let cards: Vec<Id> = moved.ids().collect();
             match zone {
                 Some(Zone::Stack { on }) => {
                     if stack.is_empty() && on == bottom {

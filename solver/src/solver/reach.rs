@@ -41,6 +41,9 @@
 //! line that never plays such a card is as good as any other, so the best line is among the
 //! others.
 //!
+//! Not for a Pokémon while an effect may let it evolve this turn, for the same reason as a turn
+//! before the horizon's.
+//!
 //! In the horizon's turn only: in a turn before it, a Basic benched now could evolve later
 //! into a Pokémon with an Ability, or be the one left when Checkup Knocks Out the Active.
 //! Except in a search from the setup when no card in the decklist has a card file (M6 15):
@@ -157,6 +160,9 @@ pub(super) struct Reacher<'a> {
     /// A card in the decklist may take a Pokémon out of play (`true` when it isn't known):
     /// then a Benched Pokémon may be the one promoted instead of losing.
     leaves_play: bool,
+    /// A card in the decklist may let a Pokémon evolve this turn though it came into play or evolved
+    /// in it: a Pokémon with no Ability may then become one with.
+    evolves_early: bool,
     /// `names_read_in_play` of the decklist.
     read_in_play: Vec<String>,
     /// The most Energy the decklist's card files can attach in a turn (`u32::MAX`: no most,
@@ -216,6 +222,22 @@ impl Returns {
     }
 }
 
+/// Whether the card's file lets a Pokémon evolve when the timing rule says it can't.
+fn may_evolve_early(card: &Card) -> bool {
+    use crate::engine::{ContinuousKind, ModifierKind};
+    cards::of(&card.id).is_some_and(|def| {
+        let early =
+            |kind: &ContinuousKind| matches!(kind, ContinuousKind::Modifier(ModifierKind::EvolveEarly(_)));
+        let from_deck = |script: &&Script| {
+            script
+                .steps
+                .iter()
+                .any(|e| matches!(e, Effect::EvolveFromDeck { .. }))
+        };
+        def.continuous.iter().any(|e| early(&e.kind)) || scripts_of(&def.effect).iter().any(from_deck)
+    })
+}
+
 impl<'a> Reacher<'a> {
     pub(super) fn new(cards: &'a Cards, player: Player, decklist: Option<Contents>) -> Reacher<'a> {
         let shufflers = decklist.as_ref().map(|list| Shufflers::of(cards, list));
@@ -255,6 +277,11 @@ impl<'a> Reacher<'a> {
                 CardEffect::Tool | CardEffect::Stadium => false,
             })
         });
+        let evolves_early = decklist.as_ref().is_none_or(|list| {
+            list.iter()
+                .filter_map(|(print, _)| cards.of_print(print))
+                .any(may_evolve_early)
+        });
         let read_in_play = decklist
             .as_ref()
             .map_or_else(Vec::new, |list| names_read_in_play(cards, list));
@@ -272,6 +299,7 @@ impl<'a> Reacher<'a> {
             blank,
             fills_deck,
             leaves_play,
+            evolves_early,
             read_in_play,
         }
     }
@@ -331,6 +359,15 @@ impl<'a> Reacher<'a> {
             // A Pokémon on the Bench may be promoted when one leaves play (Run Away Draw takes
             // the last other one), where one in the hand loses the game.
             Command::PlayBasic { .. } if self.leaves_play => false,
+            Command::PlayBasic { .. } | Command::Evolve { .. }
+                if self.evolves_early
+                    || state
+                        .stadium
+                        .iter()
+                        .any(|&id| s.card(id).is_some_and(may_evolve_early)) =>
+            {
+                false
+            }
             Command::PlayBasic { .. } | Command::Evolve { .. } => match effect {
                 None => true,
                 Some(CardEffect::Pokemon(pokemon)) => pokemon.ability.is_none(),

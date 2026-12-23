@@ -195,8 +195,7 @@ fn a_trigger_wants_a_pokemon_it_fires_on() {
     assert_eq!(at(MAKUHITA), 0.0);
 }
 
-/// Forest of Vitality lets a Pokémon evolve the turn it was played, and has no card file: what it
-/// does is left out, so a 0 that may rest on it names it.
+/// What a card with no card file does is left out, so a 0 that may rest on it names it.
 #[test]
 fn a_card_with_no_card_file_is_named() {
     let s = board(&[RIOLU], &[BLANK_ITEM, MAKUHITA], [ABRA, ABRA]);

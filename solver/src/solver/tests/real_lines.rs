@@ -6,14 +6,15 @@
 //! that asks both solvers in the browser's build (`web/scripts/solvers/`).
 
 use super::can_attack::{active, attach, benched, can_attack, decklist};
+use super::described::in_play;
 use super::every_word::{Board, InPlayNow};
 use super::inert::{LUNATONE, MEOWTH_EX, SOLROCK, play_first};
 use super::*;
-use crate::cards::testing::{after_taking_a_prize, in_hand, with_changes, with_in_discard};
+use crate::cards::testing::{FILLER_STAGE_2, after_taking_a_prize, in_hand, with_changes, with_in_discard};
 use crate::engine::{ChoiceKind, Command, Outcome, Pause, Pick};
 use crate::game::action::{ChangeKind, Loc, NewCard, Zone};
 use crate::solver::forward::{Found, Odds, forward};
-use crate::solver::{Expand, Question, Thinning};
+use crate::solver::{Expand, Place, Question, Thinning};
 
 const NIGHT_STRETCHER: &str = "SFA-61"; // Item: a Pokémon or Basic Energy from the discard pile
 const FIGHTING_GONG: &str = "ASC-187"; // Item: a Basic Fighting Energy or Basic Fighting Pokémon
@@ -25,6 +26,10 @@ const DREEPY: &str = "ASC-158";
 const DRAKLOAK: &str = "ASC-159"; // Recon Directive: the top 2, 1 to the hand, the other on the bottom
 const DRAGAPULT_EX: &str = "ASC-160"; // Stage 2, Phantom Dive {R}{P}
 const ROSA: &str = "POR-84"; // Supporter, behind on Prize cards: 2 Basic Energy from the discard pile
+const FOREST: &str = "ASC-188"; // Stadium: {G} Pokémon evolve into {G} Pokémon the turn they're played
+const BULBASAUR: &str = "MEG-1";
+const IVYSAUR: &str = "MEG-2";
+const MEGA_VENUSAUR_EX: &str = "MEG-3"; // Stage 2
 const FIRE: &str = "MEE-2";
 const NIGHTTIME_MINE: &str = "ASC-197"; // Stadium: a Tera Pokémon's attacks cost {C} more
 const CHIEN_PAO: &str = "SSP-56"; // Snow Sink: benched, it discards the Stadium
@@ -49,7 +54,7 @@ impl Line {
 }
 
 /// Every line.
-fn lines() -> [Line; 9] {
+fn lines() -> [Line; 12] {
     [
         retreat_for_the_energy(),
         no_lunatone(),
@@ -60,6 +65,9 @@ fn lines() -> [Line; 9] {
         petrel_for_rare_candy(),
         lillies_instead_of_petrel(),
         ultra_ball_first(),
+        mega_venusaur_ex("7, 13 cards", 13, 2, 145.0 / 572.0),
+        mega_venusaur_ex("7, 20 cards", 20, 2, 8686.0 / 100947.0),
+        mega_venusaur_ex("7, 13 cards, 1 Mega Venusaur ex", 13, 1, 162.0 / 1001.0),
     ]
 }
 
@@ -404,6 +412,67 @@ fn ultra_ball_first() -> Line {
     }
 }
 
+/// Going second, your turn 2, 2 Prize cards left (Lillie's Determination draws 6), 1 free Bench spot, no
+/// Stadium. In hand: Bulbasaur, `hand` and the turn's draw, which can't help. A deck of `size` with 1 Forest of Vitality, 2 Ivysaur, `megas`
+/// Mega Venusaur ex, 1 Poké Pad and `also`; the rest can't help.
+fn bulbasaur_in_hand(
+    hand: &[&'static str],
+    size: usize,
+    megas: usize,
+    also: &[&'static str],
+) -> Session<'static> {
+    let mut in_deck = [&[FOREST, IVYSAUR, IVYSAUR, POKE_PAD][..], also].concat();
+    in_deck.extend(vec![MEGA_VENUSAUR_EX; megas]);
+    in_deck.resize(size, FILLER_STAGE_2);
+    let board = Board {
+        pokemon: vec![
+            InPlayNow {
+                stack: vec![MAKUHITA],
+                attached: Vec::new(),
+            };
+            5
+        ],
+        hand: [&[BULBASAUR][..], hand].concat(),
+        deck: in_deck,
+        ..Board::default()
+    };
+    let s = board.build();
+    let taken = ChangeKind::Move {
+        cards: s.state().players[0].prizes[..4].to_vec(),
+        to: Loc {
+            zone: Zone::LostZone,
+            player: None,
+        },
+    };
+    let s = with_changes(&s, vec![taken]);
+    let me = &s.state().players[0];
+    let sizes = (
+        me.deck.size() as usize,
+        me.hand.len(),
+        me.prizes.len(),
+        me.bench.len(),
+    );
+    assert_eq!(sizes, (size, 5, 2, 4));
+    s
+}
+
+fn mega_venusaur_in_play() -> Goal {
+    in_play(MEGA_VENUSAUR_EX, Place::InPlay)
+}
+
+/// Mega Venusaur ex in play: bench Bulbasaur, then Lillie's Determination for Forest of Vitality and what
+/// it evolves into, with Ultra Ball played before it or kept, whichever is better. Counted outside the
+/// solver, over the kinds of 6 cards drawn (`docs/test-lines.md`).
+fn mega_venusaur_ex(name: &'static str, size: usize, megas: usize, odds: f64) -> Line {
+    let hand = [ULTRA_BALL, LILLIES_DETERMINATION, FILLER_STAGE_2];
+    Line {
+        name,
+        board: bulbasaur_in_hand(&hand, size, megas, &[]),
+        goal: mega_venusaur_in_play(),
+        odds,
+    }
+}
+
 #[test]
 fn retreating_for_the_energy_lunar_cycle_discards() {
     retreat_for_the_energy().check();
@@ -482,6 +551,45 @@ fn meowth_ex_for_lillies_determination_shuffles_alakazam_away() {
 #[test]
 fn ultra_ball_before_lillies_determination_shuffles_its_card_back() {
     ultra_ball_first().check();
+}
+
+/// Each play of line 7's choice, and the better one from the start.
+#[test]
+fn ultra_ball_before_lillies_determination_or_kept_for_mega_venusaur_ex() {
+    for (size, megas, first, kept) in [
+        (13, 2, 145.0 / 572.0, 159.0 / 728.0),
+        (20, 2, 1537.0 / 19380.0, 8686.0 / 100947.0),
+        (13, 1, 5.0 / 33.0, 162.0 / 1001.0),
+    ] {
+        let line = mega_venusaur_ex("7", size, megas, f64::max(first, kept));
+        line.check();
+        // Played first, it takes Mega Venusaur ex, which goes back into the deck.
+        let mut s = line.board;
+        let basic = in_hand(&s, BULBASAUR)[0];
+        s.submit(Command::PlayBasic { card: basic }).unwrap();
+        let card = in_hand(&s, ULTRA_BALL)[0];
+        s.submit(Command::PlayCard { card }).unwrap();
+        let discarded = in_hand(&s, FILLER_STAGE_2).into_iter().map(Pick::Card);
+        s.answer(&discarded.collect::<Vec<_>>()).unwrap();
+        s.answer(&[Pick::Print(MEGA_VENUSAUR_EX.into())]).unwrap();
+        let played = Line {
+            name: "played first",
+            board: s,
+            goal: mega_venusaur_in_play(),
+            odds: first,
+        };
+        played.check();
+        // Kept, it goes into the deck with the other 2: the same 16 cards (or 23) as with it in the
+        // deck and another that can't help in the hand, where it can't be played first.
+        let hand = [LILLIES_DETERMINATION, FILLER_STAGE_2, FILLER_STAGE_2];
+        let kept = Line {
+            name: "kept",
+            board: bulbasaur_in_hand(&hand, size, megas, &[ULTRA_BALL]),
+            goal: mega_venusaur_in_play(),
+            odds: kept,
+        };
+        kept.check();
+    }
 }
 
 /// Writes every line to `tests/fixtures/test-lines.json`, committed, as `tests/both_solvers.rs`

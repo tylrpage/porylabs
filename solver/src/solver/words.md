@@ -17,7 +17,7 @@ Each row is a value of the word's fields, and what its description says:
 
 What a card may do now, what it costs and which cards it takes at least are the engine's.
 
-**186 words: 111 read, 63 needing nothing, 12 not known for some value** (6 of those only for what they may bring besides what is read).
+**191 words: 116 read, 63 needing nothing, 12 not known for some value** (5 of those only for what they may bring besides what is read).
 
 ## Not known
 
@@ -28,6 +28,7 @@ What a card may do now, what it costs and which cards it takes at least are the 
 - `attach` from `AnotherPokemon`, more than 1: **not known**: several cards moved from the player's Pokémon to others
 - `of_different_types` with `first_into_your_hand(2)`, not known: **not known**: several cards of different types found for the hand
 - `look_at_top` to `Bench`, not known: **not known**: cards moved from or to a place the engine doesn't move them for this word
+- `during_this_turn` `can_evolve_the_turn_played`, `can_evolve_on_your_first_turn_or_the_turn_played`: **not known**: a Pokémon that may evolve early for the rest of a turn
 - `during_this_turn` `hp` (more), `hp` (more) for the opponent's Active, `hp` (less), `hp` (less) for the opponent's Active: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
 - `unclassified`: **not known**: a kind of effect nobody has read
 - `damage_counters`: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
@@ -317,7 +318,7 @@ The shape of a script or an Ability: its conditions, costs, steps, limits and tr
 </details>
 
 <details>
-<summary><b>Moves of cards</b> (34 words: 26 read, 1 needing nothing, 7 not known for some value)</summary>
+<summary><b>Moves of cards</b> (35 words: 27 read, 1 needing nothing, 7 not known for some value)</summary>
 
 The effects that move cards.
 
@@ -407,6 +408,8 @@ The effects that move cards.
 - `retreat_cost` (less), `retreat_cost` (less) for the opponent's Active, `retreat_cost` (set), `retreat_cost` (set) for the opponent's Active (read alike: which one isn't read): makes a Retreat Cost less
 - `damage_done`, `damage_done` for the opponent's Active, `damage_taken`, `damage_taken` for the opponent's Active, `prevent_damage_from_attacks`, `prevent_damage_from_attacks` for the opponent's Active, `prevent_all_damage_from_attacks`, `prevent_all_damage_from_attacks` for the opponent's Active, `prevent_effects_of_attacks`, `prevent_effects_of_attacks` for the opponent's Active, `weakness` (none), `weakness` (none) for the opponent's Active, `weakness` (a type), `weakness` (a type) for the opponent's Active, `resistance` (none), `resistance` (none) for the opponent's Active, `resistance` (a type), `resistance` (a type) for the opponent's Active: nothing: an attack's damage, and the turn ends with the attack
 - `attack_twice`, `attack_twice` for the opponent's Active: nothing: the goal is checked before the first attack
+- `can_evolve_the_turn_played`, `can_evolve_on_your_first_turn_or_the_turn_played`: **not known**: a Pokémon that may evolve early for the rest of a turn
+- `can_evolve_the_turn_played` for the opponent's Active, `can_evolve_on_your_first_turn_or_the_turn_played` for the opponent's Active (read alike: which one isn't read): lets a Pokémon evolve when the timing rule says it can't
 - `hp` (more), `hp` (more) for the opponent's Active, `hp` (less), `hp` (less) for the opponent's Active: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
 - `prize_cards`, `prize_cards` for the opponent's Active: nothing: how many Prize cards a Knock Out gives: named by what Knocks Out
 - `no_abilities`, `no_abilities` for the opponent's Active, `no_abilities_except`, `no_abilities_except` for the opponent's Active, `no_knock_out_itself_abilities`, `no_knock_out_itself_abilities` for the opponent's Active (read alike: which one isn't read): takes Abilities away
@@ -420,6 +423,13 @@ The effects that move cards.
 
 - on a draw: moves any card (yours), whichever come off the deck, at most 4: the deck → the hand; moves any card (the opponent's), whichever come off the deck, at most 4: the deck → the hand
 - on a shuffle of the hand: moves any card (either player's), every one: the hand → the deck; moves any card (either player's), every one: a known place in the deck → the deck
+
+</details>
+
+<details>
+<summary><code>evolve_from_deck</code>: read</summary>
+
+- moves any card (yours), chosen, at most 1: the deck → on top of the Pokémon it evolves from, whatever the timing rule says
 
 </details>
 
@@ -702,7 +712,7 @@ How many cards a step takes, or what an amount counts.
 </details>
 
 <details>
-<summary><b>Conditions</b> (15 words: 15 read, 0 needing nothing, 0 not known for some value)</summary>
+<summary><b>Conditions</b> (16 words: 16 read, 0 needing nothing, 0 not known for some value)</summary>
 
 What a `provided`, a `when`, an `instead` or a continuous effect's `.when` checks.
 
@@ -770,6 +780,13 @@ What a `provided`, a `when`, an `instead` or a continuous effect's `.when` check
 </details>
 
 <details>
+<summary><code>opponents_active_is</code>: read</summary>
+
+- needs the opponent's Active to be any card
+
+</details>
+
+<details>
 <summary><code>prizes_remaining</code>: read</summary>
 
 - needs a number of Prize cards left, which only a Knock Out changes this turn
@@ -814,7 +831,7 @@ What a `provided`, a `when`, an `instead` or a continuous effect's `.when` check
 </details>
 
 <details>
-<summary><b>Filters</b> (22 words: 22 read, 0 needing nothing, 0 not known for some value)</summary>
+<summary><b>Filters</b> (23 words: 23 read, 0 needing nothing, 0 not known for some value)</summary>
 
 Which cards a step takes or a need asks for: passed on as written, and whether a card passes is the engine's.
 
@@ -982,6 +999,13 @@ Which cards a step takes or a need asks for: passed on as written, and whether a
 <summary><code>with_in_name</code>: read</summary>
 
 - a card that is `InName("X")`
+
+</details>
+
+<details>
+<summary><code>without_abilities</code>: read</summary>
+
+- a card that is `NoAbilities`
 
 </details>
 
@@ -1199,7 +1223,7 @@ What an attack or an effect does to Pokémon rather than to where cards are.
 </details>
 
 <details>
-<summary><b>Continuous effects</b> (40 words: 22 read, 17 needing nothing, 1 not known for some value)</summary>
+<summary><b>Continuous effects</b> (42 words: 24 read, 17 needing nothing, 1 not known for some value)</summary>
 
 Modifiers and restrictions of a card in play, or of a play "during this turn".
 
@@ -1228,6 +1252,20 @@ Modifiers and restrictions of a card in play, or of a play "during this turn".
 <summary><code>attack_twice</code>: nothing</summary>
 
 - nothing: the goal is checked before the first attack
+
+</details>
+
+<details>
+<summary><code>can_evolve_on_your_first_turn_or_the_turn_played</code>: read</summary>
+
+- lets a Pokémon evolve when the timing rule says it can't; evolves: its own Pokémon → any card: a player's first turn, and the turn it came into play, evolved or was devolved; in force while its card is: attached to a Pokémon
+
+</details>
+
+<details>
+<summary><code>can_evolve_the_turn_played</code>: read</summary>
+
+- lets a Pokémon evolve when the timing rule says it can't; evolves: a card that is `Pokemon` and `OfType(Grass)` → a card that is `Pokemon` and `OfType(Grass)`: the turn it came into play or evolved, not on a player's first turn; in force while its card is: attached to a Pokémon
 
 </details>
 

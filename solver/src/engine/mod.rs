@@ -61,8 +61,8 @@ use crate::game::{self, Id, Player, Print, Record, State, Viewer};
 use crate::profile::profile;
 
 pub use continuous::{
-    Amount, ContinuousEffect, ContinuousKind, CostChange, InPlay, KnockedOutBy, ModifierKind, Prevented,
-    Prizes, Restriction, Role, Target, ValueKind, modified_cost,
+    Amount, ContinuousEffect, ContinuousKind, CostChange, EarlyEvolution, InPlay, KnockedOutBy, Lifts,
+    ModifierKind, Prevented, Prizes, Restriction, Role, Target, ValueKind, modified_cost,
 };
 pub use effect::{
     AttachFrom, AttachTo, Condition, Count, CountersOn, DamageCount, Each, Effect, Filter, Flips, Leaving,
@@ -308,6 +308,12 @@ enum Step {
         player: Player,
         effect: Effect,
         count: u32,
+    },
+    /// An `EvolveFromDeck`, once the card is found: which of the player's Pokémon that it
+    /// evolves from it goes onto.
+    EvolveFound {
+        player: Player,
+        print: Print,
     },
     /// Rare Candy, once the Basic is chosen: a Stage 2 from the hand onto it.
     Stage2Onto {
@@ -1639,21 +1645,33 @@ impl<'c> Session<'c> {
         turn::attack_ready(self, player, position)
     }
 
-    /// Whether the timing rules let the Pokémon `onto` (its bottom card) evolve now, by any
-    /// means (Rare Candy too): not on either player's first turn, not the turn it was put into
-    /// play, not twice in a turn.
+    /// Whether the rulebook's timing rule alone lets the Pokémon `onto` (its bottom card) evolve
+    /// now: not on either player's first turn, not the turn it was put into play, not twice in a
+    /// turn, not the turn it devolved. What an effect lifts of it depends on the card it would
+    /// evolve into (`turn::can_evolve_into`).
     pub fn can_evolve_now(&self, onto: Id) -> bool {
         turn::can_evolve_now(self, onto).is_ok()
     }
 
-    /// Whether a Pokémon put into play now could evolve this turn (`turn::may_evolve`).
-    pub fn could_evolve_once_put_into_play(&self) -> bool {
-        turn::may_evolve(self, true, false).is_ok()
+    /// The least an effect has to lift of the timing rule for the Pokémon `onto` (its bottom card)
+    /// to evolve now; `None` when the rule lets it (`turn::evolve_bars`).
+    pub(crate) fn lift_to_evolve(&self, onto: Id) -> Option<Lifts> {
+        turn::lift_to_evolve(self, onto)
     }
 
-    /// Whether a Pokémon evolved now could evolve again this turn (`turn::may_evolve`).
-    pub fn could_evolve_twice(&self) -> bool {
-        turn::may_evolve(self, false, true).is_ok()
+    /// The same of a Pokémon put into play now.
+    pub(crate) fn lift_to_evolve_once_played(&self) -> Option<Lifts> {
+        Lifts::least(&turn::evolve_bars(self, true, false, false))
+    }
+
+    /// Of one evolved now.
+    pub(crate) fn lift_to_evolve_once_evolved(&self) -> Option<Lifts> {
+        Lifts::least(&turn::evolve_bars(self, false, true, false))
+    }
+
+    /// Of one devolved now.
+    pub(crate) fn lift_to_evolve_once_devolved(&self) -> Option<Lifts> {
+        Lifts::least(&turn::evolve_bars(self, false, false, true))
     }
 
     /// Whether the player's attached Energy pays their Active's Retreat Cost now
@@ -2087,6 +2105,7 @@ impl<'c> Session<'c> {
             | Step::AttachFound { .. }
             | Step::LookFound { .. }
             | Step::Stage2Onto { .. }
+            | Step::EvolveFound { .. }
             | Step::AttachOnto { .. }
             | Step::CountersFrom { .. }
             | Step::CountersOnto { .. }
@@ -2152,6 +2171,7 @@ impl<'c> Session<'c> {
             | Step::AttachFound { .. }
             | Step::LookFound { .. }
             | Step::Stage2Onto { .. }
+            | Step::EvolveFound { .. }
             | Step::AttachOnto { .. }
             | Step::CountersFrom { .. }
             | Step::CountersOnto { .. }

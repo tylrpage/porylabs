@@ -13,7 +13,7 @@
 //! (pillar 6, `relevance::NotSupported`). An effect that moves and changes nothing says why, here.
 //!
 //! Whether a limit is reached, and whether a Pokémon may evolve now, are the engine's to say
-//! (`Limit::reached`, `Session::can_evolve_now`).
+//! (`Limit::reached`, `Session::lift_to_evolve`).
 
 use std::mem::Discriminant;
 use std::sync::LazyLock;
@@ -25,10 +25,10 @@ use crate::cards::{
     self, Ability, AttachTrigger, BenchTrigger, CardDef, CardEffect, DamagedTrigger, EnergyEffect,
     PokemonEffect, Script,
 };
-use crate::engine::continuous::{CostChange, Source, Target};
+use crate::engine::continuous::{CostChange, EarlyEvolution, Source, Target};
 use crate::engine::{
     AttachFrom, AttachTo, BenchOf, BenchedFrom, BenchedPokemon, Condition, ContinuousEffect, ContinuousKind,
-    Count, Each, Effect, Filter, InPlay, Leaving, LeavingFrom, ModifierKind, Pokemons, Property,
+    Count, Each, Effect, Filter, InPlay, Leaving, LeavingFrom, Lifts, ModifierKind, Pokemons, Property,
     PutOntoBench, Rest, Restriction, Role, Session, Share, Trigger, WhichPokemon, Whose, skips_stage_1,
 };
 use crate::game::action::{ConditionKind, Zone};
@@ -94,6 +94,9 @@ pub(crate) enum On {
 pub(crate) enum Onto {
     /// The one it says it evolves from.
     EvolvesFrom,
+    /// The one it says it evolves from, whenever it came into play, evolved or devolved: a text
+    /// the timing rule doesn't bind.
+    EvolvesFromAnyTurn,
     /// A Basic Pokémon two stages below it.
     SkippingStage1,
 }
@@ -102,7 +105,7 @@ impl Onto {
     /// Whether `card` may be put on a Pokémon of this name.
     pub(crate) fn takes(self, cards: &Cards, card: &Card, name: &str) -> bool {
         match self {
-            Onto::EvolvesFrom => card.evolves_from.as_deref() == Some(name),
+            Onto::EvolvesFrom | Onto::EvolvesFromAnyTurn => card.evolves_from.as_deref() == Some(name),
             Onto::SkippingStage1 => skips_stage_1(cards, card, name),
         }
     }
@@ -130,7 +133,7 @@ pub(crate) enum At {
     Stack,
     /// On top of a Pokémon in play, evolving it: it loses its Special Conditions and takes the new
     /// card's Retreat Cost (`Relevance::frees_the_active`, the game's own evolving too).
-    /// Only a Pokémon the engine lets evolve now.
+    /// Only a Pokémon the engine lets evolve now (`Relevance::evolves_from`).
     Evolving(Onto),
     Attached(On),
     /// The Stadium in play.
@@ -184,6 +187,9 @@ pub(crate) enum Change {
     NoAbilities,
     /// ACE SPEC cards can't be played.
     NoAceSpec,
+    /// A Pokémon may evolve when the timing rule says it can't: which, and into which, is in
+    /// `Lasting::evolves`.
+    EvolveEarly,
     /// The player's Active gains, loses or swaps a Special Condition that decides whether it can
     /// retreat or attack.
     SpecialConditions,
@@ -194,6 +200,8 @@ pub(crate) enum Change {
 pub(crate) enum Needs<'a> {
     /// The Stadium of this name in play.
     Stadium(&'static str),
+    /// The opponent's Active Pokémon passes.
+    TheirActive(&'a Filter),
     /// The Pokémon whose text it is, or the one it is attached to, is in the Active Spot.
     ThisActive,
     /// That Pokémon has a card that passes attached (of which type an Energy is: the engine's).
@@ -332,10 +340,23 @@ pub(crate) struct Lasting<'a> {
     /// Why, when it changes nothing (`Does::why`).
     pub(crate) why: Option<&'static str>,
     pub(crate) needs: Vec<Needs<'a>>,
+    /// The evolutions it lets happen early.
+    pub(crate) evolves: Option<Early<'a>>,
     /// It is for the opponent's Active, whichever it is.
     pub(crate) on_their_active: bool,
     /// It is an attack's own cost text: a part of the card apart from its Ability.
     pub(crate) own_attack: bool,
+}
+
+/// The evolutions a continuous effect lets happen when the timing rule says no.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Early<'a> {
+    /// Only the Pokémon whose text it is, or the one it is attached to.
+    pub(crate) this: bool,
+    /// The Pokémon that evolves, and the card it evolves into.
+    pub(crate) from: &'a Filter,
+    pub(crate) into: &'a Filter,
+    pub(crate) lifts: Lifts,
 }
 
 /// A card file's text as described.
@@ -495,10 +516,15 @@ impl Reader {
             // It is the continuous effect it holds, in force from here on for the player.
             (false, Effect::ThisTurn(continuous)) => {
                 let lasting = self.continuous(continuous);
+                // Read of cards that stay in play only.
+                let early = lasting.evolves.map(|_| NotKnown {
+                    what: "a Pokémon that may evolve early for the rest of a turn",
+                    wholly: true,
+                });
                 Does {
                     changes: lasting.changes,
                     needs: lasting.needs,
-                    not_known: lasting.not_known,
+                    not_known: lasting.not_known.or(early),
                     why: lasting.why,
                     ..Does::default()
                 }
@@ -545,6 +571,7 @@ impl Reader {
                 most: 1,
             },
             Condition::StadiumInPlay(name) => Needs::Stadium(name),
+            Condition::OpponentsActive(filter) => Needs::TheirActive(filter),
             Condition::ThisPokemonActive => Needs::ThisActive,
             Condition::ThisPokemonHasEnergy(_) => Needs::ThisHas(&ENERGIES),
         })
@@ -584,12 +611,25 @@ impl Reader {
             Role::OpponentsActive => (false, true),
             Role::Opponent => (false, false),
         };
+        let early = match kind {
+            ContinuousKind::Modifier(ModifierKind::EvolveEarly(EarlyEvolution { into, lifts })) if own => {
+                Some(Early {
+                    this: *role == Role::Holder,
+                    from: filter.as_ref().unwrap_or(&ANY),
+                    into: into.as_ref().unwrap_or(&ANY),
+                    lifts: *lifts,
+                })
+            }
+            _ => None,
+        };
         match role {
             Role::YourBenched => needs.push(Needs::Passing {
                 filter: filter.as_ref().unwrap_or(&ANY),
                 bench: true,
                 most: 1,
             }),
+            // Which Pokémon it is for is in `evolves`.
+            _ if early.is_some() => {}
             _ => needs.extend(filter.as_ref().filter(|_| own).map(passing)),
         }
         let does = match self.hidden == Some(Word::of_continuous(effect)) {
@@ -610,6 +650,7 @@ impl Reader {
             not_known: does.not_known,
             why: does.why,
             needs,
+            evolves: early,
             on_their_active,
             own_attack: matches!(source, Source::Attack(_)),
         }
@@ -855,6 +896,13 @@ impl Reader {
                 &STAGE_2S,
                 At::Hand,
                 At::Evolving(Onto::SkippingStage1),
+                How::Chosen,
+                1,
+            )]),
+            Effect::EvolveFromDeck { filter } => Does::moves([yours(
+                filter,
+                At::Deck,
+                At::Evolving(Onto::EvolvesFromAnyTurn),
                 How::Chosen,
                 1,
             )]),
@@ -1378,6 +1426,7 @@ fn changed<'a>(kind: &ContinuousKind) -> Does<'a> {
                 Does::nothing("how many Prize cards a Knock Out gives: named by what Knocks Out")
             }
             ModifierKind::SecondAttack => Does::nothing("the goal is checked before the first attack"),
+            ModifierKind::EvolveEarly(_) => Does::changes(Change::EvolveEarly),
         },
         ContinuousKind::Restriction(restriction) => match restriction {
             Restriction::NoAbilities { except: _ } | Restriction::NoKnockOutItselfAbilities => {

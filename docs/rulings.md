@@ -81,6 +81,23 @@ Where each is built is in brackets; the spec there has the detail.
   it is, and orders with that player's triggers (Risky Ruins). The compendium's Risky Ruins
   rulings don't say. (2026-12-17) [`docs/engine.md`, Triggers]
 
+### Evolving early
+- Forest of Vitality: Bulbasaur, Ivysaur and Venusaur in one turn, not on a player's first turn, and
+  for a Pokémon that came into play this turn in any way, by an effect too
+  ([TPCi Rules Team, 2025-09-25](https://compendium.pokegym.net/ruling/2229/)). [`can_evolve_into` in
+  `solver/src/engine/turn.rs`]
+- It doesn't change Rare Candy, whose own text says not on a Pokémon put into play this turn: Rare Candy with
+  Adaptive Evolution ([TPCi Rules Team, 2023-03-30](https://compendium.pokegym.net/ruling/1815/)) and with
+  Broken Time-Space ([PUI Rules Team, 2011-06-09](https://compendium.pokegym.net/ruling/1144/)).
+- An Ability that says a Pokémon can evolve the turn it's played also lets it after Strange Timepiece
+  devolved it ([TPCi Rules Team, 2026-04-09](https://compendium.pokegym.net/ruling/2327/), of Eevee's
+  Boosted Evolution; the same wording on Shelmet, Karrablast and Luxio is read the same).
+- Salvatore, read as Wally: not with no card there is that evolves from one of your Pokémon and
+  passes ([TPCi Rules Team, 2018-07-26](https://compendium.pokegym.net/ruling/997/)); on a Pokémon that
+  evolved this turn too ([2017-03-16](https://compendium.pokegym.net/ruling/996/)). The card isn't played from
+  the hand, so it fires no "when you play this Pokémon from your hand"
+  ([2024-09-26](https://compendium.pokegym.net/ruling/2037/), of Grand Tree).
+
 ### Attacks
 - Coin flips in an attack: a flip that changes the attack's damage ("If heads, this attack
   does 30 more damage", "If tails, this attack does nothing") comes before the damage; a

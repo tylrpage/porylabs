@@ -168,6 +168,53 @@ pub enum ModifierKind {
     /// The target may use an attack it has twice a turn (Festival Lead): after its first
     /// attack and the check ladder, the turn goes on with a second (`second_attack`).
     SecondAttack,
+    /// The target may evolve when the rulebook's timing rule says it can't (Boosted Evolution,
+    /// Forest of Vitality): `turn::can_evolve_into`.
+    EvolveEarly(EarlyEvolution),
+}
+
+/// Which evolutions an effect lets happen early, and which parts of the timing rule it lifts.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EarlyEvolution {
+    /// What the card it evolves into must be ("can evolve into {G} Pokémon"); any, with none.
+    pub into: Option<Filter>,
+    pub lifts: Lifts,
+}
+
+/// The parts of the rulebook's timing rule for evolving that an effect lifts, by the reason each
+/// gives.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Lifts {
+    /// "during the turn they play those Pokémon, except during their first turn": the turn it
+    /// came into play or evolved. A Pokémon that devolved this turn still can't.
+    TurnPlayed,
+    /// "during your first turn or the turn you play it": all of it, a devolved Pokémon's too
+    /// (TPCi Rules Team, 2026-04-09: the text overrides the rule Strange Timepiece reminds of).
+    FirstTurnToo,
+}
+
+impl Lifts {
+    /// The least an effect has to lift for all these parts of the rule to be lifted; `None` with
+    /// none of them.
+    pub fn least(bars: &[Reason]) -> Option<Lifts> {
+        let all = |by: &Lifts| bars.iter().all(|&bar| by.lifts(bar));
+        let mut either = [Lifts::TurnPlayed, Lifts::FirstTurnToo].into_iter();
+        either.find(all).filter(|_| !bars.is_empty())
+    }
+
+    /// Whether it lifts the part of the rule that gives this reason.
+    pub fn lifts(self, bar: Reason) -> bool {
+        match self {
+            Lifts::TurnPlayed => matches!(bar, Reason::PutIntoPlayThisTurn | Reason::EvolvedThisTurn),
+            Lifts::FirstTurnToo => matches!(
+                bar,
+                Reason::FirstTurn
+                    | Reason::PutIntoPlayThisTurn
+                    | Reason::EvolvedThisTurn
+                    | Reason::DevolvedThisTurn
+            ),
+        }
+    }
 }
 
 /// A Prize-card modifier: the change to the Prize cards the target gives up, when it was
@@ -203,6 +250,7 @@ pub enum ValueKind {
     Resistance,
     PrizeCards,
     SecondAttack,
+    EvolveEarly,
 }
 
 impl ModifierKind {
@@ -218,6 +266,7 @@ impl ModifierKind {
             ModifierKind::Resistance(_) => ValueKind::Resistance,
             ModifierKind::PrizeCards(_) => ValueKind::PrizeCards,
             ModifierKind::SecondAttack => ValueKind::SecondAttack,
+            ModifierKind::EvolveEarly(_) => ValueKind::EvolveEarly,
         }
     }
 }
@@ -236,7 +285,8 @@ impl ValueKind {
             | ValueKind::Weakness
             | ValueKind::Resistance
             | ValueKind::PrizeCards
-            | ValueKind::SecondAttack => true,
+            | ValueKind::SecondAttack
+            | ValueKind::EvolveEarly => true,
         }
     }
 }
@@ -774,6 +824,26 @@ pub(crate) fn second_attack(s: &Session, bottom: Id) -> bool {
         .iter()
         .filter(|p| p.effect.kind == ContinuousKind::Modifier(ModifierKind::SecondAttack))
         .any(|p| applies(s, p, whose, bottom))
+}
+
+/// What the effects in force lift of the timing rule for the Pokémon (by its bottom card)
+/// evolving into `card` now: one for each effect that applies to it and lets it evolve into
+/// that card.
+pub(crate) fn evolves_early(s: &Session, bottom: Id, card: &crate::card_data::Card) -> Vec<Lifts> {
+    let Some((whose, _)) = find(s, bottom) else {
+        return Vec::new();
+    };
+    in_play(s)
+        .iter()
+        .filter_map(|p| match &p.effect.kind {
+            ContinuousKind::Modifier(ModifierKind::EvolveEarly(early))
+                if early.into.as_ref().is_none_or(|f| f.passes(card)) && applies(s, p, whose, bottom) =>
+            {
+                Some(early.lifts)
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 /// The HP of the Pokémon `bottom` (its bottom card): its top card's printed HP with the HP

@@ -24,7 +24,7 @@ use crate::game::{Id, Player, Viewer};
 use super::Effect;
 use super::setup::{at, cards, queue};
 use super::{
-    Chance, ChanceKind, Choice, ChoiceKind, Command, EngineError, Input, Outcome, Pause, Pick, Reason,
+    Chance, ChanceKind, Choice, ChoiceKind, Command, EngineError, Input, Lifts, Outcome, Pause, Pick, Reason,
     Session, Step,
 };
 
@@ -632,7 +632,7 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
             if from.is_none() || from != top {
                 return Err(Reason::DoesNotEvolveFrom);
             }
-            can_evolve_now(s, onto)
+            can_evolve_into(s, onto, s.card(card).expect("checked"))
         }
         Command::Retreat { to } => {
             if me.active.is_none() {
@@ -725,34 +725,70 @@ fn stopped_by_condition(s: &Session, player: Player) -> Result<(), Reason> {
     }
 }
 
-/// The timing rules for evolving the Pokémon that `onto` is part of, by any means (Rare
-/// Candy too): not on either player's first turn, not the turn it was put into play, and not
-/// twice in a turn.
-pub(super) fn can_evolve_now(s: &Session, onto: Id) -> Result<(), Reason> {
+/// Whether the Pokémon that `onto` is part of may evolve into `card` now, by evolving normally:
+/// the rulebook's timing rule (`can_evolve_now`), less the parts of it an effect in force lifts
+/// for that Pokémon and that card (`continuous::evolves_early`).
+pub(super) fn can_evolve_into(s: &Session, onto: Id, card: &crate::card_data::Card) -> Result<(), Reason> {
+    let Err(first) = can_evolve_now(s, onto) else {
+        return Ok(());
+    };
+    let early = super::continuous::evolves_early(s, onto, card);
+    if early.is_empty() {
+        return Err(first);
+    }
+    let (entered, evolved) = moved_this_turn(s, onto);
+    let bars = evolve_bars(s, entered, evolved, devolved_this_turn(&s.state, onto));
+    match bars.into_iter().find(|&bar| !early.iter().any(|l| l.lifts(bar))) {
+        Some(bar) => Err(bar),
+        None => Ok(()),
+    }
+}
+
+/// The least an effect has to lift of the timing rule for the Pokémon that `onto` is part of to
+/// evolve now; `None` when the rule lets it.
+pub(super) fn lift_to_evolve(s: &Session, onto: Id) -> Option<Lifts> {
+    let (entered, evolved) = moved_this_turn(s, onto);
+    let devolved = devolved_this_turn(&s.state, onto);
+    Lifts::least(&evolve_bars(s, entered, evolved, devolved))
+}
+
+/// Whether the Pokémon that `onto` is part of came into play this turn, and whether it evolved.
+fn moved_this_turn(s: &Session, onto: Id) -> (bool, bool) {
     // `entered_play_turn` and `last_evolved_turn`, read in one pass.
     let turns = play_turns(&s.state, onto);
     let entered = turns.map(|(entered, _)| entered) == Some(s.state.turn);
     let evolved = turns.and_then(|(_, evolved)| evolved) == Some(s.state.turn);
-    may_evolve(s, entered, evolved)?;
+    (entered, evolved)
+}
+
+/// The rulebook's timing rule for evolving the Pokémon that `onto` is part of: not on either
+/// player's first turn, not the turn it was put into play, not twice in a turn, and not the turn
+/// it devolved. Rare Candy's text sets the same limits itself, so an effect that lifts the rule
+/// doesn't lift them (TPCi Rules Team, 2023-03-30, of Adaptive Evolution).
+pub(super) fn can_evolve_now(s: &Session, onto: Id) -> Result<(), Reason> {
+    let (entered, evolved) = moved_this_turn(s, onto);
+    if let Some(&bar) = evolve_bars(s, entered, evolved, false).first() {
+        return Err(bar);
+    }
     if devolved_this_turn(&s.state, onto) {
         return Err(Reason::DevolvedThisTurn);
     }
     Ok(())
 }
 
-/// `can_evolve_now` of a Pokémon that was put into play this turn (`entered`), or evolved.
-pub(super) fn may_evolve(s: &Session, entered: bool, evolved: bool) -> Result<(), Reason> {
+/// Every part of the timing rule that stops a Pokémon that was put into play this turn
+/// (`entered`), evolved or devolved from evolving now, by its reason.
+pub(super) fn evolve_bars(s: &Session, entered: bool, evolved: bool, devolved: bool) -> Vec<Reason> {
     // Global turns 1 and 2 are each player's first turn.
-    if s.state.turn <= 2 {
-        return Err(Reason::FirstTurn);
-    }
-    if entered {
-        return Err(Reason::PutIntoPlayThisTurn);
-    }
-    if evolved {
-        return Err(Reason::EvolvedThisTurn);
-    }
-    Ok(())
+    [
+        (s.state.turn <= 2, Reason::FirstTurn),
+        (entered, Reason::PutIntoPlayThisTurn),
+        (evolved, Reason::EvolvedThisTurn),
+        (devolved, Reason::DevolvedThisTurn),
+    ]
+    .into_iter()
+    .filter_map(|(bars, reason)| bars.then_some(reason))
+    .collect()
 }
 
 /// A paused turn step, given the driver's answer.

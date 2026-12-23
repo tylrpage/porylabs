@@ -398,6 +398,8 @@ fn step_names(step: &Step, id: Id) -> bool {
         | Step::DevolveTo { pokemon, .. } => *pokemon == id,
         Step::OrderTriggers { pokemon, .. } | Step::LeaveFrom { pokemon, .. } => pokemon.contains(&id),
         Step::Stage2Onto { onto, .. } => *onto == id,
+        // Its card is named by its print.
+        Step::EvolveFound { .. } => false,
         Step::AttachOnto {
             cards, given: not, ..
         }

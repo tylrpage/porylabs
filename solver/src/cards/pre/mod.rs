@@ -5,6 +5,7 @@ pub(super) mod bug_catching_set;
 pub(super) mod carmine;
 pub(super) mod crispin;
 pub(super) mod dudunsparce;
+pub(super) mod eevee;
 pub(super) mod explorer_s_guidance;
 pub(super) mod festival_grounds;
 pub(super) mod flutter_mane;

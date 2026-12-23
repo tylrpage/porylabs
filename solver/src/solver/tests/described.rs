@@ -307,13 +307,17 @@ fn a_word_with_no_description_leaves_out_the_parts_that_use_it_and_names_them() 
 
 const ANOTHER_BOARD: &str = "`a_line_that_needs_the_word_is_lost_without_it`";
 const FROM_DECK: &str = "`from_deck::without_its_description_the_energy_is_never_attached`";
+const EVERY_WORD: &str = "no card here evolves early or from the deck; `every_word.rs` has the boards";
 const DAMAGE: &str = "an attack's, after the goal is checked";
 const KNOCK_OUT: &str = "moves nothing; named for the Knock Out it may bring";
 const OPPONENTS: &str = "only the opponent's cards or Pokémon";
 
 /// The words whose hiding lowers no odds on these small boards, and why, or where they do.
 /// `every_word.rs` has more boards and its own shorter list.
-pub(super) const NO_DIFFERENCE: [(&str, &str); 38] = [
+pub(super) const NO_DIFFERENCE: [(&str, &str); 41] = [
+    ("EvolveEarly", EVERY_WORD),
+    ("EvolveFromDeck", EVERY_WORD),
+    ("if OpponentsActive", EVERY_WORD),
     ("Attach from Deck", FROM_DECK),
     ("if AttachedToActive", FROM_DECK),
     ("Damage", DAMAGE),

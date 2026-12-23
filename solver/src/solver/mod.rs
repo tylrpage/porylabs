@@ -1841,8 +1841,10 @@ fn independent(s: &Session, a: &Command, b: &Command) -> bool {
         (PlayBasic { .. }, AttachEnergy { .. } | Evolve { .. })
         | (AttachEnergy { .. } | Evolve { .. }, PlayBasic { .. })
         | (AttachEnergy { .. }, Evolve { .. })
-        | (Evolve { .. }, AttachEnergy { .. })
-        | (Evolve { .. }, Evolve { .. }) => true,
+        | (Evolve { .. }, AttachEnergy { .. }) => true,
+        // The timing rule reads each Pokémon alone; an effect that lets one evolve early may ask for
+        // another that evolves away ("if you have Karrablast in play").
+        (Evolve { onto: a, .. }, Evolve { onto: b, .. }) => s.can_evolve_now(*a) && s.can_evolve_now(*b),
         _ => false,
     }
 }

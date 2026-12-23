@@ -18,7 +18,9 @@
 //! **Can it still happen?** `Now::arrives` works out which cards may get into play this turn, and
 //! by which moves: those of every play whose limits aren't reached and whose needs could still
 //! hold, over and over until nothing more joins. Which Pokémon may evolve is the engine's answer,
-//! for those in play and for one put into play or evolved now.
+//! for those in play and for one put into play, evolved or devolved now: that it may, or what an
+//! effect has to lift of the timing rule first (`Session::lift_to_evolve`), which one in force or
+//! still to be put into play does (`Relevance::may_evolve`).
 //!
 //! A part of a card with something not known in its description is **not supported**: it is left
 //! out and named (`Relevance::not_supported`), and the rest of the card counts. Also left out,
@@ -28,12 +30,14 @@ use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
-use super::describe::{At, Change, Fires, GAME, How, Lasting, Limit, Move, Needs, NotKnown, Play, Reader};
+use super::describe::{
+    At, Change, Fires, GAME, How, Lasting, Limit, Move, Needs, NotKnown, Onto, Play, Reader,
+};
 use super::facts::ANY;
 use super::{Goal, Place};
 use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, CardDef};
-use crate::engine::{Condition, Filter, Session};
+use crate::engine::{Condition, Filter, Lifts, Session};
 use crate::game::queries::{abilities_used_this_turn, has_seen_deck};
 use crate::game::{Player, Print};
 use crate::profile::profile;
@@ -47,9 +51,11 @@ struct Turn<'a> {
     reached: BTreeSet<Limit>,
     /// Whether each of `Relevance::fixed` holds.
     fixed: Vec<bool>,
-    /// The engine would let a Pokémon put into play now evolve this turn, and one evolved now.
-    new_may_evolve: bool,
-    evolved_may_evolve: bool,
+    /// What an effect has to lift for a Pokémon put into play now to evolve this turn, by the
+    /// engine (`None`: it may as it is), for one evolved now, and for one devolved.
+    lift_new: Option<Lifts>,
+    lift_evolved: Option<Lifts>,
+    lift_devolved: Option<Lifts>,
     /// The cards attached to the player's Pokémon, by the decklist's print.
     attached: BTreeSet<&'a str>,
     /// The cards being played now, and the Pokémon whose Ability is being used, by the
@@ -68,8 +74,9 @@ struct Turn<'a> {
     /// The player's prints that a step left of the play being resolved may attach from outside play:
     /// that play's own limits are reached, so it isn't one that can still be made (`Now::runs`).
     attaching: BTreeSet<&'a str>,
-    /// The names of the player's Pokémon in play that may evolve now.
-    evolvable: BTreeSet<&'a str>,
+    /// The names of the player's Pokémon in play, each with what an effect has to lift for it to
+    /// evolve now.
+    evolvable: BTreeSet<(&'a str, Option<Lifts>)>,
     /// The names of the player's Pokémon in play.
     in_play: BTreeSet<&'a str>,
     /// Those of them that more than one has.
@@ -205,6 +212,8 @@ struct Wants<'a> {
     bench_count: bool,
     /// So does how many the opponent has.
     their_bench: bool,
+    /// Which of the opponent's Pokémon is Active matters.
+    their_active: bool,
     /// Where a play that helps needs room.
     room: Vec<At>,
     /// A play that helps discards cards of any kind from the hand: a play that leaves more cards
@@ -221,7 +230,7 @@ impl Wants<'_> {
         self.energy || self.active
     }
 
-    fn size(&self) -> [usize; 11] {
+    fn size(&self) -> [usize; 12] {
         [
             self.loose.len(),
             self.in_play.len(),
@@ -231,6 +240,7 @@ impl Wants<'_> {
             self.hand_size as usize,
             self.bench_count as usize,
             self.their_bench as usize,
+            self.their_active as usize,
             self.takes.len(),
             self.room.len(),
             self.open_cost as usize,
@@ -667,8 +677,9 @@ impl<'a> Relevance<'a> {
                 .iter()
                 .map(|c| c.fixed_for_the_turn(state, self.player) != Some(false))
                 .collect(),
-            new_may_evolve: s.could_evolve_once_put_into_play(),
-            evolved_may_evolve: s.could_evolve_twice(),
+            lift_new: s.lift_to_evolve_once_played(),
+            lift_evolved: s.lift_to_evolve_once_evolved(),
+            lift_devolved: s.lift_to_evolve_once_devolved(),
             attached: attached().filter_map(listed).collect(),
             pending: s
                 .card_being_played(self.player)
@@ -677,8 +688,7 @@ impl<'a> Relevance<'a> {
                 .filter_map(listed)
                 .collect(),
             evolvable: mine()
-                .filter(|(pk, _)| s.can_evolve_now(pk.stack[0]))
-                .map(|(_, c)| c.name.as_str())
+                .map(|(pk, c)| (c.name.as_str(), s.lift_to_evolve(pk.stack[0])))
                 .collect(),
             in_play: mine().map(|(_, c)| c.name.as_str()).collect(),
             several: {
@@ -783,18 +793,135 @@ impl<'a> Relevance<'a> {
         card: &'s Card,
         now: &'s Now<'a, '_>,
     ) -> impl Iterator<Item = &'a str> + 's {
-        let new = self.prints.iter().zip(&now.arrives).filter(|(_, arrives)| {
-            arrives.iter().any(|(_, to)| match to {
-                At::Evolving(_) => now.evolved_may_evolve,
-                to => now.new_may_evolve && is_pokemon_spot(*to),
-            })
-        });
-        let names = now
-            .evolvable
+        let onto = match to {
+            At::Evolving(onto) => Some(onto),
+            _ => None,
+        };
+        onto.into_iter().flat_map(move |onto| {
+            self.pairs(onto, card, now)
+                .filter(move |&(name, lift)| self.may_evolve(onto, name, lift, card, now))
+                .map(|(name, _)| name)
+        })
+    }
+
+    /// The names of the player's Pokémon this card evolves, those in play and those that may still
+    /// come, evolve or be devolved, each with what an effect has to lift for it to evolve then.
+    fn pairs<'s>(
+        &'s self,
+        onto: Onto,
+        card: &'s Card,
+        now: &'s Now<'a, '_>,
+    ) -> impl Iterator<Item = (&'a str, Option<Lifts>)> + 's {
+        let new = self
+            .prints
+            .iter()
+            .zip(&now.arrives)
+            .flat_map(|((_, _, c, _), arrives)| {
+                let spots = arrives.iter().filter(|(_, to)| is_pokemon_spot(*to));
+                spots.map(|(_, to)| match to {
+                    At::Evolving(_) => (c.name.as_str(), now.lift_evolved),
+                    _ => (c.name.as_str(), now.lift_new),
+                })
+            });
+        // A card under another, once a play takes that one off.
+        let taken_off = |m: &Move| m.whose.yours() && m.from == At::Stack;
+        let devolves = self.any_run(now, |run| run.does.moves.iter().any(taken_off));
+        let come = self.prints.iter().zip(&now.arrives);
+        let come = come.filter(|(_, arrives)| arrives.iter().any(|(_, to)| is_pokemon_spot(*to)));
+        let under = now
+            .stacked
             .iter()
             .copied()
-            .chain(new.map(|((_, _, c, _), _)| c.name.as_str()));
-        names.filter(move |name| matches!(to, At::Evolving(onto) if onto.takes(self.cards, card, name)))
+            .chain(come.map(|(p, _)| p.2.name.as_str()));
+        let devolved = under
+            .filter(move |_| devolves)
+            .map(|name| (name, now.lift_devolved));
+        let all = now.evolvable.iter().copied().chain(new).chain(devolved);
+        all.filter(move |(name, _)| onto.takes(self.cards, card, name))
+    }
+
+    /// Whether a Pokémon of this name may evolve into the card once `lift` of the timing rule is
+    /// lifted: it needs no lift, the play isn't bound by the rule, or an effect that lifts it for
+    /// the two is in force or may still be. One that skips the Stage 1 sets the rule's limits in its
+    /// own text, which nothing lifts (`turn::can_evolve_now`).
+    fn may_evolve(
+        &self,
+        onto: Onto,
+        name: &str,
+        lift: Option<Lifts>,
+        card: &Card,
+        now: &Now<'a, '_>,
+    ) -> bool {
+        let Some(lift) = lift else { return true };
+        match onto {
+            Onto::EvolvesFromAnyTurn => true,
+            Onto::SkippingStage1 => false,
+            Onto::EvolvesFrom => {
+                let mut mine = self.prints.iter().enumerate();
+                let of_mine = mine.any(|(i, (_, _, holder, def))| {
+                    def.is_some_and(|def| {
+                        let text = self.text(def);
+                        text.supported()
+                            && text.lasting.iter().any(|lasting| {
+                                self.lets_evolve(lasting, &holder.name, name, lift, card)
+                                    && self.may_be_in_force(lasting, i, now)
+                            })
+                    })
+                });
+                let on_table = |text: Rc<Text>| {
+                    let mut lasting = text.lasting.iter();
+                    lasting.any(|l| {
+                        l.evolves.is_some_and(|early| !early.this)
+                            && self.lets_evolve(l, "", name, lift, card)
+                            && l.needs.iter().all(|needs| self.could_hold(needs, now))
+                    })
+                };
+                of_mine
+                    || [&now.stadium, &now.on_pokemon, &now.theirs]
+                        .into_iter()
+                        .any(|prints| self.texts_of(prints).any(on_table))
+            }
+        }
+    }
+
+    /// Whether the effect, of a card named `holder`, lifts this much of the timing rule for a Pokémon
+    /// of this name evolving into the card.
+    fn lets_evolve(&self, lasting: &Lasting, holder: &str, name: &str, lift: Lifts, card: &Card) -> bool {
+        lasting.evolves.is_some_and(|early| {
+            early.lifts >= lift
+                && early.into.passes(card)
+                && self.any_named(name, early.from)
+                && (!early.this || lasting.at != At::InPlay || holder == name)
+        })
+    }
+
+    /// Whether the effect of this card of the player's is in force, or may be before the turn ends.
+    fn may_be_in_force(&self, lasting: &Lasting, i: usize, now: &Now<'a, '_>) -> bool {
+        self.placed(lasting.at, i, now) && lasting.needs.iter().all(|needs| self.could_hold(needs, now))
+    }
+
+    /// Whether the effect, of a card named `holder`, lets a Pokémon evolve into a card wanted in play
+    /// that the timing rule would stop.
+    fn lets_a_wanted_one_evolve(
+        &self,
+        lasting: &Lasting,
+        holder: &str,
+        now: &Now<'a, '_>,
+        w: &Wants<'a>,
+    ) -> bool {
+        let by_the_rules = |i: usize| {
+            now.arrives[i]
+                .iter()
+                .any(|(_, to)| *to == At::Evolving(Onto::EvolvesFrom))
+        };
+        lasting.evolves.is_some()
+            && self.prints.iter().enumerate().any(|(i, (print, _, card, _))| {
+                w.in_play.contains(print)
+                    && by_the_rules(i)
+                    && self.pairs(Onto::EvolvesFrom, card, now).any(|(name, lift)| {
+                        lift.is_some_and(|lift| self.lets_evolve(lasting, holder, name, lift, card))
+                    })
+            })
     }
 
     /// Whether a Pokémon of this print is in play or may be before the turn ends.
@@ -1081,7 +1208,8 @@ impl<'a> Relevance<'a> {
         let text = self.text(def);
         let supported = |lasting: &&Lasting| lasting.own_attack || text.supported();
         for lasting in text.lasting.iter().filter(supported) {
-            let gives = lasting.changes.iter().any(|c| self.gives(*c, now, w));
+            let gives = lasting.changes.iter().any(|c| self.gives(*c, now, w))
+                || self.lets_a_wanted_one_evolve(lasting, &card.name, now, w);
             if gives && self.placed(lasting.at, i, now) {
                 for needs in &lasting.needs {
                     self.want(needs, now, w);
@@ -1157,9 +1285,14 @@ impl<'a> Relevance<'a> {
             // A Pokémon not in play yet it could evolve from.
             if matches!(m.to, At::Evolving(_)) {
                 let from: Vec<&str> = self.evolves_from(m.to, card, now).collect();
-                self.want_in_play(now, w, |c| {
-                    from.contains(&c.name.as_str()) && !now.in_play.contains(c.name.as_str())
-                });
+                let At::Evolving(onto) = m.to else {
+                    unreachable!("matched")
+                };
+                let there = |name: &str| {
+                    let mut in_play = now.evolvable.iter().filter(|(n, _)| *n == name);
+                    in_play.any(|&(_, lift)| self.may_evolve(onto, name, lift, card, now))
+                };
+                self.want_in_play(now, w, |c| from.contains(&c.name.as_str()) && !there(&c.name));
             }
         }
     }
@@ -1179,7 +1312,9 @@ impl<'a> Relevance<'a> {
         }
         for text in self.texts_of(&now.stadium) {
             for lasting in &text.lasting {
-                if lasting.changes.iter().any(|c| self.gives(*c, now, w)) {
+                if lasting.changes.iter().any(|c| self.gives(*c, now, w))
+                    || self.lets_a_wanted_one_evolve(lasting, "", now, w)
+                {
                     for needs in &lasting.needs {
                         self.want(needs, now, w);
                     }
@@ -1280,6 +1415,11 @@ impl<'a> Relevance<'a> {
             Needs::Fixed(condition) => {
                 let at = self.fixed.iter().position(|c| c == condition);
                 at.is_none_or(|at| now.fixed[at])
+            }
+            // The opponent's Pokémon in play don't change on the player's turn, but for which is Active.
+            Needs::TheirActive(filter) => {
+                let passes = |p: &&str| self.cards.of_print(p).is_some_and(|c| filter.passes(c));
+                now.theirs.iter().any(passes)
             }
             // The table changes with the plays, and the engine says when it holds.
             Needs::ThisActive
@@ -1431,6 +1571,8 @@ impl<'a> Relevance<'a> {
             At::Deck | At::PlaceInDeck | At::Discard | At::Prizes => self.taken_on(m, now, w),
             At::Stack | At::Stadium => false,
         };
+        // A card off a Pokémon leaves one that may evolve into something wanted, once devolved.
+        let uncovers = m.from == At::Stack && self.evolves_once_devolved(now, w);
         // A Pokémon out of play leaves a spot on the Bench, or the Active Spot to another.
         let leaves = leaves_play(m) && !w.in_play.is_empty();
         // Another Tool may take the place of one that goes.
@@ -1452,10 +1594,28 @@ impl<'a> Relevance<'a> {
             _ => false,
         };
         let theirs = match in_play(m.from) {
-            true => self.hampers(&now.theirs, w),
+            true => self.hampers(&now.theirs, w) || (w.their_active && m.to == At::Active),
             false => w.their_bench && m.to == At::Bench,
         };
-        (m.whose.yours() && (arrives || leaves || frees_a_slot)) || clears || (m.whose.opponents() && theirs)
+        (m.whose.yours() && (arrives || leaves || uncovers || frees_a_slot))
+            || clears
+            || (m.whose.opponents() && theirs)
+    }
+
+    /// Whether a card wanted in play may be put on a Pokémon devolved this turn.
+    fn evolves_once_devolved(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
+        self.prints
+            .iter()
+            .zip(&now.arrives)
+            .any(|((print, _, card, _), arrives)| {
+                w.in_play.contains(print)
+                    && arrives.iter().any(|(_, to)| match to {
+                        At::Evolving(onto) => self.pairs(*onto, card, now).any(|(name, lift)| {
+                            lift == now.lift_devolved && self.may_evolve(*onto, name, lift, card, now)
+                        }),
+                        _ => false,
+                    })
+            })
     }
 
     /// Whether a card may be there before the turn ends.
@@ -1550,6 +1710,8 @@ impl<'a> Relevance<'a> {
             Change::NoAbilities => self.hampers(&turn.theirs, w),
             // It only stops plays.
             Change::NoAceSpec => false,
+            // Asked of the evolutions it lets happen (`lets_a_wanted_one_evolve`).
+            Change::EvolveEarly => false,
         }
     }
 
@@ -1561,6 +1723,8 @@ impl<'a> Relevance<'a> {
             Change::AttackCost => w.energy,
             Change::NoAbilities => !w.in_play.is_empty(),
             Change::NoAceSpec => true,
+            // It stops nothing.
+            Change::EvolveEarly => false,
             // One already there is a fact of the Pokémon, whatever put it.
             Change::SpecialConditions => false,
         };
@@ -1673,6 +1837,7 @@ impl<'a> Relevance<'a> {
                 }
             }
             Needs::ThisActive => w.active = true,
+            Needs::TheirActive(_) => w.their_active = true,
             Needs::ThisHas(filter) => {
                 let energy = |c: &Card| c.kind == Kind::Energy;
                 let passing = |c: &Card| filter.passes(c);
@@ -1712,7 +1877,7 @@ impl<'a> Relevance<'a> {
                 Change::RetreatLess | Change::RetreatMore | Change::SpecialConditions => w.active = true,
                 Change::AttackCost => w.energy = true,
                 // What takes them away is looked for wherever something is wanted (`hampers`).
-                Change::NoAbilities | Change::NoAceSpec => {}
+                Change::NoAbilities | Change::NoAceSpec | Change::EvolveEarly => {}
             },
             // Named by what may Knock Out; decided before this turn; and the cards an earlier
             // step moves are wanted with the play's other moves (`needs`).

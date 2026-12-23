@@ -199,6 +199,9 @@ pub(crate) fn effect(effect: &Effect) -> Sort {
             Whose::Opponents => Nothing(OPPONENTS),
         },
         Effect::ShuffleHandIntoDeck { each_player: _ } => Hole(Decklist, "the hand shuffled into the deck"),
+        Effect::EvolveFromDeck { filter: _ } => {
+            Hole(Decklist, "a card from the deck evolving a Pokémon in play")
+        }
         Effect::EvolveSkippingStage1 => Hole(
             Decklist,
             "a Stage 2 from the hand evolving a Basic, skipping the Stage 1",
@@ -404,6 +407,7 @@ fn condition(condition: &Condition) -> Sort {
         | Condition::Switched
         | Condition::AttachedToActive
         | Condition::StadiumInPlay(_)
+        | Condition::OpponentsActive(_)
         | Condition::ThisPokemonHasEnergy(_) => Hole(ByWord, CONDITION),
     }
 }
@@ -431,6 +435,7 @@ fn property(property: &Property) -> Sort {
         | Property::Energy
         | Property::HpAtMost(_)
         | Property::NoRuleBox
+        | Property::NoAbilities
         | Property::Trainer
         | Property::Supporter
         | Property::Item
@@ -641,6 +646,7 @@ fn fields(e: &Effect, out: &mut Vec<Sort>) {
         Effect::ShuffleDeck
         | Effect::ShuffleHandIntoDeck { .. }
         | Effect::EvolveSkippingStage1
+        | Effect::EvolveFromDeck { .. }
         | Effect::Leave { .. }
         | Effect::SpecialCondition { .. }
         | Effect::FlipCoin { .. }
@@ -798,6 +804,7 @@ fn continuous(effect: &ContinuousEffect) -> Sort {
             ModifierKind::Weakness(_) | ModifierKind::Resistance(_) => Nothing(DAMAGE),
             ModifierKind::PrizeCards(p) => prizes(p),
             ModifierKind::SecondAttack => Nothing(ATTACKS),
+            ModifierKind::EvolveEarly(_) => Hole(Decklist, "a Pokémon that may evolve early"),
         },
         ContinuousKind::Restriction(r) => match r {
             Restriction::NoAbilities { except: _ } if played => Hole(

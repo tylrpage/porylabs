@@ -271,7 +271,12 @@ worked out from the history like the setup:
     in play whose top card it evolves from, by name (Stage 1 onto the Basic, Stage 2 onto
     the Stage 1): `NotInHand`, `NotInPlay`, `DoesNotEvolveFrom`, `FirstTurn` (global turns
     1 and 2: either player's first turn), `PutIntoPlayThisTurn` (the `entered_play_turn`
-    query), `EvolvedThisTurn` (`last_evolved_turn`). One `move` onto the stack; the record
+    query), `EvolvedThisTurn` (`last_evolved_turn`), `DevolvedThisTurn` (an effect devolved it). The
+    last four are lifted by an effect that lets this Pokémon evolve into this card early
+    (`can_evolve_the_turn_played`: not on the first turn; `can_evolve_on_your_first_turn_or_the_turn_played`),
+    when it is in force on this board, its condition included. An effect that evolves a Pokémon with its
+    own text's limits keeps them: Rare Candy never evolves a Pokémon put into play this turn (rulings:
+    `docs/rulings.md`). One `move` onto the stack; the record
     names the Pokémon by its bottom card. The fold keeps its Energy, Tools and damage and
     clears its Special Conditions.
   - `Retreat(to)`: the turn's one retreat (`retreated_this_turn`; switching by an effect

@@ -17,14 +17,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::can_attack::can_attack;
 use super::described::{NO_DIFFERENCE, in_play, label, parts};
-use super::inert::{SOLROCK, contents};
+use super::inert::{SOLROCK, SWITCH, contents};
 use super::*;
 use crate::card_data::{Card, Kind};
 use crate::cards::{self, BenchTrigger, CardDef, CardEffect, Script};
 use crate::engine::continuous::Role;
 use crate::engine::{
-    AttachFrom, BenchedPokemon, Command, Condition, ContinuousEffect, Effect, Filter, Leaving, LeavingFrom,
-    Outcome, Pause, Rest, Share, Trigger, Whose, skips_stage_1,
+    AttachFrom, BenchedPokemon, Command, Condition, ContinuousEffect, ContinuousKind, Effect, Filter,
+    Leaving, LeavingFrom, ModifierKind, Outcome, Pause, Rest, Share, Trigger, Whose, skips_stage_1,
 };
 use crate::game::action::{ActionKind, ChangeKind, ConditionKind, DeckPos, Loc, NewCard, Zone};
 use crate::game::{Id, Player};
@@ -36,6 +36,7 @@ use crate::solver::{Expand, Place, Question, SolveError, Thinning, odds_within};
 const ABRA: &str = "MEG-54";
 const MIST: &str = "TEF-161"; // Special Energy: nothing of it matters on the player's turn
 const PSYCHIC: &str = "MEE-5";
+const BOSS_S_ORDERS: &str = "ASC-183";
 /// A Stage 2 that evolves from nothing, and has no text: it fills the deck, the prizes and the hand.
 const FILLER: &str = crate::cards::testing::FILLER_STAGE_2;
 
@@ -85,7 +86,7 @@ const MOST_IN_SUITE: u64 = 3_000;
 /// The plain reference: a position met before is looked up, copies of a card are tried once
 /// and plays that don't touch each other in one order. All three are read off the engine's
 /// position; no speed-up that says what a card does is on.
-const PLAIN: SpeedUps = SpeedUps {
+pub(super) const PLAIN: SpeedUps = SpeedUps {
     transpositions: true,
     copies_collapse: true,
     order_pruning: true,
@@ -250,6 +251,11 @@ pub(super) fn moves(e: &Effect) -> Vec<(Kinds, Filter)> {
             (Spot::Hand, Spot::Stack, false),
             crate::cards::dsl::pokemon().of_stage(crate::engine::Stage::Stage2),
         )],
+        Effect::EvolveFromDeck { filter } => {
+            let mut evolved = filter.clone();
+            evolved.all.extend(crate::cards::dsl::evolution_pokemon().all);
+            vec![((Spot::Deck, Spot::Stack, false), evolved)]
+        }
         Effect::Attach {
             from,
             filter,
@@ -339,6 +345,15 @@ pub(super) struct Wants {
     takes_stadium: bool,
     /// Damage counters on one of the player's Pokémon.
     counters: bool,
+    /// A Pokémon that may evolve early: the one whose text it is, or one that passes the first, into
+    /// a card that passes the second.
+    evolves_early: Vec<(Option<Filter>, Filter)>,
+    /// While it is the Active: a card to make it so.
+    early_while_active: bool,
+    /// A card to find in the deck that evolves a Pokémon in play.
+    evolves_from_deck: Vec<Filter>,
+    /// What the opponent's Active has to be.
+    their_active: Option<Filter>,
 }
 
 impl Wants {
@@ -347,6 +362,7 @@ impl Wants {
             Condition::InPlay { ref filter, .. } => self.in_play.push(filter.clone()),
             Condition::MorePrizes => self.their_prizes = Some(5),
             Condition::StadiumInPlay(name) => self.stadium = Some(name),
+            Condition::OpponentsActive(ref filter) => self.their_active = Some(filter.clone()),
             Condition::ThisPokemonHasEnergy(t) => self.energy = Some(t),
             Condition::PrizesAtMost {
                 whose: Whose::Opponents,
@@ -370,6 +386,14 @@ impl Wants {
 
     fn lasting(&mut self, e: &ContinuousEffect) {
         e.when.iter().for_each(|c| self.condition(c));
+        if let ContinuousKind::Modifier(ModifierKind::EvolveEarly(early)) = &e.kind {
+            let any = crate::cards::dsl::pokemon;
+            let which = (e.target.role != Role::Holder).then(|| e.target.filter.clone().unwrap_or_else(any));
+            self.evolves_early
+                .push((which, early.into.clone().unwrap_or_else(any)));
+            self.early_while_active = e.holder_is == Some(crate::engine::InPlay::Active);
+            return;
+        }
         self.at
             .extend(e.condition.iter().map(|f| (Spot::Active, f.clone())));
         if e.target.role == Role::YourBenched {
@@ -399,6 +423,10 @@ impl Wants {
         for (_, script) in scripts(def) {
             script.conditions.iter().for_each(|c| out.condition(c));
             for e in effects(script) {
+                if let Effect::EvolveFromDeck { filter } = e {
+                    out.evolves_from_deck.push(filter.clone());
+                    continue;
+                }
                 let from = moves(e).into_iter().map(|((from, ..), filter)| (from, filter));
                 out.at.extend(from.filter(|(_, f)| !f.is_any()));
                 match e {
@@ -462,6 +490,29 @@ fn passing(filter: &Filter, but: &[&str]) -> Option<&'static str> {
     let all = every_card().map(|c| c.id.as_str());
     let mut found = usual.chain(filed).chain(all);
     found.find(|p| !but.contains(&card_of(p).name.as_str()) && filter.passes(card_of(p)))
+}
+
+/// A card with no Ability that passes and evolves from one of this name, or from a Basic that passes.
+fn evolution(into: &Filter, name: Option<&str>, from: &Filter, but: &[&str]) -> Option<&'static str> {
+    let filed = defs().map(|d| d.print);
+    let all = every_card().map(|c| c.id.as_str());
+    let mut found = filed.chain(all);
+    found.find(|p| {
+        let card = card_of(p);
+        let below = card.evolves_from.as_deref();
+        !but.contains(&card.name.as_str())
+            && card.abilities.is_empty()
+            && into.passes(card)
+            && below.is_some_and(|below| match name {
+                Some(name) => below == name,
+                None => {
+                    let basic = every_card().find(|c| c.name == below);
+                    basic.is_some_and(|c| {
+                        c.stage.as_deref() == Some("Basic") && from.passes(card_of(named(&c.name)))
+                    })
+                }
+            })
+    })
 }
 
 /// A card of the name, one with a card file first.
@@ -553,6 +604,8 @@ pub(super) struct Board {
     pub(super) theirs: Option<&'static str>,
     /// Attached to the opponent's Active, its Tool apart.
     pub(super) on_theirs: Vec<&'static str>,
+    /// One of the opponent's 2 Benched, a Basic. `None`: Makuhita.
+    pub(super) their_bench: Option<&'static str>,
 }
 
 impl Board {
@@ -592,6 +645,10 @@ impl Board {
         if let Some(active) = self.theirs {
             theirs.extend([(active, 1), (GUARD_TOOL, 1)]);
             their_hand[0] = active;
+        }
+        if let Some(benched) = self.their_bench {
+            theirs.push((benched, 1));
+            their_hand[1] = benched;
         }
         theirs.extend(self.on_theirs.iter().map(|p| (*p, 1)));
         let mut s = against(
@@ -905,8 +962,11 @@ pub(super) fn board_for(
     };
     // The opponent's asks nothing of the player's side.
     let mine = placed.iter().filter(|(_, route)| route.0 != Spot::Opponents);
-    let texts = mine.map(|(p, _)| *p).chain(brought.iter().map(|(p, _)| *p));
-    let wants: Vec<Wants> = texts.map(|p| Wants::of(cards::of(p).unwrap())).collect();
+    let texts: Vec<&'static str> = mine
+        .map(|(p, _)| *p)
+        .chain(brought.iter().map(|(p, _)| *p))
+        .collect();
+    let wants: Vec<Wants> = texts.iter().map(|p| Wants::of(cards::of(p).unwrap())).collect();
     // The Active: one the texts ask for, the dearest to retreat, else Riolu (2).
     let active = wants
         .iter()
@@ -989,6 +1049,43 @@ pub(super) fn board_for(
             };
             b.deck.extend(second);
             goal_cards.extend(second);
+        }
+        // Played and evolved this turn, or evolved twice.
+        for (which, into) in &w.evolves_early {
+            let own = which.is_none().then(|| card_of(texts[i]).name.as_str());
+            let from = which.clone().unwrap_or_else(crate::cards::dsl::pokemon);
+            let Some(found) = evolution(into, own, &from, &names) else {
+                continue;
+            };
+            b.hand.push(found);
+            goal_cards.push(found);
+            if own.is_none() {
+                b.hand.push(stack(found)[0]);
+            }
+        }
+        if w.early_while_active {
+            b.hand.push(SWITCH);
+        }
+        for filter in &w.evolves_from_deck {
+            let from = crate::cards::dsl::pokemon();
+            if let Some(found) = evolution(filter, None, &from, &names) {
+                b.deck.push(found);
+                goal_cards.push(found);
+                b.bench_up_to(most, vec![stack(found)[0]]);
+            }
+        }
+        if let Some(filter) = &w.their_active {
+            let mut basic = filter.clone();
+            basic.all.extend(crate::cards::dsl::basic_pokemon().all);
+            let found = passing(&basic, &names);
+            // Another card is the opponent's Active: this one comes from their Bench.
+            match placed.iter().any(|(_, route)| route.0 == Spot::Opponents) {
+                true => {
+                    b.their_bench = found;
+                    b.hand.push(BOSS_S_ORDERS);
+                }
+                false => b.theirs = found,
+            }
         }
         for filter in &w.in_play {
             b.bench(stack(passing(filter, &[]).unwrap()));

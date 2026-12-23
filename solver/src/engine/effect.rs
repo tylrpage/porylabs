@@ -78,6 +78,12 @@ pub enum Effect {
     /// The player chooses 1 of their Basic Pokémon in play and evolves it with a Stage 2
     /// from their hand that evolves from it, skipping the Stage 1 (Rare Candy).
     EvolveSkippingStage1,
+    /// The player searches their deck for a card that passes `filter` and evolves from 1 of
+    /// their Pokémon in play, and puts it onto that Pokémon to evolve it (Salvatore). The timing
+    /// rule for evolving doesn't bind it. The card isn't played from the hand.
+    EvolveFromDeck {
+        filter: Filter,
+    },
     /// The player draws `count` cards, or the instead count while its condition holds (as
     /// many as the deck has, if fewer); then their opponent draws as many when `each_player`
     /// (Judge).
@@ -643,6 +649,9 @@ pub enum Condition {
     /// A Stadium with this name is in play, either player's ("If Festival Grounds is in
     /// play").
     StadiumInPlay(&'static str),
+    /// The opponent's Active Pokémon's top card passes the filter ("If your opponent's Active
+    /// Pokémon is a Pokémon ex").
+    OpponentsActive(Filter),
     /// The Pokémon whose Ability or attack it is has an Energy attached that provides this
     /// type, as provided on that Pokémon now (`cards::energy_provided`): "if this Pokémon has
     /// any Darkness Energy attached".
@@ -692,6 +701,11 @@ impl Condition {
                 .stadium
                 .iter()
                 .any(|&id| s.card(id).is_some_and(|c| c.name == name)),
+            Condition::OpponentsActive(ref filter) => s.state.players[1 - player as usize]
+                .active
+                .as_ref()
+                .and_then(|pk| s.card(*pk.stack.last()?))
+                .is_some_and(|c| filter.passes(c)),
             Condition::ThisPokemonHasEnergy(t) => {
                 let me = &s.state.players[player as usize];
                 let Some(pk) = me.active.iter().chain(&me.bench).find(|pk| pk.stack.contains(&source)) else {
@@ -736,6 +750,7 @@ impl Condition {
             | Condition::DrewCards
             | Condition::InPlay { .. }
             | Condition::StadiumInPlay(_)
+            | Condition::OpponentsActive(_)
             | Condition::PutAnyInDeck
             | Condition::ThisPokemonActive
             | Condition::ThisPokemonHasEnergy(_)
@@ -768,6 +783,7 @@ impl Condition {
             // The table is public, but a step before this one may change it.
             Condition::InPlay { .. }
             | Condition::StadiumInPlay(_)
+            | Condition::OpponentsActive(_)
             | Condition::PutAnyInDeck
             | Condition::ThisPokemonActive
             | Condition::ThisPokemonHasEnergy(_)
@@ -798,6 +814,8 @@ pub enum Property {
     HpAtMost(u32),
     /// No Rule Box (Pokémon ex, Mega Evolution Pokémon ex).
     NoRuleBox,
+    /// No Ability printed on it.
+    NoAbilities,
     /// A Trainer card of any kind: an Item, a Pokémon Tool, a Supporter or a Stadium.
     Trainer,
     /// A Supporter card.
@@ -967,6 +985,7 @@ impl Filter {
             Property::Energy => card.kind == Kind::Energy,
             Property::HpAtMost(hp) => card.hp.is_some_and(|h| h <= *hp),
             Property::NoRuleBox => card.rule_box().is_none(),
+            Property::NoAbilities => card.abilities.is_empty(),
             Property::Trainer => card.kind == Kind::Trainer,
             Property::Supporter => card.is_supporter(),
             Property::Item => card.kind == Kind::Trainer && card.trainer.as_deref() == Some("Item"),
@@ -1244,6 +1263,21 @@ fn stage_2_targets(s: &Session, player: Player) -> Vec<(Id, Vec<Id>)> {
         .collect()
 }
 
+/// The player's Pokémon in play (by bottom card) that `card` evolves from, by the name on it:
+/// all an `EvolveFromDeck` asks of them.
+fn evolves_from_yours(s: &Session, player: Player, card: &Card) -> Vec<Id> {
+    let me = &s.state.players[player as usize];
+    me.active
+        .iter()
+        .chain(&me.bench)
+        .filter(|pk| {
+            let top = pk.stack.last().and_then(|&id| s.card(id));
+            top.is_some_and(|top| card.evolves_from.as_ref() == Some(&top.name))
+        })
+        .map(|pk| pk.stack[0])
+        .collect()
+}
+
 /// Whether `card` is a Stage 2 that evolves from a Stage 1 that evolves from `basic` (by
 /// name).
 pub fn skips_stage_1(cards: &Cards, card: &Card, basic: &str) -> bool {
@@ -1305,6 +1339,12 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
         Effect::Draw { each_player, .. } => {
             me.deck.size() == 0
                 && (!each_player || s.state.players[Whose::Opponents.of(player) as usize].deck.size() == 0)
+        }
+        // With no card there is that evolves from one of their Pokémon, it can't be played
+        // (TPCi Rules Team, 2018-07-26, of Wally).
+        Effect::EvolveFromDeck { filter } => {
+            let evolves = |c: &Card| filter.passes(c) && !evolves_from_yours(s, player, c).is_empty();
+            me.deck.size() == 0 || !s.cards.iter().any(evolves)
         }
         // Its condition already asks for a Basic to evolve and a Stage 2 to do it with.
         Effect::EvolveSkippingStage1 => false,
@@ -1818,7 +1858,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 };
                 s.wait(step, Pause::Choice(choice))
             }
-            Effect::Search { from: Zone::Deck, .. } => {
+            Effect::Search { from: Zone::Deck, .. } | Effect::EvolveFromDeck { .. } => {
                 s.queue.push_front(Step::SearchDeck {
                     player,
                     effect: effect.clone(),
@@ -2522,6 +2562,53 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             };
             s.wait(step, Pause::Choice(choice))
         }
+        Step::SearchFound {
+            player,
+            effect: Effect::EvolveFromDeck { ref filter },
+            ref pool,
+            left_out: _,
+        } => {
+            let onto = |print: &str| {
+                s.cards
+                    .of_print(print)
+                    .filter(|c| filter.passes(c))
+                    .is_some_and(|c| !evolves_from_yours(s, player, c).is_empty())
+            };
+            let found: Vec<Pick> = s.listing(|| {
+                pool.iter()
+                    .filter(|(print, _)| onto(print))
+                    .flat_map(|(print, n)| std::iter::repeat_n(Pick::Print(print.clone()), *n as usize))
+                    .collect()
+            });
+            if found.is_empty() || s.state.players[player as usize].deck.count == 0 {
+                return Ok(None);
+            }
+            let choice = Choice {
+                player,
+                kind: ChoiceKind::Search,
+                options: found,
+                // The deck is hidden: a search for cards of a kind may find none.
+                min: 0,
+                max: 1,
+                only: Vec::new(),
+                alike: Vec::new(),
+            };
+            s.wait(step, Pause::Choice(choice))
+        }
+        Step::EvolveFound { player, ref print } => {
+            let card = s.cards.of_print(print).expect("found by the card data");
+            let onto = s.listed(|| evolves_from_yours(s, player, card));
+            let choice = Choice {
+                player,
+                kind: ChoiceKind::InPlay,
+                options: onto.into_iter().map(Pick::Card).collect(),
+                min: 1,
+                max: 1,
+                only: Vec::new(),
+                alike: Vec::new(),
+            };
+            s.wait(step, Pause::Choice(choice))
+        }
         Step::Stage2Onto { player, onto } => {
             let stage_2s = s.listed(|| {
                 stage_2_targets(s, player)
@@ -3026,6 +3113,7 @@ fn unsupported(effect: &Effect) -> &'static str {
         | Effect::ShuffleHandIntoDeck { .. }
         | Effect::Draw { .. }
         | Effect::EvolveSkippingStage1
+        | Effect::EvolveFromDeck { .. }
         | Effect::When { .. }
         | Effect::SpecialCondition { .. }
         | Effect::FlipCoin { .. }
@@ -3188,6 +3276,18 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
             return share_found(s, player, effect, cards, left_out, in_hand + 1);
         }
         Step::Effect { player, effect } | Step::SearchFound { player, effect, .. } => (player, effect),
+        Step::EvolveFound { player, print } => {
+            let onto = card_pick(picks.into_iter().next().expect("min 1"));
+            s.note_read(onto);
+            // From the deck straight onto the Pokémon: not played from the hand.
+            let cards = new_cards(s, vec![Pick::Print(print)]);
+            return s.change(ChangeKind::FromDeck {
+                player,
+                cards,
+                to: at(Zone::Stack { on: onto }),
+                seen: Some(Seen::All),
+            });
+        }
         Step::Stage2Onto { onto, .. } => {
             let card = card_pick(picks.into_iter().next().expect("min 1"));
             return evolve(s, card, onto);
@@ -3351,6 +3451,12 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
                 player: whose.of(player),
                 bench,
             })
+        }
+        Effect::EvolveFromDeck { .. } => {
+            if let Some(Pick::Print(print)) = picks.into_iter().next() {
+                s.queue.push_front(Step::EvolveFound { player, print });
+            }
+            Ok(())
         }
         Effect::EvolveSkippingStage1 => {
             let onto = card_pick(picks.into_iter().next().expect("min 1"));

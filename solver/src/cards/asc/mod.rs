@@ -8,6 +8,7 @@ pub(super) mod drakloak;
 pub(super) mod eelektrik;
 pub(super) mod fezandipiti_ex;
 pub(super) mod fighting_gong;
+pub(super) mod forest_of_vitality;
 pub(super) mod glass_trumpet;
 pub(super) mod iono_s_kilowattrel;
 pub(super) mod lillies_determination;

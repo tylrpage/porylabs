@@ -7,4 +7,5 @@ pub(super) mod morty_s_conviction;
 pub(super) mod mr_mime;
 pub(super) mod reboot_pod;
 pub(super) mod sableye;
+pub(super) mod salvatore;
 pub(super) mod zeraora;

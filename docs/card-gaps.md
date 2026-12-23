@@ -69,6 +69,20 @@ file lands.
 - **Several cards of different types found for the hand** (2): Energy Search Pro SSP-176, Eevee SFA-50.
   `of_different_types()` is only on `attach` so far, and with more than one card for the hand its description is
   not known: relevance would have to tell the ignored cards apart by type.
+- **A Pokémon evolved with a card from the deck** (`evolve_from_deck(filter)`, built, #282: "a card that evolves
+  from 1 of your Pokémon"). Written with it: Salvatore TEF-160. It completes the text of Duosion BLK-38. Each of
+  these needs one more thing:
+  - **"evolves from this Pokémon"**: Eevee TWM-135, Dwebble DRI-11, Team Rocket's Pupitar DRI-95, Misdreavus
+    ASC-85, Sandshrew DLR-49; Exeggcute SSP-1 (also an attack on the first turn); Pidove TEF-133 (named cards,
+    and "if this Pokémon's remaining HP is 30 or less").
+  - **"For each of your Benched Pokémon"**, or up to 2 chosen: Vivillon SSP-7, Reuniclus BLK-39, Team Rocket's
+    Nidorina DRI-115.
+  - **With the rulebook's limits, then a Stage 2 onto the same Pokémon**: Grand Tree SCR-136.
+  - **From the hand**: Phantump CRI-38.
+- **Evolving on the turn a Pokémon was played** (`can_evolve_the_turn_played`,
+  `can_evolve_on_your_first_turn_or_the_turn_played`, built, #282). Written with it: Forest of Vitality ASC-188,
+  Eevee PRE-74, Shelmet WHT-8, Karrablast BLK-9, Luxio POR-27: every Standard card that says it. Eevee ex PRE-75
+  is another rule: what may evolve from it.
 - **Moving 1 Energy between your Pokémon** (`attach(AnotherPokemon, …)`, built, #168). Written with it: Energy
   Switch MEG-115. It completes the texts of Blissey ex TWM-134 and Mega Venusaur ex MEG-3 (Abilities). Each of
   these needs one more thing:

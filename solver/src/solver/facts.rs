@@ -344,6 +344,12 @@ impl Effect {
                 fills_deck: true,
                 ..q
             },
+            Effect::EvolveFromDeck { filter: _ } => EffectFacts {
+                harmless: false,
+                changes_pokemon_in_play: true,
+                moves_cards: true,
+                ..q
+            },
             Effect::EvolveSkippingStage1 => EffectFacts {
                 harmless: false,
                 changes_pokemon_in_play: true,
@@ -531,6 +537,7 @@ impl Effect {
             | Effect::SwitchActive { .. }
             | Effect::ShuffleHandIntoDeck { .. }
             | Effect::EvolveSkippingStage1
+            | Effect::EvolveFromDeck { .. }
             | Effect::Draw { .. }
             | Effect::Leave { .. }
             | Effect::SpecialCondition { .. }
@@ -607,6 +614,7 @@ impl Condition {
             | Condition::PutAnyInDeck
             | Condition::ThisPokemonActive
             | Condition::StadiumInPlay(_)
+            | Condition::OpponentsActive(_)
             | Condition::ThisPokemonHasEnergy(_)
             | Condition::Switched
             | Condition::AttachedToActive => None,
@@ -640,6 +648,7 @@ impl Condition {
             | Condition::PutAnyInDeck
             | Condition::ThisPokemonActive
             | Condition::StadiumInPlay(_)
+            | Condition::OpponentsActive(_)
             | Condition::ThisPokemonHasEnergy(_)
             | Condition::Switched
             | Condition::AttachedToActive => None,

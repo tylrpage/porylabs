@@ -64,12 +64,15 @@ field doesn't compile until it is described. Relevance names none of them. How e
 
 **What can still happen this turn** is worked out from the same descriptions, forward from the board: every
 play whose limits aren't reached and whose needs could hold puts its cards into play, over and over until
-nothing more joins. Which Pokémon may evolve is the engine's answer, for each in play now and for one
-put into play or evolved this turn (`Session::could_evolve_once_put_into_play`, `could_evolve_twice`).
-A goal's Pokémon that can't get into play this way is a final 0%. Those answers are for
-the board as it is, and for any Pokémon alike. A card that changes when a Pokémon may evolve (Forest of
-Vitality) has no card file yet, so it is named as not known; its ticket has to make the two
-queries ask about the Pokémon, and relevance count a play that can still lift the rule. A card attached in play isn't gone while something takes cards from the
+nothing more joins. Whether a Pokémon may evolve is the engine's answer, for each in play now and for one put into play,
+evolved or devolved this turn: free to, never, or only with an effect that lifts what bars it, and how
+much that effect has to lift (`Session::lift_to_evolve`, `lift_to_evolve_once_played`, `_once_evolved`,
+`_once_devolved`). An effect that lets Pokémon evolve early (Forest of Vitality, Eevee's Ability)
+counts for a Pokémon and the card onto it when it is in play or can still get there, its description takes
+both, it lifts enough, and its condition could hold; then playing it, and what makes its condition hold
+(the Pokémon it names, a switch, a new opponent's Active), helps. Relevance only proposes: the
+engine checks each `Evolve` on its own board.
+A goal's Pokémon that can't get into play this way is a final 0%. A card attached in play isn't gone while something takes cards from the
 discard pile, since the retreat discards Energy (`Returns::attached`; the line rules' ceiling and the
 exhaustive search read it too). For Energy a Pokémon is short of, one attached to another isn't gone
 either while an effect moves cards between Pokémon (`Returns::between`).

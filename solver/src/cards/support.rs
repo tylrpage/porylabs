@@ -71,6 +71,8 @@ pub fn reads(affects: Affects, goal: GoalKind, horizon: Horizon) -> bool {
             // Retreating changes the Active Pokémon, discards Energy and lets a Benched
             // Pokémon's text be used: every goal can see it.
             ValueKind::RetreatCost => true,
+            // A Pokémon that evolves early is in play, and its Ability may be used.
+            ValueKind::EvolveEarly => true,
             // Whether an attack can be used; after it, its text changes a later turn.
             ValueKind::AttackCost => goal == GoalKind::CanAttack || after_an_attack || reads_damage,
             // A second attack's text and damage, like the first's, show only on a later turn

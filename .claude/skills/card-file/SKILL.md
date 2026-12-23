@@ -185,6 +185,7 @@ card that added it. Read the doc comment before using a word.
 | `knocked_out_during_opponents_last_turn()` | "if any of your Pokémon were Knocked Out during your opponent's last turn" (not in Checkup between turns) | Unfair Stamp (written, not registered yet) |
 | `opponent_has_prizes_at_most(n)` | "If your opponent has n or fewer Prize cards remaining" | Special Red Card |
 | `stadium_in_play("Festival Grounds")` | "If Festival Grounds is in play" (either player's) | Seaking PRE-21 |
+| `opponents_active_is(filter)` | "If your opponent's Active Pokémon is a Pokémon ex" (`opponents_active_is(pokemon().ex())`) | Luxio POR-27 |
 | `this_pokemon_is_active()` | "if this Pokémon is in the Active Spot" (an Ability's user) | Mega Kangaskhan ex |
 | `you_switched()` | "If you do", after a switch (an earlier step switched your Active) | Pecharunt ex |
 | `this_pokemon_has_energy(Darkness)` | "if this Pokémon has any Darkness Energy attached" (an attached Energy provides the type on it now, as the engine reads Energy provided; any type) | Munkidori ASC-99 |
@@ -216,6 +217,7 @@ card that added it. Read the doc comment before using a word.
 | `switch_active()` | switch your Active with 1 of your Benched Pokémon | Switch |
 | `switch_in_opponents_benched()` | switch in 1 of your opponent's Benched Pokémon | Boss's Orders |
 | `evolve_skipping_stage_1()` | Rare Candy's evolve | Rare Candy |
+| `evolve_from_deck(filter)` | "Search your deck for a card that … evolves from 1 of your Pokémon, and put it onto that Pokémon to evolve it" (on a Pokémon put into play or evolved this turn, and on the first turn, too): a deck search, then the Pokémon; add `.then(shuffle_deck())`. No card there is that passes and evolves from one of yours: would do nothing | Salvatore |
 | `attach(Discard, filter, count, to)` | "attach … cards from your discard pile to …": a `Search` choice of the cards (at most as many as there are and have room), then the Pokémon that get them. Fewer cards or Pokémon than the text says: it does as much as it can; none of either: would do nothing | Wondrous Patch, Rosa's Encouragement |
 | `attach(Deck, filter, count, to)` | "search your deck for up to … Energy cards and attach them to …": a deck search (it may find fewer or none), then the Pokémon as from the discard pile; add `.then(shuffle_deck())`. With `one_on_each`, the Pokémon are chosen before the search. Empty deck, or no Pokémon that may get one: would do nothing | Crispin, Janine's Secret Art, Marnie's Grimmsnarl ex |
 | `.of_different_types()` | on an `attach` from the deck: "of different types", "a Basic Psychic Energy card, a Basic Metal Energy card, or 1 of each" | Crispin, Steven's Metagross ex |
@@ -296,6 +298,7 @@ card that added it. Read the doc comment before using a word.
 | `energy()` | an Energy card (Basic or Special) | Hilda |
 | `special_energy()` | a Special Energy card | Megaton Blower |
 | `.of_stage(Stage1)` (or `Stage2`) | a Stage 1 Pokémon | Dawn |
+| `.without_abilities()` | "that has no Abilities" (printed; a Pokémon) | Salvatore |
 | `.without_rule_box()` | "that doesn't have a Rule Box" | Poké Pad |
 | `.hp_at_most(n)` | "with 70 HP or less" (printed HP) | Buddy-Buddy Poffin |
 | `.of_type(Fighting)` | "a Basic Fighting Energy card", "a Basic Fighting Pokémon" (any type) | Fighting Gong |
@@ -359,6 +362,8 @@ card that added it. Read the doc comment before using a word.
 | `cant_play_ace_spec()` | "can't play any ACE SPEC cards from their hand" | Genesect |
 | `no_special_conditions()` | "recovers from all Special Conditions and can't be affected by any Special Conditions" | Festival Grounds |
 | `hp(20)`, `damage_done(30)`, `damage_taken(-30)` (attacks of either player; "… from attacks from your opponent's Pokémon" is a gap), `prevent_damage_from_attacks()` ("… by attacks from your opponent's Pokémon"), `prevent_all_damage_from_attacks()` ("… by attacks", self-damage too), `prevent_effects_of_attacks()`, `weakness(…)`, `resistance(…)` | M8's kinds, applied (HP: Knock Outs; the rest: the damage order) | Growing Grass Energy (`hp`), Mist Energy (`prevent_effects_of_attacks`), Brave Bangle (`damage_done`), test-only Guard Test Tool (`prevent_all_damage_from_attacks`) |
+| `can_evolve_the_turn_played(into)` | "can evolve into … Pokémon during the turn they play those Pokémon, except during their first turn": `.to(…)` says which Pokémon | Forest of Vitality |
+| `can_evolve_on_your_first_turn_or_the_turn_played()` | "it can evolve during your first turn or the turn you play it"; `.when(…)` for "As long as …", "If …" | Eevee PRE-74, Shelmet, Luxio |
 | `attack_twice()` | "this Pokémon may use an attack it has twice" (after its first attack and the check ladder the turn goes on: `Attack` again or `EndTurn`) | Seaking PRE-21 |
 | `.when(condition)` (on a continuous effect) | "If Festival Grounds is in play": only while the condition holds for the holder's owner (never for a Stadium's) | Seaking PRE-21 |
 | `prize_cards(1)` | "your opponent takes 1 more Prize card" (−1: "1 fewer") for Knocking Out the target, read at the Knock Out | Lillie's Pearl, Briar |

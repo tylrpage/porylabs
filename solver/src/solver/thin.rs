@@ -191,6 +191,8 @@ impl Thin {
                 | K::PrizeCards(_)
                 | K::SecondAttack,
             ) => true,
+            // It makes evolving legal.
+            C::Modifier(K::EvolveEarly(_)) => false,
             C::Restriction(_) => false,
         });
         only_costs && !self.returns.discard && !self.returns.play
@@ -597,6 +599,7 @@ fn change(effect: &crate::engine::ContinuousEffect) -> Change {
             | K::PrizeCards(_)
             | K::SecondAttack,
         ) => Change::Unread,
+        C::Modifier(K::EvolveEarly(_)) => Change::Other,
         C::Restriction(Restriction::NoSpecialConditions) => Change::Helps,
         C::Restriction(_) => Change::Other,
     }

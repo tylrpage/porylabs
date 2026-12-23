@@ -3,6 +3,7 @@
 pub(super) mod crushing_hammer;
 pub(super) mod growing_grass_energy;
 pub(super) mod judge;
+pub(super) mod luxio;
 pub(super) mod mega_skarmory_ex;
 pub(super) mod meowth_ex;
 pub(super) mod rosa_s_encouragement;

@@ -118,9 +118,10 @@ any card that neither draws, searches nor is a piece of the line.
 - **Filled in:** the Stadium, which Blowtorch needs as something to discard, and where the Energy is
   at the start. The two Glass Trumpets are the owner's (with one, the turn adds 4 at most).
 
-## 7. Mega Venusaur ex: Ultra Ball before Lillie's Determination? (waits)
+## 7. Mega Venusaur ex: Ultra Ball before Lillie's Determination?
 
-- **Waits for:** Forest of Vitality.
+- **Test:** `ultra_ball_before_lillies_determination_or_kept_for_mega_venusaur_ex`, each number of the table
+  and the better play.
 - **Goal:** Mega Venusaur ex in play.
 - **In play:** 1 free Bench spot; no Stadium. **Prizes:** you 2, so Lillie's Determination draws 6.
 - **Hand:** Bulbasaur, Ultra Ball, Lillie's Determination, 2 that can't help.
@@ -132,8 +133,8 @@ any card that neither draws, searches nor is a piece of the line.
   | Deck | Play it first | Keep it |
   |---|---|---|
   | 13 cards | **25.35%** (145/572) | 21.84% (159/728) |
-  | 20 cards | 7.93% | **8.60%** |
-  | 13 cards, only 1 Mega Venusaur ex | 15.15% | **16.18%** |
+  | 20 cards | 7.93% (1537/19380) | **8.60%** (8686/100947) |
+  | 13 cards, only 1 Mega Venusaur ex | 15.15% (5/33) | **16.18%** (162/1001) |
 
   Playing it first is right up to 16 cards; from 17 it's better kept, by a hair at first. The same
   choice with cards that have files is a test already
