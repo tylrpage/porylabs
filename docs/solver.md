@@ -4050,7 +4050,8 @@ gives up with `TooBig`.
   worker's memory: a 60-card setup estimate grew 8 workers' tables to 7 GB).
 - **A loop of plays ends** (M6d 12, `solver/line_path.rs`, the forward search too): a position met again
   on the line it is on counts as 0 there, since all it can do was tried the first time round. Exact when
-  the plays between surely lead back; never too high when a coin or a draw is among them. What is worked
+  the plays between surely lead back; a floor when a coin or a draw is among them (the forward search
+  says "at least"; the plain reference has no such word, so it is low there too). What is worked
   out in between leaves out going round once more, so it isn't stored. The key holds each limited
   Ability used once, however often: only whether one was used is read.
 

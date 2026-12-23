@@ -1374,9 +1374,11 @@ impl<'a> Relevance<'a> {
                 | At::Stack
                 | At::Evolving(_)
                 | At::Stadium
-                | At::Attached(_) => brings(&w.in_play) || (w.bench_count && m.to == At::Bench),
+                | At::Attached(_) => {
+                    brings(&w.in_play) || (w.bench_count && m.to == At::Bench) || self.taken_on(m, now, w)
+                }
             },
-            At::Attached(_) => w.energy || w.active || brings(&w.plays),
+            At::Attached(_) => w.energy || w.active || brings(&w.plays) || self.taken_on(m, now, w),
             At::Deck | At::PlaceInDeck | At::Discard | At::Prizes => self.taken_on(m, now, w),
             At::Stack | At::Stadium => false,
         };
@@ -1423,8 +1425,8 @@ impl<'a> Relevance<'a> {
         }
     }
 
-    /// Whether a card put into the deck or the discard pile is worth it: moves that help take a
-    /// wanted one on from there, to somewhere it couldn't go from where it was.
+    /// Whether a card put into the deck, the discard pile or play is worth it for where it goes next:
+    /// moves that help take a wanted one on from there, to somewhere it couldn't go from where it was.
     fn taken_on(&self, m: &Move<'static>, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
         if m.from == At::PlaceInDeck && !now.placed && !self.places {
             return false;
@@ -1452,7 +1454,11 @@ impl<'a> Relevance<'a> {
         let into_deck = |at: At| matches!(at, At::Deck | At::PlaceInDeck);
         through.push(at);
         w.takes.iter().any(|on| {
-            let there = on.from == at || (into_deck(on.from) && into_deck(at));
+            // A Pokémon in play may change its spot, with all that is attached to it, or be evolved.
+            let there = on.from == at
+                || (into_deck(on.from) && into_deck(at))
+                || (is_pokemon_spot(on.from) && is_pokemon_spot(at))
+                || (same_place(on.from, at) && matches!(at, At::Attached(_)));
             // Out of a known place the cards only join the others: a draw may then find another
             // card, a search finds the same ones.
             if !there || !on.cards.passes(card) || (from == At::PlaceInDeck && on.how != How::Drawn) {
@@ -1539,7 +1545,10 @@ impl<'a> Relevance<'a> {
             if leaves_play(m) && m.from != At::Bench && self.bench_may_run_out(now, w) {
                 self.want_in_play(now, w, |_| true);
             }
-            let stored = matches!(m.from, At::Deck | At::Discard | At::Prizes);
+            let stored = match in_play(m.from) {
+                true => !in_play(m.to),
+                false => matches!(m.from, At::Deck | At::Discard | At::Prizes),
+            };
             if stored && !w.takes.contains(m) && self.move_helps(m, now, w) {
                 w.takes.push(*m);
             }
@@ -1547,8 +1556,8 @@ impl<'a> Relevance<'a> {
     }
 
     /// Whether the player may have no Benched Pokémon to switch with, or to be left with when another
-    /// leaves play, before the turn ends: fewer than two of their Pokémon in play stay there whatever is played. What comes into play adds to the
-    /// Bench, and at most leaves it again, so once this is false it stays false: a draw that counts
+    /// leaves play, before the turn ends: fewer than two of their Pokémon in play stay there whatever
+    /// is played. What comes into play adds to the Bench, and at most leaves it again, so once this is false it stays false: a draw that counts
     /// cards together by it does so for the rest of the turn.
     fn bench_may_run_out(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
         self.fewer_than_two(now, |name| {

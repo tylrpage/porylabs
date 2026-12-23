@@ -17,6 +17,9 @@ const CHIEN_PAO: &str = "SSP-56"; // Benched from the hand: may discard a Stadiu
 const BLOWTORCH: &str = "PFL-86"; // discard a Fire Energy: a Tool, a Special Energy or a Stadium goes
 const BLOWER: &str = "SSP-182";
 const FIRE: &str = "MEE-2";
+const PSYCHIC: &str = "MEE-5";
+const WONDROUS_PATCH: &str = "PFL-94"; // Basic Psychic Energy, discard pile to a Benched Psychic Pokémon
+const POFFIN: &str = "ASC-184"; // up to 2 Basics with 70 HP or less, deck to the Bench
 const LIGHTNING: &str = "MEE-4";
 const ABRA: &str = "MEG-54"; // Basic, Retreat Cost 1
 const MEOWTH_EX: &str = "POR-62"; // Benched from the hand: may search for a Supporter
@@ -189,6 +192,90 @@ fn an_energy_leaving_as_a_cost_is_attached_first() {
     );
     has(with(&[FIGHTING], &[]), &[(in_hand(SOLROCK, 1), 0.0)]);
     has(with(&[], &[LIGHTNING]), &[(in_hand(SOLROCK, 1), 5.0 / 8.0)]);
+}
+
+/// What discards one of the opponent's Tools, whatever else it may take, as the line rules read it.
+#[test]
+fn the_line_rules_read_every_effect_that_discards_an_opponents_tool() {
+    use crate::cards::dsl::*;
+    use crate::solver::facts::discards_tools;
+    let of = |filter, whose, to| leaves_play(attached(filter, 1, every(pokemon_in_play(whose))), to);
+    assert!(discards_tools(&of(pokemon_tool(), Opponents, Discard)));
+    assert!(discards_tools(&of(
+        pokemon_tool().or(special_energy()),
+        Opponents,
+        Discard
+    )));
+    assert!(discards_tools(&of(
+        special_energy().or(pokemon_tool()),
+        Opponents,
+        Discard
+    )));
+    assert!(!discards_tools(&of(energy(), Opponents, Discard)));
+    assert!(!discards_tools(&of(pokemon_tool(), Yours, Discard)));
+    assert!(!discards_tools(&of(pokemon_tool(), Opponents, Hand)));
+}
+
+/// "a Pokémon Tool or a {R} Energy": the Tool stays among what may leave, and so does a Special
+/// Energy that is {R} only where it is attached.
+#[test]
+fn either_half_of_an_or_may_leave() {
+    use crate::cards::dsl::*;
+    let cards = crate::cards::testing::cards();
+    let passes = |filter: Filter, print: &str| {
+        let effect = leaves_play(attached(filter, all(), this_pokemon()), Discard);
+        let does = crate::solver::describe::describe(&effect);
+        does.moves
+            .iter()
+            .any(|m| m.cards.passes(cards.of_print(print).unwrap()))
+    };
+    const PRISM: &str = "ASC-216"; // every type, but only on a Basic Pokémon
+    const AIR_BALLOON: &str = "ASC-181";
+    for either in [
+        pokemon_tool().or(energy().of_type(Fire)),
+        energy().of_type(Fire).or(pokemon_tool()),
+    ] {
+        assert!(passes(either.clone(), AIR_BALLOON), "{either:?}");
+        assert!(passes(either.clone(), PRISM), "{either:?}");
+    }
+    assert!(passes(basic_energy().or(energy().of_type(Fire)), PRISM));
+    assert!(!passes(basic_energy().of_type(Fire), PRISM));
+}
+
+/// A cost the engine couldn't judge would leave a card never playable: the card file says so at once.
+#[test]
+#[should_panic(expected = "can't tell whether this cost can be paid")]
+fn a_cost_the_engine_cannot_judge_panics() {
+    use crate::cards::dsl::*;
+    let cost = leaves_play(attached(energy(), 1, every(pokemon_in_play(Yours))), Discard);
+    let _ = provided(stadium_in_play("Lively Stadium")).only_if(cost);
+}
+
+/// A card put into play is in the hand once the Item takes the Pokémon it is with: the Energy that
+/// Wondrous Patch attaches from the discard pile, and the Basic that Buddy-Buddy Poffin puts onto the
+/// Bench from the deck. Two more Pokémon are in play, so none is wanted for its own sake. An Energy
+/// that stays in play isn't in the hand.
+#[test]
+fn a_card_put_into_play_is_taken_on_to_the_hand() {
+    let on_board = |hand: &[&'static str]| Board {
+        discard: vec![PSYCHIC],
+        ..board(
+            vec![
+                pokemon(&[RIOLU], &[]),
+                pokemon(&[ABRA], &[]),
+                pokemon(&[RIOLU], &[]),
+            ],
+            hand,
+        )
+    };
+    has(
+        on_board(&[WONDROUS_PATCH, CYCLONE]),
+        &[(in_hand(PSYCHIC, 1), 1.0), (attached(ABRA), 1.0)],
+    );
+    has(on_board(&[WONDROUS_PATCH]), &[(in_hand(PSYCHIC, 1), 0.0)]);
+    let mut poffin = on_board(&[POFFIN, CYCLONE]);
+    poffin.deck[0] = DUNSPARCE;
+    has(poffin, &[(in_hand(DUNSPARCE, 1), 1.0)]);
 }
 
 /// The Item takes the Pokémon back to the hand and the Pokémon's Ability takes the Item back, over

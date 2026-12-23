@@ -31,7 +31,7 @@ use crate::engine::{
     Prizes, Property, Restriction, Role, Stage, Target, Trigger, Type, Whose,
 };
 use crate::game::action::{ConditionKind, Zone};
-use crate::solver::facts::Spot;
+use crate::solver::facts::{self, Spot};
 
 /// What a word is read as.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -224,7 +224,7 @@ pub(crate) fn effect(effect: &Effect) -> Sort {
                 Decklist,
                 "the cards attached to the Pokémon, shuffled into the deck with it (the Pokémon is read)",
             ),
-            (Leaving::Attached { .. }, Zone::Discard) => Read(
+            (Leaving::Attached { .. }, _) if facts::discards_tools(effect) => Read(
                 Move,
                 "the chosen Pokémon Tools of the player's, from their Pokémon in play to the discard \
                  pile (the opponent's are their side's)",

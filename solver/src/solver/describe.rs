@@ -1199,11 +1199,15 @@ fn left(from: &LeavingFrom) -> (Side, On, Option<&WhichPokemon>) {
 }
 
 /// The cards attached that may pass: which types a Special Energy is of there is the engine's to say,
-/// so a filter that asks an Energy's type takes any Energy, unless it is a Basic one's.
+/// so a filter that asks an Energy's type takes any Energy, unless it is a Basic one's. With an "or",
+/// any card: each half may pass others.
 fn attached_as(filter: &Filter) -> &Filter {
-    match filter.reads_type() && !filter.all.contains(&Property::BasicEnergy) {
-        true => &ENERGIES,
-        false => filter,
+    let mut halves = std::iter::successors(Some(filter), |half| half.or.as_deref());
+    let asks = |half: &Filter| half.asks_type() && !half.all.contains(&Property::BasicEnergy);
+    match (halves.any(asks), &filter.or) {
+        (false, _) => filter,
+        (true, None) => &ENERGIES,
+        (true, Some(_)) => &ANY,
     }
 }
 

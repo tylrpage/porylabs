@@ -64,7 +64,7 @@ pub use continuous::{
 };
 pub use effect::{
     Condition, Count, CountersOn, DamageCount, Each, Effect, Filter, Flips, Leaving, LeavingFrom, Pokemons,
-    Property, Stage, Type, WhichPokemon, Whose, skips_stage_1,
+    Property, Stage, Type, WhichPokemon, Whose, is_a_cost, skips_stage_1,
 };
 pub use lockout::{Locked, Lockout, Lockouts};
 pub use rng::Rng;

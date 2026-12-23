@@ -24,8 +24,8 @@ use std::sync::LazyLock;
 use super::describe::{At, How, On, describe};
 use crate::cards::{self, Script};
 use crate::engine::{
-    BenchOf, BenchedFrom, BenchedPokemon, Condition, Count, Effect, Filter, Leaving, LeavingFrom, Trigger,
-    Whose,
+    BenchOf, BenchedFrom, BenchedPokemon, Condition, Count, Effect, Filter, Leaving, LeavingFrom, Property,
+    Trigger, Whose,
 };
 use crate::game::action::Zone;
 
@@ -162,15 +162,24 @@ pub(crate) struct EffectFacts<'a> {
     pub(crate) discards_tools: bool,
 }
 
-/// "up to 2 Pokémon Tools attached to Pokémon (yours or your opponent's)", discarded: the one value
-/// of `Effect::Leave` with a line rule of its own.
-static DISCARDS_TOOLS: LazyLock<Effect> = LazyLock::new(|| {
-    use crate::cards::dsl::{any_pokemon_in_play, attached, every, leaves_play, pokemon_tool, up_to};
-    leaves_play(
-        attached(pokemon_tool(), up_to(2), every(any_pokemon_in_play())),
-        Zone::Discard,
-    )
-});
+/// Whether the effect discards Pokémon Tools in play the opponent's may be among: which ones, and how
+/// many, are the engine's to say. Read from: what leaves, where it goes, whose, and whether the
+/// filter, or either half of an "or", takes a Tool.
+pub(crate) fn discards_tools(effect: &Effect) -> bool {
+    let Effect::Leave {
+        what: Leaving::Attached { filter, from, .. },
+        to: Zone::Discard,
+    } = effect
+    else {
+        return false;
+    };
+    let theirs = match from {
+        LeavingFrom::ThisPokemon => false,
+        LeavingFrom::Of(which) => which.among.whose != Some(Whose::Yours),
+    };
+    let mut halves = std::iter::successors(Some(filter), |half| half.or.as_deref());
+    theirs && halves.any(|half| half.all.is_empty() || half.all.contains(&Property::Tool))
+}
 
 impl EffectFacts<'static> {
     /// An effect that does nothing the solver reads.
@@ -370,7 +379,7 @@ impl Effect {
                 what: Leaving::Pokemon(_) | Leaving::Attached { .. } | Leaving::Stadium,
                 to: _,
             } => EffectFacts {
-                discards_tools: *self == *DISCARDS_TOOLS,
+                discards_tools: discards_tools(self),
                 ..EffectFacts::UNKNOWN
             },
             Effect::DrawUntil { .. } => EffectFacts {

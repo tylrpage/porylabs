@@ -292,9 +292,15 @@ impl Script {
         self
     }
 
-    /// A cost after the conditions: `provided(…).only_if(cost)`. It goes before the steps.
+    /// A cost after the conditions: `provided(…).only_if(cost)`. It goes before the steps. A `discard`
+    /// from the hand, or cards attached to this Pokémon that leave play (`leaves_play(attached(…,
+    /// this_pokemon()), …)`); another panics until the engine can say when it can be paid.
     pub fn only_if(mut self, cost: Effect) -> Script {
         assert!(self.steps.is_empty(), "costs come before the steps");
+        assert!(
+            crate::engine::is_a_cost(&cost),
+            "the engine can't tell whether this cost can be paid: {cost:?}"
+        );
         self.costs.push(cost);
         self
     }

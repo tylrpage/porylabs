@@ -82,8 +82,12 @@ either while an effect moves cards between Pokémon (`Returns::between`).
   leave play or be Knocked Out, as it is or as what it may evolve or be devolved into).
 - A play that takes a whole Pokémon out of play, not one from the Bench, wants another Pokémon in play
   while the Bench may run out in that sense: with none left the game is lost.
+- Play is a place a card can wait in, as the deck and the discard pile are: a move that puts a wanted card
+  into play matters when another that helps takes cards on from there (Wondrous Patch, then Scoop Up
+  Cyclone, for the Energy in the hand).
 - **A loop of plays ends**: a position met again on its own line brings nothing new (`docs/solver.md`,
-  "A loop of plays ends").
+  "A loop of plays ends"). With a coin, a draw or the opponent's choice in the loop it might, so the
+  answer is then only "at least".
 - **What a draw counts as alike holds for the rest of the turn.** So a condition read off this board has to
   cover every board the plays still possible can lead to: once it says a card doesn't matter, no play may
   make it matter. The Bench above counts the Pokémon that stay, not the copies the player has; a copy in
@@ -218,8 +222,7 @@ continuous effect applies to something. For two copies of a card, one runs for e
 what its text needs or uses up: an Energy, a card to find, a damage counter to move. A pair that isn't is listed
 with why, worked out from the card files (one is only
 in attacks, only Supporters have them, each needs another Stadium, one Stadium or one once-a-turn Ability has both). The same
-test lists the boards left out: two that take each other's Ability away, where the engine stops, and two
-Items that take each other back from the discard pile, a turn that never ends. The
+test lists the boards left out: two that take each other's Ability away, where the engine stops. The
 suite asks the questions of one board in 60; the full run is by hand
 (`cargo test --lib every_pair_of -- --ignored --nocapture`, about 6 minutes for 16,522 boards; 199,045 questions, none wrong, 2026-12-22).
 Every board of two copies of one card is in the suite (`two_copies_have`, about 2 s). The suite's tests of

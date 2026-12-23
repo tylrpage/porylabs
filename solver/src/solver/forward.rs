@@ -376,6 +376,8 @@ pub(crate) fn forward_with(
         on_floor(&floor);
         out.whole = !forward.cut.get() && !forward.stopped.get();
         if out.whole || forward.stopped.get() && !forward.gave_way.get() {
+            // More passes change nothing, but going round again may.
+            out.whole &= !forward.path.back_by_chance() || out.odds >= 1.0 - NEAR;
             break;
         }
         if forward.gave_way.get() {
@@ -510,7 +512,8 @@ impl<'a> Forward<'a, '_> {
             Pause::Choice(choice) => {
                 let mut sum = 0.0;
                 for (picks, p) in super::their_answers(choice)? {
-                    sum += p * self.value(&after(s, |n| n.answer(&picks).is_ok()), -1.0)?;
+                    let next = after(s, |n| n.answer(&picks).is_ok());
+                    sum += p * self.path.by_chance(|| self.value(&next, -1.0))?;
                 }
                 Ok(sum)
             }
@@ -518,14 +521,15 @@ impl<'a> Forward<'a, '_> {
                 ChanceKind::Cards { player, count } | ChanceKind::Prizes { player, count }
                     if player == me =>
                 {
-                    self.draw(s, chance, count, least)
+                    self.path.by_chance(|| self.draw(s, chance, count, least))
                 }
                 _ => {
                     let mut sum = 0.0;
                     let playing = self.playing.get();
                     for (outcome, p) in self.search.all_outcomes(s, chance) {
                         self.playing.set(playing);
-                        sum += p * self.value(&after(s, |n| n.call(outcome).is_ok()), -1.0)?;
+                        let next = after(s, |n| n.call(outcome).is_ok());
+                        sum += p * self.path.by_chance(|| self.value(&next, -1.0))?;
                     }
                     Ok(sum)
                 }

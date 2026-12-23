@@ -825,8 +825,13 @@ impl Filter {
 
     /// Whether whether it passes may depend on the card's type.
     pub fn reads_type(&self) -> bool {
-        let reads = |p: &Property| matches!(p, Property::OfType(_) | Property::NotOfType(_));
-        self.all.iter().any(reads) || self.or.as_ref().is_some_and(|f| f.reads_type())
+        self.asks_type() || self.or.as_ref().is_some_and(|f| f.reads_type())
+    }
+
+    /// Whether what stands before the "or" asks a type.
+    pub fn asks_type(&self) -> bool {
+        let asks = |p: &Property| matches!(p, Property::OfType(_) | Property::NotOfType(_));
+        self.all.iter().any(asks)
     }
 
     fn passes_as(&self, card: &Card, is_of: &dyn Fn(Type) -> bool) -> bool {
@@ -1366,6 +1371,21 @@ fn discardable(s: &Session, player: Player, card: Id, filter: &Filter) -> u32 {
         .iter()
         .filter(|&&id| id != card && passes(s, id, filter))
         .count() as u32
+}
+
+/// The costs `can_pay` can judge. `only_if` takes no other.
+pub fn is_a_cost(cost: &Effect) -> bool {
+    matches!(
+        cost,
+        Effect::Discard { from: Zone::Hand, .. }
+            | Effect::Leave {
+                what: Leaving::Attached {
+                    from: LeavingFrom::ThisPokemon,
+                    ..
+                },
+                ..
+            }
+    )
 }
 
 fn can_pay(s: &Session, player: Player, card: Id, cost: &Effect) -> bool {

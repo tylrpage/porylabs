@@ -154,15 +154,6 @@ fn facing(x: Spot, y: Spot) -> bool {
         .all(|at| matches!(at, Spot::Active | Spot::Opponents))
 }
 
-/// Whether the two take each other back from the discard pile with nothing that limits how often:
-/// Items. Such a turn need never end, so no search plays all of it.
-fn endless(a: &CardDef, b: &CardDef) -> bool {
-    let back = |by: &CardDef, card: &CardDef| {
-        matches!(by.effect, CardEffect::Item(_)) && taken_from(card.print, by).contains(&Spot::Discard)
-    };
-    back(a, b) && back(b, a)
-}
-
 /// The boards of two cards left out, and why.
 fn left_out() -> Vec<String> {
     let all = of_this_turn();
@@ -173,13 +164,6 @@ fn left_out() -> Vec<String> {
             if [a, b].into_iter().all(|d| removes_their_abilities(d)) {
                 out.push(format!(
                     "{} facing {}: each takes the other's Ability away, where the engine stops",
-                    name(a),
-                    name(b)
-                ));
-            }
-            if endless(a, b) {
-                out.push(format!(
-                    "{} with {}: each takes the other back, so the turn never ends",
                     name(a),
                     name(b)
                 ));
@@ -210,7 +194,7 @@ fn of_cards(which: impl Fn(&str, &str) -> bool) -> Vec<Case> {
     for (i, &a) in all.iter().enumerate() {
         for &b in &all[i..] {
             // A deck has one ACE SPEC card.
-            if !which(a.print, b.print) || [a, b].iter().all(|d| card_of(d.print).ace_spec) || endless(a, b) {
+            if !which(a.print, b.print) || [a, b].iter().all(|d| card_of(d.print).ace_spec) {
                 continue;
             }
             for (meet, at_a, at_b) in starts(a, b) {
