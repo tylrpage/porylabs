@@ -23,8 +23,8 @@ designed 2026-12-21; the model, the archetype and count questions, the deck fact
 
   The page never says that a count question rests on a fact: spotting that is the skill.
 - **After an answer:** right or wrong, the right answer, and **why** (owner), then Next. How well the cards fit each
-  archetype is a percentage on the answers themselves, so the why is only the clue (owner, 2026-12-22): "The best clue is
-  Dunsparce: 62% of Mega Lucario decks play it, but only 15% of the other choices do." For a
+  archetype is a percentage on the answers themselves, so the why is only the clue (owner, 2026-12-22): "Mega Lucario is
+  nearly the only deck that plays both Dunsparce and Premium Power Pro (62% of its lists)." For a
   count from a fact, the why is the deck fact: "Blaziken ex decks rarely play Crushing Hammer:
   6%, against 48% of all Dragapult decks." For a staple: "94% of Dragapult decks play exactly 1."
   For Energy, the usual count and the range: "87% of Mega Excadrill decks play 15 or 16."
@@ -314,8 +314,11 @@ What the first questions settle, where the rules above leave it open (proposed):
   and shows ×N, without counting as another card.
 - **"Other" and unnamed lists are left out of the model**, so the odds are among named archetypes.
 - **Recent** is the 14 days before the newest tournament, for how often an archetype comes up.
-- **An archetype question's why** names the card shown that is the best clue: the one whose share of the right
-  archetypes' lists is highest against its share of the other choices' lists, or of all other lists where it has none.
+- **An archetype question's why** (owner, 2026-12-22) is the fewest cards shown, up to three, that rule out the other decks:
+  the right archetypes hold 90% or more of the lists that play them all, each archetype counting the same, and each
+  right one plays them in 5% or more of its lists. An easy question rules out only its other choices. Of two or three
+  cards it also says what each could be alone: "Alone, Risky Ruins could be Mega Golisopod."
+- **A question no three cards settle isn't asked** (proposed), at any difficulty: another card is drawn, up to 10.
 
 ## The day's set, as a file
 

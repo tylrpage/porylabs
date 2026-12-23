@@ -1,0 +1,73 @@
+// @vitest-environment node
+// Cards shown and made-up lists → the why of an archetype question (docs/decklist-drilling.md): the fewest
+// cards that rule out the other decks. The shares are worked out by hand from the lists.
+
+import { describe, expect, it } from 'vitest'
+import { clueText } from './clues.ts'
+
+/** 100 lists, the first of `parts` in so many of them, and so on. */
+const deck = (...parts: [number, ...string[]][]) =>
+  parts.flatMap(([n, ...cards]) =>
+    Array.from({ length: n }, () => ({ counts: Object.fromEntries(cards.map((c) => [c, 1])) })),
+  )
+const cards = (...names: string[]) => names.map((name) => ({ name, listName: name }))
+
+describe('the why of an archetype question', () => {
+  it('is one card where that rules out every other deck', () => {
+    const lists = new Map([
+      ['Typhlosion', deck([90, 'Victini', 'Judge'], [10, 'Judge'])],
+      ['Dragapult', deck([100, 'Judge'])],
+    ])
+    expect(clueText(cards('Judge', 'Victini'), ['Typhlosion'], undefined, lists)).toBe(
+      'Typhlosion is the only deck that plays Victini (90% of its lists).',
+    )
+  })
+
+  it('is the fewest cards that do together, with what each could be alone (owner, 2026-12-22)', () => {
+    // Risky Ruins is in Golisopod too, and Chi-Yu in Malamar: only together are they Blaziken.
+    const lists = new Map([
+      ['Blaziken', deck([80, 'Risky Ruins', 'Chi-Yu', 'Judge'], [20, 'Judge'])],
+      ['Golisopod', deck([60, 'Risky Ruins', 'Judge'], [40, 'Judge'])],
+      ['Malamar', deck([100, 'Chi-Yu', 'Judge'])],
+    ])
+    const shown = cards('Judge', 'Risky Ruins', 'Chi-Yu')
+    expect(clueText(shown, ['Blaziken'], undefined, lists)).toBe(
+      'Blaziken is the only deck that plays both Risky Ruins and Chi-Yu (80% of its lists). Alone, Risky Ruins could be Golisopod and Chi-Yu could be Malamar.',
+    )
+  })
+
+  it('says nearly where a few other lists play them, and names a card many decks play once', () => {
+    const other = deck([50, 'Budew'], [50, 'Dawn'])
+    const lists = new Map([
+      ['Greninja', deck([96, 'Budew', 'Dawn'], [4, 'Budew'])],
+      ['Froslass', deck([4, 'Budew', 'Dawn'], [46, 'Budew'], [50, 'Dawn'])],
+      ['A', other],
+      ['B', other],
+    ])
+    expect(clueText(cards('Budew', 'Dawn'), ['Greninja'], undefined, lists)).toBe(
+      'Greninja is nearly the only deck that plays both Budew and Dawn (96% of its lists). Alone, Budew and Dawn could be many decks.',
+    )
+  })
+
+  it('names every right deck, and rules out only the choices where there are some', () => {
+    const lists = new Map([
+      ['Dragapult', deck([100, 'Hammer'])],
+      ['Dudunsparce', deck([50, 'Hammer'], [50, 'Dawn'])],
+      ['Blaziken', deck([100, 'Dawn'])],
+      ['Starmie', deck([100, 'Hammer'])],
+    ])
+    const right = ['Dragapult', 'Dudunsparce']
+    expect(clueText(cards('Hammer'), right, [...right, 'Blaziken'], lists)).toBe(
+      'Of these choices, Dragapult and Dudunsparce are the only decks that play Hammer (75% of their lists).',
+    )
+    expect(clueText(cards('Hammer'), right, undefined, lists)).toBeUndefined()
+  })
+
+  it('is none where no three cards rule out the others, so the question is not asked', () => {
+    const lists = new Map([
+      ['Known', deck([100, 'Budew', 'Judge', 'Dawn'])],
+      ['Twin', deck([100, 'Budew', 'Judge', 'Dawn'])],
+    ])
+    expect(clueText(cards('Budew', 'Judge', 'Dawn'), ['Known'], undefined, lists)).toBeUndefined()
+  })
+})

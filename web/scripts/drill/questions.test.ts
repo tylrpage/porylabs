@@ -157,10 +157,10 @@ describe('the question', () => {
     for (const q of questions) expect(q.answers.map((a) => a.archetype)).toEqual(['Known'])
   })
 
-  it('says why in a sentence: the card shown that is the best clue, and no odds (owner)', () => {
+  it('says why in a sentence: the card shown that rules out the others (owner)', () => {
     const q = four.find((q) => q.archetype === 'Deck 0' && q.cards.length > 3)!
     expect(q.why).toBe(
-      `The best clue is Ultra Ball: 100% of Deck 0 decks play it, and ${q.choices ? 'none of the other choices' : 'no other decks'} do.`,
+      `${q.choices ? 'Of these choices, ' : ''}Deck 0 is the only deck that plays Ultra Ball (100% of its lists).`,
     )
   })
 
@@ -446,7 +446,7 @@ describe('an easy question', () => {
       expect(names(q)).toContain('Crushing Hammer')
       expect(q.choices).toEqual(Object.keys(decks).sort())
       expect(q.why).toBe(
-        'The best clue is Crushing Hammer: 100% of Dragapult decks play it, and none of the other choices do.',
+        'Of these choices, Dragapult is the only deck that plays Crushing Hammer (100% of its lists).',
       )
     }
   })

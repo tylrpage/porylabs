@@ -13,6 +13,7 @@ import {
   type SavedList,
   type SavedTournament,
 } from '../decklists/standings.ts'
+import { clueText } from './clues.ts'
 import { type CountShare, type CountTopic, countTopics } from './counts.ts'
 import {
   type DeckFact,
@@ -390,10 +391,6 @@ const shownCard = ([card, count]: [Card, number]): ShownCard => ({
   name: card.name,
   count,
 })
-const percent = (x: number): string => `${Math.round(100 * x)}%`
-const either = (names: string[]): string =>
-  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`
-
 /** A hand that opens with a card of the deck and what explains it in play, and the cards it is drawn
  *  from: those the `opening` has and those that `shows` allows. A game starts with a Basic, so one is
  *  always shown. Undefined if the deck can't show the card so. */
@@ -427,44 +424,6 @@ interface Entry {
   list: SavedList
   counts: Record<string, number>
   date: number
-}
-
-/** The card shown that sets the right answers' lists apart the most: from the other choices' lists where
- *  there are choices, else from every other deck's. The page shows the odds on the answers themselves. */
-function whyOf(
-  { cards, answers, choices }: ArchetypeQuestion,
-  deck: Deck,
-  entries: Entry[],
-): string {
-  const right = new Set(answers.map((a) => a.archetype))
-  const inside = entries.filter((e) => right.has(e.archetype))
-  const wrong = choices?.filter((c) => !right.has(c))
-  const outside = entries.filter((e) =>
-    wrong ? wrong.includes(e.archetype) : !right.has(e.archetype),
-  )
-  const share = (of: Entry[], name: string) =>
-    of.length ? of.filter((e) => e.counts[name]).length / of.length : 0
-  const shown = new Set(cards.map((c) => c.print))
-  const [most] = [...deck]
-    .filter(([card]) => shown.has(card.id))
-    .map(([{ name }, { listName }]) => ({
-      name,
-      here: share(inside, listName),
-      elsewhere: share(outside, listName),
-    }))
-    // A hundredth on both sides, so a card hardly anyone plays doesn't win by being rare.
-    .sort((a, b) => (b.here + 0.01) / (b.elsewhere + 0.01) - (a.here + 0.01) / (a.elsewhere + 0.01))
-  if (!outside.length || most.here <= most.elsewhere)
-    return 'No single card gives it away: it is the mix of cards.'
-  const others = wrong ? 'the other choices' : 'other decks'
-  const elsewhere =
-    most.elsewhere === 0
-      ? `and ${wrong ? 'none of the other choices' : 'no other decks'} do`
-      : most.elsewhere < 0.005
-        ? `and almost ${wrong ? 'none of the other choices' : 'no other decks'} do`
-        : `${most.elsewhere < most.here / 2 ? 'but only' : 'and'} ${percent(most.elsewhere)} of ${others} do`
-  const decks = either([...right]).replace(/ or (?=[^,]*$)/, ' and ')
-  return `The best clue is ${most.name}: ${percent(most.here)} of ${decks} decks play it, ${elsewhere}.`
 }
 
 /** The archetypes by how many cards their average lists share with this one's, the most first. */
@@ -816,17 +775,24 @@ export function questionWriter(
       if (difficulty === 'easy' && answers.length > 1) return undefined
       const wrong = (alike.get(archetype) ?? []).filter((a) => !right.has(a))
       if (difficulty === 'easy' && wrong.length < WRONG_CHOICES) return undefined
-      const cards = shown.map(shownCard)
+      const choices =
+        difficulty === 'easy' ? [archetype, ...wrong.slice(0, WRONG_CHOICES)].sort() : undefined
+      // Asked only when a few of the cards rule out the rest, so the why can say which.
+      const why = clueText(
+        shown.map(([card]) => ({ name: card.name, listName: deck.get(card)!.listName })),
+        answers.map((a) => a.archetype),
+        choices,
+        byArchetype,
+      )
+      if (!why) return undefined
       return {
         type: 'archetype',
         difficulty,
         archetype,
-        cards,
+        cards: shown.map(shownCard),
         answers,
-        ...(difficulty === 'easy' && {
-          choices: [archetype, ...wrong.slice(0, WRONG_CHOICES)].sort(),
-        }),
-        why: '',
+        ...(choices && { choices }),
+        why,
         odds: odds.filter((o) => o.odds >= 0.01),
       }
     }
@@ -839,7 +805,7 @@ export function questionWriter(
     )
     for (let hands = 0; hands < HANDS; hands++) {
       const question = draw(hand, deck, db, random, askWith)
-      if (question) return { ...question, why: whyOf(question, deck, entries) }
+      if (question) return question
     }
     return undefined
   }
