@@ -32,7 +32,8 @@ use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
 use super::describe::{
-    At, Change, Fires, GAME, How, Lasting, Limit, Move, Needs, NotKnown, On, Onto, Play, Reader, units_on,
+    At, Change, Fires, GAME, How, Lasting, Limit, Move, Needs, NotKnown, On, Onto, Play, Reader, counted_on,
+    units_on,
 };
 use super::facts::ANY;
 use super::unread::is_unread;
@@ -1003,8 +1004,8 @@ impl<'a> Relevance<'a> {
         let (print, _, card, _) = self.prints[i];
         let favors = |types: &[String]| {
             let more = |e: &Card| {
-                let here = cards::energy_counted(types, e, card);
-                let less = |other: &Card| cards::energy_counted(types, e, other) < here;
+                let here = counted_on(types, e, card);
+                let less = |other: &Card| counted_on(types, e, other) < here;
                 let mut others = self.prints.iter().enumerate();
                 others.any(|(j, p)| self.in_play_this_turn(now, j) && less(p.2))
             };

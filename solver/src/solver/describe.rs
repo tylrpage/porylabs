@@ -61,6 +61,12 @@ pub(super) fn units_on(energy: &Card, holder: &Card) -> u32 {
     cards::energy_provided(energy, holder).len() as u32
 }
 
+/// How much an Energy counts for Energy of these types on a Pokémon with this top card, the engine's
+/// answer: the one count of it (`cards::energy_counted`).
+pub(super) fn counted_on(types: &[String], energy: &Card, holder: &Card) -> u32 {
+    cards::energy_counted(types, energy, holder)
+}
+
 /// Whose cards an effect moves, from the side of the player whose card it is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Side {

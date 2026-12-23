@@ -19,7 +19,7 @@ items, `` - `read` (count): reason ``. The test checks every summary's counts ag
 reads under it, so they can't drift.
 
 <details>
-<summary><b>A limit of the game</b> (136 places, 176 reads)</summary>
+<summary><b>A limit of the game</b> (135 places, 175 reads)</summary>
 
 Reads that are a limit or a fact of the game (the turn's Supporter, attachment and Stadium play, Bench spots, Tool slots, a card's printed stage), the goal's own words, the card file's shape, or proposals the engine decides.
 
@@ -155,19 +155,12 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>mod.rs</code> (4 places, 4 reads)</summary>
+<summary><code>mod.rs</code> (3 places, 3 reads)</summary>
 
 <details>
 <summary><code>has_basic</code> (1 read)</summary>
 
 - `is_basic_pokemon` (1): Setup and mulligans: a hand with no Basic Pokémon is a mulligan.
-
-</details>
-
-<details>
-<summary><code>energy_counted</code> (1 read)</summary>
-
-- `Kind::Energy` (1): The goal's own words: Energy attached for Any counts Energy cards, and Energy cards pay attack costs.
 
 </details>
 
