@@ -2,7 +2,8 @@
 //! kind's behaviour, through the engine.
 
 use crate::cards::testing::{
-    UNSUPPORTED_TOOL, assert_checks, in_hand, last_changes, your_turn_1, your_turn_1_going_second,
+    BLANK_SUPPORTER, UNSUPPORTED_TOOL, assert_checks, in_hand, last_changes, your_turn_1,
+    your_turn_1_going_second,
 };
 use crate::cards::{Status, status, testing};
 use crate::engine::{Command, Reason, Session};
@@ -10,9 +11,6 @@ use crate::game::action::{ActionKind, ChangeKind, Loc, Zone};
 
 const MAKUHITA: &str = "MEG-72";
 const FIGHTING: &str = "MEE-6";
-/// Team Rocket's Petrel (ASC-207): "Search your deck for a Trainer card, reveal it, and put
-/// it into your hand. Then, shuffle your deck."
-const PETREL: &str = "ASC-207";
 /// Cook (TWM-147): "Heal 70 damage from your Active Pokémon."
 const COOK: &str = "TWM-147";
 
@@ -42,27 +40,35 @@ fn deck(extra: &[(&str, u32)]) -> Vec<(String, u32)> {
 
 #[test]
 fn an_unsupported_supporter_plays_goes_to_the_discard_and_blocks_a_second() {
-    unsupported(PETREL);
+    unsupported(BLANK_SUPPORTER);
     unsupported(COOK);
-    let hand = [MAKUHITA, PETREL, COOK, FIGHTING, FIGHTING, FIGHTING, FIGHTING];
+    let hand = [
+        MAKUHITA,
+        BLANK_SUPPORTER,
+        COOK,
+        FIGHTING,
+        FIGHTING,
+        FIGHTING,
+        FIGHTING,
+    ];
     let mut s = your_turn_1_going_second(
-        deck(&[(PETREL, 4), (COOK, 4)]),
+        deck(&[(BLANK_SUPPORTER, 4), (COOK, 4)]),
         &hand,
         0,
         &[FIGHTING; 6],
         FIGHTING,
     );
-    let petrel = in_hand(&s, PETREL)[0];
+    let blank = in_hand(&s, BLANK_SUPPORTER)[0];
     let cook = in_hand(&s, COOK)[0];
     let hand_before = s.state().players[0].hand.len();
-    assert_eq!(offered(&s, &Command::PlayCard { card: petrel }), Some(Ok(())));
-    s.submit(Command::PlayCard { card: petrel }).unwrap();
+    assert_eq!(offered(&s, &Command::PlayCard { card: blank }), Some(Ok(())));
+    s.submit(Command::PlayCard { card: blank }).unwrap();
     let node = s.record().nodes.last().unwrap();
     assert_eq!(
         node.action.kind,
         ActionKind::PlayCard {
             player: 0,
-            card: petrel
+            card: blank
         }
     );
     // Blank: it goes through pending to the discard pile, and nothing else happens.
@@ -70,16 +76,16 @@ fn an_unsupported_supporter_plays_goes_to_the_discard_and_blocks_a_second() {
         last_changes(&s),
         [
             ChangeKind::Move {
-                cards: vec![petrel],
+                cards: vec![blank],
                 to: at(Zone::Pending),
             },
             ChangeKind::Move {
-                cards: vec![petrel],
+                cards: vec![blank],
                 to: at(Zone::Discard),
             },
         ]
     );
-    assert_eq!(s.state().players[0].discard, [petrel]);
+    assert_eq!(s.state().players[0].discard, [blank]);
     assert_eq!(s.state().players[0].hand.len(), hand_before - 1);
     // It still counts as the turn's Supporter.
     assert_eq!(
@@ -91,11 +97,19 @@ fn an_unsupported_supporter_plays_goes_to_the_discard_and_blocks_a_second() {
 
 #[test]
 fn an_unsupported_supporter_cannot_be_played_going_first_on_turn_1() {
-    let hand = [MAKUHITA, PETREL, FIGHTING, FIGHTING, FIGHTING, FIGHTING, FIGHTING];
-    let s = your_turn_1(deck(&[(PETREL, 4)]), &hand, 0, &[FIGHTING; 6], FIGHTING);
-    let petrel = in_hand(&s, PETREL)[0];
+    let hand = [
+        MAKUHITA,
+        BLANK_SUPPORTER,
+        FIGHTING,
+        FIGHTING,
+        FIGHTING,
+        FIGHTING,
+        FIGHTING,
+    ];
+    let s = your_turn_1(deck(&[(BLANK_SUPPORTER, 4)]), &hand, 0, &[FIGHTING; 6], FIGHTING);
+    let blank = in_hand(&s, BLANK_SUPPORTER)[0];
     assert_eq!(
-        offered(&s, &Command::PlayCard { card: petrel }),
+        offered(&s, &Command::PlayCard { card: blank }),
         Some(Err(Reason::FirstTurnGoingFirst))
     );
 }

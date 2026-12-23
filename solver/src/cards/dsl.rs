@@ -1194,6 +1194,15 @@ pub fn pokemon() -> Filter {
     }
 }
 
+/// "a Trainer card": an Item, a Pokémon Tool, a Supporter or a Stadium. Added by Team Rocket's
+/// Petrel ASC-207.
+pub fn trainer_card() -> Filter {
+    Filter {
+        all: vec![Property::Trainer],
+        or: None,
+    }
+}
+
 /// "a Supporter": a Supporter card.
 pub fn supporter() -> Filter {
     Filter {
@@ -1306,12 +1315,21 @@ impl Filter {
         self
     }
 
-    /// "Lillie's Pokémon" (`pokemon().of_trainer("Lillie's")`): a Pokémon whose name starts
-    /// with that trainer's name and a space ("Lillie's Clefairy ex").
-    pub fn of_trainer(mut self, trainer: &'static str) -> Filter {
+    /// "that has "Team Rocket" in its name": a card of any kind whose name has these words in it,
+    /// whole words anywhere ("Team Rocket's Petrel"). Added by Team Rocket's Transceiver ASC-209.
+    pub fn with_in_name(mut self, words: &'static str) -> Filter {
         assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
-        self.all.push(Property::Trainers(trainer));
+        self.all.push(Property::InName(words));
         self
+    }
+
+    /// "Lillie's Pokémon" (`pokemon().of_trainer("Lillie's")`): a Pokémon with that trainer's
+    /// name in its own, read as `with_in_name` reads it ("Lillie's Clefairy ex").
+    pub fn of_trainer(mut self, trainer: &'static str) -> Filter {
+        if !self.all.contains(&Property::Pokemon) {
+            self.all.push(Property::Pokemon);
+        }
+        self.with_in_name(trainer)
     }
 
     /// "non-Darkness" in "a Basic non-Darkness Pokémon": not a Pokémon of that type, nor an

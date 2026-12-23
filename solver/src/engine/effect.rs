@@ -507,6 +507,8 @@ pub enum Property {
     HpAtMost(u32),
     /// No Rule Box (Pokémon ex, Mega Evolution Pokémon ex).
     NoRuleBox,
+    /// A Trainer card of any kind: an Item, a Pokémon Tool, a Supporter or a Stadium.
+    Trainer,
     /// A Supporter card.
     Supporter,
     /// An Item card.
@@ -526,8 +528,9 @@ pub enum Property {
     Ancient,
     /// A Pokémon ex (Mega Evolution Pokémon ex too).
     Ex,
-    /// A trainer's Pokémon ("Lillie's Pokémon"): its name starts with this and a space.
-    Trainers(&'static str),
+    /// These words in its name, whole words anywhere in it: "has "Team Rocket" in its name", and
+    /// a trainer's Pokémon ("Lillie's Pokémon", with `Pokemon`).
+    InName(&'static str),
     /// Not a card with this name ("except any Pecharunt ex").
     NotNamed(&'static str),
     /// Not of this type ("non-Darkness"): not a Pokémon of it, nor an Energy that provides it.
@@ -644,6 +647,7 @@ impl Filter {
             Property::Energy => card.kind == Kind::Energy,
             Property::HpAtMost(hp) => card.hp.is_some_and(|h| h <= *hp),
             Property::NoRuleBox => card.rule_box().is_none(),
+            Property::Trainer => card.kind == Kind::Trainer,
             Property::Supporter => card.is_supporter(),
             Property::Item => card.kind == Kind::Trainer && card.trainer.as_deref() == Some("Item"),
             Property::Tool => card.is_tool(),
@@ -655,17 +659,19 @@ impl Filter {
                 card.kind == Kind::Pokemon && card.tags.iter().any(|t| t == "Ancient")
             }
             Property::Ex => card.kind == Kind::Pokemon && card.tags.iter().any(|t| t == "ex"),
-            Property::Trainers(trainer) => {
-                card.kind == Kind::Pokemon
-                    && card
-                        .name
-                        .strip_prefix(trainer)
-                        .is_some_and(|rest| rest.starts_with(' '))
-            }
+            Property::InName(words) => has_in_name(&card.name, words),
             Property::NotNamed(name) => card.name != *name,
             Property::NotOfType(t) => !of_type(card, *t),
         }) || self.or.as_ref().is_some_and(|f| f.passes(card))
     }
+}
+
+/// Whether the name has these words in it, as whole words: "Team Rocket" is in "Team Rocket's
+/// Petrel", "N's" in "N's Zorua".
+fn has_in_name(name: &str, words: &str) -> bool {
+    let ends = |c: Option<char>| !c.is_some_and(char::is_alphanumeric);
+    name.match_indices(words)
+        .any(|(at, _)| ends(name[..at].chars().next_back()) && ends(name[at + words.len()..].chars().next()))
 }
 
 /// A Pokémon of the type, or an Energy that provides it.

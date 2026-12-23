@@ -266,6 +266,7 @@ card that added it. Read the doc comment before using a word.
 | `pokemon()` | a Pokémon | Ultra Ball |
 | `basic_pokemon()` | a Basic Pokémon | Buddy-Buddy Poffin |
 | `evolution_pokemon()` | an Evolution Pokémon (Stage 1 or 2) | Hilda |
+| `trainer_card()` | a Trainer card (an Item, a Pokémon Tool, a Supporter or a Stadium) | Team Rocket's Petrel |
 | `supporter()` | a Supporter | Meowth ex |
 | `item()` | an Item card | Item Search Item (test-only) |
 | `pokemon_tool()` | a Pokémon Tool card | the map's Tool action (M6c 05) |
@@ -276,7 +277,8 @@ card that added it. Read the doc comment before using a word.
 | `.without_rule_box()` | "that doesn't have a Rule Box" | Poké Pad |
 | `.hp_at_most(n)` | "with 70 HP or less" (printed HP) | Buddy-Buddy Poffin |
 | `.of_type(Fighting)` | "a Basic Fighting Energy card", "a Basic Fighting Pokémon" (any type) | Fighting Gong |
-| `.of_trainer("Lillie's")` | "Lillie's Pokémon" (the name starts with it) | Lillie's Pearl |
+| `.with_in_name("Team Rocket")` | "that has "Team Rocket" in its name", a card of any kind (whole words, anywhere in the name) | Team Rocket's Transceiver |
+| `.of_trainer("Lillie's")` | "Lillie's Pokémon": a Pokémon with it in its name, read the same way | Lillie's Pearl |
 | `.except_named("Pecharunt ex")` | "except any Pecharunt ex" | Pecharunt ex |
 | `.not_of_type(Darkness)` | "a Basic non-Darkness Pokémon" (not of that type) | Risky Ruins |
 | `.or(filter)` | "a Pokémon or a Basic Energy card" (one `.or` per filter; a property after it panics) | Night Stretcher |

@@ -31,7 +31,7 @@ any card that neither draws, searches nor is a piece of the line.
 
 ## 2. Dragapult ex: Recon Directive, Ultra Ball and Rosa's Encouragement (waits)
 
-- **Waits for:** Drakloak, Dragapult ex, Rosa's Encouragement.
+- **Waits for:** Drakloak, Rosa's Encouragement.
 - **Goal:** Dragapult ex can use Phantom Dive (Fire, Psychic).
 - **In play:** Drakloak Active; Drakloak and Dreepy on the Bench. No Energy attached.
 - **Hand:** Rosa's Encouragement, Poké Pad, Fire Energy, Boss's Orders.
@@ -53,7 +53,7 @@ any card that neither draws, searches nor is a piece of the line.
 
 ## 3. Dragapult ex: Nighttime Mine in the way (waits)
 
-- **Waits for:** Dragapult ex, Crispin, Chien-Pao (SSP 56, Snow Sink).
+- **Waits for:** Crispin, Chien-Pao (SSP 56, Snow Sink).
 - **Goal:** Dragapult ex can use Phantom Dive. Nighttime Mine makes a Tera Pokémon's attack cost
   1 Colorless more.
 - **In play:** Dragapult ex Active, no Energy; Nighttime Mine; 2 free Bench spots.
@@ -66,9 +66,8 @@ any card that neither draws, searches nor is a piece of the line.
   With only 1 free Bench spot no line works, 0%.
 - **Filled in:** the search cards in hand, no Energy attached yet, 2 free Bench spots.
 
-## 4. Alakazam: Meowth ex for Petrel for Rare Candy (waits)
+## 4. Alakazam: Meowth ex for Petrel for Rare Candy (a test)
 
-- **Waits for:** Team Rocket's Petrel.
 - **Goal:** Alakazam (MEG 56) can use Powerful Hand (Psychic).
 - **In play:** Abra Active, no Energy; a free Bench spot.
 - **Hand:** Meowth ex, Alakazam. No Kadabra left anywhere.
@@ -77,13 +76,13 @@ any card that neither draws, searches nor is a piece of the line.
 - **Line:** Meowth ex finds Petrel, Petrel finds Rare Candy, Alakazam evolves and Psychic Draw
   draws 3 of the 18 left for a Psychic Energy.
 - **Odds: 44.24%** (361/816).
-- **Mistake:** Meowth ex for Lillie's Determination, which shuffles Alakazam away, 6.30%.
-- **Filled in:** Abra Active, the deck. The out, a Psychic Energy to attack with, is confirmed by the
-  owner.
+- **Mistake:** Meowth ex for Lillie's Determination, which shuffles Alakazam away, 6.30% (651/10336).
+- **Filled in:** Abra Active, the deck, 5 Prize cards left (so Lillie's Determination draws 6). The
+  out, a Psychic Energy to attack with, is confirmed by the owner.
 
 ## 5. Mega Rayquaza ex: 7 Energy, Fezandipiti ex or a second Rayquaza (waits)
 
-- **Waits for:** Mega Rayquaza ex, Terapagos ex, Fezandipiti ex, Crispin, Glass Trumpet, Cyrano,
+- **Waits for:** Mega Rayquaza ex, Terapagos ex, Fezandipiti ex, Crispin, Glass Trumpet,
   and a goal the language can't say yet: an amount of Energy in total, across all your Pokémon
   (owner: the total only, no count for the Bench), of Fire and Lightning together.
 - **Goal:** Mega Rayquaza ex can use Storm Emerald, with at least 7 Fire and Lightning Energy on

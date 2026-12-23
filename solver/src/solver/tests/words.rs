@@ -501,6 +501,7 @@ fn filters() -> Vec<(&'static str, Vec<(String, Row)>)> {
     let of_types = |f: fn(Type) -> Filter| each_of(&types(), |t| read(f(t)));
     let mut out: Vec<(&str, Vec<(String, Row)>)> = [
         ("pokemon", pokemon()),
+        ("trainer_card", trainer_card()),
         ("supporter", supporter()),
         ("any_card", any_card()),
         ("item", item()),
@@ -513,6 +514,7 @@ fn filters() -> Vec<(&'static str, Vec<(String, Row)>)> {
         ("or", pokemon().or(energy())),
         ("hp_at_most", any_card().hp_at_most(70)),
         ("without_rule_box", any_card().without_rule_box()),
+        ("with_in_name", any_card().with_in_name("X")),
         ("of_trainer", any_card().of_trainer("X")),
         ("except_named", any_card().except_named("X")),
         ("tera", any_card().tera()),

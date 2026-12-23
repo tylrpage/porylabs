@@ -597,6 +597,10 @@ const PECHARUNT_EX: &str = "SFA-39"; // switches in a Benched Darkness Pokémon,
 const SABLEYE: &str = "TEF-107"; // Basic, Darkness, Retreat Cost 1
 const FLUTTER_MANE: &str = "PRE-43"; // Active: the opponent's Active has no Abilities
 const RARE_CANDY: &str = "MEG-125";
+const DREEPY: &str = "ASC-158"; // Basic, Retreat Cost 1
+const PIDOVE: &str = "BLK-71"; // Basic, Retreat Cost 1
+const UNFEZANT: &str = "BLK-73"; // Stage 2 from Pidove, no Ability, Retreat Cost 0
+const DRAGAPULT_EX: &str = "ASC-160"; // Stage 2 from Dreepy, no Ability, Retreat Cost 1
 const WONDROUS_PATCH: &str = "PFL-94"; // Basic Psychic Energy, discard pile to a Benched Psychic Pokémon
 const ABRA: &str = "MEG-54"; // Basic, Psychic, Retreat Cost 1
 const PSYCHIC: &str = "MEE-5";
@@ -606,7 +610,7 @@ const LIVELY_STADIUM: &str = "SSP-180"; // each Basic has 30 more HP
 const EEVEE: &str = "TWM-135"; // Basic, Colorless
 const UMBREON: &str = "30C-91"; // from Eevee, Darkness, Retreat Cost 1
 const DUDUNSPARCE: &str = "PRE-80"; // draws 3, then goes into the deck
-const FILLER: &str = "ASC-160";
+const FILLER: &str = crate::cards::testing::FILLER_STAGE_2;
 
 /// Each a Pokémon's stack and what is attached, the Active first; the deck is `deck` and 5 cards
 /// that do nothing here.
@@ -867,4 +871,39 @@ fn a_condition_still_wants_its_pokemon_when_it_may_be_knocked_out() {
     };
     let odds = odds(&b, &goal);
     assert!(close(odds, 5.0 / 7.0), "{odds}");
+}
+
+/// Rare Candy puts Dragapult ex on the Active Dreepy, which wakes it up, and the Fighting Energy
+/// pays its Retreat Cost of 1 for Makuhita: 100%. Dragapult ex draws and searches nothing, so waking the
+/// Active up is all it is wanted for. In the deck with a draw it is told apart: Draw 2 Pokémon finds it
+/// among the 7 in 2 of 7.
+#[test]
+fn a_pokemon_put_on_the_active_by_an_effect_wakes_it_up() {
+    let goal = in_play(MAKUHITA, Place::Active);
+    let dreepy_asleep = |hand: &[&'static str], deck: &[&'static str]| Board {
+        asleep: true,
+        ..board(
+            &[(&[DREEPY], &[]), (&[MAKUHITA], &[]), (&[DRAW_2_POKEMON], &[])],
+            hand,
+            deck,
+        )
+    };
+    let in_hand = odds(&dreepy_asleep(&[FIGHTING, RARE_CANDY, DRAGAPULT_EX], &[]), &goal);
+    assert!(close(in_hand, 1.0), "{in_hand}");
+    let to_draw = dreepy_asleep(&[FIGHTING, RARE_CANDY], &[DRAGAPULT_EX, SOLROCK]);
+    let to_draw = odds(&to_draw, &goal);
+    assert!(close(to_draw, 2.0 / 7.0), "{to_draw}");
+}
+
+/// The same for a Retreat Cost: with no Energy, Rare Candy puts Unfezant (Retreat Cost 0) on the Active
+/// Pidove (1), which then retreats for Makuhita.
+#[test]
+fn a_pokemon_put_on_the_active_by_an_effect_makes_it_cheaper_to_retreat() {
+    let b = board(
+        &[(&[PIDOVE], &[]), (&[MAKUHITA], &[])],
+        &[RARE_CANDY, UNFEZANT],
+        &[],
+    );
+    let odds = odds(&b, &in_play(MAKUHITA, Place::Active));
+    assert!(close(odds, 1.0), "{odds}");
 }

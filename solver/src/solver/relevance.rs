@@ -1035,6 +1035,7 @@ impl<'a> Relevance<'a> {
         for play in &now.game {
             self.played_by_the_rules(play, now, i, w);
         }
+        self.put_on_by_an_effect(now, i, w);
         let Some(def) = def else { return };
         for run in &now.runs[i] {
             if !self.helps(run, run.of, now, w) {
@@ -1063,6 +1064,26 @@ impl<'a> Relevance<'a> {
                     w.in_play.insert(print);
                 }
             }
+        }
+    }
+
+    /// Wants this card in play when an effect may put it on top of a Pokémon and that may free the
+    /// Active, as the game's own evolving does.
+    fn put_on_by_an_effect(&self, now: &Now<'a, '_>, i: usize, w: &mut Wants<'a>) {
+        let (print, _, card, _) = self.prints[i];
+        if !w.active || w.in_play.contains(print) {
+            return;
+        }
+        let frees = |m: &Move| {
+            m.whose.yours()
+                && matches!(m.to, At::Evolving(_))
+                && m.cards.passes(card)
+                && self.may_be_at(m.from, now, i)
+                && self.frees_the_active(m.to, now, card)
+        };
+        if self.any_run(now, |run| run.does.moves.iter().any(frees)) {
+            w.loose.insert(print);
+            w.in_play.insert(print);
         }
     }
 

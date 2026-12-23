@@ -31,7 +31,7 @@ pub const DRAW_4_SUPPORTER: &str = "TEST-5";
 pub const DAMAGE_ITEM: &str = "TEST-6";
 /// An Item whose effect (doing nothing) is of a kind no speed-up rule has classified.
 pub const UNCLASSIFIED_ITEM: &str = "TEST-7";
-/// An Item that searches up to 2 Pokémon into the hand (no real card file does yet).
+/// An Item that searches up to 2 Pokémon into the hand, of any kind.
 pub const SEARCH_2_ITEM: &str = "TEST-8";
 /// A Basic Pokémon whose Ability is a plain draw: "Once during your turn, you may draw 2
 /// cards." (the line rules read a drawing Ability by its effect, not Lunar Cycle's name).
@@ -153,7 +153,7 @@ pub const GATHERING_POKEMON: &str = "TEST-31";
 
 /// A test-only Item that searches the deck for an Item: "Search your deck for an Item card,
 /// reveal it, and put it into your hand. Then, shuffle your deck." (`test_only/item_search_item.rs`):
-/// no real card file searches for an Item yet.
+/// a search for an Item and nothing else (Secret Box's comes with three more).
 pub const ITEM_SEARCH_ITEM: &str = "TEST-32";
 
 /// A test-only Item that searches the deck for any card: "Search your deck for a card and put
@@ -171,6 +171,9 @@ pub const MAKUHITA_DRAW_POKEMON: &str = "TEST-35";
 /// attacks: a blank Stage 2 for Rare Candy, devolving and the In play goals (Alakazam MEG-56
 /// was one until it got its card file).
 pub const BLANK_STAGE_2: &str = "TEST-44";
+/// A test-only Stage 2 that evolves from no card there is, with a Rule Box and no text: it fills
+/// a board's deck, prizes and hand (Dragapult ex did until it got its card file).
+pub const FILLER_STAGE_2: &str = "TEST-62";
 
 /// A test-only Basic Pokémon whose Ability places damage counters: "Once during your turn, you
 /// may put 3 damage counters on your opponent's Active Pokémon." (`test_only/hexing_test_pokemon.rs`):
@@ -241,7 +244,6 @@ pub const ATTACK_DISCOUNT_ITEM: &str = "TEST-58";
 /// card, once one gets a card file.
 pub const USED_AS_BLANK: &[&str] = &[
     "ASC-159", // Drakloak
-    "ASC-160", // Dragapult ex
 ];
 
 const TEST_ONLY_CARDS: &str = r#"[
@@ -404,7 +406,11 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "trainer", "name": "Energy Hand Draw Supporter", "trainer": "Supporter", "id": "TEST-60",
      "rules": ["Discard all Basic Energy cards from your hand, and draw a card for each card you discarded in this way."]},
     {"kind": "trainer", "name": "New Hand Item", "trainer": "Item", "id": "TEST-61",
-     "rules": ["Discard your hand and draw 3 cards."]}
+     "rules": ["Discard your hand and draw 3 cards."]},
+    {"kind": "pokemon", "name": "Filler Test Pokémon ex", "stage": "Stage 2", "evolvesFrom": "No Pokémon", "hp": 320,
+     "types": ["Dragon"], "tags": ["Tera", "ex"], "abilities": [],
+     "attacks": [{"name": "Fill", "cost": ["Colorless"], "damage": "70", "text": ""}],
+     "retreat": 1, "rules": [], "id": "TEST-62"}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

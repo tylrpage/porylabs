@@ -35,15 +35,14 @@ use crate::solver::{Expand, Place, Question, SolveError, Thinning, odds_within};
 
 const ABRA: &str = "MEG-54";
 const PSYCHIC: &str = "MEE-5";
-/// Dragapult ex, a Stage 2 with nothing to evolve on any board and no card file: it fills the
-/// deck, the prizes and the hand.
-const FILLER: &str = "ASC-160";
+/// A Stage 2 that evolves from nothing, and has no text: it fills the deck, the prizes and the hand.
+const FILLER: &str = crate::cards::testing::FILLER_STAGE_2;
 
 /// Tried first, in order, for a card that passes a filter.
 const USUAL: [&str; 7] = [SOLROCK, MAKUHITA, FIGHTING, PSYCHIC, ABRA, HARIYAMA, POKE_PAD];
 
 /// The most positions of the plain reference's search of one question.
-pub(super) const MOST: u64 = 60_000;
+pub(super) const MOST: u64 = 600_000;
 
 /// The suite runs one board in this many.
 const PART: usize = 12;

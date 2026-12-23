@@ -404,6 +404,7 @@ fn property(property: &Property) -> Sort {
         | Property::Energy
         | Property::HpAtMost(_)
         | Property::NoRuleBox
+        | Property::Trainer
         | Property::Supporter
         | Property::Item
         | Property::Tool
@@ -412,7 +413,7 @@ fn property(property: &Property) -> Sort {
         | Property::Tera
         | Property::Ancient
         | Property::Ex
-        | Property::Trainers(_)
+        | Property::InName(_)
         | Property::NotNamed(_)
         | Property::NotOfType(_) => Read(As::Filter, DATA),
         Property::Stage(s) => stage(*s),

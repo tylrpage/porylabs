@@ -165,6 +165,7 @@ pub(crate) mod testing;
 mod unsupported;
 
 mod asc;
+mod blk;
 mod cri;
 mod dri;
 mod jtg;
@@ -198,6 +199,7 @@ const ALL: &[fn() -> CardDef] = &[
     asc::air_balloon::def,
     asc::boss_s_orders::def,
     asc::buddy_buddy_poffin::def,
+    asc::dragapult_ex::def,
     asc::fighting_gong::def,
     set_30c::exeggcute::def,
     set_30c::poke_pad::def,
@@ -207,12 +209,16 @@ const ALL: &[fn() -> CardDef] = &[
     asc::lunatone::def,
     asc::mega_lucario_ex::def,
     asc::munkidori::def,
+    asc::n_s_pp_up::def,
     asc::night_stretcher::def,
     asc::nighttime_mine::def,
     asc::psyduck::def,
     asc::riolu::def,
     asc::solrock::def,
+    asc::team_rocket_s_petrel::def,
+    asc::team_rocket_s_transceiver::def,
     asc::tool_scrapper::def,
+    blk::genesect_ex::def,
     cri::special_red_card::def,
     dri::cynthia_s_power_weight::def,
     dri::sacred_ash::def,
@@ -248,6 +254,7 @@ const ALL: &[fn() -> CardDef] = &[
     por::judge::def,
     por::meowth_ex::def,
     por::telepathic_psychic_energy::def,
+    ssp::cyrano::def,
     ssp::enriching_energy::def,
     ssp::fuecoco::def,
     ssp::latias_ex::def,
@@ -260,7 +267,9 @@ const ALL: &[fn() -> CardDef] = &[
     tef::mr_mime::def,
     tef::sableye::def,
     tef::zeraora::def,
+    twm::lana_s_aid::def,
     twm::lucky_helmet::def,
+    twm::secret_box::def,
     wht::brave_bangle::def,
     wht::hilda::def,
 ];

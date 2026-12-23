@@ -6,13 +6,20 @@
 //! that asks both solvers in the browser's build (`web/scripts/solvers/`).
 
 use super::can_attack::{active, attach, benched, can_attack, decklist};
-use super::inert::{LUNATONE, SOLROCK, play_first};
+use super::inert::{LUNATONE, MEOWTH_EX, SOLROCK, play_first};
 use super::*;
+use crate::cards::testing::{after_taking_a_prize, in_hand, with_changes, with_in_discard};
+use crate::engine::{ChoiceKind, Command, Pause, Pick};
+use crate::game::action::{ChangeKind, Loc, NewCard, Zone};
 use crate::solver::forward::{Found, Odds, forward};
 use crate::solver::{Expand, Question, Thinning};
 
 const NIGHT_STRETCHER: &str = "SFA-61"; // Item: a Pokémon or Basic Energy from the discard pile
 const FIGHTING_GONG: &str = "ASC-187"; // Item: a Basic Fighting Energy or Basic Fighting Pokémon
+const ABRA: &str = "MEG-54"; // Basic, Psychic
+const ALAKAZAM: &str = "MEG-56"; // Stage 2, draws 3 when it evolves; Powerful Hand {P}
+const RARE_CANDY: &str = "MEG-125"; // Item: a Basic Pokémon in play to its Stage 2
+const PETREL: &str = "ASC-207"; // Supporter: any Trainer card
 
 /// A line: the board it starts from (the end of the session's record), its goal, and its exact
 /// odds.
@@ -33,8 +40,14 @@ impl Line {
 }
 
 /// Every line.
-fn lines() -> [Line; 3] {
-    [retreat_for_the_energy(), no_lunatone(), ultra_ball_first()]
+fn lines() -> [Line; 5] {
+    [
+        retreat_for_the_energy(),
+        no_lunatone(),
+        petrel_for_rare_candy(),
+        lillies_instead_of_petrel(),
+        ultra_ball_first(),
+    ]
 }
 
 /// The forward search's odds at the end of the session's record.
@@ -116,6 +129,83 @@ fn no_lunatone() -> Line {
     }
 }
 
+/// Going second, your turn 2, 5 Prize cards left (Lillie's Determination draws 6): Abra Active since
+/// last turn, no Energy. In hand: Meowth ex and Alakazam. The prizes are known, and no Kadabra
+/// is left. The deck's 20: Team Rocket's Petrel, Rare Candy, 3 Psychic Energy, 2 Lillie's
+/// Determination, 13 that can't help.
+fn abra_with_meowth_ex_and_alakazam() -> Session<'static> {
+    let deck = decklist(&[
+        (ABRA, 1),
+        (ALAKAZAM, 1),
+        (MEOWTH_EX, 1),
+        (POKE_PAD, 1),
+        (PETREL, 1),
+        (RARE_CANDY, 1),
+        (PSYCHIC, 3),
+        (LILLIES_DETERMINATION, 2),
+    ]);
+    let hand = [ABRA, ALAKAZAM, POKE_PAD, HARIYAMA, HARIYAMA, HARIYAMA, HARIYAMA];
+    let prizes = [MEOWTH_EX, HARIYAMA, HARIYAMA, HARIYAMA, HARIYAMA, HARIYAMA];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, HARIYAMA);
+    next_turn(&mut s, HARIYAMA);
+    // The Prize card taken is Meowth ex. The Hariyama in hand, and 25 more off the deck, are in the
+    // discard pile.
+    let s = after_taking_a_prize(s);
+    let s = with_in_discard(&s, &in_hand(&s, HARIYAMA));
+    let next = s.state().cards.keys().max().unwrap() + 1000;
+    let discarded = ChangeKind::FromDeck {
+        player: 0,
+        cards: (next..next + 25)
+            .map(|id| NewCard {
+                id,
+                card: Some(HARIYAMA.into()),
+            })
+            .collect(),
+        to: Loc {
+            zone: Zone::Discard,
+            player: None,
+        },
+        seen: None,
+    };
+    let mut s = with_changes(&s, vec![discarded]);
+    play_first(&mut s, POKE_PAD);
+    let me = &s.state().players[0];
+    assert_eq!((me.deck.size(), me.prizes.len(), me.hand.len()), (20, 5, 2));
+    s
+}
+
+/// Alakazam to attack with Powerful Hand {P}. Meowth ex finds Petrel, Petrel finds Rare Candy,
+/// Alakazam evolves from Abra and Psychic Draw draws 3 of the 18 left, for 1 of the 3 Psychic Energy:
+/// 1 - C(15,3) / C(18,3) = 361/816.
+fn petrel_for_rare_candy() -> Line {
+    Line {
+        name: "4, Meowth ex for Petrel for Rare Candy",
+        board: abra_with_meowth_ex_and_alakazam(),
+        goal: can_attack(ALAKAZAM, "Powerful Hand"),
+        odds: 361.0 / 816.0,
+    }
+}
+
+/// Its mistake: Meowth ex has found Lillie's Determination, which shuffles Alakazam away. 6 of the 20
+/// cards then have to hold Alakazam and Rare Candy, and a Psychic Energy among them or among the 3
+/// of the 14 left that Psychic Draw draws:
+/// (C(18,4) - C(15,4) * C(11,3) / C(14,3)) / C(20,6) = 651/10336.
+fn lillies_instead_of_petrel() -> Line {
+    let mut s = abra_with_meowth_ex_and_alakazam();
+    let card = in_hand(&s, MEOWTH_EX)[0];
+    s.submit(Command::PlayBasic { card }).unwrap();
+    assert!(matches!(s.pause(), Pause::Choice(c) if c.kind == ChoiceKind::May));
+    s.answer(&[Pick::Card(card)]).unwrap();
+    s.answer(&[Pick::Print(LILLIES_DETERMINATION.into())]).unwrap();
+    assert_eq!(s.pause(), &Pause::Commands(0));
+    Line {
+        name: "4, its mistake: Meowth ex for Lillie's Determination",
+        board: s,
+        goal: can_attack(ALAKAZAM, "Powerful Hand"),
+        odds: 651.0 / 10336.0,
+    }
+}
+
 /// The choice of test line 7 with cards that have files: Ultra Ball could take Mega Lucario ex,
 /// but Lillie's Determination shuffles it back, so playing it first only discards 2 cards that
 /// can't help. Going second with 6 Prize cards: draw 8. The deck's 46 hold 10 Mega Lucario ex and
@@ -159,6 +249,16 @@ fn retreating_for_the_energy_lunar_cycle_discards() {
 #[test]
 fn without_lunatone_the_same_board_has_no_line() {
     no_lunatone().check();
+}
+
+#[test]
+fn meowth_ex_finds_petrel_which_finds_rare_candy() {
+    petrel_for_rare_candy().check();
+}
+
+#[test]
+fn meowth_ex_for_lillies_determination_shuffles_alakazam_away() {
+    lillies_instead_of_petrel().check();
 }
 
 #[test]

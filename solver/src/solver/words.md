@@ -17,7 +17,7 @@ Each row is a value of the word's fields, and what its description says:
 
 What a card may do now, what it costs and which cards it takes at least are the engine's.
 
-**163 words: 95 read, 58 needing nothing, 10 not known for some value** (6 of those only for what they may bring besides what is read).
+**165 words: 97 read, 58 needing nothing, 10 not known for some value** (6 of those only for what they may bring besides what is read).
 
 ## Not known
 
@@ -678,7 +678,7 @@ What a `provided`, a `when`, an `instead` or a continuous effect's `.when` check
 </details>
 
 <details>
-<summary><b>Filters</b> (18 words: 18 read, 0 needing nothing, 0 not known for some value)</summary>
+<summary><b>Filters</b> (20 words: 20 read, 0 needing nothing, 0 not known for some value)</summary>
 
 Which cards a step takes or a need asks for: passed on as written, and whether a card passes is the engine's.
 
@@ -766,7 +766,7 @@ Which cards a step takes or a need asks for: passed on as written, and whether a
 <details>
 <summary><code>of_trainer</code>: read</summary>
 
-- a card that is `Trainers("X")`
+- a card that is `Pokemon` and `InName("X")`
 
 </details>
 
@@ -818,6 +818,20 @@ Which cards a step takes or a need asks for: passed on as written, and whether a
 <summary><code>tera</code>: read</summary>
 
 - a card that is `Tera`
+
+</details>
+
+<details>
+<summary><code>trainer_card</code>: read</summary>
+
+- a card that is `Trainer`
+
+</details>
+
+<details>
+<summary><code>with_in_name</code>: read</summary>
+
+- a card that is `InName("X")`
 
 </details>
 

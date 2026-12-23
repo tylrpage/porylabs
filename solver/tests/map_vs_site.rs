@@ -318,7 +318,8 @@ fn node_23_riolu_is_active_is_valued_over_the_coarse_prizes_groups() {
     assert_eq!(a.stop, Stop::Explored, "{}", a.dump);
     assert!(a.ceiling - a.floor < 1e-12, "{}", a.dump);
     assert_eq!(format!("{:.2}", a.floor * 100.0), "99.91", "{}", a.dump);
-    assert!(a.positions < 3_000, "{} positions\n{}", a.positions, a.dump);
+    // 11,029 since Team Rocket's Petrel got its card file (#274): it finds any Trainer card of the deck.
+    assert!(a.positions < 12_000, "{} positions\n{}", a.positions, a.dump);
     let line: Vec<&str> = a.line.iter().map(|p| p.way.as_str()).collect();
     assert!(line.contains(&"Fighting Gong"), "{line:?}\n{}", a.dump);
     assert_eq!(line.last(), Some(&"retreat"), "{}", a.dump);

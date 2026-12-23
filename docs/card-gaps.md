@@ -10,8 +10,6 @@ file lands.
   ASC-113 (Aura Jab; its Mega Brave has a card file); nearest word attaches one card to one
   Pokémon.
 - **Look at the top N cards, take some** (1): Bug Catching Set PRE-102.
-- **Item / Tool / Stadium filters in `dsl.rs`** (1): Secret Box TWM-163 (everything else
-  exists; best next candidate for the main session).
 - **Discard an Energy from the opponent's Active** (1): Goldeen PRE-20 (Whirlpool).
 - **Ability condition ("has the Festival Lead Ability")** (1): Thwackey TWM-15.
 
