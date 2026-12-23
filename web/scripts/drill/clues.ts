@@ -44,7 +44,7 @@ function share({ sets, entries }: Lists, set: number): number {
 }
 
 /**
- * The why for these cards, or undefined when no few of them settle it. `right` are the right answers, likeliest first, and `choices` the archetypes
+ * The why for these cards and the cards it names, or undefined when no few of them settle it. `right` are the right answers, likeliest first, and `choices` the archetypes
  * offered, if any: the others then need not be ruled out. `lists` has the copies of every list played.
  */
 export function clueText(
@@ -52,7 +52,7 @@ export function clueText(
   right: string[],
   choices: string[] | undefined,
   lists: Map<string, { counts: Record<string, number> }[]>,
-): string | undefined {
+): { why: string; clue: string[] } | undefined {
   const decks: Lists[] = [...lists]
     .filter(([name]) => right.includes(name) || !choices || choices.includes(name))
     .map(([archetype, entries]) => {
@@ -90,7 +90,7 @@ export function clueText(
   }
   return undefined
 
-  function sentences(set: number, nearly: boolean): string {
+  function sentences(set: number, nearly: boolean): { why: string; clue: string[] } {
     const clue = cards.flatMap(({ name }, i) => (set & (1 << i) ? [{ name, bit: 1 << i }] : []))
     const names = all(clue.map((c) => c.name))
     const one = right.length === 1
@@ -100,7 +100,8 @@ export function clueText(
     const played =
       clue.length === 1 ? names : clue.length === 2 ? `both ${names}` : `${names} together`
     const main = `${choices ? 'Of these choices, ' : ''}${only} ${played} (${percent(often)} of ${one ? 'its' : 'their'} lists).`
-    if (clue.length === 1) return main
+    const found = clue.map((c) => c.name)
+    if (clue.length === 1) return { why: main, clue: found }
     const many: string[] = []
     const alone = clue.flatMap(({ name, bit }) => {
       const usual = outside
@@ -113,6 +114,6 @@ export function clueText(
       return usual.length && usual.length <= NAMED ? [`${name} could be ${usual.join(' or ')}`] : []
     })
     if (many.length) alone.push(`${all(many)} could be many decks`)
-    return alone.length ? `${main} Alone, ${all(alone)}.` : main
+    return { why: alone.length ? `${main} Alone, ${all(alone)}.` : main, clue: found }
   }
 }

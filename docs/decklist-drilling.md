@@ -318,6 +318,8 @@ What the first questions settle, where the rules above leave it open (proposed):
   the right archetypes hold 90% or more of the lists that play them all, each archetype counting the same, and each
   right one plays them in 5% or more of its lists. An easy question rules out only its other choices. Of two or three
   cards it also says what each could be alone: "Alone, Risky Ruins could be Mega Golisopod."
+- **Each clue settles one question** of a sort on the drill sheet, and a thing's 5 questions in the day's set have
+  different clues while there are enough. No card shown gives away any right answer, not only the deck it is from.
 - **A question no three cards settle isn't asked** (proposed), at any difficulty: another card is drawn, up to 10.
 
 ## The day's set, as a file

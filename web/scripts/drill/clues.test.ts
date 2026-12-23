@@ -5,6 +5,8 @@
 import { describe, expect, it } from 'vitest'
 import { clueText } from './clues.ts'
 
+const whyOf = (...args: Parameters<typeof clueText>) => clueText(...args)?.why
+
 /** 100 lists, the first of `parts` in so many of them, and so on. */
 const deck = (...parts: [number, ...string[]][]) =>
   parts.flatMap(([n, ...cards]) =>
@@ -18,7 +20,7 @@ describe('the why of an archetype question', () => {
       ['Typhlosion', deck([90, 'Victini', 'Judge'], [10, 'Judge'])],
       ['Dragapult', deck([100, 'Judge'])],
     ])
-    expect(clueText(cards('Judge', 'Victini'), ['Typhlosion'], undefined, lists)).toBe(
+    expect(whyOf(cards('Judge', 'Victini'), ['Typhlosion'], undefined, lists)).toBe(
       'Typhlosion is the only deck that plays Victini (90% of its lists).',
     )
   })
@@ -31,7 +33,7 @@ describe('the why of an archetype question', () => {
       ['Malamar', deck([100, 'Chi-Yu', 'Judge'])],
     ])
     const shown = cards('Judge', 'Risky Ruins', 'Chi-Yu')
-    expect(clueText(shown, ['Blaziken'], undefined, lists)).toBe(
+    expect(whyOf(shown, ['Blaziken'], undefined, lists)).toBe(
       'Blaziken is the only deck that plays both Risky Ruins and Chi-Yu (80% of its lists). Alone, Risky Ruins could be Golisopod and Chi-Yu could be Malamar.',
     )
   })
@@ -44,7 +46,7 @@ describe('the why of an archetype question', () => {
       ['A', other],
       ['B', other],
     ])
-    expect(clueText(cards('Budew', 'Dawn'), ['Greninja'], undefined, lists)).toBe(
+    expect(whyOf(cards('Budew', 'Dawn'), ['Greninja'], undefined, lists)).toBe(
       'Greninja is nearly the only deck that plays both Budew and Dawn (96% of its lists). Alone, Budew and Dawn could be many decks.',
     )
   })
@@ -57,10 +59,10 @@ describe('the why of an archetype question', () => {
       ['Starmie', deck([100, 'Hammer'])],
     ])
     const right = ['Dragapult', 'Dudunsparce']
-    expect(clueText(cards('Hammer'), right, [...right, 'Blaziken'], lists)).toBe(
+    expect(whyOf(cards('Hammer'), right, [...right, 'Blaziken'], lists)).toBe(
       'Of these choices, Dragapult and Dudunsparce are the only decks that play Hammer (75% of their lists).',
     )
-    expect(clueText(cards('Hammer'), right, undefined, lists)).toBeUndefined()
+    expect(whyOf(cards('Hammer'), right, undefined, lists)).toBeUndefined()
   })
 
   it('is none where no three cards rule out the others, so the question is not asked', () => {
@@ -68,6 +70,6 @@ describe('the why of an archetype question', () => {
       ['Known', deck([100, 'Budew', 'Judge', 'Dawn'])],
       ['Twin', deck([100, 'Budew', 'Judge', 'Dawn'])],
     ])
-    expect(clueText(cards('Budew', 'Judge', 'Dawn'), ['Known'], undefined, lists)).toBeUndefined()
+    expect(whyOf(cards('Budew', 'Judge', 'Dawn'), ['Known'], undefined, lists)).toBeUndefined()
   })
 })

@@ -75,6 +75,8 @@ export interface ArchetypeQuestion {
   /** An easy question's four archetypes by name, `archetype` the only right one. */
   choices?: string[]
   why: string
+  /** The cards the why names: the clue that settles it. */
+  clue: string[]
   /** Every archetype at 1% or more, likeliest first: how the question was made. */
   odds: ArchetypeOdds[]
 }
@@ -771,6 +773,14 @@ export function questionWriter(
       const answers = rightAnswers(odds)
       const right = new Set(answers.map((a) => a.archetype))
       if (answers.length > MOST_ANSWERS || !right.has(archetype)) return undefined
+      // No card gives any right answer away, not only the deck the cards are from.
+      const hints = ([card]: [Card, number]) =>
+        answers.some(
+          (a) =>
+            (difficulty !== 'easy' && sharesOwner(card, a.archetype)) ||
+            (difficulty !== 'hard' && isGiveaway(card, a.archetype)),
+        )
+      if (shown.some(hints)) return undefined
       // An easy question's cards settle on one deck: that is what tells it from the most alike.
       if (difficulty === 'easy' && answers.length > 1) return undefined
       const wrong = (alike.get(archetype) ?? []).filter((a) => !right.has(a))
@@ -778,13 +788,13 @@ export function questionWriter(
       const choices =
         difficulty === 'easy' ? [archetype, ...wrong.slice(0, WRONG_CHOICES)].sort() : undefined
       // Asked only when a few of the cards rule out the rest, so the why can say which.
-      const why = clueText(
+      const settled = clueText(
         shown.map(([card]) => ({ name: card.name, listName: deck.get(card)!.listName })),
         answers.map((a) => a.archetype),
         choices,
         byArchetype,
       )
-      if (!why) return undefined
+      if (!settled) return undefined
       return {
         type: 'archetype',
         difficulty,
@@ -792,7 +802,7 @@ export function questionWriter(
         cards: shown.map(shownCard),
         answers,
         ...(choices && { choices }),
-        why,
+        ...settled,
         odds: odds.filter((o) => o.odds >= 0.01),
       }
     }
@@ -887,7 +897,12 @@ export type Gave = { archetype: string } & Record<Sort, { made: number; tried: n
 export function writeQuestions(
   tournaments: SavedTournament[],
   db: CardDb,
-  { seed, count, icons }: { seed: number; count: number; icons?: ArchetypeIcons },
+  {
+    seed,
+    count,
+    icons,
+    repeatClues = false,
+  }: { seed: number; count: number; icons?: ArchetypeIcons; repeatClues?: boolean },
 ): { questions: DrillQuestion[]; gave: Gave[]; facts: DeckFact[]; failed: number } {
   const { archetypes, askArchetype, askCount, askFact, askTech, facts, failed } = questionWriter(
     tournaments,
@@ -911,6 +926,7 @@ export function writeQuestions(
   })
   const random = seeded(seed)
   const questions = new Map<string, DrillQuestion>()
+  const clues = new Set<string>()
   for (const sort of decks.length ? SORTS : []) {
     let made = 0
     let rules = 0
@@ -930,6 +946,12 @@ export function writeQuestions(
                 ? askTech(list, sort, random)
                 : askArchetype(list, sort, random)
         if (!question || questions.has(questionKey(question))) continue
+        // Each clue once in a sort, so no card is the answer to several.
+        if (question.type === 'archetype' && !repeatClues) {
+          const clue = `${sort} ${question.clue.toSorted().join()}`
+          if (clues.has(clue)) continue
+          clues.add(clue)
+        }
         questions.set(questionKey(question), question)
         if (question.type === 'fact' && !question.evidence) rules++
         gave[sort].made++

@@ -34,9 +34,12 @@ const on = (date: string, ...lists: SavedList[]): SavedTournament => ({
   lists,
 })
 
-/** `count` archetype questions of each difficulty, or as many as there are. */
+/** `count` archetype questions of each difficulty, or as many as there are. The made-up decks have few clues,
+ *  so one may settle several. */
 const write = (tournaments: SavedTournament[], options: { seed: number; count: number }) =>
-  writeQuestions(tournaments, db, options).questions.filter((q) => q.type === 'archetype')
+  writeQuestions(tournaments, db, { ...options, repeatClues: true }).questions.filter(
+    (q) => q.type === 'archetype',
+  )
 
 // Four decks played equally, the same but for four copies of one Item each. Without that Item
 // each is at 25%, so all four would be right: one too many. With it that deck is at
@@ -522,6 +525,47 @@ describe('a medium question', () => {
       db,
     )
     expect(ask('Ogerpon', 'medium', cards, writer).every((q) => q === undefined)).toBe(true)
+  })
+})
+
+describe('the clue of an archetype question', () => {
+  it('settles one question of a sort only, so no card is the answer to several', () => {
+    const easy = writeQuestions(
+      [
+        on(
+          '2026-12-20',
+          ...Object.entries(LINES).flatMap(([name, cards]) => times(60, list(name, cards))),
+        ),
+      ],
+      db,
+      { seed: 1, count: 20 },
+    ).questions.filter((q) => q.type === 'archetype')
+    expect(easy.length).toBeGreaterThan(10)
+    const clues = easy.map((q) => `${q.difficulty} ${q.clue.toSorted().join()}`)
+    expect(new Set(clues).size).toBe(clues.length)
+  })
+
+  it('never has a card that gives away another right answer', () => {
+    // Two decks with the same cards but their names: Raging Bolt ex is in only one of the names.
+    const cards = { ...TRAINERS, 'Raging Bolt ex': 2, Passimian: 3, 'Meowth ex': 2, Crispin: 4 }
+    const writer = questionWriter(
+      [
+        ...FIELD,
+        on(
+          '2026-12-20',
+          ...times(60, list('Basic Box', cards)),
+          ...times(60, list('Raging Bolt Ogerpon', cards)),
+        ),
+      ],
+      db,
+      { 'Raging Bolt Ogerpon': ['raging-bolt', 'ogerpon'] },
+    )
+    const made = ask('Basic Box', 'medium', cards, writer).filter((q) => q !== undefined)
+    expect(made.length).toBeGreaterThan(0)
+    for (const q of made) {
+      expect(q.answers).toHaveLength(2)
+      expect(names(q)).not.toContain('Raging Bolt ex')
+    }
   })
 })
 

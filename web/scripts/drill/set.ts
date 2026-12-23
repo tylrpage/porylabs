@@ -108,8 +108,10 @@ interface SetOptions {
 
 /** Questions for each thing, and for each difficulty of an archetype. */
 const EACH = 5
-/** Hands tried for one of those before it is left short. */
-const TRIES = 40
+/** Lists tried for one of those before it is left short, */
+const TRIES = 120
+/** or before it is given up when none of them made a question. */
+const FIRST_TRIES = 25
 /** About half of what 2026-12-21's lists gave: less means something went wrong. */
 const LEAST = { questions: 2000, archetypes: 15 }
 const BATCHES = 100
@@ -202,11 +204,18 @@ interface Asked {
   places: number[]
 }
 
-/** Up to `EACH` questions with different cards shown. */
+/** Tries for an archetype question with a clue of its own, before one with the same clue will do. */
+const CLUE_TRIES = 12
+
+/** Up to `EACH` questions with different cards shown, and different clues while there are any. */
 function askEach(askable: Askable, random: () => number): SetQuestion[] {
   const { lists, ask } = askable
   const byCards = new Map<string, SetQuestion>()
+  const sameClue = new Map<string, SetQuestion>()
+  const clues = new Set<string>()
   for (let tries = 0; tries < TRIES && byCards.size < EACH; tries++) {
+    if (tries >= CLUE_TRIES && byCards.size + sameClue.size >= EACH) break
+    if (tries >= FIRST_TRIES && !byCards.size) break
     const question = ask(
       pick(lists, () => 1, random),
       random,
@@ -216,9 +225,13 @@ function askEach(askable: Askable, random: () => number): SetQuestion[] {
       .map((c) => c.print)
       .sort()
       .join()
-    if (!byCards.has(cards)) byCards.set(cards, { ...fieldsOf(askable), ...parts(question) })
+    if (byCards.has(cards)) continue
+    const clue = question.type === 'archetype' ? question.clue.toSorted().join() : cards
+    const into = clues.has(clue) ? sameClue : byCards
+    into.set(cards, { ...fieldsOf(askable), ...parts(question) })
+    clues.add(clue)
   }
-  return [...byCards.values()]
+  return [...byCards.values(), ...sameClue.values()].slice(0, EACH)
 }
 
 /**

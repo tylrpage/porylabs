@@ -35,6 +35,7 @@ const DRAGAPULT: ArchetypeQuestion = {
   cards: [shown('Dreepy', 2), shown("Boss's Orders"), shown('Ultra Ball')],
   answers: [{ archetype: 'Dragapult', odds: 0.9 }],
   why: 'Dragapult 90%. Dreepy says the most.',
+  clue: ['Dreepy'],
   odds: [
     { archetype: 'Dragapult', odds: 0.9 },
     { archetype: 'Dragapult Dusknoir', odds: 0.07 },
