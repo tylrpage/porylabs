@@ -7,9 +7,9 @@ use super::described::{in_play, question, searched};
 use super::every_word::{Board, InPlayNow, PLAIN};
 use super::*;
 use crate::cards::testing::{
-    ANY_ENERGY_ATTACH_ITEM, ANY_ENERGY_MOVE_ITEM, BLANK_STAGE_2, DRAW_2_POKEMON, FILLER_STAGE_2,
-    HAND_SIZE_SUPPORTER, HEAVY_STADIUM, PLAIN_STADIUM, UNCLASSIFIED_ITEM, UNSUPPORTED_ENERGY,
-    UNSUPPORTED_POKEMON, UNSUPPORTED_STADIUM, UNSUPPORTED_TOOL,
+    ANY_ENERGY_ATTACH_ITEM, ANY_ENERGY_MOVE_ITEM, BLANK_STAGE_2, DRAW_2_POKEMON, FILLER_STAGE_2, GUARD_TOOL,
+    HAND_SIZE_SUPPORTER, HEAVY_STADIUM, PLAIN_STADIUM, UNCLASSIFIED_ITEM, UNREAD_DISCOUNT_POKEMON,
+    UNSUPPORTED_ENERGY, UNSUPPORTED_POKEMON, UNSUPPORTED_STADIUM, UNSUPPORTED_TOOL,
 };
 use crate::solver::describe::Word;
 use crate::solver::forward::Odds;
@@ -123,6 +123,32 @@ fn an_unread_stadium_replaces_none_in_the_way() {
     has(&with(PLAIN_STADIUM), &goal, 1.0);
     let odds = has(&with(UNSUPPORTED_STADIUM), &goal, 0.0);
     assert_eq!(named(&odds), [UNSUPPORTED_STADIUM]);
+}
+
+/// Another card's condition asks for the Stadium by its name, or for a Tool: with one Energy the attack
+/// is paid only once it is {C}{C} less. A Tool with a card file does it, and one in play already counts,
+/// read or not.
+#[test]
+fn an_unread_card_another_cards_condition_asks_for_isnt_played() {
+    let b = |attached: &[&'static str], hand: &[&'static str]| {
+        board(&[(&[UNREAD_DISCOUNT_POKEMON], attached)], hand)
+    };
+    let can = |attack| super::can_attack::can_attack(UNREAD_DISCOUNT_POKEMON, attack);
+    let odds = has(
+        &b(&[FIGHTING], &[UNSUPPORTED_STADIUM]),
+        &can("Stadium Tackle"),
+        0.0,
+    );
+    assert_eq!(named(&odds), [UNSUPPORTED_STADIUM]);
+    let odds = has(&b(&[FIGHTING], &[UNSUPPORTED_TOOL]), &can("Tool Tackle"), 0.0);
+    assert_eq!(named(&odds), [UNSUPPORTED_TOOL]);
+    has(&b(&[FIGHTING], &[GUARD_TOOL]), &can("Tool Tackle"), 1.0);
+    has(&b(&[UNSUPPORTED_TOOL], &[FIGHTING]), &can("Tool Tackle"), 1.0);
+    let there = Board {
+        stadium: Some(UNSUPPORTED_STADIUM),
+        ..b(&[], &[FIGHTING])
+    };
+    has(&there, &can("Stadium Tackle"), 1.0);
 }
 
 /// The goal counts Energy of any type, and the Special Energy's text may not let it go on Abra.

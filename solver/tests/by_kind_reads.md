@@ -309,7 +309,7 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>wants_outside_play</code> (1 read)</summary>
+<summary><code>wants_used</code> (1 read)</summary>
 
 - `Kind::Pokemon` (1): The goal's own words: a Pokémon wanted in play is wanted elsewhere only to get there.
 

@@ -1327,6 +1327,8 @@ pub(super) struct Checked {
     /// Of them, neither 0% nor 100%.
     open: usize,
     thinned: Vec<String>,
+    /// Lower than thinning explains, and only by a text the forward search left out: with its cards.
+    left_out: Vec<String>,
     pub(super) too_big: Vec<String>,
     wrong: Vec<String>,
     /// Each word some board has, and whether the odds fall somewhere without it.
@@ -1347,6 +1349,7 @@ impl Checked {
             println!("{ms} ms: {what}");
         }
         println!("lower by thinning: {:#?}", self.thinned);
+        println!("lower by a text not supported: {:#?}", self.left_out);
     }
 }
 
@@ -1415,7 +1418,8 @@ fn check(case: &Case, hide: bool, cap: u64, out: &Mutex<Checked>) {
         let (fine, ..) = forward_odds(&question, fine_groups);
         let lower = odds < most - 1e-9;
         // Worked out once, for the search and for each word hidden.
-        let least = lower.then(|| without_thinning_or(&question, PLAIN, 20 * MOST, &left_out));
+        let least = |texts: &[Print]| without_thinning_or(&question, PLAIN, 20 * MOST, texts);
+        let with_all = lower.then(|| least(&[]));
         let mut now = Checked::default();
         now.questions += 1;
         now.open += (most > 0.0 && most < 1.0) as usize;
@@ -1428,12 +1432,19 @@ fn check(case: &Case, hide: bool, cap: u64, out: &Mutex<Checked>) {
             now.wrong
                 .push(format!("{what}: {odds}, with every group from the start {fine}"));
         }
-        match least {
+        match with_all {
             _ if odds > most + 1e-9 => now.wrong.push(format!("{what}: {odds} over {most}")),
             None => {}
             Some(Ok((_, least))) if odds >= least - 1e-9 => {
                 now.thinned
                     .push(format!("{what}: {odds}, {most}, {least} without thinning"));
+            }
+            Some(Ok(_))
+                if !left_out.is_empty()
+                    && least(&left_out).is_ok_and(|(_, without)| odds >= without - 1e-9) =>
+            {
+                now.left_out
+                    .push(format!("{what}: {odds} under {most}, without {left_out:?}"));
             }
             Some(least) => now
                 .wrong
@@ -1461,6 +1472,7 @@ fn check(case: &Case, hide: bool, cap: u64, out: &Mutex<Checked>) {
         out.questions += now.questions;
         out.open += now.open;
         out.thinned.extend(now.thinned);
+        out.left_out.extend(now.left_out);
         out.wrong.extend(now.wrong);
         for (word, falls) in now.words {
             *out.words.entry(word).or_default() |= falls;
@@ -1499,11 +1511,12 @@ pub(super) fn run(cases: &[Case], every: usize, hide: bool, cap: u64) -> Checked
     out.slow.sort();
     out.slow.reverse();
     println!(
-        "{} boards, {} questions ({} neither 0% nor 100%), {} lower by thinning, {} too big, {} wrong",
+        "{} boards, {} questions ({} neither 0% nor 100%), {} lower by thinning, {} by a text not supported, {} too big, {} wrong",
         out.boards,
         out.questions,
         out.open,
         out.thinned.len(),
+        out.left_out.len(),
         out.too_big.len(),
         out.wrong.len()
     );
@@ -1531,8 +1544,15 @@ fn a_card_that_only_draws_found_by_a_draw_is_played() {
     assert!(close(odds, by_hand), "{odds}, {by_hand}");
 }
 
-/// No odds are wrong, and few questions are too big to ask.
+/// No odds are wrong, and few questions are too big to ask. The only card file with a text not
+/// read is the Unclassified Item's: a word that comes to be not known shows here.
 pub(super) fn assert_right(out: &Checked) {
+    let other = |what: &&String| !what.ends_with(&format!("without [\"{UNCLASSIFIED_ITEM}\"]"));
+    assert!(
+        !out.left_out.iter().any(|what| other(&what)),
+        "{:#?}",
+        out.left_out
+    );
     assert!(out.wrong.is_empty(), "{:#?}", out.wrong);
     assert!(out.questions > 10 * out.too_big.len(), "{:#?}", out.too_big);
 }
@@ -1563,7 +1583,7 @@ fn every_card_by_every_route_has_the_plain_references_odds() {
     }
     let out = run(&cases(), 1, true, MOST);
     out.print();
-    assert!(out.wrong.is_empty(), "{:#?}", out.wrong);
+    assert_right(&out);
     assert!(out.too_big.is_empty(), "{:#?}", out.too_big);
     assert_eq!(
         out.silent(),

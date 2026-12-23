@@ -215,6 +215,9 @@ pub const UNSUPPORTED_STADIUM: &str = "TEST-65";
 /// A test-only Special Energy with no card file, whose own text says which Pokémon it may go on (Team
 /// Rocket's Energy's, ASC-217).
 pub const UNSUPPORTED_ENERGY: &str = "TEST-66";
+/// A test-only Basic Pokémon whose two attacks cost {C}{C} less while the Unsupported Test Stadium is in
+/// play, and while it has a Tool attached (`test_only/unread_discount_test_pokemon.rs`).
+pub const UNREAD_DISCOUNT_POKEMON: &str = "TEST-67";
 
 /// A test-only Basic Pokémon with an Ability and an attack with text, and no card file, so both
 /// stay without an effect (Fezandipiti ex did until it got its card file).
@@ -417,6 +420,11 @@ const TEST_ONLY_CARDS: &str = r#"[
      "abilities": [{"name": "Fair Draw", "text": "Once during your turn, you may draw a card."}], "attacks": [
        {"name": "Fair Tackle", "cost": ["Colorless", "Colorless", "Colorless"], "damage": "30", "text": "If Lively Stadium is in play, this attack costs {C}{C} less."}],
      "retreat": 1, "rules": [], "id": "TEST-57"},
+    {"kind": "pokemon", "name": "Unread Discount Test Pokémon", "stage": "Basic", "hp": 100, "types": ["Colorless"], "tags": [],
+     "abilities": [], "attacks": [
+       {"name": "Stadium Tackle", "cost": ["Colorless", "Colorless", "Colorless"], "damage": "30", "text": "If Unsupported Test Stadium is in play, this attack costs {C}{C} less."},
+       {"name": "Tool Tackle", "cost": ["Colorless", "Colorless", "Colorless"], "damage": "30", "text": "If this Pokémon has a Pokémon Tool attached, this attack costs {C}{C} less."}],
+     "retreat": 1, "rules": [], "id": "TEST-67"},
     {"kind": "trainer", "name": "Attack Discount Item", "trainer": "Item", "id": "TEST-58",
      "rules": ["During this turn, attacks used by your Pokémon cost {C}{C} less."]},
     {"kind": "pokemon", "name": "Shared Draw Test Pokémon", "stage": "Stage 1", "evolvesFrom": "Makuhita", "hp": 100,

@@ -416,15 +416,23 @@ fn goal_reads(goal: &Goal) -> GoalReads {
     }
 }
 
-/// Whether the goal wants this card in the hand, or anywhere it can be used from, for itself. A
-/// Pokémon wanted in play is wanted elsewhere only to get there (`Relevance::card`), and a card nobody
-/// has read never gets there.
-fn wants_outside_play(goal: &Goal, print: &str, card: &Card) -> bool {
+/// Whether the goal wants this card in the hand for itself.
+fn wants_in_hand(goal: &Goal, print: &str, card: &Card) -> bool {
     match goal {
         Goal::InHand { .. } => goal.may_tell_apart(print, card),
-        Goal::And { parts } | Goal::Or { parts } => parts.iter().any(|g| wants_outside_play(g, print, card)),
+        Goal::And { parts } | Goal::Or { parts } => parts.iter().any(|g| wants_in_hand(g, print, card)),
+        Goal::InPlay { .. } | Goal::CanAttack { .. } | Goal::EnergyAttached { .. } => false,
+    }
+}
+
+/// Whether the goal wants this card played or attached. A Pokémon wanted in play is wanted elsewhere
+/// only to get there (`Relevance::card`).
+fn wants_used(goal: &Goal, print: &str, card: &Card) -> bool {
+    match goal {
+        Goal::InHand { .. } => false,
+        Goal::And { parts } | Goal::Or { parts } => parts.iter().any(|g| wants_used(g, print, card)),
         Goal::InPlay { .. } | Goal::CanAttack { .. } | Goal::EnergyAttached { .. } => {
-            card.kind != Kind::Pokemon && !is_unread(card) && goal.may_tell_apart(print, card)
+            card.kind != Kind::Pokemon && goal.may_tell_apart(print, card)
         }
     }
 }
@@ -688,11 +696,7 @@ impl<'a> Relevance<'a> {
             prizes_unknown: !me.prizes.is_empty() && !has_seen_deck(state, self.player, state.turn),
             drawing: ahead.iter().any(|m| self::draws(m)),
             finding: moved(&searches_deck),
-            attaching: {
-                let mut attaching: BTreeSet<&str> = moved(&attaches);
-                attaching.retain(|p| self.cards.of_print(p).is_some_and(|c| !is_unread(c)));
-                attaching
-            },
+            attaching: moved(&attaches),
             arriving: {
                 let from_outside =
                     |m: &&&Move| m.whose.yours() && is_pokemon_spot(m.to) && !self::in_play(m.from);
@@ -978,13 +982,14 @@ impl<'a> Relevance<'a> {
         let now = &self.now(turn);
         let mut w = Wants::default();
         for (i, (print, _, card, _)) in self.prints.iter().enumerate() {
-            if wants_outside_play(self.goal, print, card) {
+            if wants_in_hand(self.goal, print, card) {
                 w.loose.insert(print);
             }
             if wants_in_play(self.goal, print, card) && self.in_play_this_turn(now, i) {
                 w.in_play.insert(print);
             }
         }
+        self.want_used(&mut w, |print, card| wants_used(self.goal, print, card));
         // Who is Active and where Energy is matter only for a Pokémon that can be in play.
         if !w.in_play.is_empty() {
             let reads = goal_reads(self.goal);
@@ -1002,7 +1007,7 @@ impl<'a> Relevance<'a> {
             }
             // As `needs` wants them for a play still to be made.
             if w.attached() {
-                w.loose.extend(&now.attaching);
+                self.want_used(&mut w, |print, _| now.attaching.contains(print));
             }
             self.on_the_table(now, &mut w);
             if w.size() == before {
@@ -1809,10 +1814,10 @@ impl<'a> Relevance<'a> {
             // Any card pays an open cost; a cost that asks for a kind wants cards of it.
             let pays = m.from == At::Hand && !in_play(m.to) && !m.cards.is_any();
             if pays {
-                self.want_passing(w, |c| m.cards.passes(c));
+                self.want_passing(m.cards, w);
             }
             if attaches(m) && w.attached() {
-                self.want_passing(w, |c| m.cards.passes(c) && !is_unread(c));
+                self.want_used(w, |_, c| m.cards.passes(c));
             }
             // A switch wants a Pokémon it can move; with nothing else to switch with, any.
             let switches = matches!(m.from, At::Bench | At::Active) && in_play(m.to) && w.active;
@@ -1853,9 +1858,9 @@ impl<'a> Relevance<'a> {
     }
 
     /// Adds the cards that are so.
-    fn want_passing(&self, w: &mut Wants<'a>, is: impl Fn(&Card) -> bool) {
+    fn want_passing(&self, filter: &Filter, w: &mut Wants<'a>) {
         for (print, _, card, _) in &self.prints {
-            if is(card) {
+            if filter.passes(card) {
                 w.loose.insert(print);
             }
         }
@@ -1944,12 +1949,22 @@ impl<'a> Relevance<'a> {
         }
     }
 
-    /// Adds the cards that are so and that the search may play, wanted played.
+    /// Adds the cards that are so, wanted played.
     fn want_played(&self, w: &mut Wants<'a>, is: impl Fn(&Card) -> bool) {
-        for (print, ..) in self.prints.iter().filter(|(_, _, c, _)| is(c) && !is_unread(c)) {
-            w.loose.insert(print);
-            w.plays.insert(print);
-        }
+        let played = self.want_used(w, |_, card| is(card));
+        w.plays.extend(played);
+    }
+
+    /// Adds the cards that are so, wanted outside play to be played or attached, whatever asks for
+    /// them: never one nobody has read (`unread.rs`). Returns them.
+    fn want_used(&self, w: &mut Wants<'a>, is: impl Fn(&str, &Card) -> bool) -> Vec<&'a str> {
+        let used = self
+            .prints
+            .iter()
+            .filter(|(p, _, c, _)| !is_unread(c) && is(p, c));
+        let used: Vec<&'a str> = used.map(|(print, ..)| *print).collect();
+        w.loose.extend(&used);
+        used
     }
 
     /// Whether no card is alike with another: any play may empty the hand, or something not

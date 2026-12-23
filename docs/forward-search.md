@@ -167,7 +167,9 @@ search asks whether what it does is read:
 - With a card file, a text that isn't supported isn't used: the Item or Supporter isn't played, the Ability or the Stadium
   isn't used. The rest counts: a Stadium, a Tool or an Energy with a file still gets into play, and an Energy pays
   what it provides. The engine plays such a text as the file says, so the odds may be lower than the exhaustive search's there.
-- A Pokémon is Benched and evolved whether or not it has a card file: its text is its Ability and its attacks.
+- A Pokémon is Benched and evolved whether or not it has a card file: its text is its Ability and its attacks. An
+  Ability nobody has read is only named: the engine runs the game without it, so one that forbids something (Slaking ex,
+  which can't attack while the opponent has no Pokémon ex or V) isn't held to. The same goes for the opponent's cards in play.
 
 **Known but for a Knock Out.** Damage counters placed or moved, and a change of HP (as it starts or
 ends), may Knock Out a Pokémon, and Prize cards are taken for it. That isn't read as a gain:
@@ -284,7 +286,8 @@ words and pairs take 7 to 9 s in all.
 
 **Lower only by thinning** is decided on the engine for any board (`solver/src/solver/by_thinning.rs`),
 with no list of boards or games. Where the forward search named a text as not supported, the reference is worked
-out without that text too (`without_thinning_or`), so a board with one may be lower by that and nothing else. A play only thins when the reference's line after it, played
+out again without that text too (`without_thinning_or`): odds lower by that and nothing else are listed apart, with the card. Only
+the test-only Unclassified Item may be there (`assert_right`). A play only thins when the reference's line after it, played
 without it, still reaches the goal after every draw with which the line does (a choice that can't
 be answered the same, the player may answer in any way), and leaves
 no card more in the deck for a later draw. The reference's odds are then worked
