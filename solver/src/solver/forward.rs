@@ -991,7 +991,8 @@ impl<'a> Forward<'a, '_> {
             )?;
             sum += p * odds;
             if odds <= needed {
-                sum += left;
+                // At most `least`, whatever the rounding: more would read as the draw's own odds.
+                sum = (sum + left).min(least);
                 exact = false;
                 break;
             }
@@ -1189,11 +1190,12 @@ impl<'a> Forward<'a, '_> {
         // What the groups so far fall short of 1 by: certain ones add nothing.
         let mut short = 0.0;
         for (sub, q) in groups.split(group) {
-            let needed = 1.0 - (1.0 - needed - short) / q;
-            let odds = self.group(s, groups, &sub, (reach, last), needed, most, playing, played)?;
+            let sub_needed = 1.0 - (1.0 - needed - short) / q;
+            let odds = self.group(s, groups, &sub, (reach, last), sub_needed, most, playing, played)?;
             short += q * (1.0 - odds);
-            if odds <= needed {
-                break;
+            if odds <= sub_needed {
+                // As in `draw`: at most `needed`, whatever the rounding.
+                return Ok((1.0 - short).min(needed));
             }
         }
         Ok(1.0 - short)
@@ -1399,11 +1401,17 @@ impl DrawGroups {
                 let q = choose(of, n) * choose(others, group.together - n) / all;
                 let mut counts = group.counts.clone();
                 counts[class] = n;
+                let (mut rest, mut together) = (rest, group.together - n);
+                // The others are all of one class: it's known how many.
+                if let ([one], []) = (rest, &self.stuck[..]) {
+                    counts[*one] = together;
+                    (rest, together) = (&[], 0);
+                }
                 let group = Group {
                     p: group.p * q,
                     counts,
                     rest: rest.to_vec(),
-                    together: group.together - n,
+                    together,
                     new: (n > 0).then_some(class),
                 };
                 (group, q)

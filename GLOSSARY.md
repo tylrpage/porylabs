@@ -474,6 +474,9 @@ goal's, the same in every hand of it) until its lines reach it; lines that close
 split it into the lookup's groups. A group above a chance step on its line keeps apart every
 class the step does, so when the step's groups split by a class, the group above splits by
 it first (bottom up).
+In the forward search (M6d) a group starts coarse the same way, and a line's odds count for it by the same rule, but
+it splits first by the classes whose cards have most often closed a group, while it is likely enough
+(ADR 0012, "In the forward search").
 _Avoid_: bucket, class (that was the old search's word), outcome group
 
 **The rest**:

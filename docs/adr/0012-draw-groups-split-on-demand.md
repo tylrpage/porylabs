@@ -74,3 +74,24 @@ range on node 23 closes at 99.91% in a few positions. A map's size no longer mul
 groups of a chance step whose lines need few of its cards; a line that reads many of them
 (Lillie's Determination, then Ultra Ball, then Poké Pad) pays for each split it needs, in
 positions, as the ranking reaches it.
+
+## In the forward search (owner, 2026-12-22, #273)
+
+The forward search ([ADR 0017](0017-the-forward-search.md)) keeps this ADR's main rule: a line's odds count for its
+whole group only when no command on it read a card the group counts together (the engine's report) and no later chance
+step on it keeps such a card apart. It has no ranking, so four things differ. None changes the finished odds, only which
+odds come early (as built: `docs/forward-search.md`, "Groups split on demand").
+
+1. **What a group splits by.** The classes whose cards have most often closed a group so far come first, not the class
+   one line needed. Splitting by the need was built and measured too: no better on the five questions it was for.
+2. **When it stops.** A coarse pass splits a group only while it is likely enough. An unlikely one keeps its floor, the
+   lines every hand of it has, and the pass isn't the end of the search.
+3. **Full passes take turns with the coarse ones.** They list every group from the start, as ADR 0010 did, and usually
+   finish the search: the finest groups need fewer positions in all than splitting down to them.
+4. **What the first groups keep apart.** Besides the goal's cards, the cards seen going back into a deck the player
+   doesn't know: how likely each is to be drawn, not prized, differs from the other cards'. **Open**: whether they can
+   start counted together too (idea #55).
+
+**Consequences:** likely lines through several draws are found early (the five questions gained 10 to 23 points after
+20 s). It costs time: the questions that finish take about 30% longer in all, and a few that don't finish are lower at
+20 s, one by 5.7 points. The owner accepted both.

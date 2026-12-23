@@ -591,7 +591,10 @@ impl<'a> Relevance<'a> {
                 draws: true,
                 ..turn.clone()
             };
-            relevant.more_with_draws = relevant != self.walk(&with_draws);
+            let with_draws = self.walk(&with_draws);
+            relevant.more_with_draws = relevant != with_draws;
+            // The bound holds at any reach.
+            relevant.out_of_prizes = with_draws.out_of_prizes;
         }
         let relevant = Rc::new(relevant);
         self.known.borrow_mut().insert(turn, relevant.clone());
