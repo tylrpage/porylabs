@@ -5353,6 +5353,2272 @@
       "part": "and",
       "parts": [
         {
+          "attack": "Storm Emerald",
+          "part": "canAttack",
+          "pokemon": "Mega Rayquaza ex"
+        },
+        {
+          "atLeast": 7,
+          "energy": [
+            "Fire",
+            "Lightning"
+          ],
+          "part": "energyAttached",
+          "pokemon": null
+        }
+      ]
+    },
+    "known": {
+      "odds": 0.5087719298245614
+    },
+    "label": "test line: 5, Fezandipiti ex for 2 more Energy",
+    "node": 16,
+    "record": {
+      "format": "porylabs-game",
+      "nodes": [
+        {
+          "action": {
+            "call": "heads",
+            "caller": 0,
+            "changes": [
+              {
+                "result": "heads",
+                "type": "coinFlip"
+              }
+            ],
+            "type": "openingCoinFlip",
+            "winner": 0
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [],
+            "first": 1,
+            "player": 0,
+            "type": "chooseFirst"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "DLR-84",
+                    "id": 1
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 2
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 3
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 4
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 5
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 6
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 7
+                  }
+                ],
+                "player": 0,
+                "type": "draw"
+              }
+            ],
+            "player": 0,
+            "type": "openingHand"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-72",
+                    "id": 8
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 9
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 10
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 11
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 12
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 13
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 14
+                  }
+                ],
+                "player": 1,
+                "type": "draw"
+              }
+            ],
+            "player": 1,
+            "type": "openingHand"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  1
+                ],
+                "to": {
+                  "zone": "active"
+                },
+                "type": "move"
+              }
+            ],
+            "player": 0,
+            "type": "placeStart"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  8
+                ],
+                "to": {
+                  "zone": "active"
+                },
+                "type": "move"
+              },
+              {
+                "cards": [
+                  9,
+                  10
+                ],
+                "to": {
+                  "zone": "bench"
+                },
+                "type": "move"
+              }
+            ],
+            "player": 1,
+            "type": "placeStart"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "TEST-62",
+                    "id": 15
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 16
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 17
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 18
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 19
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 20
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "prizes"
+                },
+                "type": "fromDeck"
+              }
+            ],
+            "player": 0,
+            "type": "setPrizes"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-72",
+                    "id": 21
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 22
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 23
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 24
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 25
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 26
+                  }
+                ],
+                "player": 1,
+                "to": {
+                  "zone": "prizes"
+                },
+                "type": "fromDeck"
+              }
+            ],
+            "player": 1,
+            "type": "setPrizes"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": {
+                  "1": "DLR-84",
+                  "10": "MEG-72",
+                  "8": "MEG-72",
+                  "9": "MEG-72"
+                },
+                "to": "all",
+                "type": "reveal"
+              }
+            ],
+            "type": "revealStart"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-72",
+                    "id": 27
+                  }
+                ],
+                "player": 1,
+                "type": "draw"
+              }
+            ],
+            "player": 1,
+            "type": "startTurn"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [],
+            "player": 1,
+            "type": "endTurn"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "TEST-62",
+                    "id": 28
+                  }
+                ],
+                "player": 0,
+                "type": "draw"
+              },
+              {
+                "cards": [
+                  2,
+                  3,
+                  4,
+                  5,
+                  6,
+                  7,
+                  28
+                ],
+                "to": {
+                  "zone": "lostZone"
+                },
+                "type": "move"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "ASC-179",
+                    "id": 1028
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "bench"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "PR-SV-122",
+                    "id": 1029
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "bench"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEG-72",
+                    "id": 1030
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "bench"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEG-72",
+                    "id": 1031
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "bench"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEE-2",
+                    "id": 1032
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "on": 1,
+                  "zone": "attached"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEE-4",
+                    "id": 1033
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "on": 1,
+                  "zone": "attached"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEE-2",
+                    "id": 1034
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "on": 1,
+                  "zone": "attached"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEE-4",
+                    "id": 1035
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "on": 1028,
+                  "zone": "attached"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEE-2",
+                    "id": 1036
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "on": 1029,
+                  "zone": "attached"
+                },
+                "type": "fromDeck"
+              }
+            ],
+            "player": 0,
+            "type": "startTurn"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [],
+            "player": 0,
+            "type": "endTurn"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-72",
+                    "id": 1037
+                  }
+                ],
+                "player": 1,
+                "type": "draw"
+              }
+            ],
+            "player": 1,
+            "type": "startTurn"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [],
+            "pokemon": 2,
+            "type": "knockOut"
+          }
+        },
+        {
+          "action": {
+            "changes": [],
+            "player": 1,
+            "type": "endTurn"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "TEST-62",
+                    "id": 1038
+                  }
+                ],
+                "player": 0,
+                "type": "draw"
+              },
+              {
+                "contents": [
+                  [
+                    "DLR-84",
+                    1
+                  ],
+                  [
+                    "MEE-2",
+                    4
+                  ],
+                  [
+                    "MEE-4",
+                    4
+                  ],
+                  [
+                    "ASC-142",
+                    1
+                  ],
+                  [
+                    "SSP-170",
+                    1
+                  ],
+                  [
+                    "PRE-105",
+                    2
+                  ],
+                  [
+                    "ASC-189",
+                    2
+                  ],
+                  [
+                    "ASC-183",
+                    10
+                  ]
+                ],
+                "player": 0,
+                "type": "lookAtDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "ASC-142",
+                    "id": 2038
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "hand"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "DLR-84",
+                    "id": 2039
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "hand"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "SSP-170",
+                    "id": 2040
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "hand"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEE-2",
+                    "id": 2041
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "discard"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEE-4",
+                    "id": 2042
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "discard"
+                },
+                "type": "fromDeck"
+              }
+            ],
+            "player": 0,
+            "type": "startTurn"
+          },
+          "called": true
+        }
+      ],
+      "players": [
+        {
+          "decklist": [
+            [
+              "TEST-62",
+              14
+            ],
+            [
+              "DLR-84",
+              2
+            ],
+            [
+              "MEE-2",
+              7
+            ],
+            [
+              "MEE-4",
+              6
+            ],
+            [
+              "ASC-179",
+              1
+            ],
+            [
+              "PR-SV-122",
+              1
+            ],
+            [
+              "MEG-72",
+              2
+            ],
+            [
+              "ASC-142",
+              1
+            ],
+            [
+              "SSP-170",
+              1
+            ],
+            [
+              "PRE-105",
+              2
+            ],
+            [
+              "ASC-189",
+              2
+            ],
+            [
+              "ASC-183",
+              10
+            ]
+          ]
+        },
+        {
+          "decklist": [
+            [
+              "MEG-72",
+              40
+            ]
+          ]
+        }
+      ],
+      "source": "solver",
+      "start": {
+        "players": [
+          {
+            "deck": {
+              "contents": [
+                [
+                  "TEST-62",
+                  14
+                ],
+                [
+                  "DLR-84",
+                  2
+                ],
+                [
+                  "MEE-2",
+                  7
+                ],
+                [
+                  "MEE-4",
+                  6
+                ],
+                [
+                  "ASC-179",
+                  1
+                ],
+                [
+                  "PR-SV-122",
+                  1
+                ],
+                [
+                  "MEG-72",
+                  2
+                ],
+                [
+                  "ASC-142",
+                  1
+                ],
+                [
+                  "SSP-170",
+                  1
+                ],
+                [
+                  "PRE-105",
+                  2
+                ],
+                [
+                  "ASC-189",
+                  2
+                ],
+                [
+                  "ASC-183",
+                  10
+                ]
+              ],
+              "count": 49
+            }
+          },
+          {
+            "deck": {
+              "contents": [
+                [
+                  "MEG-72",
+                  40
+                ]
+              ],
+              "count": 40
+            }
+          }
+        ]
+      },
+      "version": 1,
+      "viewpoint": "all"
+    }
+  },
+  {
+    "goal": {
+      "part": "and",
+      "parts": [
+        {
+          "attack": "Storm Emerald",
+          "part": "canAttack",
+          "pokemon": "Mega Rayquaza ex"
+        },
+        {
+          "atLeast": 7,
+          "energy": [
+            "Fire",
+            "Lightning"
+          ],
+          "part": "energyAttached",
+          "pokemon": null
+        }
+      ]
+    },
+    "known": {
+      "odds": 0.7933952528379773
+    },
+    "label": "test line: 5, with a Fire Energy in hand: a second Mega Rayquaza ex",
+    "node": 16,
+    "record": {
+      "format": "porylabs-game",
+      "nodes": [
+        {
+          "action": {
+            "call": "heads",
+            "caller": 0,
+            "changes": [
+              {
+                "result": "heads",
+                "type": "coinFlip"
+              }
+            ],
+            "type": "openingCoinFlip",
+            "winner": 0
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [],
+            "first": 1,
+            "player": 0,
+            "type": "chooseFirst"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "DLR-84",
+                    "id": 1
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 2
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 3
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 4
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 5
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 6
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 7
+                  }
+                ],
+                "player": 0,
+                "type": "draw"
+              }
+            ],
+            "player": 0,
+            "type": "openingHand"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-72",
+                    "id": 8
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 9
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 10
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 11
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 12
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 13
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 14
+                  }
+                ],
+                "player": 1,
+                "type": "draw"
+              }
+            ],
+            "player": 1,
+            "type": "openingHand"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  1
+                ],
+                "to": {
+                  "zone": "active"
+                },
+                "type": "move"
+              }
+            ],
+            "player": 0,
+            "type": "placeStart"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  8
+                ],
+                "to": {
+                  "zone": "active"
+                },
+                "type": "move"
+              },
+              {
+                "cards": [
+                  9,
+                  10
+                ],
+                "to": {
+                  "zone": "bench"
+                },
+                "type": "move"
+              }
+            ],
+            "player": 1,
+            "type": "placeStart"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "TEST-62",
+                    "id": 15
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 16
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 17
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 18
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 19
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 20
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "prizes"
+                },
+                "type": "fromDeck"
+              }
+            ],
+            "player": 0,
+            "type": "setPrizes"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-72",
+                    "id": 21
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 22
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 23
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 24
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 25
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 26
+                  }
+                ],
+                "player": 1,
+                "to": {
+                  "zone": "prizes"
+                },
+                "type": "fromDeck"
+              }
+            ],
+            "player": 1,
+            "type": "setPrizes"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": {
+                  "1": "DLR-84",
+                  "10": "MEG-72",
+                  "8": "MEG-72",
+                  "9": "MEG-72"
+                },
+                "to": "all",
+                "type": "reveal"
+              }
+            ],
+            "type": "revealStart"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-72",
+                    "id": 27
+                  }
+                ],
+                "player": 1,
+                "type": "draw"
+              }
+            ],
+            "player": 1,
+            "type": "startTurn"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [],
+            "player": 1,
+            "type": "endTurn"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "TEST-62",
+                    "id": 28
+                  }
+                ],
+                "player": 0,
+                "type": "draw"
+              },
+              {
+                "cards": [
+                  2,
+                  3,
+                  4,
+                  5,
+                  6,
+                  7,
+                  28
+                ],
+                "to": {
+                  "zone": "lostZone"
+                },
+                "type": "move"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "ASC-179",
+                    "id": 1028
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "bench"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "PR-SV-122",
+                    "id": 1029
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "bench"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEG-72",
+                    "id": 1030
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "bench"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEG-72",
+                    "id": 1031
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "bench"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEE-2",
+                    "id": 1032
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "on": 1,
+                  "zone": "attached"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEE-4",
+                    "id": 1033
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "on": 1,
+                  "zone": "attached"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEE-2",
+                    "id": 1034
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "on": 1,
+                  "zone": "attached"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEE-4",
+                    "id": 1035
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "on": 1028,
+                  "zone": "attached"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEE-2",
+                    "id": 1036
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "on": 1029,
+                  "zone": "attached"
+                },
+                "type": "fromDeck"
+              }
+            ],
+            "player": 0,
+            "type": "startTurn"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [],
+            "player": 0,
+            "type": "endTurn"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-72",
+                    "id": 1037
+                  }
+                ],
+                "player": 1,
+                "type": "draw"
+              }
+            ],
+            "player": 1,
+            "type": "startTurn"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [],
+            "pokemon": 2,
+            "type": "knockOut"
+          }
+        },
+        {
+          "action": {
+            "changes": [],
+            "player": 1,
+            "type": "endTurn"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "TEST-62",
+                    "id": 1038
+                  }
+                ],
+                "player": 0,
+                "type": "draw"
+              },
+              {
+                "contents": [
+                  [
+                    "DLR-84",
+                    1
+                  ],
+                  [
+                    "MEE-2",
+                    5
+                  ],
+                  [
+                    "MEE-4",
+                    4
+                  ],
+                  [
+                    "ASC-142",
+                    1
+                  ],
+                  [
+                    "SSP-170",
+                    1
+                  ],
+                  [
+                    "PRE-105",
+                    2
+                  ],
+                  [
+                    "ASC-189",
+                    2
+                  ],
+                  [
+                    "ASC-183",
+                    10
+                  ]
+                ],
+                "player": 0,
+                "type": "lookAtDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "ASC-142",
+                    "id": 2038
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "hand"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "DLR-84",
+                    "id": 2039
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "hand"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "SSP-170",
+                    "id": 2040
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "hand"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEE-2",
+                    "id": 2041
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "hand"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEE-2",
+                    "id": 2042
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "discard"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEE-4",
+                    "id": 2043
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "discard"
+                },
+                "type": "fromDeck"
+              }
+            ],
+            "player": 0,
+            "type": "startTurn"
+          },
+          "called": true
+        }
+      ],
+      "players": [
+        {
+          "decklist": [
+            [
+              "TEST-62",
+              14
+            ],
+            [
+              "DLR-84",
+              2
+            ],
+            [
+              "MEE-2",
+              8
+            ],
+            [
+              "MEE-4",
+              6
+            ],
+            [
+              "ASC-179",
+              1
+            ],
+            [
+              "PR-SV-122",
+              1
+            ],
+            [
+              "MEG-72",
+              2
+            ],
+            [
+              "ASC-142",
+              1
+            ],
+            [
+              "SSP-170",
+              1
+            ],
+            [
+              "PRE-105",
+              2
+            ],
+            [
+              "ASC-189",
+              2
+            ],
+            [
+              "ASC-183",
+              10
+            ]
+          ]
+        },
+        {
+          "decklist": [
+            [
+              "MEG-72",
+              40
+            ]
+          ]
+        }
+      ],
+      "source": "solver",
+      "start": {
+        "players": [
+          {
+            "deck": {
+              "contents": [
+                [
+                  "TEST-62",
+                  14
+                ],
+                [
+                  "DLR-84",
+                  2
+                ],
+                [
+                  "MEE-2",
+                  8
+                ],
+                [
+                  "MEE-4",
+                  6
+                ],
+                [
+                  "ASC-179",
+                  1
+                ],
+                [
+                  "PR-SV-122",
+                  1
+                ],
+                [
+                  "MEG-72",
+                  2
+                ],
+                [
+                  "ASC-142",
+                  1
+                ],
+                [
+                  "SSP-170",
+                  1
+                ],
+                [
+                  "PRE-105",
+                  2
+                ],
+                [
+                  "ASC-189",
+                  2
+                ],
+                [
+                  "ASC-183",
+                  10
+                ]
+              ],
+              "count": 50
+            }
+          },
+          {
+            "deck": {
+              "contents": [
+                [
+                  "MEG-72",
+                  40
+                ]
+              ],
+              "count": 40
+            }
+          }
+        ]
+      },
+      "version": 1,
+      "viewpoint": "all"
+    }
+  },
+  {
+    "goal": {
+      "part": "and",
+      "parts": [
+        {
+          "attack": "Storm Emerald",
+          "part": "canAttack",
+          "pokemon": "Mega Rayquaza ex"
+        },
+        {
+          "atLeast": 7,
+          "energy": [
+            "Fire",
+            "Lightning"
+          ],
+          "part": "energyAttached",
+          "pokemon": null
+        }
+      ]
+    },
+    "known": {
+      "odds": 1.0
+    },
+    "label": "test line: 6, 5 Energy in one turn",
+    "node": 15,
+    "record": {
+      "format": "porylabs-game",
+      "nodes": [
+        {
+          "action": {
+            "call": "heads",
+            "caller": 0,
+            "changes": [
+              {
+                "result": "heads",
+                "type": "coinFlip"
+              }
+            ],
+            "type": "openingCoinFlip",
+            "winner": 0
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [],
+            "first": 1,
+            "player": 0,
+            "type": "chooseFirst"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "ASC-179",
+                    "id": 1
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 2
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 3
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 4
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 5
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 6
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 7
+                  }
+                ],
+                "player": 0,
+                "type": "draw"
+              }
+            ],
+            "player": 0,
+            "type": "openingHand"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-72",
+                    "id": 8
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 9
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 10
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 11
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 12
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 13
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 14
+                  }
+                ],
+                "player": 1,
+                "type": "draw"
+              }
+            ],
+            "player": 1,
+            "type": "openingHand"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  1
+                ],
+                "to": {
+                  "zone": "active"
+                },
+                "type": "move"
+              }
+            ],
+            "player": 0,
+            "type": "placeStart"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  8
+                ],
+                "to": {
+                  "zone": "active"
+                },
+                "type": "move"
+              },
+              {
+                "cards": [
+                  9,
+                  10
+                ],
+                "to": {
+                  "zone": "bench"
+                },
+                "type": "move"
+              }
+            ],
+            "player": 1,
+            "type": "placeStart"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "TEST-62",
+                    "id": 15
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 16
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 17
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 18
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 19
+                  },
+                  {
+                    "card": "TEST-62",
+                    "id": 20
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "prizes"
+                },
+                "type": "fromDeck"
+              }
+            ],
+            "player": 0,
+            "type": "setPrizes"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-72",
+                    "id": 21
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 22
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 23
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 24
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 25
+                  },
+                  {
+                    "card": "MEG-72",
+                    "id": 26
+                  }
+                ],
+                "player": 1,
+                "to": {
+                  "zone": "prizes"
+                },
+                "type": "fromDeck"
+              }
+            ],
+            "player": 1,
+            "type": "setPrizes"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": {
+                  "1": "ASC-179",
+                  "10": "MEG-72",
+                  "8": "MEG-72",
+                  "9": "MEG-72"
+                },
+                "to": "all",
+                "type": "reveal"
+              }
+            ],
+            "type": "revealStart"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-72",
+                    "id": 27
+                  }
+                ],
+                "player": 1,
+                "type": "draw"
+              }
+            ],
+            "player": 1,
+            "type": "startTurn"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [],
+            "player": 1,
+            "type": "endTurn"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "TEST-62",
+                    "id": 28
+                  }
+                ],
+                "player": 0,
+                "type": "draw"
+              },
+              {
+                "cards": [
+                  2,
+                  3,
+                  4,
+                  5,
+                  6,
+                  7,
+                  28
+                ],
+                "to": {
+                  "zone": "lostZone"
+                },
+                "type": "move"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "DLR-84",
+                    "id": 1028
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "bench"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "SSP-76",
+                    "id": 1029
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "bench"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "PR-SV-122",
+                    "id": 1030
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "bench"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEE-2",
+                    "id": 1031
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "on": 1,
+                  "zone": "attached"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEE-4",
+                    "id": 1032
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "on": 1030,
+                  "zone": "attached"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "ASC-197",
+                    "id": 1033
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "stadium"
+                },
+                "type": "fromDeck"
+              }
+            ],
+            "player": 0,
+            "type": "startTurn"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [],
+            "player": 0,
+            "type": "endTurn"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "MEG-72",
+                    "id": 1034
+                  }
+                ],
+                "player": 1,
+                "type": "draw"
+              }
+            ],
+            "player": 1,
+            "type": "startTurn"
+          },
+          "called": true
+        },
+        {
+          "action": {
+            "changes": [],
+            "player": 1,
+            "type": "endTurn"
+          }
+        },
+        {
+          "action": {
+            "changes": [
+              {
+                "cards": [
+                  {
+                    "card": "TEST-62",
+                    "id": 1035
+                  }
+                ],
+                "player": 0,
+                "type": "draw"
+              },
+              {
+                "contents": [
+                  [
+                    "TEST-62",
+                    6
+                  ],
+                  [
+                    "MEE-2",
+                    4
+                  ],
+                  [
+                    "MEE-4",
+                    3
+                  ],
+                  [
+                    "PRE-105",
+                    1
+                  ],
+                  [
+                    "ASC-189",
+                    2
+                  ],
+                  [
+                    "PFL-86",
+                    1
+                  ]
+                ],
+                "player": 0,
+                "type": "lookAtDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "PRE-105",
+                    "id": 2035
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "hand"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "ASC-189",
+                    "id": 2036
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "hand"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "ASC-189",
+                    "id": 2037
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "hand"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "PFL-86",
+                    "id": 2038
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "hand"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEE-2",
+                    "id": 2039
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "hand"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEE-2",
+                    "id": 2040
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "discard"
+                },
+                "type": "fromDeck"
+              },
+              {
+                "cards": [
+                  {
+                    "card": "MEE-4",
+                    "id": 2041
+                  }
+                ],
+                "player": 0,
+                "to": {
+                  "zone": "discard"
+                },
+                "type": "fromDeck"
+              }
+            ],
+            "player": 0,
+            "type": "startTurn"
+          },
+          "called": true
+        }
+      ],
+      "players": [
+        {
+          "decklist": [
+            [
+              "TEST-62",
+              20
+            ],
+            [
+              "ASC-179",
+              1
+            ],
+            [
+              "MEE-2",
+              5
+            ],
+            [
+              "DLR-84",
+              1
+            ],
+            [
+              "SSP-76",
+              1
+            ],
+            [
+              "PR-SV-122",
+              1
+            ],
+            [
+              "MEE-4",
+              4
+            ],
+            [
+              "PRE-105",
+              1
+            ],
+            [
+              "ASC-189",
+              2
+            ],
+            [
+              "PFL-86",
+              1
+            ],
+            [
+              "ASC-197",
+              1
+            ]
+          ]
+        },
+        {
+          "decklist": [
+            [
+              "MEG-72",
+              40
+            ]
+          ]
+        }
+      ],
+      "source": "solver",
+      "start": {
+        "players": [
+          {
+            "deck": {
+              "contents": [
+                [
+                  "TEST-62",
+                  20
+                ],
+                [
+                  "ASC-179",
+                  1
+                ],
+                [
+                  "MEE-2",
+                  5
+                ],
+                [
+                  "DLR-84",
+                  1
+                ],
+                [
+                  "SSP-76",
+                  1
+                ],
+                [
+                  "PR-SV-122",
+                  1
+                ],
+                [
+                  "MEE-4",
+                  4
+                ],
+                [
+                  "PRE-105",
+                  1
+                ],
+                [
+                  "ASC-189",
+                  2
+                ],
+                [
+                  "PFL-86",
+                  1
+                ],
+                [
+                  "ASC-197",
+                  1
+                ]
+              ],
+              "count": 38
+            }
+          },
+          {
+            "deck": {
+              "contents": [
+                [
+                  "MEG-72",
+                  40
+                ]
+              ],
+              "count": 40
+            }
+          }
+        ]
+      },
+      "version": 1,
+      "viewpoint": "all"
+    }
+  },
+  {
+    "goal": {
+      "part": "and",
+      "parts": [
+        {
           "atLeast": 1,
           "cards": {
             "names": [

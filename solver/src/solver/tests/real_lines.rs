@@ -34,6 +34,16 @@ const FIRE: &str = "MEE-2";
 const NIGHTTIME_MINE: &str = "ASC-197"; // Stadium: a Tera Pokémon's attacks cost {C} more
 const CHIEN_PAO: &str = "SSP-56"; // Snow Sink: benched, it discards the Stadium
 const CRISPIN: &str = "PRE-105"; // Supporter: 2 Basic Energy of different types, 1 to the hand, 1 attached
+const RAYQUAZA_EX: &str = "DLR-84"; // Basic, Colorless; Benched from the hand: 1 Energy of the top 4 to itself
+const TERAPAGOS_EX: &str = "ASC-179"; // Basic, Colorless, Tera
+const SNORLAX: &str = "PR-SV-122"; // Basic, Colorless, no Ability
+const FEZANDIPITI_EX: &str = "ASC-142"; // Basic; after a Knock Out last turn, it draws 3
+const LATIAS_EX: &str = "SSP-76"; // Basic; your Basic Pokémon have no Retreat Cost
+const CYRANO: &str = "SSP-170"; // Supporter: up to 3 Pokémon ex
+const GLASS_TRUMPET: &str = "ASC-189"; // Item, with a Tera Pokémon: 1 Basic Energy from the discard pile to each of 2 Benched {C}
+const BLOWTORCH: &str = "PFL-86"; // Item: discards a Fire Energy of the hand and a Tool, Special Energy or Stadium
+const LIGHTNING: &str = "MEE-4";
+const BOSS: &str = "ASC-183"; // Supporter: can't help, and Cyrano can't take it out of the deck
 
 /// A line: the board it starts from (the end of the session's record), its goal, and its exact
 /// odds.
@@ -49,12 +59,17 @@ impl Line {
     fn check(&self) {
         let found = searched(&self.board, &self.goal);
         assert!(found.whole);
-        assert!((found.odds - self.odds).abs() < 1e-9, "{}", found.odds);
+        assert!(
+            (found.odds - self.odds).abs() < 1e-9,
+            "{}: {}",
+            self.name,
+            found.odds
+        );
     }
 }
 
 /// Every line.
-fn lines() -> [Line; 12] {
+fn lines() -> [Line; 15] {
     [
         retreat_for_the_energy(),
         no_lunatone(),
@@ -64,6 +79,9 @@ fn lines() -> [Line; 12] {
         one_free_bench_spot(),
         petrel_for_rare_candy(),
         lillies_instead_of_petrel(),
+        fezandipiti_ex_or_mega_rayquaza_ex(false),
+        fezandipiti_ex_or_mega_rayquaza_ex(true),
+        five_energy_in_one_turn(),
         ultra_ball_first(),
         mega_venusaur_ex("7, 13 cards", 13, 2, 145.0 / 572.0),
         mega_venusaur_ex("7, 20 cards", 20, 2, 8686.0 / 100947.0),
@@ -377,6 +395,90 @@ fn lillies_instead_of_petrel() -> Line {
     }
 }
 
+/// Mega Rayquaza ex to attack with Storm Emerald {R}{L}{C}, with at least 7 Fire and Lightning Energy in
+/// total on your Pokémon.
+fn storm_emerald_with_7() -> Goal {
+    let total = Goal::EnergyAttached {
+        pokemon: None,
+        energy: vec!["Fire".into(), "Lightning".into()],
+        at_least: 7,
+    };
+    Goal::And {
+        parts: vec![can_attack(RAYQUAZA_EX, "Storm Emerald"), total],
+    }
+}
+
+fn with_energy(print: &'static str, attached: &[&'static str]) -> InPlayNow {
+    InPlayNow {
+        stack: vec![print],
+        attached: attached.to_vec(),
+    }
+}
+
+/// 5 of the 7 Energy are in play and 1 Bench spot is free. Fezandipiti ex draws 3 of 20 cards: one of the 2
+/// Crispin (1 attached, 1 for the attachment) or the 2 Glass Trumpet (2 attached), 1 - C(16,3) / C(20,3) =
+/// 29/57. A second Mega Rayquaza ex attaches only 1. With a Fire Energy in hand 1 is enough, and it is the
+/// better play: an Energy among the top 4 of 20 with 6, 1 - C(14,4) / C(20,4) = 3844/4845.
+fn fezandipiti_ex_or_mega_rayquaza_ex(fire_in_hand: bool) -> Line {
+    let mut deck = vec![CRISPIN, CRISPIN, GLASS_TRUMPET, GLASS_TRUMPET];
+    deck.extend([FIRE, FIRE, FIRE, LIGHTNING, LIGHTNING, LIGHTNING]);
+    deck.resize(20, BOSS);
+    let mut hand = vec![FEZANDIPITI_EX, RAYQUAZA_EX, CYRANO];
+    hand.extend(fire_in_hand.then_some(FIRE));
+    let board = Board {
+        pokemon: vec![
+            with_energy(RAYQUAZA_EX, &[FIRE, LIGHTNING, FIRE]),
+            with_energy(TERAPAGOS_EX, &[LIGHTNING]),
+            with_energy(SNORLAX, &[FIRE]),
+            with_energy(MAKUHITA, &[]),
+            with_energy(MAKUHITA, &[]),
+        ],
+        hand,
+        discard: vec![FIRE, LIGHTNING],
+        deck,
+        knocked_out: true,
+        ..Board::default()
+    };
+    let (name, odds) = match fire_in_hand {
+        false => ("5, Fezandipiti ex for 2 more Energy", 29.0 / 57.0),
+        true => (
+            "5, with a Fire Energy in hand: a second Mega Rayquaza ex",
+            3844.0 / 4845.0,
+        ),
+    };
+    Line {
+        name,
+        board: board.build(),
+        goal: storm_emerald_with_7(),
+        odds,
+    }
+}
+
+/// Terapagos ex Active, Mega Rayquaza ex on the Bench with no Energy, 2 Energy on the others. Crispin and the
+/// attachment are 2, the first Glass Trumpet 2 more (1 on Mega Rayquaza ex, before it is the Active),
+/// Blowtorch discards the Fire Energy for the second one, the seventh. Every step is certain.
+fn five_energy_in_one_turn() -> Line {
+    let board = Board {
+        pokemon: vec![
+            with_energy(TERAPAGOS_EX, &[FIRE]),
+            with_energy(RAYQUAZA_EX, &[]),
+            with_energy(LATIAS_EX, &[]),
+            with_energy(SNORLAX, &[LIGHTNING]),
+        ],
+        stadium: Some(NIGHTTIME_MINE),
+        hand: vec![CRISPIN, GLASS_TRUMPET, GLASS_TRUMPET, BLOWTORCH, FIRE],
+        discard: vec![FIRE, LIGHTNING],
+        deck: [&[FIRE, FIRE, LIGHTNING, LIGHTNING][..], &[FILLER_STAGE_2; 6]].concat(),
+        ..Board::default()
+    };
+    Line {
+        name: "6, 5 Energy in one turn",
+        board: board.build(),
+        goal: storm_emerald_with_7(),
+        odds: 1.0,
+    }
+}
+
 /// The choice of test line 7 with cards that have files: Ultra Ball could take Mega Lucario ex,
 /// but Lillie's Determination shuffles it back, so playing it first only discards 2 cards that
 /// can't help. Going second with 6 Prize cards: draw 8. The deck's 46 hold 10 Mega Lucario ex and
@@ -546,6 +648,17 @@ fn meowth_ex_finds_petrel_which_finds_rare_candy() {
 #[test]
 fn meowth_ex_for_lillies_determination_shuffles_alakazam_away() {
     lillies_instead_of_petrel().check();
+}
+
+#[test]
+fn fezandipiti_ex_finds_2_energy_and_a_second_mega_rayquaza_ex_1() {
+    fezandipiti_ex_or_mega_rayquaza_ex(false).check();
+    fezandipiti_ex_or_mega_rayquaza_ex(true).check();
+}
+
+#[test]
+fn two_glass_trumpets_crispin_and_blowtorch_put_7_energy_in_play() {
+    five_energy_in_one_turn().check();
 }
 
 #[test]

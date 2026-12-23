@@ -27,9 +27,10 @@ use crate::cards::{
 };
 use crate::engine::continuous::{CostChange, EarlyEvolution, Source, Target};
 use crate::engine::{
-    AttachFrom, AttachTo, BenchOf, BenchedFrom, BenchedPokemon, Condition, ContinuousEffect, ContinuousKind,
-    Count, Each, Effect, Filter, InPlay, Leaving, LeavingFrom, Lifts, ModifierKind, Pokemons, Property,
-    PutOntoBench, Rest, Restriction, Role, Session, Share, Trigger, WhichPokemon, Whose, skips_stage_1,
+    AttachAmong, AttachFrom, AttachTo, BenchOf, BenchedFrom, BenchedPokemon, Condition, ContinuousEffect,
+    ContinuousKind, Count, Each, Effect, Filter, InPlay, Leaving, LeavingFrom, Lifts, LookTo, ModifierKind,
+    Pokemons, Property, PutOntoBench, Rest, Restriction, Role, Session, Share, Trigger, WhichPokemon, Whose,
+    skips_stage_1,
 };
 use crate::game::action::{ConditionKind, Zone};
 use crate::game::queries::{
@@ -449,7 +450,8 @@ impl<'a> Does<'a> {
 }
 
 /// A word of an effect or a continuous effect, whatever its fields hold: what a test hides. An attach
-/// is a word for each kind of place it takes from, as each is described on its own.
+/// is a word for each kind of place it takes from, a look that attaches among them, as each is described
+/// on its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Word {
     Effect(Discriminant<Effect>, Option<TakesFrom>),
@@ -458,10 +460,12 @@ pub(crate) enum Word {
     Condition(Discriminant<Condition>),
 }
 
-/// The kinds of place an attach takes from: a search of the deck, cards seen, another Pokémon.
+/// The kinds of place an attach takes from: a search of the deck, a look at its top, cards seen, another
+/// Pokémon.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum TakesFrom {
     Deck,
+    TopOfDeck,
     Pile,
     Pokemon,
 }
@@ -481,6 +485,10 @@ impl Word {
                 from: AttachFrom::AnotherPokemon,
                 ..
             } => Some(TakesFrom::Pokemon),
+            Effect::Look {
+                to: LookTo::Pokemon(_),
+                ..
+            } => Some(TakesFrom::TopOfDeck),
             _ => None,
         };
         Word::Effect(std::mem::discriminant(effect), from)
@@ -873,14 +881,23 @@ impl Reader {
                 count,
                 filter,
                 take,
-                to: Zone::Hand,
+                to,
                 // What the opponent sees: nothing the goal reads.
                 reveal: _,
                 rest,
             } => {
                 let others = |to| yours(&ANY, At::Deck, to, How::Drawn, *count);
+                let most = take.max.min(*count);
+                let (to, needs) = match to {
+                    LookTo::Zone(Zone::Hand) => (At::Hand, Vec::new()),
+                    LookTo::Zone(_) => return Does::not_known(MOVED_ELSEWHERE),
+                    LookTo::Pokemon(to) => match given(to, most) {
+                        Ok((on, needs)) => (At::Attached(on), needs),
+                        Err(what) => return Does::not_known(what),
+                    },
+                };
                 Does::moves([
-                    yours(filter, At::Deck, At::Hand, How::Found, take.max.min(*count)),
+                    yours(filter, At::Deck, to, How::Found, most),
                     match rest {
                         // As a `ShuffleDeck`.
                         Rest::ShuffledIn => yours(&ANY, At::PlaceInDeck, At::Deck, How::All, u32::MAX),
@@ -888,8 +905,8 @@ impl Reader {
                         Rest::Discarded => others(At::Discard),
                     },
                 ])
+                .needing(needs)
             }
-            Effect::Look { .. } => Does::not_known(MOVED_ELSEWHERE),
             Effect::SwitchActive {
                 whose,
                 filter,
@@ -971,12 +988,7 @@ impl Reader {
                 from,
                 filter,
                 count,
-                to:
-                    AttachTo {
-                        among,
-                        filter: onto,
-                        share,
-                    },
+                to,
                 // It only leaves out some sets of cards that pass: which are allowed is the engine's.
                 different_types,
                 to_hand,
@@ -985,26 +997,10 @@ impl Reader {
             } => {
                 // The others go to the hand.
                 let attached = count.max.saturating_sub(*to_hand);
-                let Pokemons {
-                    whose: Some(Whose::Yours),
-                    only,
-                } = among
-                else {
-                    return Does::not_known("cards attached to a Pokémon that isn't the player's");
+                let (on, mut needs) = match given(to, attached) {
+                    Ok(given) => given,
+                    Err(what) => return Does::not_known(what),
                 };
-                let on = spot(*only);
-                // How many Pokémon it can give a card to. With one that may take every card, another
-                // that passes adds nothing by being there: where the Energy is wanted is the goal's
-                // to say. At most one each, more of them take more cards out of the pile.
-                let most = match share {
-                    Share::AllOnOne | Share::AnyWay => 1,
-                    Share::OneEach => attached,
-                };
-                let mut needs = vec![Needs::Passing {
-                    filter: onto,
-                    bench: on == On::Benched,
-                    most,
-                }];
                 let at = match from {
                     AttachFrom::Zone(Zone::Discard) => At::Discard,
                     // Cards that don't matter count together, whatever their types: with room for
@@ -1097,6 +1093,35 @@ impl Reader {
             Effect::Unclassified => Does::not_known("a kind of effect nobody has read"),
         }
     }
+}
+
+/// Where the cards an effect attaches end up, `attached` of them at most, and what its text needs in play
+/// for them. Or what isn't known.
+fn given(to: &AttachTo, attached: u32) -> Result<(On, Vec<Needs<'_>>), &'static str> {
+    let AttachTo { among, filter, share } = to;
+    let only = match among {
+        // The Pokémon whose text it is: it is there as the text runs.
+        AttachAmong::ThisPokemon => return Ok((On::Any, Vec::new())),
+        AttachAmong::Of(Pokemons {
+            whose: Some(Whose::Yours),
+            only,
+        }) => *only,
+        AttachAmong::Of(_) => return Err("cards attached to a Pokémon that isn't the player's"),
+    };
+    let on = spot(only);
+    // How many Pokémon it can give a card to. With one that may take every card, another
+    // that passes adds nothing by being there: where the Energy is wanted is the goal's
+    // to say. At most one each, more of them take more cards out of the pile.
+    let most = match share {
+        Share::AllOnOne | Share::AnyWay => 1,
+        Share::OneEach => attached,
+    };
+    let needs = vec![Needs::Passing {
+        filter,
+        bench: on == On::Benched,
+        most,
+    }];
+    Ok((on, needs))
 }
 
 /// What a cost paid with cards in play needs there: only those attached to the Pokémon whose text it

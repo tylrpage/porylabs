@@ -459,6 +459,7 @@ every!(damage_counts: DamageCount {
     "heads_until_tails": heads_until_tails() => DamageCount::Heads(Flips::UntilTails),
     "prize_cards_your_opponent_took": prize_cards_your_opponent_took() => DamageCount::PrizesTaken(_),
     "cards_in_your_hand": cards_in_your_hand() => DamageCount::CardsInHand(_),
+    "energy_attached": energy_attached(&[Fire, Lightning], pokemon_in_play(Yours)) => DamageCount::EnergyOn { .. },
 });
 
 /// Every pair of zones, by where from: the places it goes to that are read the same as most are
@@ -1125,6 +1126,46 @@ fn listed() -> Vec<Listed> {
                 (
                     "to `Bench`, not known",
                     effect(look_at_top(6, pokemon(), up_to(1), Bench, OnTheBottom)),
+                ),
+                (
+                    "to `this_pokemon()`",
+                    effect(look_at_top(
+                        4,
+                        basic_energy(),
+                        up_to(1),
+                        this_pokemon(),
+                        OnTheBottom,
+                    )),
+                ),
+                (
+                    "`any_number()`, `in_any_way(pokemon_in_play(Yours))`",
+                    effect(look_at_top(
+                        4,
+                        energy(),
+                        any_number(),
+                        in_any_way(pokemon_in_play(Yours)),
+                        ShuffledIn,
+                    )),
+                ),
+                (
+                    "`up_to(1)`, `all_on_1(benched_pokemon(Yours))`",
+                    effect(look_at_top(
+                        7,
+                        energy(),
+                        up_to(1),
+                        all_on_1(benched_pokemon(Yours)),
+                        ShuffledIn,
+                    )),
+                ),
+                (
+                    "`up_to(2)`, `one_on_each(benched_pokemon(Yours))`",
+                    effect(look_at_top(
+                        7,
+                        energy(),
+                        up_to(2),
+                        one_on_each(benched_pokemon(Yours)),
+                        ShuffledIn,
+                    )),
                 ),
             ]),
         ),

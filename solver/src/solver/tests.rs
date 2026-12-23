@@ -48,6 +48,7 @@ mod line_rules;
 mod line_tree;
 mod live_shufflers;
 mod looking;
+mod looking_to_attach;
 mod map_abilities;
 mod map_active;
 mod map_choices;

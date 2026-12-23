@@ -17,7 +17,7 @@ Each row is a value of the word's fields, and what its description says:
 
 What a card may do now, what it costs and which cards it takes at least are the engine's.
 
-**192 words: 116 read, 64 needing nothing, 12 not known for some value** (5 of those only for what they may bring besides what is read).
+**193 words: 116 read, 65 needing nothing, 12 not known for some value** (5 of those only for what they may bring besides what is read).
 
 ## Not known
 
@@ -512,6 +512,10 @@ The effects that move cards.
 - `Discarded`: moves any card (yours), chosen among those that come off the deck, at most 2: the deck → the hand; moves any card (yours), whichever come off the deck, at most 6: the deck → the discard pile
 - `any_number()`: moves a card that is `Supporter` (yours), chosen among those that come off the deck, at most 4: the deck → the hand; moves any card (yours), every one: a known place in the deck → the deck
 - to `Bench`, not known: **not known**: cards moved from or to a place the engine doesn't move them for this word
+- to `this_pokemon()`: moves a card that is `BasicEnergy` (yours), chosen among those that come off the deck, at most 1: the deck → attached to a Pokémon; moves any card (yours), whichever come off the deck, at most 4: the deck → a known place in the deck
+- `any_number()`, `in_any_way(pokemon_in_play(Yours))`: moves a card that is `Energy` (yours), chosen among those that come off the deck, at most 4: the deck → attached to a Pokémon; moves any card (yours), every one: a known place in the deck → the deck; needs a card that is `Pokemon` in play
+- `up_to(1)`, `all_on_1(benched_pokemon(Yours))`: moves a card that is `Energy` (yours), chosen among those that come off the deck, at most 1: the deck → attached to a Benched Pokémon; moves any card (yours), every one: a known place in the deck → the deck; needs a card that is `Pokemon` on the Bench
+- `up_to(2)`, `one_on_each(benched_pokemon(Yours))`: moves a card that is `Energy` (yours), chosen among those that come off the deck, at most 2: the deck → attached to a Benched Pokémon; moves any card (yours), every one: a known place in the deck → the deck; needs a card that is `Pokemon` on the Bench, up to 2 of them
 
 </details>
 
@@ -635,7 +639,7 @@ The effects that move cards.
 </details>
 
 <details>
-<summary><b>Amounts</b> (10 words: 5 read, 5 needing nothing, 0 not known for some value)</summary>
+<summary><b>Amounts</b> (11 words: 5 read, 6 needing nothing, 0 not known for some value)</summary>
 
 How many cards a step takes, or what an amount counts.
 
@@ -671,6 +675,13 @@ How many cards a step takes, or what an amount counts.
 <summary><code>coin_heads</code>: nothing</summary>
 
 - in `damage_for_each`: nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
+
+</details>
+
+<details>
+<summary><code>energy_attached</code>: nothing</summary>
+
+- in `damage_for_each`, in `damage_counters_for_each`, in `damage_to_for_each`: nothing: how much damage or how many counters, and on which Pokémon: the Knock Out they may bring is named by the word this is written in
 
 </details>
 

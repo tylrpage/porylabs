@@ -21,9 +21,9 @@ pub use crate::engine::Type::{
 };
 pub use crate::engine::Whose::{Opponents, Yours};
 pub use crate::engine::{
-    AttachFrom, AttachTo, BenchOf, BenchedFrom, BenchedPokemon, BenchedWhen, Condition, Count, CountersOn,
-    DamageCount, Each, Effect, Filter, Flips, Leaving, LeavingFrom, Lockout, Pokemons, Property,
-    PutOntoBench, Rest, Share, Stage, Trigger, Type, WhichPokemon, Whose,
+    AttachAmong, AttachFrom, AttachTo, BenchOf, BenchedFrom, BenchedPokemon, BenchedWhen, Condition, Count,
+    CountersOn, DamageCount, Each, Effect, Filter, Flips, Leaving, LeavingFrom, Lockout, LookTo, Pokemons,
+    Property, PutOntoBench, Rest, Share, Stage, Trigger, Type, WhichPokemon, Whose,
 };
 pub use crate::game::action::ConditionKind::{Asleep, Burned, Confused, Paralyzed, Poisoned};
 pub use crate::game::action::Zone::{Bench, Deck, Discard, Hand};
@@ -554,25 +554,33 @@ pub fn search(from: Zone, filter: Filter, count: Count, to: Zone) -> Effect {
 /// "Look at the top 7 cards of your deck. You may reveal a Supporter card you find there and put it
 /// into your hand. Shuffle the other cards back into your deck": `look_at_top(7, supporter(),
 /// up_to(1), Hand, ShuffledIn).reveal()`. The player sees the top `count` cards, all of them when the
-/// deck has fewer, puts `take` of those that pass `filter` into `to` (only `Hand` so far), and the
+/// deck has fewer, puts `take` of those that pass `filter` where `to` says, and the
 /// others go where `rest` says: `ShuffledIn` ("Shuffle the other cards back into your deck"; add no
 /// `shuffle_deck()`), `OnTheBottom` ("Put the other card on the bottom of your deck", "Shuffle the other
 /// cards and put them on the bottom": one group in no known order) or `Discarded` ("Discard the other
 /// cards").
 ///
+/// `to` is `Hand`, or the Pokémon that get them, as `attach` says it: "attach any number of Basic Metal
+/// Energy cards you find there to your Pokémon in any way you like" is `look_at_top(4,
+/// basic_energy().of_type(Metal), any_number(), in_any_way(pokemon_in_play(Yours)), OnTheBottom)`
+/// (Metang), "attach a Basic Energy card you find there to this Pokémon" `up_to(1)` and `this_pokemon()`
+/// (Mega Rayquaza ex).
+///
 /// The top cards are the known top ones, then the pool's (a chance, as a draw's), then the known bottom
 /// ones. Then a `Search` choice among the cards seen that pass, by card. For cards of a kind its min is
 /// 0: only the player sees whether there is one. For `any_card()` it is the count's (`exactly(1)`: 1;
 /// `up_to(3)`: at least 1 in a Trainer or an Ability; `any_number()`: 0), or all there are when they are fewer. With none that
-/// pass there is no choice. Writes a `fromDeck` into pending, a `move` to the hand, then a `toDeck` or a
+/// pass there is no choice. For cards to attach, `attach`'s choices of the Pokémon follow (none for
+/// `this_pokemon()`), before the others go; it fires no attach trigger. Writes a `fromDeck` into pending, a `move`
+/// to the hand or one onto each Pokémon chosen, then a `toDeck` or a
 /// `move` of the others, and a `shuffle` for `ShuffledIn` (also when every card was taken). It would do
-/// nothing with an empty deck, never for what the cards are.
-pub fn look_at_top(count: u32, filter: Filter, take: Count, to: Zone, rest: Rest) -> Effect {
+/// nothing with an empty deck or with no Pokémon that may get a card, never for what the cards are.
+pub fn look_at_top(count: u32, filter: Filter, take: Count, to: impl Into<LookTo>, rest: Rest) -> Effect {
     Effect::Look {
         count,
         filter,
         take,
-        to,
+        to: to.into(),
         reveal: false,
         rest,
     }
@@ -789,9 +797,36 @@ pub fn the_stadium() -> Leaving {
     Leaving::Stadium
 }
 
-/// "this Pokémon": the one whose Ability or attack it is, for `whole` and `attached`.
-pub fn this_pokemon() -> LeavingFrom {
-    LeavingFrom::ThisPokemon
+/// "this Pokémon": the one whose Ability or attack it is, for `whole` and `attached`, and for the cards a
+/// `look_at_top` attaches (every one it takes; no choice of a Pokémon).
+pub fn this_pokemon() -> ThisPokemon {
+    ThisPokemon
+}
+
+/// `this_pokemon()`.
+#[derive(Clone, Copy, Debug)]
+pub struct ThisPokemon;
+
+impl From<ThisPokemon> for LeavingFrom {
+    fn from(_: ThisPokemon) -> LeavingFrom {
+        LeavingFrom::ThisPokemon
+    }
+}
+
+impl From<ThisPokemon> for LookTo {
+    fn from(_: ThisPokemon) -> LookTo {
+        LookTo::Pokemon(AttachTo {
+            among: AttachAmong::ThisPokemon,
+            filter: any_card(),
+            share: Share::AllOnOne,
+        })
+    }
+}
+
+impl From<AttachTo> for LookTo {
+    fn from(to: AttachTo) -> LookTo {
+        LookTo::Pokemon(to)
+    }
 }
 
 impl From<WhichPokemon> for LeavingFrom {
@@ -967,23 +1002,23 @@ fn attach_to(among: Pokemons, share: Share) -> AttachTo {
         "an attach is to the player's own Pokémon"
     );
     AttachTo {
-        among,
+        among: AttachAmong::Of(among),
         filter: pokemon(),
         share,
     }
 }
 
-/// "to 1 of your Benched Pokémon", for `attach`: every card on the one Pokémon chosen.
+/// "to 1 of your Benched Pokémon", for `attach` and `look_at_top`: every card on the one Pokémon chosen.
 pub fn all_on_1(among: Pokemons) -> AttachTo {
     attach_to(among, Share::AllOnOne)
 }
 
-/// "to each of your … Pokémon", for `attach`: at most one card on each.
+/// "to each of your … Pokémon", for `attach` and `look_at_top`: at most one card on each.
 pub fn one_on_each(among: Pokemons) -> AttachTo {
     attach_to(among, Share::OneEach)
 }
 
-/// "to your Benched Pokémon in any way you like", for `attach`.
+/// "to your Benched Pokémon in any way you like", for `attach` and `look_at_top`.
 pub fn in_any_way(among: Pokemons) -> AttachTo {
     attach_to(among, Share::AnyWay)
 }
@@ -1463,6 +1498,20 @@ pub fn prize_cards_your_opponent_took() -> DamageCount {
 /// `damage_counters_for_each`.
 pub fn cards_in_your_hand() -> DamageCount {
     DamageCount::CardsInHand(Whose::Yours)
+}
+
+/// "for each Fire Energy and each Lightning Energy attached to all of your Pokémon":
+/// `energy_attached(&[Fire, Lightning], pokemon_in_play(Yours))`, for `damage_for_each`,
+/// `damage_to_for_each` and `damage_counters_for_each`. Each Energy as its card provides it on the
+/// Pokémon it is on, counted as a goal's Energy in total is (`cards::energy_counted`): a Double Energy
+/// of a type is 2, and one that provides every type is 1. Any Energy ("for each Energy attached") isn't a
+/// value of it yet.
+pub fn energy_attached(types: &'static [Type], among: Pokemons) -> DamageCount {
+    assert!(
+        !types.is_empty(),
+        "any Energy, whatever its type, isn't counted for damage yet"
+    );
+    DamageCount::EnergyOn { types, among }
 }
 
 /// "Flip a coin.": a chance (`CoinFlip`), rolled or called. `.if_heads(step)` says what heads

@@ -24,8 +24,9 @@ use crate::card_data::{Card, Kind};
 use crate::cards::{self, BenchTrigger, CardDef, CardEffect, Script};
 use crate::engine::continuous::Role;
 use crate::engine::{
-    AttachFrom, BenchedPokemon, Command, Condition, ContinuousEffect, ContinuousKind, Effect, Filter,
-    Leaving, LeavingFrom, ModifierKind, Outcome, Pause, Rest, Share, Trigger, Whose, skips_stage_1,
+    AttachAmong, AttachFrom, BenchedPokemon, Command, Condition, ContinuousEffect, ContinuousKind, Effect,
+    Filter, Leaving, LeavingFrom, LookTo, ModifierKind, Outcome, Pause, Rest, Share, Trigger, Whose,
+    skips_stage_1,
 };
 use crate::game::action::{ActionKind, ChangeKind, ConditionKind, DeckPos, Loc, NewCard, Zone};
 use crate::game::{Id, Player, Print};
@@ -226,7 +227,10 @@ pub(super) fn moves(e: &Effect) -> Vec<(Kinds, Filter)> {
         },
         // The cards seen are the deck's by chance; the ones not taken go to the bottom or the discard pile.
         Effect::Look { filter, to, rest, .. } => {
-            let to = spot(*to).unwrap();
+            let to = match to {
+                LookTo::Zone(to) => spot(*to).unwrap(),
+                LookTo::Pokemon(_) => Spot::Attached,
+            };
             let others = match rest {
                 Rest::ShuffledIn => None,
                 Rest::OnTheBottom => Some(Spot::DeckBottom),
@@ -449,6 +453,23 @@ impl Wants {
                         // With more than one to take, there are two.
                         let another = attached_from(*from).filter(|_| count.max > 1);
                         out.at.extend(another.map(|from| (from, filter.clone())));
+                        if to.share == Share::OneEach {
+                            out.each_gets.push(to.filter.clone());
+                        }
+                    }
+                    Effect::Look {
+                        filter,
+                        take,
+                        to: LookTo::Pokemon(to),
+                        ..
+                    } => {
+                        // "To this Pokémon": the card's own.
+                        if to.among != AttachAmong::ThisPokemon {
+                            out.at.push((Spot::Bench, to.filter.clone()));
+                        }
+                        if take.max > 1 {
+                            out.found_together.push((filter.clone(), false));
+                        }
                         if to.share == Share::OneEach {
                             out.each_gets.push(to.filter.clone());
                         }
@@ -1116,9 +1137,11 @@ pub(super) fn board_for(
         // One to move for each text that moves them.
         b.counters += w.counters as u32;
         if w.skips_stage_1 {
+            // The cheapest to retreat, so that evolving the Active changes what retreating it takes.
             let two = defs()
                 .map(|d| d.print)
-                .find(|p| card_of(p).stage.as_deref() == Some("Stage 2") && *p != FILLER);
+                .filter(|p| card_of(p).stage.as_deref() == Some("Stage 2") && *p != FILLER)
+                .min_by_key(|p| card_of(p).retreat.unwrap_or(0));
             let mut own = placed.iter().map(|(p, _)| *p);
             let own = own.find(|p| card_of(p).stage.as_deref() == Some("Stage 2"));
             let two = own.or(two);

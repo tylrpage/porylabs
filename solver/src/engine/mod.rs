@@ -65,8 +65,9 @@ pub use continuous::{
     ModifierKind, Prevented, Prizes, Restriction, Role, Target, ValueKind, modified_cost,
 };
 pub use effect::{
-    AttachFrom, AttachTo, Condition, Count, CountersOn, DamageCount, Each, Effect, Filter, Flips, Leaving,
-    LeavingFrom, Pokemons, Property, Rest, Share, Stage, Type, WhichPokemon, Whose, is_a_cost, skips_stage_1,
+    AttachAmong, AttachFrom, AttachTo, Condition, Count, CountersOn, DamageCount, Each, Effect, Filter,
+    Flips, Leaving, LeavingFrom, LookTo, Pokemons, Property, Rest, Share, Stage, Type, WhichPokemon, Whose,
+    energy_on, is_a_cost, skips_stage_1,
 };
 pub use lockout::{Locked, Lockout, Lockouts};
 pub use rng::Rng;
@@ -309,6 +310,13 @@ enum Step {
         effect: Effect,
         count: u32,
     },
+    /// Then, when the cards taken are attached, once they are: the others (the last `count` of the
+    /// player's pending cards) go where the text says.
+    LookRest {
+        player: Player,
+        count: u32,
+        rest: Rest,
+    },
     /// An `EvolveFromDeck`, once the card is found: which of the player's Pokémon that it
     /// evolves from it goes onto (`effect` is the `EvolveFromDeck`).
     EvolveFound {
@@ -321,8 +329,8 @@ enum Step {
         player: Player,
         onto: Id,
     },
-    /// An `Attach`, once its cards are chosen: which Pokémon they go onto, or the first of them when
-    /// they may be shared (`effect` is the `Attach`).
+    /// An `Attach`, or a `Look` that attaches, once its cards are chosen: which Pokémon they go onto, or
+    /// the first of them when they may be shared (`effect` is the `Attach` or the `Look`).
     AttachOnto {
         player: Player,
         cards: Vec<Id>,
@@ -2172,6 +2180,7 @@ impl<'c> Session<'c> {
             | Step::SearchFound { .. }
             | Step::AttachFound { .. }
             | Step::LookFound { .. }
+            | Step::LookRest { .. }
             | Step::Stage2Onto { .. }
             | Step::EvolveFound { .. }
             | Step::AttachOnto { .. }

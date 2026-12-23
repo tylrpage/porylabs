@@ -140,7 +140,9 @@ either while an effect moves cards between Pokémon (`Returns::between`).
   while the search may go through one, and like a search it brings only cards that pass. From the chance
   to the choice its cards count as coming, whether or not another draw may follow. A card it saw and
   that doesn't matter is alike with the others of its kind, as in the hand. Cards put on the bottom
-  together have no order, so two positions that differ only by it are one (`key.rs`).
+  together have no order, so two positions that differ only by it are one (`key.rs`). A look may attach what
+  it takes: where a card may go is then described once for it and for `attach` (`describe.rs`, `given`), and
+  nothing else in relevance or the search is about it.
 - **While the player doesn't know which cards are prizes, a play that shows cards of the deck helps** (a
   search or a look, whatever it may take): which play comes next may depend on what it shows, as which
   of two Supporters finds its card. It is so while they have prizes left and haven't seen their whole

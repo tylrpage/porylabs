@@ -80,9 +80,9 @@ any card that neither draws, searches nor is a piece of the line.
 - **Filled in:** Abra Active, the deck, 5 Prize cards left (so Lillie's Determination draws 6). The
   out, a Psychic Energy to attack with, is confirmed by the owner.
 
-## 5. Mega Rayquaza ex: 7 Energy, Fezandipiti ex or a second Rayquaza (waits)
+## 5. Mega Rayquaza ex: 7 Energy, Fezandipiti ex or a second Rayquaza (a test)
 
-- **Waits for:** Mega Rayquaza ex and Terapagos ex. The goal is an amount of Energy in total, across all
+- **The goal:** an amount of Energy in total, across all
   your Pokémon (owner: the total only, no count for the Bench), of Fire and Lightning together
   (`Goal::EnergyAttached` with no Pokémon named).
 - **Goal:** Mega Rayquaza ex can use Storm Emerald, with at least 7 Fire and Lightning Energy on
@@ -98,11 +98,14 @@ any card that neither draws, searches nor is a piece of the line.
 - **Odds: 50.88%** (29/57). Benching Mega Rayquaza ex gives 0%: Ruler's Roar attaches only 1.
 - **The same with a Fire Energy in hand:** now 1 Energy from an effect is enough, and benching Mega
   Rayquaza ex is right: 79.34% (3844/4845) that its top 4 cards hold an Energy, against 50.88%.
-- **Filled in:** the 5 Energy in play, the deck, the discard pile, and the Bench.
+- **Filled in:** the 5 Energy in play, the deck, the discard pile, and the Bench. The 10 that can't help
+  hold no Pokémon ex: Cyrano would take up to 3 of them out of the deck before Mega Rayquaza ex looks at it,
+  86.13% (205/238) with the Fire Energy in hand.
+- **Terapagos ex** has no card file yet (its attacks aren't built). The line only needs it to be a Colorless
+  Tera Pokémon.
 
-## 6. Mega Rayquaza ex: 5 Energy in one turn (waits)
+## 6. Mega Rayquaza ex: 5 Energy in one turn (a test)
 
-- **Waits for:** Mega Rayquaza ex and Terapagos ex.
 - **Goal:** as line 5.
 - **In play:** Terapagos ex Active; Mega Rayquaza ex with no Energy, Latias ex (your Basic Pokémon
   have no Retreat Cost) and another Colorless Pokémon on the Bench; 2 Fire or Lightning Energy, none on

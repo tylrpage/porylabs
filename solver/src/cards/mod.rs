@@ -204,6 +204,8 @@ const ALL: &[fn() -> CardDef] = &[
     tef::reboot_pod::def,
     cri::philippe::def,
     asc::eelektrik::def,
+    dlr::kommo_o::def,
+    dlr::mega_rayquaza_ex::def,
     dlr::pawmot::def,
     jtg::blaziken_ex::def,
     ssp::archaludon_ex::def,
@@ -241,6 +243,7 @@ const ALL: &[fn() -> CardDef] = &[
     asc::team_rocket_s_transceiver::def,
     asc::team_rocket_s_watchtower::def,
     asc::tool_scrapper::def,
+    asc::waitress::def,
     blk::darmanitan::def,
     blk::genesect_ex::def,
     blk::karrablast::def,
@@ -264,6 +267,7 @@ const ALL: &[fn() -> CardDef] = &[
     meg::abra::def,
     meg::alakazam::def,
     meg::energy_switch::def,
+    meg::grumpig::def,
     meg::hariyama::def,
     meg::kadabra::def,
     meg::mega_kangaskhan_ex::def,
@@ -311,6 +315,7 @@ const ALL: &[fn() -> CardDef] = &[
     ssp::precious_trolley::def,
     tef::ancient_booster_energy_capsule::def,
     tef::hero_s_cape::def,
+    tef::metang::def,
     tef::mist_energy::def,
     tef::morty_s_conviction::def,
     tef::mr_mime::def,
@@ -599,6 +604,19 @@ pub fn energy_provided(card: &Card, holder: &Card) -> Vec<Unit> {
             .unwrap_or_default(),
         _ => Vec::new(),
     }
+}
+
+/// How much an Energy card attached to a Pokémon whose top card is `holder` counts for Energy of these
+/// types (named as in `cards.json`), or with none for any Energy: the one count of it, for a goal
+/// (`Goal::EnergyAttached`) and for damage (`energy_attached`). A unit that is of two of the types
+/// counts once; any Energy is counted by the card.
+pub fn energy_counted(types: &[impl AsRef<str>], card: &Card, holder: &Card) -> u32 {
+    if types.is_empty() {
+        return (card.kind == Kind::Energy) as u32;
+    }
+    let units = energy_provided(card, holder);
+    let counts = |unit: &&Unit| types.iter().any(|t| unit.counts_for(t.as_ref()));
+    units.iter().filter(counts).count() as u32
 }
 
 /// The most an Energy card may provide wherever it's attached, for estimates that must not

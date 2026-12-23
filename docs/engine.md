@@ -531,8 +531,9 @@ attack's damage to Pokémon other than the Active (M6d 11, Damage to other Poké
 - **A look at the top cards of the deck** ("Look at the top 7 cards of your deck. You may reveal a
   Supporter card you find there and put it into your hand. Shuffle the other cards back into your
   deck"): one step, `Effect::Look` (`look_at_top`), for Abilities, attacks and Trainers. Its fields say how many
-  cards, which may be taken, how few and how many, where they go (the hand only so far), whether both
-  players see them, and what becomes of the others. Built (M6d 13):
+  cards, which may be taken, how few and how many, where they go (the hand, or onto
+  the player's Pokémon), whether both players see them, and what becomes of the others. Built (M6d 13; onto
+  Pokémon M6d 19):
   - **Which cards**: as a draw's: the known top cards, then the pool's (a `Cards` chance), then the known
     bottom ones. The unknown prizes count in that chance as in a draw's. A deck with fewer shows all it
     has ([1976](https://compendium.pokegym.net/ruling/1976/), Twilight Masquerade FAQ, 2024-05-23); with an
@@ -546,6 +547,12 @@ attack's damage to Pokémon other than the Active (M6d 11, Damage to other Poké
   - **The others** are shuffled in (the whole deck, also when every card was taken:
     [2377](https://compendium.pokegym.net/ruling/2377/), 2026-07-09), put on the bottom as one group in
     no known order (one card is in a known place), or discarded.
+  - **Onto Pokémon** ("attach any number of Basic Energy cards you find there to your Pokémon in any way
+    you like"): the cards taken wait beside the others, and each is attached as `attach` does it (all on
+    one, one each, in any way), or to this Pokémon with no choice. Then the others go where the text says.
+    No more may be taken than there is room for: one for each Pokémon when each gets one. With no Pokémon
+    that may get one, the look would do nothing. It attaches from the deck, not from the hand
+    (Metal Maker, TPCi, 2024-03-21, [1950](https://compendium.pokegym.net/ruling/1950/)).
   - **A card being played and the cards seen are both pending**: `Session::card_being_played` and
     `looked_at` tell them apart.
 - **Cards leaving play** ("Put this Pokémon and all attached cards into your hand", "Discard 2 Energy

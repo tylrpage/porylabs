@@ -3,6 +3,7 @@
 pub(super) mod ancient_booster_energy_capsule;
 pub(super) mod beldum;
 pub(super) mod hero_s_cape;
+pub(super) mod metang;
 pub(super) mod mist_energy;
 pub(super) mod morty_s_conviction;
 pub(super) mod mr_mime;

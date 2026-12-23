@@ -50,12 +50,13 @@ pub enum Effect {
     ShuffleDeck,
     /// The player looks at the top `count` cards of their deck (all of them, with fewer): the known
     /// top cards, then the pool's, then the bottom ones, as a draw takes them. They put `take` of those
-    /// that pass `filter` into `to` (only the hand so far), and the others go where `rest` says.
+    /// that pass `filter` where `to` says (the hand, or their Pokémon, shared as an `Attach` shares
+    /// them), and the others go where `rest` says.
     Look {
         count: u32,
         filter: Filter,
         take: Count,
-        to: Zone,
+        to: LookTo,
         /// Both players see the cards taken.
         reveal: bool,
         rest: Rest,
@@ -223,6 +224,20 @@ pub enum Effect {
     Unclassified,
 }
 
+/// Where a `Look` puts the cards it takes.
+#[derive(Clone, Debug, PartialEq)]
+pub enum LookTo {
+    Zone(Zone),
+    /// Attached to these Pokémon.
+    Pokemon(AttachTo),
+}
+
+impl From<Zone> for LookTo {
+    fn from(zone: Zone) -> LookTo {
+        LookTo::Zone(zone)
+    }
+}
+
 /// What becomes of the cards a `Look` saw and didn't take.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rest {
@@ -307,13 +322,22 @@ impl From<Zone> for AttachFrom {
     }
 }
 
-/// The Pokémon an `Attach` may give cards to: those of `among` (the player's own) whose top card
+/// The Pokémon an `Attach` or a `Look` may give cards to: those of `among` whose top card
 /// passes `filter`, and how the cards are shared among them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AttachTo {
-    pub among: Pokemons,
+    pub among: AttachAmong,
     pub filter: Filter,
     pub share: Share,
+}
+
+/// Which Pokémon an effect that attaches cards says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AttachAmong {
+    /// The Pokémon whose Ability or attack it is.
+    ThisPokemon,
+    /// Some of the player's own, of their choice.
+    Of(Pokemons),
 }
 
 /// How the cards an `Attach` takes are shared.
@@ -328,10 +352,14 @@ pub enum Share {
 }
 
 impl AttachTo {
-    /// The Pokémon (by bottom card, the Active first) that may get one now.
-    fn list(&self, s: &Session, player: Player) -> Vec<Id> {
-        let all = self.among.list(s, player).into_iter();
-        all.map(|(id, _)| id)
+    /// The Pokémon (by bottom card, the Active first) that may get one now. `source`: the Pokémon
+    /// whose Ability or attack it is (any card of it).
+    fn list(&self, s: &Session, player: Player, source: Id) -> Vec<Id> {
+        let all = match self.among {
+            AttachAmong::ThisPokemon => leaving_from(s, player, source, &LeavingFrom::ThisPokemon),
+            AttachAmong::Of(among) => among.list(s, player).into_iter().map(|(id, _)| id).collect(),
+        };
+        all.into_iter()
             .filter(|&id| {
                 self.filter.is_any()
                     || super::turn::top_id(s, owner_in_play(s, id), id)
@@ -342,8 +370,11 @@ impl AttachTo {
 
     /// The kind of the choice among them.
     fn asks(&self) -> ChoiceKind {
-        match self.among.only {
-            Some(Zone::Bench) => ChoiceKind::Benched,
+        match self.among {
+            AttachAmong::Of(Pokemons {
+                only: Some(Zone::Bench),
+                ..
+            }) => ChoiceKind::Benched,
             _ => ChoiceKind::InPlay,
         }
     }
@@ -355,6 +386,26 @@ impl AttachTo {
             Share::AllOnOne | Share::AnyWay if pokemon > 0 => u32::MAX,
             Share::AllOnOne | Share::AnyWay => 0,
         }
+    }
+}
+
+/// The Pokémon an effect that attaches the cards it took gives them to.
+fn given_to(effect: &Effect) -> &AttachTo {
+    match effect {
+        Effect::Attach { to, .. }
+        | Effect::Look {
+            to: LookTo::Pokemon(to),
+            ..
+        } => to,
+        effect => unreachable!("{effect:?} attaches nothing"),
+    }
+}
+
+/// The Pokémon whose Ability or attack is being used (`Id::MAX` for none).
+fn user(s: &Session) -> Id {
+    match s.building.as_ref().map(|b| &b.action.kind) {
+        Some(ActionKind::UseAbility { pokemon, .. } | ActionKind::Attack { pokemon, .. }) => *pokemon,
+        _ => Id::MAX,
     }
 }
 
@@ -506,6 +557,21 @@ pub enum DamageCount {
     PrizesTaken(Whose),
     /// The cards in `whose` side's hand.
     CardsInHand(Whose),
+    /// The Energy of these types attached to these Pokémon, as each card provides it there
+    /// (`energy_on`): a unit that is of two of the types counts once.
+    EnergyOn { types: &'static [Type], among: Pokemons },
+}
+
+/// How much Energy of these types is attached to the Pokémon: an amount of damage and a goal count it
+/// the same way (`cards::energy_counted`).
+pub fn energy_on(types: &[impl AsRef<str>], pk: &crate::game::state::Pokemon, s: &Session) -> u32 {
+    let Some(holder) = pk.stack.last().and_then(|&id| s.card(id)) else {
+        return 0;
+    };
+    let attached = pk.attached.iter().filter_map(|&id| s.card(id));
+    attached
+        .map(|card| cards::energy_counted(types, card, holder))
+        .sum()
 }
 
 /// Where `Effect::Counters` puts its damage counters.
@@ -552,6 +618,15 @@ fn count_now(s: &Session, player: Player, count: DamageCount) -> Option<u32> {
             Some(6u32.saturating_sub(prizes_remaining(&s.state, whose.of(player))))
         }
         DamageCount::CardsInHand(whose) => Some(s.state.players[whose.of(player) as usize].hand.len() as u32),
+        DamageCount::EnergyOn { types, among } => {
+            let on = |(id, _): (Id, u32)| {
+                let side = &s.state.players[owner_in_play(s, id) as usize];
+                let mut all = side.active.iter().chain(&side.bench);
+                let pk = all.find(|pk| pk.stack[0] == id).expect("listed in play");
+                energy_on(types, pk, s)
+            };
+            Some(among.list(s, player).into_iter().map(on).sum())
+        }
     }
 }
 
@@ -884,6 +959,12 @@ pub enum Type {
     Metal,
     Dragon,
     Colorless,
+}
+
+impl AsRef<str> for Type {
+    fn as_ref(&self) -> &str {
+        self.name()
+    }
 }
 
 impl Type {
@@ -1308,9 +1389,14 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
             to,
             ..
         } => discard_found(s, player, filter).is_empty() || room(s, player, *to) == 0,
-        Effect::Search { to, .. } | Effect::Look { to, .. } => {
-            me.deck.size() == 0 || room(s, player, *to) == 0
-        }
+        Effect::Search { to, .. }
+        | Effect::Look {
+            to: LookTo::Zone(to), ..
+        } => me.deck.size() == 0 || room(s, player, *to) == 0,
+        Effect::Look {
+            to: LookTo::Pokemon(to),
+            ..
+        } => me.deck.size() == 0 || to.list(s, player, card).is_empty(),
         // "Then, shuffle your deck" only follows a search: on its own it isn't an effect.
         Effect::ShuffleDeck => true,
         Effect::SwitchActive {
@@ -1395,10 +1481,11 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
             to,
             to_hand,
             ..
-        } => me.deck.size() == 0 || (*to_hand == 0 && to.list(s, player).is_empty()),
+        } => me.deck.size() == 0 || (*to_hand == 0 && to.list(s, player, card).is_empty()),
         Effect::Attach { from, filter, to, .. } => {
-            attachable(s, player, *from, filter, to).is_some_and(|cards| cards.is_empty())
-                || to.list(s, player).is_empty()
+            let onto = to.list(s, player, card);
+            attachable(s, player, *from, filter, &onto).is_some_and(|cards| cards.is_empty())
+                || onto.is_empty()
         }
         Effect::Devolve { filter } => devolve_targets(s, player, filter).is_empty(),
         Effect::HandToDeckBottom { whose } => s.state.players[whose.of(player) as usize].hand.is_empty(),
@@ -1595,20 +1682,19 @@ fn can_pay(s: &Session, player: Player, card: Id, cost: &Effect) -> bool {
 }
 
 /// The cards that pass `filter` an `Attach` may take: those of the discard pile, in pile order, or
-/// those attached to the player's Pokémon (the Active's first) that another Pokémon may get. None:
+/// those attached to the player's Pokémon (the Active's first) that another of `onto` may get. None:
 /// not from there.
 fn attachable(
     s: &Session,
     player: Player,
     from: AttachFrom,
     filter: &Filter,
-    to: &AttachTo,
+    onto: &[Id],
 ) -> Option<Vec<Id>> {
     match from {
         AttachFrom::Zone(Zone::Discard) => Some(discard_found(s, player, filter)),
         AttachFrom::Zone(_) => None,
         AttachFrom::AnotherPokemon => {
-            let onto = to.list(s, player);
             let me = &s.state.players[player as usize];
             let holders = me.active.iter().chain(&me.bench);
             Some(
@@ -1897,7 +1983,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             }
             Effect::Look {
                 count,
-                to: Zone::Hand,
+                to: LookTo::Zone(Zone::Hand) | LookTo::Pokemon(_),
                 ..
             } => {
                 let count = count.min(s.state.players[player as usize].deck.size());
@@ -2028,7 +2114,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 ref to,
                 ..
             } if to.share == Share::OneEach => {
-                let targets = s.listed(|| to.list(s, player));
+                let targets = s.listed(|| to.list(s, player, user(s)));
                 let max = count.max.min(targets.len() as u32);
                 if max == 0 {
                     return Ok(None);
@@ -2065,11 +2151,12 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             } if from == AttachFrom::Zone(Zone::Discard)
                 || (from == AttachFrom::AnotherPokemon && count.max == 1) =>
             {
+                let onto = to.list(s, player, user(s));
                 let found =
-                    s.listed(|| attachable(s, player, from, filter, to).expect("a place it takes from"));
+                    s.listed(|| attachable(s, player, from, filter, &onto).expect("a place it takes from"));
                 // A card's attach is checked before (`does_nothing`); an attack's does nothing
                 // without a card or a Pokémon for it.
-                let room = to.room(to.list(s, player).len());
+                let room = to.room(onto.len());
                 let max = count.max.min(found.len() as u32).min(room);
                 if max == 0 {
                     return Ok(None);
@@ -2122,7 +2209,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     });
                     Ok(None)
                 }
-                DamageCount::PrizesTaken(_) | DamageCount::CardsInHand(_) => {
+                DamageCount::PrizesTaken(_) | DamageCount::CardsInHand(_) | DamageCount::EnergyOn { .. } => {
                     let n = count_now(s, player, count).expect("no coin flip");
                     super::turn::place_attack_damage(s, player, per * n)?;
                     Ok(None)
@@ -2330,17 +2417,10 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     Leaving::Pokemon(from) => (from, None),
                     Leaving::Attached { filter, from, .. } => (from, Some(filter)),
                 };
-                let source = match s.building.as_ref().map(|b| &b.action.kind) {
-                    Some(ActionKind::UseAbility { pokemon, .. } | ActionKind::Attack { pokemon, .. }) => {
-                        *pokemon
-                    }
-                    _ if *from == LeavingFrom::ThisPokemon => {
-                        return Err(EngineError::Unsupported(
-                            "\"this Pokémon\" outside an Ability or an attack",
-                        ));
-                    }
-                    _ => Id::MAX,
-                };
+                let source = user(s);
+                if source == Id::MAX && *from == LeavingFrom::ThisPokemon {
+                    return Err(EngineError::Unsupported(THIS_POKEMON));
+                }
                 let pokemon: Vec<Id> = s.listing(|| {
                     let mut all = leaving_from(s, player, source, from);
                     all.retain(|&id| attached.is_none_or(|filter| !leaving_cards(s, id, filter).is_empty()));
@@ -2438,7 +2518,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 .filter(|(print, _)| s.cards.of_print(print).is_some_and(|c| filter.passes(c)))
                 .map(|(print, n)| (print.as_str(), *n))
                 .collect();
-            let there = s.listed(|| to.list(s, player));
+            let there = s.listed(|| to.list(s, player, user(s)));
             let there = there.iter().filter(|id| !left_out.contains(id)).count();
             let most = count
                 .max
@@ -2532,6 +2612,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 Effect::Look {
                     ref filter,
                     take,
+                    ref to,
                     rest,
                     ..
                 },
@@ -2541,7 +2622,11 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 let seen = looked_at(s, player, count);
                 seen.iter().copied().filter(|&id| passes(s, id, filter)).collect()
             });
-            let max = take.max.min(found.len() as u32);
+            let room = match to {
+                LookTo::Zone(to) => room(s, player, *to),
+                LookTo::Pokemon(to) => to.room(s.listed(|| to.list(s, player, user(s))).len()),
+            };
+            let max = take.max.min(found.len() as u32).min(room);
             if max == 0 {
                 put_rest(s, player, count, rest)?;
                 return Ok(None);
@@ -2630,13 +2715,20 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             };
             s.wait(step, Pause::Choice(choice))
         }
+        Step::LookRest { player, count, rest } => put_rest(s, player, count, rest).map(|()| None),
         Step::AttachOnto {
             player,
-            effect: Effect::Attach { ref to, .. },
+            ref effect,
             ref cards,
             ref given,
         } => {
-            let mut targets = s.listed(|| to.list(s, player));
+            let to = given_to(effect);
+            let mut targets = s.listed(|| to.list(s, player, user(s)));
+            // "To this Pokémon": nothing to choose.
+            if to.among == AttachAmong::ThisPokemon {
+                let &this = targets.first().ok_or(EngineError::Unsupported(THIS_POKEMON))?;
+                return attach(s, cards.clone(), this).map(|()| None);
+            }
             if to.share == Share::OneEach {
                 targets.retain(|id| !given.contains(id));
             }
@@ -3099,6 +3191,8 @@ fn room(s: &Session, player: Player, to: Zone) -> u32 {
     }
 }
 
+const THIS_POKEMON: &str = "\"this Pokémon\" outside an Ability or an attack";
+
 fn unsupported(effect: &Effect) -> &'static str {
     match effect {
         Effect::Discard { .. } => "a discard from anywhere but the hand",
@@ -3110,7 +3204,9 @@ fn unsupported(effect: &Effect) -> &'static str {
             "an attach from anywhere but the discard pile or the deck, or of several cards already in play"
         }
         Effect::ShuffleDeck => "shuffling the deck",
-        Effect::Look { .. } => "a look at the top of the deck for cards that go anywhere but the hand",
+        Effect::Look { .. } => {
+            "a look at the top of the deck for cards that go anywhere but the hand or the player's Pokémon"
+        }
         Effect::SwitchActive { .. }
         | Effect::ShuffleHandIntoDeck { .. }
         | Effect::Draw { .. }
@@ -3248,7 +3344,7 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
                 unreachable!("matched")
             };
             let chosen: Vec<Id> = picks.into_iter().map(card_pick).collect();
-            let mut left_out = to.list(s, player);
+            let mut left_out = to.list(s, player, user(s));
             left_out.retain(|id| !chosen.contains(id));
             if !chosen.is_empty() {
                 s.queue.push_front(Step::SearchDeck {
@@ -3306,9 +3402,9 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         } => {
             let onto = card_pick(picks.into_iter().next().expect("min 1"));
             // All of them, or the first: the others are asked next.
-            let now = match &effect {
-                Effect::Attach { to, .. } if to.share != Share::AllOnOne => 1,
-                _ => cards.len(),
+            let now = match given_to(&effect).share {
+                Share::OneEach | Share::AnyWay => 1,
+                Share::AllOnOne => cards.len(),
             };
             let left = cards.split_off(now);
             attach(s, cards, onto)?;
@@ -3325,9 +3421,15 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         }
         Step::LookFound {
             player,
-            effect: Effect::Look { to, reveal, rest, .. },
+            effect,
             count,
         } => {
+            let &Effect::Look {
+                ref to, reveal, rest, ..
+            } = &effect
+            else {
+                unreachable!("a look")
+            };
             let taken: Vec<Id> = picks.into_iter().map(card_pick).collect();
             if !taken.is_empty() {
                 if reveal {
@@ -3338,10 +3440,27 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
                         to: Viewer::All,
                     })?;
                 }
-                s.change(ChangeKind::Move {
-                    cards: taken.clone(),
-                    to: at(to),
-                })?;
+                match to {
+                    LookTo::Zone(to) => s.change(ChangeKind::Move {
+                        cards: taken.clone(),
+                        to: at(*to),
+                    })?,
+                    // The others go once these are attached.
+                    LookTo::Pokemon(_) => {
+                        s.queue.push_front(Step::LookRest {
+                            player,
+                            count: count - taken.len() as u32,
+                            rest,
+                        });
+                        s.queue.push_front(Step::AttachOnto {
+                            player,
+                            cards: taken,
+                            effect,
+                            given: Vec::new(),
+                        });
+                        return Ok(());
+                    }
+                }
             }
             return put_rest(s, player, count - taken.len() as u32, rest);
         }

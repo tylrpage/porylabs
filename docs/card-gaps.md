@@ -28,13 +28,18 @@ file lands.
   - **One of each of two kinds** ("a Pokémon and a Trainer card"): Drayton SSP-174.
   - **A look whose cards go onto the Bench**: Reuniclus TEF-72, Tatsugiri ex SSP-142, Mega Delphox ex
     PBL-8; Grimsley's Move PFL-90 also "You can't use this card during your first turn".
-  - **A look whose cards are attached**: Waitress ASC-215 (1), Mega Rayquaza ex DLR-84 (1, to this
-    Pokémon), Metang TEF-114, Grumpig MEG-63, Kommo-o DLR-75, Lapras ex SCR-32 (any number, in any way).
   - **The bottom of the deck**: Dusk Ball SSP-175.
   - **Cards put back in any order**: Deduction Kit SSP-171 (or shuffled onto the bottom), Raifort TWM-161
     (discard any number first), Iron Valiant TEF-80.
   - **A look at the top card, which may be discarded**: Morpeko TWM-72, Rockruff JTG-84, Litwick WHT-16.
   - **The opponent's deck**: Inkay SFA-33, Team Rocket's Dottler DRI-88, Gothorita WHT-42.
+- **Look at the top cards of the deck, attach some** (`look_at_top` onto Pokémon, built, #284). Written with
+  it: Waitress ASC-215, Mega Rayquaza ex DLR-84, Metang TEF-114, Grumpig MEG-63, Kommo-o DLR-75. Lapras ex
+  SCR-32 needs one more thing: damage "for each Energy attached to this Pokémon".
+- **Damage for each Energy attached to all of your Pokémon** (`energy_attached`, built, #284; written with
+  it: Mega Rayquaza ex DLR-84). It gives these their attack's damage: Hydrapple ex PRE-11, Mega Gardevoir ex
+  ASC-89, Xerneas CRI-42. For each **type** of Basic Energy (Sylveon ex 30C-71) and for each Pokémon Tool
+  (the Rotoms' Gadget Show) are other counts.
 - **Attaching Energy from the discard pile** (`attach`, built, #279: which cards, how many, which of your
   Pokémon may get them, and all on one, one each or in any way). Written with it: Rosa's Encouragement
   POR-84, Glass Trumpet ASC-189, Mega Lucario ex ASC-113 (Aura Jab), Philippe CRI-79, Reboot Pod TEF-158,
@@ -130,7 +135,7 @@ file lands.
   not chosen (Shiftry TEF-5).
 - **Damage to the new Active Pokémon after a switch in the same attack**: Mawile TEF-112
   (`every(active_pokemon(…))` panics until this is a word).
-- **Values `damage_to` doesn't take yet**: a count of Energy attached (Ferrothorn WHT-69) or of
+- **Values `damage_to` doesn't take yet**: a count of the Energy attached to this Pokémon (Ferrothorn WHT-69) or of
   damage counters on the Pokémon hit (Team Rocket's Sneasel DRI-128); "isn't affected by any effects
   on those Pokémon" (Iron Crown ex TEF-81); "except this Pokémon" (Raichu TEF-52); the same Pokémon
   chosen more than once (Arboliva ex); a coin for each Pokémon (Mega Zygarde ex); "that has any

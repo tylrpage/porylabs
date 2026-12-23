@@ -146,17 +146,6 @@ fn types_asked<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<String>,
     })
 }
 
-/// How much an Energy card attached to a Pokémon with this top card counts for an Energy attached
-/// part of these types (`Goal::EnergyAttached`): the one count of it.
-fn energy_counted(types: &[String], card: &crate::card_data::Card, holder: &crate::card_data::Card) -> u32 {
-    if types.is_empty() {
-        return (card.kind == Kind::Energy) as u32;
-    }
-    let units = cards::energy_provided(card, holder);
-    let counts = |unit: &&cards::Unit| types.iter().any(|t| unit.counts_for(t));
-    units.iter().filter(counts).count() as u32
-}
-
 /// The most `energy_counted` may be on any Pokémon: what a card may add, before where it goes is known.
 fn energy_may_count(types: &[String], card: &crate::card_data::Card) -> u32 {
     if types.is_empty() {
@@ -1015,7 +1004,7 @@ impl<'a> Search<'a> {
                 at_least,
             } => {
                 let all = me.active.iter().chain(&me.bench);
-                all.map(|pk| energy_on(energy, pk, s)).sum::<u32>() >= *at_least
+                all.map(|pk| crate::engine::energy_on(energy, pk, s)).sum::<u32>() >= *at_least
             }
             Goal::CanAttack { .. } | Goal::EnergyAttached { .. } => self.holds_part(goal, s),
         }
@@ -1041,7 +1030,9 @@ impl<'a> Search<'a> {
                 pokemon,
                 energy,
                 at_least,
-            } => pokemon.as_ref() == Some(&holder.name) && energy_on(energy, pk, s) >= *at_least,
+            } => {
+                pokemon.as_ref() == Some(&holder.name) && crate::engine::energy_on(energy, pk, s) >= *at_least
+            }
             _ => false,
         }
     }
@@ -1790,15 +1781,6 @@ impl<'a> Search<'a> {
             lookups: self.lookups.get(),
         }
     }
-}
-
-/// How much Energy of these types is attached to the Pokémon (`energy_counted`).
-fn energy_on(types: &[String], pk: &Pokemon, s: &Session) -> u32 {
-    let Some(holder) = pk.stack.last().and_then(|&id| s.card(id)) else {
-        return 0;
-    };
-    let attached = pk.attached.iter().filter_map(|&id| s.card(id));
-    attached.map(|card| energy_counted(types, card, holder)).sum()
 }
 
 /// How far below the ceiling a command's odds may be and still reach it: floating-point sums.

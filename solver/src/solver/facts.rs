@@ -25,7 +25,7 @@ use super::describe::{At, How, On, describe};
 use crate::cards::{self, Script};
 use crate::engine::{
     AttachFrom, BenchOf, BenchedFrom, BenchedPokemon, Condition, Count, Effect, Filter, Leaving, LeavingFrom,
-    Property, Rest, Trigger, Whose,
+    LookTo, Property, Rest, Trigger, Whose,
 };
 use crate::game::action::Zone;
 
@@ -286,22 +286,32 @@ impl Effect {
             },
             // No line rule reads it: `classified` keeps them from proposing a line through it.
             Effect::Look {
-                count: _,
-                filter: _,
+                count,
+                filter,
                 take,
-                to: _,
+                to,
                 reveal: _,
                 rest,
-            } => EffectFacts {
-                classified: false,
-                harmless: false,
-                moves_cards: true,
-                draws: true,
-                draws_most: take.max,
-                reads_sizes: true,
-                fills_deck: *rest != Rest::Discarded,
-                ..q
-            },
+            } => {
+                let most = take.max.min(*count);
+                let onto = match to {
+                    LookTo::Pokemon(to) => Some(&to.filter),
+                    LookTo::Zone(_) => None,
+                };
+                EffectFacts {
+                    classified: false,
+                    harmless: false,
+                    moves_cards: true,
+                    draws: true,
+                    draws_most: most,
+                    attach: onto.map(|_| filter),
+                    attaches: onto.map_or(0, |_| most),
+                    reads_in_play: onto,
+                    reads_sizes: true,
+                    fills_deck: *rest != Rest::Discarded,
+                    ..q
+                }
+            }
             // A switch limited to some Benched Pokémon, or to an Active of a kind, isn't a way
             // to any wanted Active.
             Effect::SwitchActive {

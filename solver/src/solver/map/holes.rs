@@ -26,9 +26,10 @@ use crate::cards::{
 };
 use crate::engine::continuous::Source as From;
 use crate::engine::{
-    Amount, AttachFrom, Condition, ContinuousEffect, ContinuousKind, CostChange, Count, CountersOn,
-    DamageCount, Each, Effect, Filter, Flips, InPlay, KnockedOutBy, Leaving, LeavingFrom, Lockout,
-    ModifierKind, Prevented, Prizes, Property, Restriction, Role, Share, Stage, Target, Trigger, Type, Whose,
+    Amount, AttachAmong, AttachFrom, Condition, ContinuousEffect, ContinuousKind, CostChange, Count,
+    CountersOn, DamageCount, Each, Effect, Filter, Flips, InPlay, KnockedOutBy, Leaving, LeavingFrom,
+    Lockout, LookTo, ModifierKind, Pokemons, Prevented, Prizes, Property, Restriction, Role, Share, Stage,
+    Target, Trigger, Type, Whose,
 };
 use crate::game::action::{ConditionKind, Zone};
 use crate::solver::facts::{self, Spot};
@@ -275,7 +276,13 @@ pub(crate) fn effect(effect: &Effect) -> Sort {
             to_hand: _,
             reveal: _,
         } => {
-            let bench = to.among.only == Some(Zone::Bench) && to.share == Share::AllOnOne;
+            let bench = matches!(
+                to.among,
+                AttachAmong::Of(Pokemons {
+                    only: Some(Zone::Bench),
+                    ..
+                })
+            ) && to.share == Share::AllOnOne;
             if place(*from) == Place::Of(Spot::Discard) && bench && count.max == 1 {
                 Read(Move, "a card from the discard pile onto a Benched Pokémon")
             } else {
@@ -368,7 +375,7 @@ fn counters_on(on: CountersOn) -> Sort {
 fn damage_count(count: DamageCount) -> Sort {
     match count {
         DamageCount::Heads(f) => flips(f),
-        DamageCount::PrizesTaken(_) | DamageCount::CardsInHand(_) => {
+        DamageCount::PrizesTaken(_) | DamageCount::CardsInHand(_) | DamageCount::EnergyOn { .. } => {
             Nothing("an amount of damage: no piece is about damage")
         }
     }
@@ -571,7 +578,10 @@ fn fields(e: &Effect, out: &mut Vec<Sort>) {
             reveal,
             rest: _,
         } => {
-            out.push(place_sort(place(*to)));
+            match to {
+                LookTo::Zone(to) => out.push(place_sort(place(*to))),
+                LookTo::Pokemon(to) => out.extend(filter(&to.filter)),
+            }
             out.push(count(*take));
             out.extend(filter(f));
             if *reveal {
