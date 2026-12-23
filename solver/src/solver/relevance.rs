@@ -34,7 +34,7 @@ use super::{Goal, Place};
 use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, CardDef};
 use crate::engine::{Condition, Filter, Session};
-use crate::game::queries::{abilities_used_this_turn, played_from_hand_this_turn};
+use crate::game::queries::abilities_used_this_turn;
 use crate::game::{Player, Print};
 use crate::profile::profile;
 
@@ -52,8 +52,6 @@ struct Turn<'a> {
     evolved_may_evolve: bool,
     /// The cards attached to the player's Pokémon, by the decklist's print.
     attached: BTreeSet<&'a str>,
-    /// Those of them that weren't in the player's hand this turn.
-    attached_before: BTreeSet<&'a str>,
     /// The cards being played now, and the Pokémon whose Ability is being used, by the
     /// decklist's print.
     pending: BTreeSet<&'a str>,
@@ -75,6 +73,8 @@ struct Turn<'a> {
     stuck: bool,
     /// One of the opponent's Pokémon has damage counters.
     damaged: bool,
+    /// The names of the player's Pokémon that have.
+    hurt: BTreeSet<&'a str>,
     /// The names in `in_play` on the Bench.
     benched: BTreeSet<&'a str>,
     /// The ones in play whose Ability hasn't been used.
@@ -612,7 +612,6 @@ impl<'a> Relevance<'a> {
         let print = |id: u32| card(id).map(|c| c.id.as_str());
         let listed = |id: u32| state.print_of(id).and_then(|p| self.cards.print_kept(p));
         let attached = || mine().flat_map(|(pk, _)| pk.attached.iter().copied());
-        let played = played_from_hand_this_turn(state, self.player);
         let theirs = &state.players[1 - self.player as usize];
         let in_play = |p: &crate::game::state::PlayerState| {
             p.active.iter().chain(&p.bench).cloned().collect::<Vec<_>>()
@@ -643,10 +642,6 @@ impl<'a> Relevance<'a> {
             new_may_evolve: s.could_evolve_once_put_into_play(),
             evolved_may_evolve: s.could_evolve_twice(),
             attached: attached().filter_map(listed).collect(),
-            attached_before: attached()
-                .filter(|id| !played.contains(id))
-                .filter_map(listed)
-                .collect(),
             pending: me
                 .pending
                 .iter()
@@ -673,6 +668,10 @@ impl<'a> Relevance<'a> {
                 .active
                 .as_ref()
                 .is_some_and(|pk| pk.conditions.rotation.is_some()),
+            hurt: mine()
+                .filter(|(pk, _)| pk.counters > 0)
+                .map(|(_, c)| c.name.as_str())
+                .collect(),
             damaged: in_play(theirs).iter().any(|pk| pk.counters > 0),
             benched: me
                 .bench
@@ -871,6 +870,10 @@ impl<'a> Relevance<'a> {
         let mut actives: BTreeSet<&'a str> = BTreeSet::new();
         actives.extend(active.iter().flat_map(|c| self.may_become(&c.name, now, w)));
         loop {
+            // One Knocked Out leaves the Active Spot to any.
+            if !out.contains(&&ANY) && actives.iter().any(|name| self.may_be_knocked_out(name, now)) {
+                out.push(&ANY);
+            }
             for run in &runs {
                 for m in run.does.moves.iter().filter(|m| m.whose.yours()) {
                     let is_active = |i: usize| actives.contains(self.prints[i].2.name.as_str());
@@ -990,18 +993,28 @@ impl<'a> Relevance<'a> {
         out
     }
 
+    /// Whether a play that can still be made may Knock Out one of the player's Pokémon of this name:
+    /// one that moves or places damage counters, or with counters on it now, any that starts or
+    /// ends a change of HP.
+    fn may_be_knocked_out(&self, name: &str, now: &Now<'a, '_>) -> bool {
+        self.fires_knock_out
+            || self.any_run(now, |run| run.does.not_known.is_some())
+            || (now.hurt.contains(name) && self.hp_may_change(now))
+    }
+
     /// Whether a play that can still be made may take a Pokémon of this name out of play.
     fn may_leave_play(&self, name: &str, now: &Now<'a, '_>) -> bool {
-        self.any_run(now, |run| {
-            run.does.moves.iter().any(|m| {
-                let this = |i: usize| self.prints[i].2.name == name;
-                let which = || match m.how {
-                    How::This => run.of.is_some_and(this),
-                    _ => self.cards.named(name).iter().any(|c| m.cards.passes(c)),
-                };
-                m.whose.yours() && leaves_play(m) && which()
+        self.may_be_knocked_out(name, now)
+            || self.any_run(now, |run| {
+                run.does.moves.iter().any(|m| {
+                    let this = |i: usize| self.prints[i].2.name == name;
+                    let which = || match m.how {
+                        How::This => run.of.is_some_and(this),
+                        _ => self.cards.named(name).iter().any(|c| m.cards.passes(c)),
+                    };
+                    m.whose.yours() && leaves_play(m) && which()
+                })
             })
-        })
     }
 
     fn any_run(&self, now: &Now<'a, '_>, is: impl Fn(&Run) -> bool) -> bool {
@@ -1242,10 +1255,12 @@ impl<'a> Relevance<'a> {
 
     /// Whether a copy in play already gives all this Pokémon could: what it does is limited for
     /// all copies together, and one that hasn't used it is in play and stays there as it is whatever
-    /// is played (`may_end`).
+    /// is played (`may_end`). None does while an effect may take the Active's Abilities away: that copy
+    /// may be the Active, where its Ability can't be used.
     fn covered(&self, now: &Now<'a, '_>, i: usize, w: &Wants<'a>) -> bool {
         let (_, _, card, def) = self.prints[i];
         now.ready.contains(card.name.as_str())
+            && !self.abilities_off(now)
             && !self.may_end(&card.name, false, now, w, |c| c.name == card.name)
             && def.is_some_and(|def| {
                 self.text(def).plays.iter().any(|play| {
@@ -1346,10 +1361,10 @@ impl<'a> Relevance<'a> {
             At::InPlay | At::Stack | At::Evolving(_) | At::Active | At::Bench => {
                 now.stacked.contains(card.name.as_str()) || self.in_play_this_turn(now, i)
             }
-            // One attached from the hand was in the hand already, before the play and after it.
+            // One attached from the hand too: once it is, it can be taken back.
             At::Attached(_) => {
-                let put = |(from, to): &(At, At)| *from != At::Hand && same_place(*to, at);
-                now.attached_before.contains(print) || now.arrives[i].iter().any(put)
+                let put = |(_, to): &(At, At)| same_place(*to, at);
+                now.attached.contains(print) || now.arrives[i].iter().any(put)
             }
             At::Hand | At::Deck | At::PlaceInDeck | At::Discard | At::Prizes | At::Stadium => true,
         }
@@ -1589,9 +1604,8 @@ impl<'a> Relevance<'a> {
             .any(|def| is(&self.text(def)))
     }
 
-    /// Whether one of the opponent's Pokémon may be Knocked Out: the Prize cards taken then go
-    /// into the hand, whatever they are.
-    fn may_take_prizes(&self, now: &Now<'a, '_>, runs: &[Run]) -> bool {
+    /// Whether a change of HP is in force that may end, or may still start.
+    fn hp_may_change(&self, now: &Now<'a, '_>) -> bool {
         let hp = |prints| self.table_text(prints, |text| text.changes_hp);
         // One of the player's cards that isn't in force yet may still get there.
         let may_change_hp = || {
@@ -1602,10 +1616,15 @@ impl<'a> Relevance<'a> {
                 })
             })
         };
+        [&now.stadium, &now.tools, &now.theirs].into_iter().any(hp) || may_change_hp()
+    }
+
+    /// Whether one of the opponent's Pokémon may be Knocked Out: the Prize cards taken then go
+    /// into the hand, whatever they are.
+    fn may_take_prizes(&self, now: &Now<'a, '_>, runs: &[Run]) -> bool {
         self.fires_knock_out
             || runs.iter().any(|run| run.does.not_known.is_some())
-            || (now.damaged
-                && ([&now.stadium, &now.tools, &now.theirs].into_iter().any(hp) || may_change_hp()))
+            || (now.damaged && self.hp_may_change(now))
     }
 
     /// `Relevant::out_of_prizes`: by a move of a play that can still be made, or for a Knock Out one

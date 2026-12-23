@@ -601,6 +601,8 @@ const WONDROUS_PATCH: &str = "PFL-94"; // Basic Psychic Energy, discard pile to 
 const ABRA: &str = "MEG-54"; // Basic, Psychic, Retreat Cost 1
 const PSYCHIC: &str = "MEE-5";
 const NIGHT_STRETCHER: &str = "ASC-196"; // a Pokémon or a Basic Energy, discard pile to the hand
+const LUNATONE: &str = "ASC-105"; // with Solrock, discards {F}: draws 3, one a turn for all copies
+const LIVELY_STADIUM: &str = "SSP-180"; // each Basic has 30 more HP
 const EEVEE: &str = "TWM-135"; // Basic, Colorless
 const UMBREON: &str = "30C-91"; // from Eevee, Darkness, Retreat Cost 1
 const DUDUNSPARCE: &str = "PRE-80"; // draws 3, then goes into the deck
@@ -807,12 +809,12 @@ fn a_copy_that_may_devolve_first_does_not_stand_in_for_another() {
     assert!(close(odds, 4.0 / 7.0), "{odds}");
 }
 
-/// Draw 2 Pokémon draws 2 of the 7, and with Fighting Energy among them Makuhita has one:
-/// 2 in 7. An Energy attached from the hand is worth no more than it was there, so Night Stretcher
-/// doesn't make the retreat that discards it matter once it is attached: Mega Lucario ex, which would free an
-/// Active Riolu, counts as any card before the draw and after (`searched` checks it).
+/// Draw 2 Pokémon draws 2 of the 7, and with Fighting Energy among them Makuhita has one: 2 in 7.
+/// Night Stretcher could take back an Energy a retreat discards, one attached from the hand too, so the
+/// retreat matters before the Energy is attached as after it: Mega Lucario ex, which would free an Active
+/// Riolu, is told apart from the start (`searched` checks it).
 #[test]
-fn an_energy_attached_from_the_hand_is_not_worth_taking_back() {
+fn an_energy_attached_from_the_hand_counts_the_same_before_and_after() {
     let b = Board {
         asleep: true,
         discard: vec![SOLROCK],
@@ -829,4 +831,40 @@ fn an_energy_attached_from_the_hand_is_not_worth_taking_back() {
     };
     let odds = odds(&b, &goal);
     assert!(close(odds, 2.0 / 7.0), "{odds}");
+}
+
+/// Flutter Mane takes the Active Lunatone's Ability, and the one Energy can't pay both its retreat and
+/// Lunar Cycle. Draw 2 Pokémon draws 2 of the 7: Makuhita, 6 in 21, or the other Lunatone without
+/// it, 5 in 21, which is Benched and draws 3 of the 5 left. 6/21 + 5/21 × 3/5 = 3/7.
+#[test]
+fn a_copy_whose_ability_is_taken_away_does_not_stand_in_for_another() {
+    let mut b = board(
+        &[(&[LUNATONE], &[]), (&[SOLROCK], &[]), (&[DRAW_2_POKEMON], &[])],
+        &[FIGHTING],
+        &[LUNATONE, MAKUHITA],
+    );
+    b.theirs = Some(FLUTTER_MANE);
+    let odds = odds(&b, &in_hand(MAKUHITA, 1));
+    assert!(close(odds, 3.0 / 7.0), "{odds}");
+}
+
+/// Solrock (110 HP) holds 120 damage under Lively Stadium, and is Knocked Out once the Plain Test Stadium
+/// replaces it. Draw 2 Pokémon's 2 and Lunar Cycle's 3 come first: Makuhita 5 in 7. As Solrock may
+/// be gone before Lunar Cycle, another is told apart from the start (`searched` checks it).
+#[test]
+fn a_condition_still_wants_its_pokemon_when_it_may_be_knocked_out() {
+    let b = Board {
+        stadium: Some(LIVELY_STADIUM),
+        counters: 12,
+        ..board(
+            &[(&[SOLROCK], &[]), (&[LUNATONE], &[]), (&[DRAW_2_POKEMON], &[])],
+            &[FIGHTING, PLAIN_STADIUM],
+            &[SOLROCK, MAKUHITA],
+        )
+    };
+    let goal = Goal::And {
+        parts: vec![in_hand(MAKUHITA, 1), in_play(PLAIN_STADIUM, Place::InPlay)],
+    };
+    let odds = odds(&b, &goal);
+    assert!(close(odds, 5.0 / 7.0), "{odds}");
 }

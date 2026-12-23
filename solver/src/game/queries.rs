@@ -163,23 +163,6 @@ pub fn going_firsts_first_turn(state: &State) -> bool {
     state.turn == 1
 }
 
-/// The cards the player has played from their hand this turn: Trainers and Tools, and the turn's
-/// Energy.
-pub fn played_from_hand_this_turn(state: &State, player: Player) -> Vec<Id> {
-    let turn = state
-        .history
-        .iter()
-        .rev()
-        .take_while(|step| step.turn == state.turn);
-    turn.filter_map(|step| match step.action.kind {
-        ActionKind::AttachEnergy { player: p, card, .. } | ActionKind::PlayCard { player: p, card } => {
-            (p == player).then_some(card)
-        }
-        _ => None,
-    })
-    .collect()
-}
-
 /// Whether the player has attached an Energy from their hand this turn (the once-per-turn
 /// attachment, an `attachEnergy` action). Energy attached by effects doesn't count.
 pub fn energy_attached_this_turn(state: &State, player: Player) -> bool {

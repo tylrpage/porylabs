@@ -79,13 +79,17 @@ either while an effect moves cards between Pokémon (`Returns::between`).
 - Playing a Stadium helps when the goal names it in play.
 - A switch wants the Pokémon its text asks for. One that takes any wants any only while the Bench
   may run out: fewer than two of the player's Pokémon in play stay there whatever is still played (none may
-  leave play, as it is or as what it may evolve or be devolved into).
+  leave play or be Knocked Out, as it is or as what it may evolve or be devolved into).
 - **What a draw counts as alike holds for the rest of the turn.** So a condition read off this board has to
   cover every board the plays still possible can lead to: once it says a card doesn't matter, no play may
   make it matter. The Bench above counts the Pokémon that stay, not the copies the player has; a copy in
   play whose Ability is limited for all copies together makes another worthless only while no play may end
-  that it is there; a Pokémon that takes itself out of play may be made the Active first; and a card
-  attached from the hand this turn is worth taking back no more than before it was attached.
+  that it is there, and no effect may take its Ability away as the Active; a Pokémon that takes itself out of
+  play may be made the Active first; and an Energy attached from the hand can be taken back once it is, so it
+  counts before it is.
+- **The player's own Pokémon may be Knocked Out** by a play that moves or places damage counters, or, with
+  counters on it now, by a change of HP that starts or ends (Lively Stadium replaced). It then counts as one
+  that may leave play, and the Active as one that any Benched Pokémon may follow.
 - A Tool or a Stadium leaving play helps when it is in the way, or a wanted Tool has no room.
 - A move into the deck, the discard pile or the prizes (the retreat's cost too) helps when other moves that help take a wanted card on
   from there, to somewhere it couldn't go from where it was. A shuffle moves the deck's known
@@ -201,7 +205,7 @@ Items that take each other back from the discard pile, a turn that never ends. T
 suite asks the questions of one board in 60; the full run is by hand
 (`cargo test --lib every_pair_of -- --ignored --nocapture`, about 150 s for 13,800 boards).
 Every board of two copies of one card is in the suite (`two_copies_have`, about 2 s). The suite's tests of
-words and pairs take 7 s in all.
+words and pairs take 7 to 9 s in all.
 
 **Lower only by thinning** is decided on the engine for any board (`solver/src/solver/by_thinning.rs`),
 with no list of boards or games. A play only thins when the reference's line after it, played
