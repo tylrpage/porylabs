@@ -58,8 +58,8 @@ real Standard card first. Make a test-only card only when none exists, and say w
 searches found nothing. A test that needs a card with *no* card file always uses a test-only
 card, since a real one would break the test once it gets a card file.
 
-When unsure what the right outcome of a card or rule is, ask the owner; don't let the test
-encode a guess. Errata and owner rulings each become a test.
+When unsure what the right outcome of a card or rule is, look where `docs/rulings.md` says, and
+ask the owner only when that doesn't settle it; don't let the test encode a guess. Errata and owner rulings each become a test.
 
 ## Anti-patterns
 

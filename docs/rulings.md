@@ -1,8 +1,9 @@
 # Rulings
 
-Where a card's effect or a rule is unclear, look here before asking the owner. An
-unattended session (the work queue, `tools/queue/`) settles a ruling from these sources by
-itself when one of them answers it, and parks the issue for the owner only when none does.
+Where a card's effect or a rule is unclear, look here before asking the owner. Any
+session settles a ruling from these sources by itself when it is confident one of them answers
+it (owner, 2026-12-23), and asks the owner only when none does (an unattended session, the work
+queue in `tools/queue/`, parks the issue).
 
 ## Where to look, in order
 

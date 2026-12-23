@@ -62,7 +62,8 @@ Then two reviews, each a fresh `general-purpose` agent (model unset), read-only,
 ## 4. Ask, then create
 
 - Show the owner one table: the ticket, whether it extends a word or adds one, its cards, its blockers. Say what is
-  postponed and why. Put any ruling the tickets lean on as a question.
+  postponed and why. State any ruling the tickets lean on with its source; ask only about one that
+  `docs/rulings.md`'s sources don't settle.
 - Once approved, create them in M8 with `queue.mjs create`, blockers first, and **don't queue them**. Check every
   body with `tools/queue/ticket-check.mjs` before creating the first, so a refusal can't leave half of them made.
 - Record rulings in `docs/rulings.md`, and the postponed cards and closed gaps in `docs/card-gaps.md`.

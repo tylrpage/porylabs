@@ -96,8 +96,8 @@ Then ask, in the `grilling` round format (numbered, a recommendation each):
 - Is the granularity right (too coarse / too fine)? Should any merge or split?
 - Is each blocking edge a real gate?
 - Are the seams the right ones?
-- Any card or rule assumption in a ticket: state it and ask the owner to confirm, since
-  the owner is the domain expert.
+- Any card or rule assumption in a ticket that `docs/rulings.md`'s sources (owner rulings, the
+  rulebook, the compendium) don't settle. State the settled ones with their source; don't ask.
 
 Iterate until the owner approves.
 

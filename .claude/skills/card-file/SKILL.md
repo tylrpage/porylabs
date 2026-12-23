@@ -70,8 +70,8 @@ Ability with a script. Don't add a template yourself: the owner approves each on
 
 The text comes from `web/public/data/cards.json` (`rules` for a Trainer, `abilities[].text`
 and `attacks[]` for a Pokémon), never from memory or another site. Note each condition,
-choice, chance and "if" in it. Look for owner rulings in `docs/engine.md` and errata or
-rulings for the card. When the text and the general rules in section 6 settle a case (an
+choice, chance and "if" in it. Look for owner rulings, errata and
+official rulings for the card where `docs/rulings.md` says; one that settles a case is cited in the file. When the text and the general rules in section 6 settle a case (an
 unmet condition, an empty deck, a cost that can't be paid), it's settled: don't ask. Only a
 case those leave truly open goes to the owner as a question, never into a test as a guess.
 

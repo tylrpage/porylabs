@@ -75,8 +75,8 @@ Each kind has its own fix and test seam:
   `card-writer` agent, or use the `card-file` skill if it needs a new DSL word.
 - **Label or display**: the odds are right but the tree reads wrong (group names, merged
   groups, order). The fix is in the tree's construction or `web/src/replay/`.
-- **Ruling question**: the right play depends on card text or rules the general rules
-  don't settle. Ask the owner; don't guess. Don't ask what the general rules already settle.
+- **Ruling question**: the right play depends on card text or rules that `docs/rulings.md`'s sources
+  (owner rulings, the rulebook, the compendium) don't settle. Ask the owner; don't guess.
 
 Tell the owner which kind it is, and the cause, before a fix that changes a rule.
 
