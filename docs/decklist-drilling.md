@@ -210,8 +210,8 @@ A **tech** is a card that 5 to 40% of an archetype's distinct lists play. Two qu
 choices:
 
 - **What goes with it?** The cards shown include a tech, and the player picks the card that usually
-  comes with it: "This Mega Rayquaza deck shows Glass Trumpet. Which is it likely to play too?"
-  Terapagos ex; the other choices are techs of the same archetype that rarely come with it. The
+  comes with it: "Which of these is this Mega Rayquaza deck likely to play?" beside Glass Trumpet and others.
+  Which card shown points to it is never said, and it can be anywhere among them (owner, 2026-12-22). Terapagos ex; the other choices are techs of the same archetype that rarely come with it. The
   link is a deck fact, checked in newer lists like the rest.
 - **What might it play?** "Which of these do some Dragapult decks play?" Dudunsparce ex (37%); the
   other choices are cards popular in other decks that this one almost never plays. It teaches
@@ -229,6 +229,8 @@ What the first tech questions settle (proposed; `web/scripts/drill/techs.ts`):
   list played with the tech has it. It needn't be a tech itself.
 - **Rarely** is in 12% or less of the lists with the tech shown, as in deck facts. A tech between
   that and the right one is never a choice.
+- **The archetype's own Pokémon is never a wrong choice** (owner, 2026-12-22): one in its name or icons, or that
+  evolves into one. Mega Greninja ex for Greninja looks like a trick.
 - **Almost never** is in 1% or less of the archetype's lists.
 - Both cuts must hold among distinct lists and among every list played, so a much-copied list can't
   make a wrong choice right.
@@ -238,12 +240,15 @@ What the first tech questions settle (proposed; `web/scripts/drill/techs.ts`):
 - **Wrong choices** are Pokémon beside a Pokémon, Trainers beside a Trainer and Energy beside Energy, while there are
   enough. A question with fewer than three to offer isn't asked. The four are listed by name.
 - **Cards shown** are 5 usual ones, in more than 40% of the distinct lists, so no other tech hints at a
-  choice. "What goes with it?" opens with the tech, and what it evolves from. The right choice's evolution line and
+  choice. "What goes with it?" always has the tech, and what it evolves from, in any place. The right choice's evolution line and
   the rest of its group are never shown.
 - **An evolution line** is told by its last Pokémon, and Dragapult builds count together, as in deck facts.
 - **The why's share** is of every list played, as in the other whys, so it can fall a little outside 5 to 40%.
 - **Difficulty:** "What goes with it?" is hard, as a count from a fact is, and "What might it play?"
-  medium.
+  easy (owner, 2026-12-22): its wrong choices stand out.
+- **Nothing said twice** (owner, 2026-12-22): the choices show how many lists play each, so the why doesn't. "What might it
+  play?" has a why only where a deck fact says what the card comes with, both ways: how many lists with Dudunsparce ex
+  play Dudunsparce, and how many with Dudunsparce play Dudunsparce ex.
 
 On 2026-12-21's lists, 9 archetypes could ask "What goes with it?" and nearly all "What might it play?".
 
@@ -328,7 +333,8 @@ What the first questions settle, where the rules above leave it open (proposed):
   (proposed) when it moves the share of lists that play some number or more by 25 points, with 15 different older lists
   with it and 15 without, and by 15 points the same way in newer lists, with 5 of each. A card
   in over 80% of the lists is what the deck usually plays, so it isn't named. Not said for all Energy together.
-- **Each clue settles one question** of a sort on the drill sheet, and a thing's 5 questions in the day's set have
+- **Each lesson is asked once** in a sort on the drill sheet (owner, 2026-12-22): a clue, a deck fact, or a card's count in
+  a deck. A thing's 5 questions in the day's set have
   different clues while there are enough. No card shown gives away any right answer, not only the deck it is from.
 - **A question no three cards settle isn't asked** (proposed), at any difficulty: another card is drawn, up to 10.
 

@@ -373,8 +373,15 @@ export const hiddenBeside =
     !!fact?.cards.some((c) => isCard(c, db)(card))
 
 /** "In Mega Rayquaza decks, Terapagos ex comes with Glass Trumpet and Area Zero Underdepths." */
-export function comesWith({ archetype, cards }: DeckFact, given: FactCard): string {
-  const rest = cards.filter((c) => keyOf(c) !== keyOf(given)).map((c) => c.label)
+export function comesWith(
+  { archetype, cards }: DeckFact,
+  given: FactCard,
+  /** How many of the lists with it play this one, to say so beside its name. */
+  often?: (card: FactCard) => string,
+): string {
+  const rest = cards
+    .filter((c) => keyOf(c) !== keyOf(given))
+    .map((c) => (often ? `${c.label} (${often(c)})` : c.label))
   return `In ${archetype} decks, ${given.label} comes with ${rest.length > 1 ? listed(rest) : rest[0]}.`
 }
 

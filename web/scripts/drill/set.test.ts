@@ -134,7 +134,7 @@ describe('the questions of a set', () => {
       difficulty: 'hard',
       question: { answers: ['Glass Trumpet'] },
     })
-    expect(one('tech', 'Glass Trumpet', null)).toMatchObject({ difficulty: 'medium' })
+    expect(one('tech', 'Glass Trumpet', null)).toMatchObject({ difficulty: 'easy' })
   })
 
   it('save a kind by its print where a deck fact is about one', () => {

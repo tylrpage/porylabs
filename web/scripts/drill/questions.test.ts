@@ -44,7 +44,7 @@ const on = (date: string, ...lists: SavedList[]): SavedTournament => ({
 /** `count` archetype questions of each difficulty, or as many as there are. The made-up decks have few clues,
  *  so one may settle several. */
 const write = (tournaments: SavedTournament[], options: { seed: number; count: number }) =>
-  writeQuestions(tournaments, db, { ...options, repeatClues: true }).questions.filter(
+  writeQuestions(tournaments, db, { ...options, repeats: true }).questions.filter(
     (q) => q.type === 'archetype',
   )
 
@@ -581,6 +581,15 @@ describe('several right answers (owner, 2026-12-22)', () => {
   })
 })
 
+describe('a sheet of questions', () => {
+  it('asks about each card of a deck once in a sort (owner, 2026-12-22)', () => {
+    const { questions } = writeQuestions(FOUR, db, { seed: 1, count: 20 })
+    const asked = questions.flatMap((q) => (q.type === 'count' ? [`${q.archetype} ${q.card}`] : []))
+    expect(asked.length).toBeGreaterThan(10)
+    expect(new Set(asked).size).toBe(asked.length)
+  })
+})
+
 describe('the clue of an archetype question', () => {
   it('settles one question of a sort only, so no card is the answer to several', () => {
     const easy = writeQuestions(
@@ -932,7 +941,7 @@ describe('a count from a deck fact', () => {
 
   it("shows the fact's card and what it evolves from, never what is counted", () => {
     for (const q of questions) {
-      expect(names(q).slice(0, 3)).toEqual(['Torchic', 'Combusken', 'Blaziken ex'])
+      for (const name of ['Torchic', 'Combusken', 'Blaziken ex']) expect(names(q)).toContain(name)
       expect(q.cards).toHaveLength(5)
       expect(names(q)).not.toContain('Crushing Hammer')
     }
@@ -1067,6 +1076,29 @@ describe('a tech question', () => {
       }
     })
 
+    it('shows the tech anywhere among the cards, so its place gives nothing away (owner)', () => {
+      const places = new Set(questions.map((q) => names(q).indexOf(q.otherCard!)))
+      expect(places.size).toBeGreaterThan(2)
+    })
+
+    it("never offers the deck's own Pokémon (owner, 2026-12-22)", () => {
+      // Mega Greninja ex is a tech the group never comes with, but Greninja has it in its name.
+      const with3 = (i: number): Cards => ({
+        ...planted(i),
+        ...(i % 6 === 1 && { 'Mega Greninja ex': 1 }),
+      })
+      const of = (archetype: string) => {
+        const tournaments = field(with3).map((t) => ({
+          ...t,
+          lists: t.lists.map((l) => (l.archetype === 'Mega Rayquaza' ? { ...l, archetype } : l)),
+        }))
+        return wrongOf(asked(tournaments, GROUP, 'goes-with', archetype))
+      }
+      expect(of('Mega Rayquaza')).toContain('Mega Greninja ex')
+      expect(of('Greninja')).toContain('Crushing Hammer')
+      expect(of('Greninja')).not.toContain('Mega Greninja ex')
+    })
+
     it('offers four choices, the wrong ones techs in 12% or less of the lists with it', () => {
       for (const q of questions) {
         expect(new Set(q.choices.map((c) => c.name)).size).toBe(4)
@@ -1112,7 +1144,7 @@ describe('a tech question', () => {
     it('has one tech of the archetype, and cards popular in other decks', () => {
       expect(questions).toHaveLength(80)
       for (const q of questions) {
-        expect(q).toMatchObject({ type: 'tech', difficulty: 'medium', archetype: 'Mega Rayquaza' })
+        expect(q).toMatchObject({ type: 'tech', difficulty: 'easy', archetype: 'Mega Rayquaza' })
         expect(sortOf(q)).toBe('might-play')
         expect(q.otherCard).toBeUndefined()
         expect(Object.keys(GROUP)).toContain(q.answer)
@@ -1125,12 +1157,14 @@ describe('a tech question', () => {
       expect(wrongOf(questions)).toEqual(new Set(Object.keys(POPULAR)))
     })
 
-    it('gives the share and names the whole group', () => {
+    it('names the whole group, how often each comes with it, and it with each (owner)', () => {
       const { why } = questions.find((q) => q.answer === 'Terapagos ex')!
-      expect(why).toMatch(/^34% of Mega Rayquaza decks play Terapagos ex\. /)
+      expect(why).toContain('In Mega Rayquaza decks, Terapagos ex comes with ')
+      expect(why).toMatch(/Glass Trumpet \(100%\)/)
+      expect(why).toMatch(/[Ii]f you see Glass Trumpet, 100% (play Terapagos ex|do)/)
       for (const name of Object.keys(GROUP)) expect(why).toContain(name)
       const [alone] = asked(field(planted), { 'Crushing Hammer': 2 }, 'might-play')
-      expect(alone.why).toBe('33% of Mega Rayquaza decks play Crushing Hammer.')
+      expect(alone.why).toBe('')
     })
 
     it('counts a card in 5 to 40% of the distinct lists as a tech', () => {
@@ -1187,8 +1221,21 @@ describe('a tech question', () => {
       ]
       const [q] = asked(t, GROUP, 'might-play', 'Dragapult Blaziken')
       expect(q.archetype).toBe('Dragapult')
-      expect(q.why).toContain('34% of Dragapult decks')
+      expect(q.choices.find((c) => c.name === q.answer)!.share).toBeCloseTo(0.34)
     })
+  })
+
+  it('tells the two ways apart: what a tech comes with can be seen without it', () => {
+    // Terapagos ex is in 34 lists, all with Glass Trumpet, which 17 more play: 34 of 51 is 67%.
+    const lists = field((i) => ({
+      ...(i % 3 === 0 && { 'Terapagos ex': 1 }),
+      ...((i % 3 === 0 || i % 6 === 1) && { 'Glass Trumpet': 3 }),
+    }))
+    const [q] = asked(lists, { 'Terapagos ex': 1, 'Glass Trumpet': 3 }, 'might-play')
+    expect(q.answer).toBe('Terapagos ex')
+    expect(q.why).toBe(
+      'In Mega Rayquaza decks, Terapagos ex comes with Glass Trumpet (100%). If you see Glass Trumpet, 67% play Terapagos ex.',
+    )
   })
 
   it('is written in both sorts, as many as asked for', () => {
@@ -1197,7 +1244,7 @@ describe('a tech question', () => {
       lists: t.lists.flatMap((l) => (l.archetype === 'Mega Rayquaza' ? times(5, l) : [])),
     }))
     const withOthers = [...lists, on('2026-12-20', ...others)]
-    const { questions } = writeQuestions(withOthers, db, { seed: 1, count: 5 })
+    const { questions } = writeQuestions(withOthers, db, { seed: 1, count: 5, repeats: true })
     const sorts = questions.map(sortOf)
     expect(sorts.filter((s) => s === 'goes-with')).toHaveLength(5)
     expect(sorts.filter((s) => s === 'might-play')).toHaveLength(5)

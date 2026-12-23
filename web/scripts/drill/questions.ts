@@ -96,7 +96,7 @@ export interface CountQuestion {
   card: string
   /** A print of each kind of it the archetype plays. None for all Energy. */
   kinds: string[]
-  /** In the order they were drawn. What is counted is never among them. */
+  /** In the order they were drawn, a `fact`'s in any order. What is counted is never among them. */
   cards: ShownCard[]
   /** The right counts, a run from the lowest. */
   answers: number[]
@@ -112,25 +112,26 @@ export interface CountQuestion {
   evidence?: { older: Evidence; newer: Evidence }
 }
 
-/** "This deck shows X. Which of these is it likely to play too?" when it has an `otherCard`, else
+/** "Which of these is this deck likely to play?" when it has an `otherCard`, which only the why names, else
  *  "Which of these do some decks of this archetype play?" */
 export interface TechQuestion {
   type: 'tech'
-  /** Hard when it rests on a deck fact, else medium. */
-  difficulty: 'medium' | 'hard'
+  /** Hard when it rests on a deck fact, else easy. */
+  difficulty: 'easy' | 'hard'
   /** "Dragapult" for every Dragapult build. */
   archetype: string
   /** The right choice: its name, or a kind's print. */
   card: string
   /** The tech shown that it comes with: its name, or a kind's print. */
   otherCard?: string
-  /** In the order they were drawn. No choice is among them. */
+  /** In any order. No choice is among them. */
   cards: ShownCard[]
   /** Four by name, `answer` the only right one. Shares are of the archetype's lists, or of those with
    *  the `otherCard`. */
   choices: TechChoice[]
   /** The right choice's name among `choices`. */
   answer: string
+  /** Empty when the shares on the choices say it all. */
   why: string
   /** What the deck fact rests on, with an `otherCard`. */
   evidence?: { older: Evidence; newer: Evidence }
@@ -173,6 +174,9 @@ const HANDS = 20
 /** and lists tried from one archetype before another is picked, so one that is harder to ask
  *  about still comes up about as often as it is played. */
 const LISTS = 5
+/** Archetypes picked for each question wanted, before a sort is left short. Which deck it is takes much
+ *  longer to try than the others. */
+const PICKS = { deck: 3, other: 20 }
 
 const DAY = 864e5
 
@@ -400,6 +404,13 @@ function draw<T>(
     shown.set(card, (shown.get(card) ?? 0) + 1)
   }
 }
+
+/** The cards shown in any order, where the first drawn is the one to find: its place would point it out. */
+const inAnyOrder = <T>(shown: T[], random: () => number): T[] =>
+  shown
+    .map((card) => ({ card, order: random() }))
+    .sort((a, b) => a.order - b.order)
+    .map(({ card }) => card)
 
 const shownCard = ([card, count]: [Card, number]): ShownCard => ({
   print: card.id,
@@ -681,7 +692,7 @@ export function questionWriter(
       archetype,
       card,
       kinds,
-      cards: shown.map(shownCard),
+      cards: inAnyOrder(shown, random).map(shownCard),
       answers,
       why,
       spread,
@@ -719,11 +730,11 @@ export function questionWriter(
     const made =
       techs.get(archetype) ??
       techTopics(
-        archetype,
         (ofBuilds.get(archetype) ?? []).map((e) => e.list),
         found.facts.filter((f) => f.archetype === archetype),
         popular,
         db,
+        (card) => isGiveaway(card, archetype),
       )
     techs.set(archetype, made)
     return made
@@ -764,11 +775,11 @@ export function questionWriter(
       .sort((a, b) => (a.name < b.name ? -1 : 1))
     return draw(made.hand, made.drawn, db, random, (shown) => ({
       type: 'tech',
-      difficulty: given ? 'hard' : 'medium',
+      difficulty: given ? 'hard' : 'easy',
       archetype,
       card,
       ...(given && { otherCard: given.saved }),
-      cards: shown.map(shownCard),
+      cards: inAnyOrder(shown, random).map(shownCard),
       choices,
       answer: right.name,
       why,
@@ -948,8 +959,8 @@ export function writeQuestions(
     seed,
     count,
     icons,
-    repeatClues = false,
-  }: { seed: number; count: number; icons?: ArchetypeIcons; repeatClues?: boolean },
+    repeats = false,
+  }: { seed: number; count: number; icons?: ArchetypeIcons; repeats?: boolean },
 ): { questions: DrillQuestion[]; gave: Gave[]; facts: DeckFact[]; failed: number } {
   const { archetypes, askArchetype, askCount, askFact, askTech, facts, failed } = questionWriter(
     tournaments,
@@ -973,10 +984,23 @@ export function writeQuestions(
   })
   const random = seeded(seed)
   const questions = new Map<string, DrillQuestion>()
-  const clues = new Set<string>()
+  const settled = new Set<string>()
+  /** What a question teaches: an archetype question's clue, the deck fact, or the card asked about. */
+  const lessonOf = (q: DrillQuestion): string => {
+    if (q.type === 'archetype') return q.clue.toSorted().join()
+    const { evidence } = q
+    const fact = facts.findIndex((f) => f.links.some((l) => l.older === evidence?.older))
+    return fact < 0 ? `${q.archetype} ${q.card}` : `fact ${fact}`
+  }
   for (const sort of decks.length ? SORTS : []) {
     let made = 0
-    for (let picks = 0; made < count && picks < count * 3; picks++) {
+    for (
+      let picks = 0;
+      made < count &&
+      picks <
+        count * PICKS[sort === 'easy' || sort === 'medium' || sort === 'hard' ? 'deck' : 'other'];
+      picks++
+    ) {
       const { known, gave } = pick(decks, (a) => a.played, random)
       gave[sort].tried++
       for (let tries = 0; tries < LISTS; tries++) {
@@ -991,12 +1015,10 @@ export function writeQuestions(
                 ? askTech(list, sort, random)
                 : askArchetype(list, sort, random)
         if (!question || questions.has(questionKey(question))) continue
-        // Each clue once in a sort, so no card is the answer to several.
-        if (question.type === 'archetype' && !repeatClues) {
-          const clue = `${sort} ${question.clue.toSorted().join()}`
-          if (clues.has(clue)) continue
-          clues.add(clue)
-        }
+        // Each lesson once in a sort (owner, 2026-12-22).
+        const lesson = `${sort} ${lessonOf(question)}`
+        if (settled.has(lesson) && !repeats) continue
+        settled.add(lesson)
         questions.set(questionKey(question), question)
         gave[sort].made++
         made++

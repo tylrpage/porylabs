@@ -120,11 +120,12 @@ export function popularCards(archetypes: SavedList[][], db: CardDb): PopularCard
  * among distinct lists and among every list played, so that no much-copied list makes it right.
  */
 export function techTopics(
-  archetype: string,
   lists: SavedList[],
   facts: DeckFact[],
   popular: PopularCard[],
   db: CardDb,
+  /** Whether the archetype is named after this card, or pictured with it. */
+  isItsOwn: (card: Card) => boolean,
 ): TechTopic[] {
   const ofDistinct = sharesOf(distinctLists(lists, db), db)
   const ofPlayed = sharesOf(lists, db)
@@ -191,6 +192,16 @@ export function techTopics(
   const others = popular
     .filter((p) => atMost(ALMOST_NEVER, p.listName))
     .map((p) => option(named(p.listName), p.print))
+  /** What a tech comes with, and the other way round: how likely it is once one of those is seen. */
+  const company = (fact: DeckFact, tech: FactCard): string => {
+    const rest = fact.cards.filter((c) => keyOf(c) !== keyOf(tech))
+    const chances = rest.map(
+      (c, i) =>
+        `${i ? 'if you see' : 'If you see'} ${c.label}, ${percent(ofPlayed(keyOf(tech), keyOf(c)))} ${i ? 'do' : `play ${tech.label}`}`,
+    )
+    const often = (c: FactCard) => percent(ofPlayed(keyOf(c), keyOf(tech)))
+    return `${comesWith(fact, tech, often)} ${chances.join('; ')}.`
+  }
   const mightPlay = techs.map(({ card: tech, print }): TechTopic => {
     const right = option(tech, print)
     const card = db.cardOfPrint(print)!
@@ -201,9 +212,13 @@ export function techTopics(
       card: card.name,
       right,
       wrong: others,
-      why: `${percent(right.share)} of ${archetype} decks play ${right.name}.${fact ? ` ${comesWith(fact, tech)}` : ''}`,
+      // How many play it shows on the choices (owner, 2026-12-22).
+      why: fact ? company(fact, tech) : '',
       shows: (c) => usual.has(c) && !hides(c),
     }
   })
-  return [...goesWith, ...mightPlay].filter((t) => t.wrong.length >= 3)
+  // Greninja's lists rarely play Mega Greninja ex, but that reads as a trick (owner, 2026-12-22).
+  return [...goesWith, ...mightPlay]
+    .map((t) => ({ ...t, wrong: t.wrong.filter((w) => !isItsOwn(db.cardOfPrint(w.print)!)) }))
+    .filter((t) => t.wrong.length >= 3)
 }

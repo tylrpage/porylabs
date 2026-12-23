@@ -156,15 +156,14 @@ function techParts(q: TechQuestion, db: CardDb): Shown {
   const choices = q.choices.map((c) =>
     option(c.name, picture({ ...c, count: 1 }, db, 'span'), shareText(c.share)),
   )
-  const shares = q.choices.map((c) => `${escape(c.name)} ${shareText(c.share)}`).join(', ')
   return {
     asks: other
-      ? `This ${q.archetype} deck shows ${other}. Which of these is it likely to play too?`
+      ? `Which of these is this ${q.archetype} deck likely to play?`
       : `Which of these do some ${q.archetype} decks play?`,
     answer: options(choices),
     rights: [q.answer],
     right: `<p>Right: <strong>${escape(q.answer)}</strong></p>`,
-    made: `Lists ${other ? `with ${escape(other)} ` : ''}that play each choice: ${shares}.${restsOn(q.evidence)}`,
+    made: restsOn(q.evidence).trim(),
   }
 }
 
@@ -214,9 +213,7 @@ ${answer}
 </div>
 <div class="answer" hidden>
 ${right}
-<p>Why: ${escape(q.why)}</p>
-<p class="made">${made}</p>
-</div>
+${q.why && `<p>Why: ${escape(q.why)}</p>\n`}${made && `<p class="made">${made}</p>\n`}</div>
 <div class="mark"><label><input type="checkbox"${mark ? ' checked' : ''}> Bad question</label>
 <label>Note <textarea rows="2">${escape(mark?.note ?? '')}</textarea></label>
 <span role="status"></span></div>

@@ -145,7 +145,7 @@ const DIFFICULTY: Record<Sort, Difficulty> = {
   energy: 'easy',
   fact: 'hard',
   'goes-with': 'hard',
-  'might-play': 'medium',
+  'might-play': 'easy',
 }
 
 /** What an askable's questions are found by. */

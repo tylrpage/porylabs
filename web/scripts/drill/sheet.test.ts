@@ -142,7 +142,7 @@ const TRUMPET: TechQuestion = {
   evidence: FACT.links[0],
 }
 const { otherCard: _, evidence: __, ...rest } = TRUMPET
-const MIGHT: TechQuestion = { ...rest, difficulty: 'medium', why: '10% play it.' }
+const MIGHT: TechQuestion = { ...rest, difficulty: 'easy', why: '' }
 
 const ICONS = { Dragapult: ['dragapult'], 'Mega Lucario': ['lucario-mega', 'hariyama'] }
 
@@ -340,21 +340,19 @@ describe('the drill sheet', () => {
   it('shows both tech questions, with their choices as pictures and how many lists play each', async () => {
     const sheet = await build(DRAGAPULT, TRUMPET, MIGHT)
     const goes = await sheet.page('?sort=goes-with')
-    expect(goes).toContain(
-      'This Mega Rayquaza deck shows Glass Trumpet. Which of these is it likely to play too?',
-    )
+    expect(goes).toContain('Which of these is this Mega Rayquaza deck likely to play?')
     for (const { print } of TRUMPET.choices)
       expect(goes).toContain(`src="${db.cardOfPrint(print)!.image}"`)
     expect(goes).toContain('Right: <strong>Terapagos ex</strong>')
-    expect(goes).toContain(
-      'Lists with Glass Trumpet that play each choice: Blowtorch 4%, Judge 0%, Surfer under 1%, Terapagos ex 96%.',
-    )
+    for (const text of ['4%', '0%', 'under 1%', '96%']) expect(goes).toContain(text)
+    // The choices show how many play each (owner, 2026-12-22).
+    expect(goes).not.toContain('that play each choice')
     expect(goes).toContain('93 lists, 5% of them against 47% of all 491')
-    expect(goes).not.toContain('10% play it.')
 
     const might = await sheet.page('?sort=might-play')
     expect(might).toContain('Which of these do some Mega Rayquaza decks play?')
-    expect(might).toContain('10% play it.')
+    expect(might).not.toContain('Why:')
+    expect(might).not.toContain('that play each choice')
     expect(might).not.toContain('The deck fact rests on')
   })
 
