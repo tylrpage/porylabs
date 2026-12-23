@@ -34,7 +34,7 @@ use super::{Goal, Place};
 use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, CardDef};
 use crate::engine::{Condition, Filter, Session};
-use crate::game::queries::abilities_used_this_turn;
+use crate::game::queries::{abilities_used_this_turn, has_seen_deck};
 use crate::game::{Player, Print};
 use crate::profile::profile;
 
@@ -58,6 +58,9 @@ struct Turn<'a> {
     /// The player is in a look at the top of the deck (`Session::looking`): its cards come, whether
     /// or not the search may go through another draw.
     looking: bool,
+    /// The player doesn't know which of their cards are prizes: they have some, and haven't seen their
+    /// whole deck.
+    prizes_unknown: bool,
     /// The steps left of the play being resolved draw, and the player's prints that a deck
     /// search among them finds.
     drawing: bool,
@@ -628,6 +631,7 @@ impl<'a> Relevance<'a> {
         Turn {
             draws,
             looking: s.looking(),
+            prizes_unknown: !me.prizes.is_empty() && !has_seen_deck(state, self.player, state.turn),
             drawing: ahead.iter().any(|m| self::draws(m)),
             finding: self
                 .prints
@@ -1359,6 +1363,14 @@ impl<'a> Relevance<'a> {
         play.does.moves.iter().any(|m| self.move_helps(m, now, w))
             || play.does.changes.iter().any(|c| self.gives(*c, now, w))
             || (w.open_cost && self.gains(play, of, now, w))
+            || self.shows_prizes(play, now, w)
+    }
+
+    /// Whether making this play shows cards of the deck while the player doesn't know which are prizes:
+    /// what they play next may depend on it (which of two Supporters finds its card). Only what the
+    /// search may still go through: what it shows is a chance.
+    fn shows_prizes(&self, play: &Play<'static>, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
+        now.prizes_unknown && now.draws && !w.loose.is_empty() && play.does.moves.iter().any(searches_deck)
     }
 
     /// Whether a move brings something wanted: a card to where it is wanted, or one out of the way.

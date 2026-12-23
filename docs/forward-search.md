@@ -109,6 +109,10 @@ either while an effect moves cards between Pokémon (`Returns::between`).
   to the choice its cards count as coming, whether or not another draw may follow. A card it saw and
   that doesn't matter is alike with the others of its kind, as in the hand. Cards put on the bottom
   together have no order, so two positions that differ only by it are one (`key.rs`).
+- **While the player doesn't know which cards are prizes, a play that shows cards of the deck helps** (a
+  search or a look, whatever it may take): which play comes next may depend on what it shows, as which
+  of two Supporters finds its card. It is so while they have prizes left and haven't seen their whole
+  deck (`has_seen_deck`), something is wanted, and the search may still go through a chance.
 - A change helps when what it changes is wanted, or when an Ability it takes away is in the way.
 - While who is Active matters, the retreat is still to be made and another play may bring a
   Benched Pokémon in (a switch that takes it, or the Active leaving play), an Energy attached to it on

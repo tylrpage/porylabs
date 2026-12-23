@@ -218,3 +218,38 @@ fn a_look_before_the_first_search_with_unknown_prizes() {
     // look sees 2 of them. With Solrock prized or not, taking Boss's Orders first is no better.
     has_with_unknown_prizes(&s, &all_of(&[BOSS, SOLROCK]), 0.4 * 3.0 / 9.0 * 2.0 / 3.0);
 }
+
+/// 1 of a Trainer only Petrel finds and an Energy only Hilda finds; blind, either Supporter finds its
+/// own in 4 of 10. A play that shows the deck first says which one to play: only with both among the 6
+/// prizes is it lost, in C(8,4) = 70 of the C(10,6) = 210 ways to set them.
+#[test]
+fn a_play_that_only_shows_which_cards_are_prizes_helps_the_next_choice() {
+    const HILDA: &str = "WHT-84"; // Supporter: an Evolution Pokémon and an Energy from the deck
+    const BUG_CATCHING_SET: &str = "PRE-102"; // the top 7: Grass Pokémon and Basic Grass Energy
+    const POFFIN: &str = "ASC-184"; // up to 2 Basics with 70 HP or less from the deck to the Bench
+    let either = Goal::Or {
+        parts: vec![in_hand(NIGHT_STRETCHER, 1), in_hand(PSYCHIC, 1)],
+    };
+    let unseen = [NIGHT_STRETCHER, PSYCHIC, F, F, F, F, F, F, F, F];
+    let blind = unknown_prizes([RIOLU, PETREL, HILDA, F, F, F, F], unseen);
+    has_with_unknown_prizes(&blind, &either, 4.0 / 10.0);
+    for shows in [BUG_CATCHING_SET, POFFIN] {
+        let s = unknown_prizes([RIOLU, PETREL, HILDA, shows, F, F, F], unseen);
+        has_with_unknown_prizes(&s, &either, 1.0 - 70.0 / 210.0);
+    }
+}
+
+/// Boss's Orders is seen among the 6 (6 of 7) and goes to the bottom: Poké Pad's shuffle and 2 draws
+/// from 7 find it. Not seen, it is the one card left on top. The look takes nothing wanted.
+#[test]
+fn a_look_that_only_puts_cards_on_the_bottom_helps_a_draw() {
+    has(
+        board(
+            &[&[DELIBIRD], &[DRAW_2_POKEMON]],
+            &[POKE_PAD],
+            &[BOSS, F, F, F, F, F, F],
+        ),
+        in_hand(BOSS, 1),
+        1.0 / 7.0 + 6.0 / 7.0 * 2.0 / 7.0,
+    );
+}

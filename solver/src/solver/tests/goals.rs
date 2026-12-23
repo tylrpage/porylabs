@@ -508,8 +508,8 @@ fn an_evolved_pokemon_counts_by_its_top_card_only() {
 // Stadium a turn, not while one of the same name is in play.
 
 const MAREEP: &str = "PR-SV-107"; // Basic
-const FLAAFFY: &str = "PR-SV-108"; // Stage 1, evolves from Dreepy
-const AMPHAROS: &str = "PR-SV-109"; // Stage 2, evolves from Drakloak
+const FLAAFFY: &str = "PR-SV-108"; // Stage 1, evolves from Mareep
+const AMPHAROS: &str = "PR-SV-109"; // Stage 2, evolves from Flaaffy
 
 const IN_PLAY_DECK: [(&str, u32); 6] = [
     (MAREEP, 3),
@@ -698,7 +698,7 @@ fn in_play_active_bench_and_stadium_goals_match_brute_force_on_a_tiny_deck() {
         let solved = odds_at(record, before, &goal);
         assert!(close(solved, brute), "{goal:?}: {solved} vs {brute}");
     }
-    // Worked by hand: two Alakazam need a second Rare Candy (2 of the 8 unseen).
+    // Worked by hand: two Ampharos need a second Rare Candy (2 of the 8 unseen).
     let solved = odds_at(record, before, &in_play(&[AMPHAROS], 2, Place::InPlay));
     assert!(close(solved, 2.0 / 8.0), "{solved}");
 }
