@@ -20,10 +20,11 @@ mod common;
 use std::collections::BTreeSet;
 use std::path::Path;
 
-const FILES: [&str; 3] = [
+const FILES: [&str; 4] = [
     "src/solver/forward.rs",
     "src/solver/relevance.rs",
     "src/solver/bound.rs",
+    "src/solver/unread.rs",
 ];
 
 /// Where the types card files are written in are declared.

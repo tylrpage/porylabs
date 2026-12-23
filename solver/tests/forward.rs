@@ -11,7 +11,7 @@ use porylabs_solver::game::Record;
 use porylabs_solver::solver::by_thinning::without_thinning;
 use porylabs_solver::solver::forward::{Found, forward};
 use porylabs_solver::solver::{
-    CardGroup, Expand, Goal, GoalOdds, Horizon, Place, Question, SpeedUps, Thinning, odds_within,
+    CardGroup, Expand, Goal, GoalOdds, Horizon, Place, Question, SpeedUps, Thinning, odds_with_known_cards,
 };
 
 mod common;
@@ -101,21 +101,12 @@ fn against_the_exhaustive_search(every: usize, most: u64) -> (usize, Vec<String>
                     let names: Vec<&str> = at.goal.iter().map(String::as_str).collect();
                     let goal = in_hand_all(&names);
                     let record = &records[at.game.as_str()];
-                    let node = Some(at.node);
-                    let exhaustive = match odds_within(
-                        &cards,
-                        record,
-                        node,
-                        &goal,
-                        Horizon::ThisTurn,
-                        SpeedUps::ALL,
-                        most,
-                    ) {
+                    let question = question(&cards, record, at.node, &goal);
+                    let exhaustive = match odds_with_known_cards(&question, SpeedUps::ALL, most) {
                         Ok((GoalOdds::Odds { odds }, _)) => odds,
                         Ok((GoalOdds::AlreadyTrue, _)) => 1.0,
                         Err(_) => continue,
                     };
-                    let question = question(&cards, record, at.node, &goal);
                     let Some(odds) = searched(&question, most) else {
                         continue;
                     };
@@ -177,19 +168,11 @@ fn who_is_active_has_the_exhaustive_searchs_odds() {
                 "Genesect",
             ] {
                 let goal = active(name);
-                let exhaustive = match odds_within(
-                    &cards,
-                    &record,
-                    Some(node),
-                    &goal,
-                    Horizon::ThisTurn,
-                    SpeedUps::ALL,
-                    3_000,
-                ) {
+                let question = question(&cards, &record, node, &goal);
+                let exhaustive = match odds_with_known_cards(&question, SpeedUps::ALL, 3_000) {
                     Ok((GoalOdds::Odds { odds }, _)) => odds,
                     _ => continue,
                 };
-                let question = question(&cards, &record, node, &goal);
                 let Some(odds) = searched(&question, 20_000) else {
                     continue;
                 };

@@ -14,7 +14,7 @@ use crate::game::action::{ChangeKind, ConditionKind, DeckPos, Zone};
 use crate::solver::by_thinning::without_thinning;
 use crate::solver::describe::{Reader, Word};
 use crate::solver::forward::{Found, NotSupported, Odds, With, forward_with};
-use crate::solver::{Expand, Place, Question, Thinning, odds_within};
+use crate::solver::{Expand, Place, Question, Thinning, odds_with_known_cards};
 
 const ABRA: &str = "MEG-54"; // Basic, Retreat Cost 1
 const KADABRA: &str = "MEG-55"; // Retreat Cost 1
@@ -198,8 +198,7 @@ pub(super) fn plain(s: &Session, goal: &Goal) -> Option<f64> {
         transpositions: true,
         ..SpeedUps::NONE
     };
-    let end = record.main_line_end();
-    let found = odds_within(cards(), record, end, goal, Horizon::ThisTurn, plain, 20_000);
+    let found = odds_with_known_cards(&question(record, goal), plain, 20_000);
     match found {
         Ok((GoalOdds::Odds { odds }, _)) => Some(odds),
         Ok((GoalOdds::AlreadyTrue, _)) | Err(super::super::SolveError::TooBig) => None,

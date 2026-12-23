@@ -209,6 +209,12 @@ pub const STURDY_POKEMON: &str = "TEST-49";
 /// A test-only Tool with rules text and no card file, so it stays Unsupported: the example
 /// for the unsupported-card tests (a real card there gets supported later and breaks them).
 pub const UNSUPPORTED_TOOL: &str = "TEST-50";
+/// A test-only Stadium with no card file, whose own text says when it may be played (Ange Floette's,
+/// CRI-75): a condition the engine can't ask.
+pub const UNSUPPORTED_STADIUM: &str = "TEST-65";
+/// A test-only Special Energy with no card file, whose own text says which Pokémon it may go on (Team
+/// Rocket's Energy's, ASC-217).
+pub const UNSUPPORTED_ENERGY: &str = "TEST-66";
 
 /// A test-only Basic Pokémon with an Ability and an attack with text, and no card file, so both
 /// stay without an effect (Fezandipiti ex did until it got its card file).
@@ -383,6 +389,10 @@ const TEST_ONLY_CARDS: &str = r#"[
      "attacks": [], "retreat": 1, "rules": [], "id": "TEST-49"},
     {"kind": "trainer", "name": "Unsupported Test Tool", "trainer": "Pokémon Tool", "id": "TEST-50",
      "rules": ["If the Pokémon this card is attached to is Knocked Out by damage from an attack from your opponent's Pokémon, draw 3 cards."]},
+    {"kind": "trainer", "name": "Unsupported Test Stadium", "trainer": "Stadium", "id": "TEST-65",
+     "rules": ["You can put this card into play only if you discard a Prism Tower in play, and you can put this card into play during the same turn you play Prism Tower."]},
+    {"kind": "energy", "name": "Unsupported Test Energy", "basic": false, "id": "TEST-66",
+     "rules": ["This card can only be attached to a Team Rocket's Pokémon. If this card is attached to anything other than a Team Rocket's Pokémon, discard this card. As long as this card is attached to a Pokémon, it provides {P}{D} Energy."]},
     {"kind": "trainer", "name": "Item Recovery Item", "trainer": "Item", "id": "TEST-51",
      "rules": ["Put an Item card from your discard pile into your hand."]},
     {"kind": "pokemon", "name": "Item Recovery Pokémon", "stage": "Basic", "hp": 70, "types": ["Colorless"], "tags": [],

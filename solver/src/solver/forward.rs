@@ -35,7 +35,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use super::bound::Bound;
-use super::describe::{Reader, describe};
+use super::describe::{At, Reader, describe};
 use super::key::{Key, Keys, own_deck};
 use super::line_path::LinePath;
 use super::map::chance::{Groups, groups_of};
@@ -294,7 +294,7 @@ pub(crate) fn forward_with(
         u64::MAX,
     )? {
         Opened::AlreadyTrue => return Ok(Found::AlreadyTrue),
-        Opened::Search(search, s) => (search, s),
+        Opened::Search(search, s) => (search.with_known_cards(&s, Vec::new()), s),
     };
     let keys = Keys::classes(
         question.cards,
@@ -496,6 +496,9 @@ impl<'a> Forward<'a, '_> {
         // The play that led here is over: is it a line of every hand of the group?
         let over = matches!(s.pause(), Pause::Commands(_) | Pause::Ended);
         if over && self.read_unseen(s) {
+            return Ok(0.0);
+        }
+        if self.search.left_out(s) {
             return Ok(0.0);
         }
         if s.state().turn > self.search.last_turn {
@@ -760,9 +763,38 @@ impl<'a> Forward<'a, '_> {
         })
     }
 
+    /// Whether what the play does is read, asked before any reason to make it: an Ability's or a
+    /// Stadium's text, or the card's from the hand (`Relevance::is_read`).
+    fn is_read(&self, s: &Session, command: &Command) -> bool {
+        let state = s.state();
+        let me = &state.players[self.search.player as usize];
+        let (card, from) = match command {
+            Command::PlayCard { card }
+            | Command::PlayBasic { card }
+            | Command::Evolve { card, .. }
+            | Command::AttachEnergy { card, .. } => (Some(*card), At::Hand),
+            Command::UseAbility { pokemon } => {
+                let mut mine = me.active.iter().chain(&me.bench);
+                let of = mine.find(|pk| pk.stack.contains(pokemon));
+                (of.and_then(|pk| pk.stack.last().copied()), At::InPlay)
+            }
+            Command::UseStadium => (state.stadium.first().copied(), At::Stadium),
+            // The game's own.
+            Command::Retreat { .. }
+            | Command::PlaceStart { .. }
+            | Command::Attack { .. }
+            | Command::EndTurn => return true,
+        };
+        let card = card.and_then(|id| s.card(id));
+        card.is_some_and(|card| self.relevance.is_read(card, from))
+    }
+
     /// Whether the play can matter (`relevance.rs`). Ending the turn and attacking come after
     /// the goal is checked.
     fn worth_trying(&self, s: &Session, relevant: &Relevant, command: &Command) -> bool {
+        if !self.is_read(s, command) {
+            return false;
+        }
         let state = s.state();
         if relevant.hand_size && !matches!(command, Command::EndTurn | Command::Attack { .. }) {
             return true;
@@ -789,11 +821,7 @@ impl<'a> Forward<'a, '_> {
                     .is_some_and(|pk| is(pk.stack[pk.stack.len() - 1], &relevant.in_play))
             }
             Command::Retreat { .. } => relevant.active,
-            Command::UseStadium => {
-                let of = |&id: &Id| s.card(id).is_some_and(|c| self.relevance.used_in_play(&c.id));
-                state.stadium.iter().any(of)
-            }
-            Command::PlaceStart { .. } => true,
+            Command::UseStadium | Command::PlaceStart { .. } => true,
             Command::EndTurn | Command::Attack { .. } => false,
         }
     }

@@ -1,14 +1,14 @@
 //! Pokémon that evolve when the rulebook's timing rule says they can't (#282): what the forward
 //! search takes to get there. Each expected number is worked out from the card text.
 
-use super::described::in_play;
+use super::described::{in_play, question};
 use super::every_word::{Board, InPlayNow, PLAIN};
 use super::inert::SWITCH;
 use super::*;
 use crate::cards::testing::{BLANK_ITEM, DRAW_2_POKEMON, FILLER_STAGE_2};
 use crate::solver::describe::{Reader, Word};
 use crate::solver::forward::{Found, With, forward_with};
-use crate::solver::{Expand, Place, Question, Thinning, odds_within};
+use crate::solver::{Place, odds_with_known_cards};
 
 const FOREST: &str = "ASC-188";
 const BULBASAUR: &str = "MEG-1";
@@ -54,17 +54,7 @@ fn board(in_play: &[&[&'static str]], hand: &[&'static str]) -> Board {
 fn hiding(board: &Board, goal: &Goal, hidden: Option<Word>) -> f64 {
     let s = board.build();
     let record = s.record().clone();
-    let question = Question {
-        cards: cards(),
-        record: &record,
-        node: record.main_line_end(),
-        goal,
-        horizon: Horizon::ThisTurn,
-        going: None,
-        speed_ups: SpeedUps::ALL,
-        expand: Expand::SHOWN,
-        thinning: Thinning::None,
-    };
+    let question = question(&record, goal);
     let with = With {
         reader: Reader {
             hidden,
@@ -164,9 +154,7 @@ fn one_that_evolves_away_ends_the_others_leave_to() {
         assert_eq!(odds(b, &goal), expected, "{goal:?}");
         let s = b.build();
         let record = s.record();
-        let node = record.main_line_end();
-        let turn = Horizon::ThisTurn;
-        let plain = odds_within(cards(), record, node, &goal, turn, PLAIN, 100_000).unwrap();
+        let plain = odds_with_known_cards(&question(record, &goal), PLAIN, 100_000).unwrap();
         assert_eq!(plain.0, GoalOdds::Odds { odds: expected }, "{goal:?}");
     }
 }
@@ -219,9 +207,7 @@ fn the_pokemon_a_card_from_the_deck_evolves_is_played_first() {
             odds(&b, goal)
         );
         let s = b.build();
-        let (record, turn) = (s.record(), Horizon::ThisTurn);
-        let node = record.main_line_end();
-        let plain = odds_within(cards(), record, node, goal, turn, PLAIN, 1_000_000).unwrap();
+        let plain = odds_with_known_cards(&question(s.record(), goal), PLAIN, 1_000_000).unwrap();
         let GoalOdds::Odds { odds: plain } = plain.0 else {
             panic!("{:?}", plain.0)
         };

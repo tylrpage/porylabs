@@ -91,6 +91,7 @@ mod too_big;
 mod trace;
 mod turning_off;
 mod unknown_prizes;
+mod unread;
 mod word_filter;
 
 const RIOLU: &str = "MEG-76"; // Basic

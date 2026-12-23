@@ -25,8 +25,8 @@ use std::collections::{HashMap, HashSet};
 use super::key::Key;
 use super::{Opened, Question, Search, SolveError, SpeedUps, answer_sets, open, their_answers};
 use crate::engine::{Chance, ChanceKind, Choice, Command, Outcome, Pause, Pick, Session};
-use crate::game::Id;
 use crate::game::record::Contents;
+use crate::game::{Id, Print};
 
 /// Sums of chances may differ in the last bits.
 const NEAR: f64 = 1e-9;
@@ -35,12 +35,24 @@ const NEAR: f64 = 1e-9;
 /// a wrong "needed" fails a test, a wrong "only thins" would hide a gap.
 const STEPS: u32 = 20_000;
 
-/// The exhaustive search's odds of the question's goal, and the same with every play that only
-/// thins left out. `speed_ups` are the exhaustive search's; `TooBig` past `most` positions.
+/// The exhaustive search's odds of the question's goal, playing no card nobody has read
+/// (`odds_with_known_cards`), and the same with every play that only thins left out. `speed_ups` are the exhaustive search's; `TooBig` past `most` positions.
 pub fn without_thinning(
     question: &Question,
     speed_ups: SpeedUps,
     most: u64,
+) -> Result<(f64, f64), SolveError> {
+    without_thinning_or(question, speed_ups, most, &[])
+}
+
+/// The same with these cards' texts left out too (an Item or a Supporter not played, an Ability or a
+/// Stadium not used): those the forward search named as not supported, which the engine runs as
+/// their card files say.
+pub fn without_thinning_or(
+    question: &Question,
+    speed_ups: SpeedUps,
+    most: u64,
+    texts: &[Print],
 ) -> Result<(f64, f64), SolveError> {
     let opened = open(
         question.cards,
@@ -54,7 +66,7 @@ pub fn without_thinning(
     )?;
     let (search, s) = match opened {
         Opened::AlreadyTrue => return Ok((1.0, 1.0)),
-        Opened::Search(search, s) => (search, s),
+        Opened::Search(search, s) => (search.with_known_cards(&s, texts.to_vec()), s),
     };
     let of = Unthinned {
         search,
@@ -94,6 +106,9 @@ impl<'a> Unthinned<'a> {
 
     /// The odds with no play that only thins.
     fn value(&self, s: &Session<'a>) -> Result<f64, SolveError> {
+        if self.search.left_out(s) {
+            return Ok(0.0);
+        }
         if s.state().turn > self.search.last_turn {
             return Ok(self.search.checked(s));
         }
@@ -135,7 +150,8 @@ impl<'a> Unthinned<'a> {
         let mut plays = Vec::new();
         for (command, legal) in s.legal_commands() {
             // They end the turn: where the goal is checked.
-            if legal.is_err() || matches!(command, Command::Attack { .. } | Command::EndTurn) {
+            let ends = matches!(command, Command::Attack { .. } | Command::EndTurn);
+            if legal.is_err() || ends || self.search.leaves_out(s, &command) {
                 continue;
             }
             if tried.insert(self.search.keys.command(state, &table, &command)) {
@@ -245,6 +261,9 @@ impl<'a> Unthinned<'a> {
             return Ok(true);
         }
         let Pair { with, without, same } = &pair;
+        if self.search.left_out(without) {
+            return Ok(false);
+        }
         // The line is in a play that the other one leaves out.
         let alone = self.mine(without) && !self.mine(with);
         // A choice only the other one has: a search that finds something there and nothing here.

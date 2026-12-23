@@ -24,7 +24,8 @@
 //!
 //! A part of a card with something not known in its description is **not supported**: it is left
 //! out and named (`Relevance::not_supported`), and the rest of the card counts. Also left out,
-//! which can only lower the odds: a play whose only gain is a thinner deck.
+//! which can only lower the odds: a play whose only gain is a thinner deck. A Trainer or a Special
+//! Energy with no card file is never wanted in play, whatever asks for it (`unread.rs`).
 
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
@@ -34,6 +35,7 @@ use super::describe::{
     At, Change, Fires, GAME, How, Lasting, Limit, Move, Needs, NotKnown, Onto, Play, Reader,
 };
 use super::facts::ANY;
+use super::unread::is_unread;
 use super::{Goal, Place};
 use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, CardDef};
@@ -272,6 +274,8 @@ pub struct NotSupported {
     /// It could matter before this turn's goal is checked. What an attack does, or a trigger of the
     /// opponent's turn, couldn't; whether an attack can be used does when the goal asks it.
     pub this_turn: bool,
+    /// Nothing of the part counts. If not, only what it may bring besides (a Knock Out) is left out.
+    pub wholly: bool,
 }
 
 /// What a card file's text does this turn: a Trainer's or Energy's, or a Pokémon's Ability.
@@ -346,12 +350,13 @@ fn no_card_file(goal: &Goal, card: &Card) -> Vec<NotSupported> {
         part: part.map(String::from),
         what: "what it does: it has no card file",
         this_turn,
+        wholly: true,
     };
     let abilities = card.abilities.iter().map(|a| part(Some(&a.name), true));
     let attacks = card.attacks.iter().filter(|a| !a.text.is_empty());
     let attacks = attacks.map(|a| part(Some(&a.name), asks_for_attack(goal, &card.name, &a.name)));
     // A Trainer's or Special Energy's text is the whole card's.
-    let whole = (card.kind != Kind::Pokemon && !card.basic).then(|| part(None, true));
+    let whole = is_unread(card).then(|| part(None, true));
     abilities.chain(attacks).chain(whole).collect()
 }
 
@@ -412,13 +417,14 @@ fn goal_reads(goal: &Goal) -> GoalReads {
 }
 
 /// Whether the goal wants this card in the hand, or anywhere it can be used from, for itself. A
-/// Pokémon wanted in play is wanted elsewhere only to get there (`Relevance::card`).
+/// Pokémon wanted in play is wanted elsewhere only to get there (`Relevance::card`), and a card nobody
+/// has read never gets there.
 fn wants_outside_play(goal: &Goal, print: &str, card: &Card) -> bool {
     match goal {
         Goal::InHand { .. } => goal.may_tell_apart(print, card),
         Goal::And { parts } | Goal::Or { parts } => parts.iter().any(|g| wants_outside_play(g, print, card)),
         Goal::InPlay { .. } | Goal::CanAttack { .. } | Goal::EnergyAttached { .. } => {
-            card.kind != Kind::Pokemon && goal.may_tell_apart(print, card)
+            card.kind != Kind::Pokemon && !is_unread(card) && goal.may_tell_apart(print, card)
         }
     }
 }
@@ -571,14 +577,17 @@ impl<'a> Relevance<'a> {
         text.clone()
     }
 
-    /// Whether the card with this print is a Stadium whose text the player may use while it is in
-    /// play, and that text is supported.
-    pub(super) fn used_in_play(&self, print: &str) -> bool {
-        let used = |play: &Play| play.at == At::Stadium && play.fires.is_none();
-        cards::of(print).is_some_and(|def| {
-            let text = self.text(def);
-            text.supported() && text.plays.iter().any(used)
-        })
+    /// Whether what the player does by using this card from there is read: every play of its text
+    /// from there is supported. Of a Stadium, a Tool, an Energy or a Pokémon from the hand that is
+    /// only that the card has a file, or needs none (`unread.rs`): it gets into play by the
+    /// game's own play, and a part of it that isn't supported is left out there.
+    pub(super) fn is_read(&self, card: &Card, from: At) -> bool {
+        let used = |play: &Play| play.at == from && play.fires.is_none();
+        !is_unread(card)
+            && cards::of(&card.id).is_none_or(|def| {
+                let text = self.text(def);
+                text.supported() || !text.plays.iter().any(used)
+            })
     }
 
     /// The parts left out of the player's cards and of the cards in play, each once.
@@ -613,6 +622,7 @@ impl<'a> Relevance<'a> {
                     part,
                     what: not_known.what,
                     this_turn,
+                    wholly: not_known.wholly,
                 };
                 if !out.contains(&one) {
                     out.push(one);
@@ -678,7 +688,11 @@ impl<'a> Relevance<'a> {
             prizes_unknown: !me.prizes.is_empty() && !has_seen_deck(state, self.player, state.turn),
             drawing: ahead.iter().any(|m| self::draws(m)),
             finding: moved(&searches_deck),
-            attaching: moved(&attaches),
+            attaching: {
+                let mut attaching: BTreeSet<&str> = moved(&attaches);
+                attaching.retain(|p| self.cards.of_print(p).is_some_and(|c| !is_unread(c)));
+                attaching
+            },
             arriving: {
                 let from_outside =
                     |m: &&&Move| m.whose.yours() && is_pokemon_spot(m.to) && !self::in_play(m.from);
@@ -816,8 +830,12 @@ impl<'a> Relevance<'a> {
         }
     }
 
-    /// Whether there may be a Pokémon for the card to go on, for a move that puts it on one.
+    /// Whether the search may put the card there: not one nobody has read into play. For a move that
+    /// puts it on a Pokémon, whether there may be one for it to go on.
     fn puts_on(&self, to: At, card: &Card, now: &Now<'a, '_>) -> bool {
+        if in_play(to) && is_unread(card) {
+            return false;
+        }
         !matches!(to, At::Evolving(_)) || self.evolves_from(to, card, now).next().is_some()
     }
 
@@ -1005,7 +1023,7 @@ impl<'a> Relevance<'a> {
             brought_in: self.brought_in(now, &w).into_iter().map(String::from).collect(),
             energy: w.energy,
             hand_size: w.hand_size,
-            out_of_prizes: self.out_of_prizes(now, &w),
+            out_of_prizes: self.out_of_prizes(now),
             worth_discarding: self.worth_discarding(now, &w),
         }
     }
@@ -1790,8 +1808,11 @@ impl<'a> Relevance<'a> {
             w.open_cost |= is_open_cost(m);
             // Any card pays an open cost; a cost that asks for a kind wants cards of it.
             let pays = m.from == At::Hand && !in_play(m.to) && !m.cards.is_any();
-            if pays || (attaches(m) && w.attached()) {
-                self.want_passing(m.cards, w);
+            if pays {
+                self.want_passing(w, |c| m.cards.passes(c));
+            }
+            if attaches(m) && w.attached() {
+                self.want_passing(w, |c| m.cards.passes(c) && !is_unread(c));
             }
             // A switch wants a Pokémon it can move; with nothing else to switch with, any.
             let switches = matches!(m.from, At::Bench | At::Active) && in_play(m.to) && w.active;
@@ -1832,9 +1853,9 @@ impl<'a> Relevance<'a> {
     }
 
     /// Adds the cards that are so.
-    fn want_passing(&self, filter: &Filter, w: &mut Wants<'a>) {
+    fn want_passing(&self, w: &mut Wants<'a>, is: impl Fn(&Card) -> bool) {
         for (print, _, card, _) in &self.prints {
-            if filter.passes(card) {
+            if is(card) {
                 w.loose.insert(print);
             }
         }
@@ -1923,9 +1944,9 @@ impl<'a> Relevance<'a> {
         }
     }
 
-    /// Adds the cards that are so, wanted played.
+    /// Adds the cards that are so and that the search may play, wanted played.
     fn want_played(&self, w: &mut Wants<'a>, is: impl Fn(&Card) -> bool) {
-        for (print, ..) in self.prints.iter().filter(|(_, _, c, _)| is(c)) {
+        for (print, ..) in self.prints.iter().filter(|(_, _, c, _)| is(c) && !is_unread(c)) {
             w.loose.insert(print);
             w.plays.insert(print);
         }
@@ -1975,7 +1996,7 @@ impl<'a> Relevance<'a> {
 
     /// `Relevant::out_of_prizes`: by a move of a play that can still be made, or for a Knock Out one
     /// may bring. Any print where something not read may run.
-    fn out_of_prizes(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> Vec<Print> {
+    fn out_of_prizes(&self, now: &Now<'a, '_>) -> Vec<Print> {
         let runs: Vec<Run> = now
             .runs
             .iter()
@@ -1983,11 +2004,7 @@ impl<'a> Relevance<'a> {
             .chain(&now.stadium_runs)
             .cloned()
             .collect();
-        // Where the hand's size matters every play is tried, those of a text not supported too.
-        let unsupported = |def: &'static CardDef| !self.text(def).supported();
-        let any = self.runs_unread(now)
-            || (w.hand_size && self.prints.iter().filter_map(|p| p.3).any(unsupported))
-            || self.may_take_prizes(now, &runs);
+        let any = self.runs_unread(now) || self.may_take_prizes(now, &runs);
         let plays = || now.game.iter().copied().chain(runs.iter().map(|run| &**run));
         let takes = |card: &Card| {
             let mut moves = plays().flat_map(|play| &play.does.moves);

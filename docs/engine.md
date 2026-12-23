@@ -1168,6 +1168,9 @@ its tests running on a board: an internal page, not in the site's nav (Card cove
 | Tool, Stadium | Can be attached or played (one Tool per Pokémon, one Stadium per turn); does nothing. |
 | Special Energy | Can be attached (uses the attachment for the turn); provides nothing (with a card file, what the file says). |
 
+The forward search never plays or attaches a Trainer or Special Energy with no card file, since blank it skips the
+card's own costs and conditions (`docs/forward-search.md`, "Not known").
+
 A Pokémon with some parts supported (Mr. Mime TEF-63's Eerie Wave) is still unsupported as a
 card, and the site names the parts without an effect. Built in M4 16; the tests are in
 `solver/src/cards/unsupported.rs`.

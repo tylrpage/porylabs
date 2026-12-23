@@ -285,14 +285,7 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>relevance.rs</code> (5 places, 5 reads)</summary>
-
-<details>
-<summary><code>no_card_file</code> (1 read)</summary>
-
-- `Kind::Pokemon` (1): Which text a card with no card file has to name: a Pokémon's by Ability and attack, any other's as a whole.
-
-</details>
+<summary><code>relevance.rs</code> (4 places, 4 reads)</summary>
 
 <details>
 <summary><code>played_by_the_rules</code> (1 read)</summary>
@@ -679,6 +672,18 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 <summary><code>tool_slots_kept</code> (2 reads)</summary>
 
 - `is_tool` (2): The Tool slots: a Pokémon holds as many Tools as its tool limit.
+
+</details>
+
+</details>
+
+<details>
+<summary><code>unread.rs</code> (1 place, 1 read)</summary>
+
+<details>
+<summary><code>is_unread</code> (1 read)</summary>
+
+- `Kind::Pokemon` (1): What a card's text is the text of, a rule of the game: a Pokémon's is its Ability's and its attacks', parts of it, and it is Benched and evolved without them. Any other card's is the whole card's, so with no card file nothing says whether it may be played.
 
 </details>
 

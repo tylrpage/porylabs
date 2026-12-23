@@ -54,6 +54,7 @@ mod table;
 pub(crate) mod tests;
 mod thin;
 mod trace;
+mod unread;
 mod usable;
 
 use key::{Key, Keys};
@@ -503,6 +504,31 @@ pub fn odds_within(
     odds_going_within(cards, record, node, goal, horizon, None, speed_ups, max_positions)
 }
 
+/// The exhaustive search as the forward search's tests compare with it: no card with no card file is
+/// played or attached (`unread.rs`). `speed_ups`: the exhaustive search's, not the question's.
+pub fn odds_with_known_cards(
+    question: &Question,
+    speed_ups: SpeedUps,
+    max_positions: u64,
+) -> Result<(GoalOdds, SearchStats), SolveError> {
+    let opened = open(
+        question.cards,
+        question.record,
+        question.node,
+        question.goal,
+        question.horizon,
+        question.going,
+        speed_ups,
+        max_positions,
+    )?;
+    let (search, s) = match opened {
+        Opened::AlreadyTrue => return Ok((GoalOdds::AlreadyTrue, SearchStats::default())),
+        Opened::Search(search, s) => (search.with_known_cards(&s, Vec::new()), s),
+    };
+    let odds = search.value(&s, &[])?;
+    Ok((GoalOdds::Odds { odds }, search.stats()))
+}
+
 /// As `odds_with`, going first or second for a setup horizon whose record doesn't say who
 /// goes first (node 0 of a new game).
 pub fn odds_going_with(
@@ -745,6 +771,8 @@ struct Search<'a> {
     /// The horizon's turn, at whose end the goal is checked.
     last_turn: u32,
     speed_ups: SpeedUps,
+    /// No card nobody has read is played or attached (`with_known_cards`). `None`: they are played as blank.
+    unread: Option<unread::Unread>,
     max_positions: u64,
     keys: Keys<'a>,
     /// A search from the setup, against the passive opponent from the start.
@@ -813,6 +841,7 @@ impl<'a> Search<'a> {
             player,
             last_turn,
             speed_ups,
+            unread: None,
             max_positions,
             keys,
             setup,
@@ -825,6 +854,27 @@ impl<'a> Search<'a> {
             positions: Cell::new(0),
             lookups: Cell::new(0),
         }
+    }
+
+    /// The search from `s` that never plays or attaches a card nobody has read (`unread.rs`), nor uses
+    /// these cards' texts.
+    fn with_known_cards(self, s: &Session, texts: Vec<Print>) -> Search<'a> {
+        Search {
+            unread: Some(unread::Unread::at(s, texts)),
+            ..self
+        }
+    }
+
+    /// Whether the search leaves the command out for the card it plays.
+    fn leaves_out(&self, s: &Session, command: &Command) -> bool {
+        self.unread
+            .as_ref()
+            .is_some_and(|unread| unread.is_played(s, command))
+    }
+
+    /// Whether the search leaves out what led here: an effect put a card nobody has read into play.
+    fn left_out(&self, s: &Session) -> bool {
+        self.unread.as_ref().is_some_and(|unread| unread.was_put(s))
     }
 
     fn holds(&self, s: &Session) -> bool {
@@ -1062,6 +1112,9 @@ impl<'a> Search<'a> {
         self.positions.set(self.positions.get() + 1);
         if self.positions.get() > self.max_positions {
             return Err(SolveError::TooBig);
+        }
+        if self.left_out(s) {
+            return Ok(0.0);
         }
         if s.state().turn > self.last_turn {
             // The horizon's turn ended on the way (an effect that ends it).
@@ -1485,6 +1538,7 @@ impl<'a> Search<'a> {
         // the ones order pruning may put to sleep.
         let mut plain: Vec<Command> = Vec::new();
         let mut legal = s.legal_commands();
+        legal.retain(|(command, _)| !self.leaves_out(s, command));
         if self.speed_ups.hints {
             // Only the order commands are tried in: the best of them is the same.
             legal.sort_by_key(|(command, _)| std::cmp::Reverse(self.reacher.hint(self.goal, state, command)));

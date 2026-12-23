@@ -10,7 +10,7 @@ of ways, which this replaces) only "From where, knowing what" and "Goals"; its "
 only)" is the exhaustive search the tests compare with. Don't read the rest for this work, and don't
 bring its designs over: no line is built, ordered or given odds outside the search.
 
-`forward.rs`, `relevance.rs` and `bound.rs`; this turn's goals only so far. Decided on 2026-12-21 to replace the
+`forward.rs`, `relevance.rs`, `bound.rs` and `unread.rs`; this turn's goals only so far. Decided on 2026-12-21 to replace the
 line rules and the map of ways ([ADR 0017](adr/0017-the-forward-search.md)); the site runs the line rules
 until the owner approves the switch.
 
@@ -154,7 +154,20 @@ relevance leaves it out, the rest of the card counts, and the answer names it
 (`Odds::not_supported`; `this_turn` is false for an attack or a trigger of the opponent's turn, which
 no goal of this turn could see). When such a part runs by itself on another play (an attach
 trigger), or a Stadium in play does, no two cards are counted as alike. A card with text and no card
-file is named the same way, part by part.
+file is named the same way, part by part. A 0% with a part of this turn named is "not known", never "can't".
+
+**A card nobody has read is never played** (`unread.rs`, `Relevance::is_read`). Before any reason to make a play, the
+search asks whether what it does is read:
+
+- An Item, a Supporter, a Stadium, a Tool or a Special Energy with **no card file** is never played or attached, from the
+  hand or by an effect of another card, even when the goal or a condition names it or the hand's size matters. The
+  engine plays one as blank, with no cost and no condition of its own (Ange Floette without a Prism Tower), so a line with
+  one may be a line the player can't make. It may still leave the hand by a play that is read, such as a cost that discards it. What
+  is in play when the question is asked stays there.
+- With a card file, a text that isn't supported isn't used: the Item or Supporter isn't played, the Ability or the Stadium
+  isn't used. The rest counts: a Stadium, a Tool or an Energy with a file still gets into play, and an Energy pays
+  what it provides. The engine plays such a text as the file says, so the odds may be lower than the exhaustive search's there.
+- A Pokémon is Benched and evolved whether or not it has a card file: its text is its Ability and its attacks.
 
 **Known but for a Knock Out.** Damage counters placed or moved, and a change of HP (as it starts or
 ends), may Knock Out a Pokémon, and Prize cards are taken for it. That isn't read as a gain:
@@ -230,8 +243,10 @@ for a later draw is worked by hand (`solver/src/solver/tests/draw_groups.rs`).
 **Left out**, all of which can only lower the odds: a play whose only gain is a thinner deck,
 and what isn't known (above).
 
-**Checks** (`tests/forward.rs`): against the exhaustive search, wherever both finish. On every
-node of the wide run both finish (571, 2026-12-23) it was never above, and equal or lower only
+**Checks** (`tests/forward.rs`): against the exhaustive search, wherever both finish. It too plays no card
+with no card file (`odds_with_known_cards`), or both would be too high together; it asks only whether there is a file, not
+what a description says. On every
+node of the wide run both finish (572, 2026-12-23) it was never above, and equal or lower only
 by thinning. "X is Active" goals on real nodes have their own test. Lines where one play has to
 meet another's condition or cost first are in `solver/src/solver/tests/plays.rs`.
 
@@ -268,7 +283,8 @@ Every board of two copies of one card is in the suite (`two_copies_have`, about 
 words and pairs take 7 to 9 s in all.
 
 **Lower only by thinning** is decided on the engine for any board (`solver/src/solver/by_thinning.rs`),
-with no list of boards or games. A play only thins when the reference's line after it, played
+with no list of boards or games. Where the forward search named a text as not supported, the reference is worked
+out without that text too (`without_thinning_or`), so a board with one may be lower by that and nothing else. A play only thins when the reference's line after it, played
 without it, still reaches the goal after every draw with which the line does (a choice that can't
 be answered the same, the player may answer in any way), and leaves
 no card more in the deck for a later draw. The reference's odds are then worked

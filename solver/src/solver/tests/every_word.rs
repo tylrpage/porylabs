@@ -2,8 +2,9 @@
 //! card file's card starts in every zone it can be in, and one board for every kind of move
 //! that can bring it from there. The seam is the forward search's odds, against the **plain
 //! reference**: the exhaustive search with only the speed-ups that read the engine's position
-//! and nothing of what a card does. Lower odds pass only when they are lower by thinning, which
-//! `by_thinning.rs` decides on the engine.
+//! and nothing of what a card does. Lower odds pass only when they are lower by thinning, or by a text
+//! the forward search named as not supported: `by_thinning.rs` decides it on the engine, playing
+//! neither.
 //!
 //! The boards are made from the card files' own fields, read here apart from `describe.rs`, so
 //! a wrong description can't choose a board that hides it. A new card joins by itself. A new
@@ -27,11 +28,11 @@ use crate::engine::{
     Leaving, LeavingFrom, ModifierKind, Outcome, Pause, Rest, Share, Trigger, Whose, skips_stage_1,
 };
 use crate::game::action::{ActionKind, ChangeKind, ConditionKind, DeckPos, Loc, NewCard, Zone};
-use crate::game::{Id, Player};
-use crate::solver::by_thinning::without_thinning;
+use crate::game::{Id, Player, Print};
+use crate::solver::by_thinning::without_thinning_or;
 use crate::solver::describe::{Reader, Word};
 use crate::solver::forward::{Found, With, forward_with};
-use crate::solver::{Expand, Place, Question, SolveError, Thinning, odds_within};
+use crate::solver::{Expand, Place, Question, SolveError, Thinning, odds_with_known_cards};
 
 const ABRA: &str = "MEG-54";
 const MIST: &str = "TEF-161"; // Special Energy: nothing of it matters on the player's turn
@@ -1349,14 +1350,16 @@ impl Checked {
     }
 }
 
-/// The forward search's finished odds, and what is wrong with how it counted cards together.
-fn forward_odds(question: &Question, with: With) -> (f64, Option<String>) {
+/// The forward search's finished odds, the cards whose text it left out, and what is wrong with how it
+/// counted cards together.
+fn forward_odds(question: &Question, with: With) -> (f64, Vec<Print>, Option<String>) {
     match forward_with(question, with, &|_| false, &mut |_| {}).unwrap() {
         Found::Odds(found) => {
             assert!(found.whole);
             let apart = &found.work.told_apart;
             let wrong = (!apart.is_empty()).then(|| format!("counted as alike, then told apart: {apart:?}"));
-            (found.odds, wrong)
+            let left_out = found.not_supported.iter().filter(|n| n.wholly && n.this_turn);
+            (found.odds, left_out.map(|n| n.card.clone()).collect(), wrong)
         }
         Found::AlreadyTrue => unreachable!("the exhaustive search says it isn't"),
     }
@@ -1387,15 +1390,7 @@ fn check(case: &Case, hide: bool, cap: u64, out: &Mutex<Checked>) {
             expand: Expand::SHOWN,
             thinning: Thinning::None,
         };
-        let found = odds_within(
-            cards(),
-            &record,
-            question.node,
-            goal,
-            question.horizon,
-            PLAIN,
-            cap,
-        );
+        let found = odds_with_known_cards(&question, PLAIN, cap);
         let most = match found {
             Ok((GoalOdds::Odds { odds }, _)) => odds,
             Ok((GoalOdds::AlreadyTrue, _)) => continue,
@@ -1405,22 +1400,22 @@ fn check(case: &Case, hide: bool, cap: u64, out: &Mutex<Checked>) {
             }
             Err(e) => panic!("{what}: {e:?}"),
         };
-        let (odds, apart) = forward_odds(&question, With::default());
+        let (odds, left_out, apart) = forward_odds(&question, With::default());
         // The bound only says when to stop.
         let no_bound = With {
             no_bound: true,
             ..With::default()
         };
-        let (without, _) = forward_odds(&question, no_bound);
+        let (without, ..) = forward_odds(&question, no_bound);
         // Nor does it matter whether a draw starts in few groups or in all of them.
         let fine_groups = With {
             fine_groups: true,
             ..With::default()
         };
-        let (fine, _) = forward_odds(&question, fine_groups);
+        let (fine, ..) = forward_odds(&question, fine_groups);
         let lower = odds < most - 1e-9;
         // Worked out once, for the search and for each word hidden.
-        let least = lower.then(|| without_thinning(&question, PLAIN, 20 * MOST));
+        let least = lower.then(|| without_thinning_or(&question, PLAIN, 20 * MOST, &left_out));
         let mut now = Checked::default();
         now.questions += 1;
         now.open += (most > 0.0 && most < 1.0) as usize;
@@ -1454,7 +1449,7 @@ fn check(case: &Case, hide: bool, cap: u64, out: &Mutex<Checked>) {
                     },
                     ..With::default()
                 };
-                let (hidden, _) = forward_odds(&question, hidden);
+                let (hidden, ..) = forward_odds(&question, hidden);
                 *falls |= hidden < odds - 1e-9;
                 if hidden > most + 1e-9 {
                     now.wrong
