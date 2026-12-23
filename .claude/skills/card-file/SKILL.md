@@ -496,7 +496,7 @@ card, unless no real card fits. Card-writer writes the rest of the batch.
    **The small boards** (`solver/tests/every_word.rs`, `every_pair.rs`) take the new cards by
    themselves; a new `Effect` variant doesn't compile until `moves` there says, from its own fields and
    not from the description, which cards it moves. Run both in full once
-   (`cargo test --lib every_card_by -- --ignored`, about a minute, and `every_pair_of`, about 8).
+   (`cargo test --lib every_card_by -- --ignored`, about a minute, and `every_pair_of`, about 13).
    **Solver facts** (`solver/facts.rs`, the line rules', until the switch): a new `Effect`
    variant fails to compile in `Effect::facts` and `Effect::inner`. Give it one arm: start from `..q` (does nothing the solver reads) and set
    each fact the effect has (each field's doc comment says what it means). Leave

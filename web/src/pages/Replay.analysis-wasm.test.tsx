@@ -12,6 +12,9 @@ import afterFirstSearch from '../../../solver/tests/fixtures/solver-after-first-
 import cardsJson from '../../public/data/cards.json?raw'
 import { downloadReport, forgetSaved, openReplay, seedReplay } from './replayTestPage.tsx'
 
+/** The card data with an attack no card file has, so Mega Lucario ex is unsupported whatever its file holds. */
+const unsupportedLucario = cardsJson.replaceAll('"Aura Jab"', '"Not Written Yet"')
+
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
     c.charCodeAt(0),
@@ -22,7 +25,7 @@ beforeAll(async () => {
 beforeEach(() => {
   forgetSaved()
   seedReplay({ record: JSON.parse(afterFirstSearch), notes: [] })
-  vi.stubGlobal('fetch', vi.fn(fixtureFetch(cardsJson)))
+  vi.stubGlobal('fetch', vi.fn(fixtureFetch(unsupportedLucario)))
 })
 
 /** Real searches on a busy machine (the whole suite at once) can take a few seconds. */
@@ -72,7 +75,7 @@ describe('the Analysis tab through the WASM solver', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Calculate' }))
     const sheet = screen.getByRole('dialog', { name: 'Calculate' })
 
-    // Mega Lucario ex (its attacks have no effect yet) and the Ultra Ball left in the deck,
+    // Mega Lucario ex (one of its attacks has no effect here) and the Ultra Ball left in the deck,
     // which finds any Pokémon, and the Ultra Ball in the hand (named once). Poké Pad can't (a
     // Rule Box), nor Fighting Gong (a Stage 1).
     findOdds(sheet, 'Mega Lucario ex', 1)

@@ -214,7 +214,7 @@ for a later draw is worked by hand (`solver/src/solver/tests/draw_groups.rs`).
 and what isn't known (above).
 
 **Checks** (`tests/forward.rs`): against the exhaustive search, wherever both finish. On every
-node of the wide run both finish (571, 2026-12-22) it was never above, and equal or lower only
+node of the wide run both finish (571, 2026-12-23) it was never above, and equal or lower only
 by thinning. "X is Active" goals on real nodes have their own test. Lines where one play has to
 meet another's condition or cost first are in `solver/src/solver/tests/plays.rs`.
 
@@ -228,6 +228,9 @@ none that reads a description. The suite runs one board in twelve, but for its b
 isn't brought from, and why. It also fails when hiding a word's description lowers no board's odds
 and the word isn't in its list (`SILENT`; the reasons are in `tests/described.rs`), or is and does.
 
+A text that gives one card each to several Pokémon has another in the hand that may get one, of a name no
+question asks for.
+
 **Every pair of card words is checked the same way** (`solver/src/solver/tests/every_pair.rs`): one
 board for each two card files with a text of this turn, or two copies of one, and each way they can start, each where it
 is used from, or wherever the other's effects take a card like it from, those first. A continuous
@@ -240,7 +243,7 @@ with why, worked out from the card files (one is only
 in attacks, only Supporters have them, each needs another Stadium, one Stadium or one once-a-turn Ability has both). The same
 test lists the boards left out: two that take each other's Ability away, where the engine stops. The
 suite asks the questions of one board in 60; the full run is by hand
-(`cargo test --lib every_pair_of -- --ignored --nocapture`, about 9 minutes for 18,980 boards; 230,591 questions, none wrong, 2026-12-22).
+(`cargo test --lib every_pair_of -- --ignored --nocapture`, about 13 minutes for 25,035 boards; 318,973 questions, none wrong, 2026-12-23).
 Every board of two copies of one card is in the suite (`two_copies_have`, about 2 s). The suite's tests of
 words and pairs take 7 to 9 s in all.
 
