@@ -102,7 +102,7 @@ Pokémon 35%, Items 24%, Energy 19%, Supporters 10%, Stage 1 4%, Stadiums 4%, St
 - **As many as the question needs** (owner): from 3 cards, one is added at a time until the
   question has the right answers it may have (below), so it can be worked out from what it
   shows. An easy one then gets a couple more. At most 10.
-- Always at least one Basic Pokémon: a game can't start without one.
+- Always at least one Basic Pokémon: a game can't start without one. Only mulligan questions (below) have none.
 - An evolved Pokémon only with the Pokémon it evolves from (or its Basic and Rare Candy).
 
 Tried on 300 later lists (a Basic first, then different cards in that mix), counting a list as
@@ -148,8 +148,17 @@ question should be like.
 **An owner's name is an easy hint** (owner, 2026-12-22): N's PP Up for N's Zoroark, or a Team Rocket's card for Rocket's
 Honchkrow, is fine in an easy question. Medium and hard ones don't show a card with the archetype's owner in its name.
 
-**Mulligan questions** (owner, 2026-12-22; not built): an opponent who mulligans shows 7 cards with no Basic, or 14 after
-two. An archetype question can show such a hand.
+**Mulligan questions** (owner, 2026-12-23; not built): "Which deck is this?" from an opponent's mulligan, so no Basic
+is shown. They are their own section, and each is easy, medium or hard by the same rules and the same
+hardness as above. Count questions always show a Basic: they are what a player asks during the game,
+with the opponent's Pokémon in play.
+
+Proposed, for the owner to confirm:
+- The cards are a real mulligan: 7 cards drawn from the list with no Basic Pokémon among them, or 14 after two. Copies count
+  towards the 7, so fewer different cards are shown.
+- An evolved Pokémon can be shown without what it evolves from, since nothing is in play. One that gives the
+  archetype away still can't.
+- Energy can be shown at every difficulty, as it is drawn. An easy one adds none.
 
 What the first questions of each difficulty settle (proposed):
 - **In the archetype's name:** the name has the Pokémon's own name in it, whatever form or owner either gives: Greninja
