@@ -240,7 +240,8 @@ pub struct AttackKnockOut {
 /// for a Knock Out of the Pokémon `pokemon` (its bottom card) at history position `at` (its
 /// `knockOut` action, or the history's length for one the check ladder is about to write),
 /// the action before it, past the other Knock Outs of the same check ladder and the `trigger`s
-/// the attack fired ("is damaged by an attack": Spiky Energy), is an `attack`
+/// the attack fired ("is damaged by an attack": Spiky Energy) and any changes by hand (which
+/// correct what the attack did, `docs/adding-plays.md`), is an `attack`
 /// whose `damage` change hit that Pokémon (its own self-damage too). Earlier damage counters
 /// on it don't matter. Not damage counters an attack's text placed (`counters`), not
 /// Checkup, not an Ability.
@@ -252,7 +253,7 @@ pub fn knocked_out_by_attack_damage(state: &State, pokemon: Id, at: usize) -> Op
         .find(|(_, step)| {
             !matches!(
                 step.action.kind,
-                ActionKind::KnockOut { .. } | ActionKind::Trigger { .. }
+                ActionKind::KnockOut { .. } | ActionKind::Trigger { .. } | ActionKind::ByHand
             )
         })?;
     let ActionKind::Attack {

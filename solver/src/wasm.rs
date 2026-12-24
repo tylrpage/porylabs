@@ -58,6 +58,18 @@ pub fn check(record: &str) -> Result<String, JsError> {
     Ok(serde_json::to_string(&game::check(&record))?)
 }
 
+/// The record with changes made by hand at `node` (`undefined`: the start), as its new last node,
+/// as JSON (`game::add_by_hand`). `changes`: a `ChangeKind` array as JSON. Throws, saying why,
+/// when they can't be made there or change nothing.
+#[wasm_bindgen]
+pub fn add_by_hand(record: &str, node: Option<u32>, changes: &str) -> Result<String, JsError> {
+    let record = parse(record)?;
+    let changes: Vec<game::ChangeKind> = serde_json::from_str(changes)?;
+    let added = game::add_by_hand(&record, node.map(|n| n as usize), changes)
+        .map_err(|e| JsError::new(&e.message))?;
+    Ok(added.to_json())
+}
+
 /// An all-seeing record as one player sees it, as JSON.
 #[wasm_bindgen]
 pub fn project(record: &str, player: u8) -> Result<String, JsError> {

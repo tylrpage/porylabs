@@ -130,7 +130,8 @@ pub(super) fn next(s: &Session) -> Option<Step> {
     None
 }
 
-/// The triggers the latest action that isn't a trigger's fired, less one for each use of the
+/// The triggers the latest action that isn't a trigger's fired (a change by hand that fired none is
+/// passed over: what waited before it still waits), less one for each use of the
 /// same card since (`useAbility`, `trigger`) and each decline, in the order they fired.
 fn unresolved(s: &Session) -> Vec<Pending> {
     let mut resolved = Vec::new();
@@ -147,6 +148,9 @@ fn unresolved(s: &Session) -> Vec<Pending> {
             _ => {}
         }
         let mut out = fired(s, index);
+        if out.is_empty() && step.action.kind == ActionKind::ByHand {
+            continue;
+        }
         let declined = s
             .declined_triggers
             .iter()

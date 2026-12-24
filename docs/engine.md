@@ -356,7 +356,8 @@ worked out from the history like the setup:
   would be next goes first.
 - **Triggers** (M4 11, `solver/src/engine/trigger.rs`): after an action, before the check
   ladder, the triggered Abilities it fired resolve. Which are waiting is worked out from the
-  history: what the latest action that isn't a `useAbility` fired, less each one used since
+  history: what the latest action that isn't a `useAbility` fired (nor a change by hand that fired
+  nothing), less each one used since
   and each one declined (a declined "may" leaves no action, so it's kept in the engine
   session, as declined mulligan draws are), and less any that can't be used now (its limits
   and the card rule on effects that would do nothing). A player with 2 or more waiting
@@ -1214,8 +1215,8 @@ The goal is every card supported; unsupported is the fallback, not a plan.
 
 ## Changes by hand and the passive opponent
 
-- **By hand** (M9.1): tools in the replay view that change the table outside the rules, each use an
-  action of its own with free changes. Analysis after one runs as usual, with no asterisk. Spec:
+- **By hand** (M9.1): tools in the replay view that change the table outside the rules, each use a
+  `byHand` action of its own with free changes (`game::add_by_hand`). Analysis after one runs as usual, with no asterisk. Spec:
   `docs/adding-plays.md`.
 - **Passive opponent**: when a solver run starts from a decklist alone, the
   opponent has a 60-card deck: 59 unknown cards (7 in hand, 6 prized, 46 in the deck) and a
@@ -1232,4 +1233,4 @@ Added with the code that first writes them:
 - `called` on a node whose chance outcome was named (M4 02, the setup).
 - The placeholder Pokémon's print, `"placeholder"`, and the passive opponent's 60-card start
   deck it comes out of (M4 02; `docs/game-format.md`, "State").
-- An action for changes by hand, with free changes (planned, M9.1).
+- `byHand`, the action for changes by hand, with free changes (M9.1 02).

@@ -182,6 +182,9 @@ pub enum ActionKind {
         winner: Option<Player>,
         reason: EndReason,
     },
+    /// A change by hand (`docs/adding-plays.md`): the player wrote its changes, outside the
+    /// rules. No player: it is no one's play, and uses none of the turn's limits.
+    ByHand,
 }
 
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
