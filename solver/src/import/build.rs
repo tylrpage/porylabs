@@ -14,7 +14,7 @@ use ts_rs::TS;
 
 use super::log::{Entry, Event, Log, OPPONENT, PlayDest, Spot, Sub, SubEvent, Used, YOU};
 use super::table::{self, Fetch};
-use crate::card_data::{Card, Cards, Kind, has_in_name};
+use crate::card_data::{Card, Cards, HP_READS, Kind, MAX_COPIES, has_in_name};
 use crate::engine::{Command, Effect, Follow, Pick as EnginePick, Reason, Session};
 use crate::game::action::{Coin, ConditionKind, DeckPos, EndReason, Flag, Note};
 use crate::game::fold::{apply_change, begin_action, face_down_now, finish_action, with_known_cards};
@@ -589,7 +589,7 @@ impl<'a> Builder<'a> {
             let (Some(info), Some(card)) = (self.state.cards.get(&id), self.card(id)) else {
                 continue;
             };
-            if card.kind == Kind::Energy && card.basic {
+            if !card.copies_are_limited() {
                 continue;
             }
             let owner = info.owner;
@@ -612,10 +612,10 @@ impl<'a> Builder<'a> {
                 .filter(|(text, _)| cards.of_print(text).is_some_and(|c| c.name == card.name))
                 .map(|(_, n)| n)
                 .sum();
-            if copies > 4 {
+            if copies > MAX_COPIES {
                 self.blame = Some(card.name.clone());
                 return contra(format!(
-                    "{} had {copies} {}, but a deck has at most 4",
+                    "{} had {copies} {}, but a deck has at most {MAX_COPIES}",
                     player_name(owner),
                     card.name
                 ));
@@ -743,9 +743,6 @@ impl<'a> Builder<'a> {
             .filter_map(|&id| self.card(id))
             .any(|c| self.input.cards.mentions(c, what, ignore))
     }
-
-    /// Texts that read a Pokémon's HP without changing it (Igglybuff's "a maximum HP of 30").
-    const HP_READS: &'static [&'static str] = &["maximum hp", "remaining hp", " hp or less", " hp or more"];
 
     /// Weakness and Resistance texts that only say when an effect applies.
     const WR_TIMING: &'static [&'static str] = &[
@@ -2650,7 +2647,7 @@ impl<'a> Builder<'a> {
             .filter_map(|(_, pk)| pk.stack.last())
             .chain(&self.state.stadium)
             .filter_map(|&id| self.card(id))
-            .any(|c| self.input.cards.mentions(c, " hp", Self::HP_READS));
+            .any(|c| self.input.cards.mentions(c, " hp", HP_READS));
         let ids: Vec<Id> = self
             .pokemon(who)
             .filter(|(_, pk)| self.top_name(pk) == Some(card))
@@ -2659,7 +2656,7 @@ impl<'a> Builder<'a> {
                 let mut bonus = 0;
                 let mut unclear = false;
                 for c in pk.attached.iter().filter_map(|&a| self.card(a)) {
-                    if !self.input.cards.mentions(c, " hp", Self::HP_READS) {
+                    if !self.input.cards.mentions(c, " hp", HP_READS) {
                         continue;
                     }
                     match tool_hp_bonus(&c.effect_text(None)) {

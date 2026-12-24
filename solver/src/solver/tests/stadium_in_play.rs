@@ -258,5 +258,8 @@ fn the_web_fixture_of_a_stadium_board_is_current() {
             },
         })
     );
-    super::line_rules::fixture("solver-stadium-board.json", s.record().to_json());
+    super::line_rules::fixture(
+        "solver-stadium-board.json",
+        super::line_rules::with_a_real_deck(s.record()),
+    );
 }

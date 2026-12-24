@@ -47,6 +47,7 @@ import { useNow } from './useNow.ts'
 import type { GoalRun, RunStatus } from './useGoalRuns.ts'
 import type { Solver } from '../game/solver.ts'
 import type { LineShown } from './lineTree.ts'
+import type { Pointed, ObstacleView } from './obstacles.ts'
 import LineTreeView, { type TreePicks } from './LineTreeView.tsx'
 import { picksOdds } from './lineTree.ts'
 
@@ -89,6 +90,8 @@ export type AnalysisPlace =
       setup: SetupPlace | null
       /** What the cards' texts ask that the record doesn't say. */
       unstated: Unstated[]
+      /** What is in the way but doesn't stop it. */
+      obstacles: ObstacleView[]
       /** On a set-up board with no decklist: your deck there. */
       typedDeck: { named: number; size: number } | null
       onFind(parts: ResolvedPart[][], groups: ReplayGroup[], when: GoalWhen): void
@@ -98,6 +101,8 @@ export type AnalysisPlace =
   | { kind: 'unfit' }
   /** A set-up board with no Active Pokémon of yours yet. */
   | { kind: 'noActive' }
+  /** The position can't be analysed: why, each with its place on the board. */
+  | { kind: 'stopped'; obstacles: ObstacleView[] }
   /** An import still at its questions. */
   | { kind: 'importing' }
 
@@ -129,6 +134,7 @@ export default function Analysis({
   onDelete,
   onNote,
   onJump,
+  onShowPlace,
   lines,
   solvers,
   scroll,
@@ -149,6 +155,8 @@ export default function Analysis({
   onDelete(id: number): void
   onNote(id: number, text: string | null): void
   onJump(node: ReplayGoal['node']): void
+  /** Points at a place on the board. */
+  onShowPlace(place: Pointed): void
   lines: TreeLines
   /** None on the live site: no choice shows. */
   solvers?: SolverChoices
@@ -203,6 +211,15 @@ export default function Analysis({
         {moreGoals}
       </div>
     )
+  if (place.kind === 'stopped')
+    return (
+      <div className="analysis">
+        <Obstacles label="Why Calculate is off" obstacles={place.obstacles} onShow={onShowPlace}>
+          Calculate is off at this position:
+        </Obstacles>
+        {moreGoals}
+      </div>
+    )
   if (place.kind === 'notYourTurn')
     return (
       <div className="analysis">
@@ -234,6 +251,16 @@ export default function Analysis({
           {place.typedDeck.named} named, the rest blank. The odds count none of the cards you put in
           your deck as prized.
         </p>
+      )}
+      {place.obstacles.length > 0 && (
+        <Obstacles
+          label="Check this position"
+          obstacles={place.obstacles}
+          onShow={onShowPlace}
+          small
+        >
+          The odds may be off here:
+        </Obstacles>
       )}
       <UnstatedNote unstated={place.unstated} supportDb={supportDb} />
       {goals.length === 0 && <p>Ask how likely you were to reach a goal from here, and how.</p>}
@@ -304,6 +331,42 @@ export default function Analysis({
   )
 }
 
+/** What is in the way of analysing the position, each with jumps to the cards or the place behind it. */
+function Obstacles({
+  label,
+  obstacles,
+  onShow,
+  small = false,
+  children,
+}: {
+  label: string
+  obstacles: ObstacleView[]
+  onShow(place: Pointed): void
+  small?: boolean
+  children: string
+}) {
+  return (
+    <section className={small ? 'said-list small' : 'said-list'} aria-label={label}>
+      <p>{children}</p>
+      <ul>
+        {obstacles.map(({ text, places }) => (
+          <li key={text}>
+            {text}{' '}
+            {places.map(({ label, place }, i) => (
+              <span key={place.cards[0] ?? 'place'}>
+                {i > 0 && ' · '}
+                <button type="button" className="link" onClick={() => onShow(place)}>
+                  {label}
+                </button>
+              </span>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 const UNSTATED: Record<UnstatedFact, string> = {
   knockedOutLastTurn: ': asks if a Pokémon was Knocked Out last turn. The odds don’t use it.',
   whichKnockedOut: `: asks which Pokémon was Knocked Out last turn. The odds don’t use it. Pick the card under “${BOARD_FACTS.knockedOut}”.`,
@@ -317,7 +380,7 @@ const UNSTATED: Record<UnstatedFact, string> = {
 function UnstatedNote({ unstated, supportDb }: { unstated: Unstated[]; supportDb: CardDb | null }) {
   if (unstated.length === 0 || !supportDb) return null
   return (
-    <section className="unstated small" aria-label="Not known on this board">
+    <section className="said-list small" aria-label="Not known on this board">
       <p>This board doesn&apos;t say:</p>
       <ul>
         {unstated.map(({ card, part, fact }) => {

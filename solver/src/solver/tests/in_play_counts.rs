@@ -269,7 +269,10 @@ fn the_web_fixture_of_a_count_board_is_current() {
         checked(&s, &count(&[RIOLU], 2, Place::InPlay), "the web's count board").0,
         1.0
     );
-    super::line_rules::fixture("solver-in-play-count-board.json", s.record().to_json());
+    super::line_rules::fixture(
+        "solver-in-play-count-board.json",
+        super::line_rules::with_a_real_deck(s.record()),
+    );
 }
 
 /// The one piece a 0% answer names, after checking the odds.

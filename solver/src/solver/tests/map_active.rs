@@ -354,7 +354,10 @@ fn with_x_already_active_it_is_100_percent_with_no_play() {
 fn the_dump_of_the_switch_board_matches_its_snapshot() {
     let s = board(0, &[SWITCH]);
     // `map-switch-board.json`: the web's dev-only map page test.
-    super::line_rules::fixture("map-switch-board.json", s.record().to_json());
+    super::line_rules::fixture(
+        "map-switch-board.json",
+        super::line_rules::with_a_real_deck(s.record()),
+    );
     let dump = map_at(&s, &riolu_active(), Thinning::All).dump;
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),

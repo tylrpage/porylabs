@@ -331,6 +331,11 @@ moment.
 The replay view shows it in the **Calculate** tab (a sheet on a phone).
 _Avoid_: Explore, what-if, sandbox
 
+**Obstacle**:
+Something in the way of analysing a position: what isn't known (the deck, cards in the hand), a deck rule broken, or a table over
+one of the engine's limits. It stops the analysis, or is only said where the odds still hold.
+_Avoid_: error, invalid position, blocker
+
 **Replay**:
 A shareable bundle: a record, the goals set at its nodes (each with its horizon) and notes. It
 holds no results: whoever opens it reruns them. Shared as a Replay file or a share link.

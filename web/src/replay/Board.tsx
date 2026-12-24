@@ -97,8 +97,13 @@ function PlayerArea({
           {p.active ? (
             <PokemonCard mon={p.active} where="Active" />
           ) : (
-            <span className="slot">
-              <span className="visually-hidden">Active Spot: empty</span>
+            <span
+              className={cls('slot', v.focus?.actives?.has(player) && 'hit')}
+              tabIndex={v.focus?.actives?.has(player) ? -1 : undefined}
+            >
+              <span className="visually-hidden">
+                Active Spot: empty{v.focus?.actives?.has(player) && `, ${v.hitText}`}
+              </span>
               <EmptyPlace name="Active Spot" place={{ at: 'pile', pile: 'active', player }} />
             </span>
           )}

@@ -6,7 +6,8 @@ it. Settled with the owner (grill, 2026-12-22/23); why it isn't Explore again:
 [ADR 0018](adr/0018-adding-plays-to-a-record.md). Milestones M9.1 to M9.3 in `ROADMAP.md`.
 Built so far: damage counters, moving cards and Special Conditions by hand, and naming an unknown card
 ("By hand", Built), goals on a branch ("Branches and fixes"), and a board set up from a decklist, with none, or from
-a position, with its two dropdowns ("Set-up boards", Built).
+a position, with its two dropdowns ("Set-up boards", Built), and the Calculate tab saying why it is off ("When analysis
+is off", Built).
 
 It is one feature: **adding actions to a record from the node you're on**. Trying another play,
 setting up a question and recording a game differ only in where you start and who picks the draws.
@@ -276,6 +277,26 @@ It says why, and what would turn it on:
   or the engine's own limits (more Benched Pokémon than allowed, a Pokémon with no HP left). A limit that
   a card in play with no effect yet might change is not known, and that card is named;
 - the game is still being recorded.
+
+**Built** (M9.1 10), but for the recording: `engine::obstacles` reads the position and lists each **obstacle**, with the cards
+behind it, the unread cards that might change it, and whether it stops the analysis. The Calculate tab says each
+in words, with a button that outlines the card or place on the board.
+- **Read as the record has it.** The engine doesn't play on first, so a Knock Out that is due is still to be seen. Which line of
+  the record the position is on is never asked.
+- **Unknown cards in the hand are said, and don't stop the analysis.** Two of the kept imports have cards in your hand the log
+  never named, for most of the game, and their odds stay on. The tab says how many there are, and that the odds
+  don't know what they are.
+- **The deck** stops it only when there is neither a decklist nor a typed deck.
+- **The deck rules** (at most 4 cards of a name, Basic Energy aside, and 1 ACE SPEC) are asked of the deck the record starts with,
+  or where nobody knows it, of the player's cards the position names. A blank card is no copy of anything. The importer asks
+  the same `MAX_COPIES` and `Card::copies_are_limited`.
+- **The Bench and Tools** are held against `bench_limit` and `tool_limit`. Over one of them, an unread card in play whose text
+  says "have up to" and names the Bench, or Tools, makes the limit not known: the card is named and the analysis stays on.
+- **No HP left** is damage at or over the engine's own HP for the Pokémon. After an action of the game the engine Knocks it Out next,
+  so that is a real position and nothing is said. On a board, or after a change by hand, nothing in the game brought it there, so the
+  analysis is off. An unread card in play whose text speaks of HP is named either way.
+- **No Pokémon in play** for either player: the game is over.
+- A card is **unread** here when it has no card file, or for the parts its card file leaves out.
 
 ## The recorder
 

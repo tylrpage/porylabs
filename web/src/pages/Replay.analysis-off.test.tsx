@@ -1,0 +1,146 @@
+// The Calculate tab saying why it is off at a position, or what to check there, with a jump to the card or
+// place behind it (docs/adding-plays.md, "When analysis is off"), through the page and the real WASM solver.
+// The limits are the rulebook's: a Bench of 5, one Tool a Pokémon, 4 cards of a name in a deck.
+import { fireEvent, screen, within } from '@testing-library/react'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fixtureFetch } from '../cards/fixture.ts'
+import { loadSolver } from '../game/solver.ts'
+import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
+import cardsJson from '../../public/data/cards.json?raw'
+import { forgetSaved, openReplay, openSample } from './replayTestPage.tsx'
+
+beforeAll(async () => {
+  const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
+    c.charCodeAt(0),
+  )
+  await loadSolver(bytes)
+})
+beforeEach(() => {
+  forgetSaved()
+  vi.stubGlobal('fetch', vi.fn(fixtureFetch(cardsJson)))
+})
+afterEach(() => vi.unstubAllGlobals())
+
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+const side = (player = 'You') => within(screen.getByRole('region', { name: player }))
+const tap = (name: RegExp, player = 'You') =>
+  fireEvent.click(side(player).getAllByRole('button', { name })[0])
+const dialog = () => within(screen.getByRole('dialog'))
+const close = () => press('Close')
+/** Picks a card by its name in a place's list. */
+const search = (region: string, name: string) => {
+  const box = within(dialog().getByRole('region', { name: region }))
+  fireEvent.change(box.getByRole('searchbox', { name: 'Card name' }), { target: { value: name } })
+  fireEvent.click(box.getAllByRole('button', { name: new RegExp(`^${name}`) })[0])
+}
+
+/** A board with no decklist and Riolu Active. */
+async function board() {
+  openReplay('/replay/new')
+  const zone = within(await screen.findByRole('region', { name: 'Set up a board' }))
+  fireEvent.click(zone.getByRole('button', { name: 'Open' }))
+  await screen.findByRole('slider', { name: 'Action' })
+  tap(/^Active Spot, tap/)
+  search('Your card', 'Riolu')
+  if (screen.queryByRole('dialog')) close()
+}
+const bench = (...names: string[]) => {
+  for (const name of names) {
+    tap(/^Bench, tap/)
+    search('Your card', name)
+    if (screen.queryByRole('dialog')) close()
+  }
+}
+const calculate = () => {
+  press('Calculate')
+  return within(screen.getByRole('dialog', { name: 'Calculate' }))
+}
+/** What a list of the tab says, without its buttons, and the tab closed. */
+async function said(list: string) {
+  const items = within(await calculate().findByRole('region', { name: list }))
+  const texts = items.getAllByRole('listitem').map((li) => li.firstChild!.textContent)
+  close()
+  return texts
+}
+const OFF = 'Why Calculate is off'
+const CHECK = 'Check this position'
+const jump = async (list: string, label: string) => {
+  const items = within(await calculate().findByRole('region', { name: list }))
+  fireEvent.click(items.getByRole('button', { name: label }))
+  // The board is in sight again, with the place outlined and in focus.
+  expect(screen.queryByRole('dialog')).toBeNull()
+}
+const pointedAt = () => (document.activeElement as HTMLElement).getAttribute('aria-label')
+
+describe('why Calculate is off', () => {
+  it('a Pokémon with no HP left, until its damage is taken off', async () => {
+    await board()
+    press('Damage')
+    press('+100')
+    tap(/^Active: Riolu/)
+    expect(await said(OFF)).toEqual(['Your Riolu has no HP left: 100 damage on 80 HP.'])
+    await jump(OFF, 'Show on the board')
+    expect(pointedAt()).toMatch(/^Active: Riolu, 100 damage.*shown from Calculate/)
+    press('Undo')
+    const sheet = calculate()
+    expect(await sheet.findByRole('button', { name: 'Find odds' })).toBeInTheDocument()
+    expect(sheet.queryByRole('region', { name: OFF })).toBeNull()
+  })
+
+  it('a sixth Benched Pokémon', async () => {
+    await board()
+    bench('Abra', 'Abra', 'Abra', 'Budew', 'Budew')
+    calculate()
+    expect(screen.queryByRole('region', { name: OFF })).toBeNull()
+    close()
+    bench('Budew')
+    expect(await said(OFF)).toEqual(['6 Pokémon on your Bench; only 5 fit.'])
+    await jump(OFF, 'Show on the board')
+    expect(pointedAt()).toMatch(/^Bench: Abra.*shown from Calculate/)
+  })
+
+  it('five copies of a card in the deck, which jumps to the deck when none is in sight', async () => {
+    await board()
+    tap(/^Deck/)
+    for (let i = 0; i < 5; i++) search('Add a card', "Boss's Orders")
+    close()
+    expect(await said(OFF)).toEqual([
+      "5 copies of Boss's Orders in your deck; a deck may have only 4.",
+    ])
+    await jump(OFF, 'Show on the board')
+    expect(pointedAt()).toMatch(/^Deck: .*shown from Calculate/)
+  })
+
+  it('a turn player whose deck nobody gave', async () => {
+    openReplay()
+    await openSample(/Passive opponent/)
+    // The passive opponent's turn, on an all-seeing record.
+    fireEvent.change(screen.getByRole('slider', { name: 'Action' }), { target: { value: '15' } })
+    expect(await said(OFF)).toEqual(["Player 2's deck isn’t known: Calculate needs the decklist."])
+    await jump(OFF, 'Show on the board')
+    expect(pointedAt()).toMatch(/^Deck: .*shown from Calculate/)
+  })
+})
+
+describe('what to check at a position', () => {
+  it('cards in your hand nobody named: the odds are still there', async () => {
+    openReplay()
+    await openSample(/PTCG Live game/)
+    fireEvent.change(screen.getByRole('slider', { name: 'Action' }), { target: { value: '17' } })
+    fireEvent.click(await calculate().findByRole('button', { name: /^Go to your turn/ }))
+    close()
+    press('By hand')
+    press('Move')
+    // An unknown Prize card, put into the hand.
+    tap(/^Prizes/)
+    fireEvent.click(dialog().getByRole('button', { name: /Unknown/ }))
+    fireEvent.click(within(screen.getByRole('list', { name: 'Hand' })).getAllByRole('button')[0])
+    expect(await said(CHECK)).toEqual([
+      '1 card in your hand isn’t named, so the odds don’t know what it is. Name it with Move, under By hand.',
+    ])
+    expect(await calculate().findByRole('button', { name: 'Find odds' })).toBeInTheDocument()
+    close()
+    await jump(CHECK, 'Show on the board')
+    expect(pointedAt()).toMatch(/^unknown card, shown from Calculate/)
+  })
+})

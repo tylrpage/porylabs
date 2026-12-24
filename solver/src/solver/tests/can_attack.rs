@@ -556,7 +556,10 @@ fn the_line_ends_at_enriching_energy_its_draw_after_the_goal_not_shown() {
     // Its action waits for the draw: no node.
     assert!(nodes.is_empty());
     assert_eq!(**next, LineStep::End { reached: true });
-    super::line_rules::fixture("solver-enriching-last-board.json", s.record().to_json());
+    super::line_rules::fixture(
+        "solver-enriching-last-board.json",
+        super::line_rules::with_a_real_deck(s.record()),
+    );
 }
 
 #[test]
@@ -629,11 +632,17 @@ fn the_web_fixtures_of_can_attack_boards_are_current() {
     // piece with no way.
     let s = lucario(1, &[SWITCH], &[]);
     assert_eq!(checked(&s, &mega_brave()).0, 1.0);
-    super::line_rules::fixture("solver-can-attack-board.json", s.record().to_json());
+    super::line_rules::fixture(
+        "solver-can-attack-board.json",
+        super::line_rules::with_a_real_deck(s.record()),
+    );
     let s = lucario(1, &[], &[]);
     let (_, answer) = checked(&s, &mega_brave());
     assert!(no_way_of(&answer).is_some());
-    super::line_rules::fixture("solver-no-way-board.json", s.record().to_json());
+    super::line_rules::fixture(
+        "solver-no-way-board.json",
+        super::line_rules::with_a_real_deck(s.record()),
+    );
 }
 
 // Options that read alike (#69): the same play of the same print collapse into the best; the

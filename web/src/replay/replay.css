@@ -2744,11 +2744,11 @@ button.by-hand[aria-pressed='true'] {
 }
 
 /* What a record doesn't say that the cards ask, over the goals. */
-.unstated p,
-.unstated ul {
+.said-list p,
+.said-list ul {
   margin: 0;
 }
 
-.unstated ul {
+.said-list ul {
   padding-left: 1.2rem;
 }

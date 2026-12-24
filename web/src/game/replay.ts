@@ -83,9 +83,9 @@ export function playerName(viewpoint: Viewer, player: number): string {
   return viewpoint === player ? 'You' : 'Opponent'
 }
 
-const possessive = (name: string) => (name === 'You' ? 'Your' : `${name}'s`)
+export const possessive = (name: string) => (name === 'You' ? 'Your' : `${name}'s`)
 /** The same, mid-sentence. */
-const whose = (name: string) => (name === 'You' ? 'your' : `${name}'s`)
+export const whose = (name: string) => (name === 'You' ? 'your' : `${name}'s`)
 
 /** Whose turn a global turn number is (turn 1 is the first player's). */
 export function turnPlayer(turn: number, firstPlayer: number): number {
@@ -455,6 +455,8 @@ export interface Focus {
   touched: Set<number>
   /** Players whose deck changed without a tracked card (cards put back, a shuffle). */
   decks: Set<number>
+  /** Players whose empty Active Spot is meant. */
+  actives?: Set<number>
   /**
    * Cards only looked at or revealed: they end up where they started (a revealed card that
    * stays in hand, cards looked at and put back). `id` is null for a look at the whole deck.

@@ -60,6 +60,7 @@ import Analysis, {
   type SetupPlace,
   type TreeLines,
 } from '../replay/Analysis.tsx'
+import { obstacleView, type Pointed } from '../replay/obstacles.ts'
 import type { LineShown } from '../replay/lineTree.ts'
 import type { TreePicks } from '../replay/LineTreeView.tsx'
 import { useGoalRuns, type RunSpec } from '../replay/useGoalRuns.ts'
@@ -1707,7 +1708,20 @@ function Viewer({
   const goalsHere = allGoals.filter((g) => g.node === nodeShown)
   // A set-up board is no position to play from until your Active Pokémon is placed.
   const noActive = board && !setup && analyst !== null && !fromState?.players[analyst].active
-  const canRun = analyst !== null && entries.length > 0 && !noActive
+  // Asked for goals too: with the tab closed they run all the same.
+  const asksObstacles =
+    analyst !== null && !noActive && !step && (analysisOpen || goalsHere.length > 0)
+  const obstacles = useMemo(() => {
+    if (!asksObstacles || analyst === null) return []
+    try {
+      return solver.obstacles(analysisAt.record, analysisAt.node, analyst, runCards)
+    } catch (e) {
+      console.error("What is in the way of the odds couldn't be read", e)
+      return []
+    }
+  }, [asksObstacles, analyst, solver, analysisAt, runCards])
+  const stopped = obstacles.filter((o) => o.stops)
+  const canRun = analyst !== null && entries.length > 0 && !noActive && stopped.length === 0
   // A goal runs when its node is reached, once: moving away and back keeps its result.
   useEffect(() => {
     if (!canRun) return
@@ -1803,6 +1817,26 @@ function Viewer({
       setAnalysisSheet(true)
     }
   }
+  const stage = useRef<HTMLDivElement>(null)
+  // A place on the board pointed at from Calculate, at the position it was pointed at in.
+  const [pointed, setPointed] = useState<{
+    record: GameRecord
+    node: NoteAt
+    focus: Focus
+  } | null>(null)
+  const showPlace = ({ cards, deck, active }: Pointed) => {
+    setAnalysisSheet(false)
+    const only = (player: number | undefined) => new Set(player === undefined ? [] : [player])
+    const focus = { touched: new Set(cards), decks: only(deck), actives: only(active), seen: [] }
+    setPointed({ record: shown, node: mNode, focus })
+  }
+  // Once it is outlined, and the sheet it was picked in is gone.
+  useEffect(() => {
+    const there = pointed && stage.current?.querySelector<HTMLElement>('.board .hit')
+    if (!there) return
+    there.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    there.focus({ preventScroll: true })
+  }, [pointed])
   // On a player's record, the other player's turns: a jump to your nearest turn.
   const ownTurns =
     record.viewpoint === 'all' ? [] : mSpans.filter((s) => s.owner === record.viewpoint)
@@ -1826,21 +1860,35 @@ function Viewer({
     const { cards, size } = typedDeck(fromState, analyst)
     return { named: cards.reduce((n, [, count]) => n + count, 0), size }
   }, [analyst, fromState, record])
+  const obstacleViews = (list: typeof obstacles) =>
+    fromState
+      ? list.map((o) => obstacleView(db, fromState, (p) => playerName(record.viewpoint, p), o))
+      : []
   const place: AnalysisPlace = step
     ? { kind: 'importing' }
     : analysisAt.unfit
       ? { kind: 'unfit' }
       : noActive
         ? { kind: 'noActive' }
-        : canRun
-          ? { kind: 'turn', entries, setup, unstated, typedDeck: typedHere, onFind: addGoal }
-          : {
-              kind: 'notYourTurn',
-              jump: nearest && {
-                label: `Go to ${nearest.text.replace(/^Your/, 'your')}`,
-                go: () => setPos(nearest.from),
-              },
-            }
+        : stopped.length > 0
+          ? { kind: 'stopped', obstacles: obstacleViews(stopped) }
+          : canRun
+            ? {
+                kind: 'turn',
+                entries,
+                setup,
+                unstated,
+                obstacles: obstacleViews(obstacles),
+                typedDeck: typedHere,
+                onFind: addGoal,
+              }
+            : {
+                kind: 'notYourTurn',
+                jump: nearest && {
+                  label: `Go to ${nearest.text.replace(/^Your/, 'your')}`,
+                  go: () => setPos(nearest.from),
+                },
+              }
 
   const onKey = (e: KeyboardEvent | globalThis.KeyboardEvent) => {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
@@ -1945,6 +1993,7 @@ function Viewer({
           confirm,
         }
       : null
+  const pointedHere = pointed?.record === shown && pointed.node === mNode ? pointed : null
   const ctx: ViewerValue | null = state
     ? {
         // Support marks show while Analysis is open, and only then.
@@ -1958,8 +2007,13 @@ function Viewer({
           ? null
           : at === last && questionFocus
             ? questionFocus
-            : (current?.focus ?? null),
-        hitText: at === last && questionFocus ? 'in question' : 'changed by this action',
+            : (pointedHere?.focus ?? current?.focus ?? null),
+        hitText:
+          at === last && questionFocus
+            ? 'in question'
+            : pointedHere
+              ? 'shown from Calculate'
+              : 'changed by this action',
         tap:
           !byHandOn || !tool
             ? null
@@ -2145,6 +2199,7 @@ function Viewer({
       onDelete={deleteGoal}
       onNote={noteGoal}
       onJump={jumpToGoal}
+      onShowPlace={showPlace}
       lines={treeLines}
       solvers={import.meta.env.DEV ? { of: solverOf, onChange: chooseSolver } : undefined}
       scroll={{
@@ -2176,7 +2231,7 @@ function Viewer({
         </div>
       )}
       <div className={wide ? 'replay-body horizontal' : 'replay-body vertical'}>
-        <div className="replay-stage">
+        <div className="replay-stage" ref={stage}>
           <div className="board-wrap">
             {byHandOn && (
               <ByHandBar

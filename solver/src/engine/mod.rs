@@ -30,6 +30,7 @@ mod known_deck_order;
 pub mod lockout;
 #[cfg(test)]
 mod look_at_top;
+mod obstacles;
 #[cfg(test)]
 mod one_answer;
 mod playing;
@@ -77,6 +78,7 @@ pub use effect::{
     energy_on, is_a_cost, skips_stage_1,
 };
 pub use lockout::{Locked, Lockout, Lockouts};
+pub use obstacles::{Obstacle, ObstacleKind, obstacles};
 pub use rng::Rng;
 pub use trigger::{BenchOf, BenchedFrom, BenchedPokemon, BenchedWhen, PutOntoBench, Trigger};
 pub(crate) use unstated::Matters;

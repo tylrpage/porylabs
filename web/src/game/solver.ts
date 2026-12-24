@@ -17,6 +17,7 @@ import type { Record as GameRecord } from './types/Record'
 import type { RecordError } from './types/RecordError'
 import type { State } from './types/State'
 import type { Taken } from './types/Taken'
+import type { Obstacle } from './types/Obstacle'
 import type { Unstated } from './types/Unstated'
 
 export type {
@@ -83,6 +84,9 @@ export interface Solver {
   /** What the cards' texts ask at `node` that the record doesn't say. `cards`: the record's
    *  `analysisCards`. */
   unstated(record: GameRecord, node: number | undefined, cards: string): Unstated[]
+  /** What stands in the way of analysing the position at `node` for `asker`'s goals, what stops it
+   *  first. `cards`: the record's `analysisCards`. */
+  obstacles(record: GameRecord, node: number | undefined, asker: number, cards: string): Obstacle[]
   /** Whether pasted text looks like a PTCG Live log. */
   isLiveLog(text: string): boolean
   /** Imports a PTCG Live log with your decklist and answers (docs/live-import.md). */
@@ -210,6 +214,8 @@ const solver: Solver = {
     ),
   unstated: (record, node, cards) =>
     JSON.parse(wasm.unstated(JSON.stringify(record), node, cards)) as Unstated[],
+  obstacles: (record, node, asker, cards) =>
+    JSON.parse(wasm.obstacles(JSON.stringify(record), node, asker, cards)) as Obstacle[],
   isLiveLog: (text) => wasm.is_live_log(text),
   importLive: (log, db, input) =>
     JSON.parse(

@@ -11,6 +11,16 @@ use serde::Deserialize;
 use crate::game::Print;
 use crate::game::record::BLANK;
 
+/// The most cards of one name in a deck, but for the ones `Card::copies_are_limited` leaves out.
+pub const MAX_COPIES: u32 = 4;
+
+/// The most ACE SPEC cards in a deck.
+pub const MAX_ACE_SPECS: u32 = 1;
+
+/// Phrases of texts (in lowercase) that read a Pokémon's HP without changing it (Igglybuff's "a maximum HP
+/// of 30").
+pub const HP_READS: &[&str] = &["maximum hp", "remaining hp", " hp or less", " hp or more"];
+
 #[derive(Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Card {
@@ -166,6 +176,12 @@ impl Card {
             ..Card::placeholder()
         });
         &CARD
+    }
+
+    /// Whether a deck may have only `MAX_COPIES` of its name: any card but a Basic Energy, and a blank card,
+    /// which has no name.
+    pub fn copies_are_limited(&self) -> bool {
+        self.kind != Kind::Blank && !(self.kind == Kind::Energy && self.basic)
     }
 
     pub fn is_tool(&self) -> bool {

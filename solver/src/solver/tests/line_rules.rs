@@ -401,8 +401,57 @@ fn past_the_position_cap_it_is_too_big() {
     ));
 }
 
-/// A committed fixture for the web's tests: checked against `json`, or written when
-/// `PORYLABS_REWRITE` is set.
+/// The record as JSON with a deck the page takes: these boards fill it with Hariyama, and a deck may have only 4
+/// (`engine::obstacles`). Those in the hand stay, or are Kadabra past 4, which can't be played either; the rest, in
+/// the deck and the prizes, are Basic Metal Energy.
+pub(super) fn with_a_real_deck(record: &Record) -> String {
+    use serde_json::{Value, json};
+    const FILLER: &str = "MEG-73";
+    const IN_HAND: &str = "MEG-55";
+    const ENERGY: &str = "MEE-8";
+    type Named = std::collections::BTreeMap<u64, &'static str>;
+    /// Each filler card's new name, by its id: in a card dealt (`id`, `card`) and a reveal (print by id).
+    fn swap(value: &mut Value, hand: &Named) {
+        let new = |id: u64| json!(hand.get(&id).copied().unwrap_or(ENERGY));
+        match value {
+            Value::Object(fields) => {
+                let id = fields.get("id").and_then(Value::as_u64);
+                for (key, print) in fields.iter_mut().filter(|(_, print)| *print == FILLER) {
+                    let id = if key == "card" { id } else { key.parse().ok() };
+                    *print = new(id.expect("a card with its id"));
+                }
+                fields.values_mut().for_each(|value| swap(value, hand));
+            }
+            Value::Array(items) => items.iter_mut().for_each(|value| swap(value, hand)),
+            _ => {}
+        }
+    }
+    let state = crate::game::fold(record, record.main_line_end()).unwrap();
+    let hand = state.players.iter().flat_map(|p| &p.hand).copied();
+    let filler = hand.filter(|&id| state.print_of(id) == Some(FILLER));
+    let names = [FILLER; 4].into_iter().chain([IN_HAND; 4]);
+    let hand: Named = filler.map(u64::from).zip(names).collect();
+    let mut json: Value = serde_json::from_str(&record.to_json()).unwrap();
+    swap(&mut json["nodes"], &hand);
+    let mut out = Record::from_json(&json.to_string()).unwrap();
+    for player in &mut out.start.players {
+        let Some(list) = &mut player.deck.contents else {
+            continue;
+        };
+        let Some(at) = list.iter().position(|(print, _)| print == FILLER) else {
+            continue;
+        };
+        let (_, all) = list.remove(at);
+        let named = |name: &str| hand.values().filter(|print| **print == name).count() as u32;
+        let (kept, others) = (named(FILLER), named(IN_HAND));
+        let new = [(FILLER, kept), (IN_HAND, others), (ENERGY, all - kept - others)];
+        let new = new.into_iter().filter(|(_, n)| *n > 0);
+        list.extend(new.map(|(print, n)| (print.to_string(), n)));
+    }
+    assert_eq!(crate::game::check(&out), []);
+    out.to_json()
+}
+
 pub(super) fn fixture(name: &str, json: String) {
     let path = format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
     if std::env::var_os("PORYLABS_REWRITE").is_some() {

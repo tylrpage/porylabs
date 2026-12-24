@@ -152,6 +152,17 @@ pub fn unstated(record: &str, node: Option<u32>, cards: &str) -> Result<String, 
     Ok(serde_json::to_string(&session.unstated())?)
 }
 
+/// What stands in the way of analysing the position at `node` for `asker`'s goals, as an `Obstacle` JSON array
+/// (`engine::obstacles`). `cards`: the card data for every card of the record.
+#[wasm_bindgen]
+pub fn obstacles(record: &str, node: Option<u32>, asker: u8, cards: &str) -> Result<String, JsError> {
+    let record = parse(record)?;
+    let cards = crate::card_data::Cards::from_json(cards).map_err(|e| JsError::new(&e))?;
+    let found = crate::engine::obstacles(&cards, &record, node.map(|n| n as usize), asker)
+        .map_err(|e| JsError::new(&e.to_string()))?;
+    Ok(serde_json::to_string(&found)?)
+}
+
 /// An all-seeing record as one player sees it, as JSON.
 #[wasm_bindgen]
 pub fn project(record: &str, player: u8) -> Result<String, JsError> {
