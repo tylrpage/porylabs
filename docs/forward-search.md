@@ -126,7 +126,8 @@ either while an effect moves cards between Pokémon (`Returns::between`).
   play may be made the Active first; and an Energy attached from the hand can be taken back once it is, so it
   counts before it is.
 - **The player's own Pokémon may be Knocked Out** by a play that moves or places damage counters, or, with
-  counters on it now, by a change of HP that starts or ends (Lively Stadium replaced). It then counts as one
+  counters on it now, by a change of HP that starts or ends (Lively Stadium replaced) or a play that takes
+  cards off it (Strange Timepiece). Each description says which of the three it is (`KnocksOut`). It then counts as one
   that may leave play, and the Active as one that any Benched Pokémon may follow.
 - A card attached to a Pokémon (either player's) or a Stadium leaving play helps when it is in the way, or
   a wanted Tool has no room.
@@ -184,11 +185,21 @@ search asks whether what it does is read:
   Ability nobody has read is only named: the engine runs the game without it, so one that forbids something (Slaking ex,
   which can't attack while the opponent has no Pokémon ex or V) isn't held to. The same goes for the opponent's cards in play.
 
-**Known but for a Knock Out.** Damage counters placed or moved, and a change of HP (as it starts or
-ends), may Knock Out a Pokémon, and Prize cards are taken for it. That isn't read as a gain:
-it is named the same way, but the rest of the part still counts. While one could happen to an
-opponent's Pokémon, cards in the prizes are told apart as they would be in the hand. A Stadium
+**Known but for a Knock Out.** Damage counters placed or moved, a change of HP (as it starts or
+ends) and devolving may Knock Out a Pokémon, and Prize cards are taken for it. That isn't read as a gain:
+it is named the same way, but the rest of the part still counts. A Stadium
 that acts when a Pokémon is put onto a Bench is named too: what it does isn't read as a gain.
+
+**A line stops where the player takes a Prize card** (`Search::took_a_prize`), until #285 reads a Knock Out with
+everything it does and removes this rule (a special case, the owner's OK of 2026-12-22). Once the engine has
+written that the player took a Prize card (`takePrizes`) since the question's position, no more plays are made and
+the goal is checked, after the play that brought the Knock Out has fully resolved. The card taken goes to the
+hand unseen and doesn't count (`docs/solver.md`, "From where, knowing what"). One the opponent takes, for the
+player's own Pokémon, ends no line, nor does one taken earlier in the turn than the question. So a Knock Out
+brings no Prize card within reach: the bound and the question of which cards in the prizes are alike count the
+prizes as on any other board, from one list (`Relevant::out_of_prizes`). The answer names the plays that ended a
+line this way short of the goal (`Odds::ended_by_prizes`). The exhaustive search the tests compare with stops
+there too. Tests: `solver/src/solver/tests/knock_outs.rs`.
 
 **Merging.** Every other card is **ignored**, and a draw counts ignored cards by **kind**:
 cards of a kind are alike for the rest of the turn. A play that makes more than one search
@@ -204,7 +215,8 @@ cards as it counts aren't stuck in the prizes, weighed as the engine's own chanc
 position before any play is tried when it can't beat what another play is worth (0% when every copy is
 prized), and once a play reaches it. It reads no card: a copy in the prizes counts as stuck unless relevance
 says a play that can still be made may take it from there (`Relevant::out_of_prizes`: a described move from
-`At::Prizes`, a Knock Out a play or a change of HP still to come may bring, or something not read that may run). No word takes a Prize card
+`At::Prizes` by a play still to be made or the one being made, or something not read that may run). A Prize card
+taken for a Knock Out isn't one: the line stops there (above). No word takes a Prize card
 yet; one that does says so in its description, and the bound follows. A total of Energy isn't counted, so the bound says nothing of it. The odds are the same with it off:
 every small board of the word and pair checks is searched both ways, and real nodes are
 (`solver/src/solver/tests/bound.rs`). Measured on 2026-12-22: the attack costs, the Energy and the discard pile
@@ -259,7 +271,7 @@ for a later draw is worked by hand (`solver/src/solver/tests/draw_groups.rs`).
 and what isn't known (above).
 
 **Checks** (`tests/forward.rs`): against the exhaustive search, wherever both finish. It too plays no card
-with no card file (`odds_with_known_cards`), or both would be too high together; it asks only whether there is a file, not
+with no card file and stops where the player takes a Prize card (`odds_with_known_cards`), or both would be too high together; it asks only whether there is a file, not
 what a description says. On every
 node of the wide run both finish (572, 2026-12-23) it was never above, and equal or lower only
 by thinning. "X is Active" goals on real nodes have their own test. Lines where one play has to
