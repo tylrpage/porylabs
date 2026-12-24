@@ -150,10 +150,60 @@ struct Kept {
     exact: bool,
     /// The reach left when it was worked out.
     reach: f64,
-    /// No draw was cut off below it: it holds at any reach.
-    whole: bool,
+    /// What was cut off below it.
+    cut: Cut,
     /// The best odds any pass found: the position is worth at least this.
     floor: f64,
+}
+
+/// What a part of the search left out, so that its odds are only a floor.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Cut {
+    /// A draw past the reach left.
+    draws: bool,
+    /// A card taken just to pay with (`Relevant::more_to_pay`).
+    to_pay: bool,
+}
+
+impl Cut {
+    const DRAWS: Cut = Cut {
+        draws: true,
+        to_pay: false,
+    };
+    const TO_PAY: Cut = Cut {
+        draws: false,
+        to_pay: true,
+    };
+
+    /// What these cards and plays leave out.
+    fn of(relevant: &Relevant) -> Cut {
+        Cut {
+            draws: relevant.more_with_draws,
+            to_pay: relevant.more_to_pay,
+        }
+    }
+
+    fn and(self, other: Cut) -> Cut {
+        Cut {
+            draws: self.draws || other.draws,
+            to_pay: self.to_pay || other.to_pay,
+        }
+    }
+
+    fn nothing(self) -> bool {
+        self == Cut::default()
+    }
+}
+
+/// A kind of pass, each with its own values in the table.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Passes {
+    /// Draws start in few groups, and no card is taken just to pay with.
+    Coarse,
+    /// No card is taken just to pay with.
+    Plain,
+    /// Everything: once the others leave out nothing else.
+    ToPay,
 }
 
 impl Kept {
@@ -164,10 +214,10 @@ impl Kept {
         }
     }
 
-    /// Whether it holds with this reach left: more reach only finds better lines, and their odds
-    /// are a floor here too.
+    /// Whether it holds with this reach left, on passes of its kind: more reach only finds better lines,
+    /// and their odds are a floor here too.
     fn holds_at(&self, reach: f64) -> bool {
-        self.whole || self.reach >= reach
+        !self.cut.draws || self.reach >= reach
     }
 
     /// Whether it says all that is asked, with this reach left, of a position that has to beat
@@ -207,11 +257,11 @@ struct Forward<'a, 'f> {
     relevance: Relevance<'a>,
     /// `None`: a position may be worth anything.
     bound: Option<Bound<'a>>,
-    /// The values of the coarse passes, and of the others.
-    table: RefCell<HashMap<Key, [Option<Kept>; 2]>>,
+    /// The values of each kind of pass.
+    table: RefCell<HashMap<Key, [Option<Kept>; 3]>>,
     path: LinePath,
-    /// This pass's draws start in few groups.
-    coarse: Cell<bool>,
+    /// This pass's kind.
+    passes: Cell<Passes>,
     /// The positions after which a coarse pass gives way.
     until: Cell<u64>,
     gave_way: Cell<bool>,
@@ -220,8 +270,8 @@ struct Forward<'a, 'f> {
     /// How much less likely the line may still get here and go through another draw, in
     /// halvings: 0 is no draw left.
     reach: Cell<f64>,
-    /// A draw was cut off in the part being worked out.
-    cut: Cell<bool>,
+    /// What was cut off in the part being worked out.
+    cut: Cell<Cut>,
     positions: Cell<u64>,
     repeats: Cell<u64>,
     bounded: Cell<u64>,
@@ -264,7 +314,8 @@ pub(crate) struct With {
     pub(crate) reader: Reader,
     /// Without the bound: the finished odds are the same.
     pub(crate) no_bound: bool,
-    /// Every draw starts in all its groups: the finished odds are the same.
+    /// Every draw starts in all its groups, and cards are taken just to pay with from the first pass on:
+    /// the finished odds are the same.
     pub(crate) fine_groups: bool,
 }
 
@@ -323,12 +374,12 @@ pub(crate) fn forward_with(
         search,
         table: RefCell::default(),
         path: LinePath::default(),
-        coarse: Cell::new(false),
+        passes: Cell::new(Passes::Plain),
         until: Cell::new(u64::MAX),
         gave_way: Cell::new(false),
         first: RefCell::default(),
         reach: Cell::new(0.0),
-        cut: Cell::new(false),
+        cut: Cell::default(),
         positions: Cell::new(0),
         repeats: Cell::new(0),
         bounded: Cell::new(0),
@@ -344,6 +395,7 @@ pub(crate) fn forward_with(
         stop,
         stopped: Cell::new(false),
     };
+    let everything_at_once = fine_groups;
     // A decklist has 60 cards; a record without one may show more prints than a set holds.
     let fine_groups = fine_groups || forward.prints.len() > Prints::BITS as usize;
     let mut out = Odds {
@@ -352,15 +404,21 @@ pub(crate) fn forward_with(
     };
     // The passes whose draws start in few groups, and those that tell every card apart at once.
     let (mut coarse, mut fine) = (Pass::default(), Pass::default());
+    // What is left to find is only what cards taken just to pay with bring.
+    let mut to_pay = everything_at_once;
     loop {
         let room = fine
             .positions
             .min(COARSE_FIRST)
             .max(fine.positions / COARSE_SHARE);
-        let is_coarse = !fine_groups && coarse.positions < room;
+        let is_coarse = !to_pay && !fine_groups && coarse.positions < room;
         let pass = if is_coarse { &mut coarse } else { &mut fine };
         let before = forward.positions.get();
-        forward.coarse.set(is_coarse);
+        forward.passes.set(match (to_pay, is_coarse) {
+            (true, _) => Passes::ToPay,
+            (_, true) => Passes::Coarse,
+            _ => Passes::Plain,
+        });
         forward.until.set(if is_coarse {
             before + room - pass.positions
         } else {
@@ -368,7 +426,7 @@ pub(crate) fn forward_with(
         });
         forward.gave_way.set(false);
         forward.reach.set(pass.reach);
-        forward.cut.set(false);
+        forward.cut.set(Cut::default());
         forward.playing.set(0);
         out.odds = out.odds.max(forward.value(&s, -1.0)?);
         let took = forward.positions.get() - before;
@@ -380,7 +438,7 @@ pub(crate) fn forward_with(
         };
         out.floors.push(floor);
         on_floor(&floor);
-        out.whole = !forward.cut.get() && !forward.stopped.get();
+        out.whole = forward.cut.get().nothing() && !forward.stopped.get();
         if out.whole || forward.stopped.get() && !forward.gave_way.get() {
             // More passes change nothing, but going round again may.
             out.whole &= !forward.path.back_by_chance() || out.odds >= 1.0 - NEAR;
@@ -388,6 +446,10 @@ pub(crate) fn forward_with(
         }
         if forward.gave_way.get() {
             forward.stopped.set(false);
+            continue;
+        }
+        if forward.cut.get() == Cut::TO_PAY {
+            to_pay = true;
             continue;
         }
         pass.further(took);
@@ -489,14 +551,18 @@ impl<'a> Forward<'a, '_> {
         if self.search.holds(s) {
             return 1.0;
         }
-        let of = |draws: bool| {
-            let relevant = self.relevance.at(s, draws);
+        let of = |draws: bool, to_pay: bool| {
+            let relevant = self.relevance.at(s, draws, to_pay);
             let own = own_deck(s, self.search.player);
             let key = own.and_then(|own| self.position_key(s, &relevant, own.as_ref()));
             let kept = self.kept(key.as_ref());
             kept.map_or(0.0, |kept| kept.floor)
         };
-        of(true).max(of(false))
+        let any_reach = |to_pay| of(true, to_pay).max(of(false, to_pay));
+        match self.passes.get() {
+            Passes::ToPay => any_reach(true).max(any_reach(false)),
+            _ => any_reach(false),
+        }
     }
 
     /// The position's odds, playing the best line: exact when above `least`, else a number
@@ -572,7 +638,8 @@ impl<'a> Forward<'a, '_> {
 
     /// What matters here, checked against what the line's last draw took as alike.
     fn relevant(&self, s: &Session<'a>) -> Rc<Relevant> {
-        let relevant = self.relevance.at(s, self.reach.get() > 0.0);
+        let to_pay = self.passes.get() == Passes::ToPay;
+        let relevant = self.relevance.at(s, self.reach.get() > 0.0, to_pay);
         for (dealt, then) in &*self.dealt.borrow() {
             let pair = (*dealt, Rc::as_ptr(then), Rc::as_ptr(&relevant));
             if !Rc::ptr_eq(then, &relevant)
@@ -597,7 +664,7 @@ impl<'a> Forward<'a, '_> {
             .and_then(|own| self.position_key(s, &relevant, own.as_ref()));
         // The most it can be worth with this reach left.
         let mut most = 1.0f64;
-        let mut at_any_reach = true;
+        let mut most_leaves_out = Cut::default();
         let reach = self.reach.get();
         if let Some(kept) = self.kept(key.as_ref()) {
             if kept.answers(reach, least) {
@@ -605,7 +672,7 @@ impl<'a> Forward<'a, '_> {
             }
             if kept.holds_at(reach) {
                 most = kept.odds;
-                at_any_reach = kept.whole;
+                most_leaves_out = kept.cut;
             }
         }
         if self.path.comes_back(key.as_ref()) {
@@ -621,30 +688,34 @@ impl<'a> Forward<'a, '_> {
         };
         if bound <= least.max(0.0) {
             self.bounded.set(self.bounded.get() + 1);
-            self.keep(key, bound, bound <= 0.0, true, reach);
+            self.keep(key, bound, bound <= 0.0, Cut::default(), reach);
             return Ok(bound);
         }
-        // The plays that only draw aren't tried without a draw left: cut off.
-        let outer = self.cut.replace(relevant.more_with_draws);
+        // The plays that only draw aren't tried without a draw left, nor a card taken just to pay with before
+        // the last passes: cut off.
+        let outer = self.cut.replace(Cut::of(&relevant));
         let enough = |odds: f64| odds >= most.min(bound) - NEAR;
         let entered = self.path.enter(key.as_ref());
         let (odds, all_tried) = self.best_play(s, &relevant, &enough, least, key.as_ref())?;
         self.path.leave(key.as_ref(), &entered);
-        // `most` was only so with this reach left: with more, a play not tried may be worth more.
-        if !all_tried && !at_any_reach {
-            self.cut.set(true);
+        // `most` was only so with this left out: with it, a play not tried may be worth more.
+        if !all_tried {
+            self.cut_off(most_leaves_out);
         }
         // Nothing deeper beats the bound.
-        let whole = !self.cut.get() || (odds > 0.0 && odds >= bound - NEAR);
+        let cut = match odds > 0.0 && odds >= bound - NEAR {
+            true => Cut::default(),
+            false => self.cut.get(),
+        };
         // Out of time partway: the best of what this pass and the ones before it found.
         if self.stopped.get() {
-            self.cut.set(true);
+            self.cut_off(Cut::DRAWS);
             let floor = self.kept(key.as_ref()).map_or(0.0, |kept| kept.floor);
             self.path.resume(entered);
             return Ok(odds.max(floor));
         }
-        self.cut.set(outer || !whole);
-        self.keep(key, odds, odds > least || odds <= 0.0, whole, reach);
+        self.cut.set(outer.and(cut));
+        self.keep(key, odds, odds > least || odds <= 0.0, cut, reach);
         self.path.resume(entered);
         Ok(odds)
     }
@@ -660,51 +731,57 @@ impl<'a> Forward<'a, '_> {
         let mut key = self
             .keys
             .merging_kinds(s, self.search.player, &relevant.ignored, own)?;
-        key.push(relevant.more_with_draws as u32);
+        key.push(relevant.more_with_draws as u32 | (relevant.more_to_pay as u32) << 1);
         if let Some(unseen) = &*self.unseen.borrow() {
             key.extend(self.unseen_key(s, unseen));
         }
         Some(key)
     }
 
+    /// Notes what is left out here.
+    fn cut_off(&self, more: Cut) {
+        self.cut.set(self.cut.get().and(more));
+    }
+
     fn kept(&self, key: Option<&Key>) -> Option<Kept> {
         let of = *self.table.borrow().get(key?)?;
-        let coarse = self.coarse.get() as usize;
-        let (mine, other) = (of[coarse], of[1 - coarse]);
-        // A value of the other kind of pass holds here when nothing was cut off below it.
-        match (mine, other) {
-            (Some(mine), Some(other)) if other.whole && !mine.whole => Some(other.at_least(mine.floor)),
-            (Some(mine), Some(other)) => Some(mine.at_least(other.floor)),
-            (Some(mine), None) => Some(mine),
-            (None, Some(other)) if other.whole => Some(other),
-            (None, other) => other.map(|other| Kept {
+        let floor = of
+            .iter()
+            .flatten()
+            .fold(0.0f64, |most, kept| most.max(kept.floor));
+        let mine = of[self.passes.get() as usize];
+        // A value of another kind of pass holds here when nothing was cut off below it.
+        let whole = || of.into_iter().flatten().find(|kept| kept.cut.nothing());
+        let kept = match mine {
+            Some(mine) if mine.cut.nothing() => mine,
+            mine => whole().or(mine).unwrap_or(Kept {
                 odds: 1.0,
                 exact: false,
                 reach: -1.0,
-                ..other
+                cut: Cut::DRAWS.and(Cut::TO_PAY),
+                floor,
             }),
-        }
+        };
+        Some(kept.at_least(floor))
     }
 
-    /// A value from the table, its draws cut off counted as cut off here.
+    /// A value from the table, what was cut off below it counted as cut off here.
     fn met_before(&self, kept: Kept) -> f64 {
         self.repeats.set(self.repeats.get() + 1);
-        if !kept.whole {
-            self.cut.set(true);
-        }
+        self.cut_off(kept.cut);
         kept.odds
     }
 
-    fn keep(&self, key: Option<Key>, odds: f64, exact: bool, whole: bool, reach: f64) {
+    fn keep(&self, key: Option<Key>, odds: f64, exact: bool, cut: Cut, reach: f64) {
         if let Some(key) = key.filter(|_| self.path.may_store()) {
             let mut table = self.table.borrow_mut();
-            let of = &mut table.entry(key).or_default()[self.coarse.get() as usize];
+            let of = &mut table.entry(key).or_default()[self.passes.get() as usize];
             let before = of.map_or(0.0, |kept| kept.floor);
             let kept = Kept {
                 odds,
                 exact,
                 reach,
-                whole,
+                cut,
                 floor: if exact { odds.max(before) } else { before },
             };
             *of = Some(kept);
@@ -903,11 +980,15 @@ impl<'a> Forward<'a, '_> {
     }
 
     /// The answers worth trying: one per set of classes. A search the ignored kinds are split by
-    /// takes as many ignored cards as it has room for beside the wanted ones (a thinner deck,
-    /// for nothing), any other as few as it can. A discard takes ignored cards first, for each choice of
+    /// (`Relevant::roomy`), and any that takes cards into the hand while they may pay for something
+    /// (`Relevant::pays`), takes as many ignored cards as it has room for beside the wanted ones, any other
+    /// as few as it can. A discard takes ignored cards first, for each choice of
     /// the cards that may be worth more in the discard pile (`Relevant::worth_discarding`).
     fn pick_sets(&self, s: &Session<'a>, choice: &Choice) -> Vec<Vec<Pick>> {
         let relevant = self.relevant(s);
+        if relevant.more_to_pay {
+            self.cut_off(Cut::TO_PAY);
+        }
         let state = s.state();
         let table = self.keys.table(s);
         let me = &state.players[self.search.player as usize];
@@ -968,7 +1049,7 @@ impl<'a> Forward<'a, '_> {
                 let roomy = s.effects_ahead().next().is_some_and(|effect| {
                     let moves = self.relevance.reader.moves(effect);
                     let mut found = moves.iter().filter(|m| searches_to_hand(m));
-                    found.any(|m| relevant.roomy.contains(&m.cards))
+                    found.any(|m| relevant.pays || relevant.roomy.contains(&m.cards))
                 });
                 let wanted = |set: &[Pick]| those(set, &|pick| ignored(pick).is_none());
                 // How many ignored cards go with each choice of wanted ones.
@@ -1005,7 +1086,7 @@ impl<'a> Forward<'a, '_> {
     fn draw(&self, s: &Session<'a>, chance: &Chance, count: u32, least: f64) -> Result<f64, SolveError> {
         let reach = self.reach.get();
         if reach <= 0.0 || self.stopped.get() {
-            self.cut.set(true);
+            self.cut_off(Cut::DRAWS);
             return Ok(0.0);
         }
         // The table doesn't say what the play read before its draw.
@@ -1048,7 +1129,7 @@ impl<'a> Forward<'a, '_> {
             }
         }
         let playing = self.playing.get();
-        let outer = self.cut.replace(false);
+        let outer = self.cut.replace(Cut::default());
         let before = self.dealt.borrow().clone();
         self.dealt.borrow_mut().retain(|(d, _)| *d != dealt);
         self.dealt.borrow_mut().push((dealt, relevant.clone()));
@@ -1085,7 +1166,7 @@ impl<'a> Forward<'a, '_> {
         // Its groups counted together cards that a draw later would tell apart: what a group is
         // worth, even by a bound, is only so without one.
         if last && relevant.more_with_draws {
-            self.cut.set(true);
+            self.cut_off(Cut::DRAWS);
         }
         {
             let mut plays = self.plays.borrow_mut();
@@ -1095,14 +1176,14 @@ impl<'a> Forward<'a, '_> {
             draws.kinds = draws.kinds.max(groups.classes.len());
             draws.widest = draws.widest.max(played);
         }
-        let whole = !self.cut.get();
-        self.cut.set(outer || !whole);
+        let cut = self.cut.get();
+        self.cut.set(outer.and(cut));
         let sum = super::at_most_1(sum);
         if self.stopped.get() {
-            self.cut.set(true);
+            self.cut_off(Cut::DRAWS);
             return Ok(sum);
         }
-        self.keep(key, sum, exact, whole, holds);
+        self.keep(key, sum, exact, cut, holds);
         Ok(sum)
     }
 
@@ -1129,13 +1210,14 @@ impl<'a> Forward<'a, '_> {
                 .of_print(print)
                 .is_none_or(|card| self.search.goal.may_tell_apart(print, card))
         };
+        let coarse_groups = self.passes.get() == Passes::Coarse;
         let any = |i: usize, is: &dyn Fn(&Print) -> bool| classes[i].iter().any(|(p, _)| is(p));
         let all = 0..classes.len();
         let stuck: Vec<usize> = all.clone().filter(|i| any(*i, &hidden)).collect();
         let first: Vec<usize> = all
             .clone()
             .filter(|i| !stuck.contains(i))
-            .filter(|i| !self.coarse.get() || any(*i, &goal) || any(*i, &uneven))
+            .filter(|i| !coarse_groups || any(*i, &goal) || any(*i, &uneven))
             .collect();
         let mut rest: Vec<usize> = all.filter(|i| !stuck.contains(i) && !first.contains(i)).collect();
         // Those that win most often are told apart first, ignored cards last.
@@ -1144,7 +1226,7 @@ impl<'a> Forward<'a, '_> {
             false => -1.0,
         };
         rest.sort_by(|a, b| score(*b).total_cmp(&score(*a)));
-        if rest.len() < 2 && stuck.is_empty() || !self.coarse.get() {
+        if rest.len() < 2 && stuck.is_empty() || !coarse_groups {
             rest.clear();
         }
         let first = if rest.is_empty() && stuck.is_empty() {
@@ -1264,7 +1346,7 @@ impl<'a> Forward<'a, '_> {
         if reach + group.p.log2() <= SPLIT_LEAST - SPLIT_WINS * rate {
             *played += 1;
             let odds = hand(unseen, left, needed)?;
-            self.cut.set(true);
+            self.cut_off(Cut::DRAWS);
             return Ok(odds);
         }
         // What the groups so far fall short of 1 by: certain ones add nothing.

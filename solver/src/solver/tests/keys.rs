@@ -16,7 +16,7 @@ use super::super::answer_sets;
 use super::super::key::{Key, Keys};
 use super::{TINY_HAND, tiny_deck};
 
-fn read(path: &str) -> String {
+pub(super) fn read(path: &str) -> String {
     let path = format!("{}/{path}", env!("CARGO_MANIFEST_DIR"));
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"))
 }

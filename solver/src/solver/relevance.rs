@@ -50,6 +50,9 @@ use crate::profile::profile;
 struct Turn<'a> {
     /// The search may still go through a draw: if not, a card that only draws doesn't matter.
     draws: bool,
+    /// Cards that would only pay for something are told apart by which searches find them, and taken. If
+    /// not, none is taken for that.
+    to_pay: bool,
     /// The limits reached, of those the plays here have.
     reached: BTreeSet<Limit>,
     /// Whether each of `Relevance::fixed` holds.
@@ -77,6 +80,9 @@ struct Turn<'a> {
     /// The player's prints that a step left of the play being resolved may attach from outside play:
     /// that play's own limits are reached, so it isn't one that can still be made (`Now::runs`).
     attaching: BTreeSet<&'a str>,
+    /// Such a step may take cards of any kind from the hand, and one may take cards into it.
+    paying: bool,
+    taking: bool,
     /// The moves into play such a step may still make, as `Now::arrives` has them, each with the
     /// player's print.
     arriving: Vec<(&'a str, (At, At))>,
@@ -146,10 +152,12 @@ impl Now<'_, '_> {
 }
 
 /// What matters, for the positions with one `Turn`.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Relevant {
     /// Worked out for a line with no draw left, and more would matter with one.
     pub(super) more_with_draws: bool,
+    /// Worked out with no card taken just to pay with, and some choice may take one.
+    pub(super) more_to_pay: bool,
     /// Prints whose being in play matters.
     pub(super) in_play: BTreeSet<Print>,
     /// Prints a play of which helps by its own effect.
@@ -165,6 +173,9 @@ pub(super) struct Relevant {
     /// The searches the kinds are split by. Only these may take ignored cards: which cards of a
     /// kind another search finds depends on the card.
     pub(super) roomy: Vec<&'static Filter>,
+    /// Something still to come this turn can take cards of any kind from the hand: every choice that
+    /// takes cards into it may take one just to pay with.
+    pub(super) pays: bool,
     /// Who is Active matters.
     pub(super) active: bool,
     /// The names of the Pokémon that a play other than the retreat may bring into the Active Spot,
@@ -230,8 +241,9 @@ struct Wants<'a> {
     their_active: bool,
     /// Where a play that helps needs room.
     room: Vec<At>,
-    /// A play that helps discards cards of any kind from the hand: a play that leaves more cards
-    /// there than it takes helps, since the hand may have too few to spare.
+    /// A play that helps takes cards of any kind from the hand, or a step left of the one being made
+    /// does: a play that leaves more cards there than it takes helps, since the hand may have too few to
+    /// spare, and any choice that takes cards into the hand may take one to pay with.
     open_cost: bool,
     /// The moves out of the deck and the discard pile that bring something wanted: what makes a
     /// card worth putting there.
@@ -659,21 +671,32 @@ impl<'a> Relevance<'a> {
     }
 
     /// What matters at the session's position.
-    /// `draws`: a line from here may still go through a draw.
-    pub(super) fn at(&self, s: &Session<'a>, draws: bool) -> Rc<Relevant> {
+    /// `draws`: a line from here may still go through a draw. `to_pay`: a choice may take a card just to pay
+    /// with (`Relevant::pays`).
+    pub(super) fn at(&self, s: &Session<'a>, draws: bool, to_pay: bool) -> Rc<Relevant> {
         profile!("forward: relevance");
-        let turn = self.turn(s, draws);
+        let turn = self.turn(s, draws, to_pay);
         if let Some(known) = self.known.borrow().get(&turn) {
             return known.clone();
         }
         let mut relevant = self.walk(&turn);
+        if !to_pay {
+            let with_them = Turn {
+                to_pay: true,
+                ..turn.clone()
+            };
+            relevant.more_to_pay = relevant != self.walk(&with_them);
+        }
         if !draws {
             let with_draws = Turn {
                 draws: true,
                 ..turn.clone()
             };
             let with_draws = self.walk(&with_draws);
-            relevant.more_with_draws = relevant != with_draws;
+            relevant.more_with_draws = Relevant {
+                more_to_pay: false,
+                ..relevant.clone()
+            } != with_draws;
             // The bound holds at any reach.
             relevant.out_of_prizes = with_draws.out_of_prizes;
         }
@@ -682,7 +705,7 @@ impl<'a> Relevance<'a> {
         relevant
     }
 
-    fn turn(&self, s: &Session<'a>, draws: bool) -> Turn<'a> {
+    fn turn(&self, s: &Session<'a>, draws: bool, to_pay: bool) -> Turn<'a> {
         let state = s.state();
         let me = &state.players[self.player as usize];
         let card = |id: u32| state.print_of(id).and_then(|p| self.cards.of_print(p));
@@ -710,11 +733,14 @@ impl<'a> Relevance<'a> {
         };
         Turn {
             draws,
+            to_pay,
             looking: s.looking(),
             prizes_unknown: !me.prizes.is_empty() && !has_seen_deck(state, self.player, state.turn),
             drawing: ahead.iter().any(|m| self::draws(m)),
             finding: moved(&searches_deck),
             attaching: moved(&attaches),
+            paying: ahead.iter().any(|m| is_open_cost(m)),
+            taking: ahead.iter().any(|m| searches_to_hand(m)),
             arriving: {
                 let from_outside =
                     |m: &&&Move| m.whose.yours() && is_pokemon_spot(m.to) && !self::in_play(m.from);
@@ -1052,19 +1078,28 @@ impl<'a> Relevance<'a> {
                 self.want_used(&mut w, |print, _| now.attaching.contains(print));
             }
             self.on_the_table(now, &mut w);
+            w.open_cost |= now.paying && self.made_to_help(now, &w);
             if w.size() == before {
                 break;
             }
         }
         let own = |set: &BTreeSet<&str>| set.iter().map(|p| p.to_string()).collect::<BTreeSet<Print>>();
-        let roomy = self.roomy_searches(now, &w);
+        // What may take a card to pay with.
+        let takers = match w.open_cost && now.to_pay {
+            true => self.takers(now, &w),
+            false => Vec::new(),
+        };
+        let pays = w.open_cost && now.to_pay && (now.taking || !takers.is_empty());
+        let roomy = self.roomy_searches(now, &w, takers);
         let ignored = self.kinds(turn, &roomy, &w);
         let out_of_prizes = self.out_of_prizes(now, &w);
         Relevant {
             more_with_draws: false,
+            more_to_pay: false,
             deck: self.deck_kinds(now, &w, &ignored, &roomy, &out_of_prizes),
             ignored,
             roomy,
+            pays,
             in_play: own(&w.in_play),
             plays: own(&w.plays),
             active: w.active,
@@ -2152,47 +2187,90 @@ impl<'a> Relevance<'a> {
     /// being played now, and of the Stadium in play.
     fn runs_left(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> Vec<Run> {
         let mut out = now.stadium_runs.clone();
-        for (i, (print, _, _, def)) in self.prints.iter().enumerate() {
-            let Some(def) = def else { continue };
+        for ((print, ..), runs) in self.prints.iter().zip(&now.runs) {
             if w.plays.contains(print) {
-                out.extend(now.runs[i].iter().cloned());
+                out.extend(runs.iter().cloned());
             }
-            if now.pending.contains(print) {
-                let text = self.text(def);
-                // The Trainer's own play, or the Pokémon's Ability.
+        }
+        // An Ability is tried wherever its Pokémon matters, so one may be in use that doesn't help.
+        let counts = |run: &Run| run.at == At::Hand || self.helps(run, run.of, now, w);
+        out.extend(self.being_made(now).filter(counts));
+        out
+    }
+
+    /// The Trainer's own play, for the card being played now, or the Pokémon's Ability in use.
+    fn being_made(&self, now: &Now<'a, '_>) -> impl Iterator<Item = Run> {
+        let mine = self.prints.iter().enumerate();
+        mine.filter(|(_, (print, ..))| now.pending.contains(print))
+            .filter_map(|(i, (.., def))| {
+                let text = self.text((*def)?);
                 let is = |play: &Play| match play.at {
                     At::Hand => play.fires.is_none(),
                     at => at == At::InPlay,
                 };
-                let which = text.plays.iter().position(is);
-                let run = which.map(|which| Run {
+                let which = text.plays.iter().position(is)?;
+                Some(Run {
                     text,
                     which,
                     of: Some(i),
-                });
-                // An Ability is tried wherever its Pokémon matters, so one may be in use that doesn't help.
-                let counts = |run: &Run| run.at == At::Hand || self.helps(run, Some(i), now, w);
-                out.extend(run.filter(counts));
+                })
+            })
+    }
+
+    /// Whether the play being made helps: one that is no card's being played nor an Ability in use (the
+    /// Stadium's, what an attachment sets off) counts as one.
+    fn made_to_help(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
+        now.pending.is_empty() || self.being_made(now).any(|run| self.helps(&run, run.of, now, w))
+    }
+
+    /// The plays that the search may still make for any reason, those that help or not, and the one being
+    /// made: a Pokémon's Ability wherever the Pokémon is wanted in play, and what an attachment sets off
+    /// wherever a card attached matters (`Forward::worth_trying`).
+    fn may_be_made(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> Vec<Run> {
+        let mut out = now.stadium_runs.clone();
+        for ((print, ..), runs) in self.prints.iter().zip(&now.runs) {
+            let set_off = |run: &&Run| match run.fires {
+                Some(Fires::Moved { to, .. }) => matches!(to, At::Attached(_)) && w.attached(),
+                _ => false,
+            };
+            let wanted = w.plays.contains(print) || w.in_play.contains(print);
+            out.extend(runs.iter().filter(|run| wanted || set_off(run)).cloned());
+        }
+        out.extend(self.being_made(now));
+        out
+    }
+
+    /// The filters of every choice still to come that takes cards into the hand.
+    fn takers(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> Vec<&'static Filter> {
+        let mut out: Vec<&'static Filter> = Vec::new();
+        for run in self.may_be_made(now, w) {
+            for m in run.does.moves.iter().filter(|m| searches_to_hand(m)) {
+                if !out.contains(&m.cards) {
+                    out.push(m.cards);
+                }
             }
         }
         out
     }
 
-    /// The filters of the deck searches to the hand that one play makes for more than one card
-    /// in all, and of those that may pay a cost: of the plays that may still run.
-    fn roomy_searches(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> Vec<&'static Filter> {
-        let mut out: Vec<&'static Filter> = Vec::new();
+    /// The filters of the deck searches to the hand that one play makes for more than one card in all,
+    /// and of those that may take a card to pay with (`takers`).
+    fn roomy_searches(
+        &self,
+        now: &Now<'a, '_>,
+        w: &Wants<'a>,
+        takers: Vec<&'static Filter>,
+    ) -> Vec<&'static Filter> {
+        let mut out = takers;
         for run in self.runs_left(now, w) {
-            let pays = w.open_cost && self.gains(&run, run.of, now, w);
-            let finds = |m: &&Move| m.to == At::Hand && (searches_deck(m) || (pays && searches_to_hand(m)));
-            let moves = run.does.moves.iter().filter(finds);
-            let searches: Vec<(&'static Filter, u32)> = moves.map(|m| (m.cards, m.most)).collect();
-            if !pays && searches.iter().fold(0u32, |sum, (_, n)| sum.saturating_add(*n)) < 2 {
+            let finds = |m: &&Move| m.to == At::Hand && searches_deck(m);
+            let searches = || run.does.moves.iter().filter(finds);
+            if searches().fold(0u32, |sum, m| sum.saturating_add(m.most)) < 2 {
                 continue;
             }
-            for (filter, _) in searches {
-                if !out.contains(&filter) {
-                    out.push(filter);
+            for m in searches() {
+                if !out.contains(&m.cards) {
+                    out.push(m.cards);
                 }
             }
         }

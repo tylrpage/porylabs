@@ -70,6 +70,7 @@ mod map_ways;
 mod next_turn;
 mod out_classes;
 mod outs;
+mod paying;
 mod plays;
 mod real_lines;
 mod recovery;

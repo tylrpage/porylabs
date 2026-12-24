@@ -766,7 +766,7 @@ fn moving_an_energy_in_play_wants_none_from_outside() {
             prints,
             Reader::default(),
         );
-        let relevant = relevance.at(&s, true);
+        let relevant = relevance.at(&s, true, true);
         assert!(relevant.plays.contains(item), "{item} helps: {relevant:?}");
         relevant.ignored.iter().flatten().any(|p| p.as_str() == FIGHTING)
     };

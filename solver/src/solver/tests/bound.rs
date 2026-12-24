@@ -3,14 +3,15 @@
 //! does something is seen in the positions searched. Every small board of the word and pair
 //! checks is searched both ways too (`every_word.rs`, `check`).
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use super::described::question;
 use super::every_word::on_threads;
 use super::inert::{SOLROCK, contents};
-use super::keys::import_log;
+use super::keys::{import_log, read};
 use super::small_boards::all_in_hand;
 use super::*;
+use crate::card_data::Cards;
 use crate::cards::{self, CardEffect, testing};
 use crate::engine::{ChanceKind, Command, Outcome, Pause};
 use crate::solver::Question;
@@ -131,7 +132,7 @@ fn every_copy_of_a_wanted_card_prized_is_a_final_0() {
 }
 
 /// Real games, every goal of one or two of these cards at every third node both searches finish:
-/// the same odds, in no more positions.
+/// the same odds, in no more positions, and some are only finished with it.
 #[test]
 fn real_nodes_have_the_same_finished_odds_without_the_bound() {
     const GAMES: [(&str, &[&str]); 2] = [
@@ -158,6 +159,9 @@ fn real_nodes_have_the_same_finished_odds_without_the_bound() {
         };
         let [with, without] = both(&question, 2_000).unwrap();
         let what = format!("node {node}, {goal:?}");
+        // One that is only finished with it took fewer: the other was stopped.
+        let fewer = !without.whole || with.work.positions < without.work.positions;
+        seen.lock().unwrap().1 += (with.whole && fewer) as u32;
         if with.whole && without.whole {
             assert!(
                 close(with.odds, without.odds),
@@ -166,12 +170,126 @@ fn real_nodes_have_the_same_finished_odds_without_the_bound() {
                 without.odds
             );
             assert!(with.work.positions <= without.work.positions, "{what}");
-            let mut seen = seen.lock().unwrap();
-            seen.0 += 1;
-            seen.1 += (with.work.positions < without.work.positions) as u32;
+            seen.lock().unwrap().0 += 1;
         }
     });
     let (compared, sooner) = seen.into_inner().unwrap();
     println!("{compared} compared, {sooner} in fewer positions with it");
     assert!(compared > 50 && sooner > 0, "{compared}, {sooner}");
+}
+
+/// A question asked with the bound and without it, by hand.
+struct Asked {
+    what: String,
+    /// The card data, if it isn't the site's now.
+    cards: Option<String>,
+    record: Arc<Record>,
+    node: Option<usize>,
+    goal: Goal,
+    most: u64,
+}
+
+/// A report's job, as the page sent it (`tests/fixtures/reports/`).
+fn from_job(what: &str, job: &str) -> Asked {
+    let file: serde_json::Value =
+        serde_json::from_str(&read(&format!("tests/fixtures/reports/{job}.job.json"))).unwrap();
+    let text = |field: &str| file["job"][field].as_str().unwrap();
+    Asked {
+        what: what.into(),
+        cards: Some(text("cards").into()),
+        record: Arc::new(Record::from_json(text("record")).unwrap()),
+        node: file["job"]["node"].as_u64().map(|node| node as usize),
+        goal: serde_json::from_str(text("goal")).unwrap(),
+        most: 200_000,
+    }
+}
+
+/// What the bound saves: the two questions `docs/forward-search.md` says it pays on, and goals of one or
+/// two cards at every node of two real games, each with it and without it. It prints the totals and writes a
+/// row for each question to `target/bound.tsv`, so that two versions of the solver can be compared on the same questions.
+#[test]
+#[ignore = "measuring by hand: a few minutes in release"]
+fn what_the_bound_saves_on_real_nodes() {
+    let mut asked = vec![
+        from_job(
+            "Lucario 26, 2 Riolu and Makuhita",
+            "lucario-node-26-ultra-ball-prizes",
+        ),
+        from_job("Lucario 23, Riolu", "lucario-node-23-riolu-many-groups"),
+    ];
+    for (game, names) in [
+        ("mlucario-ceruledge", ["Riolu", "Mega Lucario ex", "Lunatone"]),
+        ("alakazam-mlucario", ["Abra", "Alakazam", "Dunsparce"]),
+    ] {
+        let record = Arc::new(import_log(cards(), game));
+        for node in 0..record.nodes.len() {
+            let one = names.iter().map(std::slice::from_ref);
+            asked.extend(one.chain([&names[..2]]).map(|goal| Asked {
+                what: format!("{game} {node}, {}", goal.join(" and ")),
+                cards: None,
+                record: record.clone(),
+                node: Some(node),
+                goal: all_in_hand(goal),
+                most: 10_000,
+            }));
+        }
+    }
+    let rows = Mutex::new(Vec::new());
+    on_threads(&asked, &|asked| {
+        let own = asked.cards.as_ref().map(|json| Cards::from_json(json).unwrap());
+        let question = Question {
+            cards: own.as_ref().unwrap_or(cards()),
+            node: asked.node,
+            ..question(&asked.record, &asked.goal)
+        };
+        // Not every node is a position of the player's own turn.
+        let Ok(Found::Odds(_)) = forward_with(&question, With::default(), &|_| true, &mut |_| {}) else {
+            return;
+        };
+        let timed = |no_bound| {
+            let with = With {
+                no_bound,
+                ..With::default()
+            };
+            let began = std::time::Instant::now();
+            let found = forward_with(&question, with, &|n| n >= asked.most, &mut |_| {}).unwrap();
+            let Found::Odds(odds) = found else { unreachable!() };
+            (odds, began.elapsed().as_secs_f64())
+        };
+        let found = [timed(false), timed(true)];
+        if found.iter().all(|(odds, _)| odds.whole) {
+            assert!(close(found[0].0.odds, found[1].0.odds), "{}", asked.what);
+        }
+        rows.lock().unwrap().push((asked.what.clone(), found));
+    });
+    let mut rows = rows.into_inner().unwrap();
+    rows.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut out =
+        String::from("question\todds\twhole\tpositions\tseconds\twithout\twhole\tpositions\tseconds\n");
+    for (what, found) in &rows {
+        let of = |(odds, seconds): &(Odds, f64)| {
+            format!(
+                "{:.6}\t{}\t{}\t{seconds:.4}",
+                odds.odds, odds.whole, odds.work.positions
+            )
+        };
+        out += &format!("{what}\t{}\t{}\n", of(&found[0]), of(&found[1]));
+    }
+    std::fs::write("target/bound.tsv", out).unwrap();
+    let total = |which: usize| {
+        let each = rows.iter().map(|(_, found)| &found[which]);
+        each.fold((0, 0.0), |(n, t), (odds, seconds)| {
+            (n + odds.work.positions, t + seconds)
+        })
+    };
+    let sooner = rows
+        .iter()
+        .filter(|(_, [with, without])| with.0.work.positions < without.0.work.positions);
+    println!(
+        "{} asked, {} in fewer positions with it: {:?} with, {:?} without",
+        rows.len(),
+        sooner.count(),
+        total(0),
+        total(1)
+    );
 }

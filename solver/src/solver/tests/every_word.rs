@@ -1765,7 +1765,8 @@ fn check(case: &Case, all_off: bool, cap: u64, out: &Mutex<Checked>) {
             ..With::default()
         };
         let (without, ..) = forward_odds(&question, no_bound);
-        // Nor does it matter whether a draw starts in few groups or in all of them.
+        // Nor does it matter whether a draw starts in few groups or in all of them, and whether cards to pay
+        // with are left to the last passes.
         let fine_groups = With {
             fine_groups: true,
             ..With::default()
@@ -1904,7 +1905,6 @@ fn a_card_that_only_draws_found_by_a_draw_is_played() {
 /// 12 cards, and Drakloak looks at 2: Air Balloon, or Secret Box to search for it, is there in
 /// 1 - (10 x 9) / (12 x 11) = 7/22.
 #[test]
-#[ignore = "too low today, 1/6: Poké Pad takes nothing there (#317)"]
 fn a_search_played_to_shuffle_the_deck_takes_a_card_to_pay_with() {
     const DREEPY: &str = "ASC-158";
     const DRAKLOAK: &str = "ASC-159";
