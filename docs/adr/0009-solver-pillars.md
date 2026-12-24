@@ -63,6 +63,8 @@ still runs them, reads "relevance" as "the map".
    Stadium, is treated as blank even when its text would stop something, and the player is told it is unsupported.
    A second (owner, 2026-12-24): before the player's first look at their deck, ignored cards still in the hand or
    drawn count as alike though they have different numbers of unseen copies (`docs/forward-search.md`, "Merging").
+   A third (owner, 2026-12-24): a card in the player's hand that the record doesn't name may still be counted as in the deck, so the odds
+   can be too high; the page says how many there are (`docs/adding-plays.md`, "When analysis is off").
 10. **Speed never changes the answer.** 20 seconds is the target. A speed-up gives the same
     finished odds as with it off, a test shows it, and it stays only if the measured time pays
     for it.

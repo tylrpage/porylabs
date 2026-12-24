@@ -292,7 +292,7 @@ a board nothing was added to yet, which can still change itself). Rust's `game::
 ## When analysis is off
 
 It says why, and what would turn it on:
-- the player whose turn it is has unknown cards in hand;
+- the player whose turn it is has unknown cards in hand (said, but it stays on: below);
 - their deck isn't fully known (no complete decklist);
 - the position can't be real: it breaks the deck rules (five copies of a card that isn't a Basic Energy)
   or the engine's own limits (more Benched Pokémon than allowed, a Pokémon with no HP left). A limit that
@@ -306,7 +306,7 @@ in words, with a button that outlines the card or place on the board.
   the record the position is on is never asked.
 - **Unknown cards in the hand are said, and don't stop the analysis.** Two of the kept imports have cards in your hand the log
   never named, for most of the game, and their odds stay on. The tab says how many there are, and that the odds
-  don't know what they are.
+  don't know what they are. So such a card may be counted as still in the deck, and the odds can be a little too high or too low: accepted (owner, 2026-12-24).
 - **The deck** stops it only when there is neither a decklist nor a typed deck.
 - **The deck rules** (at most 4 cards of a name, Basic Energy aside, and 1 ACE SPEC) are asked of the deck the record starts with,
   or where nobody knows it, of the player's cards the position names. A blank card is no copy of anything. The importer asks
