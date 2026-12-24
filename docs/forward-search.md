@@ -320,7 +320,7 @@ isn't brought from, and why. Another run by hand
 plain reference with the search that has every speed-up off, on each question that takes that one at most 2,000
 positions; it prints how many. On 2026-12-23, with #317: 5,217 boards, 63,814 questions, 57,506 of them with every speed-up off too, in
 10 minutes with another run beside it; none wrong. Of the boards with a card to draw, 3,272 with 38,692 questions in 4 minutes, no odds are wrong, but on
-two questions two cards are counted as alike and told apart later, **still open** and older than #317: Megaton Blower, which only
+two questions two cards are counted as alike and told apart later, **still open** (#326) and older than #317: Megaton Blower, which only
 matters once a Heavy Test Stadium drawn later is in play. Relevance asks whether a Stadium is in the way (`hampers`) only of one in play, not
 of one that may still get there. The odds are right there: only the player would put that Stadium down.
 
@@ -374,8 +374,17 @@ with why, worked out from the card files (one is only
 in attacks, only Supporters have them, each needs another Stadium, one Stadium or one once-a-turn Ability has both). The same
 test lists the boards left out: two that take each other's Ability away, where the engine stops. The
 suite asks the questions of 130 boards; the full run is by hand
-(`cargo test --lib every_pair_of -- --ignored --nocapture`, about 21 minutes with other tests running, for 29,748 boards; 390,877 questions, none wrong, 2026-12-23). That run is from before the boards also asked for Energy in total; the suite's part of them does. With #317 it was stopped unfinished after 55 minutes with other runs beside it, so it is **still to be
-run** on that code.
+(`cargo test --lib every_pair_of -- --ignored --nocapture`, about an hour). On 2026-12-23, with #317, #318 and #310: 37,194 boards, 572,733 questions, 521,771 of them
+with every speed-up off too, in 61 minutes with other work beside it; none too big, and no odds are wrong. It fails on 15 questions
+on 9 boards, all the same on the code before #317:
+- 6 are **thinning the check doesn't see**: Hassel with Mega Rayquaza ex (67/72, the forward search 8/9) or with Metang (17/20, 4/5).
+  Their look at the top 4 attaches the Energy it finds and puts the others on the bottom, so Hassel's 8 are of a smaller deck.
+  Worked by hand, that is all of the gain. Without the look Hassel sees other cards, so the line doesn't go through the same.
+- 9 are cards **counted as alike and told apart later**, their odds right: Scoop Up Cyclone with Waitress or with Grumpig, and
+  Glass Trumpet with Waitress. **Still open** (#326).
+
+It also stops on boards with two cards whose text isn't read: `assert_right` allows for one (the cards with a step the player may
+leave, until #321).
 So are the boards of two copies of one card, 130 of them in the suite and all by hand (`every_two_copies`, 4 minutes: 432 boards, 5,537 questions, 4,929 of them with every speed-up off too, none wrong).
 The suite's tests of words, pairs and parts take about 8 s in all (2026-12-23; they had grown to 245 s with the card files).
 
@@ -391,7 +400,9 @@ out again with those plays left out, and the forward search may not be below tha
 
 **The speed report** (`tests/speed.rs`, by hand): which questions are over the target time, which
 search more than when last kept, whose positions cost more than usual, and which plays and draws
-make the positions. The target is 20 s; it is a target, not a cap.
+make the positions. The target is 20 s; it is a target, not a cap. On 2026-12-23, with #317, #318 and #310 and nothing beside it, 25
+of 157 questions are over it (19 before #317): 7 of the 10 hard ones, 2 of 11 for the Active, 16 of 136 of the wide run. No
+finished odds changed, and a position costs 77 µs.
 
 **Both solvers, in the browser's build** (`npm run both-solvers` from `web/`, by hand;
 `web/scripts/solvers/`). It asks the forward search and the site's solver the same questions in the
