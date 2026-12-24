@@ -339,7 +339,7 @@ impl Play<'_> {
         (self.watches() && self.acts()).then_some(NotKnown {
             what: "what it does each time a Pokémon is put onto a Bench",
             wholly: false,
-            if_hurt: false,
+            knocks_out: KnocksOut::Any,
         })
     }
 }
@@ -394,9 +394,17 @@ pub(crate) struct NotKnown {
     /// Nothing is known of what it does: it might deal, search or shuffle. If not, what is
     /// described holds, and `what` is what it may bring besides.
     pub(crate) wholly: bool,
-    /// What it may bring is the Knock Out of a Pokémon that has damage counters already: it places
-    /// none, and changes a Pokémon's HP.
-    pub(crate) if_hurt: bool,
+    pub(crate) knocks_out: KnocksOut,
+}
+
+/// Which Pokémon a Knock Out an effect may bring is of, the fewest first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum KnocksOut {
+    /// One with damage counters that the effect takes cards off: it has the HP of the card under them.
+    HurtDevolved,
+    /// One with damage counters: its HP changes, and the effect places none.
+    Hurt,
+    Any,
 }
 
 /// One effect, not counting those inside it (`Effect::inner`).
@@ -444,20 +452,20 @@ impl<'a> Does<'a> {
             not_known: Some(NotKnown {
                 what,
                 wholly: true,
-                if_hurt: false,
+                knocks_out: KnocksOut::Any,
             }),
             ..Does::default()
         }
     }
 
-    /// Damage counters, or a change of HP (`if_hurt`): what is described holds, and the rest of the
+    /// Damage counters, or a change of HP (`knocks_out` says of which Pokémon): what is described holds, and the rest of the
     /// part still counts.
-    fn may_knock_out(self, if_hurt: bool) -> Does<'a> {
+    fn may_knock_out(self, knocks_out: KnocksOut) -> Does<'a> {
         Does {
             not_known: Some(NotKnown {
                 what: "a Knock Out it may bring, and the Prize cards taken for it",
                 wholly: false,
-                if_hurt,
+                knocks_out,
             }),
             ..self
         }
@@ -615,7 +623,7 @@ impl Reader {
                 let early = lasting.evolves.map(|_| NotKnown {
                     what: "a Pokémon that may evolve early for the rest of a turn",
                     wholly: true,
-                    if_hurt: false,
+                    knocks_out: KnocksOut::Any,
                 });
                 Does {
                     changes: lasting.changes,
@@ -649,7 +657,7 @@ impl Reader {
             return Err(NotKnown {
                 what: HIDDEN,
                 wholly: true,
-                if_hurt: false,
+                knocks_out: KnocksOut::Any,
             });
         }
         Ok(match condition {
@@ -809,7 +817,7 @@ impl Reader {
             missing.extend(one.not_known);
         }
         // The one that says least of it.
-        does.not_known = missing.into_iter().rev().max_by_key(|n| (n.wholly, !n.if_hurt));
+        does.not_known = missing.into_iter().rev().max_by_key(|n| (n.wholly, n.knocks_out));
         Play {
             at,
             fires: None,
@@ -1156,7 +1164,7 @@ pub(crate) fn describe(effect: &Effect) -> Does<'_> {
                 yours(&ANY, At::Stack, At::InPlay, How::Chosen, 1),
             ])
         }
-        .may_knock_out(true),
+        .may_knock_out(KnocksOut::HurtDevolved),
         Effect::HandToDeckBottom { whose } => Does::moves([of(
             (*whose).into(),
             &ANY,
@@ -1194,7 +1202,7 @@ pub(crate) fn describe(effect: &Effect) -> Does<'_> {
             from: _,
             one_source: _,
             to: _,
-        } => Does::default().may_knock_out(false),
+        } => Does::default().may_knock_out(KnocksOut::Any),
         Effect::Unclassified => Does::not_known("a kind of effect nobody has read"),
     }
 }
@@ -1558,7 +1566,7 @@ fn changed<'a>(kind: &ContinuousKind) -> Does<'a> {
             | ModifierKind::Weakness(_)
             | ModifierKind::Resistance(_) => Does::nothing(DAMAGE),
             // Less HP as it starts, or as more HP ends.
-            ModifierKind::Hp(_) => Does::default().may_knock_out(true),
+            ModifierKind::Hp(_) => Does::default().may_knock_out(KnocksOut::Hurt),
             ModifierKind::PrizeCards(_) => {
                 Does::nothing("how many Prize cards a Knock Out gives: named by what Knocks Out")
             }

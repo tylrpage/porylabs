@@ -32,8 +32,8 @@ use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
 use super::describe::{
-    At, Change, Fires, GAME, How, Lasting, Limit, Move, Needs, NotKnown, On, Onto, Play, Reader, counted_on,
-    units_on,
+    At, Change, Fires, GAME, How, KnocksOut, Lasting, Limit, Move, Needs, NotKnown, On, Onto, Play, Reader,
+    counted_on, units_on,
 };
 use super::facts::ANY;
 use super::unread::is_unread;
@@ -1228,9 +1228,7 @@ impl<'a> Relevance<'a> {
             at += 1;
             let evolved = self.evolves_into(name, now, w);
             let cards = self.cards.named(name);
-            let taken_off =
-                |m: &Move| m.whose.yours() && m.from == At::Stack && cards.iter().any(|c| m.cards.passes(c));
-            let devolved = match self.any_run(now, |run| run.does.moves.iter().any(taken_off)) {
+            let devolved = match self.any_run(now, |run| self.takes_cards_off(run, name)) {
                 true => cards.iter().filter_map(|c| c.evolves_from.as_deref()).collect(),
                 false => Vec::new(),
             };
@@ -1243,14 +1241,28 @@ impl<'a> Relevance<'a> {
         out
     }
 
+    /// Whether the play may take a card of this name off the Pokémon it is the top card of: out of play,
+    /// not the card under it that is the Pokémon again.
+    fn takes_cards_off(&self, run: &Run, name: &str) -> bool {
+        let cards = self.cards.named(name);
+        let off = |m: &&Move| m.whose.yours() && m.from == At::Stack && !in_play(m.to);
+        let mut moves = run.does.moves.iter().filter(off);
+        moves.any(|m| cards.iter().any(|c| m.cards.passes(c)))
+    }
+
     /// Whether a play that can still be made may Knock Out one of the player's Pokémon of this name:
-    /// one that moves or places damage counters, or with counters on it now, any that changes its HP,
-    /// or starts or ends a change of it.
+    /// one that moves or places damage counters, or with counters on it now, one that devolves it, or
+    /// any that starts or ends a change of HP.
     fn may_be_knocked_out(&self, name: &str, now: &Now<'a, '_>) -> bool {
         let hurt = now.hurt.contains(name);
-        self.fires_knock_out
-            || self.any_run(now, |run| run.does.not_known.is_some_and(|n| hurt || !n.if_hurt))
-            || (hurt && self.hp_may_change(now))
+        let knocks_out = |run: &Run| {
+            run.does.not_known.is_some_and(|n| match n.knocks_out {
+                KnocksOut::Any => true,
+                KnocksOut::Hurt => hurt,
+                KnocksOut::HurtDevolved => hurt && self.takes_cards_off(run, name),
+            })
+        };
+        self.fires_knock_out || self.any_run(now, knocks_out) || (hurt && self.hp_may_change(now))
     }
 
     /// Whether a play that can still be made may take a Pokémon of this name out of play.

@@ -224,3 +224,21 @@ fn a_prize_card_taken_before_the_question_ends_no_line() {
     assert_eq!(found.odds, 1.0);
     assert!(found.ended_by_prizes.is_empty());
 }
+
+/// Strange Timepiece can Knock Out a damaged Pokémon it devolves, not a damaged Basic beside one: Riolu
+/// stays, so Switch needs no other Pokémon on the Bench, and Lotad is alike with the other cards of the deck.
+/// Draw 4 shuffles Timepiece and the card drawn this turn in with the 9, and finds Switch in 4/11.
+#[test]
+fn a_damaged_basic_isnt_knocked_out_by_devolving() {
+    let board = |counters| Board {
+        pokemon: vec![pokemon(&[RIOLU]), pokemon(&[ABRA, KADABRA])],
+        hand: vec![TIMEPIECE, DRAW_4_SUPPORTER],
+        deck: [&[SWITCH, WATER[1]][..], &[FILLER_STAGE_2; 7]].concat(),
+        counters,
+        ..Board::default()
+    };
+    let goal = in_play(KADABRA, Place::Active);
+    let [unhurt, hurt] = [0, 2].map(|counters| odds(&board(counters).build(), &goal));
+    assert!(close(hurt.odds, 4.0 / 11.0), "{}", hurt.odds);
+    assert_eq!(hurt.work.positions, unhurt.work.positions);
+}
