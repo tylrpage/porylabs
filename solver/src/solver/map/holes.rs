@@ -838,7 +838,8 @@ fn continuous(effect: &ContinuousEffect) -> Sort {
             ),
             Restriction::NoKnockOutItselfAbilities
             | Restriction::NoAceSpec
-            | Restriction::NoSpecialConditions => Nothing(PILLAR_3),
+            | Restriction::NoSpecialConditions
+            | Restriction::KeepsWhenEvolving(_) => Nothing(PILLAR_3),
         },
     }
 }

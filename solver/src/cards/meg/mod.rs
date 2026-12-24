@@ -12,3 +12,4 @@ pub(super) mod rare_candy;
 pub(super) mod risky_ruins;
 pub(super) mod strange_timepiece;
 pub(super) mod surfing_beach;
+pub(super) mod yveltal;

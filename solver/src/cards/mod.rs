@@ -286,6 +286,8 @@ const ALL: &[fn() -> CardDef] = &[
     pfl::duraludon::def,
     pfl::pawmi::def,
     pfl::punk_helmet::def,
+    pfl::dizzying_valley::def,
+    meg::yveltal::def,
     pre::dudunsparce::def,
     pre::eevee::def,
     pre::festival_grounds::def,

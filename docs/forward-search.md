@@ -198,13 +198,19 @@ either while an effect moves cards between Pokémon (`Returns::between`).
   the Bench may matter: it pays the Retreat Cost there, and may not be in the hand any more by then.
 - When the opponent takes the Active's Abilities away, who is Active matters if the Active, or a Pokémon a
   play other than the retreat may bring in, is wanted in play or may evolve into a Pokémon that is.
-- Evolving a Pokémon takes away its Special Conditions and gives it the new card's Retreat Cost,
-  by an effect or by the game's own evolving. So when who is Active matters, a card that would
-  free a stuck Active or make it cheaper to retreat is wanted in play. Cheaper is the printed cost, or an
-  effect that tells the two apart: it makes the cost less for what passes and only the new card does,
-  or more and only the old one does (Magnetic Metal Energy on Onix, which evolves into Steelix). An Energy that
-  provides more on the new card than on the old one counts the same (`units_on`): Neo Upper Energy pays 2
-  once Duosion is Reuniclus.
+- **Evolving the Active so that it can retreat** (#323). When who is Active matters, a card that can go on top of the
+  Active is wanted in play if the Active could then retreat when it can't now, or for less. The engine says so
+  for the board as it is, wherever the card is (`Session::evolving_helps_retreat`; `docs/engine.md`, "What evolving does for a
+  retreat"): it evolves the Active on a copy and asks both boards the same. So relevance has no list of what stops
+  a retreat or of what evolving ends: Asleep, "can't retreat", a cost made dearer. Being Confused stops no retreat, so it
+  doesn't count.
+  What isn't on the board yet is read from the cards, for any Pokémon that may evolve and be the Active by then: the
+  new card's printed Retreat Cost is less, an Energy that may be attached provides more on it (`units_on`: Neo Upper Energy
+  pays 2 once Duosion is Reuniclus), or an effect tells the two apart. That one makes the cost less for what passes and
+  only the new card does, or more and only the old one does (Magnetic Metal Energy on Onix, which evolves into Steelix).
+- **A gap:** an effect an attack left on the Active that takes its Ability away ("during your opponent's next turn, the Defending
+  Pokémon has no Abilities") also ends when it evolves, is devolved or goes to the Bench. Relevance doesn't want any of those
+  for that, so the odds may be too low. No attack of a Standard card says so (2026-12-24).
 
 **Not known.** A value nobody has read, or that the engine can't run, says what is missing. The
 part of a card that uses it (an Ability, an attack, a Trainer's or Energy's text) isn't supported:
@@ -362,10 +368,11 @@ meet another's condition or cost first are in `solver/src/solver/tests/plays.rs`
 
 **Every card word is checked on small boards** (`solver/src/solver/tests/every_word.rs`): each card
 file's card starts in every zone it can be in, with one board for every kind of move that can bring it from
-there. The boards are made from the card files, so a new card or word joins by itself. The odds are
+there. The boards are made from the card files, so a new card or word joins by itself. Where no other card brings it, the card also has a board
+whose Active is Asleep and one whose Active can't retreat after the opponent's attack (Yveltal's Clutch); so do the pairs below. The odds are
 compared with the **plain reference**: the exhaustive search with only the speed-ups that read the
 engine's position (a position met before, copies of a card, plays that don't touch each other),
-none that reads a description. The suite asks the questions of 65 boards, evenly spread, but for its biggest ones (`BOARDS_IN_SUITE`: a number, so that
+none that reads a description. The suite asks the questions of 66 boards, evenly spread, but for its biggest ones (`BOARDS_IN_SUITE`: a number, so that
 it takes no longer as card files are added); the full run is by hand
 (`cargo test --lib every_card_by -- --ignored --nocapture`) and prints where a card can't be or
 isn't brought from, and why. Another run by hand
@@ -429,14 +436,14 @@ effect on the other side also starts as the opponent's own. An attach from
 another Pokémon, and one from the deck, count as words apart from one from the discard pile. A search that finds two
 cards together has both in the deck, of two types where its text asks for that.
 Each copy of a card has on the board what its text needs or uses up: an Energy, a card to find, a damage counter to move. The
-suite asks the questions of 65 boards; the full run is by hand
+suite asks the questions of 66 boards; the full run is by hand
 (`cargo test --lib every_pair_of -- --ignored --nocapture`, about an hour). On 2026-12-23, with #317, #318 and #310: 37,194 boards, 572,733 questions, 521,771 of them
 with every speed-up off too, in 61 minutes with other work beside it; none too big, and no odds are wrong. It fails on 9 questions,
 all the same on the code before #317 (6 more, Hassel with Mega Rayquaza ex or with Metang, were thinning the check didn't see until #288):
 - 9 are cards **counted as alike and told apart later**, their odds right: Scoop Up Cyclone with Waitress or with Grumpig, and
   Glass Trumpet with Waitress. **Still open** (#326).
 
-So are the boards of two copies of one card, 65 of them in the suite and all by hand (`every_two_copies`, 4 minutes: 432 boards, 5,537 questions, 4,929 of them with every speed-up off too, none wrong).
+So are the boards of two copies of one card, 66 of them in the suite and all by hand (`every_two_copies`, 4 minutes: 432 boards, 5,537 questions, 4,929 of them with every speed-up off too, none wrong).
 
 **Which pairs of words are played** is the engine's to say, and part of the suite (`every_two_words_are_both_played_on_a_board`; #322). Two words are played together only when one
 line of the turn reaches both, each by a different card on the board: one Munkidori used once isn't Munkidori with itself. In tests the engine
@@ -465,7 +472,7 @@ suite, all by hand (`every_board_with_unknown_prizes`; `EVERY=7` asks one in 7).
 compared, 391 lower by thinning and none wrong. It stopped only on boards with two cards whose text wasn't read, those with a step the player may leave (16 questions, read since #321). The run of them all hasn't been done.
 
 The suite's tests of words, pairs and parts take about 10 s in all, #269's limit (2026-12-24, on 20 threads). They had grown to 16 s,
-so #322 cut the boards they ask from 130 of each kind to 65, and those with unknown prizes from 20 to 12.
+so #322 cut the boards they ask from 130 of each kind to 65 (66 since #323), and those with unknown prizes from 20 to 12.
 
 **When to run what** (#331). The small boards' runs by hand are these; each needs `-- --ignored --nocapture`
 after `cargo test --lib <name>`, from `solver/`:

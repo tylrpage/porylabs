@@ -1643,6 +1643,48 @@ impl<'c> Session<'c> {
         turn::retreat_short(self, player)
     }
 
+    /// Whether the player's Active could retreat with a card of this print put on top of it now when it
+    /// can't as it is, or for less (`turn::evolving_helps_retreat`). Where the card is isn't asked, nor
+    /// whether it may evolve the Active now.
+    pub fn evolving_helps_retreat(&self, player: Player, print: &str) -> bool {
+        turn::evolving_helps_retreat(self, player, print)
+    }
+
+    /// A copy of the position with a new card of `print` put on top of the player's Active, as the
+    /// turn's own evolving writes it (no rule checked, no trigger): so all that evolving ends has ended.
+    /// For queries only.
+    fn active_evolved(&self, player: Player, print: &str) -> Session<'c> {
+        let mut copy = self.clone();
+        let card = copy.new_id();
+        let new = crate::game::state::CardInfo {
+            owner: player,
+            card: Some(print.into()),
+        };
+        copy.state.cards.insert(card, new);
+        let me = &mut copy.state.players[player as usize];
+        me.hand.push(card);
+        let onto = me.active.as_ref().map(|pk| pk.stack[0]);
+        // A play being made has written its changes so far.
+        let so_far = match copy.building {
+            Some(_) => copy.finish(),
+            None => Ok(()),
+        };
+        so_far
+            .and_then(|()| copy.evolve(player, card, onto.expect("an Active")))
+            .expect("a card of the hand goes on the Active");
+        copy
+    }
+
+    /// The card goes from the hand onto the player's Pokémon `onto` (its bottom card).
+    fn evolve(&mut self, player: Player, card: Id, onto: Id) -> Result<(), EngineError> {
+        self.begin(ActionKind::Evolve { player, card, onto })?;
+        self.change(ChangeKind::Move {
+            cards: vec![card],
+            to: setup::at(crate::game::action::Zone::Stack { on: onto }),
+        })?;
+        self.finish()
+    }
+
     /// A copy of the position with `card` taken from its owner's hand, discard pile or the
     /// Pokémon it is attached to and put at `to` (or with `Put::Out`, taken out of play),
     /// nothing else done (no trigger, no rule
@@ -2274,6 +2316,13 @@ impl<'c> Session<'c> {
             note: Note::default(),
         };
         let face_down = face_down_now(&self.state);
+        // A card put onto a Pokémon or taken off one ends its Special Conditions (the fold).
+        let kept = match change.kind {
+            ChangeKind::Move { .. } | ChangeKind::FromDeck { .. } | ChangeKind::ToDeck { .. } => {
+                [0, 1].map(|player| continuous::kept_when_evolving(self, player))
+            }
+            _ => [None, None],
+        };
         apply_change(&mut self.state, &change, face_down).map_err(EngineError::Record)?;
         #[cfg(test)]
         self.change_made(&change.kind);
@@ -2283,6 +2332,17 @@ impl<'c> Session<'c> {
             .action
             .changes
             .push(change);
+        for (player, (pokemon, condition)) in kept.into_iter().enumerate().filter_map(|(p, k)| Some((p, k?)))
+        {
+            let active = self.state.players[player].active.as_ref();
+            if active.is_some_and(|pk| pk.stack[0] == pokemon && pk.conditions.rotation.is_none()) {
+                self.change(ChangeKind::Condition {
+                    pokemon,
+                    add: Some(condition),
+                    remove: None,
+                })?;
+            }
+        }
         Ok(())
     }
 

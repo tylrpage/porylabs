@@ -152,8 +152,8 @@ pub(crate) enum At {
     /// A card of a Pokémon's stack, not the whole Pokémon: what it evolved from, or the
     /// Evolution cards on top.
     Stack,
-    /// On top of a Pokémon in play, evolving it: it loses its Special Conditions and takes the new
-    /// card's Retreat Cost (`Relevance::frees_the_active`, the game's own evolving too).
+    /// On top of a Pokémon in play, evolving it: what that does for a retreat is the engine's
+    /// (`Relevance::frees_the_active`, the game's own evolving too).
     /// Only a Pokémon the engine lets evolve now (`Relevance::evolves_from`).
     Evolving(Onto),
     Attached(On),
@@ -1743,6 +1743,13 @@ fn changed<'a>(kind: &ContinuousKind) -> Does<'a> {
             }
             Restriction::NoAceSpec => Does::changes(Change::NoAceSpec),
             Restriction::NoSpecialConditions => Does::changes(Change::SpecialConditions),
+            Restriction::KeepsWhenEvolving(condition) => match condition {
+                ConditionKind::Confused => Does::nothing("a Confused Pokémon can retreat and attack"),
+                ConditionKind::Poisoned | ConditionKind::Burned => Does::nothing("damage between turns"),
+                ConditionKind::Asleep | ConditionKind::Paralyzed => {
+                    Does::not_known("evolving that doesn't let the Active retreat")
+                }
+            },
         },
     }
 }

@@ -727,6 +727,15 @@ pub fn after_the_opponent_takes_prizes(s: Session<'static>, count: u32) -> Sessi
 /// The session's record with one more node after its last, an action with no changes
 /// written by hand (a `useAbility` whose effect did nothing), reopened there.
 pub fn with_action(s: &Session, kind: ActionKind) -> Session<'static> {
+    with_action_and_changes(s, kind, Vec::new())
+}
+
+/// The same with these changes in the action.
+pub fn with_action_and_changes(s: &Session, kind: ActionKind, changes: Vec<ChangeKind>) -> Session<'static> {
+    let change = |kind| Change {
+        kind,
+        note: Note::default(),
+    };
     let mut record = s.record().clone();
     record.nodes.push(Node {
         set_up_from: None,
@@ -735,7 +744,7 @@ pub fn with_action(s: &Session, kind: ActionKind) -> Session<'static> {
         called: false,
         action: std::sync::Arc::new(Action {
             kind,
-            changes: Vec::new(),
+            changes: changes.into_iter().map(change).collect(),
             note: Note::default(),
         }),
     });

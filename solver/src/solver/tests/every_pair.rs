@@ -19,9 +19,9 @@ use super::board_filter::by_hand;
 use super::can_attack::can_attack;
 use super::described::{asked, in_play, label, lasting_words, parts, searched};
 use super::every_word::{
-    BOARDS_IN_SUITE, Board, Case, InPlayNow, MOST, MOST_IN_SUITE, Route, Spot, Used, Wants, assert_right,
-    assert_right_and_all_asked, board_for, can_start, card_of, defs, effects, moves, on_threads, passing,
-    run, scripts,
+    BOARDS_IN_SUITE, Board, Case, InPlayNow, MOST, MOST_IN_SUITE, Route, Spot, Stuck, Used, Wants,
+    assert_right, assert_right_and_all_asked, board_for, can_start, card_of, defs, effects, moves,
+    on_threads, passing, run, scripts,
 };
 use super::inert::{SOLROCK, SWITCH};
 use super::*;
@@ -228,7 +228,7 @@ pub(super) fn three_cards() -> Vec<Case> {
                     (clearer.print, at(ready(clearer)[0])),
                     (stopped.print, at(ready(stopped)[0])),
                 ];
-                let mut case = board_for(placed, &[], false);
+                let mut case = board_for(placed, &[], Stuck::No);
                 if ready(clearer).contains(&Spot::Active) {
                     case.board.hand.push(SWITCH);
                 }
@@ -263,8 +263,9 @@ pub(super) fn some_of_cards(which: impl Fn(&str, &str) -> bool, most: usize) -> 
             }
             for (meet, at_a, at_b) in starts(a, b) {
                 let placed = [(a.print, at_a), (b.print, at_b)];
-                // Asleep too where both can be used at once, as for a card on its own.
-                let asleep = (!meet).then_some(Active::Asleep);
+                // Stuck too where both can be used at once, as for a card on its own.
+                let stuck = [Stuck::Asleep, Stuck::CantRetreat].map(Active::Stuck);
+                let stuck = stuck.into_iter().filter(|_| !meet);
                 // And one that may get a card, where that sets off more of a text.
                 let gets = [a, b].into_iter().find_map(gives_to_active);
                 let is = |spot| placed.iter().any(|(_, at)| *at == spot);
@@ -272,16 +273,21 @@ pub(super) fn some_of_cards(which: impl Fn(&str, &str) -> bool, most: usize) -> 
                 let both_used = used(a, at_a) && used(b, at_b);
                 let gets = gets.filter(|_| both_used && !is(Spot::Active) && a.print != b.print);
                 let gets = gets.map(Active::Gets);
-                for active in [Active::Usual].into_iter().chain(asleep).chain(gets) {
+                for active in [Active::Usual].into_iter().chain(stuck).chain(gets) {
                     out.push((!meet, placed, active));
                 }
             }
         }
     }
-    out.sort_by_key(|(later, ..)| *later);
+    let held = |active: &Active| matches!(active, Active::Stuck(Stuck::CantRetreat));
+    out.sort_by_key(|(later, _, active)| (*later, held(active)));
     let made = |(_, placed, active): (bool, Starts, Active)| {
         let placed = placed.map(|(print, at)| (print, (at, Vec::new())));
-        let mut case = board_for(placed.to_vec(), &[], matches!(active, Active::Asleep));
+        let stuck = match active {
+            Active::Stuck(stuck) => stuck,
+            Active::Usual | Active::Gets(_) => Stuck::No,
+        };
+        let mut case = board_for(placed.to_vec(), &[], stuck);
         if let Active::Gets(filter) = active {
             let on = case.board.pokemon.iter().flat_map(|p| &p.stack);
             let on: Vec<&str> = on.map(|p| card_of(p).name.as_str()).collect();
@@ -301,7 +307,7 @@ pub(super) fn some_of_cards(which: impl Fn(&str, &str) -> bool, most: usize) -> 
 enum Active {
     /// As `board_for` has it.
     Usual,
-    Asleep,
+    Stuck(Stuck),
     /// A Basic that passes: it may get a card one of the texts attaches.
     Gets(Filter),
 }
@@ -663,7 +669,8 @@ fn lifted_by(kind: &ContinuousKind) -> &'static [Limit] {
             Restriction::NoAbilities { .. }
             | Restriction::NoKnockOutItselfAbilities
             | Restriction::NoAceSpec
-            | Restriction::NoSpecialConditions => &[],
+            | Restriction::NoSpecialConditions
+            | Restriction::KeepsWhenEvolving(_) => &[],
         },
     }
 }
@@ -1060,7 +1067,7 @@ fn one_munkidori_is_not_munkidori_with_itself() {
         let pokemon = [vec![(&[RIOLU][..], &[][..])], vec![on; munkidori]].concat();
         let case = Case {
             cards: vec![(MUNKIDORI, (Spot::Bench, Vec::new())); 2],
-            asleep: false,
+            stuck: Stuck::No,
             moved: None,
             board: Board {
                 counters: 6,

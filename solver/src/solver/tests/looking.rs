@@ -4,7 +4,7 @@
 //! reference (`every_word.rs`), which reads no description.
 
 use super::described::searched;
-use super::every_word::{Board, Case, InPlayNow, MOST, assert_right, run};
+use super::every_word::{Board, Case, InPlayNow, MOST, Stuck, assert_right, run};
 use super::inert::SOLROCK;
 use super::*;
 use crate::cards::testing::{DRAW_2_POKEMON, FILLER_STAGE_2 as F};
@@ -57,7 +57,7 @@ pub(super) fn has(board: Board, goal: Goal, odds: f64) {
     );
     let case = Case {
         cards: Vec::new(),
-        asleep: false,
+        stuck: Stuck::No,
         moved: None,
         board,
         goals: vec![goal],

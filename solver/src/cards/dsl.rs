@@ -2290,6 +2290,12 @@ pub fn no_special_conditions() -> ContinuousEffect {
     restriction(Restriction::NoSpecialConditions)
 }
 
+/// "Confused Pokémon … don't recover from that Special Condition when they evolve or devolve":
+/// `keeps_when_evolving(Confused)`. Every other Special Condition still ends then.
+pub fn keeps_when_evolving(condition: ConditionKind) -> ContinuousEffect {
+    restriction(Restriction::KeepsWhenEvolving(condition))
+}
+
 impl Target {
     /// Only the targets whose top card passes the filter ("each Tera Pokémon in play":
     /// `each_pokemon_in_play().that(pokemon().tera())`).

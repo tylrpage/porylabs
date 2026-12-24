@@ -326,7 +326,7 @@ const OPPONENTS: &str = "only the opponent's cards or Pokémon";
 
 /// The words whose hiding lowers no odds on these small boards, and why, or where they do.
 /// `every_part.rs` leaves out one part at a time, on more boards, and works out its reasons.
-pub(super) const NO_DIFFERENCE: [(&str, &str); 43] = [
+pub(super) const NO_DIFFERENCE: [(&str, &str); 44] = [
     ("EvolveEarly", EVERY_WORD),
     ("EvolveFromDeck", EVERY_WORD),
     ("if OpponentsActive", EVERY_WORD),
@@ -354,6 +354,7 @@ pub(super) const NO_DIFFERENCE: [(&str, &str); 43] = [
         "no card file gives the player's Active one that lets it retreat",
     ),
     ("NoAceSpec", "it only stops plays"),
+    ("KeepsWhenEvolving", "a Confused Pokémon can retreat and attack"),
     ("NoKnockOutItselfAbilities", "no Ability here is in the way"),
     ("HandToDeckBottom", OPPONENTS),
     ("OpponentDraws", OPPONENTS),

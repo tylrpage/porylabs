@@ -3,7 +3,7 @@
 
 use super::can_attack::{active, attach};
 use super::described::in_play;
-use super::every_word::{Board, Case, InPlayNow, MOST, assert_right, run};
+use super::every_word::{Board, Case, InPlayNow, MOST, Stuck, assert_right, run};
 use super::inert::{SOLROCK, SWITCH, contents, play_first};
 use super::*;
 
@@ -260,7 +260,7 @@ fn a_search_that_shows_which_supporter_finds_its_card_isnt_thinning() {
 fn the_forward_search_plays_a_search_for_the_prizes_it_shows() {
     let case = Case {
         cards: Vec::new(),
-        asleep: false,
+        stuck: Stuck::No,
         moved: None,
         board: prizes_unknown_board(
             &[POKE_PAD, CYRANO, COLRESS],

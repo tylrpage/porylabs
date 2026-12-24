@@ -608,6 +608,11 @@ fn continuous_kinds() -> Vec<(&'static str, &'static str, ContinuousEffect)> {
         ),
         ("cant_play_ace_spec", "", cant_play_ace_spec()),
         ("no_special_conditions", "", no_special_conditions()),
+        ("keeps_when_evolving", "Confused", keeps_when_evolving(Confused)),
+        ("keeps_when_evolving", "Poisoned", keeps_when_evolving(Poisoned)),
+        ("keeps_when_evolving", "Burned", keeps_when_evolving(Burned)),
+        ("keeps_when_evolving", "Asleep", keeps_when_evolving(Asleep)),
+        ("keeps_when_evolving", "Paralyzed", keeps_when_evolving(Paralyzed)),
     ]
 }
 

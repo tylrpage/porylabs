@@ -788,7 +788,11 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
   (an ACE SPEC card, `aceSpec` in `cards.json`). Festival Grounds has no reason: a protected
   Pokémon's Special Conditions are removed at the end of whichever action made the
   restriction apply (the Stadium's `playCard`, an `attachEnergy`), as `condition` changes in
-  that action, and a Special Condition put on it writes nothing. Card files: Flutter Mane
+  that action, and a Special Condition put on it writes nothing. "Confused Pokémon don't recover from that Special
+  Condition when they evolve or devolve" (Dizzying Valley PFL-88, `keeps_when_evolving(Confused)`) has no reason either: the
+  fold ends every Special Condition of a Pokémon that gets or loses a card of its stack, and the engine writes a `condition` change that adds
+  Confused again in the same action (`Session::change`), so evolving by an effect and devolving do too. The import of a
+  Live log doesn't keep it yet: it writes an evolution without the engine. Card files: Flutter Mane
   PRE-43, Psyduck ASC-39, Genesect SFA-40, Festival Grounds PRE-108,
   Tool Scrapper ASC-212 (`leaves_play`: a `Discard` choice of the Tools on both sides' Pokémon,
   each to its owner's discard pile).
@@ -813,6 +817,12 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
   lockout. The solver's Can attack reads it (`attack_ready`), and the position key holds the
   lockouts in force. Card files: Riolu ASC-112, Mega Lucario ex ASC-113 (Mega Brave),
   test-only Clinging Test Pokémon (the opponent's three).
+- **What evolving does for a retreat** (#323, `Session::evolving_helps_retreat`): whether the Active could retreat with a card put
+  on top of it when it can't as it is, or for less. The card may be anywhere, in the deck too. The engine puts a
+  new card of that print on the Active on a copy, by the same code as the turn's own evolving, and compares the two boards: what stops
+  a retreat whatever the cost (the check `Command::Retreat` makes), the Retreat Cost, the fewest attached Energy cards
+  that pay it, and effects on the cost that another hides now ("no Retreat Cost" over "{C} more"). Each is compared on its
+  own, since the others may still change this turn.
 - **Lasting effects of attacks** (M8 14): "During your opponent's next turn, prevent all
   damage done to this Pokémon by attacks", "… this Pokémon takes 30 less damage", "during your
   next turn, the Defending Pokémon takes 30 more damage", and any other continuous effect an

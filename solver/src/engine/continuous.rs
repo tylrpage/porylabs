@@ -3,6 +3,7 @@
 //! the ones that apply. Never stored: worked out from the board each time.
 
 use crate::cards::{self, CardEffect};
+use crate::game::action::ConditionKind;
 use crate::game::state::Pokemon;
 use crate::game::{Id, Player};
 
@@ -52,6 +53,9 @@ pub enum Restriction {
     /// The target Pokémon recovers from all Special Conditions and can't be affected by any
     /// (Festival Grounds): no command reason, the conditions are gone.
     NoSpecialConditions,
+    /// The target Pokémon doesn't recover from this Special Condition when it evolves or devolves
+    /// (Dizzying Valley): no command reason, the condition stays (`Session::change`).
+    KeepsWhenEvolving(ConditionKind),
 }
 
 /// Something about a Pokémon in play beyond its top card.
@@ -712,7 +716,9 @@ fn would_remove(s: &Session, placed: &Placed, whose: Player, target: Id) -> Opti
                 ..
             })) if a.knocks_out_itself
         ),
-        Restriction::NoAceSpec | Restriction::NoSpecialConditions => false,
+        Restriction::NoAceSpec | Restriction::NoSpecialConditions | Restriction::KeepsWhenEvolving(_) => {
+            false
+        }
     };
     (covered && applies(s, placed, whose, target)).then_some(match restriction {
         Restriction::NoKnockOutItselfAbilities => Reason::KnockOutAbilityLost,
@@ -819,6 +825,17 @@ pub(crate) fn protected_from_conditions(s: &Session, bottom: Id) -> bool {
         .iter()
         .filter(|p| p.effect.kind == ContinuousKind::Restriction(Restriction::NoSpecialConditions))
         .any(|p| applies(s, p, whose, bottom))
+}
+
+/// The player's Active and its Special Condition of those that turn the card, if a restriction that
+/// works keeps it there as the Pokémon evolves or devolves (Dizzying Valley).
+pub(crate) fn kept_when_evolving(s: &Session, player: Player) -> Option<(Id, ConditionKind)> {
+    let active = s.state.players[player as usize].active.as_ref()?;
+    let (bottom, condition) = (active.stack[0], active.conditions.rotation?);
+    let keeps = ContinuousKind::Restriction(Restriction::KeepsWhenEvolving(condition));
+    let mut all = in_play(s).into_iter();
+    all.any(|p| p.effect.kind == keeps && applies(s, &p, player, bottom))
+        .then_some((bottom, condition))
 }
 
 /// Whether a modifier that works lets the Pokémon (by its bottom card) use an attack twice a
@@ -1161,6 +1178,11 @@ pub(crate) fn attack_cost_of(s: &Session, player: Player, bottom: Id, position: 
     Some(modified_cost(&attack.cost, &changes))
 }
 
+/// The Retreat Cost modifiers that apply to the player's Active.
+pub(crate) fn retreat_changes(s: &Session, player: Player) -> Vec<&'static CostChange> {
+    cost_changes(s, player, retreat_change, None)
+}
+
 /// The player's Active's Retreat Cost, in {C}: its top card's printed cost with the Retreat
 /// Cost modifiers that apply (`modified_cost`).
 pub(crate) fn retreat_cost(s: &Session, player: Player) -> u32 {
@@ -1173,7 +1195,7 @@ pub(crate) fn retreat_cost(s: &Session, player: Player) -> u32 {
         .and_then(|&id| s.card(id))
         .and_then(|c| c.retreat)
         .unwrap_or(0);
-    let changes = cost_changes(s, player, retreat_change, None);
+    let changes = retreat_changes(s, player);
     if changes.is_empty() {
         return printed;
     }

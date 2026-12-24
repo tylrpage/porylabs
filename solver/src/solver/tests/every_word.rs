@@ -23,8 +23,9 @@ use super::inert::{SOLROCK, SWITCH, contents};
 use super::*;
 use crate::card_data::{Card, Kind};
 use crate::cards::dsl::UsedFrom;
+use crate::cards::testing::{with_action, with_action_and_changes};
 use crate::cards::{self, BenchTrigger, CardDef, CardEffect, Script};
-use crate::engine::continuous::Role;
+use crate::engine::continuous::{DURING_NEXT_TURN, Role};
 use crate::engine::{
     AttachAmong, AttachFrom, BenchedPokemon, Command, Condition, ContinuousEffect, ContinuousKind, Effect,
     Filter, Leaving, LeavingFrom, LookTo, ModifierKind, Outcome, Pause, Rest, Share, Trigger, Whose,
@@ -39,6 +40,7 @@ use crate::solver::{Expand, Place, Question, SolveError, Thinning, odds_with_kno
 const ABRA: &str = "MEG-54";
 const MIST: &str = "TEF-161"; // Special Energy: nothing of it matters on the player's turn
 const PSYCHIC: &str = "MEE-5";
+const YVELTAL: &str = "MEG-88"; // its first attack: the Defending Pokémon can't retreat
 const BOSS_S_ORDERS: &str = "ASC-183";
 /// A Stage 2 that evolves from nothing, and has no text: it fills the deck, the prizes and the hand.
 const FILLER: &str = crate::cards::testing::FILLER_STAGE_2;
@@ -57,7 +59,7 @@ pub(super) const MOST: u64 = 600_000;
 
 /// The most boards a test of the suite asks questions of, evenly spread: a number, not a share, so that the
 /// suite takes no longer as card files are added.
-pub(super) const BOARDS_IN_SUITE: usize = 65;
+pub(super) const BOARDS_IN_SUITE: usize = 66;
 
 /// The same for the boards whose prizes the player doesn't know, whose questions take longer.
 const UNKNOWN_IN_SUITE: usize = 12;
@@ -683,6 +685,11 @@ pub(super) struct Board {
     pub(super) top: Vec<&'static str>,
     pub(super) bottom: Vec<&'static str>,
     pub(super) asleep: bool,
+    /// An attack the player's Active used on their last turn, and one of the opponent's on theirs, by a
+    /// Pokémon that is on their Bench now: the attack's place on the card. Only what it leaves for this
+    /// turn is on the board, none of its damage.
+    pub(super) attacked: Option<usize>,
+    pub(super) attacked_by: Option<(&'static str, usize)>,
     /// The damage counters on the Active.
     pub(super) counters: u32,
     pub(super) their_prizes: Option<u32>,
@@ -722,7 +729,7 @@ impl Board {
         let mut add = |what: String, mut board: Board| {
             let stack = vec![DRAW_2_POKEMON];
             // In the Active Spot where nothing asks who is there: then it is no Pokémon on the Bench.
-            if !self.asleep && board.pokemon[0].stack == [RIOLU] {
+            if !self.asleep && self.attacked_by.is_none() && board.pokemon[0].stack == [RIOLU] {
                 board.pokemon[0].stack = stack;
                 if !out.iter().any(|(w, _)| *w == what) {
                     out.push((what, board));
@@ -876,6 +883,7 @@ impl Board {
             their_hand[1] = benched;
         }
         theirs.extend(self.on_theirs.iter().map(|p| (*p, 1)));
+        theirs.extend(self.attacked_by.map(|(p, _)| (p, 1)));
         let mut s = against(
             1,
             Side {
@@ -917,9 +925,16 @@ impl Board {
         for print in self.theirs.map(|_| GUARD_TOOL).iter().chain(&self.on_theirs) {
             deal.deal_to(1, print, Zone::Attached { on });
         }
+        let attacker = self
+            .attacked_by
+            .map(|(p, at)| (deal.deal_to(1, p, Zone::Bench), p, at));
         s = with_changes(&s, deal.changes);
+        if let Some(at) = self.attacked {
+            s = with_attack(&s, 0, bottoms[0], self.pokemon[0].stack.last().unwrap(), at, None);
+        } else {
+            s.submit(Command::EndTurn).unwrap();
+        }
         // The opponent's turn, then yours.
-        s.submit(Command::EndTurn).unwrap();
         while s.pause() != &Pause::Commands(0) {
             match s.pause().clone() {
                 Pause::Commands(_) => {
@@ -928,7 +943,13 @@ impl Board {
                         let gone = lost.find(|id| s.state().print_of(*id) == Some(gone)).unwrap();
                         s = with_action(&s, ActionKind::KnockOut { pokemon: gone });
                     }
-                    s.submit(Command::EndTurn).unwrap();
+                    let Some((attacker, print, at)) = attacker else {
+                        s.submit(Command::EndTurn).unwrap();
+                        continue;
+                    };
+                    let bench = attacker;
+                    s = with_changes(&s, vec![ChangeKind::Switch { player: 1, bench }]);
+                    s = with_attack(&s, 1, attacker, print, at, Some(on));
                 }
                 Pause::Chance(_) => {
                     let drawn = [FILLER, MAKUHITA].map(|p| Outcome::Cards(prints(&[p])));
@@ -983,6 +1004,31 @@ impl Board {
     }
 }
 
+/// The attack at this place on the card, written by hand with the lasting effects it leaves and none of
+/// its damage; then `back` comes into its player's Active Spot. It ends the turn.
+fn with_attack(
+    s: &Session,
+    player: Player,
+    pokemon: Id,
+    print: &str,
+    at: usize,
+    back: Option<Id>,
+) -> Session<'static> {
+    let script = cards::attack_script(card_of(print), at).expect("a script");
+    let lasting = (0..script.lasting().len()).map(|i| ChangeKind::Choose {
+        what: DURING_NEXT_TURN.into(),
+        value: i.to_string(),
+    });
+    let back = back.map(|bench| ChangeKind::Switch { player, bench });
+    let kind = ActionKind::Attack {
+        player,
+        pokemon,
+        attack: at as u8,
+        from: None,
+    };
+    with_action_and_changes(s, kind, lasting.chain(back).collect())
+}
+
 /// Changes written by hand, new cards numbered on.
 struct Deal {
     changes: Vec<ChangeKind>,
@@ -1029,11 +1075,29 @@ impl Deal {
 /// Where a card starts, and the kinds of move that bring it from there.
 pub(super) type Route = (Spot, Vec<Kinds>);
 
+/// What stops the Active of a board from retreating until it evolves.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Stuck {
+    #[default]
+    No,
+    Asleep,
+    /// The opponent's last attack says that it can't retreat.
+    CantRetreat,
+}
+
+impl Stuck {
+    pub(super) const EACH: [Stuck; 3] = [Stuck::No, Stuck::Asleep, Stuck::CantRetreat];
+
+    pub(super) fn is(self) -> bool {
+        self != Stuck::No
+    }
+}
+
 /// A board, and the questions asked on it.
 pub(super) struct Case {
     /// The cards it is for, each with where it starts.
     pub(super) cards: Vec<(&'static str, Route)>,
-    pub(super) asleep: bool,
+    pub(super) stuck: Stuck,
     /// What is elsewhere than on the cards' own board (`to_draw`).
     pub(super) moved: Option<String>,
     pub(super) board: Board,
@@ -1043,12 +1107,16 @@ pub(super) struct Case {
 impl Case {
     pub(super) fn name(&self) -> String {
         let cards: Vec<String> = self.cards.iter().map(|(p, r)| Self::placed(p, r)).collect();
-        let asleep = if self.asleep { ", the Active Asleep" } else { "" };
+        let stuck = match self.stuck {
+            Stuck::No => "",
+            Stuck::Asleep => ", the Active Asleep",
+            Stuck::CantRetreat => ", the Active can't retreat",
+        };
         let moved = self
             .moved
             .as_ref()
             .map_or(String::new(), |what| format!(", {what}"));
-        format!("{}{asleep}{moved}", cards.join(" with "))
+        format!("{}{stuck}{moved}", cards.join(" with "))
     }
 
     fn placed(print: &str, (start, by): &Route) -> String {
@@ -1154,7 +1222,7 @@ fn left_out(print: &'static str) -> Vec<(Spot, Option<Kinds>, &'static str)> {
 }
 
 /// The board for a route: the card, and the cards that bring it.
-fn case(print: &'static str, route: Route, asleep: bool) -> Case {
+fn case(print: &'static str, route: Route, stuck: Stuck) -> Case {
     let mut brought: Vec<(&'static str, Used)> = Vec::new();
     for kind in &route.1 {
         brought.extend(carrier(*kind, print));
@@ -1168,7 +1236,7 @@ fn case(print: &'static str, route: Route, asleep: bool) -> Case {
             .find(|(d, _, f)| d.print != print && !f.passes(card_of(print)));
         brought.extend(other.map(|(d, used, _)| (d.print, used)));
     }
-    board_for(vec![(print, route)], &brought, asleep)
+    board_for(vec![(print, route)], &brought, stuck)
 }
 
 /// The board that has these cards where they start, `brought` ready to be used, and what the
@@ -1176,11 +1244,12 @@ fn case(print: &'static str, route: Route, asleep: bool) -> Case {
 pub(super) fn board_for(
     placed: Vec<(&'static str, Route)>,
     brought: &[(&'static str, Used)],
-    asleep: bool,
+    stuck: Stuck,
 ) -> Case {
     let names: Vec<&str> = placed.iter().map(|(p, _)| card_of(p).name.as_str()).collect();
     let mut b = Board {
-        asleep,
+        asleep: stuck == Stuck::Asleep,
+        attacked_by: (stuck == Stuck::CantRetreat).then_some((YVELTAL, 0)),
         // More than any one draw takes, so that a card more or fewer drawn changes the odds.
         deck: [&[SOLROCK][..], &[FILLER; 7]].concat(),
         hand: vec![FIGHTING],
@@ -1424,13 +1493,20 @@ pub(super) fn board_for(
     let spots = placed.iter().filter(|(print, route)| match route.0 {
         Spot::Bench => true,
         Spot::Active | Spot::Opponents => false,
-        _ => card_of(print).evolves_from.is_some() && !asleep,
+        _ => card_of(print).evolves_from.is_some() && !stuck.is(),
     });
     b.pokemon.truncate(6 - spots.count());
     for (i, (print, route)) in placed.iter().enumerate() {
         // Two copies of a card are two Pokémon, or need two to evolve from.
         let copies = placed[..=i].iter().filter(|(p, _)| p == print).count();
-        put(&mut b, print, route, brought, asleep && i == 0, copies);
+        put(
+            &mut b,
+            print,
+            route,
+            brought,
+            if i == 0 { stuck } else { Stuck::No },
+            copies,
+        );
     }
     if twice {
         // One attachment a turn, so the second has its Energy; each has its Tool.
@@ -1513,7 +1589,7 @@ pub(super) fn board_for(
     });
     Case {
         cards: placed,
-        asleep,
+        stuck,
         moved: None,
         board: b,
         goals,
@@ -1544,7 +1620,7 @@ fn put(
     print: &'static str,
     route: &Route,
     brought: &[(&'static str, Used)],
-    asleep: bool,
+    stuck: Stuck,
     copies: usize,
 ) {
     let card = card_of(print);
@@ -1560,10 +1636,10 @@ fn put(
     };
     // One used from the hand gets into play by its own text, and needs none to evolve from. The board of an
     // Asleep Active has it evolve that, and a second copy use its text.
-    let own_way = used_from_hand(print) && (copies > 1 || !asleep);
+    let own_way = used_from_hand(print) && (copies > 1 || !stuck.is());
     let put_below = |b: &mut Board| {
         if !below.is_empty() && !own_way {
-            match asleep {
+            match stuck.is() {
                 true => b.pokemon[0].stack = below.clone(),
                 false => b.bench_up_to(copies, below.clone()),
             }
@@ -1614,11 +1690,11 @@ pub(super) fn to_draw() -> Vec<Case> {
     let mut out = Vec::new();
     for def in defs() {
         for (start, by) in routes(def.print).into_iter().filter(|(_, by)| by.is_empty()) {
-            for asleep in [false, true] {
-                let case = || case(def.print, (start, by.clone()), asleep);
+            for stuck in Stuck::EACH {
+                let case = || case(def.print, (start, by.clone()), stuck);
                 let mut own = case().board;
                 // Free to retreat once it is awake: nothing else is asked of it.
-                if asleep && own.pokemon[0].stack == [RIOLU] {
+                if stuck.is() && own.pokemon[0].stack == [RIOLU] {
                     let free = |c: &&Card| {
                         c.stage.as_deref() == Some("Basic")
                             && c.abilities.is_empty()
@@ -1628,7 +1704,7 @@ pub(super) fn to_draw() -> Vec<Case> {
                 }
                 let mut boards = own.with_one_to_draw(def.print);
                 if let Some((basic, evolved)) = Wants::cheaper_once_evolved(def)
-                    && !asleep
+                    && !stuck.is()
                 {
                     let mut board = own.clone();
                     board.pokemon[0] = InPlayNow {
@@ -1661,15 +1737,16 @@ pub(super) fn to_draw() -> Vec<Case> {
     out
 }
 
-/// The boards of one card: one for each route, and one more with the Active Asleep where no other card
-/// brings it.
+/// The boards of one card: one for each route, and where no other card brings it, one more with the
+/// Active Asleep and one with it unable to retreat.
 pub(super) fn cases_of(print: &'static str) -> Vec<Case> {
     let mut out = Vec::new();
     for route in routes(print) {
         let alone = route.1.is_empty();
-        out.push(case(print, route.clone(), false));
+        out.push(case(print, route.clone(), Stuck::No));
         if alone {
-            out.push(case(print, route, true));
+            out.push(case(print, route.clone(), Stuck::Asleep));
+            out.push(case(print, route, Stuck::CantRetreat));
         }
     }
     out
@@ -1691,10 +1768,12 @@ pub(super) fn cases() -> Vec<Case> {
                     .filter_map(|(_, _, f)| passing(&f, &[]));
                 let print = found.find(|p| carrier(kind, p).is_some());
                 let print = print.unwrap_or_else(|| panic!("no card for {start:?}, {kind:?}"));
-                out.push(case(print, (start, vec![kind]), false));
+                out.push(case(print, (start, vec![kind]), Stuck::No));
             }
         }
     }
+    // Last, so that the suite's evenly spaced boards are of each state.
+    out.sort_by_key(|case| case.stuck == Stuck::CantRetreat);
     out
 }
 

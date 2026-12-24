@@ -192,12 +192,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
         }
         Step::Evolve { player, card, onto } => {
             let onto = bottom(s, player, onto);
-            s.begin(ActionKind::Evolve { player, card, onto })?;
-            s.change(ChangeKind::Move {
-                cards: vec![card],
-                to: at(Zone::Stack { on: onto }),
-            })?;
-            s.finish()?;
+            s.evolve(player, card, onto)?;
             Ok(None)
         }
         Step::Retreat { player, to } => match retreat_ways(s, player) {
@@ -651,10 +646,7 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
             if !me.bench.iter().any(|pk| pk.stack.contains(&to)) {
                 return Err(Reason::NotOnBench);
             }
-            stopped_by_condition(s, player)?;
-            if super::lockout::lockouts(s, player).retreat_locked(active_bottom(s, player)) {
-                return Err(Reason::RetreatLockedOut);
-            }
+            retreat_barred(s, player)?;
             if retreated_this_turn(&s.state, player) {
                 return Err(Reason::AlreadyRetreated);
             }
@@ -694,6 +686,16 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
         Command::UseStadium => super::playing::check_stadium_use(s, player),
         Command::EndTurn => Ok(()),
         Command::PlaceStart { .. } => Err(Reason::NotNow),
+    }
+}
+
+/// What on the player's Active stops it from retreating, whatever the cost: a Special Condition, or a
+/// lockout from last turn's attack.
+fn retreat_barred(s: &Session, player: Player) -> Result<(), Reason> {
+    stopped_by_condition(s, player)?;
+    match super::lockout::lockouts(s, player).retreat_locked(active_bottom(s, player)) {
+        true => Err(Reason::RetreatLockedOut),
+        false => Ok(()),
     }
 }
 
@@ -1152,6 +1154,50 @@ pub(super) fn retreat_short(s: &Session, player: Player) -> Option<u32> {
         .map(|(_, u)| u.len() as u32)
         .sum();
     Some(cost.saturating_sub(units).max(1))
+}
+
+/// Whether the player's Active could retreat with this card put on top of it now when it can't as it is,
+/// or for less (`docs/engine.md`, "What evolving does for a retreat"). Both boards are asked the same,
+/// so what evolving ends and what it doesn't is only in how the engine evolves a Pokémon.
+///
+/// Each thing a retreat asks for is compared on its own, since the others may still change this turn: what stops
+/// it whatever the cost, the cost, how few of the Energy attached pay it, and an effect on the
+/// cost that another hides now (one more, while the cost is set to none). Which Pokémon is on the Bench and
+/// whether the turn's retreat was made aren't asked: evolving changes neither.
+pub(super) fn evolving_helps_retreat(s: &Session, player: Player, print: &str) -> bool {
+    if s.state.players[player as usize].active.is_none() {
+        return false;
+    }
+    let barred = |s: &Session| retreat_barred(s, player).is_err();
+    let cost = |s: &Session| super::continuous::retreat_cost(s, player);
+    let effects = |s: &Session| {
+        let changes = super::continuous::retreat_changes(s, player);
+        let more = |c: &&&super::continuous::CostChange| matches!(c, super::continuous::CostChange::More(_));
+        let dearer = changes.iter().filter(more).count();
+        (dearer, changes.len() - dearer)
+    };
+    let (barred_now, cost_now, (dearer, cheaper)) = (barred(s), cost(s), effects(s));
+    let then = s.active_evolved(player, print);
+    let (dearer_then, cheaper_then) = effects(&then);
+    (barred_now && !barred(&then))
+        || cost(&then) < cost_now
+        || dearer_then < dearer
+        || cheaper_then > cheaper
+        || match (fewest_that_pay(s, player), fewest_that_pay(&then, player)) {
+            (Some(now), Some(then)) => then < now,
+            (None, then) => then.is_some(),
+            (Some(_), None) => false,
+        }
+}
+
+/// The fewest of the Energy cards attached to the Active that pay its Retreat Cost; `None` when they
+/// can't.
+fn fewest_that_pay(s: &Session, player: Player) -> Option<usize> {
+    match retreat_ways(s, player) {
+        RetreatWays::None => None,
+        RetreatWays::One(energy) => Some(energy.len()),
+        RetreatWays::Choice(choice) => Some(choice.min as usize),
+    }
 }
 
 /// How the Active's Retreat Cost can be paid (`docs/engine.md`, "Provides"): by discarding a

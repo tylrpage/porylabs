@@ -199,6 +199,21 @@ mod tests {
         assert_checks(&s);
     }
 
+    /// Hariyama's 3 is Makuhita's 2 and 1 more, so it is no less; what Tangle adds goes all the same, and
+    /// counts where Latias ex hides it: a Basic has no Retreat Cost.
+    #[test]
+    fn evolving_helps_a_retreat_that_tangle_makes_dearer() {
+        const RIOLU: &str = "ASC-112"; // Retreat 2
+        const LUCARIO: &str = "30C-83"; // Stage 1 from Riolu; Retreat 2
+        const LATIAS_EX: &str = "SSP-76";
+        for bench in [MAKUHITA, LATIAS_EX] {
+            let s = after_your(TANGLE, &[LASTING_POKEMON], 0, &[RIOLU, bench], 1);
+            assert!(s.evolving_helps_retreat(1, LUCARIO), "{bench} on the Bench");
+            let s = after_your(JAB, &[LASTING_POKEMON], 0, &[RIOLU, bench], 1);
+            assert!(!s.evolving_helps_retreat(1, LUCARIO), "{bench} on the Bench");
+        }
+    }
+
     #[test]
     fn tangle_ends_when_the_defending_pokemon_moves_to_the_bench() {
         let mut s = after_your(

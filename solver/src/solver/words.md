@@ -17,7 +17,7 @@ Each row is a value of the word's fields, and what its description says:
 
 What a card may do now, what it costs and which cards it takes at least are the engine's.
 
-**201 words: 123 read, 64 needing nothing, 14 not known for some value** (6 of those only for what they may bring besides what is read).
+**202 words: 123 read, 64 needing nothing, 15 not known for some value** (6 of those only for what they may bring besides what is read).
 
 ## Not known
 
@@ -31,12 +31,14 @@ What a card may do now, what it costs and which cards it takes at least are the 
 - `look_at_top` to `Bench`, not known: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `during_this_turn` `can_evolve_the_turn_played`, `can_evolve_on_your_first_turn_or_the_turn_played`: **not known**: a Pokémon that may evolve early for the rest of a turn
 - `during_this_turn` `hp` (more), `hp` (more) for the opponent's Active, `hp` (less), `hp` (less) for the opponent's Active: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
+- `during_this_turn` `keeps_when_evolving` (Asleep), `keeps_when_evolving` (Asleep) for the opponent's Active, `keeps_when_evolving` (Paralyzed), `keeps_when_evolving` (Paralyzed) for the opponent's Active: **not known**: evolving that doesn't let the Active retreat
 - `unclassified`: **not known**: a kind of effect nobody has read
 - `you_played_this_turn`: **not known**: which Supporter the player has played this turn
 - `damage_counters`: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
 - `damage_counters_for_each`: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
 - `move_damage_counters`: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
 - `hp` more, less: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
+- `keeps_when_evolving` Asleep, Paralyzed: **not known**: evolving that doesn't let the Active retreat
 
 ## Every word
 
@@ -447,6 +449,9 @@ The effects that move cards.
 - `no_abilities`, `no_abilities` for the opponent's Active, `no_abilities_except`, `no_abilities_except` for the opponent's Active, `no_knock_out_itself_abilities`, `no_knock_out_itself_abilities` for the opponent's Active (read alike: which one isn't read): takes Abilities away
 - `cant_play_ace_spec`, `cant_play_ace_spec` for the opponent's Active (read alike: which one isn't read): stops ACE SPEC cards
 - `no_special_conditions`, `no_special_conditions` for the opponent's Active (read alike: which one isn't read): changes the Active's Special Conditions
+- `keeps_when_evolving` (Confused), `keeps_when_evolving` (Confused) for the opponent's Active: nothing: a Confused Pokémon can retreat and attack
+- `keeps_when_evolving` (Poisoned), `keeps_when_evolving` (Poisoned) for the opponent's Active, `keeps_when_evolving` (Burned), `keeps_when_evolving` (Burned) for the opponent's Active: nothing: damage between turns
+- `keeps_when_evolving` (Asleep), `keeps_when_evolving` (Asleep) for the opponent's Active, `keeps_when_evolving` (Paralyzed), `keeps_when_evolving` (Paralyzed) for the opponent's Active: **not known**: evolving that doesn't let the Active retreat
 
 </details>
 
@@ -1296,7 +1301,7 @@ What an attack or an effect does to Pokémon rather than to where cards are.
 </details>
 
 <details>
-<summary><b>Continuous effects</b> (43 words: 24 read, 18 needing nothing, 1 not known for some value)</summary>
+<summary><b>Continuous effects</b> (44 words: 24 read, 18 needing nothing, 2 not known for some value)</summary>
 
 Modifiers and restrictions of a card in play, or of a play "during this turn".
 
@@ -1409,6 +1414,15 @@ Modifiers and restrictions of a card in play, or of a play "during this turn".
 <summary><code>in_the_active_spot</code>: read</summary>
 
 - makes a Retreat Cost less; in force while its card is: attached to a Pokémon; needs its Pokémon Active
+
+</details>
+
+<details>
+<summary><code>keeps_when_evolving</code>: not known for some values</summary>
+
+- Confused: nothing: a Confused Pokémon can retreat and attack
+- Poisoned, Burned: nothing: damage between turns
+- Asleep, Paralyzed: **not known**: evolving that doesn't let the Active retreat
 
 </details>
 

@@ -5,7 +5,7 @@
 
 use super::can_attack::can_attack;
 use super::described::{in_play, searched};
-use super::every_word::{Board, Case, InPlayNow, MOST, assert_right, run};
+use super::every_word::{Board, Case, InPlayNow, MOST, Stuck, assert_right, run};
 use super::inert::SOLROCK;
 use super::*;
 use crate::cards::testing::{
@@ -79,7 +79,7 @@ fn has(board: Board, goals: &[(Goal, f64)]) {
     }
     let case = Case {
         cards: Vec::new(),
-        asleep: false,
+        stuck: Stuck::No,
         moved: None,
         board,
         goals: goals.iter().map(|(goal, _)| goal.clone()).collect(),

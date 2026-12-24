@@ -104,8 +104,9 @@ struct Turn<'a> {
     stacked: BTreeSet<&'a str>,
     /// Cards are in a known place in the player's deck (its top or bottom).
     placed: bool,
-    /// The Active is Asleep, Confused or Paralyzed.
-    stuck: bool,
+    /// The name of the player's Active with each of their prints that, put on top of it as the board is,
+    /// would let it retreat when it can't, or for less, by the engine (`Session::evolving_helps_retreat`).
+    helps_retreat: BTreeSet<(&'a str, &'a str)>,
     /// The names of the player's Pokémon that have.
     hurt: BTreeSet<&'a str>,
     /// The names in `in_play` on the Bench.
@@ -880,10 +881,16 @@ impl<'a> Relevance<'a> {
                 .filter_map(|&id| card(id).map(|c| c.name.as_str()))
                 .collect(),
             placed: !me.deck.top.is_empty() || !me.deck.bottom.is_empty(),
-            stuck: me
-                .active
-                .as_ref()
-                .is_some_and(|pk| pk.conditions.rotation.is_some()),
+            helps_retreat: {
+                let active = me.active.as_ref();
+                let active = active.and_then(|pk| Some(card(*pk.stack.last()?)?.name.as_str()));
+                let onto = active.into_iter().flat_map(|name| {
+                    let prints = self.that_evolve(name).into_iter();
+                    prints.map(move |i| (name, self.prints[i].0))
+                });
+                onto.filter(|(_, print)| s.evolving_helps_retreat(self.player, print))
+                    .collect()
+            },
             hurt: mine()
                 .filter(|(pk, _)| pk.counters > 0)
                 .map(|(_, c)| c.name.as_str())
@@ -1492,7 +1499,7 @@ impl<'a> Relevance<'a> {
                 && matches!(m.to, At::Evolving(_))
                 && m.cards.passes(card)
                 && self.may_be_at(m.from, now, i)
-                && self.frees_the_active(m.to, now, card)
+                && self.frees_the_active(m.to, now, print, card)
         };
         let by_the_rules = || now.game.iter().any(|play| play.moves().any(frees));
         let by_an_effect = || self.any_run(now, |run| run.moves().any(frees));
@@ -1703,11 +1710,12 @@ impl<'a> Relevance<'a> {
         now.stadium.iter().any(is)
     }
 
-    /// Whether evolving into this card may let the Active retreat: the Pokémon loses its Special
-    /// Conditions and takes the card's Retreat Cost, printed and as effects change it, and an Energy on it
-    /// may provide more. Any Pokémon
-    /// that may evolve now counts, since a switch may make it Active first.
-    fn frees_the_active(&self, to: At, now: &Now<'a, '_>, card: &Card) -> bool {
+    /// Whether evolving into this card may let the Active retreat when it can't, or for less. For the
+    /// Active as the board is, the engine says (`Turn::helps_retreat`). For what may still come before the card is
+    /// put on, the cards do: another Pokémon that may be the Active by then takes the card's
+    /// Retreat Cost, printed and as effects that may come change it, and an Energy that may be
+    /// attached may provide more on it.
+    fn frees_the_active(&self, to: At, now: &Now<'a, '_>, print: &'a str, card: &Card) -> bool {
         self.evolves_from(to, card, now).any(|name| {
             let printed = |from: &Card| card.retreat.unwrap_or(0) < from.retreat.unwrap_or(0);
             let pays_more = |from: &Card| {
@@ -1716,8 +1724,18 @@ impl<'a> Relevance<'a> {
             };
             let cheaper =
                 |from: &Card| printed(from) || pays_more(from) || self.an_effect_favors(card, from, now);
-            now.stuck || self.cards.named(name).iter().any(|from| cheaper(from))
+            now.helps_retreat.contains(&(name, print))
+                || self.cards.named(name).iter().any(|from| cheaper(from))
         })
+    }
+
+    /// The player's prints that some way to evolve puts on a Pokémon of this name.
+    fn that_evolve(&self, name: &str) -> Vec<usize> {
+        let ways = [Onto::EvolvesFrom, Onto::EvolvesFromAnyTurn, Onto::SkippingStage1];
+        let goes = |card: &Card| ways.iter().any(|onto| onto.takes(self.cards, card, name));
+        (0..self.prints.len())
+            .filter(|&i| goes(self.prints[i].2))
+            .collect()
     }
 
     /// Whether an effect that is in force, or may be before the turn ends, tells the two Pokémon
