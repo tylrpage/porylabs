@@ -15,7 +15,7 @@ use crate::engine::{Command, Session};
 use crate::game::{Id, Print};
 
 pub(super) fn is_unread(card: &Card) -> bool {
-    card.kind != Kind::Pokemon && !card.rules.is_empty() && cards::of(&card.id).is_none()
+    card.kind != Kind::Pokemon && !card.all_text().is_empty() && cards::of(&card.id).is_none()
 }
 
 /// The unread cards in play where a search starts, each with the bottom card of the Pokémon it is on
