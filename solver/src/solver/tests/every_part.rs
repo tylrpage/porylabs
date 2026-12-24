@@ -261,19 +261,17 @@ fn removed(l: Left) -> Option<&'static CardDef> {
             },
             Effect::Modes { modes, may } => {
                 let mut at = may;
-                let modes = modes.into_iter().map(|mode| {
-                    let mut left = Vec::new();
-                    for (i, e) in mode.into_iter().enumerate() {
-                        match walk(e, says, is, l, any) {
-                            Some(e) => left.push(e),
-                            // The step that may be left is one place earlier.
-                            None => at = at.map(|step| step - usize::from(i < step)),
-                        }
+                let mut kept = Vec::new();
+                for mode in modes {
+                    let left: Vec<_> = mode.into_iter().map(|e| walk(e, says, is, l, any)).collect();
+                    if let Some(step) = may {
+                        // Without the step that may be left there is no choice, nor what follows from it.
+                        left[step].as_ref()?;
+                        at = Some(left[..step].iter().flatten().count());
                     }
-                    left
-                });
-                let modes = modes.collect();
-                Effect::Modes { modes, may: at }
+                    kept.push(left.into_iter().flatten().collect());
+                }
+                Effect::Modes { modes: kept, may: at }
             }
             Effect::ThisTurn(e) if Word::of_continuous(&e) == l.word => {
                 *any = true;

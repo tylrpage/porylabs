@@ -379,6 +379,19 @@ fn ways(steps: &[Steps], at: usize) -> Vec<Vec<usize>> {
 }
 
 impl<'a> Play<'a> {
+    /// The steps that run, or that the player may have to choose, once the play is made: all but those of a
+    /// choice they may leave.
+    pub(crate) fn cant_be_left(&self) -> impl Iterator<Item = &Steps<'a>> {
+        let kept = |at: usize| {
+            let mut above = std::iter::successors(Some(at), |&at| Some(self.steps[at].option?.within));
+            above.all(|at| self.steps[at].option.is_none_or(|option| option.must))
+        };
+        self.steps
+            .iter()
+            .enumerate()
+            .filter_map(move |(at, steps)| kept(at).then_some(steps))
+    }
+
     /// All it may move, whichever options are taken.
     pub(crate) fn moves(&self) -> impl Iterator<Item = &Move<'a>> {
         self.steps.iter().flat_map(|steps| &steps.does.moves)

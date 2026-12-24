@@ -25,6 +25,7 @@ const BOSS: &str = "ASC-183";
 const NIGHT_STRETCHER: &str = "ASC-196"; // a Pokémon or a Basic Energy from the discard pile
 const SECRET_BOX: &str = "TWM-163"; // discard 3: an Item, a Tool, a Supporter and a Stadium from the deck
 const AIR_BALLOON: &str = "ASC-181"; // Tool
+const LUCKY_HELMET: &str = "TWM-158"; // Tool
 const KIERAN: &str = "PRE-113"; // switch, or 30 more damage this turn
 const ENRICHING_ENERGY: &str = "SSP-191"; // attached from the hand: draw 4
 
@@ -271,6 +272,29 @@ fn a_choice_that_cant_be_declined_tells_apart_what_it_may_take() {
     });
 }
 
+/// "Draw 2 cards. Choose 1: discard a Basic Energy card from your hand; or discard a Pokémon Tool card from your
+/// hand." The goal wants the Energy, so the 2 cards drawn have to be Boss's Orders and one of the 5 Tools: 5 of 36
+/// pairs. On the way there the odds are never above that, though the last draw brings nothing more itself.
+#[test]
+fn a_choice_that_cant_be_declined_is_wanted_on_the_last_draw() {
+    let text = draw(2).then(choose_one([
+        discard(Hand, 1).of(basic_energy()),
+        discard(Hand, 1).of(pokemon_tool()),
+    ]));
+    cards::with_instead(item(text), || {
+        for tool in [AIR_BALLOON, LUCKY_HELMET] {
+            let deck = [BOSS, tool, tool, tool, tool, tool];
+            let start = board(&[&[RIOLU]], &[MAY_DISCARD_ITEM, FIGHTING], &deck);
+            let found = stands(start, both([BOSS, FIGHTING]), 5.0 / 36.0);
+            let floors: Vec<f64> = found.floors.iter().map(|floor| floor.odds).collect();
+            assert!(
+                floors.iter().all(|odds| *odds <= 5.0 / 36.0 + 1e-9),
+                "{tool}: {floors:?}"
+            );
+        }
+    });
+}
+
 // ---- an option's cost is its own -----------------------------------------------------------------
 
 /// The Ability draws 2 of 9 cards before the Item is played. An option that brings nothing doesn't make that
@@ -303,4 +327,35 @@ fn what_an_option_costs_is_wanted_only_for_what_it_does() {
     );
     let helps = you_may(discard(Hand, 1).of(basic_energy())).if_you_do(draw(2));
     assert!(kinds(draw(1).then(helps)) > only_draws);
+}
+
+/// The same where an attachment sets the text off: the Ability draws 2 of 9 cards, and the Tool the option costs
+/// (another is in the hand) is alike with a filler all along.
+#[test]
+fn what_an_option_costs_isnt_wanted_when_an_attachment_sets_it_off() {
+    let nothing = opponents_active_is_now(crate::game::action::ConditionKind::Poisoned);
+    let energy = changed(ENRICHING_ENERGY, |def| {
+        let CardEffect::Energy(energy) = &mut def.effect else {
+            unreachable!("an Energy")
+        };
+        energy.on_attach.as_mut().unwrap().script = you_may(discard(Hand, 1).of(pokemon_tool()))
+            .if_you_do(nothing)
+            .into();
+    });
+    cards::with_instead(energy, || {
+        let start = board(
+            &[&[RIOLU], &[DRAW_2_POKEMON]],
+            &[ENRICHING_ENERGY, LUCKY_HELMET],
+            &[BOSS, AIR_BALLOON],
+        );
+        let attached = Goal::EnergyAttached {
+            pokemon: None,
+            energy: Vec::new(),
+            at_least: 1,
+        };
+        let goal = Goal::And {
+            parts: vec![attached, in_hand(BOSS, 1)],
+        };
+        stands(start, goal, 2.0 / 9.0);
+    });
 }

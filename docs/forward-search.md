@@ -171,7 +171,9 @@ either while an effect moves cards between Pokémon (`Returns::between`).
   cost paid as part of the play (`Play::ways` has each way through the choices, "discard 2 cards" in one mode) is that option's too. Room beside wanted cards is counted for each way through, not all
   of them together. One case goes further: where the player **can't** decline, what they have decides which options the engine
   offers, so the needs of the options that bring nothing are wanted too while a way through the play that has one does bring something (two
-  hands alike but for a card such an option takes aren't alike). The search tries every option the engine offers, and none where it
+  hands alike but for a card such an option takes aren't alike). While a play is being made, what the player can't leave runs whatever
+  the play still brings, so the cards of a kind it takes stay wanted to its end, on the last draw too (`Play::cant_be_left`). The play
+  being made may be one that something else set off, an attachment say (`Session::text_set_off`). The search tries every option the engine offers, and none where it
   may be left. The boards are in `choices.rs`, on test-only texts: no Standard card has such a step before the attack that
   the engine can run, or an option that costs cards of the hand.
 - **Back to where it was**: a card that leaves the hand and comes back is worth moving when a play that helps takes every
@@ -367,8 +369,8 @@ positions; it prints how many. On 2026-12-23, with #317: 5,217 boards, 63,814 qu
 10 minutes with another run beside it; none wrong. Of the boards with a card to draw, 3,272 with 38,692 questions in 4 minutes, no odds are wrong, but on
 two questions two cards are counted as alike and told apart later, **still open** (#326) and older than #317: Megaton Blower, which only
 matters once a Heavy Test Stadium drawn later is in play. Relevance asks whether a Stadium is in the way (`hampers`) only of one in play, not
-of one that may still get there. The odds are right there: only the player would put that Stadium down. Blowtorch does the same (5 questions of the run filtered to
-`WORD=Modes`, 2026-12-24, before #321 too).
+of one that may still get there. The odds are right there: only the player would put that Stadium down. Blowtorch (5 questions) and
+Chien-Pao SSP-56 (15) do the same, before #321 too (filtered runs, 2026-12-24).
 
 A card known to be on the top or the bottom of the deck is brought from there by every kind of move from the deck a card file
 makes, a look at the top cards too: on every such board the engine has to find a line where that move brings it

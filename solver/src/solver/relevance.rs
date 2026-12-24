@@ -68,6 +68,8 @@ struct Turn<'a> {
     /// The cards being played now, and the Pokémon whose Ability is being used, by the
     /// decklist's print.
     pending: BTreeSet<&'a str>,
+    /// The card whose text something else set off, while it runs.
+    set_off: Option<&'a str>,
     /// The Stadium in play is being used.
     using_stadium: bool,
     /// The player is in a look at the top of the deck (`Session::looking`): its cards come, whether
@@ -88,10 +90,6 @@ struct Turn<'a> {
     /// For each play being made (`Relevance::being_made`), which of its moves (`Play::moves`) are costs from
     /// the hand that a step left may still take.
     costs_left: Vec<Vec<bool>>,
-    /// A step left that is none of theirs (what an attachment sets off) may take cards of any kind from the
-    /// hand, and the player's prints that one may take for being of a kind.
-    paying: bool,
-    spending: BTreeSet<&'a str>,
     /// The moves into play such a step may still make, as `Now::arrives` has them, each with the
     /// player's print.
     arriving: Vec<(&'a str, (At, At))>,
@@ -832,9 +830,7 @@ impl<'a> Relevance<'a> {
             finding: moved(&searches_deck),
             attaching: moved(&attaches),
             costs_left: Vec::new(),
-            paying: false,
             taking: ahead.iter().any(|m| searches_to_hand(m)),
-            spending: BTreeSet::new(),
             arriving: {
                 let from_outside =
                     |m: &&&Move| m.whose.yours() && is_pokemon_spot(m.to) && !self::in_play(m.from);
@@ -868,6 +864,7 @@ impl<'a> Relevance<'a> {
                 .chain(s.ability_in_use())
                 .filter_map(listed)
                 .collect(),
+            set_off: s.text_set_off().and_then(listed),
             using_stadium: s.stadium_in_use(),
             evolvable: mine()
                 .map(|(pk, c)| (c.name.as_str(), s.lift_to_evolve(pk.stack[0])))
@@ -920,9 +917,6 @@ impl<'a> Relevance<'a> {
             .iter()
             .map(|run| run.moves().map(is_left).collect())
             .collect();
-        let others = |m: &Move| is_cost(m) && !made.iter().any(|run| run.moves().any(|of| of == m));
-        turn.paying = ahead.iter().any(|m| is_open_cost(m) && others(m));
-        turn.spending = moved(&|m| is_cost_of_a_kind(m) && others(m));
         turn
     }
 
@@ -1192,17 +1186,18 @@ impl<'a> Relevance<'a> {
                 self.want_used(&mut w, |print, _| now.attaching.contains(print));
             }
             self.on_the_table(now, &mut w);
-            // As `needs` reads the costs of a play still to be made that helps.
+            // As `needs` reads the costs of a play still to be made that helps. What the player can't leave runs
+            // whatever the play still brings, so cards of a kind that it takes aren't alike with others.
             for (run, left) in self.being_made(now).zip(&now.costs_left) {
                 let wanted = self.wanted_steps(&run, run.of, now, &w);
-                let costs = wanted.iter().flat_map(|steps| &steps.does.moves);
-                for m in costs.filter(|m| run.moves().zip(left).any(|(cost, left)| *left && cost == *m)) {
+                let is_left = |m: &&Move| run.moves().zip(left).any(|(cost, left)| *left && cost == *m);
+                for m in wanted.iter().flat_map(|steps| &steps.does.moves).filter(is_left) {
                     self.want_to_pay(m, &mut w);
                 }
-            }
-            if (now.paying || !now.spending.is_empty()) && self.made_to_help(now, &w) {
-                w.open_cost |= now.paying;
-                w.loose.extend(&now.spending);
+                let runs_anyway = run.cant_be_left().flat_map(|steps| &steps.does.moves);
+                for m in runs_anyway.filter(is_left).filter(|m| is_cost_of_a_kind(m)) {
+                    self.want_passing(m.cards, &mut w);
+                }
             }
             if w.size() == before {
                 break;
@@ -2457,8 +2452,8 @@ impl<'a> Relevance<'a> {
         out
     }
 
-    /// The play being made: the Trainer's own, for the card being played now, the Pokémon's Ability in use, or
-    /// the Stadium's use.
+    /// The play being made: the Trainer's own, for the card being played now, the Pokémon's Ability in use, the
+    /// text something else set off, or the Stadium's use.
     fn being_made(&self, now: &Turn<'a>) -> impl Iterator<Item = Run> {
         let mine = self.prints.iter().enumerate();
         let of_mine = mine
@@ -2470,17 +2465,18 @@ impl<'a> Relevance<'a> {
                 };
                 Run::first(self.text((*def)?), Some(i), is)
             });
+        let set_off = self.prints.iter().enumerate();
+        let set_off = set_off
+            .filter(|(_, (print, ..))| now.set_off == Some(*print))
+            .filter_map(|(i, (.., def))| {
+                Run::first(self.text((*def)?), Some(i), |play| play.fires.is_some())
+            });
         let used = now.using_stadium.then(|| self.texts_of(&now.stadium));
         let used = used.into_iter().flatten();
         let is = |play: &Play| play.at == At::Stadium && play.fires.is_none();
-        of_mine.chain(used.filter_map(move |text| Run::first(text, None, is)))
-    }
-
-    /// Whether the play being made helps: one that is none of `being_made`'s (what an attachment sets off)
-    /// counts as one.
-    fn made_to_help(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
-        (now.pending.is_empty() && !now.using_stadium)
-            || self.being_made(now).any(|run| self.helps(&run, run.of, now, w))
+        of_mine
+            .chain(set_off)
+            .chain(used.filter_map(move |text| Run::first(text, None, is)))
     }
 
     /// The filters of every choice still to come that takes cards into the hand: of each play that can still

@@ -1407,6 +1407,15 @@ impl<'c> Session<'c> {
         }
     }
 
+    /// The card whose text something else set off (an attachment, a Pokémon played), while its action is being
+    /// played.
+    pub fn text_set_off(&self) -> Option<Id> {
+        match self.building.as_ref()?.action.kind {
+            ActionKind::Trigger { card, .. } => Some(card),
+            _ => None,
+        }
+    }
+
     /// Whether the Stadium in play is being used, while its action is being played.
     pub fn stadium_in_use(&self) -> bool {
         let kind = self.building.as_ref().map(|b| &b.action.kind);
