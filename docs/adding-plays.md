@@ -210,6 +210,8 @@ tapped place takes.
   its Evolutions, Energy and Tools. An evolved Pokémon can be placed without the cards under it.
 - **The prizes** start as 6 unknown cards. Placing one says which one of them is; taking an unknown one off
   means fewer are left. The opponent's hand can hold unknown cards too. Until they are placed they are weighed as in any game before a deck search.
+- **The opponent's hand** starts empty. Before the first card file that reads its size (Noivern's Tuning Echo), a hand
+  nobody touched has to count as not known there, not as 0 (owner, 2026-12-24).
 - **It can change** until something is added after it, by hand too (damage, conditions). Undo that and it can again.
   A goal on the board is asked again after each change.
 - **What isn't stated** is found by one question, `queries::knows_turn`: does the record hold anything from before
