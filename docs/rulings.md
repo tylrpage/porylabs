@@ -115,6 +115,8 @@ Where each is built is in brackets; the spec there has the detail.
   fewer than 3: as much as can be done is enough for "If you do", but some Energy has to go; it goes after the
   damage ([TPCi Rules Team, 2024-09-12](https://compendium.pokegym.net/ruling/2031/)). [`you_may` in
   `solver/src/cards/dsl.rs`]
+- "You may search your deck …. Then, shuffle your deck." (Talonflame ex's Talon Hunt): a player who leaves the search doesn't shuffle
+  either, so cards known on the top or bottom stay there (owner, 2026-12-24, #307).
 - "You may …. If you do, …" may be taken whenever the "you may" part can be done, even when what follows can do
   nothing: Pecharunt ex's Subjugating Chains switches in a Benched Darkness Pokémon that can't be Poisoned (it has
   Energy attached, with Festival Grounds in play). What follows does as much as it can. No ruling names this case.
