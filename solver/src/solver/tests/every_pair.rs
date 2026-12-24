@@ -529,6 +529,18 @@ fn why_not(a: &str, b: &str) -> Option<&'static str> {
     if (a.iter().all(stadium) && b.iter().all(another)) || (b.iter().all(stadium) && a.iter().all(another)) {
         return Some("one is a Stadium's, the other needs another Stadium in play");
     }
+    let another = |d: &&'static CardDef| Wants::of(d).supporter;
+    let not_it = |these: &[&'static CardDef], those: &[&'static CardDef]| {
+        let other = |d| {
+            those
+                .iter()
+                .all(|t| another(t).is_some_and(|f| !f.passes(card_of(d))))
+        };
+        these.iter().all(|d| supporter(d) && other(d.print))
+    };
+    if not_it(&a, &b) || not_it(&b, &a) {
+        return Some("one is a Supporter's, the other needs another Supporter played");
+    }
     // One card file has both, so it takes two copies.
     if let ([a], [b]) = (&a[..], &b[..])
         && a.print == b.print

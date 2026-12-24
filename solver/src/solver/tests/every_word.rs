@@ -351,6 +351,8 @@ pub(super) struct Wants {
     /// Two cards one search of the deck finds together; whether they must be of different types.
     found_together: Vec<(Filter, bool)>,
     pub(super) stadium: Option<&'static str>,
+    /// The Supporter that has to be played first.
+    pub(super) supporter: Option<Filter>,
     energy: Option<crate::engine::Type>,
     their_prizes: Option<u32>,
     knocked_out: bool,
@@ -413,7 +415,11 @@ impl Wants {
                 whose: Whose::Opponents,
                 n,
             } => self.their_prizes = Some(n),
-            Condition::KnockedOutLastTurn => self.knocked_out = true,
+            Condition::KnockedOutLastTurn(_) => self.knocked_out = true,
+            Condition::SupporterPlayed(ref filter) => {
+                self.at.push((Spot::Hand, filter.clone()));
+                self.supporter = Some(filter.clone());
+            }
             // What an earlier step or the start of the turn already settles, or the board has.
             Condition::PrizesAtMost { .. }
             | Condition::PrizesRemaining { .. }
@@ -2008,8 +2014,10 @@ fn a_search_played_to_shuffle_the_deck_takes_a_card_to_pay_with() {
 }
 
 /// The cards whose text isn't read: the Unclassified Item; until #319 describes it, those that put cards
-/// on top of the deck; and until #321, those with a step the player may leave.
-const NOT_READ: [&str; 5] = [
+/// on top of the deck; until #321, those with a step the player may leave; and Crobat, which asks which
+/// Supporter was played this turn.
+const NOT_READ: [&str; 6] = [
+    CROBAT,
     UNCLASSIFIED_ITEM,
     CIPHERMANIACS_CODEBREAKING,
     ACADEMY_AT_NIGHT,
@@ -2035,8 +2043,12 @@ fn report(problems: Vec<String>) {
 /// Everything wrong with a run, each with its questions, wrong odds first: one kind never hides another.
 /// Then the filter that asks those boards alone.
 fn problems(out: &Checked, most_too_big: usize) -> Vec<String> {
-    let unread = NOT_READ.map(|card| format!("without [\"{card}\"]"));
-    let other = |said: &&Said| !unread.iter().any(|card| said.what.ends_with(card));
+    // A board can have more than one of them.
+    let other = |said: &&Said| {
+        let (_, without) = said.what.rsplit_once("without ").unwrap();
+        let cards: Vec<String> = serde_json::from_str(without).unwrap();
+        !cards.iter().all(|card| NOT_READ.contains(&card.as_str()))
+    };
     let not_known: Vec<&Said> = out.left_out.iter().filter(other).collect();
     let too_big = if out.too_big.len() > most_too_big {
         &out.too_big[..]

@@ -119,6 +119,16 @@ pub fn place_cards(record: &str, board: u32, placed: &str) -> Result<String, JsE
     Ok(board.to_json())
 }
 
+/// The record with its set-up board at node `board` stating these facts (`BoardFacts` as JSON) of the turn and the
+/// one before, as JSON (`game::state_facts`). Throws, saying why, when it can't.
+#[wasm_bindgen]
+pub fn state_facts(record: &str, board: u32, facts: &str) -> Result<String, JsError> {
+    let facts: game::BoardFacts = serde_json::from_str(facts)?;
+    let board =
+        game::state_facts(&parse(record)?, board as usize, facts).map_err(|e| JsError::new(&e.message))?;
+    Ok(board.to_json())
+}
+
 /// What the cards' texts ask at `node` that the record doesn't say, as an `Unstated` JSON array
 /// (`engine::Session::unstated`). `cards`: the card data for every card of the record.
 #[wasm_bindgen]

@@ -166,17 +166,22 @@ impl Rules<'_, '_> {
         let player = self.search.player;
         let played = supporter_played_this_turn(state, self.search.cards, player);
         let takes_back = |card: &Card, back: &[(&str, &Card)]| -> Vec<usize> {
-            usable_script(card, played, &[], state, player).map_or_else(Vec::new, |script| {
-                (0..back.len())
-                    .filter(|&i| {
-                        script.steps.iter().any(|e| {
-                            e.facts().search.is_some_and(|f| {
-                                f.from == Zone::Discard && f.to == Zone::Hand && f.filter.passes(back[i].1)
+            usable_script(card, played, &[], state, self.search.cards, player).map_or_else(
+                Vec::new,
+                |script| {
+                    (0..back.len())
+                        .filter(|&i| {
+                            script.steps.iter().any(|e| {
+                                e.facts().search.is_some_and(|f| {
+                                    f.from == Zone::Discard
+                                        && f.to == Zone::Hand
+                                        && f.filter.passes(back[i].1)
+                                })
                             })
                         })
-                    })
-                    .collect()
-            })
+                        .collect()
+                },
+            )
         };
         // The cards some recovery out not spent could take back, then whether a way wants one.
         let mut back: Vec<usize> = Vec::new();

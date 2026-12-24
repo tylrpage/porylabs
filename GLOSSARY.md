@@ -300,8 +300,8 @@ That first action: which card is where on a set-up board. It can change until so
 _Avoid_: layout, position (that is any node's table)
 
 **Not stated**:
-Something a card's text asks of an earlier turn that the record doesn't hold, such as a Knock Out before a
-set-up board. It is named on the page, never answered "no".
+Something a card's text asks of this turn or an earlier one that the record doesn't hold, such as which Pokémon was
+Knocked Out before a set-up board that says only that one was. It is named on the page, never answered "no".
 _Avoid_: unknown (that is a card nobody named), assumed
 
 **Recording**:

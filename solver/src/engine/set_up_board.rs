@@ -5,13 +5,14 @@
 use crate::cards::testing::{assert_checks, cards, in_hand};
 use crate::engine::{Command, Matters, Pause, Reason, Session, Unstated, UnstatedFact};
 use crate::game::queries::{
-    abilities_used_this_turn, energy_attached_this_turn, entered_play_turn, has_seen_deck,
-    knocked_out_last_turn, last_evolved_turn, retreated_this_turn, stadium_played_this_turn,
-    supporter_played_this_turn,
+    KnockedOutHow, abilities_used_this_turn, energy_attached_this_turn, entered_play_turn, has_seen_deck,
+    knocked_out_by_attack_last_turn, knocked_out_last_turn, knocked_out_last_turn_that, last_evolved_turn,
+    retreated_this_turn, stadium_played_this_turn, supporter_played_that, supporter_played_this_turn,
 };
 use crate::game::record::{Contents, PLACEHOLDER, Record};
 use crate::game::{
-    Id, Placed, Taken, Zone, add_by_hand, fold, move_by_hand, new_board, place_cards, placed_cards,
+    BoardFacts, Happened, Id, Placed, Taken, Zone, add_by_hand, fold, move_by_hand, new_board, place_cards,
+    placed_cards, set_up_from, state_facts,
 };
 
 const RIOLU: &str = "MEG-76";
@@ -239,37 +240,31 @@ fn a_pokemon_put_into_play_by_hand_after_the_placing_was_just_played() {
     assert_eq!(verdict(&s, onto_new), Err(Reason::PutIntoPlayThisTurn));
 }
 
-#[test]
-fn a_knock_out_last_turn_is_not_known_until_a_whole_turn_was_played() {
-    let record = board();
-    let mut s = at_end(&record);
-    assert_eq!(knocked_out_last_turn(s.state(), 0), None);
-    assert_eq!(knocked_out_last_turn(s.state(), 1), None);
-    // Refused for what isn't known, not as if the condition weren't met.
-    let hassel = Command::PlayCard {
-        card: in_hand(&s, HASSEL)[0],
-    };
-    assert_eq!(verdict(&s, hassel.clone()), Err(Reason::NotStated));
-    assert_eq!(s.submit(hassel.clone()), Err(Reason::NotStated));
-    // Your turn ends: their next turn knows what happened in it, and yours after theirs.
-    let mut s = Session::at(cards(), record, Some(0), Some(1), 1).unwrap();
+/// Ends your turn and the opponent's, by the first answer to everything: your next turn's commands.
+fn at_your_next_turn(record: &Record) -> Session<'static> {
+    let mut s = Session::at(cards(), record.clone(), Some(0), Some(1), 1).unwrap();
     s.submit(Command::EndTurn).unwrap();
     while s.pause() != &Pause::Commands(0) {
         s.roll().unwrap();
     }
+    s
+}
+
+#[test]
+fn unless_the_board_says_so_none_of_yours_was_knocked_out_and_the_opponents_is_not_known() {
+    let record = board();
+    let mut s = at_end(&record);
+    assert_eq!(knocked_out_last_turn(s.state(), 0), Some(false));
+    assert_eq!(knocked_out_last_turn(s.state(), 1), None);
+    let hassel = Command::PlayCard {
+        card: in_hand(&s, HASSEL)[0],
+    };
+    assert_eq!(verdict(&s, hassel.clone()), Err(Reason::ConditionNotMet));
+    assert_eq!(s.submit(hassel.clone()), Err(Reason::ConditionNotMet));
+    let s = at_your_next_turn(&record);
     assert_eq!(knocked_out_last_turn(s.state(), 0), Some(false));
     assert_eq!(verdict(&s, hassel), Err(Reason::ConditionNotMet));
     assert_eq!(s.unstated(), []);
-}
-
-fn asks_knock_out(card: &str, part: Option<&str>) -> Unstated {
-    Unstated {
-        card: card.into(),
-        player: 0,
-        part: part.map(String::from),
-        fact: UnstatedFact::KnockedOutLastTurn,
-        matters: Matters::Now,
-    }
 }
 
 fn may_have_used(card: &str, player: u8, attack: &str) -> Unstated {
@@ -293,26 +288,17 @@ fn the_texts_that_ask_what_the_board_does_not_state_are_named() {
         all
     };
     let named = |record: &Record| sorted(at_end(record).unstated());
-    let hassel = asks_knock_out(HASSEL, None);
-    let fezandipiti = asks_knock_out(FEZANDIPITI_EX, Some("Flip the Script"));
-    // Whatever the decklist holds, wherever it is.
-    assert_eq!(named(&empty()), sorted(vec![fezandipiti.clone(), hassel.clone()]));
+    // Hassel and Fezandipiti ex ask about a Knock Out, which the board answers.
+    assert_eq!(named(&empty()), []);
     let mega_brave = may_have_used(&cards().of_print(MEGA_LUCARIO_EX).unwrap().id, 0, "Mega Brave");
-    let own = vec![fezandipiti.clone(), mega_brave.clone(), hassel.clone()];
-    assert_eq!(named(&board()), sorted(own));
+    assert_eq!(named(&board()), std::slice::from_ref(&mega_brave));
     let budew = with(&board(), &[(200, 1, BUDEW, Zone::Active)]).unwrap();
     let itchy_pollen = may_have_used(BUDEW, 1, "Itchy Pollen");
-    let all = vec![
-        fezandipiti.clone(),
-        itchy_pollen.clone(),
-        mega_brave,
-        hassel.clone(),
-    ];
-    assert_eq!(named(&budew), sorted(all));
+    assert_eq!(named(&budew), sorted(vec![itchy_pollen.clone(), mega_brave]));
     // Mega Brave stops only the Pokémon that stayed Active: not after a switch.
     let benched = Taken::Pokemon { card: 105 };
     let switched = move_by_hand(&budew, Some(0), &benched, Zone::Active).unwrap();
-    assert_eq!(named(&switched), sorted(vec![fezandipiti, itchy_pollen, hassel]));
+    assert_eq!(named(&switched), [itchy_pollen]);
 }
 
 /// A game holds every turn: it never leaves a question of the texts unanswered.
@@ -377,20 +363,17 @@ fn a_prize_named_on_a_board_is_known_from_the_next_deck_search() {
     assert_eq!(shown(&searched), [FIGHTING]);
 }
 
-/// No card file's text asks about the last turn where `conditions_asked` doesn't look.
+/// No card file's text asks about the last turn, or the Supporter played, where `conditions_asked` doesn't look.
 #[test]
-fn every_card_file_that_asks_about_a_knock_out_last_turn_says_so() {
+fn every_card_file_that_asks_what_a_board_may_not_state_says_so() {
     let mut wrong = Vec::new();
+    let asks = |text: String| ["KnockedOutLastTurn", "SupporterPlayed"].map(|word| text.contains(word));
     for def in crate::cards::defs() {
-        let written = format!("{:?}", def.effect).contains("KnockedOutLastTurn");
+        let written = asks(format!("{:?}", def.effect));
         let card = cards().of_print(def.print);
-        let asked = card.is_some_and(|card| {
-            super::unstated::asked_by(card)
-                .iter()
-                .any(|(_, c, _)| format!("{c:?}").contains("KnockedOutLastTurn"))
-        });
-        if card.is_some() && written != asked {
-            wrong.push(format!("{}: written {written}, asked {asked}", def.print));
+        let asked = card.map(|card| asks(format!("{:?}", super::unstated::asked_by(card))));
+        if asked.is_some_and(|asked| written != asked) {
+            wrong.push(format!("{}: written {written:?}, asked {asked:?}", def.print));
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
@@ -423,4 +406,320 @@ fn a_hand_holds_unknown_cards_and_the_table_cannot() {
         assert_eq!(state.players[player as usize].hand.len(), hand);
     }
     assert!(unknown(1, Zone::Bench).is_err());
+}
+
+// ---- a Supporter already played, and Knocked Out last turn ----
+
+const CROBAT: [&str; 3] = ["SFA-27", "SFA-28", "SFA-29"]; // "if you played Janine's Secret Art from your hand this turn"
+const JANINE: &str = "PRE-112";
+const ARCHER: &str = "ASC-201"; // "only if any of your Team Rocket's Pokémon were Knocked Out during …"
+const MIMIKYU: &str = "ASC-97"; // Team Rocket's Mimikyu
+const PLAYED_JANINE: Id = 120;
+const PLAYED_HASSEL: Id = 121;
+const OUT_MIMIKYU: Id = 122;
+const OUT_RIOLU: Id = 123;
+
+/// Crobat Active, Riolu and Fezandipiti ex Benched, two Supporters, two Pokémon and an Energy in the discard
+/// pile, and Team Rocket's Archer and Janine's Secret Art in the hand.
+fn asking_board() -> Record {
+    let list = [
+        (CROBAT[0], 1),
+        (CROBAT[1], 1),
+        (CROBAT[2], 1),
+        (JANINE, 2),
+        (ARCHER, 1),
+        (HASSEL, 1),
+        (FEZANDIPITI_EX, 1),
+        (MIMIKYU, 1),
+        (RIOLU, 2),
+        (FIGHTING, 49),
+    ];
+    let list: Contents = list.map(|(print, n)| (print.to_string(), n)).to_vec();
+    let game = Session::new_game_from_your_view(cards(), list, 1);
+    let on = 100;
+    with(
+        &new_board(game.record(), 0).unwrap(),
+        &[
+            (on, 0, CROBAT[0], Zone::Active),
+            (101, 0, CROBAT[1], Zone::Stack { on }),
+            (102, 0, CROBAT[2], Zone::Stack { on }),
+            (103, 0, RIOLU, Zone::Bench),
+            (110, 0, ARCHER, Zone::Hand),
+            (111, 0, JANINE, Zone::Hand),
+            (104, 0, FEZANDIPITI_EX, Zone::Bench),
+            (PLAYED_JANINE, 0, JANINE, Zone::Discard),
+            (PLAYED_HASSEL, 0, HASSEL, Zone::Discard),
+            (OUT_MIMIKYU, 0, MIMIKYU, Zone::Discard),
+            (OUT_RIOLU, 0, RIOLU, Zone::Discard),
+            (124, 0, FIGHTING, Zone::Discard),
+        ],
+    )
+    .unwrap()
+}
+
+const YES: Option<Happened> = Some(Happened { card: None });
+
+fn this(card: Id) -> Option<Happened> {
+    Some(Happened { card: Some(card) })
+}
+
+fn saying(supporter_played: Option<Happened>, knocked_out: Option<Happened>) -> Record {
+    let facts = BoardFacts {
+        supporter_played,
+        knocked_out,
+    };
+    state_facts(&asking_board(), 0, facts).unwrap()
+}
+
+/// Whether the Supporter played is Janine's Secret Art, as the player's texts ask it.
+fn janine(s: &Session, player: u8) -> Option<bool> {
+    supporter_played_that(s.state(), cards(), player, |c| c.name == "Janine's Secret Art")
+}
+
+fn team_rockets(s: &Session, player: u8, how: KnockedOutHow) -> Option<bool> {
+    let is = |c: &crate::card_data::Card| c.name.starts_with("Team Rocket's");
+    knocked_out_last_turn_that(s.state(), cards(), player, how, is)
+}
+
+#[test]
+fn a_supporter_already_played_answers_what_is_asked_of_it_and_which_only_when_picked() {
+    let mut wrong = Vec::new();
+    for (said, played, is_janine) in [
+        (None, false, Some(false)),
+        (YES, true, None),
+        (this(PLAYED_JANINE), true, Some(true)),
+        (this(PLAYED_HASSEL), true, Some(false)),
+    ] {
+        let s = at_end(&saying(said, None));
+        let got = (supporter_played_this_turn(s.state(), cards(), 0), janine(&s, 0));
+        if got != (played, is_janine) {
+            wrong.push(format!("{said:?}: {got:?}"));
+        }
+        // It is your turn's: the opponent played none.
+        if (supporter_played_this_turn(s.state(), cards(), 1), janine(&s, 1)) != (false, Some(false)) {
+            wrong.push(format!("{said:?}: the opponent's"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn a_knock_out_last_turn_answers_what_is_asked_of_it_and_which_only_when_picked() {
+    let mut wrong = Vec::new();
+    for (said, happened, is_team_rockets) in [
+        (None, false, Some(false)),
+        (YES, true, None),
+        (this(OUT_MIMIKYU), true, Some(true)),
+        (this(OUT_RIOLU), true, Some(false)),
+    ] {
+        let s = at_end(&saying(None, said));
+        let state = s.state();
+        let any = [
+            knocked_out_last_turn(state, 0),
+            knocked_out_by_attack_last_turn(state, 0),
+        ];
+        if any != [Some(happened); 2] {
+            wrong.push(format!("{said:?}, of any Pokémon: {any:?}"));
+        }
+        for how in [KnockedOutHow::InAnyWay, KnockedOutHow::ByAttackDamage] {
+            let got = team_rockets(&s, 0, how);
+            if got != is_team_rockets {
+                wrong.push(format!("{said:?}, {how:?}: {got:?}, not {is_team_rockets:?}"));
+            }
+        }
+        // Nothing is said of the opponent's Pokémon.
+        if knocked_out_last_turn(state, 1).is_some() || knocked_out_by_attack_last_turn(state, 1).is_some() {
+            wrong.push(format!("{said:?}: the opponent's"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// Every pair of answers, by the four each has.
+fn every_pair() -> Vec<(Option<Happened>, Option<Happened>)> {
+    let supporters = [None, YES, this(PLAYED_JANINE), this(PLAYED_HASSEL)];
+    let knock_outs = [None, YES, this(OUT_MIMIKYU), this(OUT_RIOLU)];
+    let pairs = supporters.iter().map(|&s| knock_outs.map(|k| (s, k)));
+    pairs.flatten().collect()
+}
+
+/// What each text may do, by the two answers: worked out from the texts.
+#[test]
+fn each_text_is_usable_refused_or_not_stated_as_the_board_says() {
+    let mut wrong = Vec::new();
+    for (supporter, knocked_out) in every_pair() {
+        let s = at_end(&saying(supporter, knocked_out));
+        let play = |print: &str| Command::PlayCard {
+            card: in_hand(&s, print)[0],
+        };
+        let one_a_turn = |otherwise: Result<(), Reason>| match supporter {
+            Some(_) => Err(Reason::SupporterAlreadyPlayed),
+            None => otherwise,
+        };
+        let which = |happened: Option<Happened>, fits: Id| match happened {
+            None => Err(Reason::ConditionNotMet),
+            Some(Happened { card: None }) => Err(Reason::NotStated),
+            Some(Happened { card: Some(card) }) if card == fits => Ok(()),
+            Some(_) => Err(Reason::ConditionNotMet),
+        };
+        let any = match knocked_out {
+            Some(_) => Ok(()),
+            None => Err(Reason::ConditionNotMet),
+        };
+        for (what, command, expected) in [
+            ("Janine's Secret Art", play(JANINE), one_a_turn(Ok(()))),
+            (
+                "Team Rocket's Archer",
+                play(ARCHER),
+                one_a_turn(which(knocked_out, OUT_MIMIKYU)),
+            ),
+            ("Flip the Script", Command::UseAbility { pokemon: 104 }, any),
+            // A plain Yes is enough for a text that asks of any of your Pokémon.
+            (
+                "Shadowy Envoy",
+                Command::UseAbility { pokemon: 100 },
+                which(supporter, PLAYED_JANINE),
+            ),
+        ] {
+            let got = verdict(&s, command.clone());
+            if got != expected || s.clone().submit(command).err() != expected.err() {
+                wrong.push(format!(
+                    "{what} with {supporter:?}, {knocked_out:?}: {got:?}, not {expected:?}"
+                ));
+            }
+        }
+        let mut named: Vec<_> = s
+            .unstated()
+            .into_iter()
+            .map(|u| (u.card, u.part, u.fact))
+            .collect();
+        named.sort_by_key(|(card, ..)| card.clone());
+        let mut expected = Vec::new();
+        if knocked_out == YES {
+            expected.push((ARCHER.to_string(), None, UnstatedFact::WhichKnockedOut));
+        }
+        if supporter == YES {
+            let part = Some("Shadowy Envoy".to_string());
+            expected.push((CROBAT[2].to_string(), part, UnstatedFact::WhichSupporterPlayed));
+        }
+        named.retain(|(.., fact)| *fact != UnstatedFact::AttackUsedLastTurn);
+        if named != expected {
+            wrong.push(format!(
+                "{supporter:?}, {knocked_out:?} names {named:?}, not {expected:?}"
+            ));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// Everything else the queries say, and every command that isn't a text that asks, is as with No and No.
+#[test]
+fn no_other_fact_of_the_turn_changes() {
+    let facts = |s: &Session| {
+        let state = s.state();
+        let of_players = [0, 1].map(|p| {
+            (
+                energy_attached_this_turn(state, p),
+                stadium_played_this_turn(state, cards(), p),
+                retreated_this_turn(state, p),
+                has_seen_deck(state, p, state.turn),
+                crate::game::queries::prizes_remaining(state, p),
+                s.lockouts(p),
+            )
+        });
+        let of_pokemon = [100, 103].map(|id| (entered_play_turn(state, id), last_evolved_turn(state, id)));
+        let attacks = s.unstated().into_iter();
+        let attacks: Vec<_> = attacks
+            .filter(|u| u.fact == UnstatedFact::AttackUsedLastTurn)
+            .collect();
+        let asks = |c: &Command| matches!(c, Command::PlayCard { .. } | Command::UseAbility { .. });
+        let mut commands = s.legal_commands();
+        commands.retain(|(c, _)| !asks(c));
+        let table = (
+            state.turn,
+            state.players.clone(),
+            state.stadium.clone(),
+            state.cards.clone(),
+        );
+        let lasting = super::continuous::lasting_held(s).len();
+        let used = abilities_used_this_turn(state);
+        format!("{of_players:?} {of_pokemon:?} {attacks:?} {commands:?} {table:?} {lasting} {used:?}")
+    };
+    let plain = facts(&at_end(&asking_board()));
+    let mut wrong = Vec::new();
+    for (supporter, knocked_out) in every_pair() {
+        if facts(&at_end(&saying(supporter, knocked_out))) != plain {
+            wrong.push(format!("{supporter:?}, {knocked_out:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn both_are_over_by_your_next_turn() {
+    let s = at_your_next_turn(&saying(this(PLAYED_JANINE), this(OUT_MIMIKYU)));
+    assert!(!supporter_played_this_turn(s.state(), cards(), 0));
+    assert_eq!(janine(&s, 0), Some(false));
+    assert_eq!(knocked_out_last_turn(s.state(), 0), Some(false));
+    assert_eq!(team_rockets(&s, 0, KnockedOutHow::InAnyWay), Some(false));
+}
+
+/// The card may leave the discard pile, into the deck too: it is still the one it was.
+#[test]
+fn a_picked_card_moved_away_later_is_still_the_one() {
+    let mut record = saying(this(PLAYED_JANINE), this(OUT_MIMIKYU));
+    for (card, to) in [(PLAYED_JANINE, Zone::Deck), (OUT_MIMIKYU, Zone::Hand)] {
+        let end = record.nodes.len() - 1;
+        record = move_by_hand(&record, Some(end), &Taken::Card { card }, to).unwrap();
+    }
+    let s = at_end(&record);
+    assert_eq!(janine(&s, 0), Some(true));
+    assert_eq!(team_rockets(&s, 0, KnockedOutHow::InAnyWay), Some(true));
+}
+
+#[test]
+fn the_facts_are_part_of_the_placing() {
+    let record = saying(this(PLAYED_JANINE), this(OUT_MIMIKYU));
+    let facts = |record: &Record| match record.nodes[0].action.kind {
+        crate::game::ActionKind::SetUp { facts, .. } => facts,
+        _ => unreachable!(),
+    };
+    let both = facts(&record);
+    assert_eq!(Record::from_json(&record.to_json()).unwrap(), record);
+    assert_eq!(crate::game::check(&record), []);
+    // Placing another card keeps them; taking the picked one off leaves that it happened.
+    let more = with(&record, &[(130, 0, FIGHTING, Zone::Hand)]).unwrap();
+    assert_eq!(facts(&more), both);
+    let mut placed = placed_cards(&record, 0).unwrap();
+    placed.retain(|p| p.id != PLAYED_JANINE);
+    let without = place_cards(&record, 0, placed).unwrap();
+    assert_eq!(
+        facts(&without),
+        BoardFacts {
+            supporter_played: YES,
+            ..both
+        }
+    );
+    // A card named has to be in your discard pile, and nothing changes once something was added.
+    let in_hand = BoardFacts {
+        supporter_played: this(111),
+        knocked_out: None,
+    };
+    assert_eq!(
+        state_facts(&record, 0, in_hand).unwrap_err().message,
+        "card 111 is not in the discard pile"
+    );
+    let added = move_by_hand(&record, Some(0), &Taken::Card { card: 124 }, Zone::Hand).unwrap();
+    assert_eq!(
+        state_facts(&added, 0, both).unwrap_err().message,
+        "the placing can't change once something is added after it"
+    );
+    // A board set up from this one starts afresh.
+    assert_eq!(
+        facts(&Record {
+            nodes: set_up_from(&record, 0, 0).unwrap().nodes.split_off(1),
+            ..record
+        }),
+        BoardFacts::default()
+    );
 }

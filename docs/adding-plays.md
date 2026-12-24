@@ -6,7 +6,7 @@ it. Settled with the owner (grill, 2026-12-22/23); why it isn't Explore again:
 [ADR 0018](adr/0018-adding-plays-to-a-record.md). Milestones M9.1 to M9.3 in `ROADMAP.md`.
 Built so far: damage counters, moving cards and Special Conditions by hand, and naming an unknown card
 ("By hand", Built), goals on a branch ("Branches and fixes"), and a board set up from a decklist or from
-a position ("Set-up boards", Built).
+a position, with its two dropdowns ("Set-up boards", Built).
 
 It is one feature: **adding actions to a record from the node you're on**. Trying another play,
 setting up a question and recording a game differ only in where you start and who picks the draws.
@@ -124,8 +124,9 @@ The panel under the board has three rows and one height, so the board never chan
    **By hand:** the tools, **Move**, **Damage**, **Conditions** and **Add**.
 3. **Play:** what the turn has used (Energy, Supporter, Retreat). **By hand:** the tool's own options.
 
-A line over the board says what the next tap does ("Dipplin: tap where it goes") with **Cancel**; on a
-set-up board it otherwise holds the two dropdowns.
+A line over the board says what the next tap does ("Dipplin: tap where it goes") with **Cancel**. A
+set-up board has a row under it with the two dropdowns, there whatever the tool: Place is on from the start, so in
+the line itself they would never be seen.
 
 **The tools:**
 - **Move:** tap a card, then where it goes. While a card is picked up, the third row has its own actions:
@@ -207,13 +208,29 @@ tapped place takes.
 - **What isn't stated** is found by one question, `queries::knows_turn`: does the record hold anything from before
   that turn's end? Where it doesn't:
   - a text that asks about a **Knock Out last turn** can't be used (`Reason::NotStated`), and the odds leave the whole
-    Ability, attack or Trainer text out, wherever in it the question stands;
+    Ability, attack or Trainer text out, wherever in it the question stands. The dropdown states it for the player
+    whose board it is, so this is left for the opponent's cards;
   - an **attack that may have been used last turn**, whose effect would last into this one, counts as not used. It
     is listed while the engine's own lockouts and lasting effects would still hold had it been used.
 
   Both are listed on the Calculate tab (`Session::unstated`), over the goals. They go once a whole turn was played.
 - The board is shown as your turn 2 with you first: a turn that is neither player's first.
 - Calculate waits for your Active Pokémon.
+
+**Built: the two dropdowns** (M9.1 08). They are `facts` of the `setUp` action (`BoardFacts`, set with
+`game::state_facts`): each is left out (No), there (Yes), or there with a `card` of the discard pile. They change only with
+the placing. A picked card that is taken out of the discard pile leaves a plain Yes.
+- **Read by the queries that already answered.** `supporter_played_this_turn` and `knocked_out_last_turn` read them beside
+  the history, so the one-Supporter rule, the texts and the solver ask what they always asked.
+- **A Knock Out stated answers** the texts that ask for any of your Pokémon, by damage from an attack or not: it was by
+  damage from an attack. A text that asks for **one of a kind** ("any of your Team Rocket's Pokémon") needs the picked card, as does
+  one that asks **which Supporter** you played ("if you played Janine's Secret Art"). On a plain Yes it is refused with
+  `NotStated`, and the Calculate tab names it with where to pick the card.
+- **Nothing else follows from them.** A Supporter said to be played has done nothing: what its text does "during this turn"
+  isn't in force. No attack, damage or Prize card is taken from a Knock Out.
+- The solver doesn't read the text that asks which Supporter was played: it leaves it out and names it as not supported, even
+  with the card picked. In a game too.
+- Every board starts with both at No, one set up from a position too, whatever happened in that game.
 
 **Built: Set up from here** (M9.1 07). A button beside Undo in the By hand panel, at every position but the start (and
 a board nothing was added to yet, which can still change itself). Rust's `game::set_up_from` makes the board.

@@ -390,7 +390,7 @@ impl Search<'_> {
         );
         let spent = supporter_spent_or_playing(state, self.cards, self.player);
         let given = given_in_play(self.cards, state, self.player, decklist);
-        let usable = |card: &Card| usable_script(card, spent, &given, state, self.player);
+        let usable = |card: &Card| usable_script(card, spent, &given, state, self.cards, self.player);
         let required = self.required(s);
         // Read by a way: the goal names it, the ways on the board track it, or an out not spent
         // requires it.

@@ -17,7 +17,7 @@ Each row is a value of the word's fields, and what its description says:
 
 What a card may do now, what it costs and which cards it takes at least are the engine's.
 
-**195 words: 115 read, 65 needing nothing, 15 not known for some value** (6 of those only for what they may bring besides what is read).
+**198 words: 117 read, 65 needing nothing, 16 not known for some value** (6 of those only for what they may bring besides what is read).
 
 ## Not known
 
@@ -35,6 +35,7 @@ What a card may do now, what it costs and which cards it takes at least are the 
 - `during_this_turn` `can_evolve_the_turn_played`, `can_evolve_on_your_first_turn_or_the_turn_played`: **not known**: a Pokémon that may evolve early for the rest of a turn
 - `during_this_turn` `hp` (more), `hp` (more) for the opponent's Active, `hp` (less), `hp` (less) for the opponent's Active: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
 - `unclassified`: **not known**: a kind of effect nobody has read
+- `you_played_this_turn`: **not known**: which Supporter the player has played this turn
 - `damage_counters`: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
 - `damage_counters_for_each`: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
 - `move_damage_counters`: **not known**, though the rest of the part counts: a Knock Out it may bring, and the Prize cards taken for it
@@ -742,7 +743,7 @@ How many cards a step takes, or what an amount counts.
 </details>
 
 <details>
-<summary><b>Conditions</b> (16 words: 16 read, 0 needing nothing, 0 not known for some value)</summary>
+<summary><b>Conditions</b> (18 words: 17 read, 0 needing nothing, 1 not known for some value)</summary>
 
 What a `provided`, a `when`, an `instead` or a continuous effect's `.when` checks.
 
@@ -777,7 +778,14 @@ What a `provided`, a `when`, an `instead` or a continuous effect's `.when` check
 <details>
 <summary><code>knocked_out_during_opponents_last_turn</code>: read</summary>
 
-- needs what an earlier turn decided, asked of the engine: `KnockedOutLastTurn`
+- needs what an earlier turn decided, asked of the engine: `KnockedOutLastTurn(Filter { all: [], or: None })`
+
+</details>
+
+<details>
+<summary><code>knocked_out_during_opponents_last_turn_of</code>: read</summary>
+
+- needs what an earlier turn decided, asked of the engine: `KnockedOutLastTurn(Filter { all: [Pokemon], or: None })`
 
 </details>
 
@@ -852,6 +860,13 @@ What a `provided`, a `when`, an `instead` or a continuous effect's `.when` check
 </details>
 
 <details>
+<summary><code>you_played_this_turn</code>: not known</summary>
+
+- **not known**: which Supporter the player has played this turn
+
+</details>
+
+<details>
 <summary><code>you_switched</code>: read</summary>
 
 - needs an earlier step of the play to have moved a card: the Bench → the Active Spot
@@ -861,7 +876,7 @@ What a `provided`, a `when`, an `instead` or a continuous effect's `.when` check
 </details>
 
 <details>
-<summary><b>Filters</b> (23 words: 23 read, 0 needing nothing, 0 not known for some value)</summary>
+<summary><b>Filters</b> (24 words: 24 read, 0 needing nothing, 0 not known for some value)</summary>
 
 Which cards a step takes or a need asks for: passed on as written, and whether a card passes is the engine's.
 
@@ -925,6 +940,13 @@ Which cards a step takes or a need asks for: passed on as written, and whether a
 <summary><code>hp_at_most</code>: read</summary>
 
 - a card that is `HpAtMost(70)`
+
+</details>
+
+<details>
+<summary><code>named</code>: read</summary>
+
+- a card that is `Named("X")`
 
 </details>
 

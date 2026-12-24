@@ -238,14 +238,14 @@ impl Inert {
     }
 
     /// The blockable prints (`InertAs::Blocked`) blocked for the turn now, a bit each.
-    pub(super) fn blocked(&self, state: &State, player: Player) -> u32 {
+    pub(super) fn blocked(&self, state: &State, cards: &Cards, player: Player) -> u32 {
         self.blockable
             .iter()
             .enumerate()
             .filter(|(_, (_, scripts))| {
                 scripts
                     .iter()
-                    .all(|script| blocked_for_the_turn(script, state, player))
+                    .all(|script| blocked_for_the_turn(script, state, cards, player))
             })
             .fold(0, |mask, (i, _)| mask | (1 << i))
     }

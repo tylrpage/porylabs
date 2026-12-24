@@ -664,7 +664,15 @@ impl Reader {
             Condition::PrizesRemaining { whose: _, n: _ }
             | Condition::PrizesAtMost { whose: _, n: _ }
             | Condition::MorePrizes => Needs::Prizes,
-            Condition::KnockedOutLastTurn => Needs::Fixed(condition),
+            Condition::KnockedOutLastTurn(_) => Needs::Fixed(condition),
+            // A Supporter played on the way makes it so, which nothing here walks back to yet.
+            Condition::SupporterPlayed(_) => {
+                return Err(NotKnown {
+                    what: "which Supporter the player has played this turn",
+                    wholly: true,
+                    knocks_out: KnocksOut::Any,
+                });
+            }
             Condition::DrewCards => Needs::Earlier(Some(At::Deck), At::Hand),
             Condition::PutAnyInDeck => Needs::Earlier(Some(At::Hand), At::PlaceInDeck),
             Condition::Switched => Needs::Earlier(Some(At::Bench), At::Active),

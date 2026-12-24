@@ -179,7 +179,8 @@ relevance leaves it out, the rest of the card counts, and the answer names it
 no goal of this turn could see). When such a part runs by itself on another play (an attach
 trigger), or a Stadium in play does, no two cards are counted as alike. A card with text and no card
 file is named the same way, part by part. So is a part that asks what the record doesn't state
-(`Session::unstated`, `docs/adding-plays.md`, "Set-up boards"). A 0% with a part of this turn named is "not known", never "can't".
+(`Session::unstated`, `docs/adding-plays.md`, "Set-up boards"). A part that asks which Supporter was played this turn is
+left out in any record: the search doesn't yet weigh playing one Supporter for what it lets another card do. A 0% with a part of this turn named is "not known", never "can't".
 
 **A card nobody has read is never played** (`unread.rs`, `Relevance::is_read`). Before any reason to make a play, the
 search asks whether what it does is read:

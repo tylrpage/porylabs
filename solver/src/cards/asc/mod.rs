@@ -24,6 +24,7 @@ pub(super) mod prism_energy;
 pub(super) mod psyduck;
 pub(super) mod riolu;
 pub(super) mod solrock;
+pub(super) mod team_rocket_s_archer;
 pub(super) mod team_rocket_s_petrel;
 pub(super) mod team_rocket_s_transceiver;
 pub(super) mod team_rocket_s_watchtower;

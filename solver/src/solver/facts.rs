@@ -626,7 +626,8 @@ impl Condition {
             Condition::PrizesRemaining { .. }
             | Condition::PrizesAtMost { .. }
             | Condition::MorePrizes
-            | Condition::KnockedOutLastTurn
+            | Condition::KnockedOutLastTurn(_)
+            | Condition::SupporterPlayed(_)
             | Condition::DrewCards
             | Condition::PutAnyInDeck
             | Condition::ThisPokemonActive
@@ -657,7 +658,8 @@ impl Condition {
                 whose: Whose::Opponents,
                 ..
             }
-            | Condition::KnockedOutLastTurn
+            | Condition::KnockedOutLastTurn(_)
+            | Condition::SupporterPlayed(_)
             | Condition::InPlay { .. }
             | Condition::PrizesAtMost { .. }
             | Condition::MorePrizes

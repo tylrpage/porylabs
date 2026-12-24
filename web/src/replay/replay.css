@@ -2652,6 +2652,28 @@ button.by-hand[aria-pressed='true'] {
   white-space: normal;
 }
 
+/* A set-up board's two dropdowns, side by side on a phone too. */
+.board-facts {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 15rem));
+  gap: 0.5rem;
+}
+.board-facts label {
+  min-width: 0;
+  font-size: 0.85rem;
+}
+.board-facts span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-facts select {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+
 /* Under the board: three rows, each as tall when empty. */
 .by-hand-panel {
   flex: none;

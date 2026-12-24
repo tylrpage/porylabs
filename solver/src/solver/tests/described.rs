@@ -301,7 +301,11 @@ fn a_word_with_no_description_leaves_out_the_parts_that_use_it_and_names_them() 
                     .filter(|(_, _, words)| words.values().any(|w| w == word))
                     .map(|(part, this_turn, _)| (part, this_turn))
                     .collect();
-                assert_eq!(named(&hidden), uses, "{case}");
+                // A part not known with nothing hidden is named for that, or for the hidden word.
+                let parts_of = |n: &&NotSupported| n.card == def.print && n.wholly;
+                let unread = read.not_supported.iter().filter(parts_of);
+                let unread: BTreeSet<_> = unread.map(|n| (n.part.clone(), n.this_turn)).collect();
+                assert_eq!(&named(&hidden) | &unread, &uses | &unread, "{case}");
                 assert!(named(&read).is_empty(), "{case}");
             }
         }
@@ -322,7 +326,7 @@ const OPPONENTS: &str = "only the opponent's cards or Pokémon";
 
 /// The words whose hiding lowers no odds on these small boards, and why, or where they do.
 /// `every_part.rs` leaves out one part at a time, on more boards, and works out its reasons.
-pub(super) const NO_DIFFERENCE: [(&str, &str); 41] = [
+pub(super) const NO_DIFFERENCE: [(&str, &str); 42] = [
     ("EvolveEarly", EVERY_WORD),
     ("EvolveFromDeck", EVERY_WORD),
     ("if OpponentsActive", EVERY_WORD),
@@ -367,6 +371,7 @@ pub(super) const NO_DIFFERENCE: [(&str, &str); 41] = [
     ("Lasting", DAMAGE),
     ("Lockout", DAMAGE),
     ("Unclassified", "not known with nothing hidden"),
+    ("if SupporterPlayed", "not known with nothing hidden"),
     ("if DrewCards", ANOTHER_BOARD),
     ("if Switched", "`plays::a_switch_wants_a_pokemon_it_can_bring_in`"),
     (

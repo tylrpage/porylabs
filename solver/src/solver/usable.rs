@@ -74,21 +74,26 @@ pub(super) fn blockable(script: &Script) -> bool {
 
 /// Whether the player can't use the script for the rest of the turn: a condition fixed for
 /// the turn doesn't hold.
-pub(super) fn blocked_for_the_turn(script: &Script, state: &State, player: Player) -> bool {
+pub(super) fn blocked_for_the_turn(script: &Script, state: &State, cards: &Cards, player: Player) -> bool {
     script
         .conditions
         .iter()
-        .any(|c| c.fixed_for_the_turn(state, player) == Some(false))
+        .any(|c| c.fixed_for_the_turn(state, cards, player) == Some(false))
 }
 
 /// Whether the player can use none of the card file's scripts this turn (attacks aside): it
 /// has one, and each is blocked for the turn. The card is then a blank one of its kind.
-pub(super) fn card_blocked_for_the_turn(effect: &'static CardEffect, state: &State, player: Player) -> bool {
+pub(super) fn card_blocked_for_the_turn(
+    effect: &'static CardEffect,
+    state: &State,
+    cards: &Cards,
+    player: Player,
+) -> bool {
     let mut scripts = uses(effect)
         .into_iter()
         .filter(|(_, by)| *by != Use::Attack)
         .peekable();
-    scripts.peek().is_some() && scripts.all(|(script, _)| blocked_for_the_turn(script, state, player))
+    scripts.peek().is_some() && scripts.all(|(script, _)| blocked_for_the_turn(script, state, cards, player))
 }
 
 /// What decides whether a copy of a decklist's card may still be used.
@@ -265,7 +270,7 @@ impl Shufflers {
         let mut used = None;
         self.cards.iter().any(|c| {
             c.always
-                || (!blocked_for_the_turn(c.script, state, player)
+                || (!blocked_for_the_turn(c.script, state, cards, player)
                     && self
                         .usable
                         .may_use(state, player, &c.print, c.by, supporter_spent, &mut used))

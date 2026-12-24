@@ -407,7 +407,8 @@ fn condition(condition: &Condition) -> Sort {
         Condition::PrizesRemaining { whose: _, n: _ }
         | Condition::PrizesAtMost { whose: _, n: _ }
         | Condition::MorePrizes
-        | Condition::KnockedOutLastTurn
+        | Condition::KnockedOutLastTurn(_)
+        | Condition::SupporterPlayed(_)
         | Condition::DrewCards
         | Condition::InPlay { filter: _, bench: _ }
         | Condition::PutAnyInDeck

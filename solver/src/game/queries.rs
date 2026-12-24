@@ -4,7 +4,7 @@
 use crate::card_data::{Card, Cards, has_in_name};
 use crate::profile::profile;
 
-use super::action::{Action, ActionKind, ChangeKind, ConditionKind, Zone};
+use super::action::{Action, ActionKind, ChangeKind, ConditionKind, Happened, Zone};
 use super::lives::{Life, Lives};
 use super::record::{Contents, Id, Player};
 use super::state::{Pokemon, State};
@@ -234,9 +234,53 @@ pub fn energy_attached_this_turn(state: &State, player: Player) -> bool {
         .any(|step| matches!(step.action.kind, ActionKind::AttachEnergy { player: p, .. } if p == player))
 }
 
-/// Whether the player has played a Supporter this turn (a `playCard` of a Supporter card).
+/// Whether the player has played a Supporter this turn: a `playCard` of a Supporter card, or a set-up
+/// board that says so.
 pub fn supporter_played_this_turn(state: &State, cards: &Cards, player: Player) -> bool {
-    played_this_turn(state, cards, player, Card::is_supporter)
+    supporter_stated(state, player).is_some() || played_this_turn(state, cards, player, Card::is_supporter)
+}
+
+/// The Supporter a set-up board says `player` has played this turn, the one it leaves the board in.
+fn supporter_stated(state: &State, player: Player) -> Option<Happened> {
+    // The placing is the history's first action.
+    let step = state.history.first()?;
+    match step.action.kind {
+        ActionKind::SetUp { player: p, facts } if p == player && step.turn + 1 == state.turn => {
+            facts.supporter_played
+        }
+        _ => None,
+    }
+}
+
+/// The Supporter the player has played this turn, as its print: `None` when they played none, `Some(None)`
+/// when the record doesn't say which.
+pub fn supporter_this_turn<'s>(state: &'s State, cards: &Cards, player: Player) -> Option<Option<&'s str>> {
+    if let Some(happened) = supporter_stated(state, player) {
+        return Some(happened.card.and_then(|id| print_named(state, id)));
+    }
+    let turn = state.history.iter().rev();
+    turn.take_while(|step| step.turn == state.turn)
+        .find_map(|step| match step.action.kind {
+            ActionKind::PlayCard { player: p, card } if p == player => {
+                let print = print_named(state, card)?;
+                cards.of_print(print)?.is_supporter().then_some(Some(print))
+            }
+            _ => None,
+        })
+}
+
+/// "If you played Janine's Secret Art from your hand this turn": whether the Supporter the player has
+/// played this turn `fits`. `None`: one was played, and the record doesn't say which.
+pub fn supporter_played_that(
+    state: &State,
+    cards: &Cards,
+    player: Player,
+    fits: impl Fn(&Card) -> bool,
+) -> Option<bool> {
+    let Some(played) = supporter_this_turn(state, cards, player) else {
+        return Some(false);
+    };
+    cards.of_print(played?).map(fits)
 }
 
 /// Whether the player has played a Stadium this turn (a `playCard` of a Stadium card).
@@ -347,34 +391,143 @@ pub fn knocked_out_by_attack_damage(state: &State, pokemon: Id, at: usize) -> Op
     })
 }
 
-/// "Any of your Pokémon were Knocked Out during your opponent's last turn": a `knockOut` of a
-/// Pokémon of `player`'s during the opponent's last turn (the global turn before this one when
-/// it's `player`'s turn, else the one before that), in any way. Not one in Pokémon Checkup
-/// after it: Checkup is between turns ("Poison damage takes place in between turns",
-/// [TPCi Rules Team, 2015-02-05](https://compendium.pokegym.net/ruling/1184/), Teammates).
-/// `None`: the record doesn't say, as it doesn't hold that turn (`knows_turn`).
-pub fn knocked_out_last_turn(state: &State, player: Player) -> Option<bool> {
+/// A player's Pokémon Knocked Out during their opponent's last turn (`knock_outs_last_turn`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum KnockedOut {
+    /// The `knockOut` at this place in the history, of the Pokémon with this bottom card.
+    Written { at: usize, pokemon: Id },
+    /// A set-up board says so, by damage from an attack; and the Pokémon's card, when it says which.
+    Stated(Option<Id>),
+}
+
+/// The player's Pokémon Knocked Out during their opponent's last turn, and whether that is all of them.
+#[derive(Clone, Debug, Default)]
+pub(super) struct KnockOuts {
+    out: Vec<KnockedOut>,
+    all: bool,
+}
+
+/// What a text asks of a Knock Out during the opponent's last turn (`knocked_out_last_turn_that`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KnockedOutHow {
+    /// "were Knocked Out".
+    InAnyWay,
+    /// "were Knocked Out by damage from an attack" (`knocked_out_by_attack_damage`).
+    ByAttackDamage,
+}
+
+/// The `knockOut`s of `player`'s Pokémon during the opponent's last turn (the global turn before this one
+/// when it's `player`'s turn, else the one before that), in any way, or what a set-up board says of it.
+/// Not one in Pokémon Checkup after that turn: Checkup is between turns ("Poison damage takes place in
+/// between turns", [TPCi Rules Team, 2015-02-05](https://compendium.pokegym.net/ruling/1184/), Teammates).
+pub(super) fn knock_outs_last_turn(state: &State, player: Player) -> KnockOuts {
     if let Some(settled) = state.settled() {
-        return settled.knocked_out[player as usize];
+        return settled.knocked_out[player as usize].clone();
     }
+    let none = KnockOuts {
+        out: Vec::new(),
+        all: true,
+    };
     let Some(turn_player) = state.turn_player() else {
-        return Some(false);
+        return none;
     };
     let back = if turn_player == player { 1 } else { 2 };
     let Some(theirs) = state.turn.checked_sub(back).filter(|&t| t > 0) else {
-        return Some(false);
+        return none;
+    };
+    let mut found = KnockOuts {
+        out: Vec::new(),
+        all: knows_turn(state, theirs),
     };
     let mut ended = false;
-    for step in state.history.iter().filter(|step| step.turn == theirs) {
+    let steps = state.history.iter().enumerate();
+    for (at, step) in steps.filter(|(_, step)| step.turn == theirs) {
         match step.action.kind {
             ActionKind::EndTurn { .. } => ended = true,
             ActionKind::KnockOut { pokemon } if !ended && owner_named(state, pokemon) == Some(player) => {
-                return Some(true);
+                found.out.push(KnockedOut::Written { at, pokemon });
+            }
+            ActionKind::SetUp { player: p, facts } if p == player => {
+                let stated = facts
+                    .knocked_out
+                    .map(|happened| KnockedOut::Stated(happened.card));
+                found.out.extend(stated);
+                found.all = true;
             }
             _ => {}
         }
     }
-    knows_turn(state, theirs).then_some(false)
+    found
+}
+
+/// "Any of your Pokémon were Knocked Out during your opponent's last turn" (`knock_outs_last_turn`).
+/// `None`: the record doesn't say, as it doesn't hold that turn (`knows_turn`).
+pub fn knocked_out_last_turn(state: &State, player: Player) -> Option<bool> {
+    if let Some(settled) = state.settled() {
+        return settled.knocked_out[player as usize].any();
+    }
+    knock_outs_last_turn(state, player).any()
+}
+
+impl KnockOuts {
+    fn any(&self) -> Option<bool> {
+        match self.out.is_empty() {
+            false => Some(true),
+            true => self.all.then_some(false),
+        }
+    }
+}
+
+/// "Any of your Team Rocket's Pokémon were Knocked Out during your opponent's last turn", or "by damage from
+/// an attack": whether one Knocked Out so `fits`, by its top card as it was then. `None`: the record
+/// doesn't say, as it doesn't hold that turn, or not which Pokémon it was.
+pub fn knocked_out_last_turn_that(
+    state: &State,
+    cards: &Cards,
+    player: Player,
+    how: KnockedOutHow,
+    fits: impl Fn(&Card) -> bool,
+) -> Option<bool> {
+    let knock_outs = knock_outs_last_turn(state, player);
+    let mut all = knock_outs.all;
+    for one in knock_outs.out {
+        let card = match one {
+            KnockedOut::Written { at, pokemon } => {
+                if how == KnockedOutHow::ByAttackDamage
+                    && knocked_out_by_attack_damage(state, pokemon, at).is_none()
+                {
+                    continue;
+                }
+                Some(
+                    stack_before(state, pokemon, at)
+                        .last()
+                        .copied()
+                        .unwrap_or(pokemon),
+                )
+            }
+            KnockedOut::Stated(card) => card,
+        };
+        let card = card.and_then(|id| cards.of_print(print_named(state, id)?));
+        match card.map(&fits) {
+            Some(true) => return Some(true),
+            Some(false) => {}
+            None => all = false,
+        }
+    }
+    all.then_some(false)
+}
+
+/// As `knocked_out_last_turn_that`, of any Pokémon: which one it was isn't asked, so it needn't be known.
+pub fn knocked_out_by_attack_last_turn(state: &State, player: Player) -> Option<bool> {
+    let knock_outs = knock_outs_last_turn(state, player);
+    let by_attack = |one: &KnockedOut| match *one {
+        KnockedOut::Written { at, pokemon } => knocked_out_by_attack_damage(state, pokemon, at).is_some(),
+        KnockedOut::Stated(_) => true,
+    };
+    match knock_outs.out.iter().any(by_attack) {
+        true => Some(true),
+        false => knock_outs.all.then_some(false),
+    }
 }
 
 /// Whether the record holds global turn `turn` from its start, so that what isn't in its history didn't

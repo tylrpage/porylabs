@@ -27,6 +27,7 @@ import {
   passiveOpponent,
   playerName,
   turnLabel,
+  type BoardFact,
   type Focus,
 } from '../game/replay.ts'
 import { parseDecklist } from '../deck/parse.ts'
@@ -45,6 +46,7 @@ import type { ChoiceKey } from '../game/types/ChoiceKey'
 import type { Pick } from '../game/types/Pick'
 import type { Pokemon } from '../game/types/Pokemon'
 import type { Thinning } from '../game/types/Thinning'
+import type { BoardFacts } from '../game/types/BoardFacts'
 import type { Placed } from '../game/types/Placed'
 import type { PlayedPrints } from '../game/types/PlayedPrints'
 import type { Viewer as Seen } from '../game/types/Viewer'
@@ -76,6 +78,7 @@ import {
 import type { Loc } from '../game/types/Loc'
 import type { Taken } from '../game/types/Taken'
 import { spotAt, spotName, type Spot } from '../replay/setUp.ts'
+import { BoardFactsRow, WhichCardDialog } from '../replay/BoardFacts.tsx'
 import SetUpDialog from '../replay/SetUpDialog.tsx'
 import ByHandPanel, { ByHandBar, ByHandTag } from '../replay/ByHandPanel.tsx'
 import CardFace from '../replay/CardFace.tsx'
@@ -1479,11 +1482,13 @@ function Viewer({
     setTapSaid(null)
     setSpot(s)
   }
-  /** The board with these cards placed. Every goal on it is asked again. */
-  const placeCards = (cards: Placed[]) => {
+  /** Which card a fact of the board is about, while it is asked. */
+  const [whichCard, setWhichCard] = useState<BoardFact | null>(null)
+  /** The record with the board changed. Every goal on it is asked again. */
+  const changeBoard = (edit: (board: number) => GameRecord) => {
     if (!onEdit || boardNode === null) return
     try {
-      const edited = solver.placeCards(record, boardNode, cards)
+      const edited = edit(boardNode)
       setTapSaid(null)
       for (const g of goalBook.goals)
         if (g.node !== null && comesAfter(record, g.node, boardNode)) goals.forget(g.id)
@@ -1492,6 +1497,12 @@ function Viewer({
       setTapSaid({ at: mNode, text: (e as Error).message })
     }
   }
+  const placeCards = (cards: Placed[]) =>
+    changeBoard((node) => solver.placeCards(record, node, cards))
+  const stateFacts = (facts: BoardFacts) =>
+    changeBoard((node) => solver.stateFacts(record, node, facts))
+  const setUpAction = boardNode === null ? null : record.nodes[boardNode].action
+  const facts = setUpAction?.type === 'setUp' ? (setUpAction.facts ?? {}) : null
   const held = tool?.tool === 'move' ? tool.held : null
   // Whose Special Conditions the Conditions tool shows and changes.
   const conditionsOn =
@@ -2171,6 +2182,15 @@ function Viewer({
                 onCancel={cancelTool}
               />
             )}
+            {byHandOn && facts && (
+              <BoardFactsRow
+                facts={facts}
+                nameOf={(id) => cardName(db, state?.cards[id]?.card ?? null)}
+                off={!placing}
+                onState={stateFacts}
+                onPick={setWhichCard}
+              />
+            )}
             {noteBar}
             <Board
               byHand={byHandOn}
@@ -2393,6 +2413,18 @@ function Viewer({
           problem={tapSaid?.text ?? null}
           onPlace={placeCards}
           onClose={() => setSpot(null)}
+        />
+      )}
+      {placing && facts && whichCard && byHandOn && setUpAction?.type === 'setUp' && (
+        <WhichCardDialog
+          fact={whichCard}
+          placed={placing}
+          player={setUpAction.player}
+          onPick={(card) => {
+            stateFacts({ ...facts, [whichCard]: { card } })
+            setWhichCard(null)
+          }}
+          onClose={() => setWhichCard(null)}
         />
       )}
       {shownStack.map((s, i) => (

@@ -111,6 +111,7 @@ export function buildSteps(
         ).map((c) => ({
           text: action.type === 'setUp' ? d.placing(c) : d.change(c),
         })),
+        ...(action.type === 'setUp' ? d.facts(action.facts ?? {}).map((text) => ({ text })) : []),
         // A run of one card's triggers that changed nothing, as one entry (a Live import).
         ...(action.type === 'trigger' && action.affected?.length
           ? [{ text: [`Affected: ${action.affected.join(', ')}`] }]

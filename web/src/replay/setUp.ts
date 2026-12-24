@@ -4,6 +4,7 @@
 import type { CardDb } from '../cards/db.ts'
 import type { Card } from '../cards/types.ts'
 import { sortEntries } from '../deck/order.ts'
+import type { BoardFact } from '../game/replay.ts'
 import type { GameRecord, State } from '../game/solver.ts'
 import type { Loc } from '../game/types/Loc'
 import type { Placed } from '../game/types/Placed'
@@ -64,6 +65,25 @@ export function fits(card: Card, spot: Spot): boolean {
       (card.kind === 'trainer' && card.trainer === 'Pokémon Tool')
     )
   return spot.zone === 'active' || spot.zone === 'bench' ? playsAsPokemon(card) : true
+}
+
+/** The cards of the player's discard pile a board's fact can be about, by print and id. Copies are alike:
+ *  one of each. */
+export function couldBe(
+  db: CardDb,
+  placed: readonly Placed[],
+  player: number,
+  fact: BoardFact,
+): [print: string, id: number][] {
+  const ids = new Map<string, number>()
+  for (const { id, card: print, player: owner, to } of placed) {
+    if (print === undefined || owner !== player || to.zone !== 'discard' || ids.has(print)) continue
+    const card = db.cardOfPrint(print)
+    const isSupporter = card?.kind === 'trainer' && card.trainer === 'Supporter'
+    if (card && (fact === 'supporterPlayed' ? isSupporter : playsAsPokemon(card)))
+      ids.set(print, id)
+  }
+  return [...ids]
 }
 
 /** The decklist's cards that fit the spot, each with the copies not placed yet, in the site's order. */

@@ -1660,7 +1660,26 @@ pub fn opponent_has_prizes(n: u32) -> Condition {
 /// between turns (`queries::knocked_out_last_turn`). The history is public. No choice, no
 /// change.
 pub fn knocked_out_during_opponents_last_turn() -> Condition {
-    Condition::KnockedOutLastTurn
+    Condition::KnockedOutLastTurn(Filter::any())
+}
+
+/// "if any of your Team Rocket's Pokémon were Knocked Out during your opponent's last turn"
+/// (`pokemon().of_trainer("Team Rocket's")`): as `knocked_out_during_opponents_last_turn`, of the Pokémon whose
+/// top card passed `filter` as it was Knocked Out (`queries::knocked_out_last_turn_that`). On a set-up
+/// board that says one was and not which, what asks it is refused (`NotStated`). Added by Team
+/// Rocket's Archer ASC-201.
+pub fn knocked_out_during_opponents_last_turn_of(filter: Filter) -> Condition {
+    Condition::KnockedOutLastTurn(filter)
+}
+
+/// "if you played Janine's Secret Art from your hand this turn" (`supporter().named("Janine's Secret Art")`):
+/// the Supporter the player has played this turn passes `filter` (`queries::supporter_played_that`), wherever
+/// the card is now. For `provided` (`ConditionNotMet` otherwise). The one being played doesn't count until it
+/// has resolved. On a set-up board that says one was played and not which, what asks it is refused
+/// (`NotStated`), but for a filter every card passes. No choice, no change. Not known to the solver.
+/// Added by Crobat SFA-29.
+pub fn you_played_this_turn(filter: Filter) -> Condition {
+    Condition::SupporterPlayed(filter)
 }
 
 impl Effect {
@@ -1882,6 +1901,13 @@ impl Filter {
             self.all.push(Property::Pokemon);
         }
         self.with_in_name(trainer)
+    }
+
+    /// "Janine's Secret Art": a card with this name. Added by Crobat SFA-29.
+    pub fn named(mut self, name: &'static str) -> Filter {
+        assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
+        self.all.push(Property::Named(name));
+        self
     }
 
     /// "non-Darkness" in "a Basic non-Darkness Pokémon": not a Pokémon of that type, nor an

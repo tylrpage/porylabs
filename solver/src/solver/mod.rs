@@ -867,6 +867,7 @@ impl<'a> Search<'a> {
         } else {
             Keys::new(cards)
         };
+        keys = keys.naming_the_supporter(s.asks_which_supporter(player));
         // `key.rs`, "In the setup" and "Irrelevant cards".
         if setup && speed_ups.alike_cards && !reacher.fills_deck() && nothing_known_in_deck(s, player) {
             keys = keys.in_the_setup(reach::reads_only_the_hand(goal) && reacher.blank_deck());

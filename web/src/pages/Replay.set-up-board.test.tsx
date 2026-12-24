@@ -46,6 +46,15 @@ Trainer: 6
 Energy: 41
 41 Fighting Energy MEE 14`
 
+/** With two cards that ask which one it was. */
+const ASKING = LIST.replace('41 Fighting', '38 Fighting').replace(
+  '1 Hassel TWM 151',
+  `1 Hassel TWM 151
+1 Crobat SFA 29
+1 Team Rocket's Archer ASC 201
+1 Janine's Secret Art PRE 112`,
+)
+
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 const side = (player = 'You') => within(screen.getByRole('region', { name: player }))
 const has = (name: RegExp, player = 'You') => side(player).queryAllByRole('button', { name }).length
@@ -64,12 +73,21 @@ const place = (at: RegExp, ...names: RegExp[]) => {
 }
 const bar = () => document.querySelector('.by-hand-bar output')!.textContent
 
-async function newBoard() {
+async function newBoard(list = LIST) {
   openReplay('/replay/new')
   const zone = within(await screen.findByRole('region', { name: 'Set up a board' }))
-  fireEvent.change(zone.getByLabelText('Decklist'), { target: { value: LIST } })
+  fireEvent.change(zone.getByLabelText('Decklist'), { target: { value: list } })
   fireEvent.click(zone.getByRole('button', { name: 'Open' }))
   await screen.findByRole('slider', { name: 'Action' })
+}
+
+const dropdown = (name: string) => screen.getByRole<HTMLSelectElement>('combobox', { name })
+const stated = (name: string) => dropdown(name).selectedOptions[0].textContent
+/** Picks an option of one of the board's two dropdowns. */
+const state = (name: string, option: string) => {
+  const options = within(dropdown(name))
+  const { value } = options.getByRole<HTMLOptionElement>('option', { name: option })
+  fireEvent.change(dropdown(name), { target: { value } })
 }
 
 /** Riolu Active with an Energy, Abra Benched, Mega Lucario ex and Hassel in hand. */
@@ -214,6 +232,64 @@ describe('setting up a board', () => {
   })
 })
 
+describe('what already happened', () => {
+  const FACTS = ['Supporter already played', 'Knocked Out last turn']
+
+  it('is No until stated, and a card is picked from the discard pile', async () => {
+    await newBoard()
+    expect(FACTS.map(stated)).toEqual(['No', 'No'])
+    state(FACTS[0], 'Yes')
+    expect(FACTS.map(stated)).toEqual(['Yes', 'No'])
+    // Nothing to pick yet.
+    state(FACTS[1], 'Yes, this card…')
+    expect(dialog().getByText(/No Pokémon is in your discard pile/)).toBeInTheDocument()
+    close()
+    expect(FACTS.map(stated)).toEqual(['Yes', 'No'])
+    place(/^Discard/, /Hassel/, /Riolu/, /Fighting Energy/)
+    // Only a Supporter was played, and only a Pokémon Knocked Out.
+    const offered = () =>
+      dialog()
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label'))
+        .filter((name) => name !== 'Close')
+    state(FACTS[0], 'Yes, this card…')
+    expect(offered()).toEqual(['Hassel'])
+    pick(/Hassel/)
+    state(FACTS[1], 'Yes, this card…')
+    expect(offered()).toEqual(['Riolu'])
+    pick(/Riolu/)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(FACTS.map(stated)).toEqual(['Yes, Hassel', 'Yes, Riolu'])
+    // Part of the one placing, and in the log.
+    expect((await savedReplay()).record.nodes).toHaveLength(1)
+    press('Log')
+    const log = screen.getByRole('dialog', { name: 'Log' })
+    expect(log).toHaveTextContent('Supporter already played: Hassel')
+    expect(log).toHaveTextContent('Knocked Out last turn: Riolu')
+    close()
+    // Kept over a reload; the card taken back leaves a plain Yes.
+    cleanup()
+    await reloadReplay()
+    await screen.findByRole('slider', { name: 'Action' })
+    expect(FACTS.map(stated)).toEqual(['Yes, Hassel', 'Yes, Riolu'])
+    place(/^Discard/, /^Hassel/)
+    expect(FACTS.map(stated)).toEqual(['Yes', 'Yes, Riolu'])
+    state(FACTS[1], 'No')
+    expect(FACTS.map(stated)).toEqual(['Yes', 'No'])
+  })
+
+  it('cannot change once something was added after the placing', async () => {
+    await aBoard()
+    state(FACTS[0], 'Yes')
+    press('Damage')
+    tap(/^Active: Riolu/)
+    for (const fact of FACTS) expect(dropdown(fact)).toBeDisabled()
+    expect(FACTS.map(stated)).toEqual(['Yes', 'No'])
+    press('Undo')
+    for (const fact of FACTS) expect(dropdown(fact)).toBeEnabled()
+  })
+})
+
 describe('a set-up board kept', () => {
   it('is there after a reload, and an export and import, and can still change', async () => {
     await aBoard()
@@ -265,19 +341,69 @@ describe('a set-up board kept', () => {
 })
 
 describe('odds on a set-up board', () => {
-  it('names what the board does not say, and never answers it no', async () => {
-    await aBoard()
+  /** The cards' texts named on the Calculate tab. */
+  const named = async () => {
     const sheet = calculate()
     const note = within(await sheet.findByRole('region', { name: 'Not known on this board' }))
     const said = note.getAllByRole('listitem').map((li) => li.textContent)
-    for (const card of [
-      /^Hassel: asks if/,
-      /^Fezandipiti ex's Flip the Script: asks if/,
-      // "During your next turn, this Pokémon can't use Accelerating Stab."
-      /^Riolu's Accelerating Stab: would still have an effect if used last turn/,
+    close()
+    return said
+  }
+
+  it('names what the board does not say, and never answers it no', async () => {
+    await aBoard()
+    // "During your next turn, this Pokémon can't use Accelerating Stab." Hassel and Fezandipiti ex ask if one
+    // was Knocked Out, which the board says.
+    expect(await named()).toEqual([
+      expect.stringMatching(
+        /^Riolu's Accelerating Stab: would still have an effect if used last turn/,
+      ),
     ])
-      expect(said).toContainEqual(expect.stringMatching(card))
-    expect(said).toHaveLength(3)
+  })
+
+  it('a card that asks which one is named on a plain Yes, with how to say it', async () => {
+    await newBoard(ASKING)
+    place(/^Active Spot, tap/, /Abra/)
+    place(/^Discard/, /Janine/, /Riolu/)
+    state('Supporter already played', 'Yes')
+    state('Knocked Out last turn', 'Yes')
+    const which = (said: string[]) => said.filter((text) => text.includes('asks which'))
+    expect(which(await named()).sort()).toEqual([
+      expect.stringMatching(
+        /^Crobat's Shadowy Envoy: asks which Supporter.*Pick the card under “Supporter already played”/,
+      ),
+      expect.stringMatching(
+        /^Team Rocket's Archer: asks which Pokémon.*Pick the card under “Knocked Out last turn”/,
+      ),
+    ])
+    state('Supporter already played', 'Yes, this card…')
+    pick(/Janine/)
+    state('Knocked Out last turn', 'Yes, this card…')
+    pick(/Riolu/)
+    // Nothing is left to name.
+    calculate()
+    expect(screen.queryByRole('region', { name: 'Not known on this board' })).toBeNull()
+  })
+
+  it('count on no Supporter once one was played', async () => {
+    await newBoard()
+    place(/^Active Spot, tap/, /Riolu/)
+    place(/^Hand, tap/, /Lillie/)
+    state('Supporter already played', 'Yes')
+    expect(await odds(/^Boss/)).toBe('0%')
+  })
+
+  it('count on a card that asks for a Knock Out once one is stated', async () => {
+    await newBoard()
+    place(/^Active Spot, tap/, /Riolu/)
+    place(/^Bench, tap/, /Fezandipiti ex/)
+    expect(await odds(/^Boss/)).toBe('0%')
+    // A Supporter it draws can't be played.
+    state('Supporter already played', 'Yes')
+    state('Knocked Out last turn', 'Yes')
+    // Flip the Script draws 3 cards: the one Boss's Orders is one of the 58 cards not seen, 3/58.
+    const sheet = calculate()
+    expect(await sheet.findByText('5%', {}, { timeout: 15_000 })).toBeInTheDocument()
   })
 
   it('weigh the chance a card is prized until the prizes are placed', async () => {

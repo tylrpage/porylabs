@@ -9,7 +9,10 @@ use super::every_word::{Board, InPlayNow};
 use super::*;
 use crate::cards::testing::{BLANK_SUPPORTER, DRAW_4_SUPPORTER, FILLER_STAGE_2 as F};
 use crate::engine::Command;
-use crate::game::{ChangeKind, Placed, Zone, add_by_hand, new_board, place_cards, placed_cards, set_up_from};
+use crate::game::{
+    BoardFacts, ChangeKind, Happened, Placed, Zone, add_by_hand, new_board, place_cards, placed_cards,
+    set_up_from, state_facts,
+};
 use crate::solver::forward::{Found, forward};
 
 const BOSS: &str = "ASC-183";
@@ -119,30 +122,147 @@ fn a_goal_that_takes_the_turns_plays_can_be_reached_on_a_board() {
     assert_eq!(odds_of(&set_up(&played, true), 0, &goal), [1.0; 3]);
 }
 
-/// A play whose condition the board doesn't answer isn't counted on, and the answer names it.
+const ARCHER: &str = "ASC-201";
+/// Team Rocket's Mimikyu.
+const MIMIKYU: &str = "ASC-97";
+
+/// `board`, saying these happened: a card is one of its discard pile, by its print.
+fn saying(board: &Record, supporter: Option<Option<&str>>, knocked_out: Option<Option<&str>>) -> Record {
+    let placed = placed_cards(board, 0).unwrap();
+    let happened = |said: Option<Option<&str>>| {
+        said.map(|print| Happened {
+            card: print.map(|print| {
+                let is = |p: &&Placed| p.to == Zone::Discard && p.card.as_deref() == Some(print);
+                placed.iter().find(is).unwrap().id
+            }),
+        })
+    };
+    let facts = BoardFacts {
+        supporter_played: happened(supporter),
+        knocked_out: happened(knocked_out),
+    };
+    state_facts(board, 0, facts).unwrap()
+}
+
+/// What the forward search names as not supported of this card, on the board.
+fn left_out(board: &Record, goal: &Goal, print: &str) -> Vec<&'static str> {
+    let asked = super::described::question(board, goal);
+    let Found::Odds(odds) = forward(&asked, &|_| false, &mut |_| {}).unwrap() else {
+        panic!("already true");
+    };
+    let named = odds.not_supported.into_iter().filter(|n| n.card == print);
+    named
+        .filter(|n| n.wholly && n.this_turn)
+        .map(|n| n.what)
+        .collect()
+}
+
+/// Said on the board, a Knock Out gives a goal the odds it has in a game where it happened; unsaid, those of a
+/// game where none did.
 #[test]
-fn a_card_that_asks_what_the_board_does_not_state_is_left_out_and_named() {
+fn a_knock_out_the_board_states_counts_as_in_a_game() {
     let played = Board {
         knocked_out: true,
         ..board(&[HASSEL], false)
     }
     .build();
-    let board = set_up(&played, true);
     let goal = in_hand(BOSS, 1);
-    // In the game Hassel finds the card among the top 8 of 10. On the board the other Supporter draws 4 of
-    // the 10 cards, the turn's draw and Hassel.
+    // Hassel finds the card among the top 8 of 10; without it the other Supporter draws 4 of 12 cards: the
+    // deck, the turn's draw and Hassel. The line rules propose no line with Hassel.
     let in_game = odds_of(played.record(), played.record().nodes.len() - 1, &goal);
-    // The line rules propose no line with Hassel.
-    let [forward_search, _, reference] = in_game;
-    assert!(close(forward_search, 0.8) && close(reference, 0.8), "{in_game:?}");
-    let on_board = odds_of(&board, 0, &goal);
-    assert!(on_board.iter().all(|&o| close(o, 4.0 / 12.0)), "{on_board:?}");
-    let asked = super::described::question(&board, &goal);
-    let Found::Odds(odds) = forward(&asked, &|_| false, &mut |_| {}).unwrap() else {
-        panic!("already true");
+    let empty = set_up(&played, true);
+    let on_board = odds_of(&saying(&empty, None, Some(None)), 0, &goal);
+    for odds in [in_game, on_board] {
+        assert!(close(odds[0], 0.8) && close(odds[2], 0.8), "{odds:?}");
+    }
+    let without = odds_of(&empty, 0, &goal);
+    assert!(without.iter().all(|&o| close(o, 4.0 / 12.0)), "{without:?}");
+    assert_eq!(left_out(&empty, &goal, HASSEL), [""; 0]);
+}
+
+/// "Any of your Team Rocket's Pokémon": counted only when the picked card is one, and named when the board
+/// says one was Knocked Out and not which.
+#[test]
+fn a_card_that_asks_which_pokemon_counts_only_when_the_picked_one_fits() {
+    let played = Board {
+        discard: vec![MIMIKYU, RIOLU],
+        ..board(&[ARCHER], false)
+    }
+    .build();
+    let empty = set_up(&played, true);
+    let goal = in_hand(BOSS, 1);
+    // Each shuffles the other Supporter and the turn's draw into the 10 cards, and draws 4 of the 12, or 5.
+    let mut wrong = Vec::new();
+    for (said, expected, named) in [
+        (None, 4.0 / 12.0, 0),
+        (Some(None), 4.0 / 12.0, 1),
+        (Some(Some(RIOLU)), 4.0 / 12.0, 0),
+        (Some(Some(MIMIKYU)), 5.0 / 12.0, 0),
+    ] {
+        let board = saying(&empty, None, said);
+        let odds = odds_of(&board, 0, &goal);
+        if odds.iter().any(|&o| !close(o, expected)) {
+            wrong.push(format!("{said:?}: {odds:?}, not {expected}"));
+        }
+        let what = left_out(&board, &goal, ARCHER);
+        if what.len() != named {
+            wrong.push(format!("{said:?}: names {what:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// The turn's Supporter is played, whichever it was: no odds count on another.
+#[test]
+fn with_a_supporter_already_played_the_odds_count_on_none() {
+    let played = Board {
+        discard: vec![BLANK_SUPPORTER],
+        ..board(&[], false)
+    }
+    .build();
+    let empty = set_up(&played, true);
+    let goal = in_hand(BOSS, 1);
+    let odds = odds_of(&empty, 0, &goal);
+    assert!(odds.iter().all(|&o| close(o, 4.0 / 11.0)), "{odds:?}");
+    for said in [None, Some(BLANK_SUPPORTER)] {
+        assert_eq!(
+            odds_of(&saying(&empty, Some(said), None), 0, &goal),
+            [0.0; 3],
+            "{said:?}"
+        );
+    }
+}
+
+/// "If you played Janine's Secret Art from your hand this turn, you may draw cards until you have 8 cards": two
+/// Supporters played leave the same table, and only one lets Crobat draw. The search with every speed-up
+/// tells them apart; the forward search doesn't read the text and names it.
+#[test]
+fn two_supporters_played_are_not_the_same_when_a_text_asks_which() {
+    const JANINE: &str = "PRE-112";
+    let crobat = |hand: &[&'static str]| {
+        let mut out = Board {
+            hand: hand.to_vec(),
+            discard: vec![JANINE, BLANK_SUPPORTER],
+            ..board(&[], false)
+        };
+        out.pokemon[0].stack = vec!["SFA-27", "SFA-28", CROBAT];
+        out.build()
     };
-    let named: Vec<_> = odds.not_supported.iter().filter(|n| n.card == HASSEL).collect();
-    assert!(matches!(named[..], [n] if n.wholly && n.this_turn), "{named:?}");
+    let goal = in_hand(BOSS, 1);
+    // The turn's draw and the other Supporter stay in hand: Crobat draws 6 of the 10 cards.
+    for hand in [[JANINE, BLANK_SUPPORTER], [BLANK_SUPPORTER, JANINE]] {
+        let played = crobat(&hand);
+        let end = Some(played.record().nodes.len() - 1);
+        let odds = odds_at(played.record(), end, &goal);
+        assert!(close(odds, 0.6), "{hand:?}: {odds}");
+        assert_eq!(left_out(played.record(), &goal, CROBAT).len(), 1);
+    }
+    // Already played on a board: the turn's draw alone in hand, 7 of the 10 cards drawn.
+    let empty = set_up(&crobat(&[]), true);
+    for (said, expected) in [(None, 0.0), (Some(BLANK_SUPPORTER), 0.0), (Some(JANINE), 0.7)] {
+        let odds = odds_at(&saying(&empty, Some(said), None), Some(0), &goal);
+        assert!(close(odds, expected), "{said:?}: {odds}, not {expected}");
+    }
 }
 
 /// "This Pokémon can't use Accelerating Stab" could change no goal but one about attacking, so a card that

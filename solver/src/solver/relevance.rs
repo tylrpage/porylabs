@@ -824,7 +824,7 @@ impl<'a> Relevance<'a> {
             fixed: self
                 .fixed
                 .iter()
-                .map(|c| c.fixed_for_the_turn(state, self.player) != Some(false))
+                .map(|c| c.fixed_for_the_turn(state, self.cards, self.player) != Some(false))
                 .collect(),
             lift_new: s.lift_to_evolve_once_played(),
             lift_evolved: s.lift_to_evolve_once_evolved(),

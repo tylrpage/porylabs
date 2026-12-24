@@ -8,7 +8,9 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::action::{Action, ActionKind, Change, ChangeKind, ConditionKind, Loc, NewCard, Note, Zone};
+use super::action::{
+    Action, ActionKind, BoardFacts, Change, ChangeKind, ConditionKind, Loc, NewCard, Note, Zone,
+};
 use super::fold::fold;
 use super::knowledge::knowledge;
 use super::project::project;
@@ -73,7 +75,10 @@ fn empty(player: Player, parent: Option<Option<usize>>, set_up_from: Option<usiz
         label: None,
         called: false,
         action: Arc::new(Action {
-            kind: ActionKind::SetUp { player },
+            kind: ActionKind::SetUp {
+                player,
+                facts: BoardFacts::default(),
+            },
             changes: Vec::new(),
             note: Note::default(),
         }),
@@ -177,7 +182,7 @@ pub fn set_up_from(record: &Record, node: usize, player: Player) -> Result<Recor
 /// The cards placed on the set-up board `board` (its node), and the player whose turn it is.
 fn read(record: &Record, board: usize) -> Result<(Player, Vec<Placed>), RecordError> {
     let Some((player, node)) = record.nodes.get(board).and_then(|node| match node.action.kind {
-        ActionKind::SetUp { player } => Some((player, node)),
+        ActionKind::SetUp { player, .. } => Some((player, node)),
         _ => None,
     }) else {
         return Err(RecordError::record("not a set-up board"));
@@ -227,7 +232,8 @@ pub fn placed_cards(record: &Record, board: usize) -> Result<Vec<Placed>, Record
 
 /// `record` with these cards placed on its set-up board `board` (its node), which nothing was added to, and
 /// no others. The other player's Active Spot has the placeholder Pokémon while none of `placed` is in it.
-/// Refused, saying why, when the table or a player's deck can't hold them.
+/// Refused, saying why, when the table or a player's deck can't hold them. A card a fact names
+/// (`state_facts`) that isn't in the discard pile any more leaves the fact with no card named.
 pub fn place_cards(record: &Record, board: usize, mut placed: Vec<Placed>) -> Result<Record, RecordError> {
     let (player, before) = read(record, board)?;
     let refused = |message: String| Err(RecordError::record(message));
@@ -281,6 +287,13 @@ pub fn place_cards(record: &Record, board: usize, mut placed: Vec<Placed>) -> Re
             .filter(|p| p.player == player && p.to == Zone::Prizes);
         if prizes.count() > PRIZES {
             return refused(format!("a player has at most {PRIZES} Prize cards"));
+        }
+    }
+    let mut action = Arc::clone(&record.nodes[board].action);
+    if let ActionKind::SetUp { facts, .. } = &mut Arc::make_mut(&mut action).kind {
+        let stated = [&mut facts.supporter_played, &mut facts.knocked_out];
+        for happened in stated.into_iter().flatten() {
+            happened.card = happened.card.filter(|&id| in_discard(&placed, player, id));
         }
     }
     // A card on a Pokémon after the Pokémon. The unknown cards last, while the deck's contents still say
@@ -343,8 +356,35 @@ pub fn place_cards(record: &Record, board: usize, mut placed: Vec<Placed>) -> Re
         kind,
         note: Note::default(),
     }));
+    Arc::make_mut(&mut action).changes = changes;
     let mut out = record.clone();
-    Arc::make_mut(&mut out.nodes[board].action).changes = changes;
+    out.nodes[board].action = action;
     fold(&out, Some(board)).map_err(|e| RecordError::record(e.message))?;
+    Ok(out)
+}
+
+/// Whether `placed` has that card in `player`'s discard pile.
+fn in_discard(placed: &[Placed], player: Player, id: Id) -> bool {
+    let there = |p: &Placed| p.id == id && p.player == player && p.to == Zone::Discard;
+    placed.iter().any(there)
+}
+
+/// `record` with its set-up board `board` (its node), which nothing was added to, stating `facts` of the
+/// player's turn and the one before. A card they name is one placed in that player's discard pile; whether it
+/// is a Supporter, or a Pokémon, is not asked here, where no card data is.
+pub fn state_facts(record: &Record, board: usize, facts: BoardFacts) -> Result<Record, RecordError> {
+    let (player, placed) = read(record, board)?;
+    for card in [facts.supporter_played, facts.knocked_out]
+        .into_iter()
+        .filter_map(|happened| happened?.card)
+    {
+        if !in_discard(&placed, player, card) {
+            return Err(RecordError::record(format!(
+                "card {card} is not in the discard pile"
+            )));
+        }
+    }
+    let mut out = record.clone();
+    Arc::make_mut(&mut out.nodes[board].action).kind = ActionKind::SetUp { player, facts };
     Ok(out)
 }

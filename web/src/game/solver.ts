@@ -10,6 +10,7 @@ import type { ImportResult } from './types/ImportResult'
 import type { Knowledge } from './types/Knowledge'
 import type { Loc } from './types/Loc'
 import type { LogNeed } from './types/LogNeed'
+import type { BoardFacts } from './types/BoardFacts'
 import type { Placed } from './types/Placed'
 import type { PrizeQuestion } from './types/PrizeQuestion'
 import type { Record as GameRecord } from './types/Record'
@@ -72,6 +73,9 @@ export interface Solver {
   /** The record with these cards placed on its set-up board at node `board` and no others. Throws,
    *  saying why, when the table or a deck can't hold them. */
   placeCards(record: GameRecord, board: number, placed: Placed[]): GameRecord
+  /** The record with its set-up board at node `board` stating these facts of the turn and the last one, and
+   *  no others. Throws, saying why, when a card they name isn't in the discard pile. */
+  stateFacts(record: GameRecord, board: number, facts: BoardFacts): GameRecord
   /** What the cards' texts ask at `node` that the record doesn't say. `cards`: the record's
    *  `analysisCards`. */
   unstated(record: GameRecord, node: number | undefined, cards: string): Unstated[]
@@ -188,6 +192,12 @@ const solver: Solver = {
       record,
       board,
       wasm.place_cards(JSON.stringify(record), board, JSON.stringify(placed)),
+    ),
+  stateFacts: (record, board, facts) =>
+    withChanged(
+      record,
+      board,
+      wasm.state_facts(JSON.stringify(record), board, JSON.stringify(facts)),
     ),
   unstated: (record, node, cards) =>
     JSON.parse(wasm.unstated(JSON.stringify(record), node, cards)) as Unstated[],

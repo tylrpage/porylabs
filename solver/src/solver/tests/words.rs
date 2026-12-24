@@ -608,6 +608,7 @@ fn filters() -> Vec<(&'static str, Vec<(String, Row)>)> {
         ("without_abilities", any_card().without_abilities()),
         ("with_in_name", any_card().with_in_name("X")),
         ("of_trainer", any_card().of_trainer("X")),
+        ("named", any_card().named("X")),
         ("except_named", any_card().except_named("X")),
         ("tera", any_card().tera()),
         ("ancient", any_card().ancient()),
@@ -1397,6 +1398,16 @@ fn listed() -> Vec<Listed> {
             "knocked_out_during_opponents_last_turn",
             conditions,
             one(condition(knocked_out_during_opponents_last_turn())),
+        ),
+        word(
+            "knocked_out_during_opponents_last_turn_of",
+            conditions,
+            one(condition(knocked_out_during_opponents_last_turn_of(pokemon()))),
+        ),
+        word(
+            "you_played_this_turn",
+            conditions,
+            one(condition(you_played_this_turn(supporter()))),
         ),
         // ---- damage, Special Conditions, the next turn ----
         word("self_damage", damage, one(effect(self_damage(30)))),

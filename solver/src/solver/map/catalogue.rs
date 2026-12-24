@@ -143,7 +143,7 @@ impl Catalogue {
             // turn": a condition fixed for the turn that doesn't hold, so the engine refuses it
             // at every position of the turn) is as one with no card file: never a way, no hole.
             if turn.is_some_and(|(state, player)| {
-                super::super::usable::card_blocked_for_the_turn(&def.effect, state, player)
+                super::super::usable::card_blocked_for_the_turn(&def.effect, state, cards, player)
             }) {
                 continue;
             }

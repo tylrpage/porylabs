@@ -2,6 +2,7 @@
 // describing actions and changes as text. Card names stay as references (`CardRef`) so the
 // page can render them with `CardName`.
 import type { Action } from './types/Action'
+import type { BoardFacts } from './types/BoardFacts'
 import type { Change } from './types/Change'
 import type { Loc } from './types/Loc'
 import type { NewCard } from './types/NewCard'
@@ -96,6 +97,14 @@ export function turnLabel(turn: number, firstPlayer: number | null, viewpoint: V
   if (turn === 0 || firstPlayer === null) return 'Setup'
   const who = playerName(viewpoint, turnPlayer(turn, firstPlayer))
   return `${possessive(who)} turn ${Math.ceil(turn / 2)}`
+}
+
+export type BoardFact = keyof BoardFacts
+
+/** What a set-up board states of this turn and the last one, besides the table. */
+export const BOARD_FACTS: Record<BoardFact, string> = {
+  supporterPlayed: 'Supporter already played',
+  knockedOut: 'Knocked Out last turn',
 }
 
 /** A card in a description: an instance, with its print when the viewer knows it. */
@@ -328,6 +337,15 @@ export class Describer {
     if (to.zone === 'attached' || to.zone === 'stack')
       return ['On ', this.pokemon(to.on), ': ', ...cards]
     return [`${possessive(this.player(c.player))} `, ...this.loc(to, c.player), ': ', ...cards]
+  }
+
+  /** What a set-up board states: "Supporter already played: Hassel", or "Yes" for no card named. */
+  facts(facts: BoardFacts): Part[][] {
+    return (['supporterPlayed', 'knockedOut'] as const).flatMap((fact) => {
+      const said = facts[fact]
+      if (!said) return []
+      return [[`${BOARD_FACTS[fact]}: `, said.card === undefined ? 'Yes' : this.card(said.card)]]
+    })
   }
 
   /** A change by hand: damage counters come off, nothing is healed. */

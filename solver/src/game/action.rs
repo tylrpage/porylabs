@@ -191,7 +191,43 @@ pub enum ActionKind {
     /// first. What it doesn't state of the turns before is not known (`queries::knows_turn`).
     SetUp {
         player: Player,
+        #[serde(default, skip_serializing_if = "BoardFacts::is_empty")]
+        #[ts(as = "Option<BoardFacts>", optional)]
+        facts: BoardFacts,
     },
+}
+
+/// What a set-up board states of `player`'s turn and the one before, besides the table
+/// (`docs/adding-plays.md`, "Set-up boards"). Left out: it didn't happen.
+#[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BoardFacts {
+    /// They have played their Supporter this turn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub supporter_played: Option<Happened>,
+    /// One of their Pokémon was Knocked Out during their opponent's last turn, by damage from an attack.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub knocked_out: Option<Happened>,
+}
+
+impl BoardFacts {
+    fn is_empty(&self) -> bool {
+        *self == BoardFacts::default()
+    }
+}
+
+/// Something a set-up board says happened.
+#[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Happened {
+    /// The card it happened with. Left out: which one isn't known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub card: Option<Id>,
 }
 
 impl ActionKind {

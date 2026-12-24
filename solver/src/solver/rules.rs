@@ -3165,7 +3165,9 @@ impl Rules<'_, '_> {
             let Some(def) = cards::of(&card.id) else { continue };
             match &def.effect {
                 CardEffect::Item(_) | CardEffect::Supporter(_) => {
-                    if let Some(script) = usable_script(card, supporter_played, &[], state, player) {
+                    if let Some(script) =
+                        usable_script(card, supporter_played, &[], state, self.search.cards, player)
+                    {
                         candidates.push((Command::PlayCard { card: id }, script, id));
                     }
                 }
@@ -3307,7 +3309,7 @@ impl Rules<'_, '_> {
                 let card = self.search.cards.of_print(state.print_of(id)?)?;
                 let script = match &cards::of(&card.id)?.effect {
                     CardEffect::Item(_) | CardEffect::Supporter(_) => {
-                        usable_script(card, supporter_played, &[], state, player)?
+                        usable_script(card, supporter_played, &[], state, self.search.cards, player)?
                     }
                     CardEffect::Pokemon(pokemon) => {
                         let ability = pokemon.ability.as_ref()?;
@@ -3479,7 +3481,16 @@ impl Rules<'_, '_> {
             let recovers = state
                 .print_of(w)
                 .and_then(|p| self.search.cards.of_print(p))
-                .and_then(|other| usable_script(other, supporter_played, &[], state, self.search.player))
+                .and_then(|other| {
+                    usable_script(
+                        other,
+                        supporter_played,
+                        &[],
+                        state,
+                        self.search.cards,
+                        self.search.player,
+                    )
+                })
                 .is_some_and(|script| {
                     script.steps.iter().any(|e| {
                         e.facts().search.is_some_and(|f| {

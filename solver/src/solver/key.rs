@@ -22,7 +22,8 @@
 //! goal may name. Why that's exact: the engine reads a Trainer that isn't a Tool or Stadium
 //! only through whether it can be played and what its script does, its kind (Item,
 //! Supporter), and search filters, which read only kinds and Pokémon properties (`Filter`);
-//! never its name. So two positions that differ only by which cards of a class are where
+//! never its name (but for a text that asks which Supporter was played, `Keys::names_supporter`: then blank
+//! Supporters are themselves until one is played, and the key says which was). So two positions that differ only by which cards of a class are where
 //! play out alike: the same commands up to those cards, the same chances once copies are
 //! counted by class (a draw takes each copy alike), and the same goal checks. The classes
 //! only merge further during the turn (a Supporter played stays played).
@@ -63,7 +64,7 @@ use crate::game::knowledge::{OwnDeck, PrizeWeights, own_deck_with_weights};
 use crate::game::queries::{
     abilities_used_this_turn, ability_uses_this_turn, devolved_this_turn, energy_attached_this_turn,
     has_seen_deck, knocked_out_last_turn, paralysis_ends, play_turns, print_named, retreated_this_turn,
-    stadium_played_this_turn, stadium_used_this_turn, supporter_played_this_turn,
+    stadium_played_this_turn, stadium_used_this_turn, supporter_played_this_turn, supporter_this_turn,
 };
 use crate::game::state::{Phase, Pokemon};
 use crate::game::{Id, Player, State};
@@ -155,6 +156,8 @@ pub(super) struct Keys<'a> {
     before_search: bool,
     /// Irrelevant cards are alike too.
     irrelevant: bool,
+    /// Whether a text in the game asks which Supporter was played this turn.
+    names_supporter: bool,
     /// Prints that share a class for now, with that class (`merging_kinds`).
     merged: RefCell<Vec<(u32, u32)>>,
 }
@@ -201,6 +204,7 @@ impl<'a> Keys<'a> {
             last_turn: 0,
             before_search: false,
             irrelevant: false,
+            names_supporter: false,
             merged: RefCell::new(Vec::new()),
         }
     }
@@ -211,6 +215,15 @@ impl<'a> Keys<'a> {
         Keys {
             before_search: true,
             irrelevant,
+            ..self
+        }
+    }
+
+    /// With `asked`, positions after two different Supporters aren't one, nor are two Supporters before one is
+    /// played (`Session::asks_which_supporter`).
+    pub(super) fn naming_the_supporter(self, asked: bool) -> Keys<'a> {
+        Keys {
+            names_supporter: asked,
             ..self
         }
     }
@@ -254,7 +267,7 @@ impl<'a> Keys<'a> {
             supporters: self.supporters_dead(s, player),
             inert: settled.is_some(),
             live: settled.map_or(0, |inert| inert.live(s, self.cards, player)),
-            blocked: settled.map_or(0, |inert| inert.blocked(state, player)),
+            blocked: settled.map_or(0, |inert| inert.blocked(state, self.cards, player)),
         }
     }
 
@@ -368,7 +381,7 @@ impl<'a> Keys<'a> {
         match (kind, dead) {
             (Alike::BlankItem, _) => BLANK_ITEMS,
             (Alike::BlankSupporter | Alike::Supporter, true) => SUPPORTERS,
-            (Alike::BlankSupporter, false) => BLANK_SUPPORTERS,
+            (Alike::BlankSupporter, false) if !self.names_supporter => BLANK_SUPPORTERS,
             _ => print,
         }
     }
@@ -602,6 +615,10 @@ impl<'a> Keys<'a> {
                 knocked_out_last_turn(state, p).map_or(NONE, u32::from),
                 table.items_locked[p as usize] as u32,
             ]);
+            if self.names_supporter {
+                let played = supporter_this_turn(state, self.cards, p).flatten();
+                key.push(played.map_or(NONE, |print| self.named(print)));
+            }
             for (place, d) in &table.pokemon[p as usize] {
                 key.push(*place as u32);
                 key.extend(&d.key);

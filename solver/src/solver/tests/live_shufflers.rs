@@ -67,7 +67,7 @@ fn an_unfair_stamp_that_cant_be_played_this_turn_leaves_the_hand_settled_and_is_
         panic!("a blockable Item");
     };
     assert!(!supporter);
-    assert_ne!(inert.blocked(s.state(), 0) & (1 << bit), 0);
+    assert_ne!(inert.blocked(s.state(), cards(), 0) & (1 << bit), 0);
 }
 
 #[test]
@@ -75,7 +75,7 @@ fn a_playable_unfair_stamp_unsettles_the_hand_until_its_last_copy_is_played() {
     let mut s = after_their_attack(60);
     let inert = inert(1);
     assert!(!inert.settled(&s, cards(), 0));
-    assert_eq!(inert.blocked(s.state(), 0), 0);
+    assert_eq!(inert.blocked(s.state(), cards(), 0), 0);
     let card = testing::in_hand(&s, STAMP)[0];
     s.submit(Command::PlayCard { card }).unwrap();
     // Mid-effect, with the shuffle still ahead, it isn't settled.

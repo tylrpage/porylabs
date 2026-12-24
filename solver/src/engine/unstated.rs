@@ -1,6 +1,6 @@
-//! What the texts of the cards in a game ask of earlier turns that the record doesn't say
-//! (`queries::knows_turn`): a set-up board states what is on the table and that nothing is used yet, and
-//! no more. Such a question is never answered "no": what asks it is refused (`Reason::NotStated`), and
+//! What the texts of the cards in a game ask of this turn and earlier ones that the record doesn't say
+//! (`queries::knows_turn`): a set-up board states what is on the table, and whether a Supporter was played and
+//! a Pokémon Knocked Out last turn (`BoardFacts`), with or without saying which, and no more. Such a question is never answered "no": what asks it is refused (`Reason::NotStated`), and
 //! the page names it (`docs/adding-plays.md`, "Set-up boards"). An attack that may have been used, whose
 //! effect would last into this turn, can't be refused, since no command asks it: it counts as not used,
 //! and is named.
@@ -59,6 +59,10 @@ pub enum UnstatedFact {
     /// Whether any of the player's Pokémon were Knocked Out during their opponent's last turn. The part
     /// that asks isn't used.
     KnockedOutLastTurn,
+    /// Which of the player's Pokémon was Knocked Out then: one was. The part that asks isn't used.
+    WhichKnockedOut,
+    /// Which Supporter the player has played this turn: they played one. The part that asks isn't used.
+    WhichSupporterPlayed,
     /// Whether the attack `part` was used on its player's last turn: its effect would last into this
     /// one. It counts as not used.
     AttackUsedLastTurn,
@@ -67,13 +71,19 @@ pub enum UnstatedFact {
 impl UnstatedFact {
     /// Whether the part of the card that asks it isn't used at all.
     pub(crate) fn leaves_the_part_out(self) -> bool {
-        self == UnstatedFact::KnockedOutLastTurn
+        self != UnstatedFact::AttackUsedLastTurn
     }
 
     pub(crate) fn what(self) -> &'static str {
         match self {
             UnstatedFact::KnockedOutLastTurn => {
                 "whether a Pokémon was Knocked Out last turn, which the board doesn't say"
+            }
+            UnstatedFact::WhichKnockedOut => {
+                "which Pokémon was Knocked Out last turn, which the board doesn't say"
+            }
+            UnstatedFact::WhichSupporterPlayed => {
+                "which Supporter was played this turn, which the board doesn't say"
             }
             UnstatedFact::AttackUsedLastTurn => "whether it was used last turn, which the board doesn't say",
         }
@@ -83,7 +93,7 @@ impl UnstatedFact {
 /// Whether the record answers everything the script asks.
 pub(super) fn is_stated(s: &Session, player: Player, script: &Script) -> bool {
     let mut asked = script.conditions_asked().into_iter();
-    asked.all(|condition| condition.not_stated(&s.state, player).is_none())
+    asked.all(|condition| condition.not_stated(&s.state, s.cards, player).is_none())
 }
 
 impl Session<'_> {
@@ -100,22 +110,9 @@ impl Session<'_> {
                 out.push(one);
             }
         };
-        let decklist = self.record.start.players[me as usize].deck.contents.iter();
-        let listed = decklist.flatten().map(|(print, _)| (me, print.as_str()));
-        let mine = state.cards.values().filter(|c| c.owner == me);
-        let mine = mine.filter_map(|c| Some((me, c.card.as_deref()?)));
-        let in_play = state.players.iter().flat_map(|p| p.active.iter().chain(&p.bench));
-        let in_play = in_play.flat_map(|pk| pk.stack.last().into_iter().chain(&pk.attached));
-        let in_play = in_play.chain(&state.stadium).filter_map(|id| {
-            let info = state.cards.get(id)?;
-            Some((info.owner, info.card.as_deref()?))
-        });
-        for (player, print) in listed.chain(mine).chain(in_play) {
-            let Some(card) = self.cards.of_print(print) else {
-                continue;
-            };
+        for (player, card) in self.cards_with_texts(me) {
             for (part, condition, continuous) in asked_by(card) {
-                if let Some(fact) = condition.not_stated(state, player) {
+                if let Some(fact) = condition.not_stated(state, self.cards, player) {
                     let of_attack = card.attacks.iter().any(|a| part.as_ref() == Some(&a.name));
                     add(Unstated {
                         card: card.id.clone(),
@@ -137,6 +134,32 @@ impl Session<'_> {
                 .for_each(&mut add);
         }
         out
+    }
+
+    /// `me`'s cards (their decklist's and those in the game) and the cards in play, with whose each is.
+    fn cards_with_texts(&self, me: Player) -> impl Iterator<Item = (Player, &Card)> {
+        let state = &self.state;
+        let decklist = self.record.start.players[me as usize].deck.contents.iter();
+        let listed = decklist.flatten().map(move |(print, _)| (me, print.as_str()));
+        let mine = state.cards.values().filter(move |c| c.owner == me);
+        let mine = mine.filter_map(move |c| Some((me, c.card.as_deref()?)));
+        let in_play = state.players.iter().flat_map(|p| p.active.iter().chain(&p.bench));
+        let in_play = in_play.flat_map(|pk| pk.stack.last().into_iter().chain(&pk.attached));
+        let in_play = in_play.chain(&state.stadium).filter_map(|id| {
+            let info = state.cards.get(id)?;
+            Some((info.owner, info.card.as_deref()?))
+        });
+        let all = listed.chain(mine).chain(in_play);
+        all.filter_map(|(player, print)| Some((player, self.cards.of_print(print)?)))
+    }
+
+    /// Whether a text of `me`'s cards or of the cards in play asks which Supporter was played this turn, so
+    /// that two of them played aren't the same.
+    pub(crate) fn asks_which_supporter(&self, me: Player) -> bool {
+        self.cards_with_texts(me).any(|(_, card)| {
+            let mut asked = asked_by(card).into_iter();
+            asked.any(|(_, c, _)| matches!(c, Condition::SupporterPlayed(filter) if !filter.is_any()))
+        })
     }
 
     /// The attacks `player` may have used on their last turn, when the record doesn't hold it, that would

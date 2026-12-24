@@ -9,7 +9,9 @@ import type { NoWay } from '../game/types/NoWay'
 import type { Out } from '../game/types/Out'
 import type { Outs } from '../game/types/Outs'
 import type { Thinning } from '../game/types/Thinning'
+import { BOARD_FACTS } from '../game/replay.ts'
 import type { Unstated } from '../game/types/Unstated'
+import type { UnstatedFact } from '../game/types/UnstatedFact'
 import { isUnsupported } from '../cards/support.ts'
 import type { DeckEntry } from '../deck/parse.ts'
 import { wholePercent } from '../odds/format.ts'
@@ -293,22 +295,28 @@ export default function Analysis({
   )
 }
 
-/** What the cards' texts ask of earlier turns that the record doesn't say, and what the odds do about
- *  it: never a silent "no". */
+const UNSTATED: Record<UnstatedFact, string> = {
+  knockedOutLastTurn: ': asks if a Pokémon was Knocked Out last turn. The odds don’t use it.',
+  whichKnockedOut: `: asks which Pokémon was Knocked Out last turn. The odds don’t use it. Pick the card under “${BOARD_FACTS.knockedOut}”.`,
+  whichSupporterPlayed: `: asks which Supporter was played this turn. The odds don’t use it. Pick the card under “${BOARD_FACTS.supporterPlayed}”.`,
+  attackUsedLastTurn:
+    ': would still have an effect if used last turn. The odds take it as not used.',
+}
+
+/** What the cards' texts ask of this turn and earlier ones that the record doesn't say, and what the odds
+ *  do about it: never a silent "no". */
 function UnstatedNote({ unstated, supportDb }: { unstated: Unstated[]; supportDb: CardDb | null }) {
   if (unstated.length === 0 || !supportDb) return null
   return (
     <section className="unstated small" aria-label="Not known on this board">
-      <p>This board doesn&apos;t say what happened on earlier turns:</p>
+      <p>This board doesn&apos;t say:</p>
       <ul>
         {unstated.map(({ card, part, fact }) => {
           const name = supportDb.cardOfPrint(card)?.name ?? supportDb.printLabel(card)
           return (
             <li key={`${card} ${part ?? ''} ${fact}`}>
               <strong>{part ? `${name}'s ${part}` : name}</strong>
-              {fact === 'knockedOutLastTurn'
-                ? ': asks if a Pokémon was Knocked Out last turn. The odds don’t use it.'
-                : ': would still have an effect if used last turn. The odds take it as not used.'}
+              {UNSTATED[fact]}
             </li>
           )
         })}

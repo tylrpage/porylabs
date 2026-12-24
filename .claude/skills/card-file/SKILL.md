@@ -185,6 +185,8 @@ card that added it. Read the doc comment before using a word.
 | `more_prizes_than_opponent()` | "if you have more Prize cards remaining than your opponent" | Rosa's Encouragement |
 | `opponent_has_prizes(n)` | "if your opponent has exactly n Prize cards remaining" | Briar |
 | `knocked_out_during_opponents_last_turn()` | "if any of your Pokémon were Knocked Out during your opponent's last turn" (not in Checkup between turns) | Unfair Stamp (written, not registered yet) |
+| `knocked_out_during_opponents_last_turn_of(filter)` | "if any of your Team Rocket's Pokémon were Knocked Out during your opponent's last turn" (`pokemon().of_trainer("Team Rocket's")`) | Team Rocket's Archer |
+| `you_played_this_turn(filter)` | "if you played Janine's Secret Art from your hand this turn" (`supporter().named("Janine's Secret Art")`): Supporters only. The solver doesn't read it yet: the part is left out and named | Crobat SFA-29 |
 | `opponent_has_prizes_at_most(n)` | "If your opponent has n or fewer Prize cards remaining" | Special Red Card |
 | `stadium_in_play("Festival Grounds")` | "If Festival Grounds is in play" (either player's) | Seaking PRE-21 |
 | `opponents_active_is(filter)` | "If your opponent's Active Pokémon is a Pokémon ex" (`opponents_active_is(pokemon().ex())`) | Luxio POR-27 |
@@ -297,6 +299,7 @@ card that added it. Read the doc comment before using a word.
 | `evolution_pokemon()` | an Evolution Pokémon (Stage 1 or 2) | Hilda |
 | `trainer_card()` | a Trainer card (an Item, a Pokémon Tool, a Supporter or a Stadium) | Team Rocket's Petrel |
 | `supporter()` | a Supporter | Meowth ex |
+| `.named("Janine's Secret Art")` | a card with exactly that name | Crobat SFA-29 |
 | `item()` | an Item card | Item Search Item (test-only) |
 | `pokemon_tool()` | a Pokémon Tool card | the map's Tool action (M6c 05) |
 | `stadium_card()` | a Stadium card | the map's Stadium action (M6c 05) |

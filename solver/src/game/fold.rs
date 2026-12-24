@@ -92,7 +92,7 @@ pub(crate) fn begin_action(state: &mut State, node: usize, action: &Action) -> R
             check_player(*first).map_err(err)?;
             state.first_player = Some(*first);
         }
-        ActionKind::SetUp { player } => {
+        ActionKind::SetUp { player, .. } => {
             check_player(*player).map_err(err)?;
             if !state.history.is_empty() {
                 return Err(err("a board is set up only as the first action".into()));

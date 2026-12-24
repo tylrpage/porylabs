@@ -692,7 +692,7 @@ pub(super) fn draw_range(cards: &Cards, state: &State, player: Player, print: &s
         CardEffect::Supporter(script) | CardEffect::Item(script) => script,
         _ => return None,
     };
-    if super::usable::blocked_for_the_turn(script, state, player) {
+    if super::usable::blocked_for_the_turn(script, state, cards, player) {
         return None;
     }
     let (count, instead) = shuffle_then_draw(script)?;

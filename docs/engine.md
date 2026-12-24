@@ -1219,8 +1219,9 @@ The goal is every card supported; unsupported is the fallback, not a plan.
   `byHand` action of its own with free changes (`game::add_by_hand`,
   `game::move_by_hand`). They fire no triggers: what an Ability or a Tool would do is done by hand too. Analysis after one runs as usual, with no asterisk. Spec:
   `docs/adding-plays.md`.
-- **What the record doesn't state** (M9.1 06, `engine/unstated.rs`): a script with a condition about a turn the
-  record doesn't hold (a set-up board's last turn) is refused with `NotStated`, before anything else about it is
+- **What the record doesn't state** (M9.1 06 and 08, `engine/unstated.rs`): a script with a condition about a turn the
+  record doesn't hold (the opponent's side of a set-up board's last turn), or about which card it was when a board says only that
+  it happened (`BoardFacts`), is refused with `NotStated`, before anything else about it is
   checked. `Session::unstated` lists every text that asks one, and the attacks that may have been used and would last
   into this turn.
 - **Passive opponent**: when a solver run starts from a decklist alone, the
@@ -1240,4 +1241,4 @@ Added with the code that first writes them:
   deck it comes out of (M4 02; `docs/game-format.md`, "State").
 - `byHand`, the action for changes by hand, with free changes (M9.1 02).
 - `nameCard`, the change that names an unknown card for the record (M9.1 04).
-- `setUp`, the action that places the cards of a set-up board (M9.1 06), and `setUpFrom` on its node (M9.1 07).
+- `setUp`, the action that places the cards of a set-up board (M9.1 06), `setUpFrom` on its node (M9.1 07), and its `facts` (M9.1 08).

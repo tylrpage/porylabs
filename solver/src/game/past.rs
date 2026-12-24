@@ -7,7 +7,9 @@ use std::sync::Arc;
 
 use super::action::ActionKind;
 use super::lives::Lives;
-use super::queries::{devolved_this_turn, has_seen_deck, knocked_out_last_turn, play_turns, stack_before};
+use super::queries::{
+    KnockOuts, devolved_this_turn, has_seen_deck, knock_outs_last_turn, play_turns, stack_before,
+};
 use super::record::{Id, Player};
 use super::state::State;
 
@@ -37,9 +39,9 @@ pub struct Settled {
     pub(super) uses: Vec<(Player, Id)>,
     /// The Pokémon (by their bottom cards) that devolved this turn.
     pub(super) devolved: Vec<Id>,
-    /// By player: `has_seen_deck`, and `knocked_out_last_turn`, which nothing in a turn changes.
+    /// By player: `has_seen_deck`, and `knock_outs_last_turn`, which nothing in a turn changes.
     pub(super) seen_deck: [bool; 2],
-    pub(super) knocked_out: [Option<bool>; 2],
+    pub(super) knocked_out: [KnockOuts; 2],
     /// `stack_before` of the attackers of this turn and the two before: the action's index, the
     /// attacker and its stack.
     pub(super) attackers: Vec<(usize, Id, Vec<Id>)>,
@@ -67,7 +69,7 @@ impl State {
                 .filter(|&id| devolved_this_turn(self, id))
                 .collect(),
             seen_deck: [0, 1].map(|p| has_seen_deck(self, p, self.turn)),
-            knocked_out: [0, 1].map(|p| knocked_out_last_turn(self, p)),
+            knocked_out: [0, 1].map(|p| knock_outs_last_turn(self, p)),
             attackers: self
                 .history
                 .iter()
@@ -95,7 +97,8 @@ mod tests {
     use crate::engine::{Command, Pause, Session};
     use crate::game::fold;
     use crate::game::queries::{
-        abilities_used_this_turn, ability_uses_this_turn, knocked_out_by_attack_damage,
+        KnockedOutHow, abilities_used_this_turn, ability_uses_this_turn, knocked_out_by_attack_damage,
+        knocked_out_by_attack_last_turn, knocked_out_last_turn, knocked_out_last_turn_that,
     };
     use crate::game::record::Record;
     use crate::game::record::Viewer;
@@ -126,6 +129,10 @@ mod tests {
             (
                 has_seen_deck(state, p, state.turn),
                 knocked_out_last_turn(state, p),
+                knocked_out_by_attack_last_turn(state, p),
+                knocked_out_last_turn_that(state, cards(), p, KnockedOutHow::ByAttackDamage, |c| {
+                    c.is_basic_pokemon()
+                }),
             )
         });
         format!(
