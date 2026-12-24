@@ -22,6 +22,8 @@ mod effect;
 #[cfg(test)]
 mod exact_draws;
 #[cfg(test)]
+mod fewest_cards;
+#[cfg(test)]
 mod knock_outs;
 #[cfg(test)]
 mod known_bottom_group;

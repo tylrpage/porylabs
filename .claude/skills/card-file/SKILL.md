@@ -322,7 +322,7 @@ card that added it. Read the doc comment before using a word.
 
 | Word | Text it means | Added by |
 |---|---|---|
-| `up_to(n)` | "a" / "up to n": in a Trainer or an Ability at least 1 when there is one, from any zone (discard pile, in play, hand); in an attack it may take 0; a deck search may always find nothing (hidden). The engine applies this from where the word runs, never per card: don't write a count of your own for it (TPCi 2026-02-19, compendium ruling 2301; owner 2026-12-07) | Ultra Ball |
+| `up_to(n)` | "a" / "up to n": in a Trainer or an Ability at least 1 when there is one, from any zone (discard pile, in play, hand); in an attack it may take 0. Of `any_card()` from the deck or the discard pile at least 1, in an attack too; of a kind from the deck always 0 (hidden). The engine applies this from where the word runs, never per card: don't write a count of your own for it (TPCi 2026-02-19, compendium ruling 2301; owner 2026-12-07) | Ultra Ball |
 | `exactly(n)` | exactly n (min n; for a public zone such as the discard pile) | Night Stretcher |
 | `any_number()` | "any number" (min 0 anywhere, up to the room) | Precious Trolley |
 

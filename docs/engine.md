@@ -29,8 +29,13 @@ terms are in `GLOSSARY.md`. The record format it writes is
 - A **choice** is what the engine asks for partway through: its candidates, who chooses,
   and how many (min–max). "Choose up to 2 Basic Pokémon from your deck", "choose 2 cards to
   discard", "choose a Benched Pokémon", "you may…", the order of simultaneous triggers.
-  "Up to n" is 1 to n in a Trainer or an Ability and 0 to n in an attack; a deck search may
-  still find none (`docs/rulings.md`, "Playing a card"; `Count::least`).
+  "Up to n" is 1 to n in a Trainer or an Ability and 0 to n in an attack (`Count::least`). For cards
+  from the deck (searched, or looked at) or the discard pile, `Count::fewest` is the one place that says
+  how few: of any card the number the text says, at least 1 for "up to", in an attack too
+  ([2301](https://compendium.pokegym.net/ruling/2301/), 2026-02-19); of a kind 0 from the deck, which only
+  the player sees ([903](https://compendium.pokegym.net/ruling/903/), 2008-05-08), and `least` from the
+  discard pile. The kind may be the filter's or what the effect does with the card (evolves one of your
+  Pokémon). Never more than there are; "any number" is 0 (`docs/rulings.md`, "Playing a card").
 - A **chance** step has a random outcome: a draw, a coin flip, a prize taken, a reveal or
   look (Metang's Metal Maker looks at the top 4). Every chance step lists its possible
   outcomes, so it can be resolved **randomly** or **called** (the driver names the outcome:
@@ -550,7 +555,7 @@ attack's damage to Pokémon other than the Active (M6d 11, Damage to other Poké
     take none, as in a search ([903](https://compendium.pokegym.net/ruling/903/), 2008-05-08): only they
     see them. Of any kind they must take the number, or all there are
     ([968](https://compendium.pokegym.net/ruling/968/), 2013-08-15, of Computer Search), and "up to" is at
-    least 1 ([2301](https://compendium.pokegym.net/ruling/2301/), 2026-02-19). With none that pass it
+    least 1, in an attack too (`Count::fewest`; [2301](https://compendium.pokegym.net/ruling/2301/), 2026-02-19). With none that pass it
     isn't asked.
   - **The others** are shuffled in (the whole deck, also when every card was taken:
     [2377](https://compendium.pokegym.net/ruling/2377/), 2026-07-09), put on the bottom as one group in

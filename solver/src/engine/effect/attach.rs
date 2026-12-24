@@ -121,7 +121,10 @@ impl Handler for Attach {
                         AttachFrom::Zone(_) => ChoiceKind::Search,
                     },
                     options: found.into_iter().map(Pick::Card).collect(),
-                    min: count.least(in_attack(s)).min(max),
+                    min: match from {
+                        AttachFrom::AnotherPokemon => count.least(in_attack(s)).min(max),
+                        AttachFrom::Zone(zone) => count.fewest(zone, filter.is_any(), in_attack(s), max),
+                    },
                     max,
                     only: Vec::new(),
                     alike: Vec::new(),
@@ -218,8 +221,7 @@ impl Handler for Attach {
             player,
             kind: ChoiceKind::Search,
             options,
-            // The deck is hidden: a search for cards of a kind may find none.
-            min: 0,
+            min: count.fewest(Zone::Deck, filter.is_any(), in_attack(s), max),
             max,
             only,
             alike: Vec::new(),

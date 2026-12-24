@@ -270,6 +270,12 @@ pub const MAY_DISCARD_ITEM: &str = "TEST-74";
 /// A Basic Pokémon whose Ability and whose free attack each say "you may discard an Energy from this
 /// Pokémon. If you do, draw 2 cards." (`test_only/may_discard_pokemon.rs`, #310).
 pub const MAY_DISCARD_POKEMON: &str = "TEST-75";
+/// A Supporter: "Search your deck for up to 2 cards and put them into your hand. Then, shuffle your
+/// deck." (`test_only/search_2_cards_supporter.rs`, #325): "up to" of any card, from the deck.
+pub const SEARCH_2_CARDS_SUPPORTER: &str = "TEST-76";
+/// A Basic Pokémon whose free attacks take "up to 2" of any card: Rummage of the top 4 cards of the
+/// deck, Salvage from the discard pile (`test_only/rummaging_test_pokemon.rs`, #325).
+pub const RUMMAGING_POKEMON: &str = "TEST-77";
 
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
@@ -465,7 +471,14 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "pokemon", "name": "May Discard Pokémon", "stage": "Basic", "hp": 70, "types": ["Colorless"], "tags": [],
      "abilities": [{"name": "Spare Energy", "text": "Once during your turn, you may discard an Energy from this Pokémon. If you do, draw 2 cards."}],
      "attacks": [{"name": "Spend", "cost": [], "damage": "", "text": "You may discard an Energy from this Pokémon. If you do, draw 2 cards."}],
-     "retreat": 1, "rules": [], "id": "TEST-75"}
+     "retreat": 1, "rules": [], "id": "TEST-75"},
+    {"kind": "trainer", "name": "Search 2 Cards Supporter", "trainer": "Supporter", "id": "TEST-76",
+     "rules": ["Search your deck for up to 2 cards and put them into your hand. Then, shuffle your deck."]},
+    {"kind": "pokemon", "name": "Rummaging Test Pokémon", "stage": "Basic", "hp": 90, "types": ["Colorless"], "tags": [],
+     "abilities": [], "attacks": [
+        {"name": "Rummage", "cost": [], "damage": "", "text": "Look at the top 4 cards of your deck and put up to 2 of them into your hand. Shuffle the other cards back into your deck."},
+        {"name": "Salvage", "cost": [], "damage": "", "text": "Put up to 2 cards from your discard pile into your hand."}],
+     "retreat": 1, "rules": [], "id": "TEST-77"}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

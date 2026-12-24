@@ -313,6 +313,7 @@ const ALL: &[fn() -> CardDef] = &[
     por::luxio::def,
     por::mega_skarmory_ex::def,
     por::meowth_ex::def,
+    por::salazzle_ex::def,
     por::telepathic_psychic_energy::def,
     ssp::cyrano::def,
     ssp::chien_pao::def,

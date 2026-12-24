@@ -567,10 +567,11 @@ impl Effect {
 /// Pokémon, a Stage 1 Pokémon, and a Stage 2 Pokémon" (Dawn, Hilda).
 ///
 /// Of the deck: writes `lookAtDeck` (the player sees their deck), then asks a `Search` choice
-/// among what it found, one option per copy by print, min to max from the count (at most the
-/// free Bench spaces for `Bench`: Buddy-Buddy Poffin with 4 Benched Pokémon offers 1). Finding
-/// nothing is always allowed with `up_to`: the deck is hidden, so a search for cards with a
-/// property can fail. With nothing found there is no choice. Writes one `fromDeck`. When the
+/// among what it found, one option per copy by print, at most the count (and the
+/// free Bench spaces for `Bench`: Buddy-Buddy Poffin with 4 Benched Pokémon offers 1). Its min
+/// (`Count::fewest`) is 0 for cards of a kind, whatever the count: the deck is hidden, so the search can
+/// fail (2008-05-08, https://compendium.pokegym.net/ruling/903/). For `any_card()` it is the count's:
+/// `exactly(2)` 2, `up_to(2)` 1, in an attack too (`up_to`), or all there are when they are fewer. With nothing found there is no choice. Writes one `fromDeck`. When the
 /// session doesn't know the deck's pool, it first asks the `Prizes` chance (`docs/engine.md`,
 /// "Unknown prizes"). It would do nothing when the deck has no card or `to` has no room, never
 /// from what the deck holds (Poké Pad plays with no Pokémon left in it). A deck the session
@@ -578,7 +579,7 @@ impl Effect {
 ///
 /// Of the discard pile (public): a `Search` choice among the cards themselves, in pile order,
 /// min to max from the count (`up_to`: at least 1 in a Trainer or an Ability, so Sacred Ash
-/// with one Pokémon there takes it, its one allowed answer; 0 in an attack). When exactly the
+/// with one Pokémon there takes it, its one allowed answer; in an attack 0, but 1 for `any_card()`). When exactly the
 /// minimum pass, taking them all is the one allowed answer (`exactly(n)`), still asked. No card chosen (an attack's) writes nothing. Writes one `move` into the hand or one
 /// `toDeck` into the deck's pool, and no `lookAtDeck`. It would do nothing when no card in the
 /// pile passes the filter, or `to` has no room. Night Stretcher (owner 2026-11-29): any
@@ -621,7 +622,7 @@ pub fn search(from: Zone, filter: Filter, count: Count, to: Zone) -> Effect {
 /// The top cards are the known top ones, then the pool's (a chance, as a draw's), then the known bottom
 /// ones. Then a `Search` choice among the cards seen that pass, by card. For cards of a kind its min is
 /// 0: only the player sees whether there is one. For `any_card()` it is the count's (`exactly(1)`: 1;
-/// `up_to(3)`: at least 1 in a Trainer or an Ability; `any_number()`: 0), or all there are when they are fewer. With none that
+/// `up_to(3)`: at least 1, in an attack too; `any_number()`: 0), or all there are when they are fewer. With none that
 /// pass there is no choice. For cards to attach, `attach`'s choices of the Pokémon follow (none for
 /// `this_pokemon()`), before the others go; it fires no attach trigger. Writes a `fromDeck` into pending, a `move`
 /// to the hand or one onto each Pokémon chosen, then a `toDeck` or a
@@ -1117,7 +1118,7 @@ pub fn more_prizes_than_opponent() -> Condition {
 /// `one_on_each` never one that got a card already, and never the one the card is on. An attack that takes no card asks no Pokémon.
 ///
 /// From `Deck` it is a search (`search`): the player looks at the deck first (with the `Prizes` chance
-/// when the session doesn't know it), then a `Search` choice by print, min 0, since the deck is
+/// when the session doesn't know it), then a `Search` choice by print, min 0 for cards of a kind, since the deck is
 /// hidden. With `one_on_each` ("Choose up to 2 of your Darkness Pokémon. For each of those Pokémon,
 /// search your deck …") the Pokémon are chosen before the look (one `InPlay` or `Benched` choice,
 /// `count` of them), and only those may get a card. The cards found wait as pending ones: one
@@ -1764,9 +1765,11 @@ impl Effect {
 /// "A" or "up to n": at most `n`. In a Trainer or an Ability it takes at least 1 when there is
 /// one, wherever the cards come from (the discard pile, in play, the hand); in an attack it may
 /// take 0 (TPCi Rules Team 2026-02-19, https://compendium.pokegym.net/ruling/2301/; owner
-/// 2026-12-07: Tool Scrapper discards at least 1 Tool, Aura Jab may attach none). A search of
-/// the deck may still find none: the deck is hidden, so a search for cards with a property
-/// ("a Pokémon") can fail even when the deck has some (the rulebook).
+/// 2026-12-07: Tool Scrapper discards at least 1 Tool, Aura Jab may attach none). From the deck
+/// (searched, or its top cards looked at) and the discard pile the engine asks `Count::fewest`: for
+/// `any_card()` it is at least 1 in an attack too (the same ruling's exception; Salazzle ex's Nasty
+/// Plot), and for cards of a kind from the deck 0 anywhere, since only the player sees them
+/// (2008-05-08, https://compendium.pokegym.net/ruling/903/).
 pub fn up_to(n: u32) -> Count {
     Count::new(1, n, true)
 }
@@ -1811,7 +1814,8 @@ pub fn supporter() -> Filter {
 }
 
 /// "a card": any card. A search for any card must take one when the deck has cards (owner,
-/// 2026-12-07, `docs/rulings.md` "Playing a card"), so its count is `exactly`, never `up_to`.
+/// 2026-12-07, `docs/rulings.md` "Playing a card"): `exactly(1)` for "a card", and `up_to(2)` for "up to 2
+/// cards", which takes at least 1.
 pub fn any_card() -> Filter {
     Filter {
         all: Vec::new(),

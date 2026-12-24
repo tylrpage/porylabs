@@ -1,7 +1,7 @@
 // Gathering Test Pokémon (TEST-31), test-only. Gather {}: "Put up to 2 Pokémon from your
 // discard pile into your hand." An attack's "up to" may take 0 (TPCi Rules Team 2026-02-19,
 // https://compendium.pokegym.net/ruling/2301/; owner 2026-12-07), where a Trainer's takes at
-// least 1 (Sacred Ash).
+// least 1 (Sacred Ash). For any card it would take at least 1 (Rummaging Test Pokémon, TEST-77).
 
 card! {
     name: "Gathering Test Pokémon",

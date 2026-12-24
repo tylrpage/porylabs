@@ -7,6 +7,8 @@
 // https://compendium.pokegym.net/ruling/2241/). Team Rocket's Watchtower takes Abilities from Pokémon in
 // play only: one in the hand keeps its own (2147, 2025-05-29, https://compendium.pokegym.net/ruling/2147/),
 // and once on the Bench has none (2334, 2026-04-16, https://compendium.pokegym.net/ruling/2334/).
+// Talon Hunt's search, once chosen, takes at least 1 card: it is for any card (TPCi Rules Team
+// 2026-02-19, https://compendium.pokegym.net/ruling/2301/).
 
 card! {
     name: "Talonflame ex",
@@ -282,7 +284,7 @@ mod tests {
         let (mut s, at) = hunting(&[POFFIN, LILLIE]);
         s.answer(&[Pick::Count(0)]).unwrap();
         let (options, min, max) = may_find(&s);
-        assert_eq!((min, max), (0, 2));
+        assert_eq!((min, max), (1, 2));
         for print in [POFFIN, LILLIE, MAKUHITA] {
             assert!(options.iter().any(|p| p == print), "{print} in {options:?}");
         }

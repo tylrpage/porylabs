@@ -138,12 +138,7 @@ impl NextStep for LookFound {
             player,
             kind: ChoiceKind::Search,
             options: found.into_iter().map(Pick::Card).collect(),
-            // Only the player sees them, so of a kind they may find none; that there are cards at all
-            // both players know.
-            min: match filter.is_any() {
-                true => take.least(in_attack(s)).min(max),
-                false => 0,
-            },
+            min: take.fewest(Zone::Deck, filter.is_any(), in_attack(s), max),
             max,
             only: Vec::new(),
             alike: Vec::new(),

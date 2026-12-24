@@ -209,7 +209,7 @@ Active Spot, Abilities or lockouts; pure damage, prevention and prize cards wait
 `docs/engine.md`, "Knock Outs, prizes and attacks (M8)"; written as each layer lands):
 - **Damage order, prevention**: Battle Cage PFL-85, Rabsca
   TEF-24 (Spherical Shield), Gladion's Final Battle PBL-77 (also a "last card in hand"
-  condition), Lillie's Clefairy ex ASC-76 (Fairy Zone is Weakness), Rellor TEF-23 (self-damage).
+  condition, all that Cassiopeia SFA-56 needs: "You can use this card only when it is the last card in your hand"), Lillie's Clefairy ex ASC-76 (Fairy Zone is Weakness), Rellor TEF-23 (self-damage).
 - **Knock Out queries and prizes**: Unfair Stamp TWM-165 (its card file is written in
   `solver/src/cards/twm/`, not registered; owner call, #138). The solver handles it
   (blocked for the turn without a Knock Out, an Item that shuffles the hand in and draws;

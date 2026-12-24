@@ -7,4 +7,5 @@ pub(super) mod luxio;
 pub(super) mod mega_skarmory_ex;
 pub(super) mod meowth_ex;
 pub(super) mod rosa_s_encouragement;
+pub(super) mod salazzle_ex;
 pub(super) mod telepathic_psychic_energy;

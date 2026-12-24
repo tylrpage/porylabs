@@ -57,7 +57,11 @@ Where each is built is in brackets; the spec there has the detail.
   it can be with what both players know. A search for a kind of card ("a Pokémon", "a Basic
   Energy") may find nothing even when the deck holds one, since whether it does is hidden. A
   search for "any card" must take one when the deck has cards, since that is public.
-  (2026-12-07)
+  (2026-12-07) The compendium says the same: the contents of a deck are unknown, so a search for a
+  specific card or a kind of card may find none even when it is there
+  ([PUI Rules Team, 2008-05-08](https://compendium.pokegym.net/ruling/903/)). A look at the top cards
+  of the deck follows it too: only the player sees them. [`Count::fewest` in
+  `solver/src/engine/effect/shared/count.rs`]
 - "Up to N" in a Trainer or an Ability, over cards both players can see (in play, the
   discard pile), must take at least 1 when there is one: Tool Scrapper discards at least 1
   Tool, Sacred Ash and Night Stretcher take at least 1 card. With none there, the card does
@@ -67,9 +71,12 @@ Where each is built is in brackets; the spec there has the detail.
   attacks, if a card uses the phrase "up to X" you can choose any number between 0 and the
   maximum. For other effects (such as the effects of Trainer cards and Abilities), you can
   choose any number between 1 and the maximum." "Any amount" / "any number" may take 0
-  ([TPCi Rules Team, 2026-02-19](https://compendium.pokegym.net/ruling/2301/)). So a choice
+  ([TPCi Rules Team, 2026-02-19](https://compendium.pokegym.net/ruling/2301/)). Its one exception: an
+  effect that searches the deck or the discard pile for any card, and doesn't say what kind, takes at
+  least 1, attacks included (Salazzle ex's Nasty Plot, "up to 2 cards"; Talonflame ex's Talon Hunt once
+  the player chooses to search: "you may" is declined as a whole, before it). [`Count::fewest`] So a choice
   from the hand takes at least 1 too (Gwynn discards at least 1 Pokémon). [`up_to`,
-  `Count::least` in `solver/src/engine/effect/shared/count.rs`]
+  `Count::least`, in `solver/src/engine/effect/shared/count.rs`]
 - Crispin with only one Energy found: it goes into the hand, none is attached
   ([TPCi Rules Team, 2024-09-12](https://compendium.pokegym.net/ruling/2027/)). [`share_found` in
   `solver/src/engine/effect/attach.rs`]

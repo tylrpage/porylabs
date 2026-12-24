@@ -61,7 +61,7 @@ impl Handler for Search {
                     _ => hand_found(s, player, Id::MAX, filter),
                 });
                 let max = count.max.min(found.len() as u32).min(room(s, player, to));
-                let min = count.least(in_attack(s)).min(max);
+                let min = count.fewest(from, filter.is_any(), in_attack(s), max);
                 if max == 0 {
                     return Ok(None);
                 }
@@ -144,12 +144,7 @@ impl Handler for Search {
         let choice = Choice {
             player,
             kind: ChoiceKind::Search,
-            // The deck is hidden: an "up to" search may find none.
-            min: if count.up_to {
-                0
-            } else {
-                count.least(false).min(max)
-            },
+            min: count.fewest(Zone::Deck, filter.is_any(), in_attack(s), max),
             max,
             options: found,
             only: Vec::new(),

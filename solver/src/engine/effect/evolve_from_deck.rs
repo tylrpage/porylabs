@@ -8,7 +8,9 @@ use crate::game::record::Contents;
 use crate::game::{Id, Player, Print};
 
 use super::shared::answer::one_card;
+use super::shared::count::Count;
 use super::shared::deck_search::{SearchDeck, new_cards};
+use super::shared::running::in_attack;
 use super::{Effect, Handler, NextStep, another};
 
 /// The engine's side of `Effect::EvolveFromDeck`.
@@ -67,8 +69,8 @@ impl Handler for EvolveFromDeck {
             player,
             kind: ChoiceKind::Search,
             options: found,
-            // The deck is hidden: a search for cards of a kind may find none.
-            min: 0,
+            // What it does with the card says its kind: one that evolves one of their Pokémon.
+            min: Count::new(1, 1, false).fewest(Zone::Deck, false, in_attack(s), 1),
             max: 1,
             only: Vec::new(),
             alike: Vec::new(),
