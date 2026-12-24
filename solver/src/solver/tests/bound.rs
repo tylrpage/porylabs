@@ -147,7 +147,7 @@ fn real_nodes_have_the_same_finished_odds_without_the_bound() {
             asked.push((record, node, all_in_hand(&names[..2])));
         }
     }
-    let seen = Mutex::new((0, 0));
+    let seen = Mutex::new((0, 0, 0));
     on_threads(&asked, &|(record, node, goal)| {
         let question = Question {
             node: Some(*node),
@@ -159,9 +159,7 @@ fn real_nodes_have_the_same_finished_odds_without_the_bound() {
         };
         let [with, without] = both(&question, 2_000).unwrap();
         let what = format!("node {node}, {goal:?}");
-        // One that is only finished with it took fewer: the other was stopped.
-        let fewer = !without.whole || with.work.positions < without.work.positions;
-        seen.lock().unwrap().1 += (with.whole && fewer) as u32;
+        seen.lock().unwrap().2 += (with.whole && !without.whole) as u32;
         if with.whole && without.whole {
             assert!(
                 close(with.odds, without.odds),
@@ -170,12 +168,15 @@ fn real_nodes_have_the_same_finished_odds_without_the_bound() {
                 without.odds
             );
             assert!(with.work.positions <= without.work.positions, "{what}");
-            seen.lock().unwrap().0 += 1;
+            let mut seen = seen.lock().unwrap();
+            seen.0 += 1;
+            seen.1 += (with.work.positions < without.work.positions) as u32;
         }
     });
-    let (compared, sooner) = seen.into_inner().unwrap();
-    println!("{compared} compared, {sooner} in fewer positions with it");
-    assert!(compared > 50 && sooner > 0, "{compared}, {sooner}");
+    let (compared, sooner, only) = seen.into_inner().unwrap();
+    println!("{compared} compared, {sooner} in fewer positions with it; {only} more finished only with it");
+    // Where it saves most, the search without it doesn't finish within the cap.
+    assert!(compared > 50 && sooner + only > 0, "{compared}, {sooner}, {only}");
 }
 
 /// A question asked with the bound and without it, by hand.
@@ -246,26 +247,36 @@ fn what_the_bound_saves_on_real_nodes() {
         let Ok(Found::Odds(_)) = forward_with(&question, With::default(), &|_| true, &mut |_| {}) else {
             return;
         };
-        let timed = |no_bound| {
-            let with = With {
-                no_bound,
-                ..With::default()
-            };
+        let timed = |with: With| {
             let began = std::time::Instant::now();
             let found = forward_with(&question, with, &|n| n >= asked.most, &mut |_| {}).unwrap();
             let Found::Odds(odds) = found else { unreachable!() };
             (odds, began.elapsed().as_secs_f64())
         };
-        let found = [timed(false), timed(true)];
-        if found.iter().all(|(odds, _)| odds.whole) {
-            assert!(close(found[0].0.odds, found[1].0.odds), "{}", asked.what);
-        }
+        let off = |no_bound, always_to_pay| With {
+            no_bound,
+            always_to_pay,
+            ..With::default()
+        };
+        // As it is; without the bound; and with cards to pay with in every pass, not only the last.
+        let found = [
+            timed(off(false, false)),
+            timed(off(true, false)),
+            timed(off(false, true)),
+        ];
+        let finished = || found.iter().map(|(odds, _)| odds).filter(|odds| odds.whole);
+        assert!(
+            finished().all(|odds| close(odds.odds, finished().next().unwrap().odds)),
+            "{}",
+            asked.what
+        );
         rows.lock().unwrap().push((asked.what.clone(), found));
     });
     let mut rows = rows.into_inner().unwrap();
     rows.sort_by(|a, b| a.0.cmp(&b.0));
-    let mut out =
-        String::from("question\todds\twhole\tpositions\tseconds\twithout\twhole\tpositions\tseconds\n");
+    let mut out = String::from(
+        "question\todds\twhole\tpositions\tseconds\twithout\twhole\tpositions\tseconds\talways\twhole\tpositions\tseconds\n",
+    );
     for (what, found) in &rows {
         let of = |(odds, seconds): &(Odds, f64)| {
             format!(
@@ -273,7 +284,7 @@ fn what_the_bound_saves_on_real_nodes() {
                 odds.odds, odds.whole, odds.work.positions
             )
         };
-        out += &format!("{what}\t{}\t{}\n", of(&found[0]), of(&found[1]));
+        out += &format!("{what}\t{}\n", found.each_ref().map(of).join("\t"));
     }
     std::fs::write("target/bound.tsv", out).unwrap();
     let total = |which: usize| {
@@ -284,12 +295,13 @@ fn what_the_bound_saves_on_real_nodes() {
     };
     let sooner = rows
         .iter()
-        .filter(|(_, [with, without])| with.0.work.positions < without.0.work.positions);
+        .filter(|(_, [with, without, _])| with.0.work.positions < without.0.work.positions);
     println!(
-        "{} asked, {} in fewer positions with it: {:?} with, {:?} without",
+        "{} asked, {} in fewer positions with it: {:?} with, {:?} without, {:?} with cards to pay with in every pass",
         rows.len(),
         sooner.count(),
         total(0),
-        total(1)
+        total(1),
+        total(2)
     );
 }

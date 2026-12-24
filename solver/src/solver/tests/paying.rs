@@ -7,7 +7,9 @@ use super::every_word::{Board, InPlayNow};
 use super::inert::SOLROCK;
 use super::looking::has;
 use super::*;
-use crate::cards::testing::{FILLER_STAGE_2 as F, SEARCH_DISCARD_DRAW_SUPPORTER};
+use crate::cards::testing::{
+    FILLER_STAGE_2 as F, SEARCH_DISCARD_DRAW_SUPPORTER, SEARCH_DISCARD_POKEMON_SUPPORTER,
+};
 use crate::solver::Place;
 
 const DREEPY: &str = "ASC-158";
@@ -16,6 +18,7 @@ const SECRET_BOX: &str = "TWM-163"; // discard 3: an Item, a Tool, a Supporter a
 const AIR_BALLOON: &str = "ASC-181"; // Tool
 const POKEGEAR: &str = "BLK-84"; // the top 7, a Supporter to the hand, the others shuffled in
 const MEOWTH_EX: &str = "POR-62"; // Basic; Benched from the hand, a Supporter from the deck
+const LANA_S_AID: &str = "TWM-155"; // Supporter: 3 Pokémon or Basic Energy from the discard pile
 const BOSS: &str = "ASC-183";
 const SALVATORE: &str = "TEF-160"; // evolves one of your Pokémon with a card from the deck
 const LUCARIO: &str = "30C-83"; // from Riolu, no Ability
@@ -118,4 +121,27 @@ fn a_later_step_of_the_same_play_is_paid_with_what_it_found() {
         in_hand(BOSS, 1),
         4.0 / 8.0,
     );
+}
+
+/// The same with a cost of a kind: with the turn's draw, a Pokémon, the one found makes 2.
+#[test]
+fn a_later_step_that_takes_a_kind_is_paid_with_what_it_found() {
+    let mut deck = vec![BOSS, MAKUHITA];
+    deck.resize(9, FIGHTING);
+    has(
+        board(&[&[RIOLU]], &[SEARCH_DISCARD_POKEMON_SUPPORTER], &deck),
+        in_hand(BOSS, 1),
+        4.0 / 8.0,
+    );
+}
+
+/// From the discard pile: Secret Box needs 3 cards. Lana's Aid and the turn's draw are 2; what it takes and
+/// the turn's draw are 3.
+#[test]
+fn a_recovery_takes_cards_to_pay_with() {
+    let board = Board {
+        discard: vec![MAKUHITA, MAKUHITA],
+        ..board(&[&[RIOLU]], &[LANA_S_AID, SECRET_BOX], &[AIR_BALLOON, F, F, F])
+    };
+    has(board, in_hand(AIR_BALLOON, 1), 1.0);
 }

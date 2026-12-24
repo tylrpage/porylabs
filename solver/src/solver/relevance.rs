@@ -83,6 +83,8 @@ struct Turn<'a> {
     /// Such a step may take cards of any kind from the hand, and one may take cards into it.
     paying: bool,
     taking: bool,
+    /// The player's prints that such a step may take from the hand for being of a kind.
+    spending: BTreeSet<&'a str>,
     /// The moves into play such a step may still make, as `Now::arrives` has them, each with the
     /// player's print.
     arriving: Vec<(&'a str, (At, At))>,
@@ -191,6 +193,40 @@ pub(super) struct Relevant {
     /// The prints that a card in the hand may be worth discarding for: a move that helps takes one on
     /// from the discard pile to somewhere it couldn't go from the hand.
     pub(super) worth_discarding: BTreeSet<Print>,
+}
+
+/// What makes a card's text run.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Used {
+    /// The card is played: a Trainer.
+    Played,
+    /// Its Pokémon is put into play, or uses its Ability there.
+    InPlay,
+    /// It is attached.
+    Attached,
+}
+
+impl Used {
+    /// Whether the search tries it, by what matters: that the card is played, that it is in play, and what
+    /// is attached to the Pokémon it goes on (to any, where that isn't known yet). Both the search and
+    /// relevance ask this.
+    pub(super) fn is_tried(self, plays: bool, in_play: bool, attached: bool) -> bool {
+        match self {
+            Used::Played => plays,
+            Used::InPlay => in_play,
+            Used::Attached => plays || attached,
+        }
+    }
+
+    fn of(play: &Play) -> Used {
+        match play.fires {
+            Some(Fires::Moved {
+                to: At::Attached(_), ..
+            }) => Used::Attached,
+            None if play.at == At::Hand => Used::Played,
+            _ => Used::InPlay,
+        }
+    }
 }
 
 /// Where the cards a chance step dealt went.
@@ -529,6 +565,11 @@ fn is_open_cost(m: &Move) -> bool {
     m.whose.yours() && m.from == At::Hand && !in_play(m.to) && m.cards.is_any() && m.how == How::Chosen
 }
 
+/// Whether the move takes cards of a kind from the player's hand.
+fn is_cost_of_a_kind(m: &Move) -> bool {
+    m.whose.yours() && m.from == At::Hand && !in_play(m.to) && !m.cards.is_any()
+}
+
 /// Whether the move brings one of the player's Benched Pokémon into the Active Spot.
 fn switches(m: &Move) -> bool {
     m.whose.yours() && m.from == At::Bench && m.to == At::Active
@@ -741,6 +782,7 @@ impl<'a> Relevance<'a> {
             attaching: moved(&attaches),
             paying: ahead.iter().any(|m| is_open_cost(m)),
             taking: ahead.iter().any(|m| searches_to_hand(m)),
+            spending: moved(&is_cost_of_a_kind),
             arriving: {
                 let from_outside =
                     |m: &&&Move| m.whose.yours() && is_pokemon_spot(m.to) && !self::in_play(m.from);
@@ -1078,7 +1120,11 @@ impl<'a> Relevance<'a> {
                 self.want_used(&mut w, |print, _| now.attaching.contains(print));
             }
             self.on_the_table(now, &mut w);
-            w.open_cost |= now.paying && self.made_to_help(now, &w);
+            // As `needs` reads the costs of a play still to be made that helps.
+            if (now.paying || !now.spending.is_empty()) && self.made_to_help(now, &w) {
+                w.open_cost |= now.paying;
+                w.loose.extend(&now.spending);
+            }
             if w.size() == before {
                 break;
             }
@@ -1909,8 +1955,7 @@ impl<'a> Relevance<'a> {
         for m in play.does.moves.iter().filter(|m| m.whose.yours()) {
             w.open_cost |= is_open_cost(m);
             // Any card pays an open cost; a cost that asks for a kind wants cards of it.
-            let pays = m.from == At::Hand && !in_play(m.to) && !m.cards.is_any();
-            if pays {
+            if is_cost_of_a_kind(m) {
                 self.want_passing(m.cards, w);
             }
             if attaches(m) && w.attached() {
@@ -2223,31 +2268,20 @@ impl<'a> Relevance<'a> {
         now.pending.is_empty() || self.being_made(now).any(|run| self.helps(&run, run.of, now, w))
     }
 
-    /// The plays that the search may still make for any reason, those that help or not, and the one being
-    /// made: a Pokémon's Ability wherever the Pokémon is wanted in play, and what an attachment sets off
-    /// wherever a card attached matters (`Forward::worth_trying`).
-    fn may_be_made(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> Vec<Run> {
-        let mut out = now.stadium_runs.clone();
-        for ((print, ..), runs) in self.prints.iter().zip(&now.runs) {
-            let set_off = |run: &&Run| match run.fires {
-                Some(Fires::Moved { to, .. }) => matches!(to, At::Attached(_)) && w.attached(),
-                _ => false,
-            };
-            let wanted = w.plays.contains(print) || w.in_play.contains(print);
-            out.extend(runs.iter().filter(|run| wanted || set_off(run)).cloned());
-        }
-        out.extend(self.being_made(now));
-        out
-    }
-
-    /// The filters of every choice still to come that takes cards into the hand.
+    /// The filters of every choice still to come that takes cards into the hand: of each play that can still
+    /// be made and that the search tries, whatever for, and of the one being made.
     fn takers(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> Vec<&'static Filter> {
         let mut out: Vec<&'static Filter> = Vec::new();
-        for run in self.may_be_made(now, w) {
-            for m in run.does.moves.iter().filter(|m| searches_to_hand(m)) {
-                if !out.contains(&m.cards) {
-                    out.push(m.cards);
-                }
+        let made: Vec<Run> = self.being_made(now).collect();
+        let tried = |run: &&Run| {
+            let has = |set: &BTreeSet<&str>| run.of.is_some_and(|i| set.contains(self.prints[i].0));
+            Used::of(run).is_tried(has(&w.plays), has(&w.in_play), w.attached())
+        };
+        let runs = now.runs.iter().flatten().filter(tried);
+        let runs = runs.chain(&now.stadium_runs).chain(&made);
+        for m in runs.flat_map(|run| &run.does.moves) {
+            if searches_to_hand(m) && !out.contains(&m.cards) {
+                out.push(m.cards);
             }
         }
         out

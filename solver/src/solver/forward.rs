@@ -41,7 +41,7 @@ use super::key::{Key, Keys, own_deck};
 use super::line_path::LinePath;
 use super::map::chance::{Groups, groups_of};
 pub use super::relevance::NotSupported;
-use super::relevance::{Dealt, Relevance, Relevant, searches_to_hand};
+use super::relevance::{Dealt, Relevance, Relevant, Used, searches_to_hand};
 use super::{Horizon, Opened, Question, Search, SolveError, SpeedUps, choose, open};
 use crate::engine::{Chance, ChanceKind, Choice, ChoiceKind, Command, Outcome, Pause, Pick, Session};
 use crate::game::knowledge::{OwnDeck, PrizeWeights};
@@ -263,6 +263,8 @@ struct Forward<'a, 'f> {
     path: LinePath,
     /// This pass's kind.
     passes: Cell<Passes>,
+    /// `With::always_to_pay`.
+    always_to_pay: bool,
     /// The positions after which a coarse pass gives way.
     until: Cell<u64>,
     gave_way: Cell<bool>,
@@ -315,9 +317,10 @@ pub(crate) struct With {
     pub(crate) reader: Reader,
     /// Without the bound: the finished odds are the same.
     pub(crate) no_bound: bool,
-    /// Every draw starts in all its groups, and cards are taken just to pay with from the first pass on:
-    /// the finished odds are the same.
+    /// Every draw starts in all its groups: the finished odds are the same.
     pub(crate) fine_groups: bool,
+    /// Every pass takes cards just to pay with, not only the last ones: the finished odds are the same.
+    pub(crate) always_to_pay: bool,
 }
 
 pub(crate) fn forward_with(
@@ -326,6 +329,7 @@ pub(crate) fn forward_with(
         reader,
         no_bound,
         fine_groups,
+        always_to_pay,
     }: With,
     stop: &dyn Fn(u64) -> bool,
     on_floor: &mut dyn FnMut(&Floor),
@@ -376,6 +380,7 @@ pub(crate) fn forward_with(
         table: RefCell::default(),
         path: LinePath::default(),
         passes: Cell::new(Passes::Plain),
+        always_to_pay,
         until: Cell::new(u64::MAX),
         gave_way: Cell::new(false),
         first: RefCell::default(),
@@ -396,7 +401,6 @@ pub(crate) fn forward_with(
         stop,
         stopped: Cell::new(false),
     };
-    let everything_at_once = fine_groups;
     // A decklist has 60 cards; a record without one may show more prints than a set holds.
     let fine_groups = fine_groups || forward.prints.len() > Prints::BITS as usize;
     let mut out = Odds {
@@ -406,7 +410,7 @@ pub(crate) fn forward_with(
     // The passes whose draws start in few groups, and those that tell every card apart at once.
     let (mut coarse, mut fine) = (Pass::default(), Pass::default());
     // What is left to find is only what cards taken just to pay with bring.
-    let mut to_pay = everything_at_once;
+    let mut to_pay = false;
     loop {
         let room = fine
             .positions
@@ -560,9 +564,9 @@ impl<'a> Forward<'a, '_> {
             kept.map_or(0.0, |kept| kept.floor)
         };
         let any_reach = |to_pay| of(true, to_pay).max(of(false, to_pay));
-        match self.passes.get() {
-            Passes::ToPay => any_reach(true).max(any_reach(false)),
-            _ => any_reach(false),
+        match self.to_pay() {
+            true => any_reach(true).max(any_reach(false)),
+            false => any_reach(false),
         }
     }
 
@@ -639,8 +643,7 @@ impl<'a> Forward<'a, '_> {
 
     /// What matters here, checked against what the line's last draw took as alike.
     fn relevant(&self, s: &Session<'a>) -> Rc<Relevant> {
-        let to_pay = self.passes.get() == Passes::ToPay;
-        let relevant = self.relevance.at(s, self.reach.get() > 0.0, to_pay);
+        let relevant = self.relevance.at(s, self.reach.get() > 0.0, self.to_pay());
         for (dealt, then) in &*self.dealt.borrow() {
             let pair = (*dealt, Rc::as_ptr(then), Rc::as_ptr(&relevant));
             if !Rc::ptr_eq(then, &relevant)
@@ -737,6 +740,11 @@ impl<'a> Forward<'a, '_> {
             key.extend(self.unseen_key(s, unseen));
         }
         Some(key)
+    }
+
+    /// Whether this pass takes cards just to pay with.
+    fn to_pay(&self) -> bool {
+        self.always_to_pay || self.passes.get() == Passes::ToPay
     }
 
     /// Notes what is left out here.
@@ -903,9 +911,13 @@ impl<'a> Forward<'a, '_> {
             return true;
         }
         let is = |id: Id, set: &BTreeSet<Print>| state.print_of(id).is_some_and(|p| set.contains(p));
+        // Of a card, used so, with what is attached there mattering or not.
+        let tried = |used: Used, id: Id, attached: bool| {
+            used.is_tried(is(id, &relevant.plays), is(id, &relevant.in_play), attached)
+        };
         match command {
-            Command::PlayBasic { card } | Command::Evolve { card, .. } => is(*card, &relevant.in_play),
-            Command::PlayCard { card } => is(*card, &relevant.plays),
+            Command::PlayBasic { card } | Command::Evolve { card, .. } => tried(Used::InPlay, *card, false),
+            Command::PlayCard { card } => tried(Used::Played, *card, false),
             Command::AttachEnergy { card, onto } => {
                 let me = &state.players[self.search.player as usize];
                 let active = me.active.as_ref().is_some_and(|pk| pk.stack.contains(onto));
@@ -913,15 +925,14 @@ impl<'a> Forward<'a, '_> {
                 // Its top card, or what it may be devolved to.
                 let named = |id: &Id| s.card(*id).is_some_and(|c| relevant.brought_in.contains(&c.name));
                 let comes_in = on.is_some_and(|pk| pk.stack.iter().any(named));
-                relevant.energy || (relevant.active && (active || comes_in)) || is(*card, &relevant.plays)
+                let attached = relevant.energy || (relevant.active && (active || comes_in));
+                tried(Used::Attached, *card, attached)
             }
             Command::UseAbility { pokemon } => {
                 let me = &state.players[self.search.player as usize];
-                me.active
-                    .iter()
-                    .chain(&me.bench)
-                    .find(|pk| pk.stack.contains(pokemon))
-                    .is_some_and(|pk| is(pk.stack[pk.stack.len() - 1], &relevant.in_play))
+                let mut mine = me.active.iter().chain(&me.bench);
+                mine.find(|pk| pk.stack.contains(pokemon))
+                    .is_some_and(|pk| tried(Used::InPlay, pk.stack[pk.stack.len() - 1], false))
             }
             Command::Retreat { .. } => relevant.active,
             Command::UseStadium | Command::PlaceStart { .. } => true,

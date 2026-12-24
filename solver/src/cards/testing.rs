@@ -223,6 +223,8 @@ pub const UNREAD_DISCOUNT_POKEMON: &str = "TEST-67";
 /// shuffle your deck. Discard up to 2 cards from your hand, and draw 2 cards for each card you discarded in
 /// this way." (`test_only/search_discard_draw_supporter.rs`).
 pub const SEARCH_DISCARD_DRAW_SUPPORTER: &str = "TEST-68";
+/// The same, discarding up to 2 Pokémon (`test_only/search_discard_pokemon_supporter.rs`).
+pub const SEARCH_DISCARD_POKEMON_SUPPORTER: &str = "TEST-69";
 
 /// A test-only Basic Pokémon with an Ability and an attack with text, and no card file, so both
 /// stay without an effect (Fezandipiti ex did until it got its card file).
@@ -432,6 +434,8 @@ const TEST_ONLY_CARDS: &str = r#"[
      "retreat": 1, "rules": [], "id": "TEST-67"},
     {"kind": "trainer", "name": "Search Discard Draw Supporter", "trainer": "Supporter", "id": "TEST-68",
      "rules": ["Search your deck for a Pokémon, reveal it, and put it into your hand. Then, shuffle your deck. Discard up to 2 cards from your hand, and draw 2 cards for each card you discarded in this way."]},
+    {"kind": "trainer", "name": "Search Discard Pokémon Supporter", "trainer": "Supporter", "id": "TEST-69",
+     "rules": ["Search your deck for a Pokémon, reveal it, and put it into your hand. Then, shuffle your deck. Discard up to 2 Pokémon from your hand, and draw 2 cards for each card you discarded in this way."]},
     {"kind": "trainer", "name": "Attack Discount Item", "trainer": "Item", "id": "TEST-58",
      "rules": ["During this turn, attacks used by your Pokémon cost {C}{C} less."]},
     {"kind": "pokemon", "name": "Shared Draw Test Pokémon", "stage": "Stage 1", "evolvesFrom": "Makuhita", "hp": 100,

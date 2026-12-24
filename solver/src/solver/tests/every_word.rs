@@ -61,7 +61,7 @@ pub(super) const BOARDS_IN_SUITE: usize = 130;
 const MOST_ALL_OFF: u64 = 2_000;
 
 /// The most positions in the suite, which leaves the bigger questions to the full run.
-pub(super) const MOST_IN_SUITE: u64 = 1_000;
+pub(super) const MOST_IN_SUITE: u64 = 2_000;
 
 /// The plain reference: a position met before is looked up, copies of a card are tried once
 /// and plays that don't touch each other in one order. All three are read off the engine's
@@ -1765,13 +1765,18 @@ fn check(case: &Case, all_off: bool, cap: u64, out: &Mutex<Checked>) {
             ..With::default()
         };
         let (without, ..) = forward_odds(&question, no_bound);
-        // Nor does it matter whether a draw starts in few groups or in all of them, and whether cards to pay
-        // with are left to the last passes.
+        // Nor does it matter whether a draw starts in few groups or in all of them.
         let fine_groups = With {
             fine_groups: true,
             ..With::default()
         };
         let (fine, ..) = forward_odds(&question, fine_groups);
+        // Or whether cards to pay with are left to the last passes.
+        let always_to_pay = With {
+            always_to_pay: true,
+            ..With::default()
+        };
+        let (paid, ..) = forward_odds(&question, always_to_pay);
         let lower = odds < most - 1e-9;
         // Worked out once, for the search and for the texts it left out.
         let least = |texts: &[Print]| without_thinning_or(&question, PLAIN, 20 * MOST, texts);
@@ -1787,6 +1792,11 @@ fn check(case: &Case, all_off: bool, cap: u64, out: &Mutex<Checked>) {
         if (odds - fine).abs() > 1e-9 {
             now.wrong
                 .push(format!("{what}: {odds}, with every group from the start {fine}"));
+        }
+        if (odds - paid).abs() > 1e-9 {
+            now.wrong.push(format!(
+                "{what}: {odds}, with cards to pay with in every pass {paid}"
+            ));
         }
         match with_all {
             _ if odds > most + 1e-9 => now.wrong.push(format!("{what}: {odds} over {most}")),
