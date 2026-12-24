@@ -11,11 +11,9 @@ import type { RunSpec } from './useGoalRuns.ts'
 
 /** Where analysis runs from at the node shown. */
 export interface AnalysisFrom {
-  /** The record the run is asked of: the Replay's, but for changes by hand made and names given
-   *  after the turn ended, which it has just before the end. */
+  /** The record the run is asked of. */
   record: GameRecord
-  /** The node the run starts from (undefined: the start). Once the turn has ended, the position
-   *  just before it did. */
+  /** The node the run starts from: the one shown (undefined: the start). */
   node: number | undefined
   /** The state there. */
   state: State | undefined
@@ -24,15 +22,15 @@ export interface AnalysisFrom {
   /** At node 0 or an import's setup nodes: going first or second as the record says (null:
    *  it doesn't); null in a turn. */
   setup: { going: GoalGoing | null } | null
-  /** The turn has ended, and a change by hand made since can't be made before its end: no goal
-   *  runs there. */
-  unfit?: boolean
+  /** A turn has ended there and the next hasn't started: no goal runs. */
+  turnEnded: boolean
 }
 
 /** Where analysis runs from with `nodeShown` shown, on any line of the record: `line` is a line
  *  through it and `states` the state before any of its nodes, then after each. Always the turn
- *  player's knowledge; at node 0 or an import's setup nodes, the record's player (Player 1 on an
- *  all-seeing record), going first or second as the line on from `nodeShown` says. */
+ *  player's knowledge, and nowhere from the end of a turn to the start of the next; at node 0 or
+ *  an import's setup nodes, the record's player (Player 1 on an all-seeing record), going first
+ *  or second as the line on from `nodeShown` says. */
 export function analysisFrom(
   solver: Pick<Solver, 'fold'>,
   record: GameRecord,
@@ -40,9 +38,11 @@ export function analysisFrom(
   states: readonly State[],
   nodeShown: NoteAt,
 ): AnalysisFrom {
-  const { state, ...at } = positionAsked(solver, record, line, states, nodeShown)
+  const at = nodeShown === null ? 0 : line.indexOf(nodeShown) + 1
+  const state = states[at]
+  const turnEnded = hasTurnEnded(record, line.slice(0, at))
   const mover =
-    state?.phase === 'play' && state.firstPlayer !== null
+    state?.phase === 'play' && state.firstPlayer !== null && !turnEnded
       ? turnPlayer(state.turn, state.firstPlayer)
       : null
   const yourTurn = mover !== null && (record.viewpoint === 'all' || record.viewpoint === mover)
@@ -50,55 +50,23 @@ export function analysisFrom(
   const you = record.viewpoint === 'all' ? 0 : record.viewpoint
   const first = inSetup ? firstPlayer(solver, record, nodeShown) : null
   return {
-    ...at,
+    record,
+    node: nodeShown ?? undefined,
+    turnEnded,
     state,
     analyst: yourTurn ? mover : inSetup ? you : null,
     setup: inSetup ? { going: first === null ? null : first === you ? 'first' : 'second' } : null,
   }
 }
 
-/** The position a goal at `nodeShown` is asked at: that node's, or once its turn has ended, the one
- *  just before it did, with the changes by hand made and the names given since. */
-function positionAsked(
-  solver: Pick<Solver, 'fold'>,
-  record: GameRecord,
-  line: number[],
-  states: readonly State[],
-  nodeShown: NoteAt,
-): Pick<AnalysisFrom, 'record' | 'node' | 'state' | 'unfit'> {
-  const at = nodeShown === null ? 0 : line.indexOf(nodeShown) + 1
-  const shown = line.slice(0, at)
-  const type = (node: number) => record.nodes[node].action.type
-  // The turn's end, if it comes after the turn's start on the way here.
-  const end = shown.findLastIndex((n) => type(n) === 'endTurn')
-  if (end < 1 || shown.slice(end).some((n) => type(n) === 'startTurn'))
-    return { record, node: shown.at(-1), state: states[at] }
-  const before = shown[end - 1]
-  const since = shown.slice(end)
-  const byHand = since.filter((n) => type(n) === 'byHand')
-  const names = since
-    .filter((n) => type(n) !== 'byHand')
-    .flatMap((n) => record.nodes[n].action.changes.filter((c) => c.type === 'nameCard'))
-  if (byHand.length === 0 && names.length === 0) return { record, node: before, state: states[end] }
-  const nodes = [...record.nodes]
-  const { action } = nodes[before]
-  if (names.length > 0)
-    nodes[before] = {
-      ...nodes[before],
-      action: { ...action, changes: [...action.changes, ...names] },
-    }
-  let node = before
-  for (const n of byHand) {
-    nodes.push({ ...record.nodes[n], parent: node })
-    node = nodes.length - 1
-  }
-  const asked = { ...record, nodes }
-  try {
-    return { record: asked, node, state: solver.fold(asked, node) }
-  } catch {
-    // One of them needs what the end of the turn did (a card it drew).
-    return { record, node: undefined, state: undefined, unfit: true }
-  }
+/** Whether a turn has ended on the way to a position and the next hasn't started: `path` is every
+ *  node on that way, so Pokémon Checkup and changes by hand made since the end count too. */
+function hasTurnEnded(record: GameRecord, path: number[]): boolean {
+  const last = path.findLast((n) => {
+    const { type } = record.nodes[n].action
+    return type === 'endTurn' || type === 'startTurn'
+  })
+  return last !== undefined && record.nodes[last].action.type === 'endTurn'
 }
 
 /** Who goes first on the line on from `node`, when it says. */

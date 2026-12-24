@@ -4,10 +4,13 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixtureFetch } from '../cards/fixture.ts'
-import { loadSolver } from '../game/solver.ts'
+import { loadSolver, type GameRecord } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
+import conditions from '../../../solver/tests/fixtures/engine-conditions.json?raw'
+import liveGame from '../../../solver/tests/fixtures/ptcgl-game.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
-import { forgetSaved, openReplay, openSample } from './replayTestPage.tsx'
+import type { ReplayGoal } from '../replay/replay.ts'
+import { forgetSaved, openReplay, openSample, savedReplay, seedReplay } from './replayTestPage.tsx'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -142,5 +145,66 @@ describe('what to check at a position', () => {
     close()
     await jump(CHECK, 'Show on the board')
     expect(pointedAt()).toMatch(/^unknown card, shown from Calculate/)
+  })
+})
+
+describe('once your turn has ended', () => {
+  const game = JSON.parse(liveGame) as GameRecord
+  const end = game.nodes.findIndex(
+    ({ action }) => action.type === 'endTurn' && action.player === game.viewpoint,
+  )
+  const goal: ReplayGoal = {
+    id: 0,
+    node: end,
+    rows: [[{ part: 'inPlay', key: 'group:pokemon', atLeast: 1, where: 'inPlay' }]],
+    horizon: 'thisTurn',
+    note: 'Was there a way?',
+  }
+  const goTo = async (action: number) =>
+    fireEvent.change(await screen.findByRole('slider', { name: 'Action' }), {
+      target: { value: String(action) },
+    })
+
+  it('a goal saved there is kept, and says why it has no odds, until you delete it', async () => {
+    seedReplay({ record: game, notes: [], goals: [goal] })
+    openReplay()
+    await goTo(end + 1)
+    const sheet = calculate()
+    expect(sheet.getByText('Calculate works on your turns.')).toBeInTheDocument()
+    const card = within(sheet.getByRole('article'))
+    expect(card.getByText(/^No odds: /)).toHaveTextContent(
+      'No odds: Calculate works on your turns, until they end.',
+    )
+    expect(card.getByRole('textbox')).toHaveValue('Was there a way?')
+    expect(card.queryByRole('button', { name: 'Edit' })).toBeNull()
+    expect(sheet.queryByRole('button', { name: /Find odds|Add a goal/ })).toBeNull()
+    expect((await savedReplay()).goals).toEqual([goal])
+    // It goes only when you delete it, asking first as it has a note.
+    fireEvent.click(card.getByRole('button', { name: 'Delete' }))
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Delete goal' })).getByRole('button', {
+        name: 'Delete',
+      }),
+    )
+    expect(sheet.queryByRole('article')).toBeNull()
+    expect(sheet.getByText('Calculate works on your turns.')).toBeInTheDocument()
+  })
+
+  it('it stays off after a change by hand, and on an all-seeing record goes to the turn that ended', async () => {
+    seedReplay({ record: JSON.parse(conditions), notes: [] })
+    openReplay()
+    // After Pokémon Checkup, which follows the end of Player 1's turn.
+    await goTo(19)
+    press('By hand')
+    press('Damage')
+    press('+10')
+    tap(/^Active: /, 'Player 1')
+    press('By hand')
+    expect(document.querySelector('.caption')).toHaveTextContent(/By hand/)
+    const sheet = calculate()
+    expect(sheet.getByText('Calculate works on your turns.')).toBeInTheDocument()
+    expect(sheet.queryByRole('button', { name: 'Find odds' })).toBeNull()
+    fireEvent.click(sheet.getByRole('button', { name: /^Go to Player 1's turn \d+$/ }))
+    expect(await sheet.findByRole('button', { name: 'Find odds' })).toBeInTheDocument()
   })
 })

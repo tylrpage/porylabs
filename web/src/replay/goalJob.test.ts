@@ -1,21 +1,15 @@
 // Where a goal runs from (`analysisFrom`): the position, whichever line of the record it is on and
-// whether changes by hand led to it (docs/adding-plays.md, "Goals on a branch").
+// whether changes by hand led to it, and nowhere once your turn has ended (docs/adding-plays.md, "Goals on a branch").
 import { beforeAll, describe, expect, it } from 'vitest'
 import { lineThrough } from '../game/replay.ts'
 import { loadSolver, type GameRecord, type Solver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import liveGame from '../../../solver/tests/fixtures/ptcgl-game.json?raw'
 import conditions from '../../../solver/tests/fixtures/engine-conditions.json?raw'
-import cardsJson from '../../public/data/cards.json?raw'
-import { CardDb } from '../cards/db.ts'
-import type { CardData } from '../cards/types.ts'
-import { analysisCards } from '../game/analysis.ts'
-import * as wasm from '../game/wasm/porylabs_solver.js'
-import { analysisEntries, analysisFrom, goalRunSpec } from './goalJob.ts'
-import type { NoteAt, ReplayGoal } from './replay.ts'
+import { analysisFrom } from './goalJob.ts'
+import type { NoteAt } from './replay.ts'
 
 const game = JSON.parse(liveGame) as GameRecord
-const db = new CardDb(JSON.parse(cardsJson) as CardData)
 let solver: Solver
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -33,8 +27,7 @@ function from(record: GameRecord, node: NoteAt) {
 }
 
 /** 10 damage on your Active by hand after `node`, `times` over: a branch, and its last node. */
-function damaged(node: number, times = 1): { record: GameRecord; node: number } {
-  let record = game
+function damaged(node: number, times = 1, record = game): { record: GameRecord; node: number } {
   let at = node
   for (let i = 0; i < times; i++) {
     const pokemon = solver.fold(record, at).players[game.viewpoint as 0 | 1].active!.stack[0]
@@ -57,116 +50,57 @@ describe('where a goal runs from', () => {
     expect(at.analyst).toBe(game.viewpoint)
   })
 
-  it('after your turn ended: just before it did, with the changes by hand made since', () => {
-    const plain = from(game, yourEnd)
-    expect(plain.node).toBe(yourEnd - 1)
-    const { record, node } = damaged(yourEnd, 2)
-    const at = from(record, node)
-    expect(at.analyst).toBe(game.viewpoint)
-    const line = lineThrough(at.record, at.node).slice(0, -2)
-    expect(line.at(-1)).toBe(yourEnd - 1)
-    expect(line).not.toContain(yourEnd)
-    const counters = (r: GameRecord, n: number) =>
-      solver.fold(r, n).players[game.viewpoint as 0 | 1].active!.counters
-    expect(counters(at.record, at.node!)).toBe(counters(game, yourEnd - 1) + 2)
-    expect(at.state).toEqual(solver.fold(at.record, at.node))
-    // The Replay's own record is as it was.
-    expect(record.nodes).toHaveLength(game.nodes.length + 2)
+  it('from the end of your turn to the start of your next: nowhere', () => {
+    const player = game.viewpoint as 0 | 1
+    const next = game.nodes.findIndex(
+      ({ action }, n) => n > yourEnd && action.type === 'startTurn' && action.player === player,
+    )
+    const line = game.nodes.map((_, n) => n)
+    const asked = line.slice(yourEnd - 1, next + 1).filter((n) => from(game, n).analyst !== null)
+    expect(asked).toEqual([yourEnd - 1, next])
+    expect(from(game, yourEnd)).toMatchObject({ node: yourEnd, turnEnded: true })
+    expect(from(game, next)).toMatchObject({ analyst: player, turnEnded: false })
   })
 
-  it('after your turn ended: the odds of the same changes made just before it did', () => {
-    const p = game.viewpoint as 0 | 1
-    const end = 25
-    expect(game.nodes[end].action).toMatchObject({ type: 'endTurn', player: p })
-    const { hand, prizes, active } = solver.fold(game, end).players[p]
-    type Step = (r: GameRecord, node: number) => GameRecord
-    const move =
-      (card: number, zone: 'hand' | 'discard'): Step =>
-      (r, node) =>
-        solver.moveByHand(r, node, { from: 'card', card }, { zone })
-    const name: Step = (r, node) => solver.nameCard(r, node, prizes, 'PRE-21')
-    /** The steps from this node on: the record and the last node. */
-    const make = (from: number, steps: Step[]) => {
-      let record = game
-      let node = from
-      for (const step of steps) {
-        const { length } = record.nodes
-        record = step(record, node)
-        if (record.nodes.length > length) node = length
-      }
-      return { record, node }
+  it('after changes by hand and names since your turn ended: nowhere, on a branch too', () => {
+    const player = game.viewpoint as 0 | 1
+    const ended = game.nodes.slice(0, yourEnd + 1)
+    const { prizes } = solver.fold(game, yourEnd).players[player]
+    const named = solver.nameCard(game, yourEnd, prizes, 'PRE-21')
+    const cases = {
+      'a branch': damaged(yourEnd),
+      'two changes': damaged(yourEnd, 2),
+      'the end of the line': damaged(yourEnd, 1, { ...game, nodes: ended }),
+      'a name': { record: named, node: yourEnd },
     }
-    const named = name(game, end)
-    const prize = named.nodes[end].action.changes.flatMap((c) =>
-      c.type === 'nameCard' ? [c.id] : [],
-    )[0]
-    const cases: Record<string, Step[]> = {
-      'a move': [move(hand[0], 'discard')],
-      'a name': [name],
-      'a named prize to the hand': [name, move(prize, 'hand')],
-      'a named prize to the discard pile': [name, move(prize, 'discard')],
-      'a Special Condition': [
-        (r, node) =>
-          solver.addByHand(r, node, [
-            { type: 'condition', pokemon: active!.stack[0], add: 'asleep' },
-          ]),
-      ],
-    }
-    const answers = (record: GameRecord, node: number) => {
+    const wrong = Object.entries(cases).flatMap(([what, { record, node }]) => {
       const at = from(record, node)
-      const entries = analysisEntries(db, record, at.state, at.analyst)
-      return ['PRE-21', 'DRI-10'].map((print) => {
-        const goal: ReplayGoal = {
-          id: 0,
-          node,
-          rows: [[{ part: 'inHand', key: `card:${db.cardOfPrint(print)!.id}`, atLeast: 1 }]],
-          horizon: 'thisTurn',
-        }
-        const { job } = goalRunSpec(db, solver, at, entries, goal, analysisCards(db, record))!
-        const { record: r, node: n, goal: g, horizon, cards, going, thinning } = job
-        const answer = JSON.parse(wasm.line_tree(r, n, g, horizon, cards, going, thinning, 200_000))
-        expect(answer.kind).toBe('answer')
-        return [answer.answer.kind, answer.answer.odds]
-      })
-    }
-    const wrong = Object.entries(cases).flatMap(([what, steps]) => {
-      const after = make(end, steps)
-      const before = make(end - 1, steps)
-      const [a, b] = [answers(after.record, after.node), answers(before.record, before.node)]
-      return JSON.stringify(a) === JSON.stringify(b) ? [] : [{ what, after: a, before: b }]
+      const off = at.analyst === null && at.turnEnded && at.node === node && at.record === record
+      return off ? [] : [{ what, node: at.node, analyst: at.analyst }]
     })
     expect(wrong).toEqual([])
-    const inHand = make(end, cases['a named prize to the hand'])
-    expect(answers(inHand.record, inHand.node)[0][0]).toBe('alreadyTrue')
-  }, 60_000)
-
-  it('after Pokémon Checkup too', () => {
-    const record = JSON.parse(conditions) as GameRecord
-    // 17: Player 1 ends their turn; 18: Checkup.
-    expect(from(record, 18)).toMatchObject({ node: 16, analyst: 0 })
-    const pokemon = solver.fold(record, 18).players[0].active!.stack[0]
-    const added = solver.addByHand(record, 18, [{ type: 'counters', pokemon, count: 1 }])
-    const at = from(added, added.nodes.length - 1)
-    expect(at.analyst).toBe(0)
-    expect(lineThrough(at.record, at.node).slice(-2)[0]).toBe(16)
-    const counters = (s: typeof at.state) => s!.players[0].active!.counters
-    expect(counters(at.state)).toBe(counters(solver.fold(record, 16)) + 1)
   })
 
-  it('nowhere, when a change made since needs what the end of the turn did', () => {
-    // A card drawn as the turn ended, then discarded by hand.
-    const nodes = [...game.nodes]
-    const player = game.viewpoint as 0 | 1
-    const draw = { type: 'draw' as const, player, cards: [{ id: 9000, card: 'PRE-21' }] }
-    const { action } = nodes[yourEnd]
-    nodes[yourEnd] = { ...nodes[yourEnd], action: { ...action, changes: [draw] } }
-    const record = solver.moveByHand(
-      { ...game, nodes: nodes.slice(0, yourEnd + 1) },
-      yourEnd,
-      { from: 'card', card: 9000 },
-      { zone: 'discard' },
-    )
-    expect(from(record, yourEnd + 1)).toMatchObject({ analyst: null, unfit: true })
+  it('after Pokémon Checkup and a change by hand since: nowhere, until the next turn starts', () => {
+    const record = JSON.parse(conditions) as GameRecord
+    // 17: Player 1 ends their turn; 18: Checkup; 19: Player 2's turn starts.
+    expect([17, 18, 19].map((n) => record.nodes[n].action.type)).toEqual([
+      'endTurn',
+      'checkup',
+      'startTurn',
+    ])
+    expect([16, 17, 18, 19].map((n) => from(record, n).analyst)).toEqual([0, null, null, 1])
+    const pokemon = solver.fold(record, 18).players[0].active!.stack[0]
+    const added = solver.addByHand(record, 18, [{ type: 'counters', pokemon, count: 1 }])
+    expect(from(added, added.nodes.length - 1).analyst).toBeNull()
+  })
+
+  it('on a board set up from a position after the end: there, its turn starts afresh', () => {
+    const record = solver.setUpFrom(game, yourEnd, game.viewpoint as 0 | 1)
+    expect(from(record, record.nodes.length - 1)).toMatchObject({
+      analyst: game.viewpoint,
+      turnEnded: false,
+    })
   })
 
   it('in the setup: going first or second as the line through the position says', () => {

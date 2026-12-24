@@ -633,8 +633,12 @@ a single point and the scrub buttons are disabled.
 - **Whose knowledge:** always the turn player's, whatever Viewpoint shows (on an
   all-seeing record either player's turns can be analysed). On an imported Live record, a
   node in the opponent's turn shows "Calculate works on your turns" and a button to your
-  nearest turn. Setup nodes of an import use the node 0 form (below), with who goes first
-  fixed by the record. While an import is still at its questions, the tab takes no goals
+  nearest turn (on an all-seeing record, to the nearest turn of either player). It says the same once
+  your turn has ended, until your next one starts, whatever led there: the end itself, Pokémon Checkup or
+  a change by hand made since (M9.1 12). A goal already saved at such a node is kept there, with its note
+  and Delete, and says "No odds: Calculate works on your turns, until they end."; nothing moves or
+  deletes it, and its report can't be reproduced (the repro script says why). Setup nodes of an
+  import use the node 0 form (below), with who goes first fixed by the record. While an import is still at its questions, the tab takes no goals
   and says "Calculate opens once the import is finished." (owner, 2026-12-18).
 - **Support marks** (the unsupported badge, "unsupported" in labels, the close-up's
   "Unsupported: …") show while the Calculate tab or sheet is open, and only then. The support
@@ -661,10 +665,8 @@ a single point and the scrub buttons are disabled.
   builder (**New group**), saved in the Replay with the goal.
 - **Horizon:** **This turn**; "by the end of" goes without saying. Next turn is shelved
   (M6a): a stored Next turn goal keeps its horizon and its small line, "If your opponent does
-  nothing on their turn" (built M6 14), but isn't answered. At
-  the "Ended your turn" node, This turn analyses from just before the turn ended ("what
-  could I still have done"). At node 0 and an import's setup nodes: **By your turn 1** /
-  **By your turn 2**, and **Going first** / **Going second** per goal, so one setup
+  nothing on their turn" (built M6 14), but isn't answered. At node 0 and an
+  import's setup nodes: **By your turn 1** / **By your turn 2**, and **Going first** / **Going second** per goal, so one setup
   record compares both (an import fixes it: no going choice, and the result names the
   record's, "By your turn 1, going first"; built M6 15). The small line "If your opponent
   does nothing on their turn" shows when one of their turns comes first: by your turn 2, or

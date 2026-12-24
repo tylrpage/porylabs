@@ -74,6 +74,17 @@ describe('the repro script on a report', () => {
     expect(job.node).toBe(node)
   })
 
+  it('says why a goal set after the turn ended has no job', () => {
+    const ended = JSON.parse(
+      read('../../../solver/tests/fixtures/engine-conditions.json').toString(),
+    ) as GameRecord
+    // 17: Player 1 ends their turn; 18: Pokémon Checkup.
+    const late = goal('card:MEG-72')
+    late.goal.node = 18
+    const job = reportJob(db, solver, { ...report, record: ended, goals: [late], open: 0 }, 1)
+    expect(job).toMatch(/node 18.*after the turn had ended/)
+  })
+
   it('with no goal open: the only goal, else asks for --goal', () => {
     expect(pickGoal({ ...report, open: null, goals: [goal('card:ASC-112')] }, undefined)).toBe(1)
     expect(pickGoal({ ...report, open: null }, undefined)).toMatch(/--goal/)

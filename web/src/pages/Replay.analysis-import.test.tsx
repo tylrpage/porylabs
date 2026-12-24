@@ -83,7 +83,6 @@ async function importMegaLucarioSkipped() {
 }
 
 const caption = () => document.querySelector('.caption')!.textContent!
-const position = () => screen.getByRole('slider', { name: 'Action' }).getAttribute('aria-valuenow')
 /** Steps forward from the start to the first action whose caption matches. */
 function goTo(match: (caption: string) => boolean) {
   fireEvent.keyDown(window, { key: 'Home' })
@@ -146,19 +145,19 @@ describe('the Analysis tab on an import', () => {
     expect(card).not.toHaveTextContent(/Unsupported|reviewed|the log doesn't name/)
   })
 
-  it('at "End turn", analyses from just before the turn ended', async () => {
+  it('at "End turn" it is off, with a button to that turn', async () => {
     await importFestivalLead()
     goTo(yours('End turn'))
-    const at = position()
     const sheet = openAnalysis()
-    findOdds(sheet, 'Switch')
-    const [{ job }] = running()
-    const record = JSON.parse(job.record) as GameRecord
-    expect(record.nodes[job.node! + 1].action.type).toBe('endTurn')
-    expect(record.nodes[job.node!].action.type).not.toBe('endTurn')
-    // The goal stays at the End turn node.
-    expect(position()).toBe(at)
-    expect(within(sheet).getAllByRole('article')).toHaveLength(1)
+    expect(sheet).toHaveTextContent('Calculate works on your turns')
+    expect(within(sheet).queryByRole('button', { name: 'Find odds' })).toBeNull()
+    // One action before the end it isn't.
+    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    expect(within(sheet).getByRole('button', { name: 'Find odds' })).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Go to your turn \d+$/ }))
+    expect(caption()).toMatch(/^You.*Start turn/)
+    expect(within(sheet).getByRole('button', { name: 'Find odds' })).toBeInTheDocument()
   })
 
   it("says when the odds count prizes the log doesn't name as in your deck", async () => {

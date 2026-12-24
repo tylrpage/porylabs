@@ -96,9 +96,8 @@ export type AnalysisPlace =
       typedDeck: { named: number; size: number } | null
       onFind(parts: ResolvedPart[][], groups: ReplayGroup[], when: GoalWhen): void
     }
+  /** Not in a turn of yours, or it has ended. */
   | { kind: 'notYourTurn'; jump: { label: string; go(): void } | null }
-  /** A change by hand made after the turn ended doesn't fit before its end. */
-  | { kind: 'unfit' }
   /** A set-up board with no Active Pokémon of yours yet. */
   | { kind: 'noActive' }
   /** The position can't be analysed: why, each with its place on the board. */
@@ -188,20 +187,33 @@ export default function Analysis({
       </ul>
     </section>
   )
+  const deleteGoal = (view: GoalView) =>
+    view.goal.note ? setDeleting(view) : onDelete(view.goal.id)
+  const confirmDelete = deleting && (
+    <Dialog label="Delete goal" className="confirm" onClose={() => setDeleting(null)}>
+      <h2>Delete this goal?</h2>
+      <p>Its note goes with it.</p>
+      <div className="paste-actions">
+        <button type="button" onClick={() => setDeleting(null)}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          className="danger"
+          onClick={() => {
+            onDelete(deleting.goal.id)
+            setDeleting(null)
+          }}
+        >
+          Delete
+        </button>
+      </div>
+    </Dialog>
+  )
   if (place.kind === 'importing')
     return (
       <div className="analysis">
         <p>Calculate opens once the import is finished.</p>
-      </div>
-    )
-  if (place.kind === 'unfit')
-    return (
-      <div className="analysis">
-        <p>
-          Calculate works from just before your turn ended, and a change by hand made since
-          can&apos;t be made there.
-        </p>
-        {moreGoals}
       </div>
     )
   if (place.kind === 'noActive')
@@ -229,7 +241,16 @@ export default function Analysis({
             {place.jump.label}
           </button>
         )}
+        {goals.map((view) => (
+          <OffGoalCard
+            key={view.goal.id}
+            view={view}
+            onDelete={() => deleteGoal(view)}
+            onNote={(text) => onNote(view.goal.id, text)}
+          />
+        ))}
         {moreGoals}
+        {confirmDelete}
       </div>
     )
   // A line of a goal's tree on the board takes no goal: one made now would be asked elsewhere.
@@ -285,7 +306,7 @@ export default function Analysis({
             }}
             onEditCancel={() => setEditing(null)}
             onThinning={(thinning) => onThinning(id, thinning)}
-            onDelete={() => (view.goal.note ? setDeleting(view) : onDelete(id))}
+            onDelete={() => deleteGoal(view)}
             onNote={(text) => onNote(id, text)}
           />
         )
@@ -306,27 +327,7 @@ export default function Analysis({
         </button>
       )}
       {moreGoals}
-      {deleting && (
-        <Dialog label="Delete goal" className="confirm" onClose={() => setDeleting(null)}>
-          <h2>Delete this goal?</h2>
-          <p>Its note goes with it.</p>
-          <div className="paste-actions">
-            <button type="button" onClick={() => setDeleting(null)}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="danger"
-              onClick={() => {
-                onDelete(deleting.goal.id)
-                setDeleting(null)
-              }}
-            >
-              Delete
-            </button>
-          </div>
-        </Dialog>
-      )}
+      {confirmDelete}
     </div>
   )
 }
@@ -752,11 +753,43 @@ function GoalCard({
           Delete
         </button>
       </div>
-      {/* The goal's note: its own section, set apart from the result and the line tree. */}
-      <fieldset className="goal-note">
-        <legend className="goal-note-label muted small">Note</legend>
-        <NoteText initial={goal.note ?? ''} onChange={onNote} rows={4} />
-      </fieldset>
+      <GoalNote goal={goal} onNote={onNote} />
+    </article>
+  )
+}
+
+/** A goal's note: its own section, set apart from the result and the line tree. */
+function GoalNote({ goal, onNote }: { goal: ReplayGoal; onNote(text: string | null): void }) {
+  return (
+    <fieldset className="goal-note">
+      <legend className="goal-note-label muted small">Note</legend>
+      <NoteText initial={goal.note ?? ''} onChange={onNote} rows={4} />
+    </fieldset>
+  )
+}
+
+/** A goal saved where none is asked any more, such as after your turn ended: kept, with why it has
+ *  no odds. */
+function OffGoalCard({
+  view: { goal, words },
+  onDelete,
+  onNote,
+}: {
+  view: GoalView
+  onDelete(): void
+  onNote(text: string | null): void
+}) {
+  return (
+    <article className="goal-card cut" aria-label={words}>
+      <p className="goal-words">{words}</p>
+      <p className="muted small">{horizonWords({ horizon: goal.horizon, going: goal.going })}</p>
+      <p className="goal-status muted">No odds: Calculate works on your turns, until they end.</p>
+      <div className="goal-actions">
+        <button type="button" onClick={onDelete}>
+          Delete
+        </button>
+      </div>
+      <GoalNote goal={goal} onNote={onNote} />
     </article>
   )
 }

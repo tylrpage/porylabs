@@ -1684,7 +1684,7 @@ function Viewer({
   const nextTurn = () => seek(spans[spanIndex + 1]?.from ?? last)
 
   // Analysis at the node shown (docs/replay-viewer.md, The Analysis tab): always the turn
-  // player's knowledge; at "Ended your turn", from just before the turn ended.
+  // player's knowledge, and off from the end of a turn to the start of the next.
   const nodeShown: NoteAt = mAt > 0 ? mLine[mAt - 1] : null
   // At node 0 of a new game or an import's setup nodes: setup goals, for the record's player
   // (Player 1 on an all-seeing record), going first or second as the record says, if it does.
@@ -1837,9 +1837,10 @@ function Viewer({
     there.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
     there.focus({ preventScroll: true })
   }, [pointed])
-  // On a player's record, the other player's turns: a jump to your nearest turn.
-  const ownTurns =
-    record.viewpoint === 'all' ? [] : mSpans.filter((s) => s.owner === record.viewpoint)
+  // Where Calculate is off: a jump to your nearest turn, or a player's on an all-seeing record.
+  const ownTurns = mSpans.filter(
+    (s) => s.owner !== null && (record.viewpoint === 'all' || s.owner === record.viewpoint),
+  )
   const distance = (s: TurnSpan) => (mAt < s.from ? s.from - mAt : mAt > s.to ? mAt - s.to : 0)
   const nearest = ownTurns.reduce<TurnSpan | null>(
     (best, s) => (best === null || distance(s) < distance(best) ? s : best),
@@ -1866,29 +1867,27 @@ function Viewer({
       : []
   const place: AnalysisPlace = step
     ? { kind: 'importing' }
-    : analysisAt.unfit
-      ? { kind: 'unfit' }
-      : noActive
-        ? { kind: 'noActive' }
-        : stopped.length > 0
-          ? { kind: 'stopped', obstacles: obstacleViews(stopped) }
-          : canRun
-            ? {
-                kind: 'turn',
-                entries,
-                setup,
-                unstated,
-                obstacles: obstacleViews(obstacles),
-                typedDeck: typedHere,
-                onFind: addGoal,
-              }
-            : {
-                kind: 'notYourTurn',
-                jump: nearest && {
-                  label: `Go to ${nearest.text.replace(/^Your/, 'your')}`,
-                  go: () => setPos(nearest.from),
-                },
-              }
+    : noActive
+      ? { kind: 'noActive' }
+      : stopped.length > 0
+        ? { kind: 'stopped', obstacles: obstacleViews(stopped) }
+        : canRun
+          ? {
+              kind: 'turn',
+              entries,
+              setup,
+              unstated,
+              obstacles: obstacleViews(obstacles),
+              typedDeck: typedHere,
+              onFind: addGoal,
+            }
+          : {
+              kind: 'notYourTurn',
+              jump: nearest && {
+                label: `Go to ${nearest.text.replace(/^Your/, 'your')}`,
+                go: () => setPos(nearest.from),
+              },
+            }
 
   const onKey = (e: KeyboardEvent | globalThis.KeyboardEvent) => {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return

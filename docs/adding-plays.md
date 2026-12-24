@@ -160,9 +160,9 @@ actions in Move.
   same odds by plays or by hand. A goal set on a branch is saved with the Replay like any other.
   - In the setup, going first or second is what the **line through the position** says, not the main line: on a
     branch that leaves the game before anyone chose, the goal asks.
-  - Once your turn has ended (and through Pokémon Checkup, until the next turn starts) a goal is asked just before
-    the end, with the changes by hand made and the names given since. If one of those changes can't be made there
-    (it moves a card the end of the turn brought), no goal is asked and the tab says so.
+  - From the end of your turn to the start of your next, no goal is asked, whatever led to the position: the end
+    itself, Pokémon Checkup, a change by hand or a name given since (owner, M9.1 12). None of them is carried back to
+    before the end. What the tab says there: `docs/replay-viewer.md`, "The Calculate tab".
   - A line opened from a line tree isn't in the Replay and takes no goals.
 - The game is fixed from the log: each action has **Edit**, **Add before** and **Delete**. The later
   actions are replayed on top. Any that no longer fit are kept and flagged, never deleted.

@@ -66,6 +66,11 @@ export function reportJob(
   for (const node of line) states.push(solver.fold(record, node))
   const goal: ReplayGoal = { ...reported.goal, id: 0 }
   const from = analysisFrom(solver, record, line, states, goal.node)
+  if (from.turnEnded)
+    return (
+      `The goal is at node ${goal.node}, after the turn had ended, where no goal is asked any more. ` +
+      'An older report ran it from just before the end, with the changes by hand made since'
+    )
   const entries = analysisEntries(db, record, from.state, from.analyst)
   const spec = goalRunSpec(db, solver, from, entries, goal, analysisCards(db, record))
   return (
