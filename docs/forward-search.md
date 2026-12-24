@@ -431,6 +431,9 @@ change wins:
 The parts run asks whether each piece of a word's description matters, so it is only for words that are new or changed
 (owner, 2026-12-23). A new card can still end the excuse of an old part: the next full run shows that.
 
+A ticket's summary says what its tests cost (owner, 2026-12-23): each run by hand with its filter, the boards or parts picked
+and the time, and the time of the suite. One that took much longer than the times below is named, with why if known.
+
 Full runs are rare (owner, 2026-12-23): one after a few big changes, in a session the owner starts, never as part of a
 queued ticket. A filtered run that would take over 15 minutes is left to that run too, and the ticket says so.
 This is about the small boards only; real nodes are idea #99.
