@@ -180,6 +180,8 @@ Spec: [`docs/forward-search.md`](docs/forward-search.md); [ADR 0017](docs/adr/00
 [ADR 0009](docs/adr/0009-solver-pillars.md) (the solver's pillars). Replaces the line rules and the map of
 ways: a graph walked back from the goal says what can still matter, and a search plays it on the engine.
 
+**Paused 2026-12-24** (owner): M9 goes first. The site runs the line rules until the switch.
+
 In order: one description per card word, with its list and checks; long draw chains; the cards the test
 lines and test decks need (a goal for total Energy with them); plays that only thin the deck; the
 page names every part of a card that isn't supported and could matter this turn (owner, 2026-12-22). Then the
