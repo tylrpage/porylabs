@@ -691,6 +691,11 @@ Every answer to a drill question that is reasonable from the cards shown. There 
 any of them scores.
 _Avoid_: correct deck, the answer (as if there were one)
 
+**Misfit**:
+A card shown that doesn't fit the archetype a player picked: its lists rarely play it, or rarely with another card
+shown, and the right answer's do.
+_Avoid_: wrong card, clue (that is what settles the right answer)
+
 **Difficulty** (of a drill question):
 Easy, medium, hard or very hard, set by the question itself, not by how players do. Every count question is very hard.
 _Avoid_: level

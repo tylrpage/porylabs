@@ -8,6 +8,7 @@ import type { CardDb } from '../../src/cards/db.ts'
 import type { ArchetypeIcons, SavedTournament } from '../decklists/standings.ts'
 import { ALL_ENERGY, type CountShare } from './counts.ts'
 import { type Evidence, factArchetype } from './facts.ts'
+import { type Misfits, misfitText } from './misfits.ts'
 import type { ArchetypeOdds } from './model.ts'
 import {
   type Askable,
@@ -45,6 +46,9 @@ export interface AskedQuestion {
   /** How well the cards fit each choice of an archetype question, or each right answer where it has no
    *  choices, from 0 to 1: shown on them once answered. */
   odds?: number[]
+  /** Why each of an archetype question's choices is wrong, or each of the set's `decks` where it has no
+   *  choices: `misfitLine` writes it. Null for a right answer. */
+  misfits?: (Misfits | null)[]
   /** An easy archetype question's four, by name, */
   choices?: string[] | { print: string; name: string }[]
   /** A print of each kind counted. None for all Energy. */
@@ -77,6 +81,8 @@ export interface SetQuestion extends Thing {
 export interface DrillSet {
   /** The day it was written, in UTC, YYYY-MM-DD. */
   day: string
+  /** Every archetype that can be picked where an archetype question has no choices, by name. */
+  decks: string[]
   questions: SetQuestion[]
   /** Mixed drilling: each is 20 places in `questions`, in the order to ask them. */
   batches: number[][]
@@ -148,7 +154,7 @@ const fieldsOf = ({ sort, difficulty, archetype, card, otherCard }: Askable) => 
 })
 
 /** The question and how it was made, apart. */
-function parts(q: DrillQuestion): Pick<SetQuestion, 'question' | 'made'> {
+function parts(q: DrillQuestion, decks: string[]): Pick<SetQuestion, 'question' | 'made'> {
   const cards = q.cards.map(({ print, count }) => ({ print, count }))
   const { why } = q
   if (q.type === 'archetype' || q.type === 'mulligan')
@@ -160,6 +166,7 @@ function parts(q: DrillQuestion): Pick<SetQuestion, 'question' | 'made'> {
         odds: (q.choices ?? q.answers.map((a) => a.archetype)).map(
           (name) => Math.round(100 * (q.odds.find((o) => o.archetype === name)?.odds ?? 0)) / 100,
         ),
+        misfits: (q.choices ?? decks).map((name) => q.misfits[name] ?? null),
         why,
       },
       made: { odds: q.odds },
@@ -181,6 +188,24 @@ function parts(q: DrillQuestion): Pick<SetQuestion, 'question' | 'made'> {
   }
 }
 
+/** The line under the why when this deck was picked. Undefined for a right one, and for other questions. */
+export function misfitLine(
+  { decks }: Pick<DrillSet, 'decks'>,
+  { question }: Pick<SetQuestion, 'question'>,
+  picked: string,
+  db: CardDb,
+): string | undefined {
+  const picks = (question.choices as string[] | undefined) ?? decks
+  const misfits = question.misfits?.[picks.indexOf(picked)]
+  if (!misfits) return undefined
+  return misfitText(
+    picked,
+    String(question.answers[0]),
+    question.cards.map((c) => db.cardOfPrint(c.print)!.name),
+    misfits,
+  )
+}
+
 const thingKey = (t: Thing) => [t.type, t.archetype, t.card, t.otherCard].join('|')
 
 /** An askable, and its questions' places in the set. */
@@ -194,7 +219,7 @@ interface Asked {
 const CLUE_TRIES = 12
 
 /** Up to `EACH` questions with different cards shown, and different clues while there are any. */
-function askEach(askable: Askable, random: () => number): SetQuestion[] {
+function askEach(askable: Askable, decks: string[], random: () => number): SetQuestion[] {
   const { lists, ask } = askable
   const byCards = new Map<string, SetQuestion>()
   const sameClue = new Map<string, SetQuestion>()
@@ -214,7 +239,7 @@ function askEach(askable: Askable, random: () => number): SetQuestion[] {
     if (byCards.has(cards) || sameClue.has(cards)) continue
     const clue = 'clue' in question ? question.clue.toSorted().join() : cards
     const into = clues.has(clue) ? sameClue : byCards
-    into.set(cards, { ...fieldsOf(askable), ...parts(question) })
+    into.set(cards, { ...fieldsOf(askable), ...parts(question, decks) })
     clues.add(clue)
   }
   return [...byCards.values(), ...sameClue.values()].slice(0, EACH)
@@ -313,7 +338,7 @@ export function buildSet(
   { day, seed, least = LEAST, icons }: SetOptions,
 ): { set: DrillSet; report: SetReport } | { refused: string } {
   const random = seeded(seed)
-  const { archetypes, askables } = questionWriter(tournaments, db, icons)
+  const { archetypes, decks, askables } = questionWriter(tournaments, db, icons)
   const all = askables()
   const withList = all.filter((a) => a.lists.length)
   const questions: SetQuestion[] = []
@@ -326,7 +351,7 @@ export function buildSet(
     asked.push({ askable, thing: thingKey(made[0]), places })
     questions.push(...made)
   }
-  for (const a of withList) add(a, askEach(a, random))
+  for (const a of withList) add(a, askEach(a, decks, random))
 
   const having = new Set(questions.filter((q) => q.type === 'archetype').map((q) => q.archetype))
   if (having.size < least.archetypes)
@@ -347,7 +372,7 @@ export function buildSet(
   const count = (archetype: string, type: QuestionType) =>
     questions.filter((q) => q.archetype === archetype && q.type === type).length
   return {
-    set: { day, questions, batches },
+    set: { day, decks, questions, batches },
     report: {
       archetypes: names.map((archetype) => ({
         archetype,

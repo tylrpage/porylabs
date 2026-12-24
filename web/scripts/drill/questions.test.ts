@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { CardDb } from '../../src/cards/db.ts'
 import type { CardData } from '../../src/cards/types.ts'
 import type { SavedList, SavedTournament } from '../decklists/standings.ts'
+import { misfitText } from './misfits.ts'
 import {
   ARCHETYPE_DIFFICULTIES,
   areVariants,
@@ -205,6 +206,7 @@ describe('the question', () => {
 })
 
 describe('which decks come up', () => {
+  // About 15 seconds alone, near the usual limit.
   it('follows how often each was played in the last two weeks', () => {
     // Half and half over the whole time, but 3 to 1 lately.
     const a = list('Rising', { ...SHARED, 'Ultra Ball': 4 })
@@ -216,7 +218,7 @@ describe('which decks come up', () => {
     const rising = questions.filter((q) => q.archetype === 'Rising').length
     expect(rising / questions.length).toBeGreaterThan(0.65)
     expect(rising / questions.length).toBeLessThan(0.85)
-  })
+  }, 60_000)
 
   it('leaves out decks with under 60 entries, and lists played under 5 times', () => {
     const lists = [
@@ -860,6 +862,164 @@ describe('a mulligan question', () => {
     }
     const shown = mulligans("Rocket's Honchkrow", 'easy', cards, writer).flatMap(names)
     expect(shown).toContain("Team Rocket's Petrel")
+  })
+})
+
+// Made-up fields where every share is set by hand: so many of a deck's 100 lists play each of these
+// beside what all of them play.
+const sevenDecks = field
+describe('why the deck picked is wrong (owner)', () => {
+  const EVERY = { Budew: 4, Switch: 4, Judge: 4 }
+  const both = { 'Crushing Hammer': 4, Dawn: 4 }
+  const [hammer, dawn] = [{ 'Crushing Hammer': 4 }, { Dawn: 4 }]
+  type Parts = [number, Record<string, number>][]
+  const writerOf = (decks: Record<string, Parts>) =>
+    questionWriter(
+      [
+        on(
+          '2026-12-20',
+          ...Object.entries(decks).flatMap(([name, parts]) =>
+            parts.flatMap(([n, cards]) => times(n, list(name, { ...EVERY, ...cards }))),
+          ),
+        ),
+      ],
+      db,
+    )
+  /** What 40 seeds ask of a list of this deck with both cards, each with both shown. */
+  const asked = (
+    decks: Record<string, Parts>,
+    name: string,
+    difficulty: ArchetypeDifficulty = 'easy',
+  ) =>
+    ask(name, difficulty, { ...EVERY, ...both }, writerOf(decks))
+      .filter((q) => q !== undefined)
+      .filter((q) => names(q).includes('Crushing Hammer') && names(q).includes('Dawn'))
+  /** Every line said of the deck, its cards in the order of the alphabet. */
+  const linesOf = (questions: ReturnType<typeof asked>, picked: string) => {
+    expect(questions.length).toBeGreaterThan(0)
+    const said = questions.map((q) =>
+      misfitText(picked, q.answers[0].archetype, names(q), q.misfits[picked]),
+    )
+    return [
+      ...new Set(
+        said.map((s) => s.replace('Dawn and Crushing Hammer', 'Crushing Hammer and Dawn')),
+      ),
+    ]
+  }
+  const field: Record<string, Parts> = {
+    Known: [[100, both]],
+    Never: [[100, dawn]],
+    Apart: [
+      [48, hammer],
+      [48, dawn],
+      [4, both],
+    ],
+    'Known Twin': [
+      [95, hammer],
+      [5, both],
+    ],
+  }
+
+  it('names a card shown that the deck never plays, or much less than the right one', () => {
+    const questions = asked(field, 'Known')
+    expect(linesOf(questions, 'Never')).toEqual([
+      'Not Never: none of its lists play Crushing Hammer (100% of Known lists do).',
+    ])
+    // A variant of the right deck gets the same line.
+    expect(linesOf(questions, 'Known Twin')).toEqual([
+      'Not Known Twin: 5% of its lists play Dawn (100% of Known lists do).',
+    ])
+  })
+
+  it('names cards it plays but rarely together', () => {
+    expect(linesOf(asked(field, 'Known'), 'Apart')).toEqual([
+      'Not Apart: 4% of its lists play both Crushing Hammer and Dawn (100% of Known lists do).',
+    ])
+  })
+
+  it('names two cards it plays less where one alone does not rule it out', () => {
+    // 20% play each, and 4% both.
+    const seldom: Parts = [
+      [4, both],
+      [16, hammer],
+      [16, dawn],
+      [64, {}],
+    ]
+    const [line, ...others] = linesOf(
+      asked({ ...field, Seldom: seldom, Apart: [[100, {}]] }, 'Known'),
+      'Seldom',
+    )
+    expect(line).toMatch(
+      /^Not Seldom: 20% of its lists play (Crushing Hammer|Dawn) \(100% of Known lists do\), and 20% play (Crushing Hammer|Dawn) \(100%\)\.$/,
+    )
+    expect(others.length).toBeLessThan(2)
+  })
+
+  it('compares with the likeliest of several right answers', () => {
+    // Asked from a Known Twin list, where 80% play Crushing Hammer: Known fits better.
+    const twins: Record<string, Parts> = {
+      Known: [[100, both]],
+      'Known Twin': [
+        [80, both],
+        [20, dawn],
+      ],
+      Never: [[100, dawn]],
+    }
+    const questions = asked(twins, 'Known Twin', 'medium')
+    for (const q of questions)
+      expect(q.answers.map((a) => a.archetype)).toEqual(['Known', 'Known Twin'])
+    expect(linesOf(questions, 'Never')).toEqual([
+      'Not Never: none of its lists play Crushing Hammer (100% of Known lists do).',
+    ])
+  })
+
+  it('has a line for every deck that can be picked and is not right', () => {
+    const missing: string[] = []
+    let checked = 0
+    for (const [decks, writer] of [
+      [DECKS, sevenDecks],
+      [LINES, lines],
+    ] as const)
+      for (const name of Object.keys(decks))
+        for (const type of ['archetype', 'mulligan'] as const)
+          for (const difficulty of ARCHETYPE_DIFFICULTIES)
+            for (let seed = 0; seed < 5; seed++) {
+              const q = writer.askArchetype(list(name, decks[name]), difficulty, seeded(seed), type)
+              if (!q) continue
+              const right = q.answers.map((a) => a.archetype)
+              for (const deck of q.choices ?? Object.keys(decks)) {
+                checked++
+                const cards = q.misfits[deck]?.[0].length ?? 0
+                if (right.includes(deck) ? cards !== 0 : cards < 1 || cards > 3)
+                  missing.push(`${type} ${difficulty} ${name} ${seed}: ${deck} has ${cards} cards`)
+              }
+            }
+    expect(checked).toBeGreaterThan(500)
+    expect(missing).toEqual([])
+  })
+
+  it('lets a deck be picked from 20 entries, and never has one with fewer among the right answers', () => {
+    // The same list as Known, so from 20 entries, a third of 60, it holds a quarter of the odds.
+    const withTwin = (entries: number): Record<string, Parts> => ({
+      Known: [[100, both]],
+      'Known Twin': [[entries, both]],
+      Never: [[100, dawn]],
+    })
+    expect(writerOf(withTwin(20)).decks).toEqual(['Known', 'Known Twin', 'Never'])
+    const two = asked(withTwin(20), 'Known', 'medium')
+    expect(two.length).toBeGreaterThan(0)
+    for (const q of two) expect(q.answers.map((a) => a.archetype)).toEqual(['Known', 'Known Twin'])
+
+    // It still counts in the odds, so those cards leave an answer nobody could pick: not asked.
+    expect(writerOf(withTwin(19)).decks).toEqual(['Known', 'Never'])
+    expect(asked(withTwin(19), 'Known', 'medium')).toEqual([])
+    // One too rare to be right is no name to pick, and stays in the odds.
+    const few = asked(withTwin(6), 'Known', 'medium')
+    expect(few.length).toBeGreaterThan(0)
+    for (const q of few) {
+      expect(Object.keys(q.misfits)).toEqual(['Never'])
+      expect(q.odds.map((o) => o.archetype)).toContain('Known Twin')
+    }
   })
 })
 

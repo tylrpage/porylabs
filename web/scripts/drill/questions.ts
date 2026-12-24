@@ -26,6 +26,7 @@ import {
   findFacts,
   playedCards,
 } from './facts.ts'
+import { type Misfits, misfitsOf, PICKABLE_ENTRIES } from './misfits.ts'
 import {
   archetypeOdds,
   type ArchetypeOdds,
@@ -83,6 +84,9 @@ export interface ArchetypeQuestion {
   why: string
   /** The cards the why names: the clue that settles it. */
   clue: string[]
+  /** Why each other deck that can be picked is wrong: the cards shown that don't fit it, against the
+   *  likeliest right answer. */
+  misfits: Record<string, Misfits>
   /** 0 to 1, for a typed question: see `hardnessOf`. */
   hardness?: number
   /** Every archetype at 1% or more, likeliest first: how the question was made. */
@@ -148,14 +152,14 @@ export type DrillQuestion =
   | CountQuestion
   | TechQuestion
 
-/** Marks saved before 2026-12-22 have no difficulty, so no sort. */
+/** One saved with its mark: before 2026-12-22 without a difficulty, and before 2026-12-24 without misfits. */
+export type MarkedArchetypeQuestion = Omit<ArchetypeQuestion, 'difficulty' | 'misfits'> &
+  Partial<Pick<ArchetypeQuestion, 'difficulty' | 'misfits'>>
+
+/** One with no difficulty has no sort. */
 export function sortOf(q: DrillQuestion): Sort
-export function sortOf(
-  q: DrillQuestion | (Omit<ArchetypeQuestion, 'difficulty'> & { difficulty?: ArchetypeDifficulty }),
-): Sort | undefined
-export function sortOf(
-  q: DrillQuestion | (Omit<ArchetypeQuestion, 'difficulty'> & { difficulty?: ArchetypeDifficulty }),
-): Sort | undefined {
+export function sortOf(q: DrillQuestion | MarkedArchetypeQuestion): Sort | undefined
+export function sortOf(q: DrillQuestion | MarkedArchetypeQuestion): Sort | undefined {
   if (q.type === 'archetype') return q.difficulty
   if (q.type === 'mulligan') return q.type
   if (q.type === 'tech') return q.otherCard === undefined ? 'might-play' : 'goes-with'
@@ -567,6 +571,12 @@ export function questionWriter(
     .filter(([, all]) => all.length >= ENOUGH_ENTRIES)
     .sort(([a], [b]) => (a < b ? -1 : 1))
 
+  /** Every archetype that can be picked, by name. */
+  const decks = [...byArchetype]
+    .filter(([, all]) => all.length >= PICKABLE_ENTRIES)
+    .map(([name]) => name)
+    .sort()
+
   /** Each archetype's average copies of a name. */
   const averages = new Map<string, Map<string, number>>()
   for (const [name, all] of enough) {
@@ -852,6 +862,8 @@ export function questionWriter(
       const answers = rightAnswers(odds)
       const right = new Set(answers.map((a) => a.archetype))
       if (!right.has(archetype)) return undefined
+      // Each right answer can be picked: else another card is shown.
+      if (!answers.every((a) => decks.includes(a.archetype))) return undefined
       // One deck to learn, or variants of it when typing (owner, 2026-12-22): else another card is shown.
       const most = difficulty === 'easy' ? 1 : MOST_ANSWERS
       if (answers.length > most || !answers.every((a) => areVariants(a.archetype, archetype)))
@@ -886,6 +898,15 @@ export function questionWriter(
       const hardness = hardnessOf(beyond + size, size, alone, nicheOf(archetype))
       if (difficulty === 'medium' && hardness > MEDIUM_MOST) return undefined
       if (difficulty === 'hard' && hardness < HARD_LEAST) return undefined
+      // Every wrong pick can be told why.
+      const picks = (choices ?? decks).filter((a) => !right.has(a))
+      const misfits = misfitsOf(
+        shown.map(([card]) => deck.get(card)!.listName),
+        answers[0].archetype,
+        picks,
+        byArchetype,
+      )
+      if (!picks.every((a) => misfits[a])) return undefined
       return {
         type,
         difficulty,
@@ -895,6 +916,7 @@ export function questionWriter(
         ...(choices && { choices }),
         why,
         clue,
+        misfits,
         ...(difficulty !== 'easy' && { hardness }),
         odds: odds.filter((o) => o.odds >= 0.01),
       }
@@ -1000,7 +1022,7 @@ export function questionWriter(
     )
     return [...ofArchetypes, ...ofGroups]
   }
-  return { archetypes, askables, askArchetype, askCount, askFact, askTech, ...found }
+  return { archetypes, decks, askables, askArchetype, askCount, askFact, askTech, ...found }
 }
 
 /** How many questions one archetype gave, of each sort, and how often it was picked. */

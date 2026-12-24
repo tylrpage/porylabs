@@ -52,7 +52,8 @@ interface Lists {
 /** The share of the archetype's lists that play every card of the set. */
 const share = ({ playing, entries }: Lists, set: number): number => playing[set] / entries
 
-type ListsOf = Map<string, { counts: Record<string, number> }[]>
+/** The copies in every list played, by archetype. */
+export type ListsOf = Map<string, { counts: Record<string, number> }[]>
 const known = new WeakMap<ListsOf, Map<string, Map<string, Uint8Array>>>()
 
 /** Which of each archetype's lists play the card. Kept, since questions ask it of the same cards over and over. */
@@ -72,6 +73,22 @@ function playersOf(lists: ListsOf, listName: string): Map<string, Uint8Array> {
   return made
 }
 
+/** How many of the archetype's lists play every card of each set of these, a bit for each card. */
+export function playingOf(listNames: string[], archetype: string, lists: ListsOf): Int32Array {
+  const having = listNames.map((name) => playersOf(lists, name).get(archetype)!)
+  const playing = new Int32Array(1 << having.length)
+  for (let l = 0; l < lists.get(archetype)!.length; l++) {
+    let has = 0
+    for (let c = 0; c < having.length; c++) has |= having[c][l] << c
+    playing[has]++
+  }
+  // From the lists with exactly a set to those with at least it.
+  for (let c = 0; c < having.length; c++)
+    for (let set = 0; set < playing.length; set++)
+      if (!(set & (1 << c))) playing[set] += playing[set | (1 << c)]
+  return playing
+}
+
 /** Some of the cards shown, a bit for each. */
 interface CardSet {
   set: number
@@ -82,7 +99,7 @@ interface CardSet {
 const setsKnown = new Map<string, CardSet[]>()
 
 /** The sets of so many cards that are few enough for a clue. Kept, since every question asks for them. */
-function setsOf(shown: number, energy: number): CardSet[] {
+export function setsOf(shown: number, energy: number): CardSet[] {
   const bits = (set: number) => set.toString(2).replaceAll('0', '').length
   const key = `${shown} ${energy}`
   let made = setsKnown.get(key)
@@ -107,29 +124,19 @@ export function clueText(
   choices: string[] | undefined,
   lists: ListsOf,
 ): Settled | undefined {
-  const players = cards.map((c) => playersOf(lists, c.listName))
   const decks: Lists[] = [...lists]
     .filter(([name]) => right.includes(name) || !choices || choices.includes(name))
-    .map(([archetype, entries]) => {
-      const having = players.map((of) => of.get(archetype)!)
-      const playing = new Int32Array(1 << cards.length)
-      for (let l = 0; l < entries.length; l++) {
-        let has = 0
-        for (let c = 0; c < having.length; c++) has |= having[c][l] << c
-        playing[has]++
-      }
-      // From the lists with exactly a set to those with at least it.
-      for (let c = 0; c < having.length; c++)
-        for (let set = 0; set < playing.length; set++)
-          if (!(set & (1 << c))) playing[set] += playing[set | (1 << c)]
-      return {
+    .map(([archetype, entries]) => ({
+      archetype,
+      right: right.includes(archetype),
+      entries: entries.length,
+      weight: Math.min(entries.length / ENOUGH_ENTRIES, 1),
+      playing: playingOf(
+        cards.map((c) => c.listName),
         archetype,
-        right: right.includes(archetype),
-        entries: entries.length,
-        weight: Math.min(entries.length / ENOUGH_ENTRIES, 1),
-        playing,
-      }
-    })
+        lists,
+      ),
+    }))
   const inside = decks.filter((d) => d.right)
   const outside = decks.filter((d) => !d.right)
   const held = (of: Lists[], set: number) =>

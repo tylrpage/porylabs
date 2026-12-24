@@ -9,14 +9,14 @@ import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { CardDb } from '../../src/cards/db.ts'
 import type { ArchetypeIcons } from '../decklists/standings.ts'
 import type { DeckFact, Evidence, FactLink } from './facts.ts'
-import { type ArchetypeOdds, isArchetype } from './model.ts'
+import { misfitText } from './misfits.ts'
+import type { ArchetypeOdds } from './model.ts'
 import { CHART_STYLE, distributionChart, PLACE_ANSWER, shareText } from './distribution.ts'
 import { ALL_ENERGY, type CountShare, countsText } from './counts.ts'
 import {
-  type ArchetypeQuestion,
   type CountQuestion,
-  type ArchetypeDifficulty,
   type DrillQuestion,
+  type MarkedArchetypeQuestion,
   questionKey,
   type ShownCard,
   type Sort,
@@ -25,12 +25,9 @@ import {
   type TechQuestion,
 } from './questions.ts'
 
-type SheetArchetypeQuestion = Omit<ArchetypeQuestion, 'difficulty'> & {
-  difficulty?: ArchetypeDifficulty
-}
 type SheetQuestion =
-  | (SheetArchetypeQuestion & { type: 'archetype' })
-  | (SheetArchetypeQuestion & { type: 'mulligan' })
+  | (MarkedArchetypeQuestion & { type: 'archetype' })
+  | (MarkedArchetypeQuestion & { type: 'mulligan' })
   | CountQuestion
   | TechQuestion
 
@@ -123,9 +120,11 @@ interface Shown {
   right: string
   /** HTML: how the question was made. */
   made: string
+  /** Why each deck that can be picked is wrong, for an archetype question. */
+  misfits?: Record<string, string>
 }
 
-function archetypeParts(q: SheetArchetypeQuestion, icons: ArchetypeIcons): Shown {
+function archetypeParts(q: MarkedArchetypeQuestion, icons: ArchetypeIcons): Shown {
   const right = new Set(q.answers.map((a) => a.archetype))
   const others = q.odds.filter((o) => !right.has(o.archetype))
   const oddsOf = (name: string) => q.odds.find((o) => o.archetype === name)?.odds ?? 0
@@ -143,6 +142,17 @@ function archetypeParts(q: SheetArchetypeQuestion, icons: ArchetypeIcons): Shown
     rights: q.answers.map((a) => a.archetype),
     right: `<p>Right: ${answers.join(', ')}</p>`,
     made: `The cards are from: ${escape(q.archetype)}. Not right: ${oddsLine(others) || 'nothing at 1% or more'}.${q.hardness === undefined ? '' : ` Hardness: ${percent(q.hardness)}.`}`,
+    misfits: Object.fromEntries(
+      Object.entries(q.misfits ?? {}).map(([deck, misfits]) => [
+        deck,
+        misfitText(
+          deck,
+          q.answers[0].archetype,
+          q.cards.map((c) => c.name),
+          misfits,
+        ),
+      ]),
+    ),
   }
 }
 
@@ -207,7 +217,7 @@ function section(
   db: CardDb,
   icons: ArchetypeIcons,
 ): string {
-  const { asks, answer, rights, right, made } =
+  const { asks, answer, rights, right, made, misfits } =
     q.type === 'archetype' || q.type === 'mulligan'
       ? archetypeParts(q, icons)
       : q.type === 'tech'
@@ -218,14 +228,14 @@ function section(
   return `<section data-key="${escape(questionKey(q))}">
 <h2>${escape(title)}${label ? ` (${label})` : ''}: ${escape(asks)}</h2>
 <ul class="cards">${q.cards.map((c) => picture(c, db)).join('')}</ul>
-<div class="play" data-rights="${escape(JSON.stringify(rights))}">
+<div class="play" data-rights="${escape(JSON.stringify(rights))}"${misfits ? ` data-misfits="${escape(JSON.stringify(misfits))}"` : ''}>
 ${answer}
 <button type="button" class="reveal">Show the answer</button>
 <p class="result" role="status"></p>
 </div>
 <div class="answer" hidden>
 ${right}
-${q.why && `<p>Why: ${escape(q.why)}</p>\n`}${made && `<p class="made">${made}</p>\n`}</div>
+${q.why && `<p>Why: ${escape(q.why)}</p>\n`}${misfits ? '<p class="misfits" hidden></p>\n' : ''}${made && `<p class="made">${made}</p>\n`}</div>
 <div class="mark"><label><input type="checkbox"${mark ? ' checked' : ''}> Bad question</label>
 <label>Note <textarea rows="2">${escape(mark?.note ?? '')}</textarea></label>
 <span role="status"></span></div>
@@ -243,6 +253,8 @@ for (const section of document.querySelectorAll('section')) {
   const form = play.querySelector('form')
   const reveal = play.querySelector('.reveal')
   const rights = JSON.parse(play.dataset.rights)
+  const misfits = JSON.parse(play.dataset.misfits ?? '{}')
+  const canPick = (deck) => deck.value in misfits || rights.includes(deck.value)
   const answer = (given) => {
     if (typed) {
       const kept = decks.filter((d) => d.value === given || rights.includes(d.value))
@@ -261,6 +273,11 @@ for (const section of document.querySelectorAll('section')) {
     result.className = 'result ' + (right ? 'right' : 'wrong')
     const chart = section.querySelector('.spread')
     if (chart && given !== undefined) placeAnswer(chart, Number(given), right)
+    if (misfits[given]) {
+      const line = section.querySelector('.misfits')
+      line.textContent = misfits[given]
+      line.hidden = false
+    }
     reveal.hidden = true
     section.querySelector('.answer').hidden = false
   }
@@ -270,7 +287,7 @@ for (const section of document.querySelectorAll('section')) {
   })
   typed?.addEventListener('input', () => {
     const words = typed.value.toLowerCase().split(' ').filter(Boolean)
-    const found = decks.filter((d) => words.every((w) => d.value.toLowerCase().includes(w)))
+    const found = decks.filter((d) => canPick(d) && words.every((w) => d.value.toLowerCase().includes(w)))
     choices.replaceChildren(...(words.length ? found.slice(0, 8) : []).map((d) => d.cloneNode(true)))
   })
   form?.addEventListener('submit', (e) => {
@@ -346,11 +363,12 @@ function filters(
   return `<nav aria-label="Sort of question">${[undefined, ...SORTS].map(link).join(' ')} <a href="/facts"${chosen === 'facts' ? ' aria-current="page"' : ''}>Deck facts (${facts.length})</a></nav>`
 }
 
-/** Every archetype that can be typed, as the options the page's script copies. */
+/** Every archetype that can be typed for one of the questions, as the options the page's script copies. */
 function deckTemplate(questions: SheetQuestion[], icons: ArchetypeIcons): string {
   const names = new Set([
-    ...Object.keys(icons).filter(isArchetype),
-    ...questions.flatMap((q) => ('odds' in q ? q.odds.map((o) => o.archetype) : [])),
+    ...questions.flatMap((q) =>
+      'odds' in q ? [...q.answers.map((a) => a.archetype), ...Object.keys(q.misfits ?? {})] : [],
+    ),
   ])
   const decks = [...names].sort().map((name) => option(name, archetypeLabel(name, icons)))
   return `<template id="decks">${decks.join('')}</template>`

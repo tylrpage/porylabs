@@ -30,6 +30,8 @@ designed 2026-12-21; the model, the archetype, mulligan and count questions, the
   4% do. Without Blaziken ex, 72% play Crushing Hammer." It compares with the lists without the card, not with all of them (owner, 2026-12-22).
   For a staple: "94% of Dragapult decks play exactly 1."
   For Energy, the usual count and the range: "87% of Mega Excadrill decks play 15 or 16."
+  After a wrong pick for "Which deck is this?", one more line says which cards shown don't fit that deck (owner; "What the
+  first questions settle", below).
 - **Score:** right, answered and streak (below).
 - **Filter:** all decks, or one archetype (which then asks only count questions); and difficulty.
 - Says where the questions come from ("Based on recent online tournament decks from Limitless"),
@@ -306,6 +308,10 @@ there are more, another card is shown. **A typed one can have up to three, when 
 (owner, 2026-12-22): Dragapult and Dragapult Dudunsparce, but not N's Zoroark and Mega Malamar. Variants are told by name:
 the names start with the same Pokémon, whatever form or owner they give it, or one has the other's whole name in it.
 
+**A deck with fewer than 20 entries is not an option** (owner): it can't be picked, offered as a choice, or be a right
+answer. Its lists still count in the odds. Where the cards shown would make one a right answer, the question isn't
+asked with those cards: another is drawn (proposed). On the lists up to 2026-12-22, 56 of the 129 named archetypes can be picked.
+
 **Counts** (owner: the more a count varies, the more wiggle room): the right
 counts are the narrowest run of counts that 80% of the archetype's lists play (for a count from a
 deck fact, of its lists with that card). Dragapult's Ultra Ball: 3 only. Mega
@@ -370,6 +376,18 @@ What the first questions settle, where the rules above leave it open (proposed):
   right one plays them in 5% or more of its lists. An easy question rules out only its other choices. Of two or three
   cards it also says what each could be alone, where that is one to three decks: "Alone, Risky Ruins could be Mega
   Golisopod." A card more decks play isn't mentioned.
+- **Why the deck picked is wrong** (owner; `web/scripts/drill/misfits.ts`): after a wrong answer to any archetype or mulligan
+  question, a line under the why names the cards shown that don't fit the deck picked, against the right one, or the
+  likeliest of several: "Not Dragapult Dudunsparce: 18% of its lists play Crushing Hammer (92% of Dragapult lists do)." It
+  is the same whatever deck was picked, a variant too. A right answer, or showing the answer without one, has no line.
+  The shares are of every list of each deck.
+  - **The fewest cards that say it**, up to three. The first of these that some cards meet, by the fewest cards and then the
+    biggest gap between the two decks (proposed): one to three cards that the picked deck plays, each alone, at most a quarter
+    as often as the right one, and all together at most a ninth as often; one card at a quarter; then two or three together
+    at a ninth, or at a quarter ("4% of its lists play both"). Each is in 25% or more of the right deck's lists.
+  - **Where nothing meets that**, a card fewer of the right deck's lists play will do, then whatever the two differ
+    most in. A question that would leave a wrong pick with nothing to say isn't asked.
+  - On the lists up to 2026-12-22 all 29,527 wrong picks of a day's set had a line, all but 111 of them of one card.
 - **A count question shows no unusual card** (owner, 2026-12-22): none that under 10% of the archetype's lists play. Such a
   card looks like a hint and is only that list's own choice: Chien-Pao in Dhelmise.
 - **A count question's why adds what shifts the count** (owner, 2026-12-22): "Decks with Terapagos ex play more: 86% play
@@ -397,6 +415,9 @@ What it settles (proposed; `web/scripts/drill/set.ts`):
 - **How a question was made** (the odds, the spread, what the fact rests on) is kept apart from what the
   page needs, for the developer view. It leaves out how many lists an archetype has in all, which would hint
   at its share of the field.
+- **Why each wrong pick is wrong** is in the question, so the page needs no request for it: for each of its choices, or
+  each of the set's `decks` (every name that can be picked) where it has none, the places of the cards that don't fit
+  among those shown, and the shares in percent. Not the sentence: `misfitLine` writes it. Only cards shown are in it.
 - **100 mixed batches of 20**, each with 6 archetype questions (2 of each difficulty), 2 mulligan questions, 4 card
   counts, 2 Energy counts, 3 counts from a fact and 3 tech questions, in a mixed order. A batch asks about a thing
   once where it can.
@@ -405,7 +426,8 @@ What it settles (proposed; `web/scripts/drill/set.ts`):
   some questions are about them all.
 - **Refused** with fewer than 2,000 questions or 15 archetypes, or without a type of question.
 
-On 2026-12-21's lists: 4,267 questions about 801 things over 27 archetypes, 2.5 MB.
+On 2026-12-21's lists: 4,267 questions about 801 things over 27 archetypes, 2.5 MB. On those up to 2026-12-22: 4,727
+about 843 things, 3.3 MB, of which 0.4 MB is why each wrong pick is wrong.
 
 ## Deck facts
 
@@ -474,7 +496,7 @@ other endpoints.
 | card | the card counted, or a tech question's right choice; empty for an archetype or mulligan question |
 | other card | the deck fact's other card, else empty: it tells the two tech questions apart |
 | difficulty | easy, medium, hard, very hard |
-| question | the cards shown, the choices, the right answers and the why |
+| question | the cards shown, the choices, the right answers, the why, and why each wrong pick is wrong |
 
 - **A thing** is type + archetype + card + other card. New questions, cards or archetypes are more
   rows; nothing is numbered, so nothing has to be fitted in between or renumbered. A new sort of

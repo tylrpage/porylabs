@@ -36,6 +36,17 @@ const DRAGAPULT: ArchetypeQuestion = {
   answers: [{ archetype: 'Dragapult', odds: 0.9 }],
   why: 'Dragapult 90%. Dreepy says the most.',
   clue: ['Dreepy'],
+  misfits: {
+    Crustle: [[0], [0, 90]],
+    'Dragapult Dusknoir': [
+      [1, 2],
+      [4, 62],
+    ],
+    'Mega Lucario': [
+      [0, 2],
+      [0, 90, 6, 82],
+    ],
+  },
   odds: [
     { archetype: 'Dragapult', odds: 0.9 },
     { archetype: 'Dragapult Dusknoir', odds: 0.07 },
@@ -270,6 +281,52 @@ describe('the drill sheet', () => {
     expect(q.buttons().map((b) => b.value)).toEqual(['Mega Lucario'])
     q.click('Mega Lucario')
     expect(q.colours()).toEqual({ Dragapult: 'right', 'Mega Lucario': 'wrong' })
+  })
+
+  it('says why the deck picked is wrong, clicked or typed, and nothing for a right one (owner)', async () => {
+    const line = (q: { find: (css: string) => Found }) => {
+      const { hidden, textContent } = q.find('.misfits')
+      return hidden ? undefined : textContent
+    }
+    const type = async (deck: string) => {
+      const q = await opened(DRAGAPULT)
+      const input = q.find('.deck')
+      input.value = deck
+      input.dispatchEvent(new q.window.Event('input'))
+      expect(line(q)).toBeUndefined()
+      q.click(deck)
+      return line(q)
+    }
+    expect(await type('Mega Lucario')).toBe(
+      'Not Mega Lucario: none of its lists play Dreepy (90% of Dragapult lists do), and 6% play Ultra Ball (82%).',
+    )
+    expect(await type('Dragapult Dusknoir')).toBe(
+      "Not Dragapult Dusknoir: 4% of its lists play both Boss's Orders and Ultra Ball (62% of Dragapult lists do).",
+    )
+    expect(await type('Dragapult')).toBeUndefined()
+
+    for (const question of [EASY, { ...EASY, type: 'mulligan' as const }]) {
+      const clicked = await opened(question)
+      clicked.click('Crustle')
+      expect(line(clicked)).toBe(
+        'Not Crustle: none of its lists play Dreepy (90% of Dragapult lists do).',
+      )
+    }
+    const right = await opened(EASY)
+    right.click('Dragapult')
+    expect(line(right)).toBeUndefined()
+    const shown = await opened(EASY)
+    shown.find('.reveal').click()
+    expect(line(shown)).toBeUndefined()
+  })
+
+  it('offers no deck that cannot be picked, though Limitless has icons for it', async () => {
+    const { 'Mega Lucario': _, ...misfits } = DRAGAPULT.misfits
+    const q = await opened({ ...DRAGAPULT, misfits })
+    const input = q.find('.deck')
+    input.value = 'a'
+    input.dispatchEvent(new q.window.Event('input'))
+    expect(q.buttons().map((b) => b.value)).toEqual(['Dragapult', 'Dragapult Dusknoir'])
   })
 
   it('takes 0 to 4 for a card, a number for Energy, and a picture for a tech', async () => {

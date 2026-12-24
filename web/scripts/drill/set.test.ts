@@ -10,7 +10,15 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { CardDb } from '../../src/cards/db.ts'
 import type { CardData } from '../../src/cards/types.ts'
 import type { SavedList, SavedTournament } from '../decklists/standings.ts'
-import { buildSet, type DrillSet, reportText, type SetQuestion, writeSet } from './set.ts'
+import { questionWriter } from './questions.ts'
+import {
+  buildSet,
+  type DrillSet,
+  misfitLine,
+  reportText,
+  type SetQuestion,
+  writeSet,
+} from './set.ts'
 
 const db = new CardDb(
   JSON.parse(
@@ -235,6 +243,49 @@ describe('the questions of a set', () => {
   })
 })
 
+describe('why the deck picked is wrong', () => {
+  const asked = set.questions.filter((q) => q.type === 'archetype' || q.type === 'mulligan')
+
+  it('is in the set for every deck that can be picked and is not right', () => {
+    expect(set.decks).toEqual(Object.keys(SHARES).sort())
+    const wrong: string[] = []
+    for (const q of asked)
+      for (const deck of set.decks) {
+        const line = misfitLine(set, q, deck, db)
+        const isRight = (q.question.answers as string[]).includes(deck)
+        if (isRight ? line !== undefined : !line?.startsWith(`Not ${deck}: `))
+          wrong.push(`${q.type} ${q.difficulty} ${q.archetype}, ${deck}: ${line}`)
+      }
+    expect(asked.length).toBeGreaterThan(50)
+    expect(wrong).toEqual([])
+    for (const q of set.questions)
+      if (!asked.includes(q)) expect(misfitLine(set, q, 'Crustle', db)).toBeUndefined()
+  })
+
+  it('says the shares the lists have', () => {
+    // By hand: Crustle's lists all play 4 Bug Catching Set, and no other deck's do.
+    const q = asked.find(
+      (q) =>
+        q.archetype === 'Crustle' &&
+        q.question.cards.some((c) => db.cardOfPrint(c.print)!.name === 'Bug Catching Set') &&
+        q.question.cards.every((c) => db.cardOfPrint(c.print)!.name !== 'Basic Grass Energy'),
+    )!
+    expect(misfitLine(set, q, 'Alakazam', db)).toBe(
+      'Not Alakazam: none of its lists play Bug Catching Set (100% of Crustle lists do).',
+    )
+  })
+
+  it('leaves a deck with under 20 entries out of the names to pick', () => {
+    const [older, newer] = FIELD
+    const few = (n: number) => ({
+      ...newer,
+      lists: [...newer.lists, ...times(n, list('Few', { ...CRUSTLE, Dawn: 4 }))],
+    })
+    expect(questionWriter([older, few(19)], db).decks).not.toContain('Few')
+    expect(questionWriter([older, few(20)], db).decks).toContain('Few')
+  })
+})
+
 describe('the mixed batches', () => {
   const batches = set.batches.map((b) => b.map((i) => set.questions[i]))
 
@@ -362,10 +413,12 @@ describe('the file of a set', () => {
     })
     expect([...keys].sort()).toEqual(
       [
-        ...['day', 'questions', 'batches'],
+        ...['day', 'decks', 'questions', 'batches'],
         ...['type', 'archetype', 'card', 'otherCard', 'difficulty', 'question', 'made'],
         ...['cards', 'print', 'count', 'choices', 'name', 'answers', 'why', 'kinds'],
         // How it was made: shares within one archetype, or the odds from the cards shown.
+        // Why another deck is wrong: shares of the cards shown alone.
+        ...['misfits'],
         ...['odds', 'spread', 'share', 'shares', 'evidence', 'older', 'newer', 'lists', 'all'],
       ].sort(),
     )
