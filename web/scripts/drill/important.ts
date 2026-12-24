@@ -1,5 +1,5 @@
 // The cards a daily asks how many of (owner, 2026-12-24): those that change what an opponent can do to you by
-// surprise, so knowing how many are left matters. Not plain search and draw. Any Stadium is one too. No ACE SPEC:
+// surprise, so knowing how many are left matters. Not plain search and draw. Any Pokémon is asked about too. Any Stadium is one too. No ACE SPEC:
 // a deck plays one at most. Look through it when a set comes out.
 
 import type { CardDb } from '../../src/cards/db.ts'

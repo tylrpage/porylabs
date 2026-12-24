@@ -9,8 +9,8 @@ designed 2026-12-21; the model, the archetype, mulligan and count questions, the
 
 - "Decklist drilling" (owner) at `/decklist-drilling`, in the site nav. It opens on the daily (below), with endless
   always one click away, never locked behind the daily (owner, 2026-12-24). Endless: one drill question at a time, with a streak (owner).
-- **Shows** some cards of a real deck as card pictures: as many as the question needs (below), every copy as a card of
-  its own, side by side (owner, 2026-12-24).
+- **Shows** some cards of a real deck as card pictures: as many as the question needs (below), each
+  once (owner, 2026-12-24).
 - **Asks** one of:
 
 | Kind | Asks | Answered by |
@@ -64,7 +64,7 @@ player's own: the next one starts at their midnight.
 - **Counts only of cards that matter to the other player** (owner, 2026-12-24): those that change what an opponent can do
   by surprise. They get to an attack sooner, bring up a Benched Pokémon, get the Active out, recover cards, disrupt the
   hand or Energy, add damage or heal, and any Stadium. The list is `web/scripts/drill/important.ts`; look through it when a
-  set comes out. Not plain search and draw, ACE SPECs or how many of a Pokémon (proposed). Energy counts are asked as before.
+  set comes out. Not plain search and draw, or ACE SPECs. How many of a Pokémon and Energy counts are asked as before (owner).
 - **No repeats within two weeks:** no count or tech twice, and no deck by the same clue. A deck isn't in the same place
   again within 3 days, where another can be asked (proposed).
 
@@ -420,9 +420,8 @@ root (not committed), each with its whole question, so they stay when the questi
 new build doesn't have is shown at the end.
 
 What the first questions settle, where the rules above leave it open (proposed):
-- **3 to 10 counts different cards.** Copies are drawn one by one, so a card can come up again
-  without counting as another card. At most 10 are shown with every copy: over that, copies go first, of the card with
-  the most (owner, 2026-12-24).
+- **3 to 10 different cards, each shown once** (owner, 2026-12-24: no second copy unless it decides something). None does:
+  what a question turns on, and its why, are which cards are shown, not how many. A card with more copies comes up sooner.
 - **"Other" and unnamed lists are left out of the model**, so the odds are among named archetypes.
 - **Recent** is the 14 days before the newest tournament, for how often an archetype comes up.
 - **An archetype question's why** (owner, 2026-12-22) is the fewest cards shown, up to three, that rule out the other decks:

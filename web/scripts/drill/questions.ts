@@ -179,8 +179,6 @@ export function sortOf(q: DrillQuestion | MarkedArchetypeQuestion): Sort | undef
 /** Different cards shown. */
 const FEWEST_CARDS = 3
 const MOST_CARDS = 10
-/** Cards shown, every copy counted (owner, 2026-12-24). */
-const MOST_SHOWN = 10
 /** A typed question's right answers, when they are variants of one deck. */
 const MOST_ANSWERS = 3
 /** Different cards an easy question shows beyond what it needs. */
@@ -404,18 +402,11 @@ function handOf(
   return { opening: [], shows, isMulligan, energy, extra: isEasy ? EXTRA_CARDS : 0 }
 }
 
-/** At most 10 cards with their copies: a copy of the card shown most goes first, so no card is lost. */
-export function fewCopies<T>(shown: [T, number][]): [T, number][] {
-  const few = shown.map(([card, n]): [T, number] => [card, n])
-  let over = few.reduce((sum, [, n]) => sum + n, 0) - MOST_SHOWN
-  for (; over > 0; over--) few.reduce((a, b) => (b[1] > a[1] ? b : a))[1]--
-  return few
-}
-
 /**
- * Draws copies from the deck, a Basic Pokémon first (but for a mulligan) and then in the mix of a real game's
- * first turns, until `ask` makes a question of them: from 3 different cards, tried at each new one,
- * and then with the hand's extra cards. A copy of a card already shown adds to its count.
+ * Draws cards from the deck, a Basic Pokémon first (but for a mulligan) and then in the mix of a real game's
+ * first turns, until `ask` makes a question of them: from 3 cards, tried at each new one, and then with the
+ * hand's extra cards. A card played in more copies comes up sooner, but only once: no question turns on how
+ * many are shown, so a second copy would say nothing (owner, 2026-12-24).
  * Undefined if it still can't be asked at 10 cards, or with every card the hand can show.
  */
 function draw<T>(
@@ -425,38 +416,33 @@ function draw<T>(
   random: () => number,
   ask: (shown: [Card, number][]) => T | undefined,
 ): T | undefined {
-  const shown = new Map<Card, number>(hand.opening.map((c) => [c, 1]))
+  const shown = new Set(hand.opening)
   const size = () => shown.size + hand.energy.length
   const askNow = () =>
     size() >= FEWEST_CARDS && size() <= MOST_CARDS
-      ? ask(fewCopies([...shown, ...hand.energy.map((c): [Card, number] => [c, 1])]))
+      ? ask([...shown, ...hand.energy].map((c) => [c, 1]))
       : undefined
   let needed: number | undefined
-  let isNew = shown.size > 0
   for (;;) {
-    if (isNew) {
+    if (shown.size) {
       const asked = askNow()
       if (asked) needed ??= size()
       if (asked && size() >= Math.min(needed! + hand.extra, MOST_CARDS)) return asked
       if (size() >= MOST_CARDS) return undefined
     }
-    const names = new Set([...shown.keys()].map((c) => c.name))
+    const names = new Set([...shown].map((c) => c.name))
     const byKind = new Map<string, [Card, number][]>()
-    let more = false
     for (const [card, { copies }] of deck) {
       const kind = mixKind(card)
-      const left = copies - (shown.get(card) ?? 0)
       const inTurn = hand.isMulligan || (shown.size ? canShow(card, names, db) : kind === 'Basic')
-      if (left === 0 || !inTurn || !hand.shows(card)) continue
-      byKind.set(kind, [...(byKind.get(kind) ?? []), [card, left]])
-      more ||= !shown.has(card)
+      if (shown.has(card) || !inTurn || !hand.shows(card)) continue
+      byKind.set(kind, [...(byKind.get(kind) ?? []), [card, copies]])
     }
-    // Only copies of the cards shown are left: ask with those, if it can be.
-    if (!more) return shown.size ? askNow() : undefined
+    // Every card is shown: ask with those, if it can be.
+    if (!byKind.size) return shown.size ? askNow() : undefined
     const [, cards] = pick([...byKind], ([kind]) => MIX[kind], random)
     const [card] = pick(cards, ([, n]) => n, random)
-    isNew = !shown.has(card)
-    shown.set(card, (shown.get(card) ?? 0) + 1)
+    shown.add(card)
   }
 }
 

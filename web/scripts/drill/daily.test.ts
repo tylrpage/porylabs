@@ -138,12 +138,13 @@ describe('the dailies', () => {
     expect(asked.filter((thing, i) => asked.indexOf(thing) !== i)).toEqual([])
   })
 
-  it('ask how many only of cards that matter to the other player, or Energy (owner, 2026-12-24)', () => {
+  it('ask how many only of cards that matter to the other player, Pokémon or Energy (owner, 2026-12-24)', () => {
     const counted = dailies.flatMap((d) => d.questions.slice(4).map((q) => q.card!))
     const cards = counted.flatMap((c) => db.cardsByName(c)[0] ?? [])
     const other = cards.filter(
       (c) =>
         !IMPORTANT.has(c.name) &&
+        c.kind !== 'pokemon' &&
         !(c.kind === 'energy' && c.basic) &&
         !(c.kind === 'trainer' && c.trainer === 'Stadium'),
     )

@@ -70,12 +70,13 @@ interface Written {
 
 export function dailyWriter(tournaments: SavedTournament[], db: CardDb, icons?: ArchetypeIcons) {
   const { archetypes, decks, askables } = questionWriter(tournaments, db, icons)
-  /** Counts only of cards that matter to the other player (owner, 2026-12-24), or of Energy, or whether this
+  /** Counts only of cards that matter to the other player (owner, 2026-12-24), or of a Pokémon or Energy, or whether this
    *  variation of the deck plays a card at all. */
   const matters = ({ sort, card, isAbsent }: Askable) => {
     if (isAbsent) return true
     if ((sort !== 'count' && sort !== 'fact') || card === ALL_STADIUMS) return true
     const [counted] = db.cardsByName(card!)
+    if (counted?.kind === 'pokemon') return true
     if (sort === 'fact' && counted?.kind === 'energy' && counted.basic) return true
     return isImportant(card!, db)
   }

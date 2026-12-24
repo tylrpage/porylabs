@@ -16,10 +16,10 @@ import {
   type ArchetypeDifficulty,
   questionWriter,
   seeded,
+  SORTS,
   type CountQuestion,
   sortOf,
   writeQuestions,
-  fewCopies,
 } from './questions.ts'
 
 const db = new CardDb(
@@ -79,23 +79,10 @@ const FOUR = [
 const four = write(FOUR, { seed: 1, count: 50 })
 
 describe('the cards shown', () => {
-  it('are 10 at most with every copy, and lose copies before a card (owner, 2026-12-24)', () => {
-    expect(
-      fewCopies([
-        ['a', 2],
-        ['b', 4],
-        ['c', 1],
-        ['d', 6],
-      ]),
-    ).toEqual([
-      ['a', 2],
-      ['b', 3],
-      ['c', 1],
-      ['d', 4],
-    ])
-    const many = Array.from({ length: 9 }, (_, i): [string, number] => [String(i), 1])
-    expect(fewCopies([...many, ['x', 7]])).toEqual([...many, ['x', 1]])
-    expect(fewCopies([['a', 2]])).toEqual([['a', 2]])
+  it('are each there once: a second copy decides nothing (owner, 2026-12-24)', () => {
+    const repeated = four.filter((q) => q.cards.some((c) => c.count !== 1))
+    expect(repeated.map((q) => q.cards.map((c) => `${c.count} ${c.name}`))).toEqual([])
+    expect(four.length).toBeGreaterThan(0)
   })
 })
 
@@ -123,15 +110,6 @@ describe('the cards shown', () => {
       if (q.cards.length > 3) expect(own).toBe(q.cards.length - 1)
     }
     expect(plain.some((q) => q.cards.length > 3)).toBe(true)
-  })
-
-  it('never show more copies than the list plays, and show some more than once', () => {
-    for (const { cards } of four)
-      for (const { name, count } of cards)
-        expect(count).toBeLessThanOrEqual(
-          { ...SHARED, 'Basic Fire Energy': 10, 'Basic Psychic Energy': 10 }[name] ?? 4,
-        )
-    expect(four.some((q) => q.cards.some((c) => c.count > 1))).toBe(true)
   })
 
   it('include an evolved Pokémon only with what it evolves from, or its Basic and Rare Candy', () => {
@@ -235,13 +213,17 @@ describe('which decks come up', () => {
     // Half and half over the whole time, but 3 to 1 lately.
     const a = list('Rising', { ...SHARED, 'Ultra Ball': 4 })
     const b = list('Fading', { ...SHARED, 'Energy Switch': 4 })
-    const questions = write(
+    const { gave } = writeQuestions(
       [on('2026-11-20', ...times(120, b)), on('2026-12-20', ...times(180, a), ...times(60, b))],
-      { seed: 1, count: 100 },
+      db,
+      { seed: 1, count: 100, repeats: true },
     )
-    const rising = questions.filter((q) => q.archetype === 'Rising').length
-    expect(rising / questions.length).toBeGreaterThan(0.65)
-    expect(rising / questions.length).toBeLessThan(0.85)
+    // The picks, not the questions: those are all different, and the one picked more runs out of them sooner.
+    const picks = (archetype: string) =>
+      SORTS.reduce((n, sort) => n + gave.find((g) => g.archetype === archetype)![sort].tried, 0)
+    const share = picks('Rising') / (picks('Rising') + picks('Fading'))
+    expect(share).toBeGreaterThan(0.72)
+    expect(share).toBeLessThan(0.78)
   }, 60_000)
 
   it('leaves out decks with under 60 entries, and lists played under 5 times', () => {
