@@ -1407,6 +1407,12 @@ impl<'c> Session<'c> {
         }
     }
 
+    /// Whether the Stadium in play is being used, while its action is being played.
+    pub fn stadium_in_use(&self) -> bool {
+        let kind = self.building.as_ref().map(|b| &b.action.kind);
+        matches!(kind, Some(ActionKind::UseStadium { .. }))
+    }
+
     /// The Trainer of the player's being played, while its action is. It waits among their pending cards,
     /// as the cards a look at the deck saw do.
     pub fn card_being_played(&self, player: Player) -> Option<Id> {

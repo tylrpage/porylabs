@@ -68,6 +68,8 @@ struct Turn<'a> {
     /// The cards being played now, and the Pokémon whose Ability is being used, by the
     /// decklist's print.
     pending: BTreeSet<&'a str>,
+    /// The Stadium in play is being used.
+    using_stadium: bool,
     /// The player is in a look at the top of the deck (`Session::looking`): its cards come, whether
     /// or not the search may go through another draw.
     looking: bool,
@@ -553,6 +555,14 @@ struct Run {
     of: Option<usize>,
 }
 
+impl Run {
+    /// The text's first play that is so.
+    fn first(text: Rc<Text>, of: Option<usize>, is: impl Fn(&Play) -> bool) -> Option<Run> {
+        let which = text.plays.iter().position(is)?;
+        Some(Run { text, which, of })
+    }
+}
+
 impl std::ops::Deref for Run {
     type Target = Play<'static>;
 
@@ -845,6 +855,7 @@ impl<'a> Relevance<'a> {
                 .chain(s.ability_in_use())
                 .filter_map(listed)
                 .collect(),
+            using_stadium: s.stadium_in_use(),
             evolvable: mine()
                 .map(|(pk, c)| (c.name.as_str(), s.lift_to_evolve(pk.stack[0])))
                 .collect(),
@@ -2280,29 +2291,30 @@ impl<'a> Relevance<'a> {
         out
     }
 
-    /// The Trainer's own play, for the card being played now, or the Pokémon's Ability in use.
+    /// The play being made: the Trainer's own, for the card being played now, the Pokémon's Ability in use, or
+    /// the Stadium's use.
     fn being_made(&self, now: &Now<'a, '_>) -> impl Iterator<Item = Run> {
         let mine = self.prints.iter().enumerate();
-        mine.filter(|(_, (print, ..))| now.pending.contains(print))
+        let of_mine = mine
+            .filter(|(_, (print, ..))| now.pending.contains(print))
             .filter_map(|(i, (.., def))| {
-                let text = self.text((*def)?);
                 let is = |play: &Play| match play.at {
                     At::Hand => play.fires.is_none(),
                     at => at == At::InPlay,
                 };
-                let which = text.plays.iter().position(is)?;
-                Some(Run {
-                    text,
-                    which,
-                    of: Some(i),
-                })
-            })
+                Run::first(self.text((*def)?), Some(i), is)
+            });
+        let used = now.using_stadium.then(|| self.texts_of(&now.stadium));
+        let used = used.into_iter().flatten();
+        let is = |play: &Play| play.at == At::Stadium && play.fires.is_none();
+        of_mine.chain(used.filter_map(move |text| Run::first(text, None, is)))
     }
 
-    /// Whether the play being made helps: one that is no card's being played nor an Ability in use (the
-    /// Stadium's, what an attachment sets off) counts as one.
+    /// Whether the play being made helps: one that is none of `being_made`'s (what an attachment sets off)
+    /// counts as one.
     fn made_to_help(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
-        now.pending.is_empty() || self.being_made(now).any(|run| self.helps(&run, run.of, now, w))
+        (now.pending.is_empty() && !now.using_stadium)
+            || self.being_made(now).any(|run| self.helps(&run, run.of, now, w))
     }
 
     /// The filters of every choice still to come that takes cards into the hand: of each play that can still
