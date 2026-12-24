@@ -3,7 +3,7 @@
 The page where a player practises reading a deck from a few of its cards (M10). Why it is built
 this way, and the model behind it: [ADR 0016](adr/0016-decklist-drilling-from-real-lists.md). Status:
 designed 2026-12-21; the model, the archetype, mulligan and count questions, the deck facts with their questions, the tech questions, the drill sheet, and the day's set (as a file) are built
-(`web/scripts/drill/`), the page isn't. **(owner)** marks what the owner decided; the rest is proposed.
+(`web/scripts/drill/`), the page isn't: it is an empty page with a nav link, both while developing only (owner, 2026-12-24). **(owner)** marks what the owner decided; the rest is proposed.
 
 ## The page
 

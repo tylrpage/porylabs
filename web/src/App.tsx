@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import Layout from './components/Layout.tsx'
 import About from './pages/About.tsx'
 import Deck from './pages/Deck.tsx'
+import DecklistDrilling from './pages/DecklistDrilling.tsx'
 import Home from './pages/Home.tsx'
 import NotFound from './pages/NotFound.tsx'
 import Odds from './pages/Odds.tsx'
@@ -36,6 +37,8 @@ export default function App() {
             }
           />
         ))}
+        {/* While developing only, until it is ready: elsewhere the address is a 404. */}
+        {import.meta.env.DEV && <Route path="decklist-drilling" element={<DecklistDrilling />} />}
         <Route path="about" element={<About />} />
         <Route
           path="dev/map"

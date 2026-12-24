@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fixtureFetch } from './cards/fixture.ts'
 import App from './App.tsx'
 
@@ -13,6 +13,8 @@ function renderAt(path: string) {
 }
 
 describe('site shell', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
   it('shows the disclaimer on every page', () => {
     for (const path of ['/', '/about', '/no-such-page']) {
       const { unmount } = renderAt(path)
@@ -92,6 +94,7 @@ describe('site shell', () => {
   })
 
   it('has Replays and About in the nav, and nothing else', () => {
+    vi.stubEnv('DEV', false)
     renderAt('/about')
     const nav = screen.getByRole('navigation', { name: 'Main' })
     expect(
@@ -99,6 +102,19 @@ describe('site shell', () => {
         .getAllByRole('link')
         .map((a) => a.textContent),
     ).toEqual(['Replays', 'About'])
+  })
+
+  it('has Decklist drilling in the nav while developing', () => {
+    renderAt('/about')
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    fireEvent.click(within(nav).getByRole('link', { name: 'Decklist drilling' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Decklist drilling' })).toBeInTheDocument()
+  })
+
+  it('has no Decklist drilling page on the live site', () => {
+    vi.stubEnv('DEV', false)
+    renderAt('/decklist-drilling')
+    expect(screen.getByRole('heading', { name: /not found/i })).toBeInTheDocument()
   })
 
   it('sends /replay home, and still opens /deck and /odds by address', async () => {
