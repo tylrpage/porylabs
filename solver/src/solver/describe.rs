@@ -1176,7 +1176,13 @@ pub(crate) fn describe(effect: &Effect) -> Does<'_> {
         Effect::OpponentDraws { count } => {
             Does::moves([of(Side::Opponents, &ANY, At::Deck, At::Hand, How::Drawn, *count)])
         }
-        Effect::Modes(_) => Does::nothing("a choice; each mode's steps are read on their own"),
+        Effect::Modes { modes: _, may: None } => {
+            Does::nothing("a choice; each mode's steps are read on their own")
+        }
+        Effect::Modes {
+            modes: _,
+            may: Some(_),
+        } => Does::not_known("a step the player may leave, and what follows \"If you do\""),
         Effect::ThisTurn(continuous) => changed(&continuous.kind),
         Effect::Lockout(_) | Effect::Lasting(_) => Does::nothing("an attack's, in force during a later turn"),
         Effect::SelfDamage { amount: _ }

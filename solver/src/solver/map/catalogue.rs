@@ -290,7 +290,12 @@ fn read(script: &Script, source: &Source, needs: &[Piece], out: &mut Read) {
 /// Active Spot, the rulebook's promotion when the Active leaves play.
 fn walk(effect: &Effect, source: &Source, needs: &[Piece], modes: &mut Vec<u32>, out: &mut Read) {
     match effect {
-        Effect::Modes(all) => {
+        // Not read yet (`holes.rs`).
+        Effect::Modes { may: Some(_), .. } => return,
+        Effect::Modes {
+            modes: all,
+            may: None,
+        } => {
             for (i, steps) in all.iter().enumerate() {
                 modes.push(i as u32);
                 for step in steps {

@@ -200,7 +200,14 @@ pub enum Effect {
     /// "Choose 1:": the player picks one of the modes, each a list of steps, and its steps run.
     /// A mode whose steps would all do nothing, from what both players can see, isn't offered
     /// (the card rule on effects that would do nothing); one mode left is still asked.
-    Modes(Vec<Vec<Effect>>),
+    ///
+    /// With `may`, "You may …. If you do, …": one mode, which the player may leave. `may` is the place
+    /// among its steps of the one the text makes optional; the others run only with it. It is offered
+    /// only when that step would do something.
+    Modes {
+        modes: Vec<Vec<Effect>>,
+        may: Option<usize>,
+    },
     /// "During this turn, …": a continuous effect in force for the player for the rest of the
     /// turn (`Source::ThisTurn`, `continuous::this_turn`: a step a played Trainer always runs).
     /// Nothing happens as it runs.
@@ -284,7 +291,7 @@ fn handler(effect: &Effect) -> &'static dyn Handler {
         Effect::Devolve { .. } => &devolve::Devolve,
         Effect::HandToDeckBottom { .. } => &hand_to_deck_bottom::HandToDeckBottom,
         Effect::OpponentDraws { .. } => &opponent_draws::OpponentDraws,
-        Effect::Modes(_) => &modes::Modes,
+        Effect::Modes { .. } => &modes::Modes,
         Effect::ThisTurn(_) => &this_turn::ThisTurn,
         Effect::Lasting(_) => &lasting::Lasting,
         Effect::SelfDamage { .. } => &self_damage::SelfDamage,

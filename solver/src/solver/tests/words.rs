@@ -924,6 +924,12 @@ fn listed() -> Vec<Listed> {
             )),
         ),
         word("choose_one", scripts, one(effect(choose_one([draw(1), draw(2)])))),
+        word("you_may", scripts, one(effect(you_may(draw(1))))),
+        word(
+            "if_you_do",
+            scripts,
+            one(effect(you_may(discard(Hand, 1)).if_you_do(draw(1)))),
+        ),
         word("flip_a_coin", scripts, one(effect(flip_a_coin()))),
         word("if_heads", scripts, one(effect(flip_a_coin().if_heads(draw(1))))),
         word(

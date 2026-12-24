@@ -326,7 +326,7 @@ impl Effect {
             | Effect::SpecialCondition { .. }
             | Effect::ThisTurn(_)
             | Effect::Lasting(_)
-            | Effect::Modes(_)
+            | Effect::Modes { may: None, .. }
             | Effect::Lockout(_)
             | Effect::SelfDamage { .. }
             | Effect::AttackDamage { .. }
@@ -505,7 +505,8 @@ impl Effect {
                 touches_opponents_hand: true,
                 ..q
             },
-            Effect::Unclassified => EffectFacts::UNKNOWN,
+            // A step the player may leave: no reader knows it yet.
+            Effect::Modes { may: Some(_), .. } | Effect::Unclassified => EffectFacts::UNKNOWN,
         }
     }
 
@@ -534,12 +535,14 @@ impl Effect {
     }
 
     /// The effects that run inside this one: `When`'s `then`, `FlipCoin`'s `heads`, each
-    /// step of each of `Modes`' modes.
+    /// step of each of `Modes`' modes. Not those of one the player may leave: it isn't known as a whole, so
+    /// nothing in it is read as if it ran.
     pub(crate) fn inner(&self) -> Vec<&Effect> {
         match self {
             Effect::When { condition: _, then } => vec![then],
             Effect::FlipCoin { heads } => heads.as_deref().into_iter().collect(),
-            Effect::Modes(modes) => modes.iter().flatten().collect(),
+            Effect::Modes { modes, may: None } => modes.iter().flatten().collect(),
+            Effect::Modes { may: Some(_), .. } => Vec::new(),
             Effect::Discard { .. }
             | Effect::Search { .. }
             | Effect::ShuffleDeck

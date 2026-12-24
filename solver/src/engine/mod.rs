@@ -382,7 +382,7 @@ pub enum ChoiceKind {
     /// above it go to the hand).
     Devolve,
     /// Which mode of a "Choose 1" card runs: one option per mode offered, its index in the
-    /// card file (`Pick::Count`).
+    /// card file (`Pick::Count`). Of a step the player may leave ("You may …"), one option or none.
     Mode,
 }
 

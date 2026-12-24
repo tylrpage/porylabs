@@ -226,7 +226,7 @@ fn walk<'e>(steps: &'e [Effect], visit: &mut impl FnMut(&'e Effect)) {
         match step {
             Effect::When { then, .. } => walk(std::slice::from_ref(then), visit),
             Effect::FlipCoin { heads: Some(heads) } => walk(std::slice::from_ref(heads), visit),
-            Effect::Modes(modes) => modes.iter().for_each(|mode| walk(mode, visit)),
+            Effect::Modes { modes, .. } => modes.iter().for_each(|mode| walk(mode, visit)),
             _ => {}
         }
     }
@@ -625,7 +625,82 @@ pub fn choose_one<M: Into<Script>>(modes: impl IntoIterator<Item = M>) -> Effect
         })
         .collect();
     assert!(modes.len() >= 2, "choose_one needs at least 2 modes");
-    Effect::Modes(modes)
+    Effect::Modes { modes, may: None }
+}
+
+/// "You may shuffle 3 Energy attached to this Pokémon into your deck.": a step the text makes
+/// optional, in a Trainer, an Ability or an attack. `.if_you_do(…)` adds what runs only with it. (An
+/// Ability that is optional as a whole needs no word, or `.may()` when it is triggered.)
+///
+/// Choice: `Mode`, its one option (`Pick::Count(0)`) or none (min 0, max 1). Asked as the step is
+/// reached, and only when `step` would do something then, from what both players can see; else nothing
+/// of it runs. Taken, it does as much as it can: 2 Energy where the text says 3 is enough (TPCi Rules
+/// Team 2024-09-12, https://compendium.pokegym.net/ruling/2031/). Writes only what its steps write. A
+/// Trainer or an Ability that is nothing else would do nothing (`WouldHaveNoEffect`) when `step` would.
+/// Not known to the solver yet (#321). Added by Wellspring Mask Ogerpon ex PRE-27.
+pub fn you_may(step: Effect) -> Effect {
+    Effect::Modes {
+        modes: vec![vec![step]],
+        may: Some(0),
+    }
+}
+
+impl Effect {
+    /// "If you do, …", on `you_may`: steps that run only when the optional step was taken, after it, in
+    /// order. An attack's damage to other Pokémon (`damage_to`) comes before cards leave play, whatever
+    /// the order of the text (TPCi Rules Team 2024-07-11, https://compendium.pokegym.net/ruling/2002/;
+    /// 2024-09-12, https://compendium.pokegym.net/ruling/2031/).
+    ///
+    /// The optional step has to be one that, once offered and taken, was done: a `discard` from the hand,
+    /// or cards attached to this Pokémon that leave play, of a count that isn't "up to". Another panics:
+    /// the engine doesn't say yet whether it was done. So does an attack's lockout, or its damage from a
+    /// printed "+", which are read from the script's own steps only. Added by Wellspring Mask Ogerpon ex
+    /// PRE-27.
+    pub fn if_you_do(self, next: impl Into<Script>) -> Effect {
+        let Effect::Modes {
+            mut modes,
+            may: Some(0),
+        } = self
+        else {
+            panic!("if_you_do goes once, right after you_may(…), not on {self:?}")
+        };
+        let mut before = modes.remove(0);
+        let step = before.remove(0);
+        let count = match &step {
+            Effect::Discard { count, .. } => Some(count),
+            Effect::Leave {
+                what: Leaving::Attached { count, .. },
+                ..
+            } => Some(count),
+            _ => None,
+        };
+        assert!(
+            before.is_empty()
+                && crate::engine::is_a_cost(&step)
+                && count.is_some_and(|count| count.least(true) > 0),
+            "the engine can't tell whether this was done: {step:?}"
+        );
+        let next = next.into();
+        assert!(
+            next.conditions.is_empty() && next.costs.is_empty(),
+            "what follows \"If you do\" is steps only"
+        );
+        let own = |e: &Effect| matches!(e, Effect::Lockout(_) | Effect::AttackDamage { .. });
+        assert!(
+            !next.steps.iter().any(own),
+            "an attack's lockout or own damage isn't read after \"If you do\" yet"
+        );
+        let leaves = matches!(step, Effect::Leave { .. });
+        let first = |e: &Effect| leaves && matches!(e, Effect::Damage { .. });
+        let (mut steps, after): (Vec<Effect>, Vec<Effect>) = next.steps.into_iter().partition(first);
+        let may = steps.len();
+        steps.push(step);
+        steps.extend(after);
+        Effect::Modes {
+            modes: vec![steps],
+            may: Some(may),
+        }
+    }
 }
 
 /// "During this turn, …" followed by a continuous effect (a modifier or a restriction):

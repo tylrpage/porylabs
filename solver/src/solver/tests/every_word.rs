@@ -329,7 +329,7 @@ pub(super) fn moves(e: &Effect) -> Vec<(Kinds, Filter)> {
         | Effect::MoveCounters { .. }
         | Effect::Unclassified => Vec::new(),
         // The effects inside are asked on their own (`effects`).
-        Effect::When { .. } | Effect::FlipCoin { .. } | Effect::Modes(_) => Vec::new(),
+        Effect::When { .. } | Effect::FlipCoin { .. } | Effect::Modes { .. } => Vec::new(),
     }
 }
 
@@ -1935,10 +1935,13 @@ fn a_search_played_to_shuffle_the_deck_takes_a_card_to_pay_with() {
     assert!(close(odds, 7.0 / 22.0), "{odds}");
 }
 
-/// No odds are wrong, and few questions are too big to ask. The only card file with a text not
-/// read is the Unclassified Item's: a word that comes to be not known shows here.
+/// No odds are wrong, and few questions are too big to ask. The only card files with a text not
+/// read are the Unclassified Item's and, until #321, those with a step the player may leave: a word that comes
+/// to be not known shows here.
 pub(super) fn assert_right(out: &Checked) {
-    let other = |what: &&String| !what.ends_with(&format!("without [\"{UNCLASSIFIED_ITEM}\"]"));
+    let unread = [UNCLASSIFIED_ITEM, MAY_DISCARD_ITEM, MAY_DISCARD_POKEMON];
+    let unread = unread.map(|card| format!("without [\"{card}\"]"));
+    let other = |what: &&String| !unread.iter().any(|card| what.ends_with(card));
     assert!(
         !out.left_out.iter().any(|what| other(&what)),
         "{:#?}",

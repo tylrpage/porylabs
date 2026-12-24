@@ -16,3 +16,4 @@ pub(super) mod riolu;
 pub(super) mod roto_stick;
 pub(super) mod scoop_up_cyclone;
 pub(super) mod seaking;
+pub(super) mod wellspring_mask_ogerpon_ex;

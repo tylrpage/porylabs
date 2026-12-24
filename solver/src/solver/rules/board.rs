@@ -2274,7 +2274,7 @@ impl Rules<'_, '_> {
                 let card = played.first()?;
                 let script = cards::of(&card.id)?.effect.script()?;
                 let modes = script.steps.iter().find_map(|e| match e {
-                    Effect::Modes(modes) => Some(modes),
+                    Effect::Modes { modes, may: None } => Some(modes),
                     _ => None,
                 })?;
                 let i = modes

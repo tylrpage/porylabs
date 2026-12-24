@@ -308,7 +308,9 @@ fn texts(def: &'static CardDef) -> Vec<Text> {
     for script in scripts(def).into_iter().map(|(_, s)| s).chain(watching) {
         let mut whole = script.clone();
         for step in &mut whole.steps {
-            let Effect::Modes(modes) = step else { continue };
+            let Effect::Modes { modes, may: None } = step else {
+                continue;
+            };
             for mode in std::mem::take(modes) {
                 let of_mode = Script {
                     steps: mode.clone(),

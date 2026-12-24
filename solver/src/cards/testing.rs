@@ -264,6 +264,12 @@ pub const STADIUM_DISCOUNT_POKEMON: &str = "TEST-57";
 /// An Item: "During this turn, attacks used by your Pokémon cost {C}{C} less."
 /// (`test_only/attack_discount_item.rs`).
 pub const ATTACK_DISCOUNT_ITEM: &str = "TEST-58";
+/// An Item: "Draw a card. You may discard a Basic Energy card from your hand. If you do, draw 2 cards."
+/// (`test_only/may_discard_item.rs`, #310).
+pub const MAY_DISCARD_ITEM: &str = "TEST-74";
+/// A Basic Pokémon whose Ability and whose free attack each say "you may discard an Energy from this
+/// Pokémon. If you do, draw 2 cards." (`test_only/may_discard_pokemon.rs`, #310).
+pub const MAY_DISCARD_POKEMON: &str = "TEST-75";
 
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
@@ -453,7 +459,13 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "pokemon", "name": "Unsupported Test Pokémon", "stage": "Basic", "hp": 70, "types": ["Colorless"], "tags": [],
      "abilities": [{"name": "Unread", "text": "A test-only Ability with no effect in a card file."}],
      "attacks": [{"name": "Unread Arrow", "cost": ["Colorless"], "damage": "", "text": "A test-only attack with no effect in a card file."}],
-     "retreat": 1, "rules": [], "id": "TEST-63"}
+     "retreat": 1, "rules": [], "id": "TEST-63"},
+    {"kind": "trainer", "name": "May Discard Item", "trainer": "Item", "id": "TEST-74",
+     "rules": ["Draw a card. You may discard a Basic Energy card from your hand. If you do, draw 2 cards."]},
+    {"kind": "pokemon", "name": "May Discard Pokémon", "stage": "Basic", "hp": 70, "types": ["Colorless"], "tags": [],
+     "abilities": [{"name": "Spare Energy", "text": "Once during your turn, you may discard an Energy from this Pokémon. If you do, draw 2 cards."}],
+     "attacks": [{"name": "Spend", "cost": [], "damage": "", "text": "You may discard an Energy from this Pokémon. If you do, draw 2 cards."}],
+     "retreat": 1, "rules": [], "id": "TEST-75"}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

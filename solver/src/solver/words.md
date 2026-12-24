@@ -17,11 +17,13 @@ Each row is a value of the word's fields, and what its description says:
 
 What a card may do now, what it costs and which cards it takes at least are the engine's.
 
-**193 words: 115 read, 65 needing nothing, 13 not known for some value** (6 of those only for what they may bring besides what is read).
+**195 words: 115 read, 65 needing nothing, 15 not known for some value** (6 of those only for what they may bring besides what is read).
 
 ## Not known
 
 - `whenever_put_onto_bench` a script that moves or changes something: **not known**, though the rest of the part counts: what it does each time a Pokémon is put onto a Bench
+- `you_may`: **not known**: a step the player may leave, and what follows "If you do"
+- `if_you_do`: **not known**: a step the player may leave, and what follows "If you do"
 - `discard` from `Deck`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Discard`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `search` `Hand` to anywhere, `Deck` to anywhere else, `DeckTop` to anywhere, `DeckBottom` to anywhere, `Active` to anywhere, `Bench` to anywhere, `Discard` to anywhere else, `Prizes` to anywhere, `LostZone` to anywhere, `Stadium` to anywhere, `Pending` to anywhere, `Stack` to anywhere, `Attached` to anywhere: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `attach` from `Hand`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
@@ -191,7 +193,7 @@ The keys of a card file: what kind of play each part of the card is.
 </details>
 
 <details>
-<summary><b>Scripts and Abilities</b> (17 words: 9 read, 8 needing nothing, 0 not known for some value)</summary>
+<summary><b>Scripts and Abilities</b> (19 words: 9 read, 8 needing nothing, 2 not known for some value)</summary>
 
 The shape of a script or an Ability: its conditions, costs, steps, limits and triggers.
 
@@ -220,6 +222,13 @@ The shape of a script or an Ability: its conditions, costs, steps, limits and tr
 <summary><code>if_heads</code>: nothing</summary>
 
 - nothing: a chance; what heads does is read on its own
+
+</details>
+
+<details>
+<summary><code>if_you_do</code>: not known</summary>
+
+- **not known**: a step the player may leave, and what follows "If you do"
 
 </details>
 
@@ -313,6 +322,13 @@ The shape of a script or an Ability: its conditions, costs, steps, limits and tr
 <summary><code>when_played_from_hand_to_evolve</code>: read</summary>
 
 - runs when its card moves: the hand → on top of the Pokémon it evolves from
+
+</details>
+
+<details>
+<summary><code>you_may</code>: not known</summary>
+
+- **not known**: a step the player may leave, and what follows "If you do"
 
 </details>
 

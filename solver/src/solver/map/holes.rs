@@ -300,7 +300,8 @@ pub(crate) fn effect(effect: &Effect) -> Sort {
             Whose::Opponents => Nothing(OPPONENTS),
         },
         Effect::OpponentDraws { count: _ } => Nothing(OPPONENTS),
-        Effect::Modes(_) => Read(Steps, "each mode's steps read as their own entry"),
+        Effect::Modes { may: Some(_), .. } => Hole(Decklist, "a step the player may leave"),
+        Effect::Modes { may: None, .. } => Read(Steps, "each mode's steps read as their own entry"),
         Effect::ThisTurn(e) => continuous(e),
         Effect::SelfDamage { amount: _ }
         | Effect::AttackDamage { per: _, count: _ }
@@ -665,7 +666,7 @@ fn fields(e: &Effect, out: &mut Vec<Sort>) {
         | Effect::DrawFor { .. }
         | Effect::HandToDeckBottom { .. }
         | Effect::OpponentDraws { .. }
-        | Effect::Modes(_)
+        | Effect::Modes { .. }
         | Effect::SelfDamage { .. }
         | Effect::Unclassified => {}
     }

@@ -296,6 +296,7 @@ const ALL: &[fn() -> CardDef] = &[
     pre::riolu::def,
     pre::scoop_up_cyclone::def,
     pre::seaking::def,
+    pre::wellspring_mask_ogerpon_ex::def,
     sfa::colress_s_tenacity::def,
     sfa::genesect::def,
     sfa::pecharunt_ex::def,

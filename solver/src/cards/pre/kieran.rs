@@ -163,21 +163,24 @@ mod tests {
         let script = super::def().effect.script().unwrap().clone();
         assert_eq!(
             script.steps,
-            vec![Effect::Modes(vec![
-                vec![switch_active()],
-                vec![Effect::ThisTurn(Box::new(ContinuousEffect {
-                    source: Source::ThisTurn,
-                    target: Target {
-                        role: Role::OpponentsActive,
-                        filter: Some(pokemon().ex()),
-                        is: None,
-                    },
-                    condition: None,
-                    holder_is: None,
-                    when: None,
-                    kind: ContinuousKind::Modifier(ModifierKind::DamageDone(Amount::By(30))),
-                }))],
-            ])]
+            vec![Effect::Modes {
+                may: None,
+                modes: vec![
+                    vec![switch_active()],
+                    vec![Effect::ThisTurn(Box::new(ContinuousEffect {
+                        source: Source::ThisTurn,
+                        target: Target {
+                            role: Role::OpponentsActive,
+                            filter: Some(pokemon().ex()),
+                            is: None,
+                        },
+                        condition: None,
+                        holder_is: None,
+                        when: None,
+                        kind: ContinuousKind::Modifier(ModifierKind::DamageDone(Amount::By(30))),
+                    }))],
+                ]
+            }]
         );
     }
 

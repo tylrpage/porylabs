@@ -301,6 +301,28 @@ fn a_kind_of_effect_no_reader_knows_is_read_conservatively() {
     assert_eq!(facts.attaches, u32::MAX);
 }
 
+/// "You may …. If you do, …" (#310) is read as conservatively, until its description (#321): the steps in it are
+/// ones the readers know, and none is read as if it ran.
+#[test]
+fn a_step_the_player_may_leave_is_read_conservatively() {
+    use crate::cards::dsl::*;
+    let may = you_may(discard(Hand, 1).of(basic_energy())).if_you_do(draw(2));
+    let facts: Vec<_> = may.walk().collect();
+    let [facts] = &facts[..] else {
+        panic!("{} facts, not 1", facts.len())
+    };
+    assert!(!facts.known && !facts.harmless && !facts.classified);
+    assert!(facts.shuffles_hand && facts.fills_deck && facts.takes_from_play && facts.reads_sizes);
+    let goal = in_hand(RIOLU, 1);
+    for card in [testing::MAY_DISCARD_ITEM, testing::MAY_DISCARD_POKEMON] {
+        let list = contents(&[(RIOLU, 4), (card, 4), (FIGHTING, 52)]);
+        let needs = crate::solver::pieces::Needs::of(&goal);
+        assert!(crate::solver::inert::Inert::new(cards(), &needs, Some(&list), true).is_none());
+    }
+    // A "Choose 1" is read as before.
+    assert!(choose_one([draw(1), draw(2)]).facts().known);
+}
+
 #[test]
 fn a_pokemon_an_attach_or_devolve_reads_in_play_is_read_in_play() {
     // Energy Attach Item reads Benched Fighting Pokémon, Devolve Item evolved Fighting ones:

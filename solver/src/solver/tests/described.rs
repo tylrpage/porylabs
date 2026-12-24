@@ -11,10 +11,10 @@ use super::*;
 use crate::cards::{self, CardDef, CardEffect, Script};
 use crate::engine::{Condition, ContinuousEffect, Effect, continuous::Source};
 use crate::game::action::{ChangeKind, ConditionKind, DeckPos, Zone};
-use crate::solver::by_thinning::without_thinning;
+use crate::solver::by_thinning::without_thinning_or;
 use crate::solver::describe::{Reader, Word};
 use crate::solver::forward::{Found, NotSupported, Odds, With, forward_with};
-use crate::solver::{Expand, Place, Question, Thinning, odds_with_known_cards};
+use crate::solver::{Expand, Place, Print, Question, Thinning, odds_with_known_cards};
 
 const ABRA: &str = "MEG-54"; // Basic, Retreat Cost 1
 const KADABRA: &str = "MEG-55"; // Retreat Cost 1
@@ -108,7 +108,8 @@ pub(super) fn words_of(script: &Script) -> BTreeMap<String, Word> {
                 ..
             } => out.extend([asked(condition.clone())]),
             Effect::FlipCoin { heads: Some(heads) } => walk(heads, out),
-            Effect::Modes(modes) => modes.iter().flatten().for_each(|e| walk(e, out)),
+            // One the player may leave (`may`) isn't known as a whole, whatever its steps: none is read on its own.
+            Effect::Modes { modes, may: None } => modes.iter().flatten().for_each(|e| walk(e, out)),
             _ => {}
         }
         out.insert(format!("{effect:?}"), Word::of(effect));
@@ -255,11 +256,19 @@ fn a_word_with_no_description_leaves_out_the_parts_that_use_it_and_names_them() 
             );
             if read.odds < most - 1e-9 {
                 let record = s.record().clone();
-                let (_, least) =
-                    without_thinning(&question(&record, goal), SpeedUps::NONE, 1_000_000).unwrap();
+                let question = question(&record, goal);
+                let least = |texts: &[Print]| {
+                    let found = without_thinning_or(&question, SpeedUps::NONE, 1_000_000, texts);
+                    found.unwrap().1
+                };
+                // A text not known with nothing hidden is left out and named: never below the odds without it.
+                let unread = read.not_supported.iter().filter(|n| n.wholly && n.this_turn);
+                let unread: Vec<Print> = unread.map(|n| n.card.clone()).collect();
+                let by_thinning = least(&[]);
                 assert!(
-                    read.odds >= least - 1e-9,
-                    "{}: {} under {least}, not by thinning",
+                    read.odds >= by_thinning - 1e-9
+                        || (!unread.is_empty() && read.odds >= least(&unread) - 1e-9),
+                    "{}: {} under {by_thinning}, not by thinning, nor without {unread:?}",
                     def.name,
                     read.odds
                 );
@@ -438,17 +447,29 @@ fn the_rest_of_a_card_counts_when_its_text_is_left_out() {
     assert_eq!(named, [(ENRICHING_ENERGY, true)]);
 }
 
-/// A part whose effect isn't known is named with nothing hidden: the Unclassified Item's text.
+/// A part whose effect isn't known is named with nothing hidden: the Unclassified Item's text, and a step the
+/// player may leave ("You may …. If you do, …"), in a Trainer, an Ability or an attack.
 #[test]
 fn a_part_not_known_is_named() {
-    let s = small_board(UNCLASSIFIED_ITEM, false);
-    let odds = searched(&s, &in_hand(SOLROCK, 1), None);
-    let named: Vec<_> = odds
-        .not_supported
-        .iter()
-        .map(|n| (n.card.as_str(), n.this_turn))
-        .collect();
-    assert_eq!(named, [(UNCLASSIFIED_ITEM, true)]);
+    for (card, expected) in [
+        (UNCLASSIFIED_ITEM, vec![true]),
+        (MAY_DISCARD_ITEM, vec![true]),
+        // Its Ability, then its attack.
+        (MAY_DISCARD_POKEMON, vec![true, false]),
+        // Wellspring Mask Ogerpon ex: Torrential Pump.
+        ("PRE-27", vec![false]),
+    ] {
+        let s = small_board(card, false);
+        let odds = searched(&s, &in_hand(SOLROCK, 1), None);
+        let mut named: Vec<_> = odds
+            .not_supported
+            .iter()
+            .map(|n| (n.card.as_str(), n.this_turn))
+            .collect();
+        named.sort_by_key(|(_, this_turn)| !this_turn);
+        let expected: Vec<_> = expected.into_iter().map(|this_turn| (card, this_turn)).collect();
+        assert_eq!(named, expected);
+    }
 }
 
 /// Your turn 2 going second: `active` Active (under it, what it evolved from, if given) and Riolu

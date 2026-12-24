@@ -43,6 +43,8 @@ pub mod lasting_test_pokemon;
 pub mod light_test_stadium;
 pub mod lucky_damage_item;
 pub mod makuhita_draw_pokemon;
+pub mod may_discard_item;
+pub mod may_discard_pokemon;
 pub mod new_hand_item;
 pub mod piercing_test_pokemon;
 pub mod plain_test_stadium;
@@ -107,6 +109,8 @@ pub const ALL: &[fn() -> CardDef] = &[
     light_test_stadium::def,
     lucky_damage_item::def,
     makuhita_draw_pokemon::def,
+    may_discard_item::def,
+    may_discard_pokemon::def,
     new_hand_item::def,
     piercing_test_pokemon::def,
     plain_test_stadium::def,

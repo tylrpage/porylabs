@@ -254,12 +254,14 @@ fn removed(l: Left) -> Option<&'static CardDef> {
             Effect::FlipCoin { heads: Some(heads) } => Effect::FlipCoin {
                 heads: walk(*heads, says, is, l, any).map(Box::new),
             },
-            Effect::Modes(modes) => Effect::Modes(
-                modes
+            // One the player may leave isn't known as a whole: it has no part to leave out.
+            Effect::Modes { modes, may: None } => Effect::Modes {
+                modes: modes
                     .into_iter()
                     .map(|m| m.into_iter().filter_map(|e| walk(e, says, is, l, any)).collect())
                     .collect(),
-            ),
+                may: None,
+            },
             Effect::ThisTurn(e) if Word::of_continuous(&e) == l.word => {
                 *any = true;
                 return None;
@@ -491,7 +493,7 @@ fn adds_to_their_bench(e: &Effect) -> bool {
         | Effect::MoveCounters { .. }
         | Effect::Unclassified => false,
         // Those inside are asked on their own (`effects`).
-        Effect::When { .. } | Effect::FlipCoin { .. } | Effect::Modes(_) => false,
+        Effect::When { .. } | Effect::FlipCoin { .. } | Effect::Modes { .. } => false,
     }
 }
 
