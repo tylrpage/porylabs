@@ -11,11 +11,11 @@ import type { RunSpec } from './useGoalRuns.ts'
 
 /** Where analysis runs from at the node shown. */
 export interface AnalysisFrom {
-  /** The record the run is asked of: the Replay's, but for changes by hand made after your turn
-   *  ended (`beforeTheEnd`). */
+  /** The record the run is asked of: the Replay's, but for changes by hand made and names given
+   *  after the turn ended, which it has just before the end. */
   record: GameRecord
-  /** The node the run starts from (undefined: the start). At "Ended your turn", the node
-   *  just before the turn ended. */
+  /** The node the run starts from (undefined: the start). Once the turn has ended, the position
+   *  just before it did. */
   node: number | undefined
   /** The state there. */
   state: State | undefined
@@ -24,6 +24,9 @@ export interface AnalysisFrom {
   /** At node 0 or an import's setup nodes: going first or second as the record says (null:
    *  it doesn't); null in a turn. */
   setup: { going: GoalGoing | null } | null
+  /** The turn has ended, and a change by hand made since can't be made before its end: no goal
+   *  runs there. */
+  unfit?: boolean
 }
 
 /** Where analysis runs from with `nodeShown` shown, on any line of the record: `line` is a line
@@ -54,42 +57,48 @@ export function analysisFrom(
   }
 }
 
-/** The position a goal at `nodeShown` is asked at: that node's, or at "Ended your turn" the one just
- *  before, with the changes by hand made since. */
+/** The position a goal at `nodeShown` is asked at: that node's, or once its turn has ended, the one
+ *  just before it did, with the changes by hand made and the names given since. */
 function positionAsked(
   solver: Pick<Solver, 'fold'>,
   record: GameRecord,
   line: number[],
   states: readonly State[],
   nodeShown: NoteAt,
-): Pick<AnalysisFrom, 'record' | 'node' | 'state'> {
+): Pick<AnalysisFrom, 'record' | 'node' | 'state' | 'unfit'> {
   const at = nodeShown === null ? 0 : line.indexOf(nodeShown) + 1
-  const kind = (k: number) => (k > 0 ? record.nodes[line[k - 1]].action.type : null)
-  let ended = at
-  while (kind(ended) === 'byHand') ended--
-  const from = kind(ended) === 'endTurn' ? ended - 1 : at
-  const node = from > 0 ? line[from - 1] : undefined
-  if (from < at && ended < at) {
-    const moved = beforeTheEnd(record, node ?? null, line.slice(ended, at))
-    try {
-      const last = moved.nodes.length - 1
-      return { record: moved, node: last, state: solver.fold(moved, last) }
-    } catch {
-      // They need something the end of the turn did: the position as it is, the turn over.
-      return { record, node: line[at - 1], state: states[at] }
+  const shown = line.slice(0, at)
+  const type = (node: number) => record.nodes[node].action.type
+  // The turn's end, if it comes after the turn's start on the way here.
+  const end = shown.findLastIndex((n) => type(n) === 'endTurn')
+  if (end < 1 || shown.slice(end).some((n) => type(n) === 'startTurn'))
+    return { record, node: shown.at(-1), state: states[at] }
+  const before = shown[end - 1]
+  const since = shown.slice(end)
+  const byHand = since.filter((n) => type(n) === 'byHand')
+  const names = since
+    .filter((n) => type(n) !== 'byHand')
+    .flatMap((n) => record.nodes[n].action.changes.filter((c) => c.type === 'nameCard'))
+  if (byHand.length === 0 && names.length === 0) return { record, node: before, state: states[end] }
+  const nodes = [...record.nodes]
+  const { action } = nodes[before]
+  if (names.length > 0)
+    nodes[before] = {
+      ...nodes[before],
+      action: { ...action, changes: [...action.changes, ...names] },
     }
+  let node = before
+  for (const n of byHand) {
+    nodes.push({ ...record.nodes[n], parent: node })
+    node = nodes.length - 1
   }
-  return { record, node, state: states[from] }
-}
-
-/** `record` with these changes by hand, made after a turn ended, made again just before it did. */
-function beforeTheEnd(record: GameRecord, before: number | null, byHand: number[]): GameRecord {
-  const n = record.nodes.length
-  const again = byHand.map((node, i) => ({
-    ...record.nodes[node],
-    parent: i === 0 ? before : n + i - 1,
-  }))
-  return { ...record, nodes: [...record.nodes, ...again] }
+  const asked = { ...record, nodes }
+  try {
+    return { record: asked, node, state: solver.fold(asked, node) }
+  } catch {
+    // One of them needs what the end of the turn did (a card it drew).
+    return { record, node: undefined, state: undefined, unfit: true }
+  }
 }
 
 /** Who goes first on the line on from `node`, when it says. */

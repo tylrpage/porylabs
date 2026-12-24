@@ -292,7 +292,8 @@ fn a_setup_goal_on_a_branch_asks_who_goes_first_of_its_own_line() {
         match asked {
             Err(SolveError::GoingFixed) => "fixed",
             Err(SolveError::GoingFirstOrSecond) => "not said",
-            _ => "asked",
+            Ok(_) | Err(SolveError::TooBig) => "asked",
+            Err(e) => panic!("{node:?}, {going:?}: {e}"),
         }
     };
     // At the start, the game's.

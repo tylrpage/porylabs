@@ -87,6 +87,8 @@ export type AnalysisPlace =
       onFind(parts: ResolvedPart[][], groups: ReplayGroup[], when: GoalWhen): void
     }
   | { kind: 'notYourTurn'; jump: { label: string; go(): void } | null }
+  /** A change by hand made after the turn ended doesn't fit before its end. */
+  | { kind: 'unfit' }
   /** An import still at its questions. */
   | { kind: 'importing' }
 
@@ -173,6 +175,16 @@ export default function Analysis({
     return (
       <div className="analysis">
         <p>Calculate opens once the import is finished.</p>
+      </div>
+    )
+  if (place.kind === 'unfit')
+    return (
+      <div className="analysis">
+        <p>
+          Calculate works from just before your turn ended, and a change by hand made since
+          can&apos;t be made there.
+        </p>
+        {moreGoals}
       </div>
     )
   if (place.kind === 'notYourTurn')

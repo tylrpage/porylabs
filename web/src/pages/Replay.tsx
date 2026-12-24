@@ -1722,15 +1722,17 @@ function Viewer({
   )
   const place: AnalysisPlace = step
     ? { kind: 'importing' }
-    : canRun
-      ? { kind: 'turn', entries, setup, onFind: addGoal }
-      : {
-          kind: 'notYourTurn',
-          jump: nearest && {
-            label: `Go to ${nearest.text.replace(/^Your/, 'your')}`,
-            go: () => setPos(nearest.from),
-          },
-        }
+    : analysisAt.unfit
+      ? { kind: 'unfit' }
+      : canRun
+        ? { kind: 'turn', entries, setup, onFind: addGoal }
+        : {
+            kind: 'notYourTurn',
+            jump: nearest && {
+              label: `Go to ${nearest.text.replace(/^Your/, 'your')}`,
+              go: () => setPos(nearest.from),
+            },
+          }
 
   const onKey = (e: KeyboardEvent | globalThis.KeyboardEvent) => {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
