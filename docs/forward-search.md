@@ -193,7 +193,9 @@ search asks whether what it does is read:
   what it provides. The engine plays such a text as the file says, so the odds may be lower than the exhaustive search's there.
 - A Pokémon is Benched and evolved whether or not it has a card file: its text is its Ability and its attacks. An
   Ability nobody has read is only named: the engine runs the game without it, so one that forbids something (Slaking ex,
-  which can't attack while the opponent has no Pokémon ex or V) isn't held to. The same goes for the opponent's cards in play.
+  which can't attack while the opponent has no Pokémon ex or V) isn't held to. The same goes for the opponent's cards in play, and for a Stadium in play. The odds can be too high
+  there: Iron Thorns ex on the opponent's side takes no Ability away until it has a card file. That is accepted
+  (owner, 2026-12-23), as the player is told the card is unsupported.
 
 **Known but for a Knock Out.** Damage counters placed or moved, a change of HP (as it starts or
 ends) and devolving may Knock Out a Pokémon, and Prize cards are taken for it. That isn't read as a gain:

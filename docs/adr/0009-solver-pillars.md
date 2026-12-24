@@ -59,6 +59,8 @@ still runs them, reads "relevance" as "the map".
    shown is odds a real line reaches: "at least X%" until the search is finished, exact after.
    Draws are chance, searches are choices, the prizes are unknown until the player could know
    them, and the deck's order is unknown after a shuffle. No sampling and no estimates.
+   One exception (owner, 2026-12-23): a card already in play that nobody has read, the opponent's or a
+   Stadium, is treated as blank even when its text would stop something, and the player is told it is unsupported.
 10. **Speed never changes the answer.** 20 seconds is the target. A speed-up gives the same
     finished odds as with it off, a test shows it, and it stays only if the measured time pays
     for it.
