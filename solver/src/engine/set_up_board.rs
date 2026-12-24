@@ -6,8 +6,8 @@ use crate::cards::testing::{assert_checks, cards, in_hand};
 use crate::engine::{Command, Matters, Pause, Reason, Session, Unstated, UnstatedFact};
 use crate::game::queries::{
     KnockedOutHow, abilities_used_this_turn, energy_attached_this_turn, entered_play_turn, has_seen_deck,
-    knocked_out_by_attack_last_turn, knocked_out_last_turn, knocked_out_last_turn_that, last_evolved_turn,
-    retreated_this_turn, stadium_played_this_turn, supporter_played_that, supporter_played_this_turn,
+    knocked_out_last_turn, knocked_out_last_turn_that, last_evolved_turn, retreated_this_turn,
+    stadium_played_this_turn, supporter_played_that, supporter_played_this_turn,
 };
 use crate::game::record::{Contents, PLACEHOLDER, Record};
 use crate::game::{
@@ -478,7 +478,12 @@ fn janine(s: &Session, player: u8) -> Option<bool> {
 
 fn team_rockets(s: &Session, player: u8, how: KnockedOutHow) -> Option<bool> {
     let is = |c: &crate::card_data::Card| c.name.starts_with("Team Rocket's");
-    knocked_out_last_turn_that(s.state(), cards(), player, how, is)
+    knocked_out_last_turn_that(s.state(), cards(), player, how, Some(&is))
+}
+
+/// Whether any was Knocked Out by damage from an attack.
+fn by_attack(s: &Session, player: u8) -> Option<bool> {
+    knocked_out_last_turn_that(s.state(), cards(), player, KnockedOutHow::ByAttackDamage, None)
 }
 
 #[test]
@@ -514,10 +519,7 @@ fn a_knock_out_last_turn_answers_what_is_asked_of_it_and_which_only_when_picked(
     ] {
         let s = at_end(&saying(None, said));
         let state = s.state();
-        let any = [
-            knocked_out_last_turn(state, 0),
-            knocked_out_by_attack_last_turn(state, 0),
-        ];
+        let any = [knocked_out_last_turn(state, 0), by_attack(&s, 0)];
         if any != [Some(happened); 2] {
             wrong.push(format!("{said:?}, of any Pokémon: {any:?}"));
         }
@@ -528,8 +530,36 @@ fn a_knock_out_last_turn_answers_what_is_asked_of_it_and_which_only_when_picked(
             }
         }
         // Nothing is said of the opponent's Pokémon.
-        if knocked_out_last_turn(state, 1).is_some() || knocked_out_by_attack_last_turn(state, 1).is_some() {
+        if knocked_out_last_turn(state, 1).is_some() || by_attack(&s, 1).is_some() {
             wrong.push(format!("{said:?}: the opponent's"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// "If they played a Supporter card from their hand this turn" (Community Center) doesn't ask which, and nor does
+/// one of any Pokémon: a plain Yes answers both, as a picked card does.
+#[test]
+fn a_filter_that_asks_no_more_than_the_board_says_is_answered_by_a_plain_yes() {
+    use crate::cards::dsl::{
+        any_card, knocked_out_during_opponents_last_turn_of, pokemon, supporter, you_played_this_turn,
+    };
+    let mut wrong = Vec::new();
+    for (supporter_played, knocked_out) in every_pair() {
+        let s = at_end(&saying(supporter_played, knocked_out));
+        for (condition, happened) in [
+            (you_played_this_turn(supporter()), supporter_played),
+            (you_played_this_turn(any_card()), supporter_played),
+            (knocked_out_during_opponents_last_turn_of(pokemon()), knocked_out),
+            (knocked_out_during_opponents_last_turn_of(any_card()), knocked_out),
+        ] {
+            let got = (
+                condition.holds(&s, 0, 100),
+                condition.not_stated(s.state(), cards(), 0),
+            );
+            if got != (happened.is_some(), None) {
+                wrong.push(format!("{condition:?} with {happened:?}: {got:?}"));
+            }
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
@@ -573,8 +603,8 @@ fn each_text_is_usable_refused_or_not_stated_as_the_board_says() {
                 play(ARCHER),
                 one_a_turn(which(knocked_out, OUT_MIMIKYU)),
             ),
-            ("Flip the Script", Command::UseAbility { pokemon: 104 }, any),
             // A plain Yes is enough for a text that asks of any of your Pokémon.
+            ("Flip the Script", Command::UseAbility { pokemon: 104 }, any),
             (
                 "Shadowy Envoy",
                 Command::UseAbility { pokemon: 100 },

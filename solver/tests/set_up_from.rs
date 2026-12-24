@@ -129,8 +129,10 @@ fn every_position_of_a_game_gives_a_board_with_its_table_and_nothing_of_its_turn
                 if used != [false; 4] {
                     fail(format!("used this turn: {used:?}"));
                 }
-                if knocked_out_last_turn(&state, me).is_some() {
-                    fail("it says whether a Pokémon was Knocked Out last turn".into());
+                // The board starts at No for both of what it states, and says nothing of the opponent's.
+                let out = [me, 1 - me].map(|p| knocked_out_last_turn(&state, p));
+                if out != [Some(false), None] {
+                    fail(format!("Knocked Out last turn: {out:?}"));
                 }
                 let in_play = state.players.iter().flat_map(|p| p.active.iter().chain(&p.bench));
                 for pk in in_play {

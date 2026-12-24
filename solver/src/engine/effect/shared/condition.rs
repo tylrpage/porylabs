@@ -10,7 +10,7 @@ use crate::game::queries::{
 };
 use crate::game::{Id, Player, State};
 
-use super::filter::{Filter, Type};
+use super::filter::{Filter, Property, Type};
 use super::pokemon::Whose;
 
 /// Something about the table a step's text depends on, checked as the step runs.
@@ -237,21 +237,27 @@ impl Condition {
             | Condition::AttachedToActive => false,
         }
     }
+
+    /// Whether it asks which Supporter was played this turn, and not only that one was.
+    pub(crate) fn asks_which_supporter(&self) -> bool {
+        matches!(self, Condition::SupporterPlayed(filter) if !filter.asks_only(Property::Supporter))
+    }
 }
 
 /// `Condition::KnockedOutLastTurn`: `None` when the record doesn't say.
 fn knocked_out(state: &State, cards: &Cards, player: Player, filter: &Filter) -> Option<bool> {
-    // Of any Pokémon: which one isn't asked, so it needn't be known.
-    if filter.is_any() {
+    // It was a Pokémon: a filter that asks no more doesn't ask which, so it needn't be known.
+    if filter.asks_only(Property::Pokemon) {
         return knocked_out_last_turn(state, player);
     }
     let passes = |card: &_| filter.passes(card);
-    knocked_out_last_turn_that(state, cards, player, KnockedOutHow::InAnyWay, passes)
+    knocked_out_last_turn_that(state, cards, player, KnockedOutHow::InAnyWay, Some(&passes))
 }
 
 /// `Condition::SupporterPlayed`: `None` when the record doesn't say which was played.
 fn supporter_played(state: &State, cards: &Cards, player: Player, filter: &Filter) -> Option<bool> {
-    if filter.is_any() {
+    // It was a Supporter: the same.
+    if filter.asks_only(Property::Supporter) {
         return Some(supporter_played_this_turn(state, cards, player));
     }
     supporter_played_that(state, cards, player, |card| filter.passes(card))

@@ -1676,7 +1676,7 @@ pub fn knocked_out_during_opponents_last_turn_of(filter: Filter) -> Condition {
 /// the Supporter the player has played this turn passes `filter` (`queries::supporter_played_that`), wherever
 /// the card is now. For `provided` (`ConditionNotMet` otherwise). The one being played doesn't count until it
 /// has resolved. On a set-up board that says one was played and not which, what asks it is refused
-/// (`NotStated`), but for a filter every card passes. No choice, no change. Not known to the solver.
+/// (`NotStated`), but for a filter that asks no more than that (`supporter()`). No choice, no change. Not known to the solver.
 /// Added by Crobat SFA-29.
 pub fn you_played_this_turn(filter: Filter) -> Condition {
     Condition::SupporterPlayed(filter)

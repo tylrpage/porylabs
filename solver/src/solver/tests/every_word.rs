@@ -355,7 +355,8 @@ pub(super) struct Wants {
     pub(super) supporter: Option<Filter>,
     energy: Option<crate::engine::Type>,
     their_prizes: Option<u32>,
-    knocked_out: bool,
+    /// One of the player's Pokémon that passes, Knocked Out last turn.
+    knocked_out: Option<Filter>,
     skips_stage_1: bool,
     /// Something to take off or put right: a Tool that raises a Retreat Cost.
     tool: bool,
@@ -415,7 +416,7 @@ impl Wants {
                 whose: Whose::Opponents,
                 n,
             } => self.their_prizes = Some(n),
-            Condition::KnockedOutLastTurn(_) => self.knocked_out = true,
+            Condition::KnockedOutLastTurn(ref filter) => self.knocked_out = Some(filter.clone()),
             Condition::SupporterPlayed(ref filter) => {
                 self.at.push((Spot::Hand, filter.clone()));
                 self.supporter = Some(filter.clone());
@@ -670,6 +671,8 @@ pub(super) struct Board {
     pub(super) counters: u32,
     pub(super) their_prizes: Option<u32>,
     pub(super) knocked_out: bool,
+    /// Which it was. `None`: a filler.
+    pub(super) knocked_out_card: Option<&'static str>,
     /// The opponent's Active, a Basic, with a Tool. `None`: Makuhita.
     pub(super) theirs: Option<&'static str>,
     /// Attached to the opponent's Active, its Tool apart.
@@ -828,7 +831,9 @@ impl Board {
     }
 
     pub(super) fn build(&self) -> Session<'static> {
-        let mut list: Vec<&'static str> = vec![FILLER; 6 + 6 + 2];
+        let gone = self.knocked_out_card.unwrap_or(FILLER);
+        let mut list: Vec<&'static str> = vec![FILLER; 6 + 5 + 2];
+        list.push(gone);
         for p in &self.pokemon {
             list.extend(p.stack.iter().chain(&p.attached));
         }
@@ -842,7 +847,7 @@ impl Board {
             }
         }
         let first = self.pokemon[0].stack[0];
-        let hand = [first, FILLER, FILLER, FILLER, FILLER, FILLER, FILLER];
+        let hand = [first, gone, FILLER, FILLER, FILLER, FILLER, FILLER];
         // One print, so a draw of the opponent's has one outcome.
         let mut theirs = vec![(MAKUHITA, 40)];
         let mut their_hand = [MAKUHITA; 7];
@@ -903,7 +908,8 @@ impl Board {
             match s.pause().clone() {
                 Pause::Commands(_) => {
                     if self.knocked_out {
-                        let gone = s.state().players[0].lost_zone[0];
+                        let mut lost = s.state().players[0].lost_zone.iter().copied();
+                        let gone = lost.find(|id| s.state().print_of(*id) == Some(gone)).unwrap();
                         s = with_action(&s, ActionKind::KnockOut { pokemon: gone });
                     }
                     s.submit(Command::EndTurn).unwrap();
@@ -1339,7 +1345,13 @@ pub(super) fn board_for(
         }
         // "3 or fewer" holds with the exact number another text asks for.
         b.their_prizes = b.their_prizes.into_iter().chain(w.their_prizes).min();
-        b.knocked_out |= w.knocked_out;
+        if let Some(filter) = &w.knocked_out {
+            b.knocked_out = true;
+            // Any Pokémon will do, or the text asks for one of a kind.
+            if !filter.passes(card_of(FILLER)) {
+                b.knocked_out_card = b.knocked_out_card.or(passing(filter, &names));
+            }
+        }
         // One to move for each text that moves them.
         b.counters += w.counters as u32;
         if w.skips_stage_1 {

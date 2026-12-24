@@ -93,12 +93,13 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::card_data::Card;
     use crate::cards::testing::*;
     use crate::engine::{Command, Pause, Session};
     use crate::game::fold;
     use crate::game::queries::{
         KnockedOutHow, abilities_used_this_turn, ability_uses_this_turn, knocked_out_by_attack_damage,
-        knocked_out_by_attack_last_turn, knocked_out_last_turn, knocked_out_last_turn_that,
+        knocked_out_last_turn, knocked_out_last_turn_that,
     };
     use crate::game::record::Record;
     use crate::game::record::Viewer;
@@ -129,9 +130,12 @@ mod tests {
             (
                 has_seen_deck(state, p, state.turn),
                 knocked_out_last_turn(state, p),
-                knocked_out_by_attack_last_turn(state, p),
-                knocked_out_last_turn_that(state, cards(), p, KnockedOutHow::ByAttackDamage, |c| {
-                    c.is_basic_pokemon()
+                [
+                    None,
+                    Some(&(|c: &Card| c.is_basic_pokemon()) as &dyn Fn(&Card) -> bool),
+                ]
+                .map(|fits| {
+                    knocked_out_last_turn_that(state, cards(), p, KnockedOutHow::ByAttackDamage, fits)
                 }),
             )
         });

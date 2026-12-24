@@ -156,10 +156,8 @@ impl Session<'_> {
     /// Whether a text of `me`'s cards or of the cards in play asks which Supporter was played this turn, so
     /// that two of them played aren't the same.
     pub(crate) fn asks_which_supporter(&self, me: Player) -> bool {
-        self.cards_with_texts(me).any(|(_, card)| {
-            let mut asked = asked_by(card).into_iter();
-            asked.any(|(_, c, _)| matches!(c, Condition::SupporterPlayed(filter) if !filter.is_any()))
-        })
+        self.cards_with_texts(me)
+            .any(|(_, card)| asked_by(card).iter().any(|(_, c, _)| c.asks_which_supporter()))
     }
 
     /// The attacks `player` may have used on their last turn, when the record doesn't hold it, that would

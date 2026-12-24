@@ -135,6 +135,11 @@ impl Filter {
         self.all.is_empty() && self.or.is_none()
     }
 
+    /// Whether every card that is `known` passes, whatever else it is: the filter asks no more.
+    pub fn asks_only(&self, known: Property) -> bool {
+        self.or.is_none() && self.all.iter().all(|p| *p == known)
+    }
+
     pub fn passes(&self, card: &Card) -> bool {
         self.passes_as(card, &|t| of_type(card, t))
     }

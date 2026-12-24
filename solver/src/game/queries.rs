@@ -479,14 +479,15 @@ impl KnockOuts {
 }
 
 /// "Any of your Team Rocket's Pokémon were Knocked Out during your opponent's last turn", or "by damage from
-/// an attack": whether one Knocked Out so `fits`, by its top card as it was then. `None`: the record
-/// doesn't say, as it doesn't hold that turn, or not which Pokémon it was.
+/// an attack": whether one Knocked Out so `fits`, by its top card as it was then. Without `fits` which one it
+/// was isn't asked, so it needn't be known. `None`: the record doesn't say, as it doesn't hold that turn, or not
+/// which Pokémon it was.
 pub fn knocked_out_last_turn_that(
     state: &State,
     cards: &Cards,
     player: Player,
     how: KnockedOutHow,
-    fits: impl Fn(&Card) -> bool,
+    fits: Option<&dyn Fn(&Card) -> bool>,
 ) -> Option<bool> {
     let knock_outs = knock_outs_last_turn(state, player);
     let mut all = knock_outs.all;
@@ -507,27 +508,17 @@ pub fn knocked_out_last_turn_that(
             }
             KnockedOut::Stated(card) => card,
         };
+        let Some(fits) = fits else {
+            return Some(true);
+        };
         let card = card.and_then(|id| cards.of_print(print_named(state, id)?));
-        match card.map(&fits) {
+        match card.map(fits) {
             Some(true) => return Some(true),
             Some(false) => {}
             None => all = false,
         }
     }
     all.then_some(false)
-}
-
-/// As `knocked_out_last_turn_that`, of any Pokémon: which one it was isn't asked, so it needn't be known.
-pub fn knocked_out_by_attack_last_turn(state: &State, player: Player) -> Option<bool> {
-    let knock_outs = knock_outs_last_turn(state, player);
-    let by_attack = |one: &KnockedOut| match *one {
-        KnockedOut::Written { at, pokemon } => knocked_out_by_attack_damage(state, pokemon, at).is_some(),
-        KnockedOut::Stated(_) => true,
-    };
-    match knock_outs.out.iter().any(by_attack) {
-        true => Some(true),
-        false => knock_outs.all.then_some(false),
-    }
 }
 
 /// Whether the record holds global turn `turn` from its start, so that what isn't in its history didn't
