@@ -69,6 +69,8 @@ applies as always; this file says what changes when nobody is watching.
   A test-only card is for an effect no real card has: say which searches found nothing.
   Also for a test that needs a card with *no* card file (owner, 2026-12-17): a real card
   would break the test once it gets one.
+  A test-only card made for either reason, or a draft card file for a real card a test needed, goes in your
+  summary with why, never in `defaults` (owner, 2026-12-23).
 - **Checks:** the stop hooks run `tsc`, `oxlint` and `clippy`. After changing Rust types run
   `cargo test` from `solver/` and `npm run wasm`. After `npm run cards`, run `cargo test`.
 - **After a card file changes:** run
