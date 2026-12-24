@@ -27,6 +27,17 @@ describe('the right counts', () => {
     expect(card({ 1: 10, 2: 70, 3: 20 })).toEqual({ counts: [2, 3], share: 0.9 })
   })
 
+  it('are also the count next to them that 15% play, or 5% where the usual count is 6 or more (owner, 2026-12-24)', () => {
+    // Boss's Orders in Alakazam Dudunsparce, and Metal Energy in Mega Excadrill.
+    expect(card({ 1: 1, 2: 82, 3: 17 })).toEqual({ counts: [2, 3], share: expect.closeTo(0.99) })
+    expect(card({ 2: 86, 3: 14 })).toMatchObject({ counts: [2] })
+    expect(energy({ 14: 2, 15: 15, 16: 72, 17: 9, 18: 2 })).toMatchObject({ counts: [15, 16, 17] })
+    expect(energy({ 5: 5, 4: 78, 3: 17 })).toMatchObject({ counts: [3, 4] })
+    // Never wider than is asked, nor 0 beside more.
+    expect(energy({ 6: 17, 7: 52, 8: 17, 9: 14 })).toMatchObject({ counts: [6, 7, 8] })
+    expect(card({ 0: 18, 1: 82 })).toMatchObject({ counts: [1] })
+  })
+
   it('are not asked when the run is wider than 2 for a card, 3 for basic Energy', () => {
     expect(card({ 1: 30, 2: 40, 3: 30 })).toBeUndefined()
     expect(energy({ 1: 30, 2: 40, 3: 30 })).toEqual({ counts: [1, 2, 3], share: 1 })

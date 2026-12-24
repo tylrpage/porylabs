@@ -20,10 +20,12 @@ const SETTLED = 0.9
 const PLAYED = 0.05
 /** More cards than this together are no clue anyone could use. */
 export const MOST_CLUES = 3
-/** A deck a card could also be from plays it in this share of its lists. */
+/** A deck some cards could also be from plays them in this share of its lists. */
 const USUAL = 0.25
-/** A card more decks than this play says nothing alone, so it isn't mentioned. */
+/** Cards more decks than this play say nothing, so they aren't mentioned. */
 const NAMED = 3
+/** Fewer cards will do when they point to a deck this nearly as much. */
+const NEARLY = 0.7
 
 export interface Settled {
   why: string
@@ -173,15 +175,43 @@ export function clueText(
     const main = `${choices ? 'Of these choices, ' : ''}${only} ${played} (${percent(often)} of ${one ? 'its' : 'their'} lists).`
     const found = clue.map((c) => c.name)
     if (clue.length === 1) return { why: main, clue: found }
-    const alone = clue.flatMap(({ name, bit }) => {
-      const usual = outside
-        .filter((d) => d.entries >= ENOUGH_ENTRIES)
-        .map((d) => ({ archetype: d.archetype, plays: share(d, bit) }))
-        .filter((d) => d.plays >= USUAL)
-        .sort((a, b) => b.plays - a.plays)
-        .map((d) => d.archetype)
-      return usual.length && usual.length <= NAMED ? [`${name} could be ${all(usual, 'or')}`] : []
+    const could = others(clue.map((c) => c.bit)).map(({ cards: of, decks: from }) => {
+      const pointing = all(of)
+      return ` ${pointing} ${of.length > 1 ? 'together' : 'alone'} could be ${all(from, 'or')}.`
     })
-    return { why: alone.length ? `${main} Alone, ${all(alone)}.` : main, clue: found }
+    return { why: `${main}${could.join('')}`, clue: found }
+  }
+
+  /** The decks that usually play one of these cards of the clue, each with the cards shown that point to it
+   *  most (owner, 2026-12-24). Decks the same cards point to are together. */
+  function others(bits: number[]): { cards: string[]; decks: string[] }[] {
+    const known = outside.filter((d) => d.entries >= ENOUGH_ENTRIES)
+    const playersOf = (set: number) =>
+      known.filter((d) => share(d, set) >= USUAL).sort((a, b) => share(b, set) - share(a, set))
+    const tellsSome = (set: number) => {
+      const players = playersOf(set).length
+      return players <= NAMED && !(choices && known.length > 1 && players === known.length)
+    }
+    const named = new Set(
+      bits.map(playersOf).flatMap((players) => (players.length <= NAMED ? players : [])),
+    )
+    const byCards = new Map<number, string[]>()
+    for (const deck of named) {
+      const pointing = sets
+        .filter((s) => share(deck, s.set) >= USUAL && tellsSome(s.set))
+        .map((s) => {
+          const own = share(deck, s.set)
+          return { ...s, points: (own * deck.weight * own) / held(outside, s.set) }
+        })
+      const most = Math.max(...pointing.map((s) => s.points))
+      const [best] = pointing
+        .filter((s) => s.points >= NEARLY * most)
+        .sort((a, b) => a.cards - b.cards || b.points - a.points)
+      if (best) byCards.set(best.set, [...(byCards.get(best.set) ?? []), deck.archetype])
+    }
+    return [...byCards].map(([set, from]) => ({
+      cards: cards.flatMap(({ name }, i) => (set & (1 << i) ? [name] : [])),
+      decks: from,
+    }))
   }
 }

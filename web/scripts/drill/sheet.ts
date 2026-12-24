@@ -134,10 +134,7 @@ function archetypeParts(q: MarkedArchetypeQuestion, icons: ArchetypeIcons): Show
       `<strong>${archetypeLabel(archetype, icons)}</strong> ${percent(odds)}`,
   )
   return {
-    asks:
-      q.type === 'mulligan'
-        ? 'Your opponent mulligans. Which deck is this?'
-        : 'Which deck is this?',
+    asks: 'Which deck is this?',
     answer: choices ? options(choices) : TYPED,
     rights: q.answers.map((a) => a.archetype),
     right: `<p>Right: ${answers.join(', ')}</p>`,

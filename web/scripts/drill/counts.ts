@@ -4,7 +4,13 @@
 
 import type { CardDb } from '../../src/cards/db.ts'
 import type { Card } from '../../src/cards/types.ts'
-import { ALL_ENERGY, type CountShare, countsText, percent } from '../../src/drill/question.ts'
+import {
+  ALL_ENERGY,
+  ALL_STADIUMS,
+  type CountShare,
+  countsText,
+  percent,
+} from '../../src/drill/question.ts'
 import { cardOf, countsByName, type SavedList } from '../decklists/standings.ts'
 
 export { ALL_ENERGY, type CountShare, countsText, percent }
@@ -12,6 +18,16 @@ export { ALL_ENERGY, type CountShare, countsText, percent }
 /** The right counts hold this share of the lists. */
 const HELD = 0.8
 const ROUNDING = 1e-9
+/** The count next to those is right too when this share of the lists play it (owner, 2026-12-24): one off
+ *  matters less where the usual count is high, */
+const NEXT_TO_HIGH = { usual: 6, share: 0.05 }
+/** and else it takes more. */
+const NEXT_TO = 0.15
+/** A deck's Stadiums are asked about one by one when this share of its lists with any play one kind only,
+ *  always the same, and all together otherwise (owner, 2026-12-24). */
+const ONE_STADIUM = 0.8
+/** The why names a Stadium that this share of the lists play. */
+const NAMED_STADIUM = 0.1
 /** A wider run of right counts teaches nothing, so it isn't asked: for a card, */
 export const MOST_CARD_COUNTS = 2
 /** and for basic Energy, or all Energy together. */
@@ -29,8 +45,8 @@ export function spreadOf(counts: number[]): CountShare[] {
 }
 
 /**
- * The narrowest run of counts that 80% of the lists play, and the share that do; of two as narrow,
- * the one that more play. Takes each list's count. Undefined when it isn't to be asked: the run is
+ * The narrowest run of counts that 80% of the lists play, with the counts next to it that enough do, and the
+ * share that play them; of two runs as narrow, the one that more play. Takes each list's count. Undefined when it isn't to be asked: the run is
  * wider than `widest`, or holds both 0 and more.
  */
 export function rightCounts(
@@ -47,19 +63,38 @@ export function rightCounts(
       const share = lists / counts.length
       if (share >= HELD - ROUNDING && share > (best?.share ?? 0)) best = { counts: run, share }
     }
-    if (best) return best.counts[0] === 0 && width > 1 ? undefined : best
+    if (best) return best.counts[0] === 0 && width > 1 ? undefined : loosened(best, spread, widest)
   }
   return undefined
+}
+
+/** With the counts next to these that enough lists play, the most played first, up to `widest`. Playing none
+ *  is never as right as playing some. */
+function loosened(
+  { counts, share }: { counts: number[]; share: number },
+  spread: CountShare[],
+  widest: number,
+): { counts: number[]; share: number } {
+  if (counts[0] === 0) return { counts, share }
+  const usual = spread.reduce((a, b) => (b.share > a.share ? b : a)).count
+  const enough = usual >= NEXT_TO_HIGH.usual ? NEXT_TO_HIGH.share : NEXT_TO
+  const [next] = spread
+    .filter((s) => s.count > 0 && (s.count === counts[0] - 1 || s.count === counts.at(-1)! + 1))
+    .filter((s) => s.share >= enough - ROUNDING)
+    .sort((a, b) => b.share - a.share)
+  if (!next || counts.length === widest) return { counts, share }
+  const more = [...counts, next.count].sort((a, b) => a - b)
+  return loosened({ counts: more, share: share + next.share }, spread, widest)
 }
 
 /** Something a count question can ask of an archetype. */
 export interface CountTopic {
   type: 'count' | 'energy'
-  /** The name counted, or `ALL_ENERGY`. */
+  /** The name counted, `ALL_ENERGY` or `ALL_STADIUMS`. */
   card: string
-  /** The name as the lists write it. None for all Energy. */
+  /** The name as the lists write it. None for all Energy or Stadiums. */
   listName?: string
-  /** A print of each kind the archetype plays, the usual one first. None for all Energy. */
+  /** A print of each kind the archetype plays, the usual one first. None for all Energy or Stadiums. */
   kinds: string[]
   answers: number[]
   why: string
@@ -69,6 +104,8 @@ export interface CountTopic {
   /** The list's own count, if it can be asked about this. */
   ownCount: (list: SavedList) => number | undefined
 }
+
+export const isStadium = (card: Card) => card.kind === 'trainer' && card.trainer === 'Stadium'
 
 const isEnergy = (name: string, db: CardDb) => db.cardsByName(name)[0]?.kind === 'energy'
 
@@ -118,6 +155,21 @@ export function kindsOf(
   return { shown: shown.map((k) => k.card.id), why: why.join('') }
 }
 
+/** Whether these lists keep to one kind of Stadium, always the same, so how many can be asked by its name. */
+export function playsOneStadium(lists: SavedList[], db: CardDb): boolean {
+  const played = lists
+    .map((l) =>
+      Object.keys(countsByName(l.cards)).filter((name) => db.cardsByName(name).some(isStadium)),
+    )
+    .filter((names) => names.length > 0)
+  const alone = Map.groupBy(
+    played.filter((names) => names.length === 1),
+    ([name]) => name,
+  )
+  const most = Math.max(0, ...[...alone.values()].map((same) => same.length))
+  return most >= ONE_STADIUM * played.length - ROUNDING
+}
+
 /** Everything a count question can ask of an archetype, from all its lists. */
 export function countTopics(archetype: string, lists: SavedList[], db: CardDb): CountTopic[] {
   const all = lists.map((l) => countsByName(l.cards))
@@ -135,7 +187,12 @@ export function countTopics(archetype: string, lists: SavedList[], db: CardDb): 
     const why = `${percent(right.share)} of ${archetype} decks play ${right.counts.length === 1 ? 'exactly ' : ''}${countsText(right.counts)}.${kinds.why}`
     return [{ ...rest, kinds: kinds.shown, answers: right.counts, why, spread: spreadOf(copies) }]
   }
+  const stadiums = new Set(names.filter((name) => db.cardsByName(name).some(isStadium)))
+  const stadiumsIn = (counts: Record<string, number>) =>
+    Object.keys(counts).filter((name) => stadiums.has(name))
+  const oneStadium = playsOneStadium(lists, db)
   const ofNames = names.flatMap((name) => {
+    if (stadiums.has(name) && !oneStadium) return []
     const cards = db.cardsByName(name)
     // Not in the card data, so there is nothing to show.
     if (!cards.length) return []
@@ -166,5 +223,22 @@ export function countTopics(archetype: string, lists: SavedList[], db: CardDb): 
       return energyIn(counts).length > 1 ? sum(counts) : undefined
     },
   })
-  return [...ofNames, ...inAll]
+  if (oneStadium || !stadiums.size) return [...ofNames, ...inAll]
+  const stadiumCount = (counts: Record<string, number>) =>
+    stadiumsIn(counts).reduce((n, name) => n + counts[name], 0)
+  const usual = [...stadiums]
+    .map((name) => ({ name, share: all.filter((counts) => counts[name]).length / all.length }))
+    .filter((s) => s.share >= NAMED_STADIUM - ROUNDING)
+    .sort((a, b) => b.share - a.share)
+    .map((s) => `${s.name} (${percent(s.share)})`)
+  const ofStadiums = topic(all.map(stadiumCount), MOST_CARD_COUNTS, {
+    type: 'count',
+    card: ALL_STADIUMS,
+    counts: isStadium,
+    ownCount: (list) => stadiumCount(countsByName(list.cards)),
+  }).map((t) => ({
+    ...t,
+    why: `${t.why.replace(/\.$/, ' Stadiums.')}${usual.length ? ` The ones they play: ${usual.join(', ')}.` : ''}`,
+  }))
+  return [...ofNames, ...inAll, ...ofStadiums]
 }

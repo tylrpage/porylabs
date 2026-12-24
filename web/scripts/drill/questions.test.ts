@@ -18,6 +18,7 @@ import {
   seeded,
   sortOf,
   writeQuestions,
+  fewCopies,
 } from './questions.ts'
 
 const db = new CardDb(
@@ -75,6 +76,28 @@ const FOUR = [
   ),
 ]
 const four = write(FOUR, { seed: 1, count: 50 })
+
+describe('the cards shown', () => {
+  it('are 10 at most with every copy, and lose copies before a card (owner, 2026-12-24)', () => {
+    expect(
+      fewCopies([
+        ['a', 2],
+        ['b', 4],
+        ['c', 1],
+        ['d', 6],
+      ]),
+    ).toEqual([
+      ['a', 2],
+      ['b', 3],
+      ['c', 1],
+      ['d', 4],
+    ])
+    const many = Array.from({ length: 9 }, (_, i): [string, number] => [String(i), 1])
+    expect(fewCopies([...many, ['x', 7]])).toEqual([...many, ['x', 1]])
+    expect(fewCopies([['a', 2]])).toEqual([['a', 2]])
+  })
+})
+
 /** Medium and hard ones: easy ones add cards beyond what they need. */
 const plain = four.filter((q) => q.difficulty !== 'easy')
 
@@ -1172,6 +1195,47 @@ describe('a card count question', () => {
       expect(names(q)).not.toContain(q.card)
       expect(names(q).some((n) => n === 'Abra' || n === 'Dunsparce')).toBe(true)
     }
+  })
+})
+
+describe("a deck's Stadiums (owner, 2026-12-24)", () => {
+  const asked = (cards: (i: number) => Record<string, number>, of: number) => {
+    const all = (i: number) => ({ ...PSYCHIC, ...cards(i) })
+    return countsOf(
+      hundred(all, () => 0),
+      alakazam(all(of)),
+      'count',
+    )
+  }
+  const stadiums = ['Battle Cage', 'Gravity Mountain', 'Stadiums']
+
+  it('are asked about by name when 80% of the lists with any keep to the same one', () => {
+    // 90 play Battle Cage, 10 of them with a Gravity Mountain: 80 of 90 keep to it.
+    const questions = asked(
+      (i) => ({
+        ...(i < 90 && { 'Battle Cage': 2 }),
+        ...(i < 10 && { 'Gravity Mountain': 1 }),
+      }),
+      50,
+    )
+    expect(about(questions).filter((c) => stadiums.includes(c))).toEqual(['Battle Cage'])
+  })
+
+  it('are asked about together when they play more kinds, with none of them shown', () => {
+    // Always two: 60 play two Battle Cage, 40 one of each.
+    const questions = asked(
+      (i) => ({ 'Battle Cage': i < 60 ? 2 : 1, ...(i >= 60 && { 'Gravity Mountain': 1 }) }),
+      80,
+    )
+    expect(about(questions).filter((c) => stadiums.includes(c))).toEqual(['Stadiums'])
+    const all = questions.filter((q) => q.card === 'Stadiums')
+    expect(all[0].answers).toEqual([2])
+    expect(all[0].why).toMatch(
+      /^100% of Alakazam decks play exactly 2 Stadiums\. The ones they play: Battle Cage \(100%\), Gravity Mountain \(40%\)\./,
+    )
+    expect(
+      all.flatMap((q) => q.cards.map((c) => c.name)).filter((n) => stadiums.includes(n)),
+    ).toEqual([])
   })
 })
 

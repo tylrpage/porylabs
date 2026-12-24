@@ -9,6 +9,7 @@ import type { CardData } from '../../src/cards/types.ts'
 import type { Drill } from '../../src/drill/question.ts'
 import type { SavedList, SavedTournament } from '../decklists/standings.ts'
 import { dailyWriter } from './daily.ts'
+import { IMPORTANT } from './important.ts'
 
 const db = new CardDb(
   JSON.parse(
@@ -133,6 +134,24 @@ describe('the dailies', () => {
         .map((q) => [q.type, q.archetype, q.card, q.otherCard].join('|')),
     )
     expect(asked.filter((thing, i) => asked.indexOf(thing) !== i)).toEqual([])
+  })
+
+  it('ask how many only of cards that matter to the other player, or Energy (owner, 2026-12-24)', () => {
+    const counted = dailies.flatMap((d) => d.questions.slice(4).map((q) => q.card!))
+    const cards = counted.flatMap((c) => db.cardsByName(c)[0] ?? [])
+    const other = cards.filter(
+      (c) =>
+        !IMPORTANT.has(c.name) &&
+        !(c.kind === 'energy' && c.basic) &&
+        !(c.kind === 'trainer' && c.trainer === 'Stadium'),
+    )
+    expect(other.map((c) => c.name)).toEqual([])
+  })
+
+  it('know every card that matters by its name, and no ACE SPEC', () => {
+    const wrong = [...IMPORTANT].filter((name) => db.cardsByName(name)[0]?.aceSpec !== undefined)
+    expect(wrong).toEqual([])
+    expect([...IMPORTANT].filter((name) => !db.cardsByName(name).length)).toEqual([])
   })
 
   it('are the same for the same lists and seed', () => {

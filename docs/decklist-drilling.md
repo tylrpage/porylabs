@@ -9,8 +9,8 @@ designed 2026-12-21; the model, the archetype, mulligan and count questions, the
 
 - "Decklist drilling" (owner) at `/decklist-drilling`, in the site nav. It opens on the daily (below), with endless
   always one click away, never locked behind the daily (owner, 2026-12-24). Endless: one drill question at a time, with a streak (owner).
-- **Shows** some cards of a real deck as card pictures, with ×N for copies seen: as many as the
-  question needs (below).
+- **Shows** some cards of a real deck as card pictures: as many as the question needs (below), every copy as a card of
+  its own, side by side (owner, 2026-12-24).
 - **Asks** one of:
 
 | Kind | Asks | Answered by |
@@ -61,6 +61,10 @@ player's own: the next one starts at their midnight.
 - **Six different decks.** In a pair the popular one can come first or second, or the second would be a hint. Of two
   decks the easier question is first, by its hardness.
 - **At most one mulligan**, in about half of the dailies.
+- **Counts only of cards that matter to the other player** (owner, 2026-12-24): those that change what an opponent can do
+  by surprise. They get to an attack sooner, bring up a Benched Pokémon, get the Active out, recover cards, disrupt the
+  hand or Energy, add damage or heal, and any Stadium. The list is `web/scripts/drill/important.ts`; look through it when a
+  set comes out. Not plain search and draw, ACE SPECs or how many of a Pokémon (proposed). Energy counts are asked as before.
 - **No repeats within two weeks:** no count or tech twice, and no deck by the same clue. A deck isn't in the same place
   again within 3 days, where another can be asked (proposed).
 
@@ -362,6 +366,9 @@ Rayquaza's Boss's Orders: 2 or 3, which 98% play. The why shows the run and its 
 
 - **Not asked when the run is too wide to teach anything:** more than 2 counts for a card, more
   than 3 for basic Energy (first cut). Mega Excadrill's Judge runs from 0 to 3.
+- **The count next to the run is right too** when enough lists play it (owner, 2026-12-24): 15% of them, or 5% where the
+  usual count is 6 or more, since one off matters less there. Mega Excadrill's Metal: 15 to 17, though 80% play 15 or 16.
+  Never past the widths above, and never 0 beside more.
 - Not asked when the run holds both 0 and more: "none or one" is a card some builds skip.
 - The count in the list shown must be among the right counts.
 
@@ -378,6 +385,9 @@ What the first count questions settle (proposed):
 - **Every list played counts**, so a list many players copied counts each time. The two-week window
   is only for how often an archetype comes up.
 - **Only cards the list shown plays** are asked about, so 0 is never right until deck facts are.
+- **Stadiums** (owner, 2026-12-24) are asked about by name where a deck keeps to one: 80% or more of its lists with any play
+  that one only. Else it is "How many Stadiums does this deck play?", all kinds together, with none shown and the
+  usual ones in the why.
 - **"Energy in all"** is basic and special Energy together, with the wiggle room of basic Energy.
   It isn't asked of a list with a single Energy card. One special Energy is a card, 0 to 4.
 
@@ -411,14 +421,18 @@ new build doesn't have is shown at the end.
 
 What the first questions settle, where the rules above leave it open (proposed):
 - **3 to 10 counts different cards.** Copies are drawn one by one, so a card can come up again
-  and shows ×N, without counting as another card.
+  without counting as another card. At most 10 are shown with every copy: over that, copies go first, of the card with
+  the most (owner, 2026-12-24).
 - **"Other" and unnamed lists are left out of the model**, so the odds are among named archetypes.
 - **Recent** is the 14 days before the newest tournament, for how often an archetype comes up.
 - **An archetype question's why** (owner, 2026-12-22) is the fewest cards shown, up to three, that rule out the other decks:
   the right archetypes hold 90% or more of the lists that play them all, each archetype counting the same, and each
   right one plays them in 5% or more of its lists. An easy question rules out only its other choices. Of two or three
-  cards it also says what each could be alone, where that is one to three decks: "Alone, Risky Ruins could be Mega
-  Golisopod." A card more decks play isn't mentioned.
+  cards it also says which other decks they could be, for those that play a card of the clue that one to three decks play. Each
+  is named by the cards shown that point to it most, in the clue or not (owner, 2026-12-24): "Genesect alone could be
+  Toucannon. Pecharunt ex and Gravity Mountain together could be Sharpedo Toxtricity." Fewer cards will do when they point to it
+  at least 70% as much, so a card every deck plays doesn't pad them.
+- **A mulligan question doesn't say it is one** (owner, 2026-12-24): with fewer than 7 cards shown, that only confuses.
 - **Why the deck picked is wrong** (owner; `web/scripts/drill/misfits.ts`): after a wrong answer to any archetype or mulligan
   question, a line under the why names the cards shown that don't fit the deck picked, against the right one, or the
   likeliest of several: "Not Dragapult Dudunsparce: 18% of its lists play Crushing Hammer (92% of Dragapult lists do)." It

@@ -19,7 +19,13 @@ import {
   type SavedTournament,
 } from '../decklists/standings.ts'
 import { clueText, MOST_CLUES } from './clues.ts'
-import { type CountShare, type CountTopic, countTopics } from './counts.ts'
+import {
+  type CountShare,
+  type CountTopic,
+  countTopics,
+  isStadium,
+  playsOneStadium,
+} from './counts.ts'
 import { type CountShift, shiftFinder, shiftTopics } from './shifts.ts'
 import {
   type DeckFact,
@@ -170,6 +176,8 @@ export function sortOf(q: DrillQuestion | MarkedArchetypeQuestion): Sort | undef
 /** Different cards shown. */
 const FEWEST_CARDS = 3
 const MOST_CARDS = 10
+/** Cards shown, every copy counted (owner, 2026-12-24). */
+const MOST_SHOWN = 10
 /** A typed question's right answers, when they are variants of one deck. */
 const MOST_ANSWERS = 3
 /** Different cards an easy question shows beyond what it needs. */
@@ -388,6 +396,14 @@ function handOf(
   return { opening: [], shows, isMulligan, energy, extra: isEasy ? EXTRA_CARDS : 0 }
 }
 
+/** At most 10 cards with their copies: a copy of the card shown most goes first, so no card is lost. */
+export function fewCopies<T>(shown: [T, number][]): [T, number][] {
+  const few = shown.map(([card, n]): [T, number] => [card, n])
+  let over = few.reduce((sum, [, n]) => sum + n, 0) - MOST_SHOWN
+  for (; over > 0; over--) few.reduce((a, b) => (b[1] > a[1] ? b : a))[1]--
+  return few
+}
+
 /**
  * Draws copies from the deck, a Basic Pokémon first (but for a mulligan) and then in the mix of a real game's
  * first turns, until `ask` makes a question of them: from 3 different cards, tried at each new one,
@@ -405,7 +421,7 @@ function draw<T>(
   const size = () => shown.size + hand.energy.length
   const askNow = () =>
     size() >= FEWEST_CARDS && size() <= MOST_CARDS
-      ? ask([...shown, ...hand.energy.map((c): [Card, number] => [c, 1])])
+      ? ask(fewCopies([...shown, ...hand.energy.map((c): [Card, number] => [c, 1])]))
       : undefined
   let needed: number | undefined
   let isNew = shown.size > 0
@@ -705,7 +721,13 @@ export function questionWriter(
     const ofShifts = shiftTopics(archetype, inTime(ofBuilds.get(archetype) ?? []), db).filter(
       (s) => !ofFacts.some((f) => f.card === s.card && f.otherCard === s.otherCard),
     )
-    const made = [...ofFacts, ...ofShifts]
+    const oneStadium = playsOneStadium(
+      (ofBuilds.get(archetype) ?? []).map((e) => e.list),
+      db,
+    )
+    const made = [...ofFacts, ...ofShifts].filter(
+      (t) => oneStadium || !db.cardsByName(t.card).some(isStadium),
+    )
     topicsFromFacts.set(archetype, made)
     return made
   }

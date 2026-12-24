@@ -471,6 +471,11 @@ className="button-name cut">Skip</span>`, not bold, so the reader knows what to 
   as the text is from the left (Chrome's native one sits nearly on the edge).
 - **Text boxes show an example of what goes in them** as placeholder text (a decklist's
   first lines, the start of a log or record), so an empty box says what it wants.
+  Not in a quiz, where an example looks like the answer: say what goes in ("Deck archetype"), or 0 (owner, 2026-12-24).
+- **A search list that is cut short says how many more match** ("7 more: keep typing"), after the last one and not
+  looking like a choice, so nothing seems to be missing (owner, 2026-12-24).
+- **A box to type the answer in is focused from the start with a mouse** (owner, 2026-12-24), not on a touch screen, where
+  the keyboard would cover the rest.
 - **One filled accent button per task, for the action it's waiting on** (`button.primary`:
   Import, Open, Confirm, Next once it can be pressed). Everything else stays a plain button,
   so the next step stands out.

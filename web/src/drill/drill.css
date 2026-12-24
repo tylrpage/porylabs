@@ -128,18 +128,6 @@
   font-size: 0.75rem;
   text-align: center;
 }
-/* Flush in the card's corner, like the board's counts. */
-.drill-copies {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  padding: 0 0.45rem 0 0.6rem;
-  color: var(--text);
-  background: linear-gradient(135deg, transparent 0.35rem, var(--surface) 0.38rem);
-  border-bottom-right-radius: 0.4rem;
-  font-family: var(--display);
-  font-weight: 700;
-}
 .drill-close-up {
   width: min(24rem, calc(100vw - 2rem));
 }
@@ -161,6 +149,23 @@
   gap: 0.5rem;
   min-height: 2.9rem;
   text-align: left;
+}
+.drill-options.decks {
+  grid-template-columns: 1fr 1fr;
+}
+@media (max-width: 38rem) {
+  .drill-options.decks {
+    grid-template-columns: 1fr;
+  }
+}
+/* Not a deck to pick, so not a button's look. */
+.drill-more {
+  display: grid;
+  align-items: center;
+  min-height: 2.9rem;
+  margin: 0;
+  padding: 0 0.75rem;
+  border: 1px dashed var(--border);
 }
 .drill-options.counts {
   grid-template-columns: repeat(5, minmax(0, 4.5rem));

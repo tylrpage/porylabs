@@ -15,6 +15,9 @@ export type Difficulty = ArchetypeDifficulty | 'very hard'
 /** What a question about all Energy together is about, where others have a card's name. */
 export const ALL_ENERGY = 'Energy'
 
+/** And one about all Stadiums together. */
+export const ALL_STADIUMS = 'Stadiums'
+
 export interface CountShare {
   count: number
   /** 0 to 1, of the archetype's lists. */
@@ -34,7 +37,7 @@ export interface Thing {
   /** Limitless's name, or "Dragapult" where a fact or tech is about every Dragapult build. */
   archetype: string
   /** The card counted, or a tech question's right choice: its name, or a kind's print where a deck
-   *  fact is about one. `ALL_ENERGY` for all Energy. Null where the archetype is asked for. */
+   *  fact is about one. `ALL_ENERGY` for all Energy, `ALL_STADIUMS` for all Stadiums. Null where the archetype is asked for. */
   card: string | null
   /** The card shown that a deck fact starts from, named the same way. */
   otherCard: string | null
@@ -58,7 +61,7 @@ export interface AskedQuestion {
   /** The share of the archetype's lists that play each of a tech question's choices, in their order: shown on
    *  them once answered. */
   shares?: number[]
-  /** A print of each kind counted. None for all Energy. */
+  /** A print of each kind counted. None for all Energy or Stadiums. */
   kinds?: string[]
   /** Set when only the kind in `kinds` is counted. */
   oneKind?: true
@@ -94,8 +97,8 @@ const nameOf = (card: string, db: CardDb) => db.cardOfPrint(card)?.name ?? card
 /** "How many Dunsparce, of either kind, does this Mega Lucario deck play?" */
 export function asksText(drill: Drill, db: CardDb): string {
   const { type, archetype, card, otherCard, question } = drill
-  if (type === 'archetype') return 'Which deck is this?'
-  if (type === 'mulligan') return 'Your opponent mulligans. Which deck is this?'
+  // A mulligan isn't mentioned: with fewer than 7 cards shown, it only confuses (owner, 2026-12-24).
+  if (type === 'archetype' || type === 'mulligan') return 'Which deck is this?'
   if (type === 'tech')
     return otherCard
       ? `Which of these is this ${archetype} deck likely to play?`

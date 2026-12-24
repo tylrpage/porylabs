@@ -4,10 +4,11 @@
 
 import type { CardDb } from '../../src/cards/db.ts'
 import { type Daily, type DailyFile, dayAfter } from '../../src/drill/daily.ts'
-import type { Drill } from '../../src/drill/question.ts'
+import { ALL_STADIUMS, type Drill } from '../../src/drill/question.ts'
 import type { ArchetypeIcons, SavedTournament } from '../decklists/standings.ts'
 import { factArchetype } from './facts.ts'
 import { type Askable, pick, questionWriter, seeded, type Sort } from './questions.ts'
+import { isImportant } from './important.ts'
 import { fieldsOf, parts, thingKey } from './set.ts'
 
 /** The most played decks, by their places: a pair has one of these */
@@ -68,7 +69,14 @@ interface Written {
 
 export function dailyWriter(tournaments: SavedTournament[], db: CardDb, icons?: ArchetypeIcons) {
   const { archetypes, decks, askables } = questionWriter(tournaments, db, icons)
-  const all = askables().filter((a) => a.lists.length)
+  /** Counts only of cards that matter to the other player (owner, 2026-12-24), or of Energy. */
+  const matters = ({ sort, card }: Askable) => {
+    if ((sort !== 'count' && sort !== 'fact') || card === ALL_STADIUMS) return true
+    const [counted] = db.cardsByName(card!)
+    if (sort === 'fact' && counted?.kind === 'energy' && counted.basic) return true
+    return isImportant(card!, db)
+  }
+  const all = askables().filter((a) => a.lists.length && matters(a))
   const played = new Map(archetypes.map((a) => [a.name, a.played]))
   const deckOf = (a: Askable) => factArchetype(a.archetype)
   const weight = new Map<string, number>()

@@ -34,7 +34,7 @@ describe('the why of an archetype question', () => {
     ])
     const shown = cards('Judge', 'Risky Ruins', 'Chi-Yu')
     expect(whyOf(shown, ['Blaziken'], undefined, lists)).toBe(
-      'Blaziken is the only deck that plays both Risky Ruins and Chi-Yu (80% of its lists). Alone, Risky Ruins could be Golisopod and Chi-Yu could be Malamar.',
+      'Blaziken is the only deck that plays both Risky Ruins and Chi-Yu (80% of its lists). Risky Ruins alone could be Golisopod. Chi-Yu alone could be Malamar.',
     )
   })
 
@@ -60,7 +60,42 @@ describe('the why of an archetype question', () => {
       ['C', deck([70, 'Budew'], [30, 'Dawn'])],
     ])
     expect(whyOf(cards('Budew', 'Dawn'), ['Greninja'], undefined, lists)).toBe(
-      'Greninja is the only deck that plays both Budew and Dawn (100% of its lists). Alone, Budew could be A, B or C and Dawn could be C.',
+      'Greninja is the only deck that plays both Budew and Dawn (100% of its lists). Budew alone could be A or B. Dawn alone could be C.',
+    )
+  })
+
+  it('names each other deck by the cards shown that point to it most, not only those of the clue (owner, 2026-12-24)', () => {
+    // The clue is Genesect and Psychic. Every deck plays Poffin, so it is never named. Dusknoir plays Fez and Psychic
+    // always. Alone, Fez holds 1 of 1 + 0.15 + 0.15 of the other decks (77%): enough beside 100% for both together.
+    const field = (fez: number) =>
+      new Map([
+        ['Alakazam', deck([87, 'Genesect', 'Fez', 'Psychic', 'Poffin'], [13, 'Fez', 'Psychic'])],
+        ['Dusknoir', deck([100, 'Fez', 'Psychic', 'Poffin'])],
+        ['Lopunny', deck([fez, 'Fez', 'Poffin'], [100 - fez, 'Poffin'])],
+        [
+          'Toucannon',
+          deck([57, 'Genesect', 'Poffin'], [fez, 'Fez', 'Poffin'], [43 - fez, 'Poffin']),
+        ],
+      ])
+    const why = (fez: number) => {
+      const lists = field(fez)
+      const shown = cards('Genesect', 'Fez', 'Poffin', 'Psychic')
+      return whyOf(shown, ['Alakazam'], [...lists.keys()], lists)
+    }
+    expect(why(15)).toContain('Genesect alone could be Toucannon.')
+    expect(why(15)).toMatch(/ (Fez|Psychic) alone could be Dusknoir\./)
+  })
+
+  it('names two cards together where neither says it alone (owner, 2026-12-24)', () => {
+    // Of the other decks, only Toxtricity plays Pecharunt with Gravity Mountain; each alone holds 1 of 2 (50%).
+    const lists = new Map([
+      ['Zoroark', deck([100, 'Pecharunt', 'Gravity', 'Budew'])],
+      ['Toxtricity', deck([100, 'Pecharunt', 'Gravity'])],
+      ['Greninja', deck([100, 'Gravity', 'Budew'])],
+      ['Dragapult', deck([100, 'Pecharunt', 'Budew'])],
+    ])
+    expect(whyOf(cards('Pecharunt', 'Gravity', 'Budew'), ['Zoroark'], undefined, lists)).toContain(
+      'Pecharunt and Gravity together could be Toxtricity.',
     )
   })
 

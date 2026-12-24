@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { CardDb } from '../cards/db.ts'
 import { printLabel } from '../cards/ids.ts'
 import useCardImage, { highResImage } from '../components/useCardImage.ts'
@@ -24,6 +24,11 @@ export interface Decks {
   icons: Record<string, string[]>
 }
 
+/** A mouse, so a keyboard: typing needs no on-screen one, which would cover the cards. */
+const hasMouse = () =>
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(hover: hover) and (pointer: fine)').matches
+
 /**
  * One drill question: the cards shown, what it asks, and its answers. Once there is an `answer`, also
  * which were right and why, then `next`. Mount it per question (keyed).
@@ -45,20 +50,29 @@ export default function DrillQuestion({
 }) {
   const { type, question } = drill
   const heading = useRef<HTMLHeadingElement>(null)
-  // Keyboard and screen reader users start each question at its words.
-  useLayoutEffect(() => heading.current?.focus({ preventScroll: true }), [])
+  const section = useRef<HTMLElement>(null)
+  const asks = useId()
+  // Ready to type where there is a box for it (it is described by the question's words); else keyboard and
+  // screen reader users start at the words.
+  useLayoutEffect(() => {
+    const box = hasMouse() ? section.current?.querySelector('input') : null
+    ;(box ?? heading.current)?.focus({ preventScroll: true })
+  }, [])
   const isDeck = type === 'archetype' || type === 'mulligan'
   const misfit = isDeck && answer !== undefined && misfitLine(decks, drill, String(answer), db)
   return (
-    <section className="drill">
+    <section ref={section} className="drill">
       <ul className="drill-cards" aria-label="Cards shown">
-        {question.cards.map(({ print, count }) => (
-          <li key={print}>
-            <CardPicture print={print} count={count} db={db} />
-          </li>
-        ))}
+        {/* Every copy is a card of its own (owner, 2026-12-24). */}
+        {question.cards.flatMap(({ print, count }) =>
+          Array.from({ length: count }, (_, i) => (
+            <li key={`${print} ${i}`}>
+              <CardPicture print={print} db={db} />
+            </li>
+          )),
+        )}
       </ul>
-      <h2 ref={heading} tabIndex={-1}>
+      <h2 id={asks} ref={heading} tabIndex={-1}>
         {asksText(drill, db)}
       </h2>
       {!!question.kinds?.length && (
@@ -82,7 +96,7 @@ export default function DrillQuestion({
             className="counts"
           />
         ) : (
-          <TypedCount drill={drill} answer={answer} onAnswer={onAnswer} />
+          <TypedCount asks={asks} drill={drill} answer={answer} onAnswer={onAnswer} />
         )
       ) : question.choices ? (
         <Options
@@ -94,9 +108,10 @@ export default function DrillQuestion({
           }))}
           answer={answer}
           onAnswer={onAnswer}
+          className="decks"
         />
       ) : (
-        <TypedDeck drill={drill} decks={decks} answer={answer} onAnswer={onAnswer} />
+        <TypedDeck asks={asks} drill={drill} decks={decks} answer={answer} onAnswer={onAnswer} />
       )}
       {/* There from the start, so screen readers say it when it fills. */}
       <output className="drill-result">
@@ -125,19 +140,13 @@ export default function DrillQuestion({
 }
 
 /** A card as its picture. A tap opens it big, since many fit a phone only when small. */
-function CardPicture({ print, count = 1, db }: { print: string; count?: number; db: CardDb }) {
+function CardPicture({ print, db }: { print: string; db: CardDb }) {
   const [open, setOpen] = useState(false)
   const name = db.cardOfPrint(print)?.name ?? print
   return (
     <>
-      <button
-        type="button"
-        className="drill-card"
-        aria-label={count > 1 ? `${name}, ${count} copies` : name}
-        onClick={() => setOpen(true)}
-      >
+      <button type="button" className="drill-card" aria-label={name} onClick={() => setOpen(true)}>
         <CardImage print={print} db={db} />
-        {count > 1 && <span className="drill-copies">×{count}</span>}
       </button>
       {open && (
         <Dialog label={name} className="drill-close-up" onClose={() => setOpen(false)}>
@@ -198,12 +207,14 @@ function Options({
   answer,
   onAnswer,
   className = '',
+  children,
 }: {
   drill: Drill
   options: Option[]
   answer: Answer | undefined
   onAnswer: (answer: Answer) => void
   className?: string
+  children?: ReactNode
 }) {
   const isDone = answer !== undefined
   return (
@@ -225,6 +236,7 @@ function Options({
           </button>
         )
       })}
+      {children}
     </div>
   )
 }
@@ -262,16 +274,19 @@ function CardChoices({
   )
 }
 
-/** Decks offered while typing. */
-const MOST_FOUND = 8
+/** Decks offered while typing: with a mouse, enough for every one with "mega" in its name. */
+const MOST_FOUND = { mouse: 15, touch: 8 }
 
 /** Typing narrows every archetype down to a few to pick from. */
 function TypedDeck({
+  asks,
   drill,
   decks: { decks, icons },
   answer,
   onAnswer,
 }: {
+  /** The id of the question's words. */
+  asks: string
   drill: Drill
   decks: Decks
   answer: Answer | undefined
@@ -279,9 +294,11 @@ function TypedDeck({
 }) {
   const [text, setText] = useState('')
   const words = text.toLowerCase().split(' ').filter(Boolean)
-  const found = words.length
-    ? decks.filter((d) => words.every((w) => d.toLowerCase().includes(w))).slice(0, MOST_FOUND)
+  const matching = words.length
+    ? decks.filter((d) => words.every((w) => d.toLowerCase().includes(w)))
     : []
+  const found = matching.slice(0, hasMouse() ? MOST_FOUND.mouse : MOST_FOUND.touch)
+  const more = matching.length - found.length
   const { answers, odds } = drill.question
   const rights = answers as string[]
   const shown = answer === undefined ? found : [...new Set([...rights, String(answer)])]
@@ -297,7 +314,8 @@ function TypedDeck({
         >
           <input
             aria-label="Type a deck"
-            placeholder="Type a deck, such as Dragapult"
+            aria-describedby={asks}
+            placeholder="Deck archetype"
             className="drill-typed"
             autoComplete="off"
             autoCapitalize="off"
@@ -317,7 +335,11 @@ function TypedDeck({
         }))}
         answer={answer}
         onAnswer={onAnswer}
-      />
+      >
+        {answer === undefined && more > 0 && (
+          <p className="drill-more muted">{more} more: keep typing</p>
+        )}
+      </Options>
       {answer === undefined && words.length > 0 && !found.length && (
         <p className="muted">No deck by that name</p>
       )}
@@ -327,10 +349,12 @@ function TypedDeck({
 
 /** How much Energy: a number, since it goes well above 4. */
 function TypedCount({
+  asks,
   drill,
   answer,
   onAnswer,
 }: {
+  asks: string
   drill: Drill
   answer: Answer | undefined
   onAnswer: (answer: Answer) => void
@@ -354,7 +378,8 @@ function TypedCount({
     >
       <input
         aria-label="How many?"
-        placeholder="8"
+        aria-describedby={asks}
+        placeholder="0"
         inputMode="numeric"
         autoComplete="off"
         value={text}

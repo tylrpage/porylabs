@@ -143,6 +143,49 @@ describe('the daily', () => {
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
+  it('shows every copy as a card, and says how many more decks match what is typed (owner, 2026-12-24)', async () => {
+    const decks = file.decks
+    file.decks = [...Array.from({ length: 10 }, (_, i) => `Mega ${i}`), 'Ogerpon Meganium']
+    try {
+      await open()
+      fireEvent.change(await screen.findByRole('textbox', { name: 'Type a deck' }), {
+        target: { value: 'mega' },
+      })
+      const shown = within(screen.getByRole('list', { name: 'Cards shown' }))
+      expect(shown.getAllByRole('listitem')).toHaveLength(3)
+      // 8 of the 11 without a mouse.
+      expect(screen.getByText('3 more: keep typing')).toBeTruthy()
+      fireEvent.change(screen.getByRole('textbox', { name: 'Type a deck' }), {
+        target: { value: 'megan' },
+      })
+      expect(screen.queryByText(/more: keep typing/)).toBeNull()
+      expect(screen.getByRole('button', { name: 'Ogerpon Meganium' })).toBeTruthy()
+    } finally {
+      file.decks = decks
+    }
+  })
+
+  it('starts in the box with a mouse, and at the question without one', async () => {
+    const { unmount } = await open()
+    await screen.findByRole('textbox', { name: 'Type a deck' })
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: 'Which deck is this?' }),
+    )
+    unmount()
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    try {
+      await open()
+      const box = await screen.findByRole('textbox', { name: 'Type a deck' })
+      expect(document.activeElement).toBe(box)
+    } finally {
+      vi.stubGlobal('matchMedia', undefined)
+    }
+  })
+
   it('says so when the questions are missing, and can try again', async () => {
     await open(404)
     expect(await screen.findByRole('alert')).toHaveTextContent('npm run drill-dailies')
