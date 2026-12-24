@@ -1,9 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fixtureFetch } from '../cards/fixture.ts'
+import { fixtureCards, fixtureFetch } from '../cards/fixture.ts'
 import { type DailyFile, dayAfter, dayOf } from '../drill/daily.ts'
 import type { Drill } from '../drill/question.ts'
 import DecklistDrilling from './DecklistDrilling.tsx'
+
+// Before anything loads the cards, which are kept.
+const SMALL = 'https://assets.tcgdex.net/en/me/me01/131/low.webp'
+fixtureCards.find((c) => c.name === 'Ultra Ball')!.image = SMALL
 
 const cards = [
   { print: 'MEG-131', count: 2 },
@@ -163,6 +167,30 @@ describe('the daily', () => {
     } finally {
       file.decks = decks
     }
+  })
+
+  it('picks the first deck found with Enter, and nothing when none is (owner, 2026-12-24)', async () => {
+    await open()
+    const box = await screen.findByRole('textbox', { name: 'Type a deck' })
+    fireEvent.change(box, { target: { value: 'zzz' } })
+    fireEvent.submit(box.closest('form')!)
+    expect(screen.queryByText('Wrong')).toBeNull()
+    // Both decks have an r: Crustle is first.
+    fireEvent.change(box, { target: { value: 'r' } })
+    fireEvent.submit(box.closest('form')!)
+    expect(screen.getByText('Wrong')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Wrong Crustle/ })).toBeTruthy()
+  })
+
+  it('opens a card at full resolution, and the small one if that fails (owner, 2026-12-24)', async () => {
+    await open()
+    const list = within(await screen.findByRole('list', { name: 'Cards shown' }))
+    const [card] = list.getAllByRole('button')
+    fireEvent.click(card)
+    const big = () => within(screen.getByRole('dialog')).getByRole('img') as HTMLImageElement
+    expect(big().src).toBe('https://assets.tcgdex.net/en/me/me01/131/high.webp')
+    fireEvent.error(big())
+    expect(big().src).toBe(SMALL)
   })
 
   it('starts in the box with a mouse, and at the question without one', async () => {

@@ -148,31 +148,42 @@ function CardPicture({ print, db }: { print: string; db: CardDb }) {
       <button type="button" className="drill-card" aria-label={name} onClick={() => setOpen(true)}>
         <CardImage print={print} db={db} />
       </button>
-      {open && (
-        <Dialog label={name} className="drill-close-up" onClose={() => setOpen(false)}>
-          <CardImage print={print} db={db} big />
-        </Dialog>
-      )}
+      {open && <CloseUp print={print} db={db} onClose={() => setOpen(false)} />}
     </>
+  )
+}
+
+function CloseUp({ print, db, onClose }: { print: string; db: CardDb; onClose: () => void }) {
+  return (
+    <Dialog
+      label={db.cardOfPrint(print)?.name ?? print}
+      className="drill-close-up"
+      onClose={onClose}
+    >
+      <CardImage print={print} db={db} big />
+    </Dialog>
   )
 }
 
 function CardImage({ print, db, big }: { print: string; db: CardDb; big?: true }) {
   const card = db.cardOfPrint(print)
   const image = useCardImage(card)
+  const [noHigh, setNoHigh] = useState(false)
   if (!image.src)
     return (
       <span className="drill-no-image">
         {card?.name ?? 'Unknown card'} <small>{printLabel(print)}</small>
       </span>
     )
+  // Big, it is the full resolution one, over the small one until it loads, or instead of it if it can't.
+  const high = big && !noHigh ? highResImage(image.src) : undefined
   return (
     <img
-      key={image.src}
-      src={image.src}
-      srcSet={big && highResImage(image.src) ? `${highResImage(image.src)} 2x` : undefined}
+      key={high ?? image.src}
+      src={high ?? image.src}
+      style={high ? { backgroundImage: `url("${image.src}")` } : undefined}
       alt={card!.name}
-      onError={image.onError}
+      onError={high ? () => setNoHigh(true) : image.onError}
     />
   )
 }
@@ -198,6 +209,8 @@ interface Option {
   label: ReactNode
   /** Shown on it once answered. */
   share?: string
+  /** What a click does once answered: nothing if there is none. */
+  open?: () => void
 }
 
 /** Answers to click. Once answered, the right ones and a wrong pick are marked. */
@@ -219,7 +232,7 @@ function Options({
   const isDone = answer !== undefined
   return (
     <div className={`drill-options ${className}`}>
-      {options.map(({ value, label, share }) => {
+      {options.map(({ value, label, share, open }) => {
         const right = isRight(drill, value)
         const shows = isDone && (right || value === answer)
         return (
@@ -227,8 +240,8 @@ function Options({
             key={value}
             type="button"
             className={shows ? (right ? 'right' : 'wrong') : undefined}
-            disabled={isDone}
-            onClick={() => onAnswer(value)}
+            disabled={isDone && !open}
+            onClick={() => (isDone ? open?.() : onAnswer(value))}
           >
             {/* The spaces are for screen readers: the parts are apart anyway. */}
             {shows && <Mark right={right} />} {label}{' '}
@@ -241,7 +254,7 @@ function Options({
   )
 }
 
-/** A tech question's four cards. */
+/** A tech question's four cards. Once answered, a click opens one big. */
 function CardChoices({
   drill,
   db,
@@ -254,23 +267,28 @@ function CardChoices({
   onAnswer: (answer: Answer) => void
 }) {
   const choices = drill.question.choices as { print: string; name: string }[]
+  const [opened, setOpened] = useState<string>()
   return (
-    <Options
-      drill={drill}
-      options={choices.map(({ print, name }, i) => ({
-        value: name,
-        label: (
-          <span className="drill-choice-card">
-            <CardImage print={print} db={db} />
-            <span>{name}</span>
-          </span>
-        ),
-        share: shareText(drill.question.shares![i]),
-      }))}
-      answer={answer}
-      onAnswer={onAnswer}
-      className="cards"
-    />
+    <>
+      <Options
+        drill={drill}
+        options={choices.map(({ print, name }, i) => ({
+          value: name,
+          label: (
+            <span className="drill-choice-card">
+              <CardImage print={print} db={db} />
+              <span>{name}</span>
+            </span>
+          ),
+          share: shareText(drill.question.shares![i]),
+          open: () => setOpened(print),
+        }))}
+        answer={answer}
+        onAnswer={onAnswer}
+        className="cards"
+      />
+      {opened && <CloseUp print={opened} db={db} onClose={() => setOpened(undefined)} />}
+    </>
   )
 }
 
@@ -308,8 +326,8 @@ function TypedDeck({
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            // Enter picks only when there is nothing left to choose between.
-            if (found.length === 1) onAnswer(found[0])
+            // The first one, which looks chosen while typing.
+            if (found.length) onAnswer(found[0])
           }}
         >
           <input

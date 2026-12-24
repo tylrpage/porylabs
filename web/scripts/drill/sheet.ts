@@ -196,7 +196,7 @@ function countParts(q: CountQuestion, db: CardDb, id: string): Shown {
   const other = q.otherCard && (db.cardOfPrint(q.otherCard)?.name ?? q.otherCard)
   const upTo4 = q.type !== 'energy' && Math.max(...q.answers) <= 4
   return {
-    asks: `How many ${what} does this ${q.archetype} deck play?`,
+    asks: `How many ${what} does this ${q.named ?? q.archetype} deck play?`,
     answer: `${counted}${upTo4 ? options([0, 1, 2, 3, 4].map((n) => option(String(n), String(n)))) : NUMBER}`,
     rights: q.answers.map(String),
     right: `<p>Right: <strong>${countsText(q.answers)}</strong></p>

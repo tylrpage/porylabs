@@ -132,6 +132,7 @@
   width: min(24rem, calc(100vw - 2rem));
 }
 .drill-close-up img {
+  background-size: cover;
   display: block;
   clear: both;
   width: 100%;
@@ -157,6 +158,11 @@
   .drill-options.decks {
     grid-template-columns: 1fr;
   }
+}
+/* What Enter picks while typing. */
+.drill form:focus-within + .drill-options > button:first-child {
+  --edge: var(--accent-text);
+  --fill: color-mix(in oklch, var(--text) 10%, var(--surface));
 }
 /* Not a deck to pick, so not a button's look. */
 .drill-more {

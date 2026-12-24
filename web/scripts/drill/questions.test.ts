@@ -16,6 +16,7 @@ import {
   type ArchetypeDifficulty,
   questionWriter,
   seeded,
+  type CountQuestion,
   sortOf,
   writeQuestions,
   fewCopies,
@@ -658,6 +659,33 @@ describe('the clue of an archetype question', () => {
       expect(q.answers).toHaveLength(2)
       expect(names(q)).not.toContain('Makuhita')
     }
+  })
+})
+
+describe('a card that only another named variant plays (owner, 2026-12-24)', () => {
+  // 20 different lists of each variant before the newest two weeks, and 20 in them, by their Energy.
+  const variant = (name: string, cards: Record<string, number>, from: number) =>
+    Array.from({ length: 20 }, (_, i) =>
+      times(5, list(name, { ...TRAINERS, Riolu: 4, ...cards, 'Fighting Energy': from + i })),
+    ).flat()
+  const day = (date: string, from: number) =>
+    on(
+      date,
+      ...variant('Mega Lucario', { Dunsparce: 4, 'Mega Lucario ex': 3 }, from),
+      ...variant('Lucario Hariyama', { Makuhita: 3, Hariyama: 3, 'Mega Lucario ex': 3 }, from),
+    )
+  const { askables } = questionWriter([day('2026-11-20', 1), day('2026-12-20', 21)], db)
+
+  it('is asked about with the card that says which it is, and only what both are called', () => {
+    const found = askables().filter((a) => a.isAbsent && a.archetype === 'Lucario Hariyama')
+    const about = found.find((a) => a.card === 'Dunsparce' && a.otherCard === 'Hariyama')!
+    const question = about.ask(about.lists[0], seeded(1)) as CountQuestion
+    expect(question.named).toBe('Lucario')
+    expect(question.answers).toEqual([0])
+    expect(question.cards.map((c) => c.name)).toContain('Hariyama')
+    expect(question.why).toBe(
+      'Lucario decks with Hariyama rarely play Dunsparce: 0% do. Without Hariyama, 100% play Dunsparce.',
+    )
   })
 })
 

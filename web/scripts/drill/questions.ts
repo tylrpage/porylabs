@@ -50,6 +50,7 @@ import {
   RECENT_DAYS,
   rightAnswers,
 } from './model.ts'
+import { variationTopics } from './variations.ts'
 import { popularCards, type TechChoice, type TechTopic, techTopics } from './techs.ts'
 
 export { ARCHETYPE_DIFFICULTIES, type ArchetypeDifficulty, type Difficulty }
@@ -124,6 +125,8 @@ export interface CountQuestion {
   otherCard?: string
   /** Set when only the kind in `kinds` is counted, not every kind of the name. */
   oneKind?: true
+  /** What the question calls the deck where the cards are to say which variant it is: "Lucario". */
+  named?: string
   /** What a `fact`'s deck fact rests on. */
   evidence?: { older: Evidence; newer: Evidence }
 }
@@ -330,6 +333,11 @@ function sharesOwner(card: Card, archetype: string): boolean {
     .split(' ')
     .some((word) => word.endsWith("'s") && words.includes(word))
 }
+
+/** Whether both are ACE SPECs: a deck plays one at most, so seeing one says the other isn't there (owner,
+ *  2026-12-24). `asked` is a name or a kind's print. */
+const givesAceSpecAway = (asked: string, shown: Card, db: CardDb): boolean =>
+  !!shown.aceSpec && !!(db.cardOfPrint(asked) ?? db.cardsByName(asked)[0])?.aceSpec
 
 /** The Pokémon after all it evolves from, its Basic first. Undefined if the deck lacks one. */
 function lineOf(card: PokemonCard, deck: Deck): PokemonCard[] | undefined {
@@ -543,6 +551,8 @@ export interface Askable {
   card: string | null
   /** The card shown that a deck fact starts from, named the same way. */
   otherCard: string | null
+  /** Set when the right answer is that the deck doesn't play the card. */
+  isAbsent?: true
   /** The same for all that one deck fact lets be asked. */
   about: unknown
   /** Well-known lists it can be asked from, each as many times as it was played. Can be none. */
@@ -671,7 +681,10 @@ export function questionWriter(
     const usual = sharesIn(archetype)
     const deck: Deck = new Map(
       [...deckOf(list, db)].filter(
-        ([card, { listName }]) => !topic.counts(card) && (usual.get(listName) ?? 0) >= UNUSUAL,
+        ([card, { listName }]) =>
+          !topic.counts(card) &&
+          !givesAceSpecAway(topic.card, card, db) &&
+          (usual.get(listName) ?? 0) >= UNUSUAL,
       ),
     )
     const { type, card, kinds, answers, why, spread } = topic
@@ -708,6 +721,29 @@ export function questionWriter(
 
   const found = findFacts(byDate, db)
   const ofBuilds = Map.groupBy(entries, (e) => factArchetype(e.archetype))
+  /** What a list's variation rules out, of a deck's own lists, */
+  const variationsOf = (archetype: string): FactTopic[] =>
+    variationTopics(archetype, inTime(ofBuilds.get(archetype) ?? []), db)
+  /** and of its lists beside those of each named variant, called what both are: "Lucario". */
+  const variantTopicsOf = (archetype: string): (FactTopic & { named: string })[] => {
+    const own = byArchetype.get(archetype) ?? []
+    const known = new Set(factTopicsOf(archetype).map((t) => `${t.otherCard}|${t.card}`))
+    return enough.flatMap(([other, all]) => {
+      if (factArchetype(other) === factArchetype(archetype) || !areVariants(other, archetype))
+        return []
+      const words = other.split(' ')
+      const named = archetype
+        .split(' ')
+        .filter((word) => words.includes(word))
+        .join(' ')
+      return variationTopics(named, inTime([...own, ...all]), db).flatMap((t) => {
+        const key = `${t.otherCard}|${t.card}`
+        if (known.has(key)) return []
+        known.add(key)
+        return [{ ...t, named }]
+      })
+    })
+  }
   const topicsFromFacts = new Map<string, FactTopic[]>()
   const factTopicsOf = (archetype: string): FactTopic[] => {
     const known = topicsFromFacts.get(archetype)
@@ -725,8 +761,13 @@ export function questionWriter(
       (ofBuilds.get(archetype) ?? []).map((e) => e.list),
       db,
     )
-    const made = [...ofFacts, ...ofShifts].filter(
-      (t) => oneStadium || !db.cardsByName(t.card).some(isStadium),
+    const ofVariations = variationsOf(archetype).filter(
+      (v) =>
+        ![...ofFacts, ...ofShifts].some((t) => t.card === v.card && t.otherCard === v.otherCard),
+    )
+    // Whether a Stadium is played can be asked by its name, but how many only where there is one kind.
+    const made = [...ofFacts, ...ofShifts, ...ofVariations].filter(
+      (t) => t.answers[0] === 0 || oneStadium || !db.cardsByName(t.card).some(isStadium),
     )
     topicsFromFacts.set(archetype, made)
     return made
@@ -735,13 +776,14 @@ export function questionWriter(
   /** A question about this count, from a list that plays the card that changes it. */
   const askFactOf = (
     archetype: string,
-    topic: FactTopic,
+    topic: FactTopic & { named?: string },
     list: SavedList,
     random: () => number,
   ): CountQuestion | undefined => {
-    const made = handWith(topic.isGiven, (c) => !topic.hides(c), deckOf(list, db), db, random)
+    const shows = (c: Card) => !topic.hides(c) && !givesAceSpecAway(topic.card, c, db)
+    const made = handWith(topic.isGiven, shows, deckOf(list, db), db, random)
     if (!made || made.hand.opening.some((c) => c.name === topic.card)) return undefined
-    const { card, kinds, answers, why, spread, otherCard, oneKind, link } = topic
+    const { card, kinds, answers, why, spread, otherCard, oneKind, link, named } = topic
     return draw(made.hand, made.drawn, db, random, (shown) => ({
       type: 'fact',
       difficulty: 'very hard',
@@ -754,6 +796,7 @@ export function questionWriter(
       spread,
       otherCard,
       ...(oneKind && { oneKind }),
+      ...(named && { named }),
       ...(link && { evidence: { older: link.older, newer: link.newer } }),
     }))
   }
@@ -814,18 +857,24 @@ export function questionWriter(
     random: () => number,
   ): TechQuestion | undefined => {
     const deck = deckOf(list, db)
-    const { given, right, card, why, shows } = topic
+    const { given, right, card, why } = topic
+    const isAceSpec = ({ print }: { print: string }) => !!db.cardOfPrint(print)!.aceSpec
+    const shows = (c: Card) => topic.shows(c) && !givesAceSpecAway(right.print, c, db)
     const made = given
       ? handWith(given.is, shows, deck, db, random)
       : { hand: ANY_HAND, drawn: new Map([...deck].filter(([c]) => shows(c))) as Deck }
     if (!made || made.hand.opening.some((c) => c.name === db.cardOfPrint(right.print)!.name))
       return undefined
+    // Never one ACE SPEC beside another, shown or offered: only one of them can be played.
+    const hasAceSpec = isAceSpec(right) || [...made.drawn.keys()].some((c) => c.aceSpec)
     // Pokémon beside a Pokémon, so the right one doesn't stand out, and others only if those run out.
     const wrong = topic.wrong
+      .filter((w) => !hasAceSpec || !isAceSpec(w))
       .map((w) => ({ w, order: random() + (w.kind === right.kind ? 0 : 1) }))
       .sort((a, b) => a.order - b.order)
       .slice(0, WRONG_CHOICES)
       .map(({ w }) => w)
+    if (wrong.length < WRONG_CHOICES) return undefined
     const choices = [right, ...wrong]
       .map(({ print, name, share }) => ({ print, name, share }))
       .sort((a, b) => (a.name < b.name ? -1 : 1))
@@ -1022,6 +1071,7 @@ export function questionWriter(
             archetype,
             card: topic.oneKind ? topic.kinds[0] : topic.card,
             otherCard: topic.otherCard,
+            ...(topic.answers[0] === 0 && { isAbsent: true as const }),
             about: topic.fact ?? `${archetype} ${topic.card}`,
             lists: known.filter((l) => isRightIn(topic, l)),
             ask: (list: SavedList, random: () => number) =>
@@ -1043,7 +1093,20 @@ export function questionWriter(
         ]
       },
     )
-    return [...ofArchetypes, ...ofGroups]
+    const ofVariants = archetypes.flatMap(({ name: archetype, known }) =>
+      variantTopicsOf(archetype).map((topic): Askable => ({
+        sort: 'fact',
+        difficulty: 'very hard',
+        archetype,
+        card: topic.card,
+        otherCard: topic.otherCard,
+        isAbsent: true,
+        about: `${topic.named} ${topic.card}`,
+        lists: known.filter((l) => isRightIn(topic, l)),
+        ask: (list, random) => askFactOf(archetype, topic, list, random),
+      })),
+    )
+    return [...ofArchetypes, ...ofGroups, ...ofVariants]
   }
   return { archetypes, decks, askables, askArchetype, askCount, askFact, askTech, ...found }
 }

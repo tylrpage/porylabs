@@ -65,6 +65,8 @@ export interface AskedQuestion {
   kinds?: string[]
   /** Set when only the kind in `kinds` is counted. */
   oneKind?: true
+  /** What the question calls the deck, where the cards are to say which variant it is. */
+  named?: string
   /** The share of the archetype's lists that play each count, for the chart once answered. */
   spread?: CountShare[]
 }
@@ -112,7 +114,7 @@ export function asksText(drill: Drill, db: CardDb): string {
         ? ', of either kind,'
         : ''
   const what = card === ALL_ENERGY ? 'Energy in all' : `${nameOf(card!, db)}${which}`
-  return `How many ${what} does this ${archetype} deck play?`
+  return `How many ${what} does this ${question.named ?? archetype} deck play?`
 }
 
 /** What the chart of counts is of. The card a deck fact starts from is only said here, once answered. */

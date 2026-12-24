@@ -49,8 +49,8 @@ player's own: the next one starts at their midnight.
 
 | Place | Asks | About |
 |---|---|---|
-| 1 | Easy "Which deck is this?" | Any deck |
-| 2 | "Which of these do some of these decks play?" | Any deck |
+| 1 | "Which of these do some of these decks play?", the easiest (owner) | Any deck |
+| 2 | Easy "Which deck is this?" | Any deck |
 | 3 and 4 | Two medium or hard "Which deck is this?", mulligans among them | One popular deck, one less popular |
 | 5 and 6 | Two counts of different sorts: a card, Energy, or a count from a fact | One popular deck, one less popular |
 
@@ -519,6 +519,16 @@ What the first facts settle (proposed; `web/scripts/drill/facts.ts`):
 - **Cards shown:** the fact's card with all it evolves from (or its Basic and Rare Candy), then others up to 5. The
   fact's other cards, and the evolution line of what is counted, aren't shown unless the card needs them.
 - **A fact about a kind** asks how many "of this kind", with its picture.
+- **Which variation** (owner, 2026-12-24; `web/scripts/drill/variations.ts`): how many of a card that one variation of the deck
+  plays, where a card shown says it is another, so the answer is 0. It compares the lists with the card shown to those
+  without it: at most 12% of the first play the other card, at least half of the second, and 10% of them all. 5% of Mega
+  Rayquaza lists with Ethan's Ho-Oh ex play Area Zero Underdepths, and 62% of those without. 15 different older lists on each
+  side, and newer ones must bear it out.
+  - **Named variants are variations too:** each is compared with the other one's lists, and the question names only what both
+    are, so the cards say which it is. "How many Buddy-Buddy Poffin does this Lucario deck play?" with Hariyama shown.
+  - In a daily any card can be asked about so, and a deck gives an answer of 0 as often as another (proposed).
+- **Never one ACE SPEC beside another** (owner, 2026-12-24), in any question: with one shown, no other is asked about or
+  offered, and at most one is among a tech question's choices.
 - **A card that only shifts a count is asked about too** (owner, 2026-12-22; `web/scripts/drill/shifts.ts`), as the same sort
   of question: most Dragapult decks play 3 Dragapult ex, but 97% of those with Blaziken ex play 2. It must shift the count
   as a count question's why requires (above), decks must play the counted card with it and without it, and the count most lists

@@ -33,6 +33,8 @@ const cardsOf = (i: number, n: number): Record<string, number> => ({
   ),
   [items[i].name]: 2,
   "Boss's Orders": 2,
+  'Night Stretcher': 2,
+  Switch: 1,
   ...(n % 4 === 0 && { 'Air Balloon': 1 }),
   'Basic Fire Energy': 7,
   // Tells the lists apart.
@@ -83,10 +85,10 @@ describe('the dailies', () => {
     expect(dailies).toHaveLength(14)
   })
 
-  it('ask an easy deck, a tech, two medium or hard decks, then two counts', () => {
+  it('ask a tech, an easy deck, two medium or hard decks, then two counts', () => {
     expect(
       failing(
-        ([easy, tech, ...rest]) =>
+        ([tech, easy, ...rest]) =>
           easy.type === 'archetype' &&
           easy.difficulty === 'easy' &&
           tech.type === 'tech' &&
@@ -146,6 +148,24 @@ describe('the dailies', () => {
         !(c.kind === 'trainer' && c.trainer === 'Stadium'),
     )
     expect(other.map((c) => c.name)).toEqual([])
+  })
+
+  it('never show or offer one ACE SPEC beside another (owner, 2026-12-24)', () => {
+    const isAce = (print: string) => !!db.cardOfPrint(print)?.aceSpec
+    const questions = [
+      ...dailies.flatMap((d) => d.questions),
+      ...writer.writeSamples(1).flatMap((s) => s.questions),
+    ]
+    const wrong = questions.filter(({ card, question }) => {
+      const choices = (question.choices ?? []).flatMap((c) =>
+        typeof c === 'string' ? [] : [c.print],
+      )
+      const asked = db.cardsByName(card ?? '')[0]?.aceSpec ? 1 : 0
+      const shown = question.cards.filter((c) => isAce(c.print)).length
+      const offered = choices.filter(isAce).length
+      return offered > 1 || (Math.max(asked, offered) > 0 && shown > 0)
+    })
+    expect(wrong.map((q) => `${q.archetype} ${q.card}`)).toEqual([])
   })
 
   it('know every card that matters by its name, and no ACE SPEC', () => {

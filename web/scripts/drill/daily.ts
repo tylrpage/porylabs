@@ -35,8 +35,9 @@ interface Pair {
 
 /** The shape of a daily (owner, 2026-12-24): change it here to try another length. */
 const SHAPE: { name: string; asks: Place | Pair }[] = [
-  { name: 'Easy deck', asks: { weights: { easy: 1 } } },
+  // The tech is the easiest (owner, 2026-12-24).
   { name: 'Tech', asks: { weights: { 'might-play': 1 } } },
+  { name: 'Easy deck', asks: { weights: { easy: 1 } } },
   {
     name: 'Medium or hard deck',
     // A mulligan is in about half of the dailies.
@@ -69,8 +70,10 @@ interface Written {
 
 export function dailyWriter(tournaments: SavedTournament[], db: CardDb, icons?: ArchetypeIcons) {
   const { archetypes, decks, askables } = questionWriter(tournaments, db, icons)
-  /** Counts only of cards that matter to the other player (owner, 2026-12-24), or of Energy. */
-  const matters = ({ sort, card }: Askable) => {
+  /** Counts only of cards that matter to the other player (owner, 2026-12-24), or of Energy, or whether this
+   *  variation of the deck plays a card at all. */
+  const matters = ({ sort, card, isAbsent }: Askable) => {
+    if (isAbsent) return true
     if ((sort !== 'count' && sort !== 'fact') || card === ALL_STADIUMS) return true
     const [counted] = db.cardsByName(card!)
     if (sort === 'fact' && counted?.kind === 'energy' && counted.basic) return true
@@ -114,6 +117,24 @@ export function dailyWriter(tournaments: SavedTournament[], db: CardDb, icons?: 
     const fits = all.filter(
       (a) => a.sort === sort && !(isHarder && a.difficulty === 'easy') && among.includes(deckOf(a)),
     )
+    // As often a card the deck plays as one it doesn't, whatever each deck has more of: else 0 would be the best guess.
+    const isAbsent = random() < 0.5
+    const wanted = fits.filter((a) => !!a.isAbsent === isAbsent)
+    return (
+      writeAmong(wanted, random, taken) ??
+      writeAmong(
+        fits.filter((a) => !wanted.includes(a)),
+        random,
+        taken,
+      )
+    )
+  }
+
+  const writeAmong = (
+    fits: Askable[],
+    random: () => number,
+    taken: Set<string>,
+  ): Written | undefined => {
     const byDeck = Map.groupBy(fits, deckOf)
     for (let i = 0; i < PICKS && byDeck.size; i++) {
       const deck = pick([...byDeck.keys()], (d) => weight.get(d)!, random)

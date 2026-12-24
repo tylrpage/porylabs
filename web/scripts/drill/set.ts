@@ -149,9 +149,17 @@ export function parts(q: DrillQuestion, decks: string[]): Pick<SetQuestion, 'que
       },
       made: { ...evidenceOf(q.evidence) },
     }
-  const { kinds, answers, oneKind } = q
+  const { kinds, answers, oneKind, named } = q
   return {
-    question: { cards, kinds, ...(oneKind && { oneKind }), answers, spread: q.spread, why },
+    question: {
+      cards,
+      kinds,
+      ...(oneKind && { oneKind }),
+      ...(named && { named }),
+      answers,
+      spread: q.spread,
+      why,
+    },
     made: { ...evidenceOf(q.evidence) },
   }
 }
