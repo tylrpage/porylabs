@@ -226,6 +226,11 @@ finds it, so which Items are prized no longer splits anything. The search checks
 itself: `Work::told_apart` lists cards a draw took as alike that a later position told
 apart. It must be empty.
 
+Before the player's first look at their deck, a card they saw go into it is no prize, and one they didn't may be. So
+ignored cards aren't alike where one's chance to be a prize is its own (`PrizeWeights`): drawn, each says something else of
+what is left in the deck. Until 2026-12-24 they were counted together there, and odds came out too low (0.338, not 12/35, on a board
+worked by hand in `draw_groups.rs`), or could have come out too high.
+
 **The bound** (`bound.rs`) is the most a position can still be worth: the chance that as many of the goal's
 cards as it counts aren't stuck in the prizes, weighed as the engine's own chance for the prizes is. It ends a
 position before any play is tried when it can't beat what another play is worth (0% when every copy is
@@ -298,7 +303,9 @@ for a later draw is worked by hand (`solver/src/solver/tests/draw_groups.rs`).
 - The bound counts what may come out of the prizes with every draw still to come, also where none is left.
 
 **Left out**, all of which can only lower the odds: a play whose only gain is a thinner deck,
-and what isn't known (above).
+and what isn't known (above). Of **what a play shows** the player, relevance reads one thing: that it shows cards of the deck
+while the prizes aren't known (above). Anything else a play is worth making for only because of what it shows would be left out,
+until the owner decides whether to read it. No question is known to be lower for it: @@SWEEP@@
 
 **Checks** (`tests/forward.rs`): against the exhaustive search, wherever both finish. It too plays no card
 with no card file and stops where the player takes a Prize card (`odds_with_known_cards`), or both would be too high together; it asks only whether there is a file, not
@@ -376,17 +383,20 @@ in attacks, only Supporters have them, each needs another Stadium, one Stadium o
 test lists the boards left out: two that take each other's Ability away, where the engine stops. The
 suite asks the questions of 130 boards; the full run is by hand
 (`cargo test --lib every_pair_of -- --ignored --nocapture`, about an hour). On 2026-12-23, with #317, #318 and #310: 37,194 boards, 572,733 questions, 521,771 of them
-with every speed-up off too, in 61 minutes with other work beside it; none too big, and no odds are wrong. It fails on 15 questions
-on 9 boards, all the same on the code before #317:
-- 6 are **thinning the check doesn't see**: Hassel with Mega Rayquaza ex (67/72, the forward search 8/9) or with Metang (17/20, 4/5).
-  Their look at the top 4 attaches the Energy it finds and puts the others on the bottom, so Hassel's 8 are of a smaller deck.
-  Worked by hand, that is all of the gain. Without the look Hassel sees other cards, so the line doesn't go through the same.
+with every speed-up off too, in 61 minutes with other work beside it; none too big, and no odds are wrong. It fails on 9 questions,
+all the same on the code before #317 (6 more, Hassel with Mega Rayquaza ex or with Metang, were thinning the check didn't see until #288):
 - 9 are cards **counted as alike and told apart later**, their odds right: Scoop Up Cyclone with Waitress or with Grumpig, and
   Glass Trumpet with Waitress. **Still open** (#326).
 
 It also stops on boards with two cards whose text isn't read: `assert_right` allows for one (the cards with a step the player may
 leave, until #321).
 So are the boards of two copies of one card, 130 of them in the suite and all by hand (`every_two_copies`, 4 minutes: 432 boards, 5,537 questions, 4,929 of them with every speed-up off too, none wrong).
+
+**The prizes unknown** (#288): on the boards above the player has looked at their deck. The same boards are asked too as they are before
+that, the 6 prizes any of the deck's cards and 6 fillers, and each question for several things also for any one of them. 20 are in the
+suite, all by hand (`every_board_with_unknown_prizes`; `EVERY=7` asks one in 7). They take longer, and a question past
+3,000 positions of the plain reference is left out. @@RUN@@
+
 The suite's tests of words, pairs and parts take 10 to 11 s in all (2026-12-23, a little over #269's 10, which the owner accepted; they had grown to
 245 s with the card files, and were cut to 8 s).
 
@@ -400,6 +410,7 @@ after `cargo test --lib <name>`, from `solver/`:
 | `every_two_copies` | two copies of a card |
 | `a_board_with_a_card_to_draw` | the boards with a card to draw, one in 8 (with a filter all of them), and those of three cards |
 | `is_brought_by_every_kind` | a card known to be on the top or the bottom of the deck |
+| `every_board_with_unknown_prizes` | the boards of one card and of two, the prizes unknown |
 | `the_odds_fall_without_each` | every part of a word |
 
 Each takes a **filter**, and then asks every board a change to a card or a word can move: those with that card on
@@ -447,6 +458,7 @@ Boards picked and time, on 2026-12-23 with other runs beside each:
 | two copies | 4, 1 s | 42, not run | 444, 4 minutes |
 | a card to draw, three cards | 67, 12 s | 1,074, not run | 9,882 with a filter; without one 4 minutes |
 | top or bottom | 12, 1 s | not run | 2,662, 11 s |
+| prizes unknown | not run | not run | 44,696, @@FULL@@ |
 | parts | 20 parts, 7 minutes | not run | 154 parts, 17 minutes |
 
 `WORD=Draw` picks 13,535 of the pairs, 25 to 38 minutes at that rate. So every pair of a common word is left to the full run.
@@ -455,11 +467,23 @@ Boards picked and time, on 2026-12-23 with other runs beside each:
 with no list of boards or games. Where the forward search named a text as not supported, the reference is worked
 out again without that text too (`without_thinning_or`): odds lower by that and nothing else are listed apart, with the card. Only
 the test-only Unclassified Item, and until #321 the two test-only cards with a step the player may leave
-("You may …. If you do, …"), may be there (`assert_right`). A play only thins when the reference's line after it, played
-without it, still reaches the goal after every draw with which the line does (a choice that can't
-be answered the same, the player may answer in any way), and leaves
-no card more in the deck for a later draw. The reference's odds are then worked
-out again with those plays left out, and the forward search may not be below that.
+("You may …. If you do, …"), may be there (`assert_right`). The reference's odds are worked
+out again with the plays that only thin left out, and the forward search may not be below that.
+
+**A play only thins** when one line without it is as likely to reach the goal, were its deck as thin (#288). That line:
+- makes only plays that the line after the play makes too, by kind, card and the Basic under the Pokémon it is for, and none more
+  often. Otherwise two ways to the same card would each be needless because of the other. Which answers it gives is free.
+- is one line for all the outcomes of the play that its player can't tell apart. The engine plays it on the board without the play,
+  so it goes by what that player sees. Which outcome it is, the unknown prizes too, only shows in how likely each of its draws is.
+  So a play that shows the player something they then choose by does more than thin: on a board worked by hand, Poké Pad shows whether
+  Cyrano or Colress's Tenacity still finds its card.
+- never draws a card the play took out of the deck. When the hand goes into the deck, that is every card the play left in neither.
+  This is all it has of the play. So where a play leaves the cards of the deck counts for the play (a look that puts cards that don't help
+  on the bottom), and what the smaller deck gives doesn't (Hassel after Mega Rayquaza ex: 67/72 with the look, 8/9 without, and 76/81
+  with the Energy out of the deck as often).
+
+A pick that takes more cards than another answer is asked the same. Past 20,000 steps a play counts as needed, so a line
+too long to follow fails a test and hides nothing.
 
 **The speed report** (`tests/speed.rs`, by hand): which questions are over the target time, which
 search more than when last kept, whose positions cost more than usual, and which plays and draws

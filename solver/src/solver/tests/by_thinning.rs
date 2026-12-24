@@ -3,7 +3,7 @@
 
 use super::can_attack::{active, attach};
 use super::described::in_play;
-use super::every_word::{Board, InPlayNow};
+use super::every_word::{Board, Case, InPlayNow, MOST, assert_right, run};
 use super::inert::{SOLROCK, contents, play_first};
 use super::*;
 
@@ -249,6 +249,26 @@ fn a_search_that_shows_which_supporter_finds_its_card_isnt_thinning() {
     assert!(close(without, exhaustive), "{without}");
 }
 
+/// The forward search plays Poké Pad there too, though it finds nothing the goal asks for: relevance counts a play
+/// that shows cards of the deck while the prizes aren't known (`shows_prizes`). Without that rule the check has to say
+/// that the lower odds aren't thinning.
+#[test]
+fn the_forward_search_plays_a_search_for_the_prizes_it_shows() {
+    let case = Case {
+        cards: Vec::new(),
+        asleep: false,
+        moved: None,
+        board: prizes_unknown_board(
+            &[POKE_PAD, CYRANO, COLRESS],
+            &[MEGA_LUCARIO_EX, STADIUM, SOLROCK, SOLROCK],
+        ),
+        goals: vec![Goal::Or {
+            parts: vec![in_hand(MEGA_LUCARIO_EX, 1), in_hand(STADIUM, 1)],
+        }],
+    };
+    assert_right(&run(&[case], 1, false, MOST));
+}
+
 /// The same search before Carmine, who discards the hand and draws 5: the player learns the prizes and does
 /// the same whatever they are. The 9 cards of the deck are 8 once Poké Pad took one.
 #[test]
@@ -261,13 +281,16 @@ fn a_search_whose_prizes_change_nothing_the_player_does_only_thins() {
 
 /// Riolu Active, the prizes unknown: `deck`, 5 more Solrock and 6 fillers are the 9 cards of the
 /// deck and the 6 prizes, so Poké Pad always finds a Solrock.
-fn prizes_unknown(hand: &[&'static str], deck: &[&'static str; 4]) -> Session<'static> {
-    let board = Board {
+fn prizes_unknown_board(hand: &[&'static str], deck: &[&'static str; 4]) -> Board {
+    Board {
         pokemon: vec![pokemon(&[RIOLU])],
         hand: hand.to_vec(),
         deck: [&deck[..], &[SOLROCK; 5]].concat(),
         prizes_unknown: true,
         ..Board::default()
-    };
-    board.build()
+    }
+}
+
+fn prizes_unknown(hand: &[&'static str], deck: &[&'static str; 4]) -> Session<'static> {
+    prizes_unknown_board(hand, deck).build()
 }
