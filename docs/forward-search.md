@@ -59,6 +59,12 @@ field doesn't compile until it is described. Relevance names none of them. How e
   cards, every play that leaves more cards in the hand than it takes helps too: the hand may have
   enough cards but none to spare. An Ability that runs when its card is played from the hand takes that card
   as well (Meowth ex's search leaves no more than before), unless the card is wanted in play anyway.
+- **A card taken just to pay with** (#317). While anything still to come this turn can take cards of any kind from
+  the hand (a play that helps, or a step left of the play being made), every choice that takes cards into the
+  hand may take cards that don't matter, as many as its text allows beside the wanted ones: a search or a look,
+  from the deck or the discard pile, of a play still to be made or of the one being made. Why the play was made isn't asked
+  (Poké Pad played only to shuffle takes a Pokémon for Secret Box's cost). Whether a play is tried is the rule above. So
+  the cards that don't matter are told apart by which of those choices find them (`Relevant::pays`, `roomy`).
 - **Limits** are the engine's queries (`Limit::reached`). A limit on each Pokémon is a new one for a
   Pokémon that comes into play.
 
@@ -207,8 +213,8 @@ question took fewer positions: none of them has every copy of a wanted card priz
 
 **Merging.** Every other card is **ignored**, and a draw counts ignored cards by **kind**:
 cards of a kind are alike for the rest of the turn. A play that makes more than one search
-(Hilda) may have room for ignored cards beside a wanted one, so the kinds are split by which of
-those searches find them, and only those searches take ignored cards. In the deck and the prizes
+(Hilda) may have room for ignored cards beside a wanted one, and any choice may take one to pay with (above), so
+the kinds are split by which of those searches find them, and only those take ignored cards. In the deck and the prizes
 more is alike: with no draw left that can help, a card there matters only if a search still
 finds it, so which Items are prized no longer splits anything. The search checks the claim
 itself: `Work::told_apart` lists cards a draw took as alike that a later position told
@@ -238,7 +244,8 @@ a floor too (`tests/forward.rs` cuts real questions off partway and checks it). 
 count a card that only draws with the ignored ones is never the end of the search: a later pass
 tells it apart.
 
-**Groups split on demand** ([ADR 0012](adr/0012-draw-groups-split-on-demand.md)). Two kinds of passes take turns.
+**Groups split on demand** ([ADR 0012](adr/0012-draw-groups-split-on-demand.md)). Two kinds of passes take turns
+(a third comes after them, below).
 A **coarse** pass starts each draw, and the look at the prizes, in few groups: by the classes the goal counts, and by
 cards seen going back into a deck the player doesn't know, whose chances are their own. Every other card counts together.
 
@@ -256,6 +263,12 @@ cards seen going back into a deck the player doesn't know, whose chances are the
   passes alone "2 Riolu and Makuhita" at Lucario 26 took 236,000 positions, not 68,000. A coarse pass gives way
   once the coarse ones have taken as many positions as the others (up to 25,000), then one for each 10 of theirs
   (`COARSE_FIRST`, `COARSE_SHARE`). Either kind uses what the other finished.
+
+**Cards to pay with come last** (#317). Telling the cards that don't matter apart by every search that could take one
+to pay with makes many more groups: the look at the prizes at Lucario 23 ("Riolu") has 6,514. So the coarse passes
+and the others take none just for that (`Relevant::more_to_pay`), and what they find is a floor. Where it reaches the bound it is the
+answer. Where nothing else is left out, the last passes (`Passes::ToPay`) take them, starting at the reach
+the others ended with. A search out of time before then has the odds it would have without the rule.
 
 The finished odds are the same without coarse passes: every small board of the word and pair checks is searched both
 ways (2026-12-22: 184,529 questions, none different), and a board where two hands of one group leave different decks

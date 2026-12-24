@@ -18,7 +18,8 @@
 //! line counts for a whole group only when no play on it read a card the group counts together (the
 //! engine's report, `Session::reads`) and no later draw on it goes by one (`Unseen`). The other
 //! passes tell every class apart at once, and finish the search. What one kind finished, the other
-//! uses.
+//! uses. Both leave out the cards taken only to pay for something (`Relevant::more_to_pay`); once that is
+//! all they leave out, the last passes take them (`Passes::ToPay`).
 //!
 //! **Bounds.** A position is only worked out as far as it can matter: `least` is what it has to
 //! beat, and once it can't, any value at most `least` will do. The bound (`bound.rs`) is the most
