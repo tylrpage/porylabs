@@ -191,6 +191,7 @@ describe('the report JSON', () => {
       notExact: { card: 'Basic Psychic Energy', draw: 'Energy Draw 2 Pokémon' },
     }
     const run = {
+      job: {},
       status: { kind: 'failed', message: 'NotExact', solver },
       cards: [],
     } as unknown as GoalRun
@@ -210,10 +211,12 @@ describe('the report JSON', () => {
     const report = (run: GoalRun | undefined) =>
       goalReport({ goal, goalText: '', run, db: null, solver: {} as Solver }).run
     expect(report(undefined)).toBe('notRun')
-    expect(report({ status: { kind: 'tooBig' }, cards: [] } as unknown as GoalRun)).toBe('tooBig')
-    expect(report({ status: { kind: 'running', since: 0 }, cards: [] } as unknown as GoalRun)).toBe(
-      'running',
+    expect(report({ job: {}, status: { kind: 'tooBig' }, cards: [] } as unknown as GoalRun)).toBe(
+      'tooBig',
     )
+    expect(
+      report({ job: {}, status: { kind: 'running', since: 0 }, cards: [] } as unknown as GoalRun),
+    ).toBe('running')
   })
 
   it('is downloaded as porylabs-report-<date>.json', () => {

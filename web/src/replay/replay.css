@@ -2366,6 +2366,11 @@ input.replay-title {
   margin: 0.15rem 0 0.3rem 1rem;
 }
 
+/* Dev only: the forward search's cap. */
+.forward-cap {
+  width: 5rem;
+}
+
 .goal-status {
   display: flex;
   flex-wrap: wrap;

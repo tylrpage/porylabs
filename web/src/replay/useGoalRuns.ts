@@ -4,14 +4,16 @@
 import { useCallback, useRef, useState } from 'react'
 import type { Card } from '../cards/types.ts'
 import type { AnalysisRunner, OddsJob } from '../game/analysis.ts'
+import type { Floor } from '../game/forward.ts'
 import type { GoalAnswer } from '../game/types/GoalAnswer'
 import type { SolverReport } from '../game/types/SolverReport'
 import type { ResolvedPart } from './goals.ts'
 
 export type RunStatus =
   | { kind: 'waiting' }
-  /** Since when, and the share finished as last reported (at `at`), for the time left. */
-  | { kind: 'running'; since: number; share?: { share: number; at: number } }
+  /** Since when, and the share finished as last reported (at `at`), for the time left; a
+   *  forward search's best odds so far. */
+  | { kind: 'running'; since: number; share?: { share: number; at: number }; floor?: Floor }
   | { kind: 'done'; answer: GoalAnswer }
   /** The search passed its position cap: the solver section names the widest draw. */
   | { kind: 'tooBig'; solver?: SolverReport }
@@ -20,6 +22,15 @@ export type RunStatus =
   | { kind: 'cancelled' }
   /** The run failed: why, and the solver section where it was raised (for Report error). */
   | { kind: 'failed'; message: string; solver?: SolverReport }
+  /** Dev only: a forward search ended, however it did, with the best odds it found (none: before
+   *  its first pass finished). `toldApart` null: it ended too early to say. */
+  | {
+      kind: 'forward'
+      ended: 'whole' | 'cap' | 'cancelled' | 'outOfMemory'
+      best?: Floor
+      toldApart: string[] | null
+      ms: number
+    }
 
 /** What a run needs, worked out at the goal's node. */
 export interface RunSpec {
@@ -34,6 +45,14 @@ export interface RunSpec {
 
 export interface GoalRun extends RunSpec {
   status: RunStatus
+}
+
+/** A forward search that ended before it could answer: what it had found by `now`. */
+const endedEarly = (r: GoalRun, ended: 'cancelled' | 'outOfMemory', now: number): GoalRun => {
+  const { status } = r
+  if (status.kind !== 'running') return { ...r, status: { kind: 'cancelled' } }
+  const { floor: best, since } = status
+  return { ...r, status: { kind: 'forward', ended, best, toldApart: null, ms: now - since } }
 }
 
 /** The page's runs, by goal id: runs survive moving between nodes; Cancel stops one. */
@@ -66,6 +85,28 @@ export function useGoalRuns(runner: AnalysisRunner) {
                 ? { ...r, status: { ...r.status, share: { share, at: Date.now() } } }
                 : r,
             ),
+          onFloor: (floor) =>
+            patch(id, (r) =>
+              r.status.kind === 'running' ? { ...r, status: { ...r.status, floor } } : r,
+            ),
+          onForward: (answer) => {
+            if (answer.kind === 'alreadyTrue') return done({ kind: 'done', answer })
+            const now = Date.now()
+            cancels.current.delete(id)
+            if (answer.kind === 'outOfMemory')
+              return patch(id, (r) => endedEarly(r, 'outOfMemory', now))
+            const { odds, positions, whole, toldApart } = answer
+            patch(id, (r) => ({
+              ...r,
+              status: {
+                kind: 'forward',
+                ended: whole ? 'whole' : 'cap',
+                best: { odds, positions },
+                toldApart,
+                ms: r.status.kind === 'running' ? now - r.status.since : 0,
+              },
+            }))
+          },
           onDone: (answer) => done({ kind: 'done', answer }),
           onTooBig: (solver) => done({ kind: 'tooBig', solver }),
           onNotAnsweredYet: () => done({ kind: 'notAnsweredYet' }),
@@ -87,7 +128,10 @@ export function useGoalRuns(runner: AnalysisRunner) {
   const cancel = (id: number) => {
     cancels.current.get(id)?.()
     cancels.current.delete(id)
-    patch(id, (r) => ({ ...r, status: { kind: 'cancelled' } }))
+    const now = Date.now()
+    patch(id, (r) =>
+      r.job.forward ? endedEarly(r, 'cancelled', now) : { ...r, status: { kind: 'cancelled' } },
+    )
   }
   const rerun = (id: number) => {
     const run = runs.get(id)

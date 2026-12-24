@@ -272,7 +272,8 @@ Replays and notes".
   100% only when exact. No partial number while a search runs: show the seconds so far, the
   estimated time left and Cancel instead (M6b 43: "Finding odds… 12s · about 20 s left").
   The estimate is rounded and appears only once it means something; never a progress bar or
-  a percent done, since the share behind it is rough.
+  a percent done, since the share behind it is rough. The dev-only forward search is the exception: its
+  odds so far show as "at least", since they never fall (`docs/replay-viewer.md`).
 - **The answer is the best line found, said once** (owner, 2026-12-03, M6a; 2026-12-04: the
   label above the number, and "With your choices: n%" under it, the odds of playing the
   options picked in the line tree, every draw weighted by its chance; looking at another draw

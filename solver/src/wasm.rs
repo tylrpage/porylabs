@@ -204,13 +204,19 @@ extern "C" {
     pub type StopCallback;
     #[wasm_bindgen(method, js_name = call)]
     fn call(this: &StopCallback, this_arg: &JsValue, positions: f64) -> bool;
+
+    /// A JS function told the odds found so far and the positions searched (`forward_search`).
+    pub type FloorCallback;
+    #[wasm_bindgen(method, js_name = call)]
+    fn call(this: &FloorCallback, this_arg: &JsValue, odds: f64, positions: f64);
 }
 
 /// The forward search's answer (`docs/forward-search.md`) to a goal of this turn: a
 /// `ForwardResult` as JSON. `stop`, if given, is asked every few hundred positions; true ends
 /// the search with the floor found so far (there is no clock in the WASM, so the caller keeps
-/// the time). Other arguments as for `odds`. Only the tool that asks both solvers
-/// (`web/scripts/solvers/`) calls it until the switch (ADR 0017).
+/// the time). `on_floor`, if given, is told the floor each pass ends with. Other arguments as
+/// for `odds`. Only the tool that asks both solvers (`web/scripts/solvers/`) and the Replay
+/// page's dev-only solver choice call it until the switch (ADR 0017).
 #[wasm_bindgen]
 pub fn forward_search(
     record: &str,
@@ -219,8 +225,9 @@ pub fn forward_search(
     cards: &str,
     going: Option<String>,
     stop: Option<StopCallback>,
+    on_floor: Option<FloorCallback>,
 ) -> Result<String, JsError> {
-    use crate::solver::forward::{ForwardResult, forward};
+    use crate::solver::forward::{Floor, ForwardResult, forward};
     let going = parse_going(going)?;
     let record = parse(record)?;
     let goal: crate::solver::Goal = serde_json::from_str(goal)?;
@@ -240,7 +247,12 @@ pub fn forward_search(
         stop.as_ref()
             .is_some_and(|f| f.call(&JsValue::NULL, positions as f64))
     };
-    let found = forward(&question, &stop, &mut |_| {}).map_err(|e| JsError::new(&e.to_string()))?;
+    let mut on_floor = |floor: &Floor| {
+        if let Some(f) = &on_floor {
+            f.call(&JsValue::NULL, floor.odds, floor.positions as f64)
+        }
+    };
+    let found = forward(&question, &stop, &mut on_floor).map_err(|e| JsError::new(&e.to_string()))?;
     Ok(serde_json::to_string(&ForwardResult::from(found))?)
 }
 

@@ -1,15 +1,9 @@
 // One question asked of one solver, as the page asks: the site's own call (`answerMessage`, its
 // position and memory caps) and the forward search's. The WASM must be loaded.
-import {
-  answerMessage,
-  MEMORY_CAP,
-  POSITION_CAP,
-  tooBigIfOutOfMemory,
-} from '../../src/game/analysis.ts'
+import { answerMessage, MEMORY_CAP, POSITION_CAP } from '../../src/game/analysis.ts'
+import { answerForward } from '../../src/game/forward.ts'
 import type { Attempt } from '../../src/game/types/Attempt'
-import type { ForwardResult } from '../../src/game/types/ForwardResult'
 import type { Thinning } from '../../src/game/types/Thinning'
-import * as wasm from '../../src/game/wasm/porylabs_solver.js'
 import type { Answer } from './compare.ts'
 
 export type Solver = 'site' | 'forward'
@@ -50,20 +44,8 @@ export function ask(job: Job): Answer {
       const odds = attempt.answer.kind === 'alreadyTrue' ? 1 : attempt.answer.odds
       return { odds, whole: true, seconds: seconds() }
     }
-    const json = tooBigIfOutOfMemory(
-      () =>
-        wasm.forward_search(
-          job.record,
-          job.node,
-          job.goal,
-          job.cards,
-          undefined,
-          () => seconds() > job.seconds,
-        ),
-      () => wasm.ran_out_of_memory(),
-    )
-    const found = JSON.parse(json) as ForwardResult | { kind: 'tooBig' }
-    if (found.kind === 'tooBig') return none('out of memory')
+    const found = answerForward({ ...job, horizon: 'thisTurn' }, job, () => {})
+    if (found.kind === 'outOfMemory') return none('out of memory')
     if (found.kind === 'alreadyTrue') return { odds: 1, whole: true, seconds: seconds() }
     const { odds, whole, toldApart } = found
     return { odds, whole, toldApart, seconds: seconds() }

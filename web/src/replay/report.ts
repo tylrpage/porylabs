@@ -25,7 +25,7 @@ type Import = Extract<Session, { kind: 'import' }>
 
 /** A goal's run as the report names it: its status, or `notRun` when it wasn't run since the
  *  page opened (its node not reached). */
-export type ReportRun = RunStatus['kind'] | 'notRun'
+export type ReportRun = Exclude<RunStatus['kind'], 'forward'> | 'notRun'
 
 /** A goal in the Replay: the goal, and its run's result as the card showed it. */
 export interface ReportGoal {
@@ -184,7 +184,8 @@ export function goalReport({
   db: CardDb | null
   solver: Solver
 }): ReportGoal {
-  const status = run?.status
+  // A forward search (dev only) isn't the site's answer: the report has the goal as not run.
+  const status = run?.job.forward || run?.status.kind === 'forward' ? undefined : run?.status
   const part: ReportGoal = {
     goal,
     goalText,

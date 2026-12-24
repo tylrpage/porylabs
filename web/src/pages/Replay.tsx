@@ -46,6 +46,7 @@ import type { Thinning } from '../game/types/Thinning'
 import type { PlayedPrints } from '../game/types/PlayedPrints'
 import type { Viewer as Seen } from '../game/types/Viewer'
 import { analysisEntries, analysisFrom, goalRunSpec } from '../replay/goalJob.ts'
+import { forwardCap, SITE_SOLVER, type SolverChoice } from '../replay/solverChoice.ts'
 import Analysis, {
   type AnalysisPlace,
   type GoalView,
@@ -1272,6 +1273,14 @@ function Viewer({
   const [runner] = useState(analysisRunner)
   useEffect(() => () => runner.dispose(), [runner])
   const goals = useGoalRuns(runner)
+  // Dev only: the solver each goal is asked of, by goal id. Kept by the page, never in the Replay.
+  const [solverChoices, setSolverChoices] = useState<ReadonlyMap<number, SolverChoice>>(new Map())
+  const solverOf = (id: number) => solverChoices.get(id) ?? SITE_SOLVER
+  /** A goal is gone: its run and its solver go too, since a new goal may take its number. */
+  const dropGoal = (id: number) => {
+    goals.forget(id)
+    setSolverChoices((m) => new Map([...m].filter(([goal]) => goal !== id)))
+  }
   const runCards = useMemo(() => analysisCards(db, record), [db, record])
   // A question answered off the board opens with its options unfolded over the board.
   const [questionOpen, setQuestionOpen] = useState(true)
@@ -1557,8 +1566,7 @@ function Viewer({
     const edited = { ...record, nodes: record.nodes.slice(0, newest) }
     const kept = <T extends { node: NoteAt }>(items: T[]) => items.filter((i) => i.node !== newest)
     setTapSaid(null)
-    // As deleting one does: a new goal may take its number.
-    for (const g of goalBook.goals) if (g.node === newest) goals.forget(g.id)
+    for (const g of goalBook.goals) if (g.node === newest) dropGoal(g.id)
     onEdit({
       record: edited,
       notes: kept(replayNotes?.notes ?? []),
@@ -1603,8 +1611,11 @@ function Viewer({
   // Goals live in the Replay on the main line (the start and the record's own nodes).
   const onMainLine = nodeShown === null || mainLine.has(nodeShown)
   /** What a run of these rows needs, at the node shown. */
-  const specOf = (goal: ReplayGoal): RunSpec | null =>
-    goalRunSpec(db, solver, record, analysisAt, entries, goal, runCards)
+  const specOf = (goal: ReplayGoal): RunSpec | null => {
+    const spec = goalRunSpec(db, solver, record, analysisAt, entries, goal, runCards)
+    const forward = import.meta.env.DEV ? forwardCap(solverOf(goal.id), goal.horizon) : undefined
+    return spec && forward ? { ...spec, job: { ...spec.job, forward } } : spec
+  }
   const allGoals = goalBook.goals
   const goalsHere = onMainLine ? allGoals.filter((g) => g.node === nodeShown) : []
   const canRun = analyst !== null && entries.length > 0
@@ -1642,8 +1653,13 @@ function Viewer({
     goalBook.onChange(allGoals.map((g) => (g.id === id ? { ...g, thinning } : g)))
     goals.forget(id)
   }
-  const deleteGoal = (id: number) => {
+  /** Dev only: the solver a goal is asked of; the goal reruns. */
+  const chooseSolver = (id: number, choice: SolverChoice) => {
+    setSolverChoices((m) => new Map(m).set(id, choice))
     goals.forget(id)
+  }
+  const deleteGoal = (id: number) => {
+    dropGoal(id)
     goalBook.onChange(allGoals.filter((g) => g.id !== id))
   }
   const noteGoal = (id: number, text: string | null) =>
@@ -2004,6 +2020,7 @@ function Viewer({
       onNote={noteGoal}
       onJump={jumpToGoal}
       lines={treeLines}
+      solvers={import.meta.env.DEV ? { of: solverOf, onChange: chooseSolver } : undefined}
       scroll={{
         top: () => analysisScroll.current,
         onScroll: (top) => {

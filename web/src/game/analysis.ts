@@ -4,6 +4,13 @@
 // it"). Runs queue and start in the order asked; Cancel stops the worker (a WASM call can't be
 // interrupted) and the next run gets a fresh one.
 import type { CardDb } from '../cards/db.ts'
+import {
+  answerForward,
+  orOutOfMemory,
+  type Floor,
+  type ForwardAnswer,
+  type ForwardCap,
+} from './forward.ts'
 import { cardDataFor, type GameRecord } from './solver.ts'
 import type { Attempt } from './types/Attempt'
 import type { GoalAnswer } from './types/GoalAnswer'
@@ -29,16 +36,22 @@ export interface OddsJob {
   going?: Going
   /** How much thinning the line rules try (none: all of it). */
   thinning?: Thinning
+  /** Dev only: ask the forward search instead (forward.ts), which takes no thinning. */
+  forward?: ForwardCap
 }
 
 /** A message sent to a worker: a run's job, the most positions it may search (none: no cap)
  *  and the most WASM memory it may hold, in bytes (none: no limit). */
 export type AnalysisMessage = OddsJob & { id: number; max?: number; maxMemory?: number }
-/** A worker's answer, an `Attempt` as JSON, or why it failed. */
 /** A run's answer (`json`, an `Attempt`) or error, or, while it goes, the share of it finished
- *  (0 to 1, never falling; docs/solver.md, "Running it"). */
+ *  (0 to 1, never falling; docs/solver.md, "Running it"). A forward search sends its floors and
+ *  its own answer instead. */
 export type AnalysisReply =
-  { id: number; json: string } | { id: number; error: string } | { id: number; share: number }
+  | { id: number; json: string }
+  | { id: number; error: string }
+  | { id: number; share: number }
+  | { id: number; floor: Floor }
+  | { id: number; forward: ForwardAnswer }
 
 /** What the runner needs of a worker (a Web Worker, or a stand-in). */
 export interface WorkerLike {
@@ -48,7 +61,20 @@ export interface WorkerLike {
   terminate(): void
 }
 
-/** A worker's answer to a message, with the WASM loaded: JSON, or it throws. `onShare` is
+/** Runs a message's job, with the WASM loaded, and sends its replies: what it reports as it goes,
+ *  then its answer or its error. */
+export function replyTo(m: AnalysisMessage, send: (reply: AnalysisReply) => void): void {
+  const { id } = m
+  try {
+    if (m.forward)
+      send({ id, forward: answerForward(m, m.forward, (floor) => send({ id, floor })) })
+    else send({ id, json: answerMessage(m, (share) => send({ id, share })) })
+  } catch (e) {
+    send({ id, error: (e as Error).message ?? String(e) })
+  }
+}
+
+/** The site's solver's answer to a message, with the WASM loaded: JSON, or it throws. `onShare` is
  *  called with the share of the run finished as it goes. A run that ran the WASM out of memory
  *  answers Too big. */
 export function answerMessage(m: AnalysisMessage, onShare?: (share: number) => void): string {
@@ -74,16 +100,11 @@ export function answerMessage(m: AnalysisMessage, onShare?: (share: number) => v
  *  answer: running out of memory reads "Too big for now", never a crash (docs/solver.md,
  *  "Running it"). Any other error is thrown on. */
 export function tooBigIfOutOfMemory(run: () => string, ranOut: () => boolean): string {
-  try {
-    return run()
-  } catch (e) {
-    if (!ranOut()) throw e
-    const tooBig: Attempt = {
-      kind: 'tooBig',
-      solver: { draws: [], harmless: [], tooBig: { draws: 0, positions: 0, memory: true } },
-    }
-    return JSON.stringify(tooBig)
+  const tooBig: Attempt = {
+    kind: 'tooBig',
+    solver: { draws: [], harmless: [], tooBig: { draws: 0, positions: 0, memory: true } },
   }
+  return orOutOfMemory(run, ranOut, () => JSON.stringify(tooBig))
 }
 
 export interface RunEvents {
@@ -92,6 +113,10 @@ export interface RunEvents {
   /** The share of the run finished so far (0 to 1, never falling), for the time left. */
   onShare?(share: number): void
   onDone(answer: GoalAnswer): void
+  /** A forward search's best odds so far, as each pass finishes. */
+  onFloor?(floor: Floor): void
+  /** A forward search ended by itself: the answer, or its cap, or out of memory. */
+  onForward?(answer: ForwardAnswer): void
   /** The search passed the position cap or the memory cap ("Too big for now"), or ran the
    *  WASM out of memory: the solver section names the widest draw the line rules built. */
   onTooBig(solver?: SolverReport): void
@@ -159,6 +184,8 @@ export function createAnalysisRunner(
     worker.onmessage = ({ data }) => {
       if (current?.worker !== worker || data.id !== id) return
       if ('share' in data) return run.events.onShare?.(data.share)
+      if ('floor' in data) return run.events.onFloor?.(data.floor)
+      if ('forward' in data) return end(() => run.events.onForward?.(data.forward))
       if ('error' in data) return end(() => run.events.onError(data.error))
       const attempt = JSON.parse(data.json) as Attempt
       if (attempt.kind === 'answer') end(() => run.events.onDone(attempt.answer))
@@ -203,13 +230,9 @@ function inThread(): WorkerLike {
     postMessage(m) {
       setTimeout(() => {
         if (stopped) return
-        let reply: AnalysisReply
-        try {
-          reply = { id: m.id, json: answerMessage(m) }
-        } catch (e) {
-          reply = { id: m.id, error: (e as Error).message ?? String(e) }
-        }
-        if (!stopped) worker.onmessage?.({ data: reply })
+        replyTo(m, (data) => {
+          if (!stopped) worker.onmessage?.({ data })
+        })
       })
     },
     terminate() {

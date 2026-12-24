@@ -1,6 +1,6 @@
 // The Analysis tab (docs/replay-viewer.md, "The Analysis tab" to "A result"): this node's
 // goals, each a card with its run's state or result, and the goal builder.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { CardDb } from '../cards/db.ts'
 import type { Card } from '../cards/types.ts'
 import CardName from '../components/CardName.tsx'
@@ -25,6 +25,8 @@ import {
   type ResolvedPart,
   horizonWords,
 } from './goals.ts'
+import { ForwardEnded, ForwardRunning, SolverSelect } from './ForwardGoal.tsx'
+import { forwardCap, type SolverChoice } from './solverChoice.ts'
 import GoalRows from './GoalRows.tsx'
 import { NoteText } from './NoteBox.tsx'
 import {
@@ -38,6 +40,7 @@ import {
   type ReplayGroup,
 } from './replay.ts'
 import { elapsed, timeLeft } from './timeLeft.ts'
+import { useNow } from './useNow.ts'
 import type { GoalRun, RunStatus } from './useGoalRuns.ts'
 import type { Solver } from '../game/solver.ts'
 import type { LineShown } from './lineTree.ts'
@@ -52,6 +55,12 @@ export interface TreeLines {
   pick(goal: number, key: string, value: number): void
   shown: LineShown | null
   onShow(line: LineShown): void
+}
+
+/** Dev only: which solver each goal is asked of (ForwardGoal.tsx). */
+export interface SolverChoices {
+  of(goal: number): SolverChoice
+  onChange(goal: number, choice: SolverChoice): void
 }
 
 /** A goal's horizon and, for a setup goal at node 0, going first or second; from the
@@ -111,6 +120,7 @@ export default function Analysis({
   onNote,
   onJump,
   lines,
+  solvers,
   scroll,
 }: {
   place: AnalysisPlace
@@ -130,6 +140,8 @@ export default function Analysis({
   onNote(id: number, text: string | null): void
   onJump(node: ReplayGoal['node']): void
   lines: TreeLines
+  /** None on the live site: no choice shows. */
+  solvers?: SolverChoices
   /** Where the tab was scrolled to, kept by the page (a phone's sheet reopens there). */
   scroll?: { top(): number; onScroll(top: number): void }
 }) {
@@ -206,6 +218,7 @@ export default function Analysis({
             setup={place.setup}
             editing={editing === id}
             lines={lines}
+            solvers={solvers}
             onCancel={() => onCancel(id)}
             onRerun={() => onRerun(id)}
             onEdit={() => setEditing(id)}
@@ -396,16 +409,6 @@ function HorizonLine({ when }: { when: GoalWhen }) {
   return <p className="muted small">If your opponent does nothing on their turn</p>
 }
 
-/** The time now, ticking once a second. */
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
-  return now
-}
-
 /** A goal running: the seconds so far, the estimated time left once it means something
  *  (`timeLeft.ts`), and Cancel. */
 function Running({
@@ -489,6 +492,7 @@ function GoalCard({
   setup,
   editing,
   lines,
+  solvers,
   onCancel,
   onRerun,
   onEdit,
@@ -504,6 +508,7 @@ function GoalCard({
   setup: SetupPlace | null
   editing: boolean
   lines: TreeLines
+  solvers?: SolverChoices
   onCancel(): void
   onRerun(): void
   onEdit(): void
@@ -516,6 +521,8 @@ function GoalCard({
   const { goal, words, run, available } = view
   const when: GoalWhen = { horizon: goal.horizon, going: goal.going ?? setup?.going ?? undefined }
   const status = run?.status ?? { kind: 'waiting' as const }
+  const choice = solvers?.of(goal.id)
+  const forward = choice && forwardCap(choice, goal.horizon)
   if (editing)
     return (
       <article className="goal-card cut" aria-label={words}>
@@ -533,7 +540,14 @@ function GoalCard({
       <p className="goal-words">{words}</p>
       <p className="muted small">{horizonWords(when)}</p>
       <HorizonLine when={when} />
-      {available && (
+      {import.meta.env.DEV && choice && (
+        <SolverSelect
+          choice={choice}
+          horizon={goal.horizon}
+          onChange={(c) => solvers?.onChange(goal.id, c)}
+        />
+      )}
+      {available && !forward && (
         <div className="condition">
           <ThinningSelect value={thinningOf(goal)} onChange={onThinning} />
         </div>
@@ -547,7 +561,15 @@ function GoalCard({
           <span className="muted">Too big for now</span>
         </p>
       )}
-      {status.kind === 'running' && <Running status={status} onCancel={onCancel} />}
+      {status.kind === 'running' &&
+        (import.meta.env.DEV && forward ? (
+          <ForwardRunning status={status} cap={forward} onCancel={onCancel} />
+        ) : (
+          <Running status={status} onCancel={onCancel} />
+        ))}
+      {import.meta.env.DEV && status.kind === 'forward' && (
+        <ForwardEnded status={status} onRerun={onRerun} />
+      )}
       {status.kind === 'cancelled' && (
         <p className="goal-status">
           <span className="muted">Cancelled</span>{' '}

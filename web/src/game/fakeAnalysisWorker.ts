@@ -2,6 +2,7 @@
 // `vi.stubGlobal('Worker', FakeWorker)`; it keeps the runs it's sent and the test answers them.
 import { act } from '@testing-library/react'
 import type { AnalysisMessage, AnalysisReply } from './analysis.ts'
+import type { Floor, ForwardAnswer } from './forward.ts'
 import type { GoalAnswer } from './types/GoalAnswer'
 import type { GoalOdds } from './types/GoalOdds'
 import type { SolverReport } from './types/SolverReport'
@@ -72,4 +73,19 @@ export function fail(message: string) {
   if (!run) throw new Error('No run is going')
   run.worker.answered++
   act(() => run.worker.onmessage!({ data: { id: run.job.id, error: message } }))
+}
+
+/** Reports the best odds so far of the oldest run still going, a forward search's. */
+export function floor(value: Floor) {
+  const [run] = running()
+  if (!run) throw new Error('No run is going')
+  act(() => run.worker.onmessage!({ data: { id: run.job.id, floor: value } }))
+}
+
+/** Ends the oldest run still going, a forward search, with this answer. */
+export function forwardAnswer(answer: ForwardAnswer) {
+  const [run] = running()
+  if (!run) throw new Error('No run is going')
+  run.worker.answered++
+  act(() => run.worker.onmessage!({ data: { id: run.job.id, forward: answer } }))
 }

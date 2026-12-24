@@ -697,6 +697,27 @@ a single point and the scrub buttons are disabled.
   search's prizes are a chance step.
 - A goal that already holds at the node: "Already true here", no number, no line tree.
 
+### The forward search, dev only
+
+Until the switch (ADR 0017), a dev build (`import.meta.env.DEV`) has a **Solver** choice on each goal
+card, "Site's solver" (the default) or "Forward search", so that two copies of a goal can be asked of
+both (`replay/ForwardGoal.tsx`, `replay/solverChoice.ts`, `game/forward.ts`). The live site has none of it.
+
+- The forward search has a **cap** in seconds (20 at first) or **No cap**. It has no memory cap. Changing
+  the solver or the cap reruns the goal.
+- While it runs: the time so far, the time until the cap if it has one, and the best odds so far, "at least
+  12.3%", rising as each pass finishes. With no cap there is no estimate: how many passes are left can't
+  be known.
+- It ends with the odds when whole, else "at least", with the positions, the time and a warning naming any
+  cards told apart later. The cap, Cancel and running out of memory keep the best odds found; the last two
+  can't say whether cards were told apart, since only the search's own answer does.
+- "At least" odds are rounded down, to a tenth of a percent.
+- It answers this turn's goals only: the choice is off for any other. It never thins, so its card has no thinning
+  choice; compare it with the site's solver at "No thinning".
+- The choice and the cap last until you leave the page: they are in no Replay, Replay file, share link or
+  report. A report has the goal as not run.
+- No line is shown: `ForwardResult` has none.
+
 ### A result
 
 Top to bottom:
