@@ -210,7 +210,7 @@ card that added it. Read the doc comment before using a word.
 | `search(Deck, filter, exactly(n), DeckTop)` | "Search your deck for 2 cards, shuffle your deck, then put those cards on top of it in any order": it shuffles the rest itself (no `shuffle_deck()` after it); with more than one card, a `DeckOrder` choice at a time, from the top down | Ciphermaniac's Codebreaking |
 | `search(Hand, filter, exactly(n), DeckTop)` | "put a card from your hand on top of your deck": a `Search` choice among the hand's cards, no shuffle, fine with an empty deck; the hand goes nowhere else so far | Academy at Night |
 | `shuffle_deck()` | Then, shuffle your deck. | Ultra Ball |
-| `put_this_pokemon_onto_your_bench()` | "Put this Pokémon onto your Bench." of an Ability used from the hand (`.used_from_your_hand()`): whatever its stage; not played from the hand, so "when you play this Pokémon" doesn't fire; full Bench: would do nothing. Not known to the solver until #320 | Talonflame ex |
+| `put_this_pokemon_onto_your_bench()` | "Put this Pokémon onto your Bench." of an Ability used from the hand (`.used_from_your_hand()`): whatever its stage; not played from the hand, so "when you play this Pokémon" doesn't fire; full Bench: would do nothing | Talonflame ex |
 | `shuffle_hand_into_deck()` | shuffle your hand into your deck | Lillie's Determination |
 | `.each_player()` (on a shuffle of the hand or a draw) | "Each player …", yours first | Judge |
 | `draw(n)` | draw n cards | Lillie's Determination |
@@ -392,7 +392,7 @@ card that added it. Read the doc comment before using a word.
 | `once_per_turn(script)` | "Once during your turn" (each Pokémon once; a bare script is an Ability with no limit) | Dudunsparce |
 | `.when_played_from_hand_to_bench()` | "when you play this Pokémon from your hand onto your Bench": the put-onto-a-Bench trigger for this Pokémon, onto your Bench, played from the hand (a `playBasic`; never Precious Trolley or Buddy-Buddy Poffin) | Meowth ex |
 | `.when_played_from_hand_to_evolve()` | "when you play this Pokémon from your hand to evolve 1 of your Pokémon" (Rare Candy too) | Kadabra |
-| `.used_from_your_hand()` | "Once during your turn, if this Pokémon is in your hand, …, you may use this Ability.": used from the hand by the same command, each copy its own; never in play (`NotInHand`), and what removes the Abilities of Pokémon in play doesn't reach it. Not known to the solver until #320 | Talonflame ex |
+| `.used_from_your_hand()` | "Once during your turn, if this Pokémon is in your hand, …, you may use this Ability.": used from the hand by the same command, each copy its own; never in play (`NotInHand`), and what removes the Abilities of Pokémon in play doesn't reach it | Talonflame ex |
 | `.may()` | "you may use this Ability" (a `May` choice; triggered Abilities only) | Meowth ex |
 | `.knocks_out_itself()` | an Ability that requires the Pokémon using it to Knock Out itself (a mark Damp reads; the Knock Out isn't a step yet) | test-only Knock Out Draw Test Pokémon |
 | `.only_one_per_turn_named("Last-Ditch")` | "more than 1 Ability that has "Last-Ditch" in its name", or the whole name ("more than 1 Lunar Cycle Ability each turn") | Meowth ex |

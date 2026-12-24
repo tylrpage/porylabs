@@ -172,7 +172,7 @@ pub(crate) enum How {
     Found,
     /// Every one that passes.
     All,
-    /// The Pokémon whose Ability it is, or its cards.
+    /// The Pokémon whose Ability it is, or its cards; of one used from the hand, that card alone.
     This,
 }
 
@@ -322,6 +322,9 @@ pub(crate) struct Play<'a> {
     pub(crate) at: At,
     /// `None`: the player plays it.
     pub(crate) fires: Option<Fires<'a>>,
+    /// Making it takes its card from the hand, whatever its steps move: a Trainer card is played, an
+    /// Ability used from there leaves its card where it is.
+    pub(crate) spends_its_card: bool,
     pub(crate) limits: Vec<Limit>,
     /// What must hold to play it.
     pub(crate) needs: Vec<Needs<'a>>,
@@ -837,6 +840,7 @@ impl Reader {
         Play {
             at,
             fires: None,
+            spends_its_card: false,
             limits: Vec::new(),
             needs,
             does,
@@ -858,6 +862,7 @@ impl Reader {
         let mut out = CardText::default();
         match effect {
             CardEffect::Item(script) => out.plays.push(Play {
+                spends_its_card: true,
                 limits: vec![Limit::ItemsLockedOut],
                 ..self.play(At::Hand, script)
             }),
@@ -865,6 +870,7 @@ impl Reader {
                 let mut limits = vec![Limit::Supporter];
                 limits.extend((!script.first_turn_going_first).then_some(Limit::NotTurn1));
                 out.plays.push(Play {
+                    spends_its_card: true,
                     limits,
                     ..self.play(At::Hand, script)
                 });
@@ -946,13 +952,9 @@ impl Reader {
         let mut limits = Vec::new();
         limits.extend(once_per_turn.then_some(Limit::EachPokemon));
         limits.extend(one_per_turn_named.map(Limit::Named));
-        let play = match used_from {
-            UsedFrom::InPlay => self.play(At::InPlay, script),
-            // Not described yet (#320), whatever it does.
-            UsedFrom::Hand => Play {
-                does: Does::not_known("an Ability used from the hand"),
-                ..self.play(At::Hand, script)
-            },
+        let at = match used_from {
+            UsedFrom::InPlay => At::InPlay,
+            UsedFrom::Hand => At::Hand,
         };
         Play {
             fires: trigger.as_ref().map(|trigger| match trigger {
@@ -963,7 +965,7 @@ impl Reader {
                 },
             }),
             limits,
-            ..play
+            ..self.play(at, script)
         }
     }
 }
@@ -1021,7 +1023,8 @@ pub(crate) fn describe(effect: &Effect) -> Does<'_> {
             }
             None => Does::not_known(MOVED_ELSEWHERE),
         },
-        Effect::BenchThis => Does::not_known("a Pokémon put onto the Bench by its own Ability"),
+        // The engine takes it from nowhere else, and room there is its to say, as for a search that Benches.
+        Effect::BenchThis => Does::moves([yours(&ANY, At::Hand, At::Bench, How::This, 1)]),
         Effect::ShuffleDeck => Does::moves([shuffled(Side::Yours)]),
         Effect::Look {
             count,
@@ -1327,6 +1330,7 @@ pub(crate) static GAME: LazyLock<Vec<Play<'static>>> = LazyLock::new(|| {
     let play = |at, limits, needs, moves: Vec<Move<'static>>| Play {
         at,
         fires: None,
+        spends_its_card: false,
         limits,
         needs,
         does: Does::moves(moves),

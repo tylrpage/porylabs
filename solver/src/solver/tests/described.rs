@@ -320,6 +320,7 @@ fn a_word_with_no_description_leaves_out_the_parts_that_use_it_and_names_them() 
 const ANOTHER_BOARD: &str = "`a_line_that_needs_the_word_is_lost_without_it`";
 const FROM_DECK: &str = "`from_deck::without_its_description_the_energy_is_never_attached`";
 const EVERY_WORD: &str = "no card here evolves early or from the deck; `every_word.rs` has the boards";
+const FROM_HAND: &str = "no Mega Evolution Pokémon ex is here; `from_the_hand.rs` has the boards";
 const DAMAGE: &str = "an attack's, after the goal is checked";
 const KNOCK_OUT: &str = "moves nothing; named for the Knock Out it may bring";
 const OPPONENTS: &str = "only the opponent's cards or Pokémon";
@@ -371,7 +372,7 @@ pub(super) const NO_DIFFERENCE: [(&str, &str); 43] = [
     ("Lasting", DAMAGE),
     ("Lockout", DAMAGE),
     ("Unclassified", "not known with nothing hidden"),
-    ("BenchThis", "not known with nothing hidden"),
+    ("BenchThis", FROM_HAND),
     ("if SupporterPlayed", "not known with nothing hidden"),
     ("if DrewCards", ANOTHER_BOARD),
     ("if Switched", "`plays::a_switch_wants_a_pokemon_it_can_bring_in`"),
@@ -492,7 +493,7 @@ fn mega_audino_active(hand: &[&'static str]) -> Session<'static> {
 }
 
 /// Talonflame ex's file with this as what its Ability does, still used from the hand.
-fn used_from_the_hand(does: impl Into<Script>) -> &'static CardDef {
+pub(super) fn used_from_the_hand(does: impl Into<Script>) -> &'static CardDef {
     let mut def = cards::of(TALONFLAME_EX).unwrap().clone();
     let CardEffect::Pokemon(pokemon) = &mut def.effect else {
         unreachable!("a Pokémon")
@@ -517,43 +518,23 @@ fn both_solvers(s: &Session, goal: &Goal) -> [(f64, Vec<String>); 2] {
     [(odds.odds, named), (by_rules, not_considered)]
 }
 
-/// An Ability used from the hand isn't described yet (#320): it is left out and named by both solvers,
-/// even where the engine shows it gets the goal, whether what it does is itself described (a draw) or not.
+/// The line rules read neither an Ability used from the hand nor what puts a card onto the Bench by its own
+/// text: they leave it out and name it, whatever it does. The forward search reads both.
 #[test]
-fn an_ability_used_from_the_hand_is_not_known_and_named() {
+fn the_line_rules_leave_out_and_name_an_ability_used_from_the_hand() {
     use crate::cards::dsl::{draw, put_this_pokemon_onto_your_bench};
     let s = mega_audino_active(&[TALONFLAME_EX]);
-    let named = format!("{TALONFLAME_EX}: an Ability used from the hand");
-    let left_out = [(0.0, vec![named]), (0.0, vec![TALONFLAME_EX.to_string()])];
+    let read = [(1.0, Vec::new()), (0.0, vec![TALONFLAME_EX.to_string()])];
     let bench = in_play(TALONFLAME_EX, Place::Bench);
-    assert_eq!(plain(&s, &bench), Some(1.0));
-    assert_eq!(both_solvers(&s, &bench), left_out);
-    let more = in_hand(HARIYAMA, 6);
-    let draws = used_from_the_hand(draw(1));
-    cards::with_instead(draws, || {
-        assert_eq!(plain(&s, &more), None, "6 in hand already");
-        let more = in_hand(HARIYAMA, 7);
-        assert_eq!(plain(&s, &more), Some(1.0));
-        assert_eq!(both_solvers(&s, &more), left_out);
+    assert_eq!(both_solvers(&s, &bench), read);
+    cards::with_instead(used_from_the_hand(draw(1)), || {
+        assert_eq!(both_solvers(&s, &in_hand(HARIYAMA, 7)), read);
     });
     let benches = used_from_the_hand(put_this_pokemon_onto_your_bench());
-    cards::with_instead(benches, || assert_eq!(both_solvers(&s, &bench), left_out));
+    cards::with_instead(benches, || assert_eq!(both_solvers(&s, &bench), read));
 }
 
-/// "Put this Pokémon onto your Bench" by itself, in an Item's text: not known either, and named.
-#[test]
-fn a_pokemon_put_onto_the_bench_by_its_own_text_is_not_known_and_named() {
-    let mut def = cards::of(UNCLASSIFIED_ITEM).unwrap().clone();
-    def.effect = CardEffect::Item(cards::dsl::put_this_pokemon_onto_your_bench().into());
-    cards::with_instead(Box::leak(Box::new(def)), || {
-        let s = mega_audino_active(&[UNCLASSIFIED_ITEM, RIOLU]);
-        let named = format!("{UNCLASSIFIED_ITEM}: a Pokémon put onto the Bench by its own Ability");
-        let left_out = [(1.0, vec![named]), (1.0, vec![UNCLASSIFIED_ITEM.to_string()])];
-        assert_eq!(both_solvers(&s, &in_play(RIOLU, Place::Bench)), left_out);
-    });
-}
-
-/// Only the use from the hand is left out: the card still evolves a Pokémon as the game says.
+/// The line rules leave out only the use from the hand: the card still evolves a Pokémon as the game says.
 #[test]
 fn a_card_with_an_ability_used_from_the_hand_still_evolves() {
     use crate::cards::testing::with_discard_pile;

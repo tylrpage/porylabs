@@ -258,7 +258,7 @@ impl Effect {
             Effect::Search {
                 to: Zone::DeckTop, ..
             } => EffectFacts::UNKNOWN,
-            // Not described yet (#320): a Pokémon into play that no card of the deck or the hand is
+            // No line rule reads it: a Pokémon into play that no card of the deck or the hand is
             // chosen for.
             Effect::BenchThis => EffectFacts::UNKNOWN,
             Effect::Search {
@@ -593,8 +593,8 @@ impl Effect {
     }
 }
 
-/// An Ability's script, as the readers of scripts take it. One used from the hand isn't described yet
-/// (#320): it is read as one step nobody knows, whatever its own steps are, so that no reader takes it
+/// An Ability's script, as the readers of scripts take it. No line rule reads one used from the hand: it is
+/// read as one step nobody knows, whatever its own steps are, so that no reader takes it
 /// for one used in play or for one that does nothing.
 pub(crate) fn ability_script(ability: &'static Ability) -> &'static Script {
     static NOT_KNOWN: LazyLock<Script> = LazyLock::new(|| Effect::Unclassified.into());

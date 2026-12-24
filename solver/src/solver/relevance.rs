@@ -586,6 +586,12 @@ fn is_pokemon_spot(at: At) -> bool {
     in_play(at) && !matches!(at, At::Attached(_) | At::Stadium)
 }
 
+/// Whether the move takes only the card whose text it is, from outside play: with it in play, its Pokémon
+/// moves with all its cards.
+fn moves_its_own_card(m: &Move) -> bool {
+    m.how == How::This && !in_play(m.from)
+}
+
 fn same_place(a: At, b: At) -> bool {
     std::mem::discriminant(&a) == std::mem::discriminant(&b)
 }
@@ -828,9 +834,11 @@ impl<'a> Relevance<'a> {
                 let from_outside =
                     |m: &&&Move| m.whose.yours() && is_pokemon_spot(m.to) && !self::in_play(m.from);
                 let moves = ahead.iter().filter(from_outside);
+                let used = s.ability_in_use().and_then(listed);
+                let of = self.prints.iter().position(|(p, ..)| Some(*p) == used);
                 let each = moves.flat_map(|m| {
-                    let passing = self.prints.iter().filter(|(_, _, c, _)| m.cards.passes(c));
-                    passing.map(|(p, ..)| (*p, (m.from, m.to)))
+                    let passing = (0..self.prints.len()).filter(move |&i| self.takes(m, of, i));
+                    passing.map(|i| (self.prints[i].0, (m.from, m.to)))
                 });
                 each.collect()
             },
@@ -917,7 +925,8 @@ impl<'a> Relevance<'a> {
             now.runs = (0..self.prints.len()).map(|i| self.runs(&now, i)).collect();
             now.stadium_runs = self.stadium_runs(&now);
             let runs = now.runs.iter().flatten().chain(&now.stadium_runs);
-            let plays = now.game.iter().copied().chain(runs.map(|run| &**run));
+            let game = now.game.iter().map(|play| (None, *play));
+            let plays = game.chain(runs.map(|run| (run.of, &**run)));
             let mut joins: Vec<(usize, (At, At))> = Vec::new();
             for (i, (print, _, card, _)) in self.prints.iter().enumerate() {
                 for &(_, (from, to)) in turn.arriving.iter().filter(|(p, _)| p == print) {
@@ -927,14 +936,14 @@ impl<'a> Relevance<'a> {
                     }
                 }
             }
-            for m in plays.flat_map(|play| &play.does.moves) {
+            for (of, m) in plays.flat_map(|(of, play)| play.does.moves.iter().map(move |m| (of, m))) {
                 let already_there = in_play(m.from) && m.from != At::Stack;
                 if !m.whose.yours() || !in_play(m.to) || already_there {
                     continue;
                 }
                 let arrival = (m.from, m.to);
                 for (i, (_, _, card, _)) in self.prints.iter().enumerate() {
-                    if m.cards.passes(card)
+                    if self.takes(m, of, i)
                         && !now.arrives[i].contains(&arrival)
                         && !joins.contains(&(i, arrival))
                         && self.lands(m, card, &now)
@@ -950,6 +959,12 @@ impl<'a> Relevance<'a> {
                 now.arrives[i].push(arrival);
             }
         }
+    }
+
+    /// Whether the move, of a play of the player's print `of` (`None`: of no card of theirs), takes cards of
+    /// this print.
+    fn takes(&self, m: &Move, of: Option<usize>, i: usize) -> bool {
+        m.cards.passes(self.prints[i].2) && (!moves_its_own_card(m) || of == Some(i))
     }
 
     /// Whether the move can put the card there: on a Pokémon that may evolve into it, by the
@@ -1424,7 +1439,7 @@ impl<'a> Relevance<'a> {
             if !self.helps(run, run.of, now, w) {
                 continue;
             }
-            self.needs(run, now, w);
+            self.needs(run, run.of, now, w);
             w.plays.insert(print);
             if run.at == At::InPlay {
                 w.in_play.insert(print);
@@ -1495,7 +1510,7 @@ impl<'a> Relevance<'a> {
             | At::Stack => false,
         };
         // What else the play does: a Stadium replaces the one in play, which may be in the way.
-        let besides = |other: &Move<'static>| other.from != At::Hand && self.move_helps(other, now, w);
+        let besides = |other: &Move<'static>| other.from != At::Hand && self.move_helps(other, None, now, w);
         let besides = play.does.moves.iter().any(besides);
         if there || besides {
             w.loose.insert(print);
@@ -1534,12 +1549,12 @@ impl<'a> Relevance<'a> {
     fn on_the_table(&self, now: &Now<'a, '_>, w: &mut Wants<'a>) {
         for play in now.game.iter().filter(|play| play.at != At::Hand) {
             if self.helps(play, None, now, w) {
-                self.needs(play, now, w);
+                self.needs(play, None, now, w);
             }
         }
         for run in &now.stadium_runs {
             if self.helps(run, run.of, now, w) {
-                self.needs(run, now, w);
+                self.needs(run, run.of, now, w);
             }
         }
         for text in self.texts_of(&now.stadium) {
@@ -1607,7 +1622,8 @@ impl<'a> Relevance<'a> {
             Some(Fires::Moved { from, to }) => now.arrives[i]
                 .iter()
                 .any(|(f, t)| same_place(*t, *to) && from.is_none_or(|from| from == *f)),
-            None if play.limits.iter().any(|limit| limit.each_pokemon()) => {
+            // A card in the hand is no Pokémon in play that has used it: each copy has its own use.
+            None if play.at != At::Hand && play.limits.iter().any(|limit| limit.each_pokemon()) => {
                 now.ready.contains(self.prints[i].2.name.as_str()) || now.comes_into_play(i)
             }
             Some(Fires::Benched(_)) | None => self.placed(play.at, i, now),
@@ -1747,7 +1763,7 @@ impl<'a> Relevance<'a> {
                 At::Attached(_) => !w.attached(),
                 _ => of.is_none_or(|i| !w.in_play.contains(self.prints[i].0)),
             },
-            _ => play.at == At::Hand,
+            _ => play.spends_its_card,
         };
         let most = |is: &dyn Fn(&Move) -> bool| {
             let moves = play.does.moves.iter().filter(|m| m.whose.yours() && is(m));
@@ -1765,7 +1781,7 @@ impl<'a> Relevance<'a> {
 
     /// Whether making this play can bring something wanted.
     fn helps(&self, play: &Play<'static>, of: Option<usize>, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
-        play.does.moves.iter().any(|m| self.move_helps(m, now, w))
+        play.does.moves.iter().any(|m| self.move_helps(m, of, now, w))
             || play.does.changes.iter().any(|c| self.gives(*c, now, w))
             || (w.open_cost && self.gains(play, of, now, w))
             || self.shows_prizes(play, now, w)
@@ -1779,12 +1795,11 @@ impl<'a> Relevance<'a> {
     }
 
     /// Whether a move brings something wanted: a card to where it is wanted, or one out of the way.
-    fn move_helps(&self, m: &Move<'static>, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
+    /// `of`: the player's print whose play it is, if one's.
+    fn move_helps(&self, m: &Move<'static>, of: Option<usize>, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
         let brings = |set: &BTreeSet<&str>| {
             let mut mine = self.prints.iter().enumerate();
-            mine.any(|(i, (p, _, c, _))| {
-                set.contains(p) && m.cards.passes(c) && self.may_be_at(m.from, now, i)
-            })
+            mine.any(|(i, (p, ..))| set.contains(p) && self.takes(m, of, i) && self.may_be_at(m.from, now, i))
         };
         let arrives = match m.to {
             _ if !self.comes(m, now) => false,
@@ -1802,12 +1817,16 @@ impl<'a> Relevance<'a> {
                 | At::Evolving(_)
                 | At::Stadium
                 | At::Attached(_) => {
-                    brings(&w.in_play) || (w.bench_count && m.to == At::Bench) || self.taken_on(m, now, w)
+                    brings(&w.in_play) || (w.bench_count && m.to == At::Bench) || self.taken_on(m, of, now, w)
                 }
             },
-            At::Attached(_) => w.attached() || brings(&w.plays) || self.taken_on(m, now, w),
-            At::PlaceInDeck(End::Top | End::Either) => self.taken_on(m, now, w) || self.pushes_down(now, w),
-            At::Deck | At::PlaceInDeck(End::Bottom) | At::Discard | At::Prizes => self.taken_on(m, now, w),
+            At::Attached(_) => w.attached() || brings(&w.plays) || self.taken_on(m, of, now, w),
+            At::PlaceInDeck(End::Top | End::Either) => {
+                self.taken_on(m, of, now, w) || self.pushes_down(now, w)
+            }
+            At::Deck | At::PlaceInDeck(End::Bottom) | At::Discard | At::Prizes => {
+                self.taken_on(m, of, now, w)
+            }
             At::Stack | At::Stadium => false,
         };
         // A card off a Pokémon leaves one that may evolve into something wanted, once devolved.
@@ -1886,12 +1905,12 @@ impl<'a> Relevance<'a> {
 
     /// Whether a card put into the deck, the discard pile or play is worth it for where it goes next:
     /// moves that help take a wanted one on from there, to somewhere it couldn't go from where it was.
-    fn taken_on(&self, m: &Move<'static>, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
+    fn taken_on(&self, m: &Move<'static>, of: Option<usize>, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
         if matches!(m.from, At::PlaceInDeck(_)) && !self.may_know_places(now) {
             return false;
         }
         (0..self.prints.len()).any(|i| {
-            m.cards.passes(self.prints[i].2)
+            self.takes(m, of, i)
                 && self.may_be_at(m.from, now, i)
                 && self.worth_moving(m.from, m.to, i, now, w)
         })
@@ -1944,11 +1963,21 @@ impl<'a> Relevance<'a> {
                 // One from the hand takes the turn's attachment: this is one more.
                 At::Attached(_) => true,
                 At::Evolving(onto) if from == At::Hand => self.evolves_one_the_hand_cannot(onto, i, now),
-                to if in_play(to) => {
-                    from != At::Hand || !now.arrives[i].iter().any(|(from, _)| *from == At::Hand)
-                }
+                to if in_play(to) => from != At::Hand || !self.put_there_from_the_hand(to, i, now),
                 to => to != from && !through.contains(&to) && self.goes_on(to, from, i, now, w, through),
             }
+        })
+    }
+
+    /// Whether the card in the hand can be put there with nothing else to be so first: by a play that asks for
+    /// no more than room.
+    fn put_there_from_the_hand(&self, to: At, i: usize, now: &Now<'a, '_>) -> bool {
+        let game = now.game.iter().map(|play| (None, *play));
+        let runs = now.runs.iter().flatten().chain(&now.stadium_runs);
+        let mut plays = game.chain(runs.map(|run| (run.of, &**run)));
+        plays.any(|(of, play)| {
+            let puts = |m: &Move| m.from == At::Hand && same_place(m.to, to) && self.takes(m, of, i);
+            play.needs.iter().all(|needs| matches!(needs, Needs::Room(_))) && play.does.moves.iter().any(puts)
         })
     }
 
@@ -2020,8 +2049,8 @@ impl<'a> Relevance<'a> {
     }
 
     /// Adds what a play that helps needs: what must hold for it and what its text reads, and the
-    /// cards it moves, where they come from.
-    fn needs(&self, play: &Play<'static>, now: &Now<'a, '_>, w: &mut Wants<'a>) {
+    /// cards it moves, where they come from. `of`: the player's print whose play it is, if one's.
+    fn needs(&self, play: &Play<'static>, of: Option<usize>, now: &Now<'a, '_>, w: &mut Wants<'a>) {
         for needs in play.needs.iter().chain(&play.does.needs) {
             self.want(needs, now, w);
         }
@@ -2067,7 +2096,7 @@ impl<'a> Relevance<'a> {
                 true => !in_play(m.to),
                 false => matches!(m.from, At::Deck | At::Discard | At::Prizes),
             };
-            if stored && !w.takes.contains(m) && self.move_helps(m, now, w) {
+            if stored && !w.takes.contains(m) && self.move_helps(m, of, now, w) {
                 w.takes.push(*m);
             }
         }

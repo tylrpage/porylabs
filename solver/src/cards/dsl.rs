@@ -138,7 +138,7 @@ impl Ability {
     /// used from the hand, by the same `UseAbility` command with the card's own id. In play it can't be
     /// used (`NotInHand`). An effect that removes the Abilities of Pokémon in play doesn't reach a card
     /// in the hand (TPCi Rules Team 2025-05-29, https://compendium.pokegym.net/ruling/2147/). Each copy
-    /// in the hand has its own use. No choice, no change of its own. Not known to the solver yet (#320).
+    /// in the hand has its own use. No choice, no change of its own.
     /// Added by Talonflame ex DLR-88.
     pub fn used_from_your_hand(mut self) -> Ability {
         assert!(
@@ -709,7 +709,7 @@ pub fn you_may(steps: impl Into<Script>) -> Effect {
 /// "Put this Pokémon onto your Bench.": the card whose Ability is used from the hand
 /// (`.used_from_your_hand()`) goes onto its player's Bench, whatever its stage. It isn't played from
 /// the hand, so "when you play this Pokémon …" doesn't fire. No choice; one `move` to the Bench. With a
-/// full Bench it would do nothing. Not known to the solver yet (#320). Added by Talonflame ex DLR-88.
+/// full Bench it would do nothing. Added by Talonflame ex DLR-88.
 pub fn put_this_pokemon_onto_your_bench() -> Effect {
     Effect::BenchThis
 }

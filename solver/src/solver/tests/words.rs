@@ -91,6 +91,7 @@ fn moved(m: &Move) -> String {
         most,
     } = m;
     let how = match how {
+        How::This if *from == At::Hand => "the card whose text it is",
         How::Chosen => "chosen",
         How::Drawn => "whichever come off the deck",
         How::Found => "chosen among those that come off the deck",
@@ -168,6 +169,7 @@ fn header(play: &Play) -> String {
     let Play {
         at,
         fires,
+        spends_its_card,
         limits,
         needs,
         does: _,
@@ -180,6 +182,7 @@ fn header(play: &Play) -> String {
         }
         Some(Fires::Benched(filter)) => format!("runs when {} is put onto a Bench", which(filter)),
     }];
+    out.extend(spends_its_card.then(|| "takes its card from the hand".into()));
     out.extend(limits.iter().map(|l| format!("limit: {}", limited(*l))));
     out.extend(needs.iter().map(needed));
     all_of(&out)
@@ -669,11 +672,7 @@ fn listed() -> Vec<Listed> {
     ] = [0, 1, 2, 3, 4, 5, 6, 7];
     let run = || Script::from(draw(1));
     let ability_file = |a: Ability| pokemon_file(Some(a), Vec::new());
-    // What `run()` does is known: one that isn't, isn't by the Ability's own word.
-    let ability = |a: Ability| match described(ability_file(a.clone())).plays[0].does.not_known {
-        Some(not_known) => Row::NotKnown(not_known),
-        None => play(ability_file(a)),
-    };
+    let ability = |a: Ability| play(ability_file(a));
     let plain = || Ability::from(run());
     let identity = |change: fn(&mut CardDef)| {
         let mut other = file(CardEffect::Item(run()));

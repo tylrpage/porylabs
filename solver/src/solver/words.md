@@ -17,14 +17,12 @@ Each row is a value of the word's fields, and what its description says:
 
 What a card may do now, what it costs and which cards it takes at least are the engine's.
 
-**201 words: 118 read, 65 needing nothing, 18 not known for some value** (6 of those only for what they may bring besides what is read).
+**201 words: 120 read, 65 needing nothing, 16 not known for some value** (6 of those only for what they may bring besides what is read).
 
 ## Not known
 
 - `whenever_put_onto_bench` a script that moves or changes something: **not known**, though the rest of the part counts: what it does each time a Pokémon is put onto a Bench
-- `used_from_your_hand`: **not known**: an Ability used from the hand
 - `you_may` `you_may(draw(1))`, `you_may(search(…).then(shuffle_deck()))`: **not known**: a step the player may leave, and what follows "If you do"
-- `put_this_pokemon_onto_your_bench`: **not known**: a Pokémon put onto the Bench by its own Ability
 - `if_you_do`: **not known**: a step the player may leave, and what follows "If you do"
 - `discard` from `Deck`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Discard`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `search` `Hand` to anywhere else, `Deck` to anywhere else, `DeckTop` to anywhere, `DeckBottom` to anywhere, `Active` to anywhere, `Bench` to anywhere, `Discard` to anywhere else, `Prizes` to anywhere, `LostZone` to anywhere, `Stadium` to anywhere, `Pending` to anywhere, `Stack` to anywhere, `Attached` to anywhere: **not known**: cards moved from or to a place the engine doesn't move them for this word
@@ -102,7 +100,7 @@ The keys of a card file: what kind of play each part of the card is.
 <details>
 <summary><code>item</code>: read</summary>
 
-- `item:` in `card!`: used from: the hand; limit: not while Items are locked out
+- `item:` in `card!`: used from: the hand; takes its card from the hand; limit: not while Items are locked out
 - `item()`, a filter: a card that is `Item`
 
 </details>
@@ -159,7 +157,7 @@ The keys of a card file: what kind of play each part of the card is.
 <details>
 <summary><code>supporter</code>: read</summary>
 
-- `supporter:` in `card!`: used from: the hand; limit: one Supporter a turn; limit: not on the first turn of the player going first
+- `supporter:` in `card!`: used from: the hand; takes its card from the hand; limit: one Supporter a turn; limit: not on the first turn of the player going first
 - `supporter()`, a filter: a card that is `Supporter`
 
 </details>
@@ -196,7 +194,7 @@ The keys of a card file: what kind of play each part of the card is.
 </details>
 
 <details>
-<summary><b>Scripts and Abilities</b> (21 words: 9 read, 8 needing nothing, 4 not known for some value)</summary>
+<summary><b>Scripts and Abilities</b> (21 words: 11 read, 8 needing nothing, 2 not known for some value)</summary>
 
 The shape of a script or an Ability: its conditions, costs, steps, limits and triggers.
 
@@ -292,9 +290,9 @@ The shape of a script or an Ability: its conditions, costs, steps, limits and tr
 </details>
 
 <details>
-<summary><code>put_this_pokemon_onto_your_bench</code>: not known</summary>
+<summary><code>put_this_pokemon_onto_your_bench</code>: read</summary>
 
-- **not known**: a Pokémon put onto the Bench by its own Ability
+- moves any card (yours), the card whose text it is, at most 1: the hand → the Bench
 
 </details>
 
@@ -308,14 +306,14 @@ The shape of a script or an Ability: its conditions, costs, steps, limits and tr
 <details>
 <summary><code>usable_on_your_first_turn_going_first</code>: read</summary>
 
-- used from: the hand; limit: one Supporter a turn
+- used from: the hand; takes its card from the hand; limit: one Supporter a turn
 
 </details>
 
 <details>
-<summary><code>used_from_your_hand</code>: not known</summary>
+<summary><code>used_from_your_hand</code>: read</summary>
 
-- **not known**: an Ability used from the hand
+- used from: the hand
 
 </details>
 

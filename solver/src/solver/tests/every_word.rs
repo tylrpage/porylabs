@@ -1530,8 +1530,9 @@ fn put(
         below.pop();
         below
     };
-    // A second copy used from the hand needs the room there, not one to evolve from.
-    let own_way = copies > 1 && used_from_hand(print);
+    // One used from the hand gets into play by its own text, and needs none to evolve from. The board of an
+    // Asleep Active has it evolve that, and a second copy use its text.
+    let own_way = used_from_hand(print) && (copies > 1 || !asleep);
     let put_below = |b: &mut Board| {
         if !below.is_empty() && !own_way {
             match asleep {
@@ -2038,15 +2039,8 @@ fn a_search_played_to_shuffle_the_deck_takes_a_card_to_pay_with() {
     assert!(close(odds, 7.0 / 22.0), "{odds}");
 }
 
-/// The cards whose text isn't read: the Unclassified Item; until #320, the one used from the hand; until
-/// #321, those with a step the player may leave; and Crobat, which asks which Supporter was played this turn.
-const NOT_READ: [&str; 5] = [
-    CROBAT,
-    UNCLASSIFIED_ITEM,
-    TALONFLAME_EX,
-    MAY_DISCARD_ITEM,
-    MAY_DISCARD_POKEMON,
-];
+/// The cards whose text isn't read: the Unclassified Item; until #321, those with a step the player may leave; and Crobat, which asks which Supporter was played this turn.
+const NOT_READ: [&str; 4] = [CROBAT, UNCLASSIFIED_ITEM, MAY_DISCARD_ITEM, MAY_DISCARD_POKEMON];
 
 /// No odds are wrong, and few questions are too big to ask. The only card files with a text not
 /// read are those of `NOT_READ`: a word that comes to be not known shows here.
