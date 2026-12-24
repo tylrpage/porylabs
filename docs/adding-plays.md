@@ -189,6 +189,12 @@ retreated, used an Ability or just played a Pokémon, set the board up before it
 
 The opponent has the placeholder Pokémon in the Active Spot until a real one is placed.
 
+**Starting on the opponent's turn** (owner, 2026-12-24; for M9.2, not built): a board may also be set up on the opponent's
+turn. You play their attack with the engine, end their turn, name your draw and ask on your own turn. What lasts into it
+(Itchy Pollen's Items, an attack that stops a retreat) and a Knock Out last turn then come from the history, with no
+switch for each. Until then an attack that may have been used last turn counts as not used and the page
+names it, so the odds can be too high there: accepted by the owner.
+
 In the record it is still a new game (`docs/game-format.md`, "Start"): the first action places
 everything. The queries must be able to answer from that action (what came into play when, the two
 switches).

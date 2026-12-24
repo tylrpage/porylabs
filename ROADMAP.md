@@ -264,6 +264,7 @@ position in a game. Until M9.2 every change is by hand: none counts as a play.
 
 ### M9.2 — Playing with the engine ☐
 - ☐ Tap a card for its legal plays, from any node; choices, searches, named draws, flips, attacks
+- ☐ A set-up board that starts on the opponent's turn, to play their attack before yours
 - ☐ Edit, Add before and Delete in the log
 - ☐ "Works in play" beside support, for every part of a card
 
