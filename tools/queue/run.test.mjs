@@ -120,9 +120,9 @@ function setup(bodies, config = {}, files = {}) {
   return { root, at }
 }
 
-const run = (root) =>
+const run = (root, env = process.env) =>
   new Promise((resolve) => {
-    const child = spawn(process.execPath, [QUEUE, 'run'], { cwd: root })
+    const child = spawn(process.execPath, [QUEUE, 'run'], { cwd: root, env })
     let out = ''
     child.stdout.on('data', (d) => (out += d))
     child.stderr.on('data', (d) => (out += d))
@@ -171,6 +171,22 @@ test('failed checks after a rebase: built, not landed; the ticket it blocks buil
   assert.deepEqual(r.labels, { 1: 'built', 2: 'built', 3: 'built' }, out)
   assert.match(out, /takes #3/)
 })
+
+// Windows names the variable `Path` in some windows and `PATH` in others.
+test(
+  'the checks find their programs when the path variable is spelled Path',
+  { skip: process.platform !== 'win32' },
+  async () => {
+    const s = setup(
+      { 1: 'areas: a\nwrites: a.txt', 2: 'areas: b\nwrites: b.txt' },
+      { landCheck: [{ dir: '.', run: 'node -e "process.exit(0)"' }] },
+    )
+    const { PATH, ...env } = { ...process.env, PATH: process.env.PATH }
+    delete env.Path
+    const out = await run(s.root, { ...env, Path: PATH })
+    assert.deepEqual(after(s).main.sort(), ['build 1', 'build 2'], out)
+  },
+)
 
 test("parked commits stay in their lane, and hold only that lane's areas", async () => {
   const s = setup({ 1: 'areas: a\nwrites: a.txt\nparks', 2: 'areas: b\nwrites: b.txt' })

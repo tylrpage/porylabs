@@ -380,11 +380,21 @@ function commitsSince(start, dir) {
   return git(['log', '--format=%h %s', `${start}..HEAD`], dir).trim()
 }
 
+// The environment for a lane's builds: Rust on the path, the lane's own target folder. A copy of
+// process.env is case-sensitive, and Windows may spell the variable `Path`: keep its spelling.
+function buildEnv(target) {
+  const env = { ...process.env, CARGO_TARGET_DIR: target }
+  const key = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH'
+  env[key] = [path.join(os.homedir(), '.cargo', 'bin'), env[key]]
+    .filter(Boolean)
+    .join(path.delimiter)
+  return env
+}
+
 // Runs a list of the config's commands in a lane, by default `landCheck`: for a branch that was
 // just rebased onto work it wasn't built on. Returns the first failure, or null.
 async function landCheck(lane, commands = CONFIG.landCheck ?? []) {
-  const env = { ...process.env, CARGO_TARGET_DIR: lane.target }
-  env.PATH = `${path.join(os.homedir(), '.cargo', 'bin')}${path.delimiter}${env.PATH}`
+  const env = buildEnv(lane.target)
   for (const { dir, run: command } of commands) {
     const { code, out } = await new Promise((resolve) => {
       const child = spawn(command, { cwd: path.join(lane.dir, dir), env, shell: true })
@@ -879,8 +889,7 @@ function setupWorktree({ dir, branch, target }) {
   console.log(`worktree: ${dir} on ${branch} (${created ? 'created' : 'already there'})`)
   if (!created) return
   const started = Date.now()
-  const env = { ...process.env, CARGO_TARGET_DIR: target }
-  env.PATH = `${path.join(os.homedir(), '.cargo', 'bin')}${path.delimiter}${env.PATH}`
+  const env = buildEnv(target)
   const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
   const web = path.join(dir, 'web')
   for (const args of [['install'], ['run', 'wasm']]) {
