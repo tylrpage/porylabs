@@ -106,6 +106,7 @@ struct Turn<'a> {
     placed: bool,
     /// The name of the player's Active with each of their prints that, put on top of it as the board is,
     /// would let it retreat when it can't, or for less, by the engine (`Session::evolving_helps_retreat`).
+    /// Empty where who is Active can't matter: it is read only then (`Relevance::at`).
     helps_retreat: BTreeSet<(&'a str, &'a str)>,
     /// The names of the player's Pokémon that have.
     hurt: BTreeSet<&'a str>,
@@ -186,6 +187,8 @@ pub(super) struct Relevant {
     pub(super) pays: bool,
     /// Who is Active matters.
     pub(super) active: bool,
+    /// It does, or would with a draw to come or a card taken to pay with.
+    active_may_matter: bool,
     /// The names of the Pokémon that a play other than the retreat may bring into the Active Spot,
     /// as they are or once evolved, while the retreat is still to be made: what is attached to one
     /// on the Bench may pay for it there.
@@ -766,24 +769,45 @@ impl<'a> Relevance<'a> {
     /// with (`Relevant::pays`).
     pub(super) fn at(&self, s: &Session<'a>, draws: bool, to_pay: bool) -> Rc<Relevant> {
         profile!("forward: relevance");
-        let turn = self.turn(s, draws, to_pay);
+        let mut turn = self.turn(s, draws, to_pay);
+        // The engine is asked only where the answer is read: while who is Active matters.
+        let relevant = self.of(turn.clone());
+        if !relevant.active_may_matter {
+            return relevant;
+        }
+        turn.helps_retreat = self.helps_retreat(s);
+        match turn.helps_retreat.is_empty() {
+            true => relevant,
+            false => self.of(turn),
+        }
+    }
+
+    /// What matters in positions with this `Turn`.
+    fn of(&self, turn: Turn<'a>) -> Rc<Relevant> {
+        let Turn { draws, to_pay, .. } = turn;
         if let Some(known) = self.known.borrow().get(&turn) {
             return known.clone();
         }
-        let mut relevant = self.walk(&turn);
+        let mut active_may_matter = false;
+        let mut walk = |turn: &Turn<'a>| {
+            let relevant = self.walk(turn);
+            active_may_matter |= relevant.active;
+            relevant
+        };
+        let mut relevant = walk(&turn);
         if !to_pay {
             let with_them = Turn {
                 to_pay: true,
                 ..turn.clone()
             };
-            relevant.more_to_pay = relevant != self.walk(&with_them);
+            relevant.more_to_pay = relevant != walk(&with_them);
         }
         if !draws {
             let with_draws = Turn {
                 draws: true,
                 ..turn.clone()
             };
-            let with_draws = self.walk(&with_draws);
+            let with_draws = walk(&with_draws);
             relevant.more_with_draws = Relevant {
                 more_to_pay: false,
                 ..relevant.clone()
@@ -791,9 +815,24 @@ impl<'a> Relevance<'a> {
             // The bound holds at any reach.
             relevant.out_of_prizes = with_draws.out_of_prizes;
         }
+        relevant.active_may_matter = active_may_matter;
         let relevant = Rc::new(relevant);
         self.known.borrow_mut().insert(turn, relevant.clone());
         relevant
+    }
+
+    /// `Turn::helps_retreat`, by the engine.
+    fn helps_retreat(&self, s: &Session<'a>) -> BTreeSet<(&'a str, &'a str)> {
+        let state = s.state();
+        let active = state.players[self.player as usize].active.as_ref();
+        let top = active.and_then(|pk| state.print_of(*pk.stack.last()?));
+        let Some(top) = top.and_then(|print| self.cards.of_print(print)) else {
+            return BTreeSet::new();
+        };
+        let onto = self.that_evolve(&top.name).into_iter().map(|i| self.prints[i].0);
+        onto.filter(|print| s.evolving_helps_retreat(self.player, print))
+            .map(|print| (top.name.as_str(), print))
+            .collect()
     }
 
     fn turn(&self, s: &Session<'a>, draws: bool, to_pay: bool) -> Turn<'a> {
@@ -881,16 +920,7 @@ impl<'a> Relevance<'a> {
                 .filter_map(|&id| card(id).map(|c| c.name.as_str()))
                 .collect(),
             placed: !me.deck.top.is_empty() || !me.deck.bottom.is_empty(),
-            helps_retreat: {
-                let active = me.active.as_ref();
-                let active = active.and_then(|pk| Some(card(*pk.stack.last()?)?.name.as_str()));
-                let onto = active.into_iter().flat_map(|name| {
-                    let prints = self.that_evolve(name).into_iter();
-                    prints.map(move |i| (name, self.prints[i].0))
-                });
-                onto.filter(|(_, print)| s.evolving_helps_retreat(self.player, print))
-                    .collect()
-            },
+            helps_retreat: BTreeSet::new(),
             hurt: mine()
                 .filter(|(pk, _)| pk.counters > 0)
                 .map(|(_, c)| c.name.as_str())
@@ -1230,6 +1260,7 @@ impl<'a> Relevance<'a> {
             in_play: own(&w.in_play),
             plays: own(&w.plays),
             active: w.active,
+            active_may_matter: w.active,
             brought_in: self.brought_in(now, &w).into_iter().map(String::from).collect(),
             energy: w.energy,
             hand_size: w.hand_size,

@@ -821,7 +821,7 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
   on top of it when it can't as it is, or for less. The card may be anywhere, in the deck too. The engine puts a
   new card of that print on the Active on a copy, by the same code as the turn's own evolving, and compares the two boards: what stops
   a retreat whatever the cost (the check `Command::Retreat` makes), the Retreat Cost, the fewest attached Energy cards
-  that pay it, and effects on the cost that another hides now ("no Retreat Cost" over "{C} more"). Each is compared on its
+  that pay it, and effects that make it cost more, also where another hides that now ("no Retreat Cost" over "{C} more"). Each is compared on its
   own, since the others may still change this turn.
 - **Lasting effects of attacks** (M8 14): "During your opponent's next turn, prevent all
   damage done to this Pokémon by attacks", "… this Pokémon takes 30 less damage", "during your

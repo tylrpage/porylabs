@@ -841,6 +841,7 @@ impl Board {
             .iter()
             .flat_map(|p| p.stack.iter().chain(&p.attached));
         let theirs = self.theirs.iter().chain(&self.their_bench).chain(&self.on_theirs);
+        let theirs = theirs.chain(self.attacked_by.iter().map(|(print, _)| print));
         let mut out = vec![FILLER, MAKUHITA];
         out.extend(
             own.into_iter()

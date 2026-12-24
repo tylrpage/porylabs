@@ -1161,8 +1161,8 @@ pub(super) fn retreat_short(s: &Session, player: Player) -> Option<u32> {
 /// so what evolving ends and what it doesn't is only in how the engine evolves a Pokémon.
 ///
 /// Each thing a retreat asks for is compared on its own, since the others may still change this turn: what stops
-/// it whatever the cost, the cost, how few of the Energy attached pay it, and an effect on the
-/// cost that another hides now (one more, while the cost is set to none). Which Pokémon is on the Bench and
+/// it whatever the cost, the cost, how few of the Energy attached pay it, and an effect that makes it cost
+/// more, also where another hides that now (the cost is set to none). Which Pokémon is on the Bench and
 /// whether the turn's retreat was made aren't asked: evolving changes neither.
 pub(super) fn evolving_helps_retreat(s: &Session, player: Player, print: &str) -> bool {
     if s.state.players[player as usize].active.is_none() {
@@ -1170,19 +1170,20 @@ pub(super) fn evolving_helps_retreat(s: &Session, player: Player, print: &str) -
     }
     let barred = |s: &Session| retreat_barred(s, player).is_err();
     let cost = |s: &Session| super::continuous::retreat_cost(s, player);
-    let effects = |s: &Session| {
-        let changes = super::continuous::retreat_changes(s, player);
-        let more = |c: &&&super::continuous::CostChange| matches!(c, super::continuous::CostChange::More(_));
-        let dearer = changes.iter().filter(more).count();
-        (dearer, changes.len() - dearer)
+    let dearer = |s: &Session| {
+        let changes = super::continuous::retreat_changes(s, player).into_iter();
+        let more = |c: &&_| matches!(c, super::continuous::CostChange::More(_));
+        changes.filter(more).count()
     };
-    let (barred_now, cost_now, (dearer, cheaper)) = (barred(s), cost(s), effects(s));
+    let (barred_now, cost_now, dearer_now) = (barred(s), cost(s), dearer(s));
+    // It retreats for nothing already.
+    if !barred_now && cost_now == 0 && dearer_now == 0 {
+        return false;
+    }
     let then = s.active_evolved(player, print);
-    let (dearer_then, cheaper_then) = effects(&then);
     (barred_now && !barred(&then))
         || cost(&then) < cost_now
-        || dearer_then < dearer
-        || cheaper_then > cheaper
+        || dearer(&then) < dearer_now
         || match (fewest_that_pay(s, player), fewest_that_pay(&then, player)) {
             (Some(now), Some(then)) => then < now,
             (None, then) => then.is_some(),
