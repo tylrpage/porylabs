@@ -123,9 +123,13 @@ file lands.
   CRI-75 ("only if you discard a Prism Tower in play").
 - **A Tool and a Special Energy from the same Pokémon** (two `leaves_play` steps on one chosen Pokémon): Ruffian
   JTG-157.
-- **"You may" in an attack** (leave cards or not, "If you do, …", "and have this attack do n more
-  damage"), most played first: Metagross CRI-61 (also "Your opponent chooses the new Active
-  Pokémon"), Wellspring Mask Ogerpon ex PRE-27 (Torrential Pump), Unfezant TEF-135, Slowking PRE-19,
+- **"You may …. If you do, …"** (`you_may`, `.if_you_do`, built, #310). Written with it: Wellspring Mask Ogerpon
+  ex PRE-27. Still a gap: "and have this attack do n more damage" (the printed damage, worked out before the
+  step), and "If you do" after a step that isn't a discard from the hand or cards leaving this Pokémon.
+  "You may discard 2 cards from your hand" with 1 in hand isn't offered, though by ruling 2031 it should be: no
+  Standard card says it (cards.json, 2026-12-23).
+- **"You may" in an attack**, cards not written yet, most played first: Metagross CRI-61 (also "Your opponent
+  chooses the new Active Pokémon"), Unfezant TEF-135, Slowking PRE-19,
   Wooloo SCR-124, Mega Latias ex MEG-100, Drifloon 30C-73, Gholdengo SSP-131, Mega Manectric ex
   MEG-50, Dialga MEG-95, Mega Greninja ex CRI-22.
 - **An attack's cost set while a card with a word in its name is in the opponent's discard pile**:

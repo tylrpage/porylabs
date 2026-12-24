@@ -979,6 +979,11 @@ general rules:
   triggered: one that would do nothing can't be used or isn't offered (Dudunsparce's Run Away
   Draw with an empty deck). So does an Energy's attach trigger: one that would do nothing
   doesn't run (the attachment still happens).
+- **A step the player may leave** ("You may …. If you do, …", `you_may`, #310) is a "Choose 1" of one mode
+  that may be declined, in a Trainer, an Ability or an attack. It is asked as the step is reached, and only
+  when the optional step would do something then; the rest of the mode runs only with it. Taken, it does as much
+  as it can: Torrential Pump with 2 Energy attached shuffles in both and does its 120
+  ([TPCi Rules Team, 2024-09-12](https://compendium.pokegym.net/ruling/2031/)).
 - **Attack effects**: a Pokémon's card file gives each attack with text by its printed name,
   `attack "Poison Jab": script` (after its `ability:`, if it has one; a test checks the name
   is one of the card's attacks). The engine places the attack's damage first, then runs the

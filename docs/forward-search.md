@@ -380,7 +380,8 @@ The suite's tests of words, pairs and parts take about 8 s in all (2026-12-23; t
 **Lower only by thinning** is decided on the engine for any board (`solver/src/solver/by_thinning.rs`),
 with no list of boards or games. Where the forward search named a text as not supported, the reference is worked
 out again without that text too (`without_thinning_or`): odds lower by that and nothing else are listed apart, with the card. Only
-the test-only Unclassified Item may be there (`assert_right`). A play only thins when the reference's line after it, played
+the test-only Unclassified Item, and until #321 the two test-only cards with a step the player may leave
+("You may …. If you do, …"), may be there (`assert_right`). A play only thins when the reference's line after it, played
 without it, still reaches the goal after every draw with which the line does (a choice that can't
 be answered the same, the player may answer in any way), and leaves
 no card more in the deck for a later draw. The reference's odds are then worked

@@ -107,6 +107,11 @@ Where each is built is in brackets; the spec there has the detail.
   flip for a side effect ("If heads, … is now Paralyzed") comes after it, as Zeraora's
   does. Confusion's flip comes before the attack. (2026-11-29)
 
+- "You may shuffle 3 Energy attached to this Pokémon into your deck. If you do, …" (Torrential Pump) with
+  fewer than 3: as much as can be done is enough for "If you do", but some Energy has to go; it goes after the
+  damage ([TPCi Rules Team, 2024-09-12](https://compendium.pokegym.net/ruling/2031/)). [`you_may` in
+  `solver/src/cards/dsl.rs`]
+
 ### Energy attached
 - "3 or more Energy attached" (Jumbo Ice Cream) counts the Energy provided, not the cards: a card
   that provides 2 counts as 2. (2026-12-23)
