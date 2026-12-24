@@ -6,7 +6,8 @@
 //!
 //! So far the engine plays the setup (`setup.rs`) and turns with evolving, retreating and
 //! attacks (`turn.rs`), and Items, Supporters, Abilities and attack effects from their card
-//! files (`playing.rs` plays the card, `effect.rs` runs each effect of its script), against the passive opponent or a second decklist.
+//! files (`playing.rs` plays the card, `effect.rs` runs each effect of its script), against the
+//! passive opponent or a second decklist.
 
 #[cfg(test)]
 mod checkup_knock_outs;

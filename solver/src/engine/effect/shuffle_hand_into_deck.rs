@@ -11,8 +11,8 @@ use super::{Effect, Handler, another};
 pub(super) struct ShuffleHandIntoDeck;
 
 impl Handler for ShuffleHandIntoDeck {
-    // Lillie's Determination: nothing to shuffle in and nothing to draw (owner, 2026-11-28).
-    // Judge: nor in the opponent's hand or deck.
+    /// Lillie's Determination: nothing to shuffle in and nothing to draw (owner, 2026-11-28).
+    /// Judge: nor in the opponent's hand or deck.
     fn does_nothing(
         &self,
         s: &Session,
