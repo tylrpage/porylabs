@@ -172,7 +172,8 @@ fn header(play: &Play) -> String {
         spends_its_card,
         limits,
         needs,
-        does: _,
+        steps: _,
+        ways: _,
     } = play;
     let mut out = vec![match fires {
         None => format!("used from: {}", place(*at)),
@@ -234,6 +235,32 @@ pub(super) fn kind_of(part: &Part) -> String {
     }
 }
 
+/// What a play does whatever the player picks, then what each option of its choices adds.
+fn all_done(play: &Play) -> Vec<String> {
+    let mut out = Vec::new();
+    for (at, steps) in play.steps.iter().enumerate() {
+        let said = done(&steps.does);
+        let Some(option) = steps.option else {
+            out.extend(said);
+            continue;
+        };
+        let within = match option.within {
+            0 => String::new(),
+            other => format!(" in {other}"),
+        };
+        let kind = match option.must {
+            true => "one of a choice",
+            false => "may be left",
+        };
+        let said = match said.is_empty() {
+            true => "nothing that matters this turn".into(),
+            false => all_of(&said),
+        };
+        out.push(format!("option {at}{within} ({kind}): [{said}]"));
+    }
+    out
+}
+
 /// The row of one description: what isn't known, else what it says, else why it says nothing.
 fn row(said: &[String], not_known: Option<NotKnown>, why: Option<&'static str>) -> Row {
     match (not_known, said.is_empty()) {
@@ -246,9 +273,8 @@ fn row(said: &[String], not_known: Option<NotKnown>, why: Option<&'static str>) 
 
 /// An effect's own description, not that of the effects inside it.
 fn effect(e: Effect) -> Row {
-    let mut out = Vec::new();
-    Reader::default().effect(&e, &mut out);
-    row(&done(&out[0]), out[0].not_known, out[0].why)
+    let does = Reader::default().own(&e);
+    row(&done(&does), does.not_known, does.why)
 }
 
 fn lasting(l: &Lasting) -> Row {
@@ -307,8 +333,8 @@ fn condition(c: Condition) -> Row {
 fn script(s: Script) -> Row {
     let play = Reader::default().play(At::Hand, &s);
     let mut said: Vec<String> = play.needs.iter().map(needed).collect();
-    said.extend(done(&play.does));
-    row(&said, play.does.not_known, None)
+    said.extend(all_done(&play));
+    row(&said, play.not_known(), None)
 }
 
 /// A card file with this effect and nothing else.
@@ -347,7 +373,7 @@ fn whole(def: CardDef) -> String {
     } = described(def);
     let plays = plays
         .iter()
-        .map(|p| format!("{} {:?} {:?}", header(p), done(&p.does), p.does.not_known));
+        .map(|p| format!("{} {:?} {:?}", header(p), all_done(p), p.not_known()));
     let in_force = in_force.iter().map(|l| format!("{:?}", lasting(l)));
     all_of(&plays.chain(in_force).collect::<Vec<_>>())
 }
@@ -944,17 +970,19 @@ fn listed() -> Vec<Listed> {
             scripts,
             one(ability(plain().used_from_your_hand())),
         ),
-        word("choose_one", scripts, one(effect(choose_one([draw(1), draw(2)])))),
+        word(
+            "choose_one",
+            scripts,
+            one(script(choose_one([draw(1), draw(2)]).into())),
+        ),
         word(
             "you_may",
             scripts,
             rows([
-                ("`you_may(draw(1))`", effect(you_may(draw(1)))),
+                ("`you_may(draw(1))`", script(you_may(draw(1)).into())),
                 (
                     "`you_may(search(…).then(shuffle_deck()))`",
-                    effect(you_may(
-                        search(Deck, any_card(), up_to(2), Hand).then(shuffle_deck()),
-                    )),
+                    script(you_may(search(Deck, any_card(), up_to(2), Hand).then(shuffle_deck())).into()),
                 ),
             ]),
         ),
@@ -966,7 +994,20 @@ fn listed() -> Vec<Listed> {
         word(
             "if_you_do",
             scripts,
-            one(effect(you_may(discard(Hand, 1)).if_you_do(draw(1)))),
+            rows([
+                (
+                    "after a `discard` from the hand",
+                    script(you_may(discard(Hand, 1)).if_you_do(draw(1)).into()),
+                ),
+                (
+                    "after cards attached to this Pokémon leave play",
+                    script(
+                        you_may(leaves_play(dsl::attached(energy(), 1, this_pokemon()), Discard))
+                            .if_you_do(draw(1))
+                            .into(),
+                    ),
+                ),
+            ]),
         ),
         word("flip_a_coin", scripts, one(effect(flip_a_coin()))),
         word("if_heads", scripts, one(effect(flip_a_coin().if_heads(draw(1))))),
@@ -1897,7 +1938,7 @@ fn render() -> String {
     .unwrap();
     for play in GAME.iter() {
         let mut said = vec![header(play)];
-        said.extend(done(&play.does));
+        said.extend(all_done(play));
         writeln!(out, "- {}", all_of(&said)).unwrap();
     }
     out
@@ -2049,7 +2090,7 @@ fn what_isnt_known_of_any_card_is_on_the_list() {
         let plays = text
             .plays
             .iter()
-            .flat_map(|p| p.does.not_known.into_iter().chain(p.watching_not_known()));
+            .flat_map(|p| p.not_known().into_iter().chain(p.watching_not_known()));
         let lasting = text.lasting.iter().filter_map(|l| l.not_known);
         for not_known in plays
             .chain(lasting)

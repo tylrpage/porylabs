@@ -259,14 +259,22 @@ fn removed(l: Left) -> Option<&'static CardDef> {
             Effect::FlipCoin { heads: Some(heads) } => Effect::FlipCoin {
                 heads: walk(*heads, says, is, l, any).map(Box::new),
             },
-            // One the player may leave isn't known as a whole: it has no part to leave out.
-            Effect::Modes { modes, may: None } => Effect::Modes {
-                modes: modes
-                    .into_iter()
-                    .map(|m| m.into_iter().filter_map(|e| walk(e, says, is, l, any)).collect())
-                    .collect(),
-                may: None,
-            },
+            Effect::Modes { modes, may } => {
+                let mut at = may;
+                let modes = modes.into_iter().map(|mode| {
+                    let mut left = Vec::new();
+                    for (i, e) in mode.into_iter().enumerate() {
+                        match walk(e, says, is, l, any) {
+                            Some(e) => left.push(e),
+                            // The step that may be left is one place earlier.
+                            None => at = at.map(|step| step - usize::from(i < step)),
+                        }
+                    }
+                    left
+                });
+                let modes = modes.collect();
+                Effect::Modes { modes, may: at }
+            }
             Effect::ThisTurn(e) if Word::of_continuous(&e) == l.word => {
                 *any = true;
                 return None;

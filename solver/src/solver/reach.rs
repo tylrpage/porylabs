@@ -216,11 +216,10 @@ impl Returns {
             self.discard |= f.from_discard.is_some();
             self.play |= f.returns_from_play;
         }
-        let mut does = Vec::new();
-        Reader::default().effect(effect, &mut does);
+        let steps = Reader::default().steps([effect]);
         let attached = |at: At| matches!(at, At::Attached(_));
         let between = |m: &Move| m.whose.yours() && attached(m.from) && attached(m.to);
-        self.between |= does.iter().flat_map(|does| &does.moves).any(between);
+        self.between |= steps.iter().flat_map(|steps| &steps.does.moves).any(between);
     }
 }
 

@@ -32,8 +32,8 @@ use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
 use super::describe::{
-    At, Change, End, Fires, GAME, How, KnocksOut, Lasting, Limit, Move, Needs, NotKnown, On, Onto, Play,
-    Reader, counted_on, units_on,
+    At, Change, Does, End, Fires, GAME, How, KnocksOut, Lasting, Limit, Move, Needs, NotKnown, On, Onto,
+    Play, Reader, Steps, counted_on, units_on,
 };
 use super::facts::ANY;
 use super::unread::is_unread;
@@ -83,10 +83,14 @@ struct Turn<'a> {
     /// The player's prints that a step left of the play being resolved may attach from outside play:
     /// that play's own limits are reached, so it isn't one that can still be made (`Now::runs`).
     attaching: BTreeSet<&'a str>,
-    /// Such a step may take cards of any kind from the hand, and one may take cards into it.
-    paying: bool,
+    /// Such a step may take cards into the hand.
     taking: bool,
-    /// The player's prints that such a step may take from the hand for being of a kind.
+    /// For each play being made (`Relevance::being_made`), which of its moves (`Play::moves`) are costs from
+    /// the hand that a step left may still take.
+    costs_left: Vec<Vec<bool>>,
+    /// A step left that is none of theirs (what an attachment sets off) may take cards of any kind from the
+    /// hand, and the player's prints that one may take for being of a kind.
+    paying: bool,
     spending: BTreeSet<&'a str>,
     /// The moves into play such a step may still make, as `Now::arrives` has them, each with the
     /// player's print.
@@ -359,17 +363,17 @@ impl Text {
         let mut not_known: Vec<NotKnown> = text
             .plays
             .iter()
-            .filter_map(|play| play.does.not_known)
+            .filter_map(|play| play.not_known())
             .chain(text.lasting.iter().filter_map(|lasting| lasting.not_known))
             .collect();
         let (watching, plays): (Vec<_>, Vec<_>) = text.plays.into_iter().partition(Play::watches);
         not_known.extend(watching.iter().find_map(Play::watching_not_known));
-        let unread = |play: &Play| play.does.not_known.is_some_and(|n| n.wholly);
+        let unread = |play: &Play| play.not_known().is_some_and(|n| n.wholly);
         let left_out = not_known.iter().any(|n| n.wholly);
         let fired = || plays.iter().filter(|play| play.fires.is_some());
         let runs_unread = fired().any(|play| unread(play) || (left_out && play.acts()))
             || watching.iter().any(|play| unread(play) || play.acts());
-        let fires_knock_out = fired().any(|play| play.does.not_known.is_some());
+        let fires_knock_out = fired().any(|play| play.not_known().is_some());
         let changes_hp = text.lasting.iter().any(|lasting| lasting.not_known.is_some());
         Text {
             plays,
@@ -385,7 +389,7 @@ impl Text {
 
     /// Whether it may put cards in a known place in the player's deck.
     fn places(&self) -> bool {
-        let mut moves = self.plays.iter().flat_map(|play| &play.does.moves);
+        let mut moves = self.plays.iter().flat_map(|play| play.moves());
         moves.any(|m| m.whose.yours() && matches!(m.to, At::PlaceInDeck(_)))
     }
 
@@ -811,15 +815,15 @@ impl<'a> Relevance<'a> {
         let in_play = |p: &crate::game::state::PlayerState| {
             p.active.iter().chain(&p.bench).cloned().collect::<Vec<_>>()
         };
-        let mut ahead = Vec::new();
-        s.effects_ahead().for_each(|e| self.reader.effect(e, &mut ahead));
-        let ahead: Vec<&Move> = ahead.iter().flat_map(|does| &does.moves).collect();
+        let ahead = self.reader.steps(s.effects_ahead());
+        let ahead: Vec<&Move> = ahead.iter().flat_map(|steps| &steps.does.moves).collect();
         let moved = |is: &dyn Fn(&Move) -> bool| {
             let passing = |c: &Card| ahead.iter().any(|m| is(m) && m.cards.passes(c));
             let prints = self.prints.iter().filter(|(_, _, c, _)| passing(c));
             prints.map(|(p, ..)| *p).collect()
         };
-        Turn {
+        let is_cost = |m: &Move| is_open_cost(m) || is_cost_of_a_kind(m);
+        let mut turn = Turn {
             draws,
             to_pay,
             looking: s.looking(),
@@ -827,9 +831,10 @@ impl<'a> Relevance<'a> {
             drawing: ahead.iter().any(|m| self::draws(m)),
             finding: moved(&searches_deck),
             attaching: moved(&attaches),
-            paying: ahead.iter().any(|m| is_open_cost(m)),
+            costs_left: Vec::new(),
+            paying: false,
             taking: ahead.iter().any(|m| searches_to_hand(m)),
-            spending: moved(&is_cost_of_a_kind),
+            spending: BTreeSet::new(),
             arriving: {
                 let from_outside =
                     |m: &&&Move| m.whose.yours() && is_pokemon_spot(m.to) && !self::in_play(m.from);
@@ -908,7 +913,17 @@ impl<'a> Relevance<'a> {
                 .iter()
                 .filter_map(|pk| print(*pk.stack.last()?))
                 .collect(),
-        }
+        };
+        let made: Vec<Run> = self.being_made(&turn).collect();
+        let is_left = |m: &Move| is_cost(m) && ahead.contains(&m);
+        turn.costs_left = made
+            .iter()
+            .map(|run| run.moves().map(is_left).collect())
+            .collect();
+        let others = |m: &Move| is_cost(m) && !made.iter().any(|run| run.moves().any(|of| of == m));
+        turn.paying = ahead.iter().any(|m| is_open_cost(m) && others(m));
+        turn.spending = moved(&|m| is_cost_of_a_kind(m) && others(m));
+        turn
     }
 
     /// The position with every card that may still get into play.
@@ -936,7 +951,7 @@ impl<'a> Relevance<'a> {
                     }
                 }
             }
-            for (of, m) in plays.flat_map(|(of, play)| play.does.moves.iter().map(move |m| (of, m))) {
+            for (of, m) in plays.flat_map(|(of, play)| play.moves().map(move |m| (of, m))) {
                 let already_there = in_play(m.from) && m.from != At::Stack;
                 if !m.whose.yours() || !in_play(m.to) || already_there {
                     continue;
@@ -1015,7 +1030,7 @@ impl<'a> Relevance<'a> {
         let new = mine.flat_map(|(i, (_, _, c, _))| now.once_there(i).map(|lift| (c.name.as_str(), lift)));
         // A card under another, once a play takes that one off.
         let taken_off = |m: &Move| m.whose.yours() && m.from == At::Stack;
-        let devolves = self.any_run(now, |run| run.does.moves.iter().any(taken_off));
+        let devolves = self.any_run(now, |run| run.moves().any(taken_off));
         let come = self.prints.iter().zip(&now.arrives);
         let come = come.filter(|(_, arrives)| arrives.iter().any(|(_, to)| is_pokemon_spot(*to)));
         let under = now
@@ -1178,6 +1193,13 @@ impl<'a> Relevance<'a> {
             }
             self.on_the_table(now, &mut w);
             // As `needs` reads the costs of a play still to be made that helps.
+            for (run, left) in self.being_made(now).zip(&now.costs_left) {
+                let wanted = self.wanted_steps(&run, run.of, now, &w);
+                let costs = wanted.iter().flat_map(|steps| &steps.does.moves);
+                for m in costs.filter(|m| run.moves().zip(left).any(|(cost, left)| *left && cost == *m)) {
+                    self.want_to_pay(m, &mut w);
+                }
+            }
             if (now.paying || !now.spending.is_empty()) && self.made_to_help(now, &w) {
                 w.open_cost |= now.paying;
                 w.loose.extend(&now.spending);
@@ -1217,7 +1239,7 @@ impl<'a> Relevance<'a> {
     /// `Relevant::brought_in`: while the retreat may still be made, the Pokémon in play or to come
     /// that a play may bring in as they are, or as what they may evolve into.
     fn brought_in(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> BTreeSet<&'a str> {
-        let retreats = |play: &Play| play.at == At::Active && play.does.moves.iter().any(switches);
+        let retreats = |play: &Play| play.at == At::Active && play.moves().any(switches);
         if !w.active || !now.game.iter().any(|play| retreats(play)) {
             return BTreeSet::new();
         }
@@ -1263,7 +1285,7 @@ impl<'a> Relevance<'a> {
                 out.push(&ANY);
             }
             for run in &runs {
-                for m in run.does.moves.iter().filter(|m| m.whose.yours()) {
+                for m in run.moves().filter(|m| m.whose.yours()) {
                     let is_active = |i: usize| actives.contains(self.prints[i].2.name.as_str());
                     let this = || m.how != How::This || run.of.is_none_or(is_active);
                     let brings = match switches(m) {
@@ -1384,7 +1406,7 @@ impl<'a> Relevance<'a> {
     fn takes_cards_off(&self, run: &Run, name: &str) -> bool {
         let cards = self.cards.named(name);
         let off = |m: &&Move| m.whose.yours() && m.from == At::Stack && !in_play(m.to);
-        let mut moves = run.does.moves.iter().filter(off);
+        let mut moves = run.moves().filter(off);
         moves.any(|m| cards.iter().any(|c| m.cards.passes(c)))
     }
 
@@ -1394,7 +1416,7 @@ impl<'a> Relevance<'a> {
     fn may_be_knocked_out(&self, name: &str, now: &Now<'a, '_>) -> bool {
         let hurt = now.hurt.contains(name);
         let knocks_out = |run: &Run| {
-            run.does.not_known.is_some_and(|n| match n.knocks_out {
+            run.not_known().is_some_and(|n| match n.knocks_out {
                 KnocksOut::Any => true,
                 KnocksOut::Hurt => hurt,
                 KnocksOut::HurtDevolved => hurt && self.takes_cards_off(run, name),
@@ -1407,7 +1429,7 @@ impl<'a> Relevance<'a> {
     fn may_leave_play(&self, name: &str, now: &Now<'a, '_>) -> bool {
         self.may_be_knocked_out(name, now)
             || self.any_run(now, |run| {
-                run.does.moves.iter().any(|m| {
+                run.moves().any(|m| {
                     let this = |i: usize| self.prints[i].2.name == name;
                     let which = || match m.how {
                         How::This => run.of.is_some_and(this),
@@ -1477,8 +1499,8 @@ impl<'a> Relevance<'a> {
                 && self.may_be_at(m.from, now, i)
                 && self.frees_the_active(m.to, now, card)
         };
-        let by_the_rules = || now.game.iter().any(|play| play.does.moves.iter().any(frees));
-        let by_an_effect = || self.any_run(now, |run| run.does.moves.iter().any(frees));
+        let by_the_rules = || now.game.iter().any(|play| play.moves().any(frees));
+        let by_an_effect = || self.any_run(now, |run| run.moves().any(frees));
         if w.active && (by_the_rules() || by_an_effect()) {
             w.loose.insert(print);
             w.in_play.insert(print);
@@ -1489,7 +1511,7 @@ impl<'a> Relevance<'a> {
     fn played_by_the_rules(&self, play: &Play<'static>, now: &Now<'a, '_>, i: usize, w: &mut Wants<'a>) {
         let (print, _, card, _) = self.prints[i];
         let from_hand = |m: &&Move| m.from == At::Hand && m.cards.passes(card) && self.lands(m, card, now);
-        let Some(m) = play.does.moves.iter().find(from_hand) else {
+        let Some(m) = play.moves().find(from_hand) else {
             return;
         };
         let there = match m.to {
@@ -1511,7 +1533,7 @@ impl<'a> Relevance<'a> {
         };
         // What else the play does: a Stadium replaces the one in play, which may be in the way.
         let besides = |other: &Move<'static>| other.from != At::Hand && self.move_helps(other, None, now, w);
-        let besides = play.does.moves.iter().any(besides);
+        let besides = play.moves().any(besides);
         if there || besides {
             w.loose.insert(print);
         }
@@ -1751,10 +1773,17 @@ impl<'a> Relevance<'a> {
             })
     }
 
-    /// Whether the play leaves more cards in the hand than it takes from it. A play that runs when
-    /// its card (`of`) comes from the hand takes that card too, unless the card is wanted there
-    /// anyway.
-    fn gains(&self, play: &Play<'static>, of: Option<usize>, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
+    /// Whether the steps at `at` leave more cards in the hand than they take from it, and so does a way
+    /// through the play that has them. A play that runs when its card (`of`) comes from the hand takes that card too,
+    /// unless the card is wanted there anyway.
+    fn gains(
+        &self,
+        play: &Play<'static>,
+        at: usize,
+        of: Option<usize>,
+        now: &Now<'a, '_>,
+        w: &Wants<'a>,
+    ) -> bool {
         let takes_its_card = match play.fires {
             Some(Fires::Moved {
                 from: Some(At::Hand),
@@ -1765,12 +1794,30 @@ impl<'a> Relevance<'a> {
             },
             _ => play.spends_its_card,
         };
-        let most = |is: &dyn Fn(&Move) -> bool| {
-            let moves = play.does.moves.iter().filter(|m| m.whose.yours() && is(m));
-            moves.fold(0u32, |sum, m| sum.saturating_add(m.most))
+        let left = |at: usize| -> i64 {
+            let most = |is: &dyn Fn(&Move) -> bool| -> i64 {
+                let moves = play.steps[at].does.moves.iter();
+                let moves = moves.filter(|m| m.whose.yours() && is(m));
+                moves.map(|m| i64::from(m.most)).sum()
+            };
+            let its_card = i64::from(at == 0 && takes_its_card);
+            most(&|m| m.to == At::Hand && self.comes(m, now)) - most(&|m| m.from == At::Hand) - its_card
         };
-        let gained = most(&|m| m.to == At::Hand && self.comes(m, now));
-        gained > most(&|m| m.from == At::Hand).saturating_add(takes_its_card as u32)
+        // The steps these are offered in run with them. Another option that takes more than it leaves may
+        // be declined, or not offered.
+        let mut with_them = vec![at];
+        while let Some(option) = play.steps[with_them[with_them.len() - 1]].option {
+            with_them.push(option.within);
+        }
+        let of_way = |way: &Vec<usize>| -> i64 {
+            let each = way.iter().map(|&other| match with_them.contains(&other) {
+                true => left(other),
+                false => left(other).max(0),
+            });
+            each.sum()
+        };
+        let mut ways = play.ways.iter().filter(|way| way.contains(&at));
+        left(at) > 0 && ways.any(|way| of_way(way) > 0)
     }
 
     /// Whether the cards the move takes can still come: those off the deck by chance only while the
@@ -1781,17 +1828,64 @@ impl<'a> Relevance<'a> {
 
     /// Whether making this play can bring something wanted.
     fn helps(&self, play: &Play<'static>, of: Option<usize>, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
-        play.does.moves.iter().any(|m| self.move_helps(m, of, now, w))
-            || play.does.changes.iter().any(|c| self.gives(*c, now, w))
-            || (w.open_cost && self.gains(play, of, now, w))
-            || self.shows_prizes(play, now, w)
+        (0..play.steps.len()).any(|at| self.brings(play, at, of, now, w))
     }
 
-    /// Whether making this play shows cards of the deck while the player doesn't know which are prizes:
+    /// Whether the steps at `at` in `Play::steps` can bring something wanted by what they do themselves.
+    fn brings(
+        &self,
+        play: &Play<'static>,
+        at: usize,
+        of: Option<usize>,
+        now: &Now<'a, '_>,
+        w: &Wants<'a>,
+    ) -> bool {
+        let does = &play.steps[at].does;
+        does.moves.iter().any(|m| self.move_helps(m, of, now, w))
+            || does.changes.iter().any(|c| self.gives(*c, now, w))
+            || (w.open_cost && self.gains(play, at, of, now, w))
+            || self.shows_prizes(does, now, w)
+    }
+
+    /// The steps of the play whose needs are wanted, none when it doesn't help. What an option needs is
+    /// wanted for what that option brings, or what one offered in it does, and the steps it is offered in are
+    /// wanted with it. An option of a choice the player has to make is wanted as well where the play is worth
+    /// making for something that runs beside it: what they have decides which options are offered, so whether
+    /// they can make the play and what they may be made to give up.
+    fn wanted_steps<'p>(
+        &self,
+        play: &'p Play<'static>,
+        of: Option<usize>,
+        now: &Now<'a, '_>,
+        w: &Wants<'a>,
+    ) -> Vec<&'p Steps<'static>> {
+        let all = 0..play.steps.len();
+        let brings: Vec<bool> = all.map(|at| self.brings(play, at, of, now, w)).collect();
+        let mut wanted = brings.clone();
+        // An option comes after the steps it is offered in.
+        for (at, steps) in play.steps.iter().enumerate().rev() {
+            if let Some(option) = steps.option {
+                wanted[option.within] |= wanted[at];
+            }
+        }
+        for (at, steps) in play.steps.iter().enumerate() {
+            let Some(option) = steps.option else { continue };
+            let mut with_it = play.ways.iter().filter(|way| way.contains(&at));
+            wanted[at] |= option.must
+                && wanted[option.within]
+                && with_it.any(|way| way.iter().any(|&other| brings[other]));
+        }
+        let steps = play.steps.iter().zip(wanted);
+        steps
+            .filter_map(|(steps, wanted)| wanted.then_some(steps))
+            .collect()
+    }
+
+    /// Whether these steps show cards of the deck while the player doesn't know which are prizes:
     /// what they play next may depend on it (which of two Supporters finds its card). Only what the
     /// search may still go through: what it shows is a chance.
-    fn shows_prizes(&self, play: &Play<'static>, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
-        now.prizes_unknown && now.draws && !w.loose.is_empty() && play.does.moves.iter().any(searches_deck)
+    fn shows_prizes(&self, does: &Does<'static>, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
+        now.prizes_unknown && now.draws && !w.loose.is_empty() && does.moves.iter().any(searches_deck)
     }
 
     /// Whether a move brings something wanted: a card to where it is wanted, or one out of the way.
@@ -1977,15 +2071,14 @@ impl<'a> Relevance<'a> {
         let mut plays = game.chain(runs.map(|run| (run.of, &**run)));
         plays.any(|(of, play)| {
             let puts = |m: &Move| m.from == At::Hand && same_place(m.to, to) && self.takes(m, of, i);
-            let mut needs = play.needs.iter().chain(&play.does.needs);
-            let mut from_hand = play
-                .does
-                .moves
-                .iter()
-                .filter(|m| m.whose.yours() && m.from == At::Hand);
-            needs.all(|needs| matches!(needs, Needs::Room(_)))
-                && play.does.moves.iter().any(puts)
-                && from_hand.all(puts)
+            let room = |needs: &Needs| matches!(needs, Needs::Room(_));
+            play.needs.iter().all(room)
+                && play.ways.iter().any(|way| {
+                    let does = || way.iter().map(|&at| &play.steps[at].does);
+                    let moves = || does().flat_map(|does| &does.moves);
+                    let mut from_hand = moves().filter(|m| m.whose.yours() && m.from == At::Hand);
+                    does().flat_map(|does| &does.needs).all(room) && moves().any(puts) && from_hand.all(puts)
+                })
         })
     }
 
@@ -2056,18 +2149,16 @@ impl<'a> Relevance<'a> {
             .filter(|text| text.supported())
     }
 
-    /// Adds what a play that helps needs: what must hold for it and what its text reads, and the
-    /// cards it moves, where they come from. `of`: the player's print whose play it is, if one's.
+    /// Adds what a play that helps needs: what must hold for it, and what its steps that are wanted
+    /// (`wanted_steps`) read and move, where the cards come from. `of`: the player's print whose play it is, if one's.
     fn needs(&self, play: &Play<'static>, of: Option<usize>, now: &Now<'a, '_>, w: &mut Wants<'a>) {
-        for needs in play.needs.iter().chain(&play.does.needs) {
+        let wanted = self.wanted_steps(play, of, now, w);
+        let does = || wanted.iter().map(|steps| &steps.does);
+        for needs in play.needs.iter().chain(does().flat_map(|does| &does.needs)) {
             self.want(needs, now, w);
         }
-        for m in play.does.moves.iter().filter(|m| m.whose.yours()) {
-            w.open_cost |= is_open_cost(m);
-            // Any card pays an open cost; a cost that asks for a kind wants cards of it.
-            if is_cost_of_a_kind(m) {
-                self.want_passing(m.cards, w);
-            }
+        for m in does().flat_map(|does| &does.moves).filter(|m| m.whose.yours()) {
+            self.want_to_pay(m, w);
             if attaches(m) && w.attached() {
                 self.want_used(w, |_, c| m.cards.passes(c));
             }
@@ -2107,6 +2198,15 @@ impl<'a> Relevance<'a> {
             if stored && !w.takes.contains(m) && self.move_helps(m, of, now, w) {
                 w.takes.push(*m);
             }
+        }
+    }
+
+    /// Adds what a move takes from the hand: any card pays an open cost; a cost that asks for a kind wants
+    /// cards of it.
+    fn want_to_pay(&self, m: &Move<'static>, w: &mut Wants<'a>) {
+        w.open_cost |= is_open_cost(m);
+        if is_cost_of_a_kind(m) {
+            self.want_passing(m.cards, w);
         }
     }
 
@@ -2158,7 +2258,7 @@ impl<'a> Relevance<'a> {
             Needs::Stadium(name) => {
                 // Another Stadium card can't end it for a need: one is played a turn, so this one
                 // couldn't follow it.
-                let goes = |run: &Run| run.does.moves.iter().any(|m| m.from == At::Stadium);
+                let goes = |run: &Run| run.moves().any(|m| m.from == At::Stadium);
                 let may_go = now.runs.iter().flatten().chain(&now.stadium_runs).any(goes);
                 if !self.stadium_is(name, now) || may_go {
                     self.want_played(w, |c| c.name == *name);
@@ -2274,7 +2374,7 @@ impl<'a> Relevance<'a> {
         let any = self.runs_unread(now);
         let plays = || now.game.iter().copied().chain(runs().map(|run| &**run));
         let takes = |card: &Card| {
-            let mut moves = plays().flat_map(|play| &play.does.moves);
+            let mut moves = plays().flat_map(|play| play.moves());
             moves.any(|m| m.whose.yours() && m.from == At::Prizes && m.cards.passes(card))
         };
         let out = self.prints.iter().filter(|(_, _, card, _)| any || takes(card));
@@ -2314,7 +2414,7 @@ impl<'a> Relevance<'a> {
         out_of_prizes: &[Print],
     ) -> Option<Vec<Vec<Print>>> {
         let runs = self.runs_left(now, w);
-        let moves = || runs.iter().flat_map(|run| &run.does.moves);
+        let moves = || runs.iter().flat_map(|run| run.moves());
         let any_print = self.all_apart(now, w) || !out_of_prizes.is_empty();
         if any_print || (now.draws && (now.drawing || moves().any(draws))) {
             return None;
@@ -2359,7 +2459,7 @@ impl<'a> Relevance<'a> {
 
     /// The play being made: the Trainer's own, for the card being played now, the Pokémon's Ability in use, or
     /// the Stadium's use.
-    fn being_made(&self, now: &Now<'a, '_>) -> impl Iterator<Item = Run> {
+    fn being_made(&self, now: &Turn<'a>) -> impl Iterator<Item = Run> {
         let mine = self.prints.iter().enumerate();
         let of_mine = mine
             .filter(|(_, (print, ..))| now.pending.contains(print))
@@ -2394,7 +2494,7 @@ impl<'a> Relevance<'a> {
         };
         let runs = now.runs.iter().flatten().filter(tried);
         let runs = runs.chain(&now.stadium_runs).chain(&made);
-        for m in runs.flat_map(|run| &run.does.moves) {
+        for m in runs.flat_map(|run| run.moves()) {
             if searches_to_hand(m) && !out.contains(&m.cards) {
                 out.push(m.cards);
             }
@@ -2413,13 +2513,16 @@ impl<'a> Relevance<'a> {
         let mut out = takers;
         for run in self.runs_left(now, w) {
             let finds = |m: &&Move| m.to == At::Hand && searches_deck(m);
-            let searches = || run.does.moves.iter().filter(finds);
-            if searches().fold(0u32, |sum, m| sum.saturating_add(m.most)) < 2 {
-                continue;
-            }
-            for m in searches() {
-                if !out.contains(&m.cards) {
-                    out.push(m.cards);
+            for way in &run.ways {
+                let moves = way.iter().flat_map(|&at| &run.steps[at].does.moves);
+                let searches: Vec<&Move<'static>> = moves.filter(finds).collect();
+                if searches.iter().fold(0u32, |sum, m| sum.saturating_add(m.most)) < 2 {
+                    continue;
+                }
+                for m in searches {
+                    if !out.contains(&m.cards) {
+                        out.push(m.cards);
+                    }
                 }
             }
         }

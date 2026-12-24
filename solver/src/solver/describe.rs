@@ -328,15 +328,72 @@ pub(crate) struct Play<'a> {
     pub(crate) limits: Vec<Limit>,
     /// What must hold to play it.
     pub(crate) needs: Vec<Needs<'a>>,
-    /// Its costs and steps as one. What a step's own text reads is in `does.needs`: the play can
-    /// be made without it.
-    pub(crate) does: Does<'a>,
+    /// What it does: first its costs and the steps that run whatever the player picks, as one, then each
+    /// option of each choice in it, after the steps it is offered in. What a step's own text reads is in
+    /// its `does.needs`: the play can be made without it.
+    pub(crate) steps: Vec<Steps<'a>>,
+    /// Each way through its choices: the steps, by their place in `steps`, that run together.
+    pub(crate) ways: Vec<Vec<usize>>,
 }
 
-impl Play<'_> {
+/// Steps of a play that run together: those of the play itself, or of one option of a choice in it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Steps<'a> {
+    pub(crate) does: Does<'a>,
+    /// `None`: they run whatever the player picks.
+    pub(crate) option: Option<OptionOf>,
+}
+
+/// The choice that steps are one option of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct OptionOf {
+    /// The steps the choice is one of, by their place in `Play::steps`.
+    pub(crate) within: usize,
+    /// Which choice: the same for all its options.
+    pub(crate) choice: usize,
+    /// The player has to take one of its options, if any is offered.
+    pub(crate) must: bool,
+}
+
+/// Each way through the choices in the steps at `at`: with one option of each, or with none of one that may be
+/// left.
+fn ways(steps: &[Steps], at: usize) -> Vec<Vec<usize>> {
+    let mut out = vec![vec![at]];
+    let options = || steps.iter().enumerate().filter_map(|(i, s)| Some((i, s.option?)));
+    let mut choices: Vec<OptionOf> = Vec::new();
+    for (_, option) in options().filter(|(_, option)| option.within == at) {
+        if !choices.contains(&option) {
+            choices.push(option);
+        }
+    }
+    for choice in choices {
+        let of_it = options().filter(|(_, option)| *option == choice);
+        let mut ways_on: Vec<Vec<usize>> = of_it.flat_map(|(i, _)| ways(steps, i)).collect();
+        ways_on.extend((!choice.must).then(Vec::new));
+        let each = out.iter();
+        out = each
+            .flat_map(|way| ways_on.iter().map(|on| [&way[..], on].concat()))
+            .collect();
+    }
+    out
+}
+
+impl<'a> Play<'a> {
+    /// All it may move, whichever options are taken.
+    pub(crate) fn moves(&self) -> impl Iterator<Item = &Move<'a>> {
+        self.steps.iter().flat_map(|steps| &steps.does.moves)
+    }
+
+    /// What isn't known of it, of an option too: the one that says least of it.
+    pub(crate) fn not_known(&self) -> Option<NotKnown> {
+        self.steps
+            .iter()
+            .fold(None, |least, steps| says_least(least, steps.does.not_known))
+    }
+
     /// Whether it moves or changes anything.
     pub(crate) fn acts(&self) -> bool {
-        !self.does.moves.is_empty() || !self.does.changes.is_empty()
+        self.moves().next().is_some() || self.steps.iter().any(|steps| !steps.does.changes.is_empty())
     }
 
     /// Whether it watches a Bench: it runs on another card's play.
@@ -453,6 +510,14 @@ impl<'a> Does<'a> {
         }
     }
 
+    /// What another effect that runs with it does too.
+    fn add(&mut self, other: Does<'a>) {
+        self.moves.extend(other.moves);
+        self.changes.extend(other.changes);
+        self.needs.extend(other.needs);
+        self.not_known = says_least(self.not_known, other.not_known);
+    }
+
     fn needing(mut self, needs: impl IntoIterator<Item = Needs<'a>>) -> Does<'a> {
         self.needs.extend(needs);
         self
@@ -480,6 +545,16 @@ impl<'a> Does<'a> {
             }),
             ..self
         }
+    }
+}
+
+/// Of what isn't known of two effects, the one that says least; the first of two alike.
+fn says_least(a: Option<NotKnown>, b: Option<NotKnown>) -> Option<NotKnown> {
+    let key = |n: &NotKnown| (n.wholly, n.knocks_out);
+    match (&a, &b) {
+        (Some(first), Some(other)) if key(other) > key(first) => b,
+        (Some(_), _) => a,
+        (None, _) => b,
     }
 }
 
@@ -622,10 +697,10 @@ impl Reader {
         does
     }
 
-    /// What the effect does, then each effect inside it, depth first.
-    pub(crate) fn effect<'a>(self, effect: &'a Effect, out: &mut Vec<Does<'a>>) {
+    /// What the effect does by itself, not counting the effects inside it.
+    pub(crate) fn own<'a>(self, effect: &'a Effect) -> Does<'a> {
         let word = Word::of(effect);
-        out.push(match (self.hidden == Some(word), effect) {
+        match (self.hidden == Some(word), effect) {
             (true, _) => Does::not_known(HIDDEN),
             // It is the continuous effect it holds, in force from here on for the player.
             (false, Effect::ThisTurn(continuous)) => {
@@ -645,21 +720,59 @@ impl Reader {
                 }
             }
             (false, _) => self.reading(read_by(effect), self.said(word, describe(effect))),
-        });
+        }
+    }
+
+    /// Effects that run together, with each option of each choice in them on its own (`Play::steps`).
+    pub(crate) fn steps<'a>(self, effects: impl IntoIterator<Item = &'a Effect>) -> Vec<Steps<'a>> {
+        let mut out = vec![Steps::default()];
+        for effect in effects {
+            self.add(effect, 0, &mut out);
+        }
+        out
+    }
+
+    /// Adds what the effect does, and each effect inside it, to the steps at `at`.
+    fn add<'a>(self, effect: &'a Effect, at: usize, out: &mut Vec<Steps<'a>>) {
+        out[at].does.add(self.own(effect));
         #[cfg(test)]
         if self.from_prizes == Some(Word::of(effect)) {
-            out.push(Does::moves([Move {
+            out[at].does.moves.push(Move {
                 whose: Side::Yours,
                 cards: &ANY,
                 from: At::Prizes,
                 to: At::Hand,
                 how: How::Chosen,
                 most: 1,
-            }]));
+            });
         }
-        for inner in effect.inner() {
-            self.effect(inner, out);
+        let Effect::Modes { modes, may } = effect else {
+            for inner in effect.inner() {
+                self.add(inner, at, out);
+            }
+            return;
+        };
+        let choice = out.len();
+        for mode in modes {
+            let option = out.len();
+            out.push(Steps {
+                // It is offered only when the step the text makes optional can be done.
+                does: Does::default().needing(may.and_then(|step| self.paid_in_play(&mode[step]))),
+                option: Some(OptionOf {
+                    within: at,
+                    choice,
+                    must: may.is_none(),
+                }),
+            });
+            for effect in mode {
+                self.add(effect, option, out);
+            }
         }
+    }
+
+    /// What a cost paid in play has to have there; one in the hand is among the moves.
+    fn paid_in_play(self, cost: &Effect) -> Option<Needs<'_>> {
+        cost_in_play(cost).filter(|need| self.says(Word::of(cost), Part::Need(*need)))
     }
 
     /// What must hold for the condition to.
@@ -813,37 +926,24 @@ impl Reader {
             // A Supporter's own (`card`): no other play is stopped on turn 1.
             first_turn_going_first: _,
         } = script;
-        let mut all = Vec::new();
-        for effect in costs.iter().chain(steps) {
-            self.effect(effect, &mut all);
-        }
-        let mut does = Does::default();
-        // A cost in play has to be there; one in the hand is among the moves.
-        let in_play = costs.iter().filter_map(|c| Some((Word::of(c), cost_in_play(c)?)));
-        let in_play = in_play.filter(|(word, need)| self.says(*word, Part::Need(*need)));
-        let mut needs: Vec<Needs> = in_play.map(|(_, need)| need).collect();
-        let mut missing = Vec::new();
+        let mut steps = self.steps(costs.iter().chain(steps));
+        let mut needs: Vec<Needs> = costs.iter().filter_map(|c| self.paid_in_play(c)).collect();
+        let mut missing = None;
         for condition in conditions.iter().chain(unless) {
             match self.asks(condition) {
                 Ok(need) => needs.extend(need),
-                Err(not_known) => missing.push(not_known),
+                Err(not_known) => missing = says_least(missing, Some(not_known)),
             }
         }
-        for one in all {
-            does.moves.extend(one.moves);
-            does.changes.extend(one.changes);
-            does.needs.extend(one.needs);
-            missing.extend(one.not_known);
-        }
-        // The one that says least of it.
-        does.not_known = missing.into_iter().rev().max_by_key(|n| (n.wholly, n.knocks_out));
+        steps[0].does.not_known = says_least(missing, steps[0].does.not_known);
         Play {
             at,
             fires: None,
             spends_its_card: false,
             limits: Vec::new(),
             needs,
-            does,
+            ways: ways(&steps, 0),
+            steps,
         }
     }
 
@@ -878,7 +978,7 @@ impl Reader {
             CardEffect::Pokemon(PokemonEffect { ability, attacks }) => {
                 out.plays.extend(ability.as_ref().map(|a| self.ability(a)));
                 for (name, script) in attacks {
-                    let not_known = self.play(At::Active, script).does.not_known;
+                    let not_known = self.play(At::Active, script).not_known();
                     out.later.extend(not_known.map(|n| (Some(*name), n)));
                 }
             }
@@ -931,7 +1031,7 @@ impl Reader {
             }
         }
         if let Some(DamagedTrigger { holder: _, script }) = when_damaged {
-            let not_known = self.play(At::Attached(On::Any), script).does.not_known;
+            let not_known = self.play(At::Attached(On::Any), script).not_known();
             out.later.extend(not_known.map(|n| (None, n)));
         }
         out
@@ -1210,12 +1310,12 @@ pub(crate) fn describe(effect: &Effect) -> Does<'_> {
             Does::moves([of(Side::Opponents, &ANY, At::Deck, At::Hand, How::Drawn, *count)])
         }
         Effect::Modes { modes: _, may: None } => {
-            Does::nothing("a choice; each mode's steps are read on their own")
+            Does::nothing("a choice the player has to make; each option is read on its own")
         }
         Effect::Modes {
             modes: _,
             may: Some(_),
-        } => Does::not_known("a step the player may leave, and what follows \"If you do\""),
+        } => Does::nothing("a choice the player may leave; what it offers is read on its own"),
         Effect::ThisTurn(continuous) => changed(&continuous.kind),
         Effect::Lockout(_) | Effect::Lasting(_) => Does::nothing("an attack's, in force during a later turn"),
         Effect::SelfDamage { amount: _ }
@@ -1333,7 +1433,11 @@ pub(crate) static GAME: LazyLock<Vec<Play<'static>>> = LazyLock::new(|| {
         spends_its_card: false,
         limits,
         needs,
-        does: Does::moves(moves),
+        steps: vec![Steps {
+            does: Does::moves(moves),
+            option: None,
+        }],
+        ways: vec![vec![0]],
     };
     vec![
         // A Basic Pokémon onto the Bench.

@@ -8,8 +8,8 @@ use super::every_word::{Board, InPlayNow, PLAIN};
 use super::*;
 use crate::cards::testing::{
     ANY_ENERGY_ATTACH_ITEM, ANY_ENERGY_MOVE_ITEM, BLANK_STAGE_2, DRAW_2_POKEMON, FILLER_STAGE_2, GUARD_TOOL,
-    HAND_SIZE_SUPPORTER, HEAVY_STADIUM, MAY_DISCARD_ITEM, PLAIN_STADIUM, UNCLASSIFIED_ITEM,
-    UNREAD_DISCOUNT_POKEMON, UNSUPPORTED_ENERGY, UNSUPPORTED_POKEMON, UNSUPPORTED_STADIUM, UNSUPPORTED_TOOL,
+    HAND_SIZE_SUPPORTER, HEAVY_STADIUM, PLAIN_STADIUM, UNCLASSIFIED_ITEM, UNREAD_DISCOUNT_POKEMON,
+    UNSUPPORTED_ENERGY, UNSUPPORTED_POKEMON, UNSUPPORTED_STADIUM, UNSUPPORTED_TOOL,
 };
 use crate::solver::describe::Word;
 use crate::solver::forward::Odds;
@@ -198,16 +198,6 @@ fn a_card_whose_file_isnt_read_isnt_played_for_the_hands_size() {
     assert!(close(odds.odds, 4.0 / 8.0), "{}", odds.odds);
     assert_eq!(named(&odds), [UNCLASSIFIED_ITEM]);
     assert!(close(reference(&b, &goal), 5.0 / 8.0));
-}
-
-/// A step the player may leave isn't read either ("You may …. If you do, …"), though every step in it is: the
-/// Item's draws aren't counted.
-#[test]
-fn a_card_with_a_step_the_player_may_leave_isnt_played() {
-    let b = board(&[(&[RIOLU], &[])], &[MAY_DISCARD_ITEM, FIGHTING]);
-    let odds = searched(&b.build(), &in_hand(PSYCHIC, 1), None);
-    assert_eq!(odds.odds, 0.0);
-    assert_eq!(named(&odds), [MAY_DISCARD_ITEM]);
 }
 
 /// The same for an Ability, of a Pokémon the goal wants in play for itself: with "draw" not read it

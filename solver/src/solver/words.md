@@ -17,13 +17,11 @@ Each row is a value of the word's fields, and what its description says:
 
 What a card may do now, what it costs and which cards it takes at least are the engine's.
 
-**201 words: 120 read, 65 needing nothing, 16 not known for some value** (6 of those only for what they may bring besides what is read).
+**201 words: 123 read, 64 needing nothing, 14 not known for some value** (6 of those only for what they may bring besides what is read).
 
 ## Not known
 
 - `whenever_put_onto_bench` a script that moves or changes something: **not known**, though the rest of the part counts: what it does each time a Pokémon is put onto a Bench
-- `you_may` `you_may(draw(1))`, `you_may(search(…).then(shuffle_deck()))`: **not known**: a step the player may leave, and what follows "If you do"
-- `if_you_do`: **not known**: a step the player may leave, and what follows "If you do"
 - `discard` from `Deck`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Discard`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `search` `Hand` to anywhere else, `Deck` to anywhere else, `DeckTop` to anywhere, `DeckBottom` to anywhere, `Active` to anywhere, `Bench` to anywhere, `Discard` to anywhere else, `Prizes` to anywhere, `LostZone` to anywhere, `Stadium` to anywhere, `Pending` to anywhere, `Stack` to anywhere, `Attached` to anywhere: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `attach` from `Hand`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
@@ -194,14 +192,14 @@ The keys of a card file: what kind of play each part of the card is.
 </details>
 
 <details>
-<summary><b>Scripts and Abilities</b> (21 words: 11 read, 8 needing nothing, 2 not known for some value)</summary>
+<summary><b>Scripts and Abilities</b> (21 words: 14 read, 7 needing nothing, 0 not known for some value)</summary>
 
 The shape of a script or an Ability: its conditions, costs, steps, limits and triggers.
 
 <details>
-<summary><code>choose_one</code>: nothing</summary>
+<summary><code>choose_one</code>: read</summary>
 
-- nothing: a choice; each mode's steps are read on their own
+- option 1 (one of a choice): [moves any card (yours), whichever come off the deck, at most 1: the deck → the hand]; option 2 (one of a choice): [moves any card (yours), whichever come off the deck, at most 2: the deck → the hand]
 
 </details>
 
@@ -227,9 +225,10 @@ The shape of a script or an Ability: its conditions, costs, steps, limits and tr
 </details>
 
 <details>
-<summary><code>if_you_do</code>: not known</summary>
+<summary><code>if_you_do</code>: read</summary>
 
-- **not known**: a step the player may leave, and what follows "If you do"
+- after a `discard` from the hand: option 1 (may be left): [moves any card (yours), chosen, at most 1: the hand → the discard pile; moves any card (yours), whichever come off the deck, at most 1: the deck → the hand]
+- after cards attached to this Pokémon leave play: option 1 (may be left): [moves a card that is `Energy` (yours), chosen, at most 1: attached to a Pokémon → the discard pile; moves any card (yours), whichever come off the deck, at most 1: the deck → the hand; needs on its Pokémon a card that is `Energy`]
 
 </details>
 
@@ -341,9 +340,10 @@ The shape of a script or an Ability: its conditions, costs, steps, limits and tr
 </details>
 
 <details>
-<summary><code>you_may</code>: not known</summary>
+<summary><code>you_may</code>: read</summary>
 
-- `you_may(draw(1))`, `you_may(search(…).then(shuffle_deck()))`: **not known**: a step the player may leave, and what follows "If you do"
+- `you_may(draw(1))`: option 1 (may be left): [moves any card (yours), whichever come off the deck, at most 1: the deck → the hand]
+- `you_may(search(…).then(shuffle_deck()))`: option 1 (may be left): [moves any card (yours), chosen, at most 2: the deck → the hand; moves any card (yours), every one: a known place in the deck → the deck]
 
 </details>
 

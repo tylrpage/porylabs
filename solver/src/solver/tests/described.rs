@@ -108,8 +108,7 @@ pub(super) fn words_of(script: &Script) -> BTreeMap<String, Word> {
                 ..
             } => out.extend([asked(condition.clone())]),
             Effect::FlipCoin { heads: Some(heads) } => walk(heads, out),
-            // One the player may leave (`may`) isn't known as a whole, whatever its steps: none is read on its own.
-            Effect::Modes { modes, may: None } => modes.iter().flatten().for_each(|e| walk(e, out)),
+            Effect::Modes { modes, may: _ } => modes.iter().flatten().for_each(|e| walk(e, out)),
             _ => {}
         }
         out.insert(format!("{effect:?}"), Word::of(effect));
@@ -454,17 +453,17 @@ fn the_rest_of_a_card_counts_when_its_text_is_left_out() {
     assert_eq!(named, [(ENRICHING_ENERGY, true)]);
 }
 
-/// A part whose effect isn't known is named with nothing hidden: the Unclassified Item's text, and a step the
-/// player may leave ("You may …. If you do, …"), in a Trainer, an Ability or an attack.
+/// A part whose effect isn't known is named with nothing hidden: the Unclassified Item's text. A step the
+/// player may leave ("You may …. If you do, …") is known, in a Trainer, an Ability or an attack.
 #[test]
 fn a_part_not_known_is_named() {
     for (card, expected) in [
         (UNCLASSIFIED_ITEM, vec![true]),
-        (MAY_DISCARD_ITEM, vec![true]),
-        // Its Ability, then its attack.
-        (MAY_DISCARD_POKEMON, vec![true, false]),
+        (MAY_DISCARD_ITEM, vec![]),
+        // Its Ability and its attack.
+        (MAY_DISCARD_POKEMON, vec![]),
         // Wellspring Mask Ogerpon ex: Torrential Pump.
-        ("PRE-27", vec![false]),
+        ("PRE-27", vec![]),
     ] {
         let s = small_board(card, false);
         let odds = searched(&s, &in_hand(SOLROCK, 1), None);

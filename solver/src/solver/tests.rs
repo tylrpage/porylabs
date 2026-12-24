@@ -20,6 +20,7 @@ mod by_thinning;
 mod can_attack;
 mod capped_groups;
 mod ceiling;
+mod choices;
 mod damage_to;
 mod described;
 mod discard_choice;

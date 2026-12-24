@@ -143,7 +143,12 @@ fn used_from_hand(print: &str) -> bool {
 pub(super) fn effects(script: &Script) -> Vec<&Effect> {
     fn walk<'a>(e: &'a Effect, out: &mut Vec<&'a Effect>) {
         out.push(e);
-        for inner in e.inner() {
+        // Those of a choice the player may leave too, which `inner` leaves out for the line rules.
+        let offered = match e {
+            Effect::Modes { modes, may: Some(_) } => modes.iter().flatten().collect(),
+            _ => e.inner(),
+        };
+        for inner in offered {
             walk(inner, out);
         }
     }
@@ -2039,8 +2044,8 @@ fn a_search_played_to_shuffle_the_deck_takes_a_card_to_pay_with() {
     assert!(close(odds, 7.0 / 22.0), "{odds}");
 }
 
-/// The cards whose text isn't read: the Unclassified Item; until #321, those with a step the player may leave; and Crobat, which asks which Supporter was played this turn.
-const NOT_READ: [&str; 4] = [CROBAT, UNCLASSIFIED_ITEM, MAY_DISCARD_ITEM, MAY_DISCARD_POKEMON];
+/// The cards whose text isn't read: the Unclassified Item, and Crobat, which asks which Supporter was played this turn.
+const NOT_READ: [&str; 2] = [CROBAT, UNCLASSIFIED_ITEM];
 
 /// No odds are wrong, and few questions are too big to ask. The only card files with a text not
 /// read are those of `NOT_READ`: a word that comes to be not known shows here.
