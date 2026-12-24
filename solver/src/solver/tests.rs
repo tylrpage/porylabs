@@ -13,6 +13,7 @@ use crate::game::{Record, project};
 use super::{CardGroup, Goal, GoalOdds, Horizon, SpeedUps, odds, odds_with};
 
 mod and_in_hand;
+mod board_filter;
 mod bound;
 mod by_thinning;
 mod can_attack;

@@ -15,6 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{LazyLock, Mutex};
 
+use super::board_filter::{again, by_hand};
 use super::can_attack::can_attack;
 use super::described::in_play;
 use super::every_pair::{STEPS, some_line, uses};
@@ -80,7 +81,7 @@ pub(super) fn card_of(print: &str) -> &'static Card {
 }
 
 /// Kept: the boards ask for them many times each.
-fn every_card() -> impl Iterator<Item = &'static Card> {
+pub(super) fn every_card() -> impl Iterator<Item = &'static Card> {
     static ALL: LazyLock<Vec<&'static Card>> = LazyLock::new(|| {
         let all = cards().iter();
         all.filter(|c| cards().of_print(&c.id).is_some()).collect()
@@ -791,6 +792,27 @@ impl Board {
                 out.push((format!("{BENCH_TO_DRAW} by a Supporter"), board));
             }
         }
+        out
+    }
+
+    /// The top cards and all under and on them, wherever they are, those of the opponent too: what `build`
+    /// puts on the table and in the decks.
+    pub(super) fn cards(&self) -> Vec<&'static str> {
+        let own = [&self.hand, &self.discard, &self.deck, &self.top, &self.bottom];
+        let pokemon = self
+            .pokemon
+            .iter()
+            .flat_map(|p| p.stack.iter().chain(&p.attached));
+        let theirs = self.theirs.iter().chain(&self.their_bench).chain(&self.on_theirs);
+        let mut out = vec![FILLER, MAKUHITA];
+        out.extend(
+            own.into_iter()
+                .flatten()
+                .chain(pokemon)
+                .chain(&self.stadium)
+                .chain(theirs),
+        );
+        out.extend(self.theirs.map(|_| GUARD_TOOL));
         out
     }
 
@@ -1572,17 +1594,22 @@ pub(super) fn to_draw() -> Vec<Case> {
     out
 }
 
-pub(super) fn cases() -> Vec<Case> {
+/// The boards of one card: one for each route, and one more with the Active Asleep where no other card
+/// brings it.
+pub(super) fn cases_of(print: &'static str) -> Vec<Case> {
     let mut out = Vec::new();
-    for def in defs() {
-        for route in routes(def.print) {
-            let alone = route.1.is_empty();
-            out.push(case(def.print, route.clone(), false));
-            if alone {
-                out.push(case(def.print, route, true));
-            }
+    for route in routes(print) {
+        let alone = route.1.is_empty();
+        out.push(case(print, route.clone(), false));
+        if alone {
+            out.push(case(print, route, true));
         }
     }
+    out
+}
+
+pub(super) fn cases() -> Vec<Case> {
+    let mut out: Vec<Case> = defs().flat_map(|def| cases_of(def.print)).collect();
     // A move that takes no card with a card file (a Basic Energy has none) takes another.
     for kind in every_kind() {
         let places = match kind.0 {
@@ -1654,24 +1681,33 @@ fn known_places() -> Vec<Case> {
 /// Every `every`th of those boards: the card is brought. Every kind of move from the deck has a board
 /// for the top and one for the bottom.
 fn assert_brought(every: usize) {
-    let boards = known_places();
+    let all = known_places();
     for start in [Spot::DeckTop, Spot::DeckBottom] {
         for kind in every_kind().into_iter().filter(|k| k.0 == Spot::Deck) {
             let of_kind = |c: &&Case| c.cards[0].1 == (start, vec![kind]);
-            let n = boards.iter().filter(of_kind).count();
+            let n = all.iter().filter(of_kind).count();
             println!("from {start:?} to {:?}{}: {n} boards", kind.1, kind.2.said());
             assert!(n > 0, "no board");
         }
     }
     let not: Mutex<Vec<String>> = Mutex::default();
-    let some: Vec<&Case> = boards.iter().step_by(every).collect();
+    let some: Vec<Case> = match every {
+        1 => by_hand(|| all, known_places),
+        _ => all.into_iter().step_by(every).collect(),
+    };
     on_threads(&some, &|case| {
         if !is_brought(case) {
             not.lock().unwrap().push(case.name());
         }
     });
     let not = not.into_inner().unwrap();
-    assert!(not.is_empty(), "{} of {}: {not:#?}", not.len(), some.len());
+    let alone = again(KNOWN_PLACES, "BOARD", not.iter().map(String::as_str));
+    assert!(
+        not.is_empty(),
+        "{} of {}: {not:#?}\n{alone}",
+        not.len(),
+        some.len()
+    );
 }
 
 /// A card known to be on the top or the bottom of the deck is brought from there by every kind of move
@@ -1689,30 +1725,46 @@ fn a_known_top_or_bottom_card_is_brought_by_every_kind_of_move_from_the_deck() {
 
 // ---- the check ---------------------------------------------------------------------------------
 
+/// Something said of a question on a board.
+struct Said {
+    board: String,
+    what: String,
+}
+
 #[derive(Default)]
 pub(super) struct Checked {
+    /// The by-hand run that has these boards, if one does: a failure prints how it asks them alone.
+    by_hand: Option<&'static str>,
     boards: usize,
     questions: usize,
     /// Of them, neither 0% nor 100%.
     open: usize,
     thinned: Vec<String>,
     /// Lower than thinning explains, and only by a text the forward search left out: with its cards.
-    left_out: Vec<String>,
-    pub(super) too_big: Vec<String>,
-    wrong: Vec<String>,
+    left_out: Vec<Said>,
+    too_big: Vec<Said>,
+    wrong: Vec<Said>,
     /// Compared with every speed-up of the plain reference off too.
     all_off: usize,
     slow: Vec<(u128, String)>,
 }
 
 impl Checked {
+    pub(super) fn in_run(self, by_hand: &'static str) -> Checked {
+        Checked {
+            by_hand: Some(by_hand),
+            ..self
+        }
+    }
+
     /// The slowest questions, and the odds that are lower by thinning.
     pub(super) fn print(&self) {
         for (ms, what) in self.slow.iter().take(5) {
             println!("{ms} ms: {what}");
         }
         println!("lower by thinning: {:#?}", self.thinned);
-        println!("lower by a text not supported: {:#?}", self.left_out);
+        let left_out: Vec<&String> = self.left_out.iter().map(|said| &said.what).collect();
+        println!("lower by a text not supported: {left_out:#?}");
     }
 }
 
@@ -1736,6 +1788,10 @@ fn check(case: &Case, all_off: bool, cap: u64, out: &Mutex<Checked>) {
     let s = case.board.build();
     let record = s.record().clone();
     out.lock().unwrap().boards += 1;
+    let said = |what: String| Said {
+        board: case.name(),
+        what,
+    };
     for goal in &case.goals {
         let began = std::time::Instant::now();
         let what = format!("{}, {}", case.name(), serde_json::to_string(goal).unwrap());
@@ -1756,7 +1812,7 @@ fn check(case: &Case, all_off: bool, cap: u64, out: &Mutex<Checked>) {
             Ok((GoalOdds::AlreadyTrue, _)) => continue,
             Err(SolveError::TooBig) => {
                 println!("TOO BIG: {what}");
-                out.lock().unwrap().too_big.push(what);
+                out.lock().unwrap().too_big.push(said(what));
                 continue;
             }
             Err(e) => panic!("{what}: {e:?}"),
@@ -1787,22 +1843,24 @@ fn check(case: &Case, all_off: bool, cap: u64, out: &Mutex<Checked>) {
         let mut now = Checked::default();
         now.questions += 1;
         now.open += (most > 0.0 && most < 1.0) as usize;
-        now.wrong.extend(apart.map(|apart| format!("{what}: {apart}")));
+        now.wrong
+            .extend(apart.map(|apart| said(format!("{what}: {apart}"))));
         if (odds - without).abs() > 1e-9 {
             now.wrong
-                .push(format!("{what}: {odds}, without the bound {without}"));
+                .push(said(format!("{what}: {odds}, without the bound {without}")));
         }
         if (odds - fine).abs() > 1e-9 {
-            now.wrong
-                .push(format!("{what}: {odds}, with every group from the start {fine}"));
+            now.wrong.push(said(format!(
+                "{what}: {odds}, with every group from the start {fine}"
+            )));
         }
         if (odds - paid).abs() > 1e-9 {
-            now.wrong.push(format!(
+            now.wrong.push(said(format!(
                 "{what}: {odds}, with cards to pay with in every pass {paid}"
-            ));
+            )));
         }
         match with_all {
-            _ if odds > most + 1e-9 => now.wrong.push(format!("{what}: {odds} over {most}")),
+            _ if odds > most + 1e-9 => now.wrong.push(said(format!("{what}: {odds} over {most}"))),
             None => {}
             Some(Ok((_, least))) if odds >= least - 1e-9 => {
                 now.thinned
@@ -1813,20 +1871,20 @@ fn check(case: &Case, all_off: bool, cap: u64, out: &Mutex<Checked>) {
                     && least(&left_out).is_ok_and(|(_, without)| odds >= without - 1e-9) =>
             {
                 now.left_out
-                    .push(format!("{what}: {odds} under {most}, without {left_out:?}"));
+                    .push(said(format!("{what}: {odds} under {most}, without {left_out:?}")));
             }
-            Some(least) => now
-                .wrong
-                .push(format!("{what}: {odds} under {most}, without thinning {least:?}")),
+            Some(least) => now.wrong.push(said(format!(
+                "{what}: {odds} under {most}, without thinning {least:?}"
+            ))),
         }
         if all_off {
             match odds_with_known_cards(&question, SpeedUps::NONE, MOST_ALL_OFF) {
                 Ok((GoalOdds::Odds { odds }, _)) => {
                     now.all_off += 1;
                     if (odds - most).abs() > 1e-9 {
-                        now.wrong.push(format!(
+                        now.wrong.push(said(format!(
                             "{what}: the plain reference {most}, with no speed-up {odds}"
-                        ));
+                        )));
                     }
                 }
                 Err(SolveError::TooBig) => {}
@@ -1840,7 +1898,7 @@ fn check(case: &Case, all_off: bool, cap: u64, out: &Mutex<Checked>) {
         out.left_out.extend(now.left_out);
         // As they are found, so that a run that is stopped has said them.
         for wrong in &now.wrong {
-            println!("WRONG: {wrong}");
+            println!("WRONG: {}", wrong.what);
         }
         out.wrong.extend(now.wrong);
         out.all_off += now.all_off;
@@ -1968,36 +2026,54 @@ fn report(problems: Vec<String>) {
 }
 
 /// Everything wrong with a run, each with its questions, wrong odds first: one kind never hides another.
+/// Then the filter that asks those boards alone.
 fn problems(out: &Checked, most_too_big: usize) -> Vec<String> {
     let unread = NOT_READ.map(|card| format!("without [\"{card}\"]"));
-    let other = |what: &&String| !unread.iter().any(|card| what.ends_with(card));
-    let not_known: Vec<&String> = out.left_out.iter().filter(other).collect();
+    let other = |said: &&Said| !unread.iter().any(|card| said.what.ends_with(card));
+    let not_known: Vec<&Said> = out.left_out.iter().filter(other).collect();
     let too_big = if out.too_big.len() > most_too_big {
         &out.too_big[..]
     } else {
         &[]
     };
-    let kinds = [
+    let kinds: [(&str, Vec<&Said>); 3] = [
         ("wrong", out.wrong.iter().collect()),
         ("lower by a text that should be read", not_known),
         ("too big", too_big.iter().collect()),
     ];
-    let found = kinds.into_iter().filter(|(_, what)| !what.is_empty());
+    let boards: BTreeSet<&str> = kinds
+        .iter()
+        .flat_map(|(_, all)| all)
+        .map(|s| s.board.as_str())
+        .collect();
+    let found = kinds.iter().filter(|(_, all)| !all.is_empty());
+    let found = found.map(|(kind, all)| {
+        let what: Vec<&String> = all.iter().map(|said| &said.what).collect();
+        format!("{} {kind}: {what:#?}", what.len())
+    });
+    let alone = out.by_hand.filter(|_| !boards.is_empty());
     found
-        .map(|(kind, what): (_, Vec<&String>)| format!("{} {kind}: {what:#?}", what.len()))
+        .chain(alone.map(|run| again(run, "BOARD", boards.iter().copied())))
         .collect()
 }
 
 #[test]
 fn a_run_with_several_problems_reports_them_all() {
+    let said = |board: &str, what: &str| Said {
+        board: board.into(),
+        what: format!("{board}: {what}"),
+    };
     let out = Checked {
         questions: 100,
-        wrong: vec!["board A: 0.5 over 0.25".into()],
+        wrong: vec![said("board A", "0.5 over 0.25")],
         left_out: vec![
-            format!("board B: 0 under 0.5, without [\"{UNCLASSIFIED_ITEM}\"]"),
-            "board C: 0 under 0.5, without [\"SVI-1\"]".into(),
+            said(
+                "board B",
+                &format!("0 under 0.5, without [\"{UNCLASSIFIED_ITEM}\"]"),
+            ),
+            said("board C", "0 under 0.5, without [\"SVI-1\"]"),
         ],
-        too_big: vec!["board D".into()],
+        too_big: vec![said("board D", "")],
         ..Checked::default()
     };
     let all = problems(&out, 0);
@@ -2016,6 +2092,12 @@ fn a_run_with_several_problems_reports_them_all() {
         2,
         "a few too big are allowed in the suite"
     );
+    // The boards that failed alone, in the by-hand run that has them.
+    let all = problems(&out.in_run("every_pair_of"), 0);
+    assert_eq!(
+        all[3],
+        "These alone:\nBOARD=\"board A;board C;board D\" cargo test --lib every_pair_of -- --ignored --nocapture"
+    );
 }
 
 /// `BOARDS_IN_SUITE` of the boards; the rest by hand, below.
@@ -2023,8 +2105,13 @@ fn a_run_with_several_problems_reports_them_all() {
 fn a_card_by_a_route_has_the_plain_references_odds() {
     let cases = cases();
     let every = cases.len().div_ceil(BOARDS_IN_SUITE);
-    assert_right(&run(&cases, every, false, MOST_IN_SUITE));
+    assert_right(&run(&cases, every, false, MOST_IN_SUITE).in_run(EVERY_CARD));
 }
+
+/// The by-hand runs, as `cargo test --lib` finds each.
+const EVERY_CARD: &str = "every_card_by";
+const TO_DRAW: &str = "a_board_with_a_card_to_draw";
+const KNOWN_PLACES: &str = "is_brought_by_every_kind_of_move";
 
 /// Every board. Prints where each card isn't and why, and the odds that are lower by thinning.
 #[test]
@@ -2043,20 +2130,23 @@ fn every_card_by_every_route_has_the_plain_references_odds() {
         println!("{what}: {} cards ({some}…)", cards.len());
     }
     let began = std::time::Instant::now();
-    let out = run(&cases(), 1, true, MOST);
+    let out = run(&by_hand(cases, cases), 1, true, MOST).in_run(EVERY_CARD);
     println!("{} s", began.elapsed().as_secs());
     out.print();
     assert_right_and_all_asked(&out);
 }
 
-/// The boards of one card with what it needs to draw, one in 8, and those of three cards.
+/// The boards of one card with what it needs to draw, one in 8 but with a filter, and those of three cards.
 #[test]
 #[ignore = "by hand"]
 fn a_board_with_a_card_to_draw_has_the_plain_references_odds() {
     let began = std::time::Instant::now();
-    let some = to_draw().into_iter().step_by(8);
-    let boards: Vec<Case> = some.chain(super::every_pair::three_cards()).collect();
-    let out = run(&boards, 1, true, 3_000);
+    let and_three = |every| {
+        let some = to_draw().into_iter().step_by(every);
+        some.chain(super::every_pair::three_cards()).collect()
+    };
+    let boards = by_hand(|| and_three(8), || and_three(1));
+    let out = run(&boards, 1, true, 3_000).in_run(TO_DRAW);
     println!("{} s", began.elapsed().as_secs());
     out.print();
     assert_right(&out);

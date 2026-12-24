@@ -16,6 +16,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Mutex;
 
+use super::board_filter::{ATTACHED_TO, Filter, again};
 use super::can_attack::can_attack;
 use super::described::in_play;
 use super::described::{label, lasting_words, parts};
@@ -49,12 +50,14 @@ fn of_this_turn(def: &CardDef) -> &'static CardDef {
 struct Left {
     print: &'static str,
     word: Word,
+    /// The word's name (`label`).
+    named: &'static str,
     part: Option<&'static str>,
     reader: Reader,
 }
 
 impl Left {
-    fn new(print: &'static str, word: Word, part: Option<&'static str>) -> Left {
+    fn new(print: &'static str, (named, word): (&'static str, Word), part: Option<&'static str>) -> Left {
         let reader = match part {
             None => Reader {
                 hidden: Some(word),
@@ -68,6 +71,7 @@ impl Left {
         Left {
             print,
             word,
+            named,
             part,
             reader,
         }
@@ -75,31 +79,32 @@ impl Left {
 }
 
 /// Every word of this turn's text and every part of its description, by name, with the cards that have it.
-fn every_part() -> BTreeMap<String, Vec<Left>> {
-    let mut out: BTreeMap<String, Vec<Left>> = BTreeMap::new();
+fn every_part() -> Parts {
+    let mut out = Parts::new();
     for def in defs() {
         let this_turn = of_this_turn(def);
-        let mut names: HashMap<Word, String> = HashMap::new();
-        names.insert(Word::AttachedTo, "attached to".into());
+        let mut names: HashMap<Word, &'static str> = HashMap::new();
+        names.insert(Word::AttachedTo, ATTACHED_TO);
         let costs = def
             .continuous
             .iter()
             .filter(|e| matches!(e.source, Source::Attack(_)));
         let words = parts(this_turn).into_iter().flat_map(|(_, _, w)| w);
         for (text, word) in words.chain(costs.flat_map(lasting_words)) {
-            names.insert(word, label(&text));
-            out.entry(label(&text))
+            let named: &'static str = label(&text).leak();
+            names.insert(word, named);
+            out.entry(named.into())
                 .or_default()
-                .push(Left::new(def.print, word, None));
+                .push(Left::new(def.print, (named, word), None));
         }
         PARTS_READ.set(Some(Vec::new()));
         Reader::default().card(this_turn);
         for (word, part, kind) in PARTS_READ.take().unwrap() {
             let part = Some(&*part.leak());
-            let named = format!("{} {kind}", names[&word]);
-            out.entry(named)
+            let named = names[&word];
+            out.entry(format!("{named} {kind}"))
                 .or_default()
-                .push(Left::new(def.print, word, part));
+                .push(Left::new(def.print, (named, word), part));
         }
     }
     out
@@ -350,7 +355,7 @@ fn waits(left: &[Left]) -> &'static str {
 /// The card file without all that asks for a need: the whole effect, or every text with the condition.
 fn without_what_asks(l: Left) -> Option<&'static CardDef> {
     if !matches!(l.word, Word::Condition(_)) {
-        return removed(Left::new(l.print, l.word, None));
+        return removed(Left::new(l.print, (l.named, l.word), None));
     }
     let is = |c: &Condition| Word::of_condition(c) == l.word;
     let mut def = of_this_turn(crate::cards::of(l.print).unwrap()).clone();
@@ -392,7 +397,7 @@ fn unthinned(q: &Question) -> Option<f64> {
 /// A board where the engine's own odds differ without it, by more than thinning.
 fn matters(
     left: &[Left],
-    cases: &[Case],
+    cases: &[&Case],
     made: &dyn Fn(Left) -> Option<&'static CardDef>,
     seen: &mut (u32, u32),
 ) -> Option<String> {
@@ -887,7 +892,7 @@ impl ByHand {
 
     /// The forward search's odds, those without the part alone, those with what is left out besides, and
     /// those with neither.
-    fn odds(&self, parts: &BTreeMap<String, Vec<Left>>) -> [f64; 4] {
+    fn odds(&self, parts: &Parts) -> [f64; 4] {
         let of = |named: &str, print: &str| {
             let all = parts.get(named).unwrap_or_else(|| panic!("no part {named}"));
             let l = all.iter().find(|l| l.print == print);
@@ -1128,38 +1133,95 @@ fn share() -> (usize, usize) {
     (nth.parse().unwrap(), of.parse().unwrap())
 }
 
-/// Every word and every part of its description. Prints which board shows it, or why none can, and the time.
+/// Every word and every part of its description by name, with the cards that have it.
+type Parts = BTreeMap<String, Vec<Left>>;
+
+/// The parts a filter picks, and those whose excuse rests on every card file: a change to any may end it.
+fn picked(filter: &Filter, parts: &Parts) -> Result<Parts, String> {
+    let words = parts.iter().map(|(name, of)| (name.as_str(), of[0].named));
+    let picked = filter.parts(&words.collect())?;
+    let again = |name: &str| !picked.contains(name) && never_brought_about(name).is_some();
+    let again: Vec<&String> = parts.keys().filter(|name| again(name)).collect();
+    println!(
+        "{} words and parts picked of {}, and {} always checked again, {again:?}: {} left out",
+        picked.len(),
+        parts.len(),
+        again.len(),
+        parts.len() - picked.len() - again.len()
+    );
+    let asked = |name: &String| picked.contains(name.as_str()) || again.contains(&name);
+    let of_them = parts.iter().filter(|(name, _)| asked(name));
+    Ok(of_them.map(|(name, of)| (name.clone(), of.clone())).collect())
+}
+
+/// The boards the parts are judged on, whichever parts are asked.
+struct Boards {
+    singles: Vec<Case>,
+    to_draw: Vec<Case>,
+    pairs: Vec<Case>,
+    three: Vec<Case>,
+}
+
+/// Every word and every part of its description, or those a filter picks. Prints which board shows it, or
+/// why none can, and the time.
 #[test]
 #[ignore = "the full run, by hand (about 15 minutes)"]
 fn the_odds_fall_without_each_part_of_each_word() {
     let began = std::time::Instant::now();
     let parts = every_part();
+    let asked = match Filter::of_this_run() {
+        None => parts.clone(),
+        Some(filter) => picked(&filter, &parts).unwrap_or_else(|why| panic!("{why}")),
+    };
     let (nth, of) = share();
-    let all = parts.clone().into_iter().skip(nth).step_by(of);
-    let mut left: Vec<(String, Vec<Left>)> = all.collect();
+    let left: Vec<(String, Vec<Left>)> = asked.into_iter().skip(nth).step_by(of).collect();
     println!("{} words and parts of {}", left.len(), parts.len());
     let mine: BTreeSet<String> = left.iter().map(|(name, _)| name.clone()).collect();
-    let singles = super::every_word::cases();
-    let to_draw = super::every_word::to_draw();
-    let pairs = super::every_pair::all_cases();
-    let three = super::every_pair::three_cards();
+    let boards = Boards {
+        singles: super::every_word::cases(),
+        to_draw: super::every_word::to_draw(),
+        pairs: super::every_pair::all_cases(),
+        three: super::every_pair::three_cards(),
+    };
+    let (_, open) = verdicts(left, &parts, &boards);
+    println!("{} s in all", began.elapsed().as_secs());
+    let open: BTreeSet<&str> = open.iter().map(String::as_str).collect();
+    let listed = LISTED.iter().map(|(name, _)| *name);
+    let listed: BTreeSet<&str> = listed.filter(|name| mine.contains(*name)).collect();
+    let wrong: Vec<&str> = open.symmetric_difference(&listed).copied().collect();
+    assert!(
+        wrong.is_empty(),
+        "not shown and with no reason, or listed and shown: {wrong:#?}\n{}",
+        again("the_odds_fall_without_each", "WORD", wrong.iter().copied())
+    );
+}
+
+/// How each part is shown or excused, and the parts that are neither.
+fn verdicts(mut left: Vec<(String, Vec<Left>)>, parts: &Parts, boards: &Boards) -> (Told, Vec<String>) {
+    let Boards {
+        singles,
+        to_draw,
+        pairs,
+        three,
+    } = boards;
+    let mut told = Told::new();
     let show = |what: &str, cases: &[Case], left: &mut Vec<_>| {
         let base = Base::default();
-        settle(what, left, &|_, of| shown(of, cases, Sign::Falls, &base));
+        settle(what, left, &|_, of| shown(of, cases, Sign::Falls, &base))
     };
-    show("shown by one card", &singles, &mut left);
-    show("shown by one card and a card to draw", &to_draw, &mut left);
+    told.extend(show("shown by one card", singles, &mut left));
+    told.extend(show("shown by one card and a card to draw", to_draw, &mut left));
     let hand = by_hand();
     let on_a_board_by_hand = |part: &str, is: &dyn Fn([f64; 4]) -> Option<String>| {
         let case = hand.iter().find(|case| case.part == part)?;
-        is(case.odds(&parts)).map(|how| format!("{}: {how}", case.print))
+        is(case.odds(parts)).map(|how| format!("{}: {how}", case.print))
     };
-    settle("shown by a board made by hand", &mut left, &|part, _| {
+    told.extend(settle("shown by a board made by hand", &mut left, &|part, _| {
         on_a_board_by_hand(part, &|[odds, alone, ..]| {
             (alone < odds - 1e-9).then(|| format!("{alone}, not {odds}"))
         })
-    });
-    settle(
+    }));
+    told.extend(settle(
         "said by another text on the board too, and shown with that left out",
         &mut left,
         &|part, _| {
@@ -1167,57 +1229,85 @@ fn the_odds_fall_without_each_part_of_each_word() {
                 (without < besides - 1e-9).then(|| format!("{without}, not {besides}"))
             })
         },
-    );
-    settle("always so", &mut left, &always);
-    settle("nothing brings it about", &mut left, &|name, _| {
+    ));
+    told.extend(settle("always so", &mut left, &always));
+    told.extend(settle("nothing brings it about", &mut left, &|name, _| {
         never_brought_about(name)
-    });
-    show("shown by three cards", &three, &mut left);
-    show("shown by two cards", &pairs, &mut left);
-    let some_pairs: Vec<Case> = pairs.into_iter().step_by(PAIRS_OF_THE_ENGINE).collect();
+    }));
+    told.extend(show("shown by three cards", three, &mut left));
+    told.extend(show("shown by two cards", pairs, &mut left));
+    let some_pairs: Vec<&Case> = pairs.iter().step_by(PAIRS_OF_THE_ENGINE).collect();
     // The odds the same on every board, and one at least that was asked.
     let same = |of: &[Left], made: &dyn Fn(Left) -> Option<&'static CardDef>| {
         let mut seen = (0, 0);
-        let boards = [&singles, &to_draw, &three, &some_pairs];
+        let boards = [singles, to_draw, three].map(|cases| cases.iter().collect());
+        let boards = boards.into_iter().chain([some_pairs.clone()]);
         let differs = boards
-            .iter()
-            .find_map(|cases| matters(of, cases, made, &mut seen));
+            .into_iter()
+            .find_map(|cases: Vec<&Case>| matters(of, &cases, made, &mut seen));
         (differs.is_none() && seen.0 > 0)
             .then(|| format!("{} questions, {} more too big{}", seen.0, seen.1, waits(of)))
     };
     // Of a need: a board has it met already, so that it always holds says nothing.
-    settle(
+    told.extend(settle(
         "the engine's odds are the same without the effect",
         &mut left,
         &|name, of| match name.contains(" needs ") {
             true => same(of, &without_what_asks),
             false => same(of, &removed),
         },
-    );
-    settle(
+    ));
+    told.extend(settle(
         "nothing in the turn brings it about, and the engine's odds are the same without it",
         &mut left,
         &|name, of| decided_already(name).then(|| same(of, &removed)).flatten(),
-    );
+    ));
     for (what, cases) in [
-        ("a check of one card fails without it", &singles),
-        (
-            "a check of one card and a card to draw fails without it",
-            &to_draw,
-        ),
+        ("a check of one card fails without it", singles),
+        ("a check of one card and a card to draw fails without it", to_draw),
     ] {
         let base = Base::default();
-        settle(what, &mut left, &|_, of| shown(of, cases, Sign::Noticed, &base));
+        told.extend(settle(what, &mut left, &|_, of| {
+            shown(of, cases, Sign::Noticed, &base)
+        }));
     }
-    println!("{} s in all", began.elapsed().as_secs());
-    let open: BTreeSet<&str> = left.iter().map(|(name, _)| name.as_str()).collect();
-    assert_eq!(
-        open,
-        LISTED
-            .iter()
-            .map(|(name, _)| *name)
-            .filter(|name| mine.contains(*name))
+    (told, left.into_iter().map(|(name, _)| name).collect())
+}
+
+/// A part has the verdict it has with every other asked beside it: its boards and its excuse don't depend
+/// on what the filter leaves out. Two words, on some boards of one card.
+#[test]
+fn a_part_has_the_same_verdict_filtered_and_not() {
+    let parts = every_part();
+    let boards = Boards {
+        singles: super::every_word::cases_of(ENERGY_SWITCH)
+            .into_iter()
+            .step_by(12)
             .collect(),
-        "not shown and with no reason, or listed and shown"
-    );
+        to_draw: Vec::new(),
+        pairs: Vec::new(),
+        three: Vec::new(),
+    };
+    let ask = |word: &str| {
+        let filter = Filter::new(None, Some(word), None).unwrap();
+        verdicts(
+            picked(&filter, &parts).unwrap().into_iter().collect(),
+            &parts,
+            &boards,
+        )
+    };
+    let words = ["Attach from AnotherPokemon", "if OpponentsActive"];
+    let (all, all_open) = ask(&words.join(";"));
+    assert!(all.len() > 3 && !all_open.is_empty(), "{all:#?} {all_open:#?}");
+    let mut told = Told::new();
+    let mut open = BTreeSet::new();
+    for word in words {
+        let (its, its_open) = ask(word);
+        // Asked again whatever the word is.
+        assert!(its.keys().any(|part| part.ends_with(" needs Bench(Opponents)")));
+        told.extend(its);
+        open.extend(its_open);
+    }
+    assert_eq!(told, all);
+    assert_eq!(open, all_open.into_iter().collect());
 }

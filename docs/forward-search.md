@@ -386,7 +386,63 @@ on 9 boards, all the same on the code before #317:
 It also stops on boards with two cards whose text isn't read: `assert_right` allows for one (the cards with a step the player may
 leave, until #321).
 So are the boards of two copies of one card, 130 of them in the suite and all by hand (`every_two_copies`, 4 minutes: 432 boards, 5,537 questions, 4,929 of them with every speed-up off too, none wrong).
-The suite's tests of words, pairs and parts take about 8 s in all (2026-12-23; they had grown to 245 s with the card files).
+The suite's tests of words, pairs and parts take 10 to 11 s in all (2026-12-23, a little over #269's 10, which the owner accepted; they had grown to
+245 s with the card files, and were cut to 8 s).
+
+**When to run what** (#331). The small boards' runs by hand are these; each needs `-- --ignored --nocapture`
+after `cargo test --lib <name>`, from `solver/`:
+
+| Name | What it asks |
+|---|---|
+| `every_card_by` | every card, by every route |
+| `every_pair_of` | every pair of cards |
+| `every_two_copies` | two copies of a card |
+| `a_board_with_a_card_to_draw` | the boards with a card to draw, one in 8 (with a filter all of them), and those of three cards |
+| `is_brought_by_every_kind` | a card known to be on the top or the bottom of the deck |
+| `the_odds_fall_without_each` | every part of a word |
+
+Each takes a **filter**, and then asks every board a change to a card or a word can move: those with that card on
+them, or a card with that word anywhere in its card file (an attack's too, or inside a choice the player may
+decline), the cards the board needs included. `;` stands between several, and what any of them picks is asked:
+- `CARD="PRE-80;Rare Candy"`: a print, or a name.
+- `WORD="Draw;Attach from Deck"`: a word by its name in the runs' output. "Attach" is only the one from the
+  discard pile or the hand: the run names the other words with the name in theirs, which it leaves out.
+- `BOARD="PRE-80 + ASC-105"`: several cards that are all on the board; or a board's own name.
+
+The run of the parts picks parts instead (of the word, or of the card's words; `WORD` also takes one part's name),
+and judges each on all the boards of the whole run. A part excused because no card file's effect brings it about is
+always checked again. Each run says how many it picked and left out. A name that picks nothing fails, with the
+closest names, or says that the run has no board of it: then that run has nothing to ask about the change. A run
+that fails prints the filter that asks the failing boards alone: ask them again on earlier commits to find the
+change that broke them.
+
+A filter is enough only when every line changed is read for that card or that word alone. The widest line that fits the
+change wins:
+
+| What changed | What to run |
+|---|---|
+| nothing the solver or the engine reads | the suite |
+| a word added, but listed as not known | the suite, until its solver half |
+| a card file added or changed, its words read | every run, filtered to the card |
+| a word that comes to be read, or whose description or effect in the engine changes | every run, filtered to the word |
+| relevance, the search, the reference, how the boards are made, an engine rule that is shared, or any doubt | the suite; the ticket says the full run is left to do |
+
+Full runs are rare (owner, 2026-12-23): one after a few big changes, in a session the owner starts, never as part of a
+queued ticket. A filtered run that would take over 15 minutes is left to that run too, and the ticket says so.
+This is about the small boards only; real nodes are idea #99.
+
+Boards picked and time, on 2026-12-23 with other runs beside each:
+
+| Run | `CARD=PRE-80` (Dudunsparce) | `WORD=Attach` | Everything |
+|---|---|---|---|
+| every card | 55, 25 s | 692, 109 s | 6,178, about 10 minutes |
+| every pair | 597, 101 s | 7,985, not run: 15 to 22 minutes at the rate of the runs of one card | 38,074, about an hour |
+| two copies | 4, 1 s | 42, not run | 444, 4 minutes |
+| a card to draw, three cards | 67, 12 s | 1,074, not run | 9,882 with a filter; without one 4 minutes |
+| top or bottom | 12, 1 s | not run | 2,662, 11 s |
+| parts | 20 parts, 7 minutes | not run | 154 parts, 17 minutes |
+
+`WORD=Draw` picks 13,535 of the pairs, 25 to 38 minutes at that rate. So every pair of a common word is left to the full run.
 
 **Lower only by thinning** is decided on the engine for any board (`solver/src/solver/by_thinning.rs`),
 with no list of boards or games. Where the forward search named a text as not supported, the reference is worked

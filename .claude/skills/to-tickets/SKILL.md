@@ -66,7 +66,8 @@ touch the same DSL words or pieces: a slice of a planned general read says so.
 - **Engine half**, with the line `**Areas:** words` under its blockers: the word, its rules tests and its card
   files, with the word listed as not known in the solver (`docs/queue-instructions.md`). No solver seam, so no
   General rule line.
-- **Solver half**, blocked by it: the description, its small boards and the pillar review. One ticket may describe
+- **Solver half**, blocked by it: the description, its small boards (which runs: `docs/forward-search.md`,
+  "When to run what"; a ticket never asks for a full run) and the pillar review. One ticket may describe
   two or three finished words.
 
 Keep it one ticket, with no Areas line, when it changes something existing cards or odds already use

@@ -514,13 +514,8 @@ card, unless no real card fits. Card-writer writes the rest of the batch.
    row left not known in your summary.
    **The small boards** (`solver/src/solver/tests/every_word.rs`, `every_pair.rs`) take the new cards by
    themselves; a new `Effect` variant doesn't compile until `moves` there says, from its own fields and
-   not from the description, which cards it moves. Run every card in full once
-   (`cargo test --lib every_card_by -- --ignored`, about 7 minutes). Not every pair (`every_pair_of`, about an
-   hour): full runs of it are rare, after a few big changes, in a session the owner starts. The suite's
-   part of the pairs has to pass, and your result says the full run of every pair is left to do (until #331,
-   which lets it take only the boards of a card or a word).
-   Then `the_odds_fall_without_each` (`every_part.rs`, about 15): a part of the new word that no board shows
-   gets a board by hand there (`by_hand`).
+   not from the description, which cards it moves. Then run what `docs/forward-search.md`, "When to run what" says, filtered to the
+   word or the card. A part of the new word that no board shows gets a board by hand (`by_hand` in `every_part.rs`).
    **Solver facts** (`solver/facts.rs`, the line rules', until the switch): a new `Effect`
    variant fails to compile in `Effect::facts` and `Effect::inner`. Give it one arm: start from `..q` (does nothing the solver reads) and set
    each fact the effect has (each field's doc comment says what it means). Leave

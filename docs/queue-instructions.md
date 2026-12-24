@@ -73,6 +73,8 @@ applies as always; this file says what changes when nobody is watching.
   summary with why, never in `defaults` (owner, 2026-12-23).
 - **Checks:** the stop hooks run `tsc`, `oxlint` and `clippy`. After changing Rust types run
   `cargo test` from `solver/` and `npm run wasm`. After `npm run cards`, run `cargo test`.
+- **The small boards:** which runs a change needs, and with which filter, is in `docs/forward-search.md`,
+  "When to run what". A full run is never part of a queued ticket: your summary says when one is left to do.
 - **After a card file changes:** run
   `cargo test --test solver_speed_ups stale -- --ignored --nocapture` and list the stale
   wide-run games in your summary. Don't rerun them.

@@ -15,6 +15,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 
+use super::board_filter::by_hand;
 use super::can_attack::can_attack;
 use super::described::{in_play, label, lasting_words, parts, searched, words_of};
 use super::every_word::{
@@ -235,7 +236,7 @@ fn of_cards(which: impl Fn(&str, &str) -> bool) -> Vec<Case> {
 }
 
 /// At most this many of them, evenly spread. Only those are made: making them all takes seconds.
-fn some_of_cards(which: impl Fn(&str, &str) -> bool, most: usize) -> Vec<Case> {
+pub(super) fn some_of_cards(which: impl Fn(&str, &str) -> bool, most: usize) -> Vec<Case> {
     let all = of_this_turn();
     let mut out: Vec<(bool, Starts, bool)> = Vec::new();
     for (i, &a) in all.iter().enumerate() {
@@ -596,6 +597,10 @@ fn pairs_of(first: &Text, second: &Text, one_card: bool) -> BTreeSet<(String, St
     out
 }
 
+/// The by-hand runs, as `cargo test --lib` finds each.
+const EVERY_PAIR: &str = "every_pair_of";
+const EVERY_TWO_COPIES: &str = "every_two_copies";
+
 /// `BOARDS_IN_SUITE` of the boards; the rest by hand, below.
 #[test]
 fn a_pair_of_words_has_the_plain_references_odds() {
@@ -605,7 +610,7 @@ fn a_pair_of_words_has_the_plain_references_odds() {
         false,
         MOST_IN_SUITE,
     );
-    assert_right(&out);
+    assert_right(&out.in_run(EVERY_PAIR));
 }
 
 /// Each two words are both played on some board, or it is known why they can't be.
@@ -637,7 +642,7 @@ fn two_copies_have_the_plain_references_odds() {
         false,
         MOST_IN_SUITE,
     );
-    assert_right(&out);
+    assert_right(&out.in_run(EVERY_TWO_COPIES));
 }
 
 /// Every board of two copies of a card.
@@ -645,7 +650,7 @@ fn two_copies_have_the_plain_references_odds() {
 #[ignore = "the full run, by hand (about 3 minutes)"]
 fn every_two_copies_have_the_plain_references_odds() {
     let began = std::time::Instant::now();
-    let out = run(&copies(), 1, true, MOST);
+    let out = run(&by_hand(copies, copies), 1, true, MOST).in_run(EVERY_TWO_COPIES);
     println!("{} s", began.elapsed().as_secs());
     out.print();
     assert_right_and_all_asked(&out);
@@ -656,7 +661,7 @@ fn every_two_copies_have_the_plain_references_odds() {
 #[ignore = "the full run, by hand"]
 fn every_pair_of_words_has_the_plain_references_odds() {
     let began = std::time::Instant::now();
-    let out = run(&cases(), 1, true, MOST);
+    let out = run(&by_hand(cases, cases), 1, true, MOST).in_run(EVERY_PAIR);
     println!("{} s", began.elapsed().as_secs());
     out.print();
     assert_right_and_all_asked(&out);
