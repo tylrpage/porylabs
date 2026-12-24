@@ -4,7 +4,7 @@
 //! reference (`every_word.rs`), which reads no description.
 
 use super::described::{in_play, searched};
-use super::every_word::{Board, InPlayNow};
+use super::every_word::{Board, By, Case, InPlayNow, Spot, cases_of};
 use super::inert::SOLROCK;
 use super::looking::has;
 use super::*;
@@ -20,6 +20,7 @@ const SALVATORE: &str = "TEF-160"; // evolves one of your Pokémon with a card f
 const LUCARIO: &str = "30C-83"; // from Riolu, no Ability
 const METAGROSS_EX: &str = "DRI-145"; // Basic Psychic Energy, deck to a Psychic or Metal Pokémon
 const NIGHT_STRETCHER: &str = "ASC-196"; // a Pokémon or a Basic Energy from the discard pile
+const CYRANO: &str = "SSP-170"; // up to 3 Pokémon ex from the deck
 const PSYCHIC: &str = "MEE-5";
 
 fn board(stacks: &[&[&'static str]], hand: &[&'static str], deck: &[&'static str], fillers: usize) -> Board {
@@ -188,4 +189,23 @@ fn a_card_is_taken_back_from_the_discard_pile_after_the_hand_goes() {
         // Both of the 10 are among the 5 drawn.
         (5.0 * 4.0) / (10.0 * 9.0),
     );
+}
+
+/// Academy at Night can always be used, whether or not a card on top helps. When it doesn't, the card it takes is
+/// no cost to pay for, so no cards that a draw before it counted as alike are told apart while it is used.
+#[test]
+fn a_stadium_used_for_nothing_tells_no_cards_apart() {
+    let kind = (Spot::Hand, Spot::DeckTop, By::Choice);
+    let mut asked = 0;
+    let on_top = |case: &Case| case.cards[0].1.1.first() == Some(&kind);
+    for case in cases_of(CYRANO).into_iter().filter(on_top) {
+        let s = case.board.build();
+        let any_energy = |goal: &&Goal| matches!(goal, Goal::EnergyAttached { pokemon: None, .. });
+        for goal in case.goals.iter().filter(any_energy) {
+            // It checks that none are told apart.
+            searched(&s, goal, None);
+            asked += 1;
+        }
+    }
+    assert!(asked > 0);
 }

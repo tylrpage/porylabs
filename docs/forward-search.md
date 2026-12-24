@@ -147,6 +147,17 @@ either while an effect moves cards between Pokémon (`Returns::between`).
   hand, so an Energy that an effect attaches from the discard pile is worth discarding. A cost takes cards that can't help first, for
   each choice of the cards worth discarding (`Relevant::worth_discarding`, the same rule). A shuffle moves the deck's known
   top and bottom cards in among the others, so it helps a draw or a look while there are any.
+- **Cards put on top of the deck** (#319), from the deck or the hand, are a move like any other: the
+  top is a place in the deck (`At::PlaceInDeck`), and a search of the deck that puts them there shuffles the rest first.
+  In which order they go, and that a draw or a look then takes them with no chance, is the engine's. Such a move helps
+  when a move that helps takes the card on: any that takes cards of the deck, so a card in the hand
+  that can't be played from there may be evolved into or attached from the deck. Within the deck only the card's
+  place changes, so only a draw or a look makes that worth it.
+- **Back to where it was**: a card that leaves the hand and comes back is worth moving when a play that helps takes every
+  card of the hand that is like it (`How::All`: Carmine's discard, a hand shuffled into the deck). Put on top of the deck,
+  or discarded for a play that takes it back, it isn't lost with the others.
+- **The use of the Stadium in play**, while it is being resolved, is asked whether it helps as a Trainer or an Ability is
+  (`Session::stadium_in_use`): the search always tries it, and what one that doesn't help takes from the hand is no cost to pay for.
 - **A look at the top cards** is a chance and then a choice (`How::Found`): like a draw it is only worth it
   while the search may go through one, and like a search it brings only cards that pass. From the chance
   to the choice its cards count as coming, whether or not another draw may follow. A card it saw and

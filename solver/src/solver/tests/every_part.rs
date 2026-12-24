@@ -563,6 +563,7 @@ const EXPLORERS_GUIDANCE: &str = "PRE-107"; // of the top 6, 2 to the hand, the 
 const METAGROSS_EX: &str = "DRI-145"; // Basic Psychic Energy, deck to a Psychic or Metal Pokémon
 const LILLIE: &str = "ASC-192"; // the hand into the deck, then draws 8 (6 Prize cards left)
 const JUDGE: &str = "POR-76"; // each player's hand into their deck, then draws 4
+const CARMINE: &str = "PRE-103"; // discards the hand, then draws 5
 const SWITCH: &str = "30C-127";
 const BOSS_S_ORDERS: &str = "ASC-183"; // 1 of the opponent's Benched Pokémon becomes their Active
 const FLUTTER_MANE: &str = "PRE-43"; // Active: the opponent's Active has no Abilities
@@ -781,6 +782,23 @@ fn by_hand() -> Vec<ByHand> {
             ),
             goal: energy(None, 2),
             odds: 10.0 / 14.0,
+        },
+        // Academy at Night puts Solrock on top. Carmine discards the hand and draws it and 4 of the other 10.
+        ByHand {
+            part: "Search moves Hand → PlaceInDeck(Top) (Yours, Chosen)",
+            print: ACADEMY_AT_NIGHT,
+            besides: Besides::Nothing,
+            after_the_retreat: false,
+            board: board(
+                &[(RIOLU, &[])],
+                &[SOLROCK, CARMINE, ACADEMY_AT_NIGHT],
+                &[BOSS_S_ORDERS],
+                9,
+            ),
+            goal: Goal::And {
+                parts: vec![in_hand(SOLROCK, 1), in_hand(BOSS_S_ORDERS, 1)],
+            },
+            odds: 4.0 / 10.0,
         },
         // Solrock, on the bottom, is found among the cards of the deck and put on top: the 2 drawn have it.
         ByHand {

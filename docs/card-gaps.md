@@ -35,8 +35,7 @@ file lands.
   - **A look at the top card, which may be discarded**: Morpeko TWM-72, Rockruff JTG-84, Litwick WHT-16.
   - **The opponent's deck**: Inkay SFA-33, Team Rocket's Dottler DRI-88, Gothorita WHT-42.
 - **Cards put on top of the deck, in an order the player picks** (`search` to `DeckTop`, from the deck or the
-  hand, built for the engine, #303; the solver doesn't read it until #319, so it leaves such a card out and
-  names it). Written with it: Ciphermaniac's Codebreaking PRE-104, Academy at Night SFA-54. It completes
+  hand, built, #303; the solver reads it, #319). Written with it: Ciphermaniac's Codebreaking PRE-104, Academy at Night SFA-54. It completes
   Dialga SSP-135 and Crobat CRI-51 with no other word. Misty's Psyduck DRI-45 also discards the bottom card
   of the deck and goes on top of it from play.
 - **Look at the top cards of the deck, attach some** (`look_at_top` onto Pokémon, built, #284). Written with
