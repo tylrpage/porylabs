@@ -140,7 +140,7 @@ fn saying(board: &Record, supporter: Option<Option<&str>>, knocked_out: Option<O
     let facts = BoardFacts {
         supporter_played: happened(supporter),
         knocked_out: happened(knocked_out),
-        first_turn: None,
+        ..BoardFacts::default()
     };
     state_facts(board, 0, facts).unwrap()
 }
@@ -507,6 +507,134 @@ fn a_first_turn_board_has_the_plays_and_the_odds_of_a_games_first_turn() {
             ] {
                 if !close(forward, expected) || !close(exhaustive, expected) {
                     wrong.push(format!("{what}, {how}: {forward}, {exhaustive}, not {expected}"));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// Your turn after the opponent's from `node`: they use that attack of their Active, or only end their turn, and
+/// you draw a filler. Where it is your turn there, you end it first.
+fn after_their_turn(record: &Record, node: usize, attack: Option<u8>) -> Record {
+    use crate::engine::{Outcome, Pause};
+    let mut s = Session::at(cards(), record.clone(), Some(node), None, 1).unwrap();
+    if s.pause() == &Pause::Commands(0) {
+        s = on_to_their_turn(s);
+    }
+    s.submit(attack.map_or(Command::EndTurn, |attack| Command::Attack { attack }))
+        .unwrap();
+    while s.pause() != &Pause::Commands(0) {
+        match s.pause().clone() {
+            Pause::Choice(choice) => s.answer(&choice.only_answer().unwrap()).unwrap(),
+            Pause::Chance(_) => {
+                if s.call(Outcome::Cards(vec![F.into()])).is_err() {
+                    s.roll().unwrap();
+                }
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+    s.record().clone()
+}
+
+fn on_to_their_turn(mut s: Session<'static>) -> Session<'static> {
+    s.submit(Command::EndTurn).unwrap();
+    while s.pause() != &crate::engine::Pause::Commands(1) {
+        s.roll().unwrap();
+    }
+    s
+}
+
+/// A board set up on the opponent's turn, played on to yours: the plays and the odds of a game with that table and
+/// that attack. Budew's Itchy Pollen: "During your opponent's next turn, they can't play any Item cards from their
+/// hand." Yveltal's Clutch: "During your opponent's next turn, the Defending Pokémon can't retreat." Its Dark
+/// Feather does 110 to Abra, with 50 HP.
+#[test]
+fn after_the_opponents_turn_a_board_has_the_plays_and_the_odds_of_a_game() {
+    const ABRA: &str = "MEG-54";
+    const POKE_PAD: &str = "30C-126";
+    const BUDEW: &str = "ASC-16";
+    const YVELTAL: &str = "MEG-88";
+    const DARKNESS: &str = "MEE-7";
+    let attack = Goal::CanAttack {
+        pokemon: "Riolu".into(),
+        attack: "Accelerating Stab".into(),
+    };
+    // Your hand, their Active, the goal, whether it needs the card in the deck, and its odds then: after they only
+    // ended their turn, and after an attack.
+    let cases = [
+        // Poké Pad finds the card.
+        (POKE_PAD, BUDEW, in_hand(MAKUHITA, 1), true, 1.0, vec![(0, 0.0)]),
+        // The turn's Energy goes on Riolu; Abra has to retreat for it, or is Knocked Out.
+        (FIGHTING, YVELTAL, attack, false, 1.0, vec![(0, 0.0), (1, 1.0)]),
+        // "Any of your Pokémon were Knocked Out": the top 8 of the 10 cards.
+        (
+            HASSEL,
+            YVELTAL,
+            in_hand(BOSS, 1),
+            true,
+            0.0,
+            vec![(0, 0.0), (1, 0.8)],
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (card, theirs, goal, from_deck, ended, attacks) in cases {
+        for prizes_unknown in [false, true] {
+            // Not prized: one of the 16 cards not seen after the draw, 6 of them prized.
+            let there = if prizes_unknown && from_deck {
+                10.0 / 16.0
+            } else {
+                1.0
+            };
+            let of = |print: &'static str, attached: Vec<&'static str>| InPlayNow {
+                stack: vec![print],
+                attached,
+            };
+            let mut deck = vec![BOSS, MAKUHITA];
+            deck.resize(11, F);
+            let played = Board {
+                pokemon: vec![of(ABRA, vec![FIGHTING]), of(RIOLU, vec![])],
+                hand: vec![card],
+                deck,
+                theirs: Some(theirs),
+                on_theirs: vec![DARKNESS; 3],
+                prizes_unknown,
+                ..Board::default()
+            }
+            .build();
+            let game = played.record();
+            let end = game.nodes.len() - 1;
+            // The table as their turn starts.
+            let their_turn = Session::at(cards(), game.clone(), Some(end), None, 1).unwrap();
+            let table = set_up(&on_to_their_turn(their_turn), !prizes_unknown);
+            let facts = BoardFacts {
+                opponents_turn: true,
+                ..BoardFacts::default()
+            };
+            let board = state_facts(&table, 0, facts).unwrap();
+            let used = attacks.iter().map(|&(attack, odds)| (Some(attack), odds));
+            for (attack, expected) in [(None, ended)].into_iter().chain(used) {
+                let what =
+                    format!("{card} against {theirs}, prizes unknown {prizes_unknown}, attack {attack:?}");
+                let expected = expected * there;
+                let ways = [(game, end), (&board, 0)].map(|(record, node)| {
+                    let after = after_their_turn(record, node, attack);
+                    let node = after.nodes.len() - 1;
+                    (offered(&after, node), odds_of(&after, node, &goal))
+                });
+                let [(in_game, plays), (on_board, set_up)] = ways;
+                if in_game != on_board {
+                    wrong.push(format!("{what}: the plays are {in_game:#?} and {on_board:#?}"));
+                }
+                // The line rules propose no line with Hassel, in the game either.
+                if !close(plays[1], set_up[1]) {
+                    wrong.push(format!("{what}, by the line rules: {plays:?} and {set_up:?}"));
+                }
+                for (how, [forward, _, exhaustive]) in [("played", plays), ("set up", set_up)] {
+                    if !close(forward, expected) || !close(exhaustive, expected) {
+                        wrong.push(format!("{what}, {how}: {forward}, {exhaustive}, not {expected}"));
+                    }
                 }
             }
         }

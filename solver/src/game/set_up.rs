@@ -87,7 +87,7 @@ impl Placed {
     }
 }
 
-/// A board with nothing on it yet, for `player`'s turn, as a node of its own from the start.
+/// A board of `player`'s with nothing on it yet, on their turn, as a node of its own from the start.
 fn empty(player: Player, parent: Option<Option<usize>>, set_up_from: Option<usize>) -> Node {
     Node {
         parent,
@@ -106,7 +106,7 @@ fn empty(player: Player, parent: Option<Option<usize>>, set_up_from: Option<usiz
     }
 }
 
-/// `game`, a new game with nothing played, as a board to set up for `player`'s turn: nothing placed but 6
+/// `game`, a new game with nothing played, as a board of `player`'s to set up, on their turn: nothing placed but 6
 /// unknown Prize cards for each player and the placeholder Pokémon in the other player's Active Spot. With an
 /// empty decklist, `player`'s deck is typed (`type_deck`).
 pub fn new_board(game: &Record, player: Player) -> Result<Record, RecordError> {
@@ -200,7 +200,7 @@ pub fn set_up_from(record: &Record, node: usize, player: Player) -> Result<Recor
     place_cards(&out, board, placed)
 }
 
-/// The cards placed on the set-up board `board` (its node), and the player whose turn it is.
+/// The cards placed on the set-up board `board` (its node), and the player whose board it is.
 fn read(record: &Record, board: usize) -> Result<(Player, Vec<Placed>), RecordError> {
     let Some((player, node)) = record.nodes.get(board).and_then(|node| match node.action.kind {
         ActionKind::SetUp { player, .. } => Some((player, node)),
@@ -500,9 +500,9 @@ fn in_discard(placed: &[Placed], player: Player, id: Id) -> bool {
 }
 
 /// `record` with its set-up board `board` (its node), which nothing was added to, stating `facts` of the
-/// player's turn and the one before. A card they name is one placed in that player's discard pile; whether it
-/// is a Supporter, or a Pokémon, is not asked here, where no card data is. Before the first turn of the game
-/// there was none to be Knocked Out in.
+/// player's turn and the one before, or that it is their opponent's turn. A card they name is one placed in that
+/// player's discard pile; whether it is a Supporter, or a Pokémon, is not asked here, where no card data is. Before the
+/// first turn of the game there was none to be Knocked Out in, and on the opponent's turn the player's own hasn't come.
 pub fn state_facts(record: &Record, board: usize, facts: BoardFacts) -> Result<Record, RecordError> {
     let (player, placed) = read(record, board)?;
     for card in [facts.supporter_played, facts.knocked_out]
@@ -518,6 +518,11 @@ pub fn state_facts(record: &Record, board: usize, facts: BoardFacts) -> Result<R
     if facts.first_turn == Some(Going::First) && facts.knocked_out.is_some() {
         return Err(RecordError::record(
             "no Pokémon was Knocked Out last turn: this is the first turn of the game",
+        ));
+    }
+    if facts.opponents_turn && (facts.supporter_played.is_some() || facts.knocked_out.is_some()) {
+        return Err(RecordError::record(
+            "on the opponent's turn a board doesn't say what happened on yours: play it",
         ));
     }
     let mut out = record.clone();

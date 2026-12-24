@@ -87,6 +87,37 @@ async function aBoard(active = /Abra/, energy = true) {
   place(/^Active: /, /Budew/, 'Opponent')
 }
 
+const turnSelect = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Whose turn' })
+const whoseTurn = () => turnSelect().selectedOptions[0].textContent
+/** Makes the board one on the opponent's turn. */
+const makeItTheirs = () => fireEvent.change(turnSelect(), { target: { value: 'theirs' } })
+
+/** Shares the Replay shown, forgets it, and opens the link. */
+async function openFromAShareLink() {
+  let body: ArrayBuffer | null = null
+  const cards = fixtureFetch(cardsJson)
+  const id = 'aBcDeFgHiJ'
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url === '/api/share') {
+        body = init!.body as ArrayBuffer
+        return Response.json({ id, token: 'secret' }, { status: 201 })
+      }
+      if (url === `/api/share/${id}`) return new Response(body)
+      return cards(url)
+    }),
+  )
+  pickMenuItem('File', 'Share link…')
+  fireEvent.click(within(shareDialog()).getByRole('button', { name: 'Create link' }))
+  await within(shareDialog()).findByRole('textbox', { name: 'Link' })
+  cleanup()
+  forgetSaved()
+  openReplay(`/s/${id}`)
+  await screen.findByRole('slider', { name: 'Action' })
+}
+
 /** The board after you end your turn and they use Itchy Pollen, at your next turn. */
 async function afterItchyPollen() {
   await aBoard()
@@ -196,30 +227,9 @@ describe('playing on a set-up board', () => {
   })
 
   it('opens from a share link', async () => {
-    let body: ArrayBuffer | null = null
-    const cards = fixtureFetch(cardsJson)
-    const id = 'aBcDeFgHiJ'
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input)
-        if (url === '/api/share') {
-          body = init!.body as ArrayBuffer
-          return Response.json({ id, token: 'secret' }, { status: 201 })
-        }
-        if (url === `/api/share/${id}`) return new Response(body)
-        return cards(url)
-      }),
-    )
     await afterItchyPollen()
     const { record } = await savedReplay()
-    pickMenuItem('File', 'Share link…')
-    fireEvent.click(within(shareDialog()).getByRole('button', { name: 'Create link' }))
-    await within(shareDialog()).findByRole('textbox', { name: 'Link' })
-    cleanup()
-    forgetSaved()
-    openReplay(`/s/${id}`)
-    await screen.findByRole('slider', { name: 'Action' })
+    await openFromAShareLink()
     fireEvent.keyDown(window, { key: 'End' })
     expect(has(/^Active: Abra, 10 damage/)).toBe(1)
     expect((await savedReplay()).record).toEqual(record)
@@ -287,6 +297,134 @@ describe('Calculate after a play', () => {
     pick(/Psychic Energy/)
     // 3 Kadabra are left: Poké Pad misses only with all 3 in the prizes.
     expect(await kadabraOdds()).toBe('>99%')
+  })
+})
+
+describe('a board on the opponent’s turn', () => {
+  const said = () => {
+    press('Calculate')
+    const text = screen.getByRole('dialog', { name: 'Calculate' }).textContent
+    press('Close')
+    return text
+  }
+
+  it('starts as yours; theirs hides what the plays will say, and it can change until something is played', async () => {
+    await aBoard()
+    const dropdowns = () =>
+      ['Supporter already played', 'Knocked Out last turn'].filter((name) =>
+        screen.queryByRole('combobox', { name }),
+      )
+    expect(whoseTurn()).toBe('Your turn')
+    expect(dropdowns()).toHaveLength(2)
+    const before = await nodes()
+    // What was said of your turn goes with it.
+    fireEvent.change(screen.getByRole('combobox', { name: 'Supporter already played' }), {
+      target: { value: 'yes' },
+    })
+    makeItTheirs()
+    expect(dropdowns()).toEqual([])
+    expect(position()).toMatch(/Opponent's turn 2/)
+    expect(screen.queryByRole('checkbox', { name: 'This is my first turn' })).toBeNull()
+    // Going first they can't attack (the rulebook).
+    fireEvent.click(screen.getByRole('checkbox', { name: 'This is their first turn' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Going' }), {
+      target: { value: 'first' },
+    })
+    expect(position()).toMatch(/Opponent's turn 1/)
+    press('Play')
+    tap(/^Active: Budew/, 'Opponent')
+    expect(panel().getByRole('button', { name: 'Itchy Pollen' })).toBeDisabled()
+    press('By hand')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'This is their first turn' }))
+    // Cards are still placed, and it stays theirs.
+    place(/^Bench: Kadabra/, /Psychic Energy/)
+    expect(whoseTurn()).toBe('Opponent’s turn')
+    press('Play')
+    act('End turn')
+    pick(/Psychic Energy/)
+    press('By hand')
+    expect(turnSelect()).toBeDisabled()
+    press('Undo')
+    fireEvent.change(turnSelect(), { target: { value: 'yours' } })
+    expect(dropdowns()).toHaveLength(2)
+    expect((await nodes())[0].action).toMatchObject({ type: 'setUp' })
+    expect((await nodes())[0].action).not.toHaveProperty('facts')
+    expect(before[0].action).not.toHaveProperty('facts')
+  })
+
+  it('Calculate is off until your turn starts, then counts on what their attack stops', async () => {
+    await aBoard()
+    makeItTheirs()
+    expect(said()).toMatch(/Calculate works on your turns\. Use Play for the opponent’s attack/)
+    press('Play')
+    tap(/^Active: Budew/, 'Opponent')
+    act('Itchy Pollen')
+    expect(screen.getByRole('dialog', { name: 'You drew: which card?' })).toBeInTheDocument()
+    pick(/Psychic Energy/)
+    expect(position()).toMatch(/Your turn 2/)
+    expect(await kadabraOdds()).toBe('0%')
+    expect(said()).not.toContain('Itchy Pollen')
+    // Back on theirs it is off again, with the way to yours.
+    goTo(1)
+    expect(said()).toMatch(/Calculate works on your turns\.Go to your turn 2/)
+  })
+
+  it('a Knock Out by their attack is asked through to your turn', async () => {
+    await aBoard()
+    makeItTheirs()
+    // Abra has 50 HP: 40 damage, and Itchy Pollen's 10.
+    press('Damage')
+    for (let i = 0; i < 4; i++) tap(/^Active: Abra/)
+    press('Play')
+    tap(/^Active: Budew/, 'Opponent')
+    act('Itchy Pollen')
+    // Kadabra, your only other Pokémon, comes up.
+    if (screen.queryByRole('dialog') === null) tap(/^Bench: Kadabra/)
+    pick(/Psychic Energy/)
+    expect(has(/^Active: Kadabra/)).toBe(1)
+    expect(has(/^Discard.*2 cards/)).toBe(1)
+    expect((await nodes()).map((n) => n.action.type)).toContain('knockOut')
+  })
+
+  it('with no decklist, your draw can be a blank card or one typed into the deck', async () => {
+    openReplay('/replay/new')
+    const zone = within(await screen.findByRole('region', { name: 'Set up a board' }))
+    fireEvent.click(zone.getByRole('button', { name: 'Open' }))
+    await screen.findByRole('slider', { name: 'Action' })
+    place(/^Active Spot, tap/, /Abra/)
+    place(/^Active: /, /Budew/, 'Opponent')
+    makeItTheirs()
+    press('Play')
+    act('End turn')
+    pick(/blank card/i)
+    expect(position()).toMatch(/Your turn 2/)
+    expect(has(/^Blank card/i)).toBe(1)
+  })
+
+  it('stays after a reload, in an exported file and from a share link', async () => {
+    await aBoard()
+    makeItTheirs()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'This is their first turn' }))
+    const { record } = await savedReplay()
+    const expectIt = async (how: string) => {
+      expect(whoseTurn(), how).toBe('Opponent’s turn')
+      expect(screen.getByRole('checkbox', { name: 'This is their first turn' }), how).toBeChecked()
+      expect(position(), how).toMatch(/Opponent's turn 1/)
+      expect((await savedReplay()).record, how).toEqual(record)
+    }
+    cleanup()
+    await reloadReplay()
+    await screen.findByRole('slider', { name: 'Action' })
+    await expectIt('reloaded')
+    const file = await exportReplay()
+    forgetSaved()
+    goHome()
+    await screen.findByRole('button', { name: 'Open a file' })
+    openFile(file)
+    await screen.findByRole('slider', { name: 'Action' })
+    await expectIt('from a file')
+    await openFromAShareLink()
+    await expectIt('from a share link')
   })
 })
 

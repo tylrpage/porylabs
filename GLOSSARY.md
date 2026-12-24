@@ -297,7 +297,8 @@ _Avoid_: identify, fill in (that is an import's prize question), reveal (a playe
 
 **Set-up board**:
 A position made by placing cards directly, to ask a question about. It is a new game whose
-first action places everything: a record of its own, or a line of its own in the record it was set up from.
+first action places everything: a record of its own, or a line of its own in the record it was set up from. It starts on
+your turn, or on the opponent's to play their attack first.
 _Avoid_: sandbox, custom board, scenario
 
 **Placing**:

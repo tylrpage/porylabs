@@ -1919,6 +1919,7 @@ function Viewer({
             }
           : {
               kind: 'notYourTurn',
+              theirBoard: facts?.opponentsTurn === true && nearest === null,
               jump: nearest && {
                 label: `Go to ${nearest.text.replace(/^Your/, 'your')}`,
                 go: () => setPos(nearest.from),

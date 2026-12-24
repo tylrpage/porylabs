@@ -16,7 +16,11 @@ supporterPlayed?: Happened,
  */
 knockedOut?: Happened, 
 /**
- * It is their first turn of the game, and whether they went first or second. Left out: it is a later
- * turn of theirs.
+ * It is the first turn of the game of the player whose turn it is, and whether they went first or second.
+ * Left out: it is a later turn of theirs.
  */
-firstTurn?: Going, };
+firstTurn?: Going, 
+/**
+ * The board starts on their opponent's turn. Left out: on their own.
+ */
+opponentsTurn?: boolean, };

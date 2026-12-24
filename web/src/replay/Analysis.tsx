@@ -96,8 +96,13 @@ export type AnalysisPlace =
       typedDeck: { named: number; size: number } | null
       onFind(parts: ResolvedPart[][], groups: ReplayGroup[], when: GoalWhen): void
     }
-  /** Not in a turn of yours, or it has ended. */
-  | { kind: 'notYourTurn'; jump: { label: string; go(): void } | null }
+  /** Not in a turn of yours, or it has ended. `theirBoard`: a set-up board on the opponent's turn, with no
+   *  turn of yours after it yet. */
+  | {
+      kind: 'notYourTurn'
+      jump: { label: string; go(): void } | null
+      theirBoard: boolean
+    }
   /** A set-up board with no Active Pokémon of yours yet. */
   | { kind: 'noActive' }
   /** The position can't be analysed: why, each with its place on the board. */
@@ -235,7 +240,11 @@ export default function Analysis({
   if (place.kind === 'notYourTurn')
     return (
       <div className="analysis">
-        <p>Calculate works on your turns.</p>
+        <p>
+          Calculate works on your turns.
+          {place.theirBoard &&
+            ' Use Play for the opponent’s attack, or to end their turn, and ask on your turn after it.'}
+        </p>
         {place.jump && (
           <button type="button" onClick={place.jump.go}>
             {place.jump.label}

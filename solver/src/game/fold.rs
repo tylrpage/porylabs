@@ -12,8 +12,8 @@ use super::action::{
 use super::record::{Contents, Id, PLACEHOLDER, Player, Print, Record, RecordError};
 use super::state::{CardInfo, Conditions, Deck, GameResult, Phase, PlayerState, Pokemon, State, Step};
 
-/// The turn a set-up board leaves the game in: their first, as the board says they went first or second, or the
-/// first turn that is neither player's first and the turn of the player going first.
+/// The turn a set-up board leaves the game in: the first of the player whose turn it is, as the board says they went
+/// first or second, or the first turn that is neither player's first and the turn of the player going first.
 fn set_up_turn(facts: &BoardFacts) -> u32 {
     match facts.first_turn {
         Some(Going::First) => 1,
@@ -107,7 +107,12 @@ pub(crate) fn begin_action(state: &mut State, node: usize, action: &Action) -> R
             }
             // On a later turn who went first isn't stated, and nothing asks it.
             let second = facts.first_turn == Some(Going::Second);
-            state.first_player = Some(if second { 1 - *player } else { *player });
+            let turn_player = if facts.opponents_turn {
+                1 - *player
+            } else {
+                *player
+            };
+            state.first_player = Some(if second { 1 - turn_player } else { turn_player });
             state.turn = set_up_turn(facts) - 1;
             state.phase = Phase::Play;
         }

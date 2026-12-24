@@ -186,9 +186,10 @@ pub enum ActionKind {
     /// rules. No player: it is no one's play, and uses none of the turn's limits.
     ByHand,
     /// The first action of a board set up for a question (`docs/adding-plays.md`, "Set-up boards"): it
-    /// places every card, at the end of the turn before `player`'s, so all of it has been there since an
-    /// earlier turn. The turn it leaves the game in is `player`'s, after their draw: their first when `facts`
-    /// say so, else neither player's first. What it doesn't state of the turns before is not known (`queries::knows_turn`).
+    /// places every card, at the end of the turn before the one it leaves the game in, so all of it has been there
+    /// since an earlier turn. That turn is `player`'s, whose board it is, or their opponent's when `facts` say so, after
+    /// the draw: the first of the player whose turn it is when `facts` say so, else neither player's first. What it
+    /// doesn't state of the turns before is not known (`queries::knows_turn`).
     SetUp {
         player: Player,
         #[serde(default, skip_serializing_if = "BoardFacts::is_empty")]
@@ -211,11 +212,15 @@ pub struct BoardFacts {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub knocked_out: Option<Happened>,
-    /// It is their first turn of the game, and whether they went first or second. Left out: it is a later
-    /// turn of theirs.
+    /// It is the first turn of the game of the player whose turn it is, and whether they went first or second.
+    /// Left out: it is a later turn of theirs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub first_turn: Option<Going>,
+    /// The board starts on their opponent's turn. Left out: on their own.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub opponents_turn: bool,
 }
 
 impl BoardFacts {

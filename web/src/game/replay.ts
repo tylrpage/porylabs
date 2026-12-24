@@ -119,7 +119,7 @@ export function turnLabel(turn: number, firstPlayer: number | null, viewpoint: V
 }
 
 /** What a set-up board states that a card may be picked for. */
-export type BoardFact = Exclude<keyof BoardFacts, 'firstTurn'>
+export type BoardFact = Exclude<keyof BoardFacts, 'firstTurn' | 'opponentsTurn'>
 
 /** What a set-up board states of this turn and the last one, besides the table. */
 export const BOARD_FACTS: Record<BoardFact, string> = {
@@ -359,10 +359,11 @@ export class Describer {
     return [`${possessive(this.player(c.player))} `, ...this.loc(to, c.player), ': ', ...cards]
   }
 
-  /** What a set-up board states: "First turn: going second", then "Supporter already played: Hassel", or
+  /** What a set-up board states: "First turn: going second" (or "Opponent’s first turn: …"), then "Supporter already played: Hassel", or
    *  "Yes" for no card named. */
   facts(facts: BoardFacts): Part[][] {
-    const first = facts.firstTurn ? [[`First turn: going ${facts.firstTurn}`]] : []
+    const whose = facts.opponentsTurn ? 'Opponent’s first turn' : 'First turn'
+    const first = facts.firstTurn ? [[`${whose}: going ${facts.firstTurn}`]] : []
     const happened = (['supporterPlayed', 'knockedOut'] as const).flatMap((fact) => {
       const said = facts[fact]
       if (!said) return []

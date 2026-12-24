@@ -6,7 +6,7 @@ it. Settled with the owner (grill, 2026-12-22/23); why it isn't Explore again:
 [ADR 0018](adr/0018-adding-plays-to-a-record.md). Milestones M9.1 to M9.3 in `ROADMAP.md`.
 Built so far: damage counters, moving cards and Special Conditions by hand, and naming an unknown card
 ("By hand", Built), goals on a branch ("Branches and fixes"), and a board set up from a decklist, with none, or from
-a position, with its two dropdowns and its first-turn choice ("Set-up boards", Built), and the Calculate tab saying why it is off ("When analysis
+a position, with its two dropdowns, its first-turn choice and the opponent's turn to start on ("Set-up boards", Built), and the Calculate tab saying why it is off ("When analysis
 is off", Built), and playing an attack or the end of the turn with the engine ("Playing", Built).
 
 It is one feature: **adding actions to a record from the node you're on**. Trying another play,
@@ -162,7 +162,7 @@ The panel under the board has three rows and one height, so the board never chan
 3. **Play:** what the turn has used (Energy, Supporter, Retreat). **By hand:** the tool's own options.
 
 A line over the board says what the next tap does ("Dipplin: tap where it goes") with **Cancel**. A
-set-up board has rows under it with "This is my first turn" and the two dropdowns, there whatever the tool: Place is on from the start, so in
+set-up board has rows under it with whose turn it is, "This is my first turn" and the two dropdowns, there whatever the tool: Place is on from the start, so in
 the line itself they would never be seen.
 
 **The tools:**
@@ -232,11 +232,11 @@ The opponent has the placeholder Pokémon in the Active Spot until a real one is
 last turn: play the opponent's attack. Supporter already played: play the Supporter on the board. Set up from here still copies both facts
 from the game, and shows them.
 
-**Starting on the opponent's turn** (owner, 2026-12-24; for M9.2, not built): a board may also be set up on the opponent's
+**Starting on the opponent's turn** (owner, 2026-12-24; Built, below): a board may also be set up on the opponent's
 turn. You play their attack with the engine, end their turn, name your draw and ask on your own turn. What lasts into it
 (Itchy Pollen's Items, an attack that stops a retreat) and a Knock Out last turn then come from the history, with no
-switch for each. Until then an attack that may have been used last turn counts as not used and the page
-names it, so the odds can be too high there: accepted by the owner.
+switch for each. On a board that starts on your turn an attack that may have been used last turn counts as not used and
+the page names it, so the odds can be too high there: accepted by the owner.
 
 In the record it is still a new game (`docs/game-format.md`, "Start"): the first action places
 everything. The queries must be able to answer from that action (what came into play when, the two
@@ -279,6 +279,7 @@ after the placing, the same tools add a change by hand.
   Special Conditions. A real Pokémon placed over the placeholder starts with neither, and so does the placeholder that comes back.
 - An Evolution placed on a Pokémon takes nothing off it: a board says what is there, not how it came about.
 - They were there before the turn the board starts: your Paralyzed Active recovers after this turn, the opponent's after their next.
+  On a board that starts on the opponent's turn, theirs recovers after it and yours after your next.
 
 **Built: the two dropdowns** (M9.1 08). They are `facts` of the `setUp` action (`BoardFacts`, set with
 `game::state_facts`): each is left out (No), there (Yes), or there with a `card` of the discard pile. They change only with
@@ -304,6 +305,19 @@ on, it asks going first or second, with going second picked. It is `firstTurn` o
   drops one), and no attack is named as one that may have been used.
 - **Going second** the opponent had their first turn, so both are asked and named as on any board, whatever their Pokémon could do on
   that turn. You had no turn before, so your own attacks aren't named.
+
+**Built: the opponent's turn** (M9.2 02). **Your turn** or **Opponent's turn**, beside the first-turn choice, is yours on every new
+board, one set up from a position too. It is `opponentsTurn` of the same `facts`, so it changes only with the placing.
+- **It sets whose turn the board leaves the game in**, after their draw, and nothing else. The placing is then at the end of your
+  turn before it. So the record holds their whole turn, and `knows_turn` and the queries answer as in a game: what their attack
+  stops, and whether one of your Pokémon was Knocked Out, and which. Nothing asks whose turn the board was set up on.
+- **The first-turn choice** is about the player whose turn it is: "This is their first turn", going first or second. Going first they
+  can't attack, and your turn after it is your first. Their first turn going second comes after yours. Else their turn is turn 2 of
+  theirs, and the one after it turn 2 of yours. Switching whose turn it is keeps the choice as it shows.
+- **The two dropdowns** aren't there and can't be stated: switching to the opponent's turn drops them.
+- **Calculate** is off until your turn starts, and says to play theirs.
+- **Your own turn before theirs** isn't held: an attack of yours that may have been used then, and would last into your next turn, is
+  still named there (Mega Brave). One that would last into their turn counts as not used, and nothing names it.
 
 **Built: Set up from here** (M9.1 07). A button beside Undo in the By hand panel, at every position but the start (and
 a board nothing was added to yet, which can still change itself). Rust's `game::set_up_from` makes the board.

@@ -1,5 +1,6 @@
-// What a set-up board says besides the table (docs/adding-plays.md, "Set-up boards"): whether it is your first
-// turn, and two dropdowns for what already happened this turn and last turn. Which cards' texts each answers is Rust's (`game::queries`).
+// What a set-up board says besides the table (docs/adding-plays.md, "Set-up boards"): whose turn it is, whether it is
+// that player's first, and on your turn two dropdowns for what already happened this turn and last turn. Which cards'
+// texts each answers is Rust's (`game::queries`).
 import { BOARD_FACTS, type BoardFact } from '../game/replay.ts'
 import type { BoardFacts } from '../game/types/BoardFacts'
 import type { Placed } from '../game/types/Placed'
@@ -36,42 +37,64 @@ export function BoardFactsRow({
   /** Asks which card it was. */
   onPick(fact: BoardFact): void
 }) {
-  const { firstTurn } = facts
-  const asked: BoardFact[] =
-    firstTurn === 'first' ? ['supporterPlayed'] : ['supporterPlayed', 'knockedOut']
+  const { firstTurn, opponentsTurn } = facts
+  const asked: BoardFact[] = opponentsTurn
+    ? []
+    : firstTurn === 'first'
+      ? ['supporterPlayed']
+      : ['supporterPlayed', 'knockedOut']
   return (
     <div className="board-facts">
-      <div className="first-turn">
-        <label>
-          <input
-            type="checkbox"
-            disabled={off}
-            checked={firstTurn !== undefined}
-            onChange={(e) =>
-              onState({ ...facts, firstTurn: e.target.checked ? 'second' : undefined })
-            }
-          />{' '}
-          This is my first turn
-        </label>
-        {firstTurn && (
-          <select
-            aria-label="Going"
-            disabled={off}
-            value={firstTurn}
-            onChange={(e) =>
-              onState(
-                e.target.value === 'first'
-                  ? // No turn came before it, so nothing was Knocked Out in one.
-                    { ...facts, firstTurn: 'first', knockedOut: undefined }
-                  : { ...facts, firstTurn: 'second' },
-              )
-            }
-          >
-            <option value="second">Going second</option>
-            <option value="first">Going first</option>
-          </select>
-        )}
+      <div className="board-turn">
+        <select
+          aria-label="Whose turn"
+          disabled={off}
+          value={opponentsTurn ? 'theirs' : 'yours'}
+          onChange={(e) =>
+            // What happened on your turn and the one before is said by playing on from theirs.
+            onState({ firstTurn, ...(e.target.value === 'theirs' && { opponentsTurn: true }) })
+          }
+        >
+          <option value="yours">Your turn</option>
+          <option value="theirs">Opponent’s turn</option>
+        </select>
+        <div className="first-turn">
+          <label>
+            <input
+              type="checkbox"
+              disabled={off}
+              checked={firstTurn !== undefined}
+              onChange={(e) =>
+                onState({ ...facts, firstTurn: e.target.checked ? 'second' : undefined })
+              }
+            />{' '}
+            {opponentsTurn ? 'This is their first turn' : 'This is my first turn'}
+          </label>
+          {firstTurn && (
+            <select
+              aria-label="Going"
+              disabled={off}
+              value={firstTurn}
+              onChange={(e) =>
+                onState(
+                  e.target.value === 'first'
+                    ? // No turn came before it, so nothing was Knocked Out in one.
+                      { ...facts, firstTurn: 'first', knockedOut: undefined }
+                    : { ...facts, firstTurn: 'second' },
+                )
+              }
+            >
+              <option value="second">Going second</option>
+              <option value="first">Going first</option>
+            </select>
+          )}
+        </div>
       </div>
+      {opponentsTurn && (
+        <p className="their-turn">
+          Use Play for their attack, or to end their turn. Then ask for odds on yours.
+        </p>
+      )}
       {asked.map((fact) => {
         const said = facts[fact]
         return (

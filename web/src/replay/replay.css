@@ -2678,13 +2678,23 @@ button.play[aria-pressed='true'] {
   white-space: normal;
 }
 
-/* A set-up board's first turn, and under it two dropdowns, side by side on a phone too. As tall with or
-   without what the first turn asks or hides. */
+/* Whose turn a set-up board is and whether it's their first, and under it two dropdowns, side by side on a
+   phone too, or on the opponent's turn a line in their place. As tall whatever is picked. */
 .board-facts {
+  --fact-height: 2.9rem;
   flex: none;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 15rem));
   gap: 0.5rem;
+}
+.board-facts > label {
+  min-height: var(--fact-height);
+}
+.board-facts .their-turn {
+  grid-column: 1 / -1;
+  min-height: var(--fact-height);
+  margin: 0;
+  font-size: 0.85rem;
 }
 .board-facts label {
   min-width: 0;
@@ -2700,14 +2710,22 @@ button.play[aria-pressed='true'] {
   width: 100%;
   text-overflow: ellipsis;
 }
-.board-facts .first-turn {
+.board-facts .board-turn {
   grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+/* Wide enough for all it can show, so ticking it never wraps it. */
+.board-facts .first-turn {
+  flex: none;
+  min-width: 19rem;
   display: flex;
   align-items: center;
   gap: 0.5rem;
   min-height: 2rem;
 }
-.board-facts .first-turn select {
+.board-facts .board-turn select {
   width: auto;
 }
 

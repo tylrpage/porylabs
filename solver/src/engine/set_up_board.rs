@@ -3,7 +3,7 @@
 //! and the cards' texts'.
 
 use crate::cards::testing::{assert_checks, cards, in_hand, with_changes, with_damage};
-use crate::engine::{Command, Matters, Pause, Reason, Session, Unstated, UnstatedFact};
+use crate::engine::{Command, Matters, Outcome, Pause, Reason, Session, Unstated, UnstatedFact};
 use crate::game::action::ConditionKind;
 use crate::game::queries::{
     KnockedOutHow, abilities_used_this_turn, energy_attached_this_turn, entered_play_turn, has_seen_deck,
@@ -614,7 +614,7 @@ fn saying(supporter_played: Option<Happened>, knocked_out: Option<Happened>) -> 
     let facts = BoardFacts {
         supporter_played,
         knocked_out,
-        first_turn: None,
+        ..BoardFacts::default()
     };
     state_facts(&asking_board(), 0, facts).unwrap()
 }
@@ -955,8 +955,8 @@ fn a_board_says_which_turn_of_the_game_it_is_and_keeps_saying_it() {
 fn a_knock_out_before_the_games_first_turn_is_refused() {
     let facts = |first_turn| BoardFacts {
         knocked_out: YES,
-        supporter_played: None,
         first_turn,
+        ..BoardFacts::default()
     };
     let refused = state_facts(&asking_board(), 0, facts(Some(Going::First))).unwrap_err();
     assert_eq!(
@@ -1118,6 +1118,257 @@ fn an_opponent_who_takes_some_of_the_prizes_you_know_in_part_leaves_you_knowing_
             ));
         }
         assert_checks(&s);
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+// ---- the opponent's turn ----
+
+/// `record`'s board on the opponent's turn: a later one (`None`), or their first.
+fn on_their_turn(record: &Record, first_turn: Option<Going>) -> Record {
+    let facts = BoardFacts {
+        first_turn,
+        opponents_turn: true,
+        ..BoardFacts::default()
+    };
+    state_facts(record, 0, facts).unwrap()
+}
+
+/// `table` on the opponent's turn, saved and opened again: they use that attack of their Active Pokémon, a Pokémon of
+/// yours that comes up is the first offered, and you draw a Fighting Energy. Your turn after it.
+fn after_their_attack(table: &Record, attack: u8) -> Session<'static> {
+    let record = Record::from_json(&on_their_turn(table, None).to_json()).unwrap();
+    assert_eq!(crate::game::check(&record), []);
+    let mut s = Session::at(cards(), record, Some(0), None, 1).unwrap();
+    assert_eq!(s.pause(), &Pause::Commands(1));
+    s.submit(Command::Attack { attack }).unwrap();
+    to_your_turn(s)
+}
+
+/// They end their turn with no attack.
+fn after_they_end(table: &Record) -> Session<'static> {
+    let mut s = Session::at(cards(), on_their_turn(table, None), Some(0), None, 1).unwrap();
+    s.submit(Command::EndTurn).unwrap();
+    to_your_turn(s)
+}
+
+fn to_your_turn(mut s: Session<'static>) -> Session<'static> {
+    while s.pause() != &Pause::Commands(0) {
+        match s.pause().clone() {
+            Pause::Choice(choice) => s.answer(&choice.options[..1]).unwrap(),
+            Pause::Chance(_) => {
+                let energy = Outcome::Cards(vec![FIGHTING.into()]);
+                if s.call(energy).is_err() {
+                    s.roll().unwrap();
+                }
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+    s
+}
+
+const POKE_PAD: &str = "30C-126";
+const YVELTAL: &str = "MEG-88";
+const DARKNESS: &str = "MEE-7";
+
+/// A board with nothing placed, of a deck whose cards ask about last turn.
+fn asking_deck() -> Record {
+    let list = [
+        (MIMIKYU, 2),
+        (RIOLU, 2),
+        (ABRA, 2),
+        (FEZANDIPITI_EX, 1),
+        (HASSEL, 1),
+        (ARCHER, 1),
+        (POKE_PAD, 1),
+        (FIGHTING, 50),
+    ];
+    let list: Contents = list.map(|(print, n)| (print.to_string(), n)).to_vec();
+    let game = Session::new_game_from_your_view(cards(), list, 1);
+    new_board(game.record(), 0).unwrap()
+}
+
+#[test]
+fn a_board_on_the_opponents_turn_is_theirs_and_your_turn_comes_after() {
+    let mut wrong = Vec::new();
+    // Their first turn or a later one: the turn, who went first, whose own turn number it is, and yours next.
+    for (first_turn, turn, first_player, own, next) in [
+        (None, 3, 1, 2, 2),
+        (Some(Going::First), 1, 1, 1, 1),
+        (Some(Going::Second), 2, 0, 1, 2),
+    ] {
+        let record = on_their_turn(
+            &with(&board(), &[(200, 1, BUDEW, Zone::Active)]).unwrap(),
+            first_turn,
+        );
+        let more = with(&record, &[(130, 0, FIGHTING, Zone::Hand)]).unwrap();
+        for (how, record) in [("stated", &record), ("placed on", &more)] {
+            let state = fold(record, Some(0)).unwrap();
+            let got = (
+                state.turn,
+                state.first_player,
+                state.own_turn_number(1, state.turn),
+            );
+            if got != (turn, Some(first_player), Some(own)) || state.turn_player() != Some(1) {
+                wrong.push(format!("{first_turn:?}, {how}: {got:?}"));
+            }
+            let mut s = Session::at(cards(), record.clone(), Some(0), None, 1).unwrap();
+            // Going first they can't attack (the rulebook).
+            let attack = verdict(&s, Command::Attack { attack: 0 });
+            if (attack == Err(Reason::FirstTurnGoingFirst)) != (first_turn == Some(Going::First)) {
+                wrong.push(format!("{first_turn:?}, {how}: their attack {attack:?}"));
+            }
+            s.submit(Command::EndTurn).unwrap();
+            while s.pause() != &Pause::Commands(0) {
+                s.roll().unwrap();
+            }
+            let state = s.state();
+            let evolves = verdict(&s, Command::Evolve { card: 106, onto: 105 }).is_ok();
+            let yours = state.own_turn_number(0, state.turn);
+            if yours != Some(next) || evolves != (next > 1) {
+                wrong.push(format!(
+                    "{first_turn:?}, {how}: then your {yours:?}, evolves {evolves}"
+                ));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    // Yours again is the board as it was, and one set up from theirs is yours.
+    let theirs = on_their_turn(&board(), None);
+    assert_eq!(state_facts(&theirs, 0, BoardFacts::default()).unwrap(), board());
+    assert!(!board().to_json().contains("opponentsTurn"));
+    let from_it = set_up_from(&theirs, 0, 0).unwrap();
+    assert_eq!(fold(&from_it, Some(1)).unwrap().turn_player(), Some(0));
+}
+
+#[test]
+fn on_the_opponents_turn_nothing_of_your_turn_or_the_one_before_is_stated() {
+    let mut wrong = Vec::new();
+    for (supporter_played, knocked_out) in [(YES, None), (None, YES), (this(PLAYED_HASSEL), None)] {
+        let facts = BoardFacts {
+            supporter_played,
+            knocked_out,
+            opponents_turn: true,
+            first_turn: None,
+        };
+        if let Ok(record) = state_facts(&asking_board(), 0, facts) {
+            wrong.push(format!("{facts:?} made {:?}", record.nodes[0].action.kind));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// Riolu (or `active`) Active with 2 Energy and Abra Benched, against `theirs`; an Item and the cards that ask about
+/// last turn in your hand.
+fn before_their_attack(active: &str, theirs: &str) -> Record {
+    let on = 200;
+    with(
+        &asking_deck(),
+        &[
+            (100, 0, active, Zone::Active),
+            (101, 0, FIGHTING, Zone::Attached { on: 100 }),
+            (102, 0, FIGHTING, Zone::Attached { on: 100 }),
+            (103, 0, ABRA, Zone::Bench),
+            (104, 0, FEZANDIPITI_EX, Zone::Bench),
+            (110, 0, POKE_PAD, Zone::Hand),
+            (111, 0, HASSEL, Zone::Hand),
+            (112, 0, ARCHER, Zone::Hand),
+            (on, 1, theirs, Zone::Active),
+            (201, 1, DARKNESS, Zone::Attached { on }),
+            (202, 1, DARKNESS, Zone::Attached { on }),
+            (203, 1, DARKNESS, Zone::Attached { on }),
+        ],
+    )
+    .unwrap()
+}
+
+/// Budew's Itchy Pollen, and Yveltal's Clutch: "During your opponent's next turn, the Defending Pokémon can't
+/// retreat." Each holds on your turn after it was used, and then nothing is left to name; not when they only
+/// ended their turn.
+#[test]
+fn what_their_attack_stops_is_stopped_on_your_turn_and_not_named() {
+    let pad = Command::PlayCard { card: 110 };
+    let retreat = Command::Retreat { to: 103 };
+    let mut wrong = Vec::new();
+    for (theirs, item, away) in [
+        (BUDEW, Err(Reason::ItemsLockedOut), Ok(())),
+        (YVELTAL, Ok(()), Err(Reason::RetreatLockedOut)),
+    ] {
+        let table = before_their_attack(RIOLU, theirs);
+        for (how, s, expected) in [
+            ("attacked", after_their_attack(&table, 0), (item, away)),
+            ("ended their turn", after_they_end(&table), (Ok(()), Ok(()))),
+        ] {
+            let got = (verdict(&s, pad.clone()), verdict(&s, retreat.clone()));
+            // Your own attack on the turn before the board is still not known (Riolu's Accelerating Stab).
+            let named: Vec<_> = s.unstated().into_iter().filter(|u| u.player == 1).collect();
+            if got != expected || !named.is_empty() {
+                wrong.push(format!(
+                    "{theirs} {how}: Item and retreat {got:?}, names {named:?}"
+                ));
+            }
+        }
+        // On your own turn from the start, the same attack may have been used: named, and not stopped.
+        let named = at_end(&table).unstated();
+        if !named
+            .iter()
+            .any(|u| u.player == 1 && u.fact == UnstatedFact::AttackUsedLastTurn)
+        {
+            wrong.push(format!("{theirs} on your turn: names {named:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// Yveltal's Dark Feather does 110 to a Pokémon with 60 or 80 HP. Hassel and Flip the Script ask for any of your
+/// Pokémon, Team Rocket's Archer for "any of your Team Rocket's Pokémon".
+#[test]
+fn a_knock_out_by_their_attack_answers_the_cards_that_ask_which_pokemon_too() {
+    let mut wrong = Vec::new();
+    for (what, active, attack, expected) in [
+        ("Mimikyu out", MIMIKYU, Some(1), [Ok(()), Ok(()), Ok(())]),
+        (
+            "Riolu out",
+            RIOLU,
+            Some(1),
+            [Ok(()), Ok(()), Err(Reason::ConditionNotMet)],
+        ),
+        (
+            "none out",
+            RIOLU,
+            Some(0),
+            [const { Err(Reason::ConditionNotMet) }; 3],
+        ),
+        (
+            "no attack",
+            MIMIKYU,
+            None,
+            [const { Err(Reason::ConditionNotMet) }; 3],
+        ),
+    ] {
+        let table = before_their_attack(active, YVELTAL);
+        let s = match attack {
+            Some(attack) => after_their_attack(&table, attack),
+            None => after_they_end(&table),
+        };
+        let got = [
+            Command::PlayCard { card: 111 },
+            Command::UseAbility { pokemon: 104 },
+            Command::PlayCard { card: 112 },
+        ]
+        .map(|command| verdict(&s, command));
+        if got != expected {
+            wrong.push(format!("{what}: Hassel, Flip the Script and Archer {got:?}"));
+        }
+        let named: Vec<_> = s.unstated().into_iter().filter(|u| u.player == 1).collect();
+        let asked = s
+            .unstated()
+            .iter()
+            .any(|u| u.fact != UnstatedFact::AttackUsedLastTurn);
+        if asked || !named.is_empty() {
+            wrong.push(format!("{what}: names {:?}", s.unstated()));
+        }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
