@@ -15,8 +15,8 @@ use std::cmp::Ordering;
 use crate::cards::{self, Script};
 use crate::game::action::{ActionKind, ChangeKind, Coin, ConditionKind, EndReason, Loc, Zone};
 use crate::game::queries::{
-    bench_limit, devolved_this_turn, energy_attached_this_turn, going_firsts_first_turn, moved_since,
-    paralysis_ends, play_turns, retreated_this_turn,
+    bench_limit, devolved_this_turn, energy_attached_this_turn, going_firsts_first_turn, paralysis_ends,
+    play_turns, pokemon_now, retreated_this_turn,
 };
 use crate::game::state::Conditions;
 use crate::game::{Id, Player, Viewer};
@@ -106,9 +106,9 @@ fn second_attack_open(s: &Session, player: Player) -> bool {
         .active
         .as_ref()
         .map(|pk| pk.stack[0]);
-    active == Some(attacker)
-        && !moved_since(&s.state, attacker, index)
-        && super::continuous::second_attack(s, attacker)
+    active.is_some_and(|active| {
+        pokemon_now(&s.state, attacker, index) == Some(active) && super::continuous::second_attack(s, active)
+    })
 }
 
 /// The check ladder's last rungs once the setup is done: a player without an Active promotes

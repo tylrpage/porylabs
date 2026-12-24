@@ -56,6 +56,11 @@ impl Lives {
         self.lives.iter().find(|life| life.has(card))
     }
 
+    /// The Pokémon of that number, if it's still in play.
+    pub(super) fn numbered(&self, number: u32) -> Option<&Life> {
+        self.lives.iter().find(|life| life.number == number)
+    }
+
     /// The Pokémon in play after the first `len` actions of the history.
     pub(super) fn after(state: &State, len: usize) -> Lives {
         let mut lives = Lives::default();

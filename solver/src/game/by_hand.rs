@@ -113,6 +113,7 @@ fn move_changes(state: &State, new_id: Id, taken: &Taken, to: Zone) -> Result<Ve
                 return unnamed();
             }
             check_active(state, *player, to)?;
+            check_stadium(state, to)?;
             if let Zone::Stack { on } | Zone::Attached { on } = to {
                 of(on).ok_or_else(|| format!("card {on} is not a Pokémon in play"))?;
             }
@@ -231,6 +232,7 @@ fn move_changes(state: &State, new_id: Id, taken: &Taken, to: Zone) -> Result<Ve
             if place(card) == Some(to) {
                 return already_there();
             }
+            check_stadium(state, to)?;
             vec![moved(cards, to)]
         }
     })
@@ -249,6 +251,14 @@ fn moved(cards: Vec<Id>, to: Zone) -> ChangeKind {
 }
 
 /// The Active Spot holds one Pokémon.
+/// The table has one place for a Stadium, and every rule that reads "the Stadium" means that one.
+fn check_stadium(state: &State, to: Zone) -> Result<(), String> {
+    if to == Zone::Stadium && !state.stadium.is_empty() {
+        return Err("a Stadium is already in play: move that one first".into());
+    }
+    Ok(())
+}
+
 fn check_active(state: &State, player: Player, to: Zone) -> Result<(), String> {
     if to == Zone::Active && state.players[player as usize].active.is_some() {
         return Err("the Active Spot is taken".into());
@@ -586,6 +596,7 @@ mod tests {
                     (Zone::Bench, Zone::Stack { .. }) => Some("it is already there"),
                     (from, to) if from == to => Some("it is already there"),
                     (_, Zone::Active) => Some("the Active Spot is taken"),
+                    (_, Zone::Stadium) => Some("a Stadium is already in play: move that one first"),
                     _ => None,
                 };
                 let got = try_move(&s, taken.clone(), to);
@@ -638,8 +649,7 @@ mod tests {
                 let why = match to {
                     Zone::Pending => Some("a card is only being played while an action goes on"),
                     Zone::Bench => Some("it is already there"),
-                    // Two of them in the Stadium's place, and one there already.
-                    Zone::Stadium => Some("more than 2 Stadium cards in play"),
+                    Zone::Stadium => Some("a Stadium is already in play: move that one first"),
                     _ if onto && on == abra => Some("a Pokémon can't go onto itself"),
                     _ => None,
                 };
@@ -822,6 +832,106 @@ mod tests {
         // Out again, everything is as it was.
         let s = moved_by_hand(&s, Taken::Card { card }, Zone::Hand);
         assert_eq!(own(&s), (4 - held, 6, 0));
+    }
+
+    #[test]
+    fn a_prize_put_back_by_hand_is_known_to_the_odds_too() {
+        // Your own record before your first deck search, all 6 prizes named by it (as a Live import may
+        // have them). One taken out by hand and put back: you know that one, and none of the rest.
+        let s = as_you_saw_it(&on_turn_2(), 6);
+        let card = s.state().players[0].prizes[0];
+        let s = moved_by_hand(&s, Taken::Card { card }, Zone::Hand);
+        let s = moved_by_hand(&s, Taken::Card { card }, Zone::Prizes);
+        let end = Some(s.record().nodes.len() - 1);
+        let known = crate::game::as_they_knew_it(s.record(), end, 0).unwrap();
+        let state = fold(&known, end).unwrap();
+        for &id in &state.players[0].prizes {
+            assert_eq!(state.print_of(id).is_some(), id == card, "{id}");
+        }
+    }
+
+    #[test]
+    fn a_card_put_into_the_prizes_from_the_deck_is_known_to_its_owner_only() {
+        let s = on_turn_2();
+        let print = Some(KADABRA.to_string());
+        let s = moved_by_hand(&s, Taken::Deck { player: 0, print }, Zone::Prizes);
+        let card = s.record().next_card_id() - 1;
+        for viewer in [0, 1] {
+            let seen = crate::game::project(s.record(), viewer).unwrap();
+            let state = fold(&seen, Some(seen.nodes.len() - 1)).unwrap();
+            assert_eq!(state.print_of(card).is_some(), viewer == 0);
+        }
+    }
+
+    #[test]
+    fn a_pokemon_whose_basic_was_taken_from_under_it_by_hand_is_still_the_one_that_was_hit_or_attacked() {
+        // Spiky Energy: "If the Pokémon this card is attached to is in the Active Spot and is damaged by an
+        // attack from your opponent's Pokémon …, put 2 damage counters on the Attacking Pokémon."
+        const SPIKY: &str = "JTG-159";
+        let s = facing(&[ABRA, KADABRA, SPIKY], 0, &[ABRA, KADABRA], 0);
+        let s = with_on_active(&with_on_active(&s, 0, &[KADABRA, SPIKY]), 1, &[KADABRA]);
+        let (yours, theirs) = (active(&s, 0), active(&s, 1));
+        let record = written(s.record().clone(), ActionKind::EndTurn { player: 0 }, Vec::new());
+        let record = written(record, ActionKind::StartTurn { player: 1 }, Vec::new());
+        let attack = ActionKind::Attack {
+            player: 1,
+            pokemon: theirs,
+            attack: 0,
+            from: None,
+        };
+        let hit = ChangeKind::Damage {
+            pokemon: yours,
+            amount: 10,
+        };
+        let record = written(record, attack, vec![hit]);
+        let end = record.nodes.len() - 1;
+        for taken in [vec![], vec![yours], vec![theirs], vec![yours, theirs]] {
+            let mut record = record.clone();
+            for &card in &taken {
+                let last = Some(record.nodes.len() - 1);
+                record = move_by_hand(&record, last, &Taken::Card { card }, Zone::Hand).unwrap();
+            }
+            let last = record.nodes.len() - 1;
+            let s = Session::at(cards(), record, Some(last), None, 1).unwrap();
+            let attacker = fold(s.record(), Some(last)).unwrap().players[1]
+                .active
+                .as_ref()
+                .unwrap()
+                .stack[0];
+            let counters = s.record().nodes[end + 1..]
+                .iter()
+                .find_map(|n| match n.action.kind {
+                    ActionKind::Trigger { .. } => Some(n.action.changes[0].kind.clone()),
+                    _ => None,
+                });
+            let expected = ChangeKind::Counters {
+                pokemon: attacker,
+                count: 2,
+            };
+            assert_eq!(counters, Some(expected), "without {taken:?}");
+        }
+    }
+
+    #[test]
+    fn a_second_attack_is_still_open_to_the_attacker_whose_basic_was_taken_from_under_it() {
+        // Festival Lead: "If Festival Grounds is in play, this Pokémon may use an attack it has twice."
+        let [goldeen, seaking, water, grounds] = ["PRE-20", "PRE-21", "MEE-3", "PRE-108"];
+        let s = facing_going_second(&[goldeen, seaking, water, grounds], 0, &[MAKUHITA], 0);
+        let mut s = with_on_active(&s, 0, &[seaking, water]);
+        let card = in_hand(&s, grounds)[0];
+        s.submit(Command::PlayCard { card }).unwrap();
+        s.submit(Command::Attack { attack: 0 }).unwrap();
+        s.call(crate::engine::Outcome::Cards(prints(&[MAKUHITA, MAKUHITA])))
+            .unwrap();
+        let may = |s: &Session| {
+            let legal = s.legal_commands();
+            legal
+                .iter()
+                .any(|(c, v)| matches!(c, Command::Attack { .. }) && v.is_ok())
+        };
+        assert!(may(&s));
+        let basic = active(&s, 0);
+        assert!(may(&moved_by_hand(&s, Taken::Card { card: basic }, Zone::Hand)));
     }
 
     /// The card shuffled into its owner's deck by hand: the record no longer tracks it.

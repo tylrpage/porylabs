@@ -67,7 +67,7 @@ refused, saying why; what the rules forbid is not:
 - The last card of a Pokémon can't leave what is attached to it: move the whole Pokémon.
 - The Active Spot holds one. A **Benched Pokémon sent to a taken Active Spot switches** with it, and so
   does the Active tapped onto a Benched one.
-- A **second Stadium** goes beside the first (Legendary Stadiums are two cards), never a third.
+- The table has one place for a **Stadium**: with one there, move that one first.
 - A Pokémon out of play by hand and back is a new one, just played. Moved between the Active Spot and
   the Bench it's the same one.
 - A move **fires no triggers**: no "when you play this Pokémon" or "when you attach". An Energy attached
@@ -76,6 +76,8 @@ refused, saying why; what the rules forbid is not:
   they don't.
 - A known card put into the **prizes** by hand is one the player saw go in: it's face up in their list,
   and the odds never count it as in the deck.
+- Taking prizes in play when some are known this way and others aren't still stops the engine
+  ("unsupported"), which M9.2 has to settle. The odds take unknown ones first.
 - After Change answers, a move the rebuilt table can't hold (its card is now a prize) is counted as lost.
 
 **Naming a prize by hand** isn't the player knowing it: before their first deck search the odds are

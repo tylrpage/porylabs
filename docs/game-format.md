@@ -269,12 +269,14 @@ Examples:
   recovers: its owner's next turn after the one Paralyzed was added in (M4 14).
 
 **Every kind of change that moves a card counts** (M9.1 03). A query about a card's past reads `move`,
-`fromDeck`, `toDeck`, `draw` and `switch`, whoever wrote them, through one list (`moved_cards`). A
+`fromDeck` and `toDeck`, whoever wrote them, through one list (`moved_cards`); being in the Active Spot
+(`stayed_active_since`) reads `switch` too. A
 Pokémon is named by its bottom card, which only a change by hand can take from under it or put another
 card beneath; after one, queries follow each Pokémon through its cards (`game/lives.rs`). A card that
 went into a deck lost its id's place in the state, so the history's own names answer for it
 (`print_named`, `owner_named`). `moved_since(state, card, at)`: whether anything after the
-action at `at` moved the card.
+action at `at` moved the card. `pokemon_now(state, card, at)`: the Pokémon it was part of then, by its
+bottom card now (a second attack, "the Attacking Pokémon", which Pokémon an attack damaged).
 
 Queries are the only way rules code and card effects read derived facts. A query may cache
 (the solver will want per-turn summaries), but callers never know.
@@ -340,7 +342,7 @@ its kind (`docs/solver.md`, "Inert cards"). "—": not read by the rules (replay
 | Attack cost met (engine `cost_met`, `turn.rs`) | Energy provided by each card attached to the Active | Attacking, the Can attack goal: a matching of units to symbols (`cards::pays_cost`) | No |
 | Turn a Pokémon came into play / last evolved (`entered_play_turn`, `last_evolved_turn`) | Changes that moved its bottom card into play from outside it (moving within play doesn't count), then cards onto its stack | No evolving on its first turn in play or twice in a turn (M4 04), by `Evolve` or Rare Candy (M4 09); no evolving on either player's first turn is the global turn alone | No |
 | Devolved this turn (`devolved_this_turn`) | Changes this turn that moved its top card off it, anywhere, while the rest stayed (Pokémon followed through the whole history) | "That Pokémon can't evolve this turn" (Strange Timepiece): `DevolvedThisTurn` for `Evolve` and Rare Candy | No |
-| Ability used this turn, per Pokémon (`abilities_used_this_turn`) | This turn's `useAbility`, since the Pokémon last evolved, devolved or entered play (a card back to the hand and played again is a new Pokémon, owner 2026-11-29) | "Once during your turn" (`once_per_turn` in a card file, `AbilityAlreadyUsed`, M4 10: Dudunsparce) | No |
+| Ability used this turn, per Pokémon (`abilities_used_this_turn`) | This turn's `useAbility`, since the Pokémon last evolved or entered play (a card back to the hand and played again is a new Pokémon, owner 2026-11-29) | "Once during your turn" (`once_per_turn` in a card file, `AbilityAlreadyUsed`, M4 10: Dudunsparce) | No |
 | Abilities used this turn, per player (`ability_uses_this_turn`: the card that used each) | This turn's `useAbility`, the user's top card then, through every card put onto its stack (`evolve`, Rare Candy's `move` inside a `playCard`) and every card leaving play; by the Ability's name, whatever happened to the Pokémon after (owner, 2026-11-29) | "You can't use more than 1 Lunar Cycle Ability each turn" (Lunatone, Fezandipiti ex, Pecharunt ex…); Meowth ex: any "Last-Ditch" Ability (`only_one_per_turn_named` in a card file, `NamedAbilityUsed`, M4 11); `ability_named_used_this_turn(state, cards, player, part)` asks it for one name part, for the engine's check and the map's piece (M6c 13) | No |
 | Triggers waiting to resolve (engine, `trigger.rs`) | The latest action that isn't a `useAbility`, a `trigger` or a `byHand`, which fires nothing (what it fired: a `playBasic`'s moves to the Bench; an `attack`'s `damage` to a Pokémon of the opponent's that was their Active just before it, read from the record folded to there, for the cards attached to it), less the `useAbility` or `trigger` of each since, and less those whose card, Pokémon or Pokémon's top card a change by hand has moved since; declined "may"s are in the engine session only | Triggered Abilities (M4 11: Meowth ex's Last-Ditch Catch); "is damaged by an attack" (M8 08: Spiky Energy, Lucky Helmet, Punk Helmet) | No |
 | Attach trigger fires (`Session::attach_trigger_fires`, engine) | The card's attach trigger: its Pokémon filter against the top card of the Pokémon it would go onto, and whether what both players can see shows its script would do nothing (the same check the turn's attachment makes) | The map (#198): an attach trigger's way is proposed only where it fires; the engine makes the attachment either way | No |

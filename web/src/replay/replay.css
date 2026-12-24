@@ -2688,15 +2688,12 @@ button.by-hand[aria-pressed='true'] {
 }
 
 /* An empty spot, or the Bench's free space, as a button while a card can go there. It lies behind
-   the cards and takes no room of its own. */
+   the cards (they come after it) and takes no room of its own. */
 .active-row .slot,
 .bench-row,
 .hand-row,
 .stadium-empty {
   position: relative;
-}
-.bench-row > .mon {
-  z-index: 1;
 }
 .board .empty-place {
   position: absolute;

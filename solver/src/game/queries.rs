@@ -144,6 +144,23 @@ pub fn moved_since(state: &State, card: Id, index: usize) -> bool {
     since.any(|step| moves_away(&step.action, card))
 }
 
+/// The Pokémon that `card` was part of right after the history's action at `index`, by its bottom card
+/// now; `None` once it left play. Only a change by hand takes a card from under a Pokémon or puts one in
+/// its place, so without one since, the card itself says which it is.
+pub fn pokemon_now(state: &State, card: Id, index: usize) -> Option<Id> {
+    let since = &state.history[(index + 1).min(state.history.len())..];
+    let card = if since.iter().any(|step| step.action.kind == ActionKind::ByHand) {
+        let number = Lives::after(state, index + 1).of(card)?.number;
+        *lives_now(state).numbered(number)?.stack().first()?
+    } else if moved_since(state, card, index) {
+        return None;
+    } else {
+        card
+    };
+    let mut in_play = state.players.iter().flat_map(|p| p.active.iter().chain(&p.bench));
+    in_play.find(|pk| pk.stack.contains(&card)).map(|pk| pk.stack[0])
+}
+
 /// Whether the action moved `card` anywhere but around play.
 pub(crate) fn moves_away(action: &Action, card: Id) -> bool {
     action.changes.iter().any(|c| match moved_cards(&c.kind) {

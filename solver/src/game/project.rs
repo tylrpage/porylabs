@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use super::action::{Action, ActionKind, Change, ChangeKind, NewCard, Note, Seen, Zone};
 use super::fold::{apply_change, begin_action, face_down_now, finish_action};
-use super::queries::has_seen_deck;
+use super::queries::{has_seen_deck, prizes_seen_go_in};
 use super::record::{Id, Player, PlayerInfo, Print, Record, RecordError, StartDeck, Viewer};
 use super::state::State;
 
@@ -60,7 +60,7 @@ pub fn project(record: &Record, viewer: Player) -> Result<Record, RecordError> {
 
 /// A record from `player`'s view as they knew it at `node`: the nodes after it are dropped,
 /// and before their first deck search, the prizes still face down there are dealt with no
-/// identity. A Live import names the prizes taken later (and any you filled in), which you
+/// identity, but for those the player saw go in (a change by hand). A Live import names the prizes taken later (and any you filled in), which you
 /// didn't know until you looked through your deck; on the record as it is, your deck's
 /// contents would follow from them.
 pub fn as_they_knew_it(record: &Record, node: Option<usize>, player: Player) -> Result<Record, RecordError> {
@@ -73,7 +73,9 @@ pub fn as_they_knew_it(record: &Record, node: Option<usize>, player: Player) -> 
     if has_seen_deck(&state, player, state.turn) {
         return Ok(out);
     }
-    let face_down: BTreeSet<Id> = state.players[player as usize].prizes.iter().copied().collect();
+    let seen = prizes_seen_go_in(&state, player);
+    let prizes = state.players[player as usize].prizes.iter().copied();
+    let face_down: BTreeSet<Id> = prizes.filter(|id| !seen.contains(id)).collect();
     for i in node.map(|n| out.path_to(n)).unwrap_or_default() {
         if !matches!(out.nodes[i].action.kind, ActionKind::SetPrizes { player: p } if p == player) {
             continue;
@@ -95,12 +97,13 @@ fn project_action(
     action: &Arc<Action>,
     viewer: Player,
 ) -> Result<Action, RecordError> {
+    let setting = matches!(action.kind, ActionKind::SetPrizes { .. });
     let mut changes = Vec::new();
     begin_action(&mut progress.state, node, action)?;
     let face_down = face_down_now(&progress.state);
     for (c, change) in action.changes.iter().enumerate() {
         changes.extend(conceal_hand(progress, change, viewer));
-        if let Some(projected) = project_change(progress, change, viewer) {
+        if let Some(projected) = project_change(progress, change, viewer, setting) {
             changes.push(projected);
         }
         // Apply the original to the all-seeing state, then see what turned face up.
@@ -149,8 +152,9 @@ fn conceal_hand(progress: &mut Progress, change: &Change, viewer: Player) -> Opt
     })
 }
 
-/// The change as the viewer sees it, or `None` if they don't see it at all.
-fn project_change(progress: &mut Progress, change: &Change, viewer: Player) -> Option<Change> {
+/// The change as the viewer sees it, or `None` if they don't see it at all. `setting`: the action sets
+/// the prizes.
+fn project_change(progress: &mut Progress, change: &Change, viewer: Player, setting: bool) -> Option<Change> {
     let kind = match &change.kind {
         ChangeKind::Draw { player, cards } => {
             let cards = cards
@@ -173,8 +177,9 @@ fn project_change(progress: &mut Progress, change: &Change, viewer: Player) -> O
             to,
             seen,
         } => {
-            // Prizes are face down: not even the owner sees them.
-            let owner_sees = *player == viewer && to.zone != Zone::Prizes;
+            // Prizes are set face down: not even the owner sees them. One put there later by hand they
+            // do (`queries::prizes_seen_go_in`).
+            let owner_sees = *player == viewer && !(setting && to.zone == Zone::Prizes);
             let sees = to.zone.is_public() || *seen == Some(Seen::All) || owner_sees;
             let cards = cards
                 .iter()

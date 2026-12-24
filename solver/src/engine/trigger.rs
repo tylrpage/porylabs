@@ -11,7 +11,7 @@
 //! first.
 
 use crate::game::action::{ActionKind, ChangeKind, Zone};
-use crate::game::queries::moves_away;
+use crate::game::queries::{moves_away, pokemon_now};
 use crate::game::state::Step as HistoryStep;
 use crate::game::{Id, Player};
 
@@ -168,7 +168,8 @@ fn unresolved(s: &Session) -> Vec<Pending> {
 }
 
 /// Whether what a trigger of the history's action at `index` is about is still on the table as it was:
-/// no change by hand since moved its card, the Pokémon it fired for, or the top card of either.
+/// no change by hand since moved its card, or the top card of the Pokémon it is on or fired for, and that
+/// Pokémon is still in play.
 fn still_there(s: &Session, index: usize, t: &Pending) -> bool {
     let top = |id: Id| {
         let players = s.state.players.iter();
@@ -180,7 +181,9 @@ fn still_there(s: &Session, index: usize, t: &Pending) -> bool {
     let mut about = vec![t.pokemon];
     about.extend(top(t.pokemon));
     if let Some((_, target)) = t.target {
-        about.push(target);
+        if pokemon_now(&s.state, target, index).is_none() {
+            return false;
+        }
         about.extend(top(target));
     }
     let mut since = s.state.history.iter().skip(index + 1);
@@ -283,12 +286,11 @@ fn damaged(s: &Session, index: usize, attacker: Player) -> Vec<Pending> {
         let ChangeKind::Damage { pokemon, amount } = change.kind else {
             continue;
         };
-        let Some(pk) = theirs
-            .active
-            .iter()
-            .chain(&theirs.bench)
-            .find(|pk| pk.stack.contains(&pokemon))
-        else {
+        let Some(hit) = pokemon_now(&s.state, pokemon, index) else {
+            continue;
+        };
+        let mut in_play = theirs.active.iter().chain(&theirs.bench);
+        let Some(pk) = in_play.find(|pk| pk.stack[0] == hit) else {
             continue;
         };
         let top = pk.stack.last().and_then(|&id| s.card(id));
@@ -305,8 +307,9 @@ fn damaged(s: &Session, index: usize, attacker: Player) -> Vec<Pending> {
             continue;
         }
         // Only a Pokémon that was the Active as the attack hit it (the Defending Pokémon).
-        let was_active =
-            *active_then.get_or_insert_with(|| active_before(s, owner, index)) == Some(pk.stack[0]);
+        let was_active = *active_then.get_or_insert_with(|| {
+            active_before(s, owner, index).and_then(|then| pokemon_now(&s.state, then, index))
+        }) == Some(hit);
         if !was_active {
             continue;
         }

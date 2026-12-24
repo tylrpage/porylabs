@@ -147,9 +147,8 @@ fn attacking_pokemon(s: &Session, side: Player) -> Option<Id> {
             ActionKind::Attack { player, pokemon, .. } if player == side => Some((index, pokemon)),
             _ => None,
         })?;
+    let attacker = crate::game::queries::pokemon_now(&s.state, attacker, index)?;
     let theirs = &s.state.players[side as usize];
     let mut in_play = theirs.active.iter().chain(&theirs.bench);
-    (in_play.any(|pk| pk.stack[0] == attacker)
-        && !crate::game::queries::moved_since(&s.state, attacker, index))
-    .then_some(attacker)
+    in_play.any(|pk| pk.stack[0] == attacker).then_some(attacker)
 }
