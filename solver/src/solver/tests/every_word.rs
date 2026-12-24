@@ -645,7 +645,7 @@ pub(super) struct InPlayNow {
     pub(super) attached: Vec<&'static str>,
 }
 
-/// Your turn 2 going second, the prizes known (6 fillers), the opponent with 2 Benched.
+/// Your turn 2 going second, the prizes known (6 fillers) but with `prizes_unknown`, the opponent with 2 Benched.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Board {
     /// The Active first.
@@ -667,6 +667,8 @@ pub(super) struct Board {
     pub(super) on_theirs: Vec<&'static str>,
     /// One of the opponent's 2 Benched, a Basic. `None`: Makuhita.
     pub(super) their_bench: Option<&'static str>,
+    /// The player hasn't looked at their deck: the 6 prizes are any of the deck's cards and 6 fillers.
+    pub(super) prizes_unknown: bool,
 }
 
 impl Board {
@@ -908,10 +910,12 @@ impl Board {
         }
         let mut deal = Deal::new(&s);
         // The deck looked at: which cards are prizes is known.
-        deal.changes.push(ChangeKind::LookAtDeck {
-            player: 0,
-            contents: s.state().players[0].deck.contents.clone(),
-        });
+        if !self.prizes_unknown {
+            deal.changes.push(ChangeKind::LookAtDeck {
+                player: 0,
+                contents: s.state().players[0].deck.contents.clone(),
+            });
+        }
         self.hand.iter().for_each(|p| {
             deal.deal(p, Zone::Hand);
         });

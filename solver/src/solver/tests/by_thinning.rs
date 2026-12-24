@@ -153,3 +153,121 @@ fn a_choice_only_the_line_without_the_play_has_is_answered() {
     assert!(close(exhaustive, 1.0 - 6.0 / 56.0), "{exhaustive}");
     assert!(close(without, 1.0 - 21.0 / 126.0), "{without}");
 }
+
+const HASSEL: &str = "TWM-151"; // Supporter: the top 8, up to 3 to the hand, the others shuffled in
+const MEGA_RAYQUAZA_EX: &str = "DLR-84"; // Benched: the top 4, a Basic Energy attached, the others on the bottom
+const BELDUM: &str = "TEF-113";
+const METANG: &str = "TEF-114"; // the top 4, any number of Metal Energy attached, the others on the bottom
+const METAL: &str = "MEE-8";
+const CYRANO: &str = "SSP-170"; // Supporter: up to 3 Pokémon ex from the deck
+const COLRESS: &str = "SFA-57"; // Supporter: a Stadium and an Energy from the deck
+const MEGA_LUCARIO_EX: &str = "ASC-113";
+const STADIUM: &str = "ASC-188";
+const FILLER: &str = crate::cards::testing::FILLER_STAGE_2; // a Stage 2 with no text
+
+fn pokemon(stack: &[&'static str]) -> InPlayNow {
+    InPlayNow {
+        stack: stack.to_vec(),
+        attached: Vec::new(),
+    }
+}
+
+/// Hassel sees 8 of the 9 cards. Mega Rayquaza ex first takes the Energy out in 4 of 9, then Hassel sees
+/// all 8 left; else the 4 seen go to the bottom and Hassel sees 3 of them: Solrock is missed in 5/9 x 4/8 x
+/// 1/4 = 5/72. Without the look, a deck with the Energy out as often: 4/9 + 5/9 x 8/9, more than 67/72.
+#[test]
+fn a_look_that_takes_an_energy_out_before_a_bigger_look_only_thins() {
+    let board = Board {
+        pokemon: vec![pokemon(&[RIOLU])],
+        hand: vec![HASSEL, MEGA_RAYQUAZA_EX],
+        deck: [&[SOLROCK, FIGHTING][..], &[FILLER; 7]].concat(),
+        knocked_out: true,
+        ..Board::default()
+    };
+    let (exhaustive, without) = both(&board.build(), &in_hand(SOLROCK, 1));
+    assert!(close(exhaustive, 67.0 / 72.0), "{exhaustive}");
+    assert!(close(without, 8.0 / 9.0), "{without}");
+}
+
+/// Hassel sees 8 of 10. Metang's look finds none of the 2 Metal Energy in 70 of 210 (Solrock then missed in
+/// 4/8 x 2/4), one in 112 (3/8 x 1/3), both in 28 (never): missed in 3/20.
+#[test]
+fn a_look_that_takes_any_number_of_energy_out_before_a_bigger_look_only_thins() {
+    let board = Board {
+        pokemon: vec![pokemon(&[RIOLU]), pokemon(&[BELDUM, METANG])],
+        hand: vec![HASSEL],
+        deck: [&[SOLROCK, METAL, METAL][..], &[FILLER; 7]].concat(),
+        knocked_out: true,
+        ..Board::default()
+    };
+    let (exhaustive, without) = both(&board.build(), &in_hand(SOLROCK, 1));
+    assert!(close(exhaustive, 17.0 / 20.0), "{exhaustive}");
+    assert!(close(without, 8.0 / 10.0), "{without}");
+}
+
+/// Metang's look finds no Energy and puts the 4 cards it sees under the other 4. Draw 2 then takes 2 of those 4, or,
+/// with the Stadium seen, Poké Pad takes a Solrock and shuffles first: 2 of 7. No
+/// card leaves the deck by the look: where it puts them is what helps. The Solrock taken only thins: 2 of 8 without it.
+#[test]
+fn a_look_that_puts_cards_that_dont_help_on_the_bottom_before_a_small_draw_isnt_thinning() {
+    let board = Board {
+        pokemon: vec![pokemon(&[DRAW_2_POKEMON]), pokemon(&[BELDUM, METANG])],
+        hand: vec![POKE_PAD],
+        deck: [&[STADIUM][..], &[SOLROCK; 7]].concat(),
+        ..Board::default()
+    };
+    let (exhaustive, without) = both(&board.build(), &in_hand(STADIUM, 1));
+    assert!(
+        close(exhaustive, 0.5 * 2.0 / 4.0 + 0.5 * 2.0 / 7.0),
+        "{exhaustive}"
+    );
+    assert!(close(without, 0.5 * 2.0 / 4.0 + 0.5 * 2.0 / 8.0), "{without}");
+}
+
+/// Poké Pad shows which 6 of the unseen cards are prizes, and finds no card of the goal. Then Cyrano finds
+/// Mega Lucario ex, or Colress's Tenacity the Stadium, whichever isn't a prize: lost only when both are.
+/// Without it the player has to pick one of the two Supporters blind.
+#[test]
+fn a_search_that_shows_which_supporter_finds_its_card_isnt_thinning() {
+    let s = prizes_unknown(
+        &[POKE_PAD, CYRANO, COLRESS],
+        &[MEGA_LUCARIO_EX, STADIUM, SOLROCK, SOLROCK],
+    );
+    let either = Goal::Or {
+        parts: vec![in_hand(MEGA_LUCARIO_EX, 1), in_hand(STADIUM, 1)],
+    };
+    let unseen = 15.0;
+    let (exhaustive, without) = both(&s, &either);
+    assert!(
+        close(exhaustive, 1.0 - (6.0 * 5.0) / (unseen * (unseen - 1.0))),
+        "{exhaustive}"
+    );
+    assert!(close(without, exhaustive), "{without}");
+    // Only one of the two wanted: what the search shows changes nothing, nor does a thinner deck.
+    let (exhaustive, without) = both(&s, &in_hand(STADIUM, 1));
+    assert!(close(exhaustive, 1.0 - 6.0 / unseen), "{exhaustive}");
+    assert!(close(without, exhaustive), "{without}");
+}
+
+/// The same search before Carmine, who discards the hand and draws 5: the player learns the prizes and does
+/// the same whatever they are. The 9 cards of the deck are 8 once Poké Pad took one.
+#[test]
+fn a_search_whose_prizes_change_nothing_the_player_does_only_thins() {
+    let s = prizes_unknown(&[POKE_PAD, CARMINE], &[STADIUM, SOLROCK, SOLROCK, SOLROCK]);
+    let (exhaustive, without) = both(&s, &in_hand(STADIUM, 1));
+    assert!(close(exhaustive, 9.0 / 15.0 * 5.0 / 8.0), "{exhaustive}");
+    assert!(close(without, 5.0 / 15.0), "{without}");
+}
+
+/// Riolu Active, the prizes unknown: `deck`, 5 more Solrock and 6 fillers are the 9 cards of the
+/// deck and the 6 prizes, so Poké Pad always finds a Solrock.
+fn prizes_unknown(hand: &[&'static str], deck: &[&'static str; 4]) -> Session<'static> {
+    let board = Board {
+        pokemon: vec![pokemon(&[RIOLU])],
+        hand: hand.to_vec(),
+        deck: [&deck[..], &[SOLROCK; 5]].concat(),
+        prizes_unknown: true,
+        ..Board::default()
+    };
+    board.build()
+}
