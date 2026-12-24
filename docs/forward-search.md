@@ -200,7 +200,10 @@ brings no Prize card within reach: the bound and the question of which cards in 
 prizes as on any other board, from one list (`Relevant::out_of_prizes`). The answer names the plays that ended a
 line this way short of the goal (`Odds::ended_by_prizes`). Their last Prize card ends the game before the goal
 is checked, so the goal isn't reached, as in any game that ends first; that play is named too. The exhaustive search the tests compare with stops
-there too. Tests: `solver/src/solver/tests/knock_outs.rs`.
+there too, so what checks the rule itself is the boards worked by hand in `solver/src/solver/tests/knock_outs.rs`,
+each also asked of the exhaustive search that goes on. Before and after (2026-12-23), no odds changed on 833 real
+questions (at most 60,000 positions each) or on the 608,241 of the small boards of one card and of two, and no
+question took fewer positions: none of them has every copy of a wanted card prized with such a play to make.
 
 **Merging.** Every other card is **ignored**, and a draw counts ignored cards by **kind**:
 cards of a kind are alike for the rest of the turn. A play that makes more than one search
