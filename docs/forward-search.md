@@ -211,6 +211,10 @@ either while an effect moves cards between Pokémon (`Returns::between`).
 - **A gap:** an effect an attack left on the Active that takes its Ability away ("during your opponent's next turn, the Defending
   Pokémon has no Abilities") also ends when it evolves, is devolved or goes to the Bench. Relevance doesn't want any of those
   for that, so the odds may be too low. No attack of a Standard card says so (2026-12-24).
+- **Another gap**, older than #323: a play of the player's own that puts a Special Condition on their Active, which evolving
+  would then end. The engine is asked of the board as it is, so until that play is made the card that evolves the Active may count as
+  not mattering, and the odds may be too low. No Trainer or Ability in Standard puts Asleep or Paralyzed on the player's own
+  Active (2026-12-24).
 
 **Not known.** A value nobody has read, or that the engine can't run, says what is missing. The
 part of a card that uses it (an Ability, an attack, a Trainer's or Energy's text) isn't supported:
@@ -534,6 +538,9 @@ Boards picked and time, on 2026-12-23 with other runs beside each:
 | top or bottom | 12, 1 s | not run | 2,662, 11 s |
 | prizes unknown | not run | not run | 44,696, not run: under 2 hours at the rate of `EVERY=7` (6,386 boards, 15 minutes) |
 | parts | 20 parts, 7 minutes | not run | 154 parts, 17 minutes |
+
+Since #323 there are more, each also with an Active that can't retreat: 6,781 boards of one card, 53,951 of two and 610 of two copies.
+A full run of the pairs takes about 90 minutes at that rate (not run).
 
 `WORD=Draw` picks 13,535 of the pairs, 25 to 38 minutes at that rate. So every pair of a common word is left to the full run.
 

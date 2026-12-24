@@ -1745,10 +1745,11 @@ fn changed<'a>(kind: &ContinuousKind) -> Does<'a> {
             Restriction::NoSpecialConditions => Does::changes(Change::SpecialConditions),
             Restriction::KeepsWhenEvolving(condition) => match condition {
                 ConditionKind::Confused => Does::nothing("a Confused Pokémon can retreat and attack"),
-                ConditionKind::Poisoned | ConditionKind::Burned => Does::nothing("damage between turns"),
-                ConditionKind::Asleep | ConditionKind::Paralyzed => {
-                    Does::not_known("evolving that doesn't let the Active retreat")
-                }
+                // An effect may stop the Pokémon that have one of the others from retreating.
+                ConditionKind::Asleep
+                | ConditionKind::Paralyzed
+                | ConditionKind::Poisoned
+                | ConditionKind::Burned => Does::not_known("evolving that doesn't let the Active retreat"),
             },
         },
     }

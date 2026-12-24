@@ -58,7 +58,9 @@ const USUAL: [&str; 7] = [SOLROCK, MAKUHITA, FIGHTING, PSYCHIC, ABRA, HARIYAMA, 
 pub(super) const MOST: u64 = 600_000;
 
 /// The most boards a test of the suite asks questions of, evenly spread: a number, not a share, so that the
-/// suite takes no longer as card files are added.
+/// suite takes no longer as card files are added. Which boards that picks moves with their number. When the
+/// ones picked have too many questions too big to ask (`assert_right`), another number close by does: 65 did
+/// until #323 added boards, where 75 of 687 questions were too big and 68 may be; 64, 66 and 68 all passed.
 pub(super) const BOARDS_IN_SUITE: usize = 66;
 
 /// The same for the boards whose prizes the player doesn't know, whose questions take longer.

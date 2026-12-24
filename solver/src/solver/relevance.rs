@@ -773,6 +773,12 @@ impl<'a> Relevance<'a> {
         // The engine is asked only where the answer is read: while who is Active matters.
         let relevant = self.of(turn.clone());
         if !relevant.active_may_matter {
+            // Every test of the search checks that asking anyway changes nothing.
+            #[cfg(test)]
+            {
+                turn.helps_retreat = self.helps_retreat(s);
+                assert_eq!(self.of(turn), relevant, "read though who is Active can't matter");
+            }
             return relevant;
         }
         turn.helps_retreat = self.helps_retreat(s);

@@ -1172,8 +1172,11 @@ pub(super) fn evolving_helps_retreat(s: &Session, player: Player, print: &str) -
     let cost = |s: &Session| super::continuous::retreat_cost(s, player);
     let dearer = |s: &Session| {
         let changes = super::continuous::retreat_changes(s, player).into_iter();
-        let more = |c: &&_| matches!(c, super::continuous::CostChange::More(_));
-        changes.filter(more).count()
+        let more = |c: &_| match c {
+            super::continuous::CostChange::More(symbols) => symbols.len(),
+            super::continuous::CostChange::Less(_) | super::continuous::CostChange::Set(_) => 0,
+        };
+        changes.map(more).sum::<usize>()
     };
     let (barred_now, cost_now, dearer_now) = (barred(s), cost(s), dearer(s));
     // It retreats for nothing already.
