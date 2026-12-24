@@ -18,6 +18,25 @@ export function parentOf(record: GameRecord, node: number): number | null {
   return parent
 }
 
+/** The first action of the play with the engine that `node` is part of (`startsPlay`): a play may be several
+ *  actions, which follow one another. Null when it is part of none. */
+export function playStart(record: GameRecord, node: number): number | null {
+  for (let at = node; at >= 0; at--) {
+    const { action, startsPlay } = record.nodes[at]
+    if (startsPlay) return at
+    if (action.type === 'byHand' || action.type === 'setUp' || parentOf(record, at) !== at - 1)
+      return null
+  }
+  return null
+}
+
+/** The first node of what the player added last: a change by hand, or a play. Null when the last node is
+ *  neither's. */
+export function lastAdded(record: GameRecord): number | null {
+  const last = record.nodes.length - 1
+  return record.nodes[last]?.action.type === 'byHand' ? last : playStart(record, last)
+}
+
 /** The children of a node (`null`: the start), in record order. The first is the main line. */
 export function childrenOf(record: GameRecord, node: number | null): number[] {
   const children: number[] = []

@@ -6,6 +6,7 @@ import {
   childrenOf,
   Describer,
   focusOf,
+  playStart,
   turnLabel,
   turnPlayer,
   type CardLookup,
@@ -26,6 +27,8 @@ export interface LogStep extends Described {
   changes: Described[]
   /** A change by hand (docs/adding-plays.md): its text is what it changed, tagged "By hand". */
   byHand: boolean
+  /** Part of a play made here with the engine, tagged "Play". */
+  play: boolean
   /** The card for the thumbnail. */
   main: CardRef | null
   /** Global turn number after the action (0: setup). */
@@ -103,6 +106,7 @@ export function buildSteps(
           : null,
       text: d.action(action),
       byHand: action.type === 'byHand',
+      play: playStart(record, node) !== null,
       changes: [
         // A change by hand's text already says them, but not a name given there.
         ...(action.type === 'byHand'

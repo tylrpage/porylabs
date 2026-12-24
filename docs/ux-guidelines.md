@@ -151,7 +151,7 @@ contain` (`-x` for rows that only scroll sideways, so a vertical wheel over a wi
   over it. The layout is in `docs/adding-plays.md`.
 - **A play is solid, a change by hand is dashed** (owner, 2026-12-23), in buttons, in the outline of
   where a card can go, and in the caption's "Play" / "By hand" tag; the board has a dashed frame while
-  By hand is on. Always with the words, never the line style alone. Only a play changes what the turn
+  By hand is on, a solid one while Play is. Always with the words, never the line style alone. Only a play changes what the turn
   has used.
 - **A tool that sets a state shows that state** (owner, 2026-12-23): the Special Conditions are toggles,
   pressed when the Active Pokémon has them, never buttons that only add.

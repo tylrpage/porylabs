@@ -50,8 +50,10 @@ export interface BoardPick {
   confirm(id: number): void
 }
 
-/** What a by-hand tool does with taps on the board. */
+/** What a by-hand tool, or a play being made, does with taps on the board. */
 export interface BoardTap {
+  /** A play's marks are solid, a change by hand's dashed. */
+  look: 'play' | 'byHand'
   /** Whether the tool takes a tap there; elsewhere it opens a close-up or a list as usual. */
   takes(place: Place): boolean
   /** What a tap there does, in words; null when it can only say why not. */
@@ -74,7 +76,7 @@ export interface Viewer {
   focus: Focus | null
   /** What the focus outline means, for screen readers ("changed by this action"). */
   hitText: string
-  /** Set while a by-hand tool is picked (docs/adding-plays.md). */
+  /** Set while a by-hand tool is picked, or Play is open (docs/adding-plays.md). */
   tap: BoardTap | null
   /** Set while the board shows a question's options. */
   pick: BoardPick | null
@@ -178,14 +180,14 @@ export function pokemonLabel(v: Viewer, mon: Pokemon, where: string): string {
   return `${where}: ${facts.join(', ')}`
 }
 
-/** A board button's part in the by-hand tool picked: its class, its label's end, and its tap, which
+/** A board button's part in the by-hand tool picked, or the play: its class, its label's end, and its tap, which
  *  is `otherwise` where no tool takes it. */
 export function tapOn(v: Viewer, place: Place, otherwise: () => void) {
   const { tap } = v
   if (!tap?.takes(place)) return { cls: false as const, label: '', onClick: otherwise }
   const text = tap.text(place)
   return {
-    cls: tap.marks(place) && 'by-hand-target',
+    cls: tap.marks(place) && (tap.look === 'play' ? 'play-target' : 'by-hand-target'),
     label: text === null ? '' : `, tap: ${text}`,
     onClick: () => tap.use(place),
   }

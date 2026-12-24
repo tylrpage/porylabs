@@ -649,6 +649,7 @@ mod tests {
         let mut record = s.record().clone();
         record.nodes.push(Node {
             set_up_from: None,
+            starts_play: false,
             parent: None,
             label: None,
             called: false,

@@ -38,6 +38,9 @@ mod obstacles;
 #[cfg(test)]
 mod one_answer;
 mod playing;
+mod playing_on;
+#[cfg(test)]
+mod playing_on_tests;
 #[cfg(test)]
 mod reads;
 mod rng;
@@ -52,7 +55,7 @@ mod turn;
 mod unknown_deck;
 mod unstated;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -64,7 +67,7 @@ use crate::game::action::Zone;
 use crate::game::action::{Action, ActionKind, Change, ChangeKind, Coin, ConditionKind, Note};
 use crate::game::fold::{apply_change, begin_action, face_down_now, finish_action};
 use crate::game::knowledge::{OwnDeck, PrizeWeights, Walk, after_deck_search};
-use crate::game::queries::has_seen_deck;
+use crate::game::queries::{has_seen_deck, prizes_seen_go_in};
 use crate::game::record::{
     Contents, FORMAT, Node, PLACEHOLDER, PlayerInfo, Source, Start, StartDeck, StartPlayer, VERSION,
 };
@@ -83,6 +86,9 @@ pub use effect::{
 };
 pub use lockout::{Locked, Lockout, Lockouts};
 pub use obstacles::{Obstacle, ObstacleKind, obstacles};
+pub use playing_on::{
+    CardsFrom, FlipWhy, NotHere, PlayAttack, PlayMove, PlayOption, PlayWaits, Played, TurnStage, play_on,
+};
 pub use rng::Rng;
 pub use trigger::{BenchOf, BenchedFrom, BenchedPokemon, BenchedWhen, PutOntoBench, Trigger};
 pub(crate) use unstated::Matters;
@@ -355,7 +361,9 @@ impl Choice {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub enum ChoiceKind {
     /// Heads or tails for the opening coin flip.
     CallCoin,
@@ -955,7 +963,9 @@ pub enum Command {
 }
 
 /// Why a command, answer or called outcome was rejected.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub enum Reason {
     /// The session isn't waiting for this (a command during a choice, a roll with no chance).
     NotNow,
@@ -1124,6 +1134,11 @@ pub struct Session<'c> {
     /// A table built from a log (`on_table`): a card whose print isn't known could be any
     /// card, so it passes every filter.
     hidden_may_be_any: bool,
+    /// The change the next action starts with, already in the state: what the record doesn't know from
+    /// here on (`playing_on`).
+    said_first: Option<ChangeKind>,
+    /// Whether a filter was asked about a card with no known print since `take_asked_unnamed`.
+    asked_unnamed: Cell<bool>,
     /// What the card texts of the command being played (or the last one) did.
     #[cfg(test)]
     carried_out: carried_out::CarriedOut,
@@ -1171,6 +1186,8 @@ impl Clone for Session<'_> {
             reads,
             settled,
             hidden_may_be_any,
+            said_first,
+            asked_unnamed,
             #[cfg(test)]
             carried_out,
         } = self;
@@ -1199,6 +1216,8 @@ impl Clone for Session<'_> {
             reads: reads.clone(),
             settled: settled.clone(),
             hidden_may_be_any: *hidden_may_be_any,
+            said_first: said_first.clone(),
+            asked_unnamed: asked_unnamed.clone(),
             #[cfg(test)]
             carried_out: carried_out.clone(),
         }
@@ -1270,9 +1289,22 @@ impl<'c> Session<'c> {
         passive: Option<Player>,
         seed: u64,
     ) -> Result<Session<'c>, game::RecordError> {
+        let mut session = Session::before_running(cards, record, node, passive, seed)?;
+        session.run();
+        Ok(session)
+    }
+
+    /// `at`, before the rules run what is due there.
+    fn before_running(
+        cards: &'c Cards,
+        record: Record,
+        node: Option<usize>,
+        passive: Option<Player>,
+        seed: u64,
+    ) -> Result<Session<'c>, game::RecordError> {
         let state = game::fold(&record, node)?;
         let next_id = record.next_card_id();
-        let mut session = Session {
+        Ok(Session {
             cards,
             placeholder: Card::placeholder(),
             passive,
@@ -1293,11 +1325,11 @@ impl<'c> Session<'c> {
             reads: RefCell::default(),
             settled: None,
             hidden_may_be_any: false,
+            said_first: None,
+            asked_unnamed: Cell::new(false),
             #[cfg(test)]
             carried_out: Default::default(),
-        };
-        session.run();
-        Ok(session)
+        })
     }
 
     /// A session on a table built elsewhere (the importer's, as far as it has read a log):
@@ -1343,6 +1375,8 @@ impl<'c> Session<'c> {
             reads: RefCell::default(),
             settled: None,
             hidden_may_be_any: true,
+            said_first: None,
+            asked_unnamed: Cell::new(false),
             #[cfg(test)]
             carried_out: Default::default(),
         }
@@ -1512,6 +1546,12 @@ impl<'c> Session<'c> {
     /// Whether a card the session doesn't know could be any card (`on_table`).
     pub(crate) fn hidden_may_be_any(&self) -> bool {
         self.hidden_may_be_any
+    }
+
+    /// Whether what ran since the last call asked what a card with no known print is: such a card passes no
+    /// filter, though the player holding it may see that it does.
+    fn take_asked_unnamed(&self) -> bool {
+        self.asked_unnamed.take()
     }
 
     /// Whether the command is legal now, as `submit` checks it, without running it.
@@ -2286,6 +2326,78 @@ impl<'c> Session<'c> {
         Ok(Some(chance))
     }
 
+    /// The chance of the `count` Prize cards the player takes when some of their prints aren't in the
+    /// record: from their unseen cards (`chance_as_they_knew`), given the ones it does name (a Live import's,
+    /// or one they saw go in). A print with j copies among the prizes that aren't told apart weighs as
+    /// `PrizeWeights` says; those with `a` of them named at given places come j (j - 1) ... (j - a + 1) times
+    /// as often. `None` for a deck whose decklist the session doesn't know.
+    pub(super) fn prizes_known_in_part(
+        &self,
+        player: Player,
+        count: u32,
+    ) -> Result<Option<Chance>, EngineError> {
+        let kind = ChanceKind::TakePrizes { player, count };
+        let prizes = &self.state.players[player as usize].prizes;
+        let named: Vec<(Id, &str)> = prizes
+            .iter()
+            .filter_map(|&id| Some((id, self.state.print_of(id)?)))
+            .collect();
+        let Some(mut chance) = self.chance_as_they_knew(player, kind)? else {
+            return Ok(None);
+        };
+        if named.is_empty() {
+            return Ok(Some(chance));
+        }
+        // The named ones already out of the pool: after a deck search all of them.
+        let out: Vec<Id> = if has_seen_deck(&self.state, player, self.state.turn) {
+            named.iter().map(|(id, _)| *id).collect()
+        } else {
+            prizes_seen_go_in(&self.state, player)
+        };
+        let of = |print: &str, is_out: bool| {
+            named
+                .iter()
+                .filter(|(id, p)| *p == print && out.contains(id) == is_out)
+                .count() as u32
+        };
+        let told_apart = named.iter().filter(|(id, _)| out.contains(id)).count() as u32;
+        let all = prizes.len() as u32;
+        chance.unknown = Some(UnknownDeck {
+            prizes: all - told_apart,
+            weights: chance.unknown.take().map(|u| u.weights).unwrap_or_default(),
+        });
+        for (_, print) in &named {
+            if !chance.pool.iter().any(|(p, _)| p == print) {
+                chance.pool.push((print.to_string(), 0));
+            }
+        }
+        let listed = &chance.unknown.as_ref().expect("just set").weights;
+        let mut pool = Vec::new();
+        let mut weights = Vec::new();
+        for (print, n) in &chance.pool {
+            let own = listed.0.iter().find(|(p, _)| p == print);
+            let (apart, inside) = (of(print, true), of(print, false));
+            let weight = |k: u32| {
+                let Some(j) = k.checked_sub(apart).filter(|j| j <= n) else {
+                    return 0.0;
+                };
+                let base = match own {
+                    Some((_, w)) => w.get(j as usize).copied().unwrap_or(0.0),
+                    None => choose(*n, j),
+                };
+                base * falling(j, inside)
+            };
+            weights.push((print.clone(), (0..=all).map(weight).collect()));
+            pool.push((print.clone(), n + apart));
+        }
+        chance.pool = pool;
+        chance.unknown = Some(UnknownDeck {
+            prizes: all,
+            weights: PrizeWeights(weights),
+        });
+        Ok(Some(chance))
+    }
+
     /// A new node's parent: `None` for the default, the previous node.
     fn parent_for(&self, index: usize) -> Option<Option<usize>> {
         if self.at == index.checked_sub(1) {
@@ -2309,6 +2421,9 @@ impl<'c> Session<'c> {
         let index = self.node_index();
         begin_action(&mut self.state, index, &action).map_err(record_error)?;
         self.building = Some(Building { action });
+        if let Some(first) = self.said_first.take() {
+            self.change(first)?;
+        }
         Ok(())
     }
 
@@ -2390,6 +2505,7 @@ impl<'c> Session<'c> {
         let parent = self.parent_for(index);
         self.record.nodes.push(Node {
             set_up_from: None,
+            starts_play: false,
             parent,
             label: None,
             called: std::mem::take(&mut self.called),

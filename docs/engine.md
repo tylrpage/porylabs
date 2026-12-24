@@ -425,9 +425,12 @@ worked out from the history like the setup:
   prize set as the viewer knows it, rolled or called: the prizes' prints when the record
   knows them; for your face-down prizes in a record from your view, the unseen cards with
   the prize weights (as a draw from an unknown deck), the cards revealed to you as you take
-  them (as the importer writes a prize the log names). Prizes the viewer can't know (the
-  opponent's in a record from your view, the passive opponent's) go to the hand as unknown
-  instances without a pause, and so does a take with one possible outcome. A session the
+  them (as the importer writes a prize the log names). When the record knows some of yours and
+  not others, it is the weighted combination of the two (M9.2 01, `Session::prizes_known_in_part`): each split of the
+  whole set, as likely as the prize weights and the known ones make it. Prizes the viewer can't know (the
+  opponent's in a record from your view, the passive opponent's, those of a deck with no decklist) go to the hand
+  as unknown instances without a pause; if the record knew some of them and not all are taken, any may be the ones that
+  went, so it knows none of them from there (`conceal`). A take with one possible outcome doesn't pause either. A session the
   solver opens takes your own prizes unseen (`Session::take_prizes_unseen`: unknown
   instances, so they never count toward a goal). It takes face-down prizes first, so a
   prize set the record knows only in part works while the take needs no more prizes than
@@ -439,7 +442,8 @@ worked out from the history like the setup:
   For later, when it does (an Ability that Knocks Out mid-turn to take a prize that enables
   a line), the owner's rule (2026-12-11): known prizes, a random card from the known set;
   unknown prizes, a random card from the cards not seen, weighted as a draw from an unknown
-  deck; a prize set known in part, the weighted combination of the two. Not built.
+  deck; a prize set known in part, the weighted combination of the two. The engine takes prizes so in a game that is
+  played; the solver doesn't use it.
 - Not yet: "before Knock Out" effects (M8, below).
 
 ### Knock Outs, prizes and attacks (M8)
@@ -1264,3 +1268,4 @@ Added with the code that first writes them:
 - `nameCard`, the change that names an unknown card for the record (M9.1 04).
 - `setUp`, the action that places the cards of a set-up board (M9.1 06), `setUpFrom` on its node (M9.1 07), and its `facts` (M9.1 08).
 - `typed` on a player's start deck, and the blank card's print, `"blank"` (M9.1 09).
+- `startsPlay` on the first node of a play made in a record with the engine (M9.2 01).

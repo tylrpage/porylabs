@@ -1025,6 +1025,7 @@ mod tests {
                     .collect();
                 self.0.nodes.push(Node {
                     set_up_from: None,
+                    starts_play: false,
                     parent: None,
                     label: None,
                     called: false,

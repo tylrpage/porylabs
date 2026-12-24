@@ -2632,6 +2632,32 @@ button.by-hand[aria-pressed='true'] {
   font-weight: 600;
 }
 
+/* A play with the engine: solid where a change by hand is dashed. */
+.play-tag {
+  padding: 0 0.35em;
+  border: 1px solid currentColor;
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
+button.play {
+  --cut: 0rem;
+  --edge: transparent;
+  border: 1px solid var(--accent-line);
+}
+
+button.play[aria-pressed='true'] {
+  --fill: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+/* Why an attack can't be used, beside it: the row scrolls, never wraps. */
+.play-why {
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
 /* What the next tap does, over the board. One height with or without Cancel. */
 .by-hand-bar {
   flex: none;
@@ -2710,6 +2736,24 @@ button.by-hand[aria-pressed='true'] {
 .board-box.by-hand-on {
   outline: 2px dashed var(--accent-line);
   outline-offset: -2px;
+}
+
+.board-box.play-on {
+  outline: 2px solid var(--accent-line);
+  outline-offset: -2px;
+}
+
+.mon.play-target .mon-card,
+.board button.play-target:not(.mon) {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 1px;
+}
+
+/* The Pokémon tapped, or a card picked for an answer. */
+.mon.play-held .mon-card,
+.board button.play-held:not(.mon) {
+  outline: 5px double var(--accent-line);
+  outline-offset: 1px;
 }
 
 .mon.by-hand-target .mon-card,

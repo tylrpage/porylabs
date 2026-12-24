@@ -70,6 +70,19 @@ pub fn add_by_hand(record: &str, node: Option<u32>, changes: &str) -> Result<Str
     Ok(added.to_json())
 }
 
+/// Where playing on from `node` (`undefined`: the start) stands after `moves` (a `PlayMove` array as
+/// JSON), as a `Played` JSON (`engine::play_on`). `cards`: the card data for every card of the record.
+/// Throws when the engine refuses a move.
+#[wasm_bindgen]
+pub fn play_on(record: &str, node: Option<u32>, moves: &str, cards: &str) -> Result<String, JsError> {
+    let record = parse(record)?;
+    let moves: Vec<crate::engine::PlayMove> = serde_json::from_str(moves)?;
+    let cards = crate::card_data::Cards::from_json(cards).map_err(|e| JsError::new(&e))?;
+    let played = crate::engine::play_on(&cards, &record, node.map(|n| n as usize), &moves)
+        .map_err(|e| JsError::new(&e))?;
+    Ok(serde_json::to_string(&played)?)
+}
+
 /// The record with a card, or a whole Pokémon, moved by hand at `node` (`undefined`: the start), as its new
 /// last node, as JSON (`game::move_by_hand`). `taken`: a `Taken` as JSON; `to`: a `Zone`. Throws, saying
 /// why, when the table can't hold it there.

@@ -104,16 +104,26 @@ describe('site shell', () => {
     ).toEqual(['Replays', 'About'])
   })
 
-  it('has Decklist drilling in the nav while developing', () => {
+  it('has Decklist drilling in the nav while developing', async () => {
     renderAt('/about')
     const nav = screen.getByRole('navigation', { name: 'Main' })
     fireEvent.click(within(nav).getByRole('link', { name: 'Decklist drilling' }))
-    expect(screen.getByRole('heading', { level: 1, name: 'Decklist drilling' })).toBeInTheDocument()
+    // The page is split off, so it loads first.
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Decklist drilling' }),
+    ).toBeInTheDocument()
   })
 
-  it('has no Decklist drilling page on the live site', () => {
+  it('has no Decklist drilling page on the live site', async () => {
     vi.stubEnv('DEV', false)
-    renderAt('/decklist-drilling')
+    // Which pages there are is settled when the app loads.
+    vi.resetModules()
+    const { default: Live } = await import('./App.tsx')
+    render(
+      <MemoryRouter initialEntries={['/decklist-drilling']}>
+        <Live />
+      </MemoryRouter>,
+    )
     expect(screen.getByRole('heading', { name: /not found/i })).toBeInTheDocument()
   })
 

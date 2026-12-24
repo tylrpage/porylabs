@@ -12,6 +12,8 @@ import type { Loc } from './types/Loc'
 import type { LogNeed } from './types/LogNeed'
 import type { BoardFacts } from './types/BoardFacts'
 import type { Placed } from './types/Placed'
+import type { Played } from './types/Played'
+import type { PlayMove } from './types/PlayMove'
 import type { PrizeQuestion } from './types/PrizeQuestion'
 import type { Record as GameRecord } from './types/Record'
 import type { RecordError } from './types/RecordError'
@@ -50,6 +52,11 @@ export interface Solver {
   /** The same for moving a card or a whole Pokémon to `to`, always on its owner's side. Throws,
    *  saying why, when the table can't hold it there. */
   moveByHand(record: GameRecord, node: number | undefined, taken: Taken, to: Loc): GameRecord
+  /** Where playing on with the engine from `node` (undefined: the start) stands after these moves: what it
+   *  asks next, and once the play is over its nodes, to go after the record's last one
+   *  (docs/adding-plays.md, "Playing"). `cards`: the record's `analysisCards`. Throws when the engine
+   *  refuses a move. */
+  playOn(record: GameRecord, node: number | undefined, moves: PlayMove[], cards: string): Played
   /** The record with one of `cards` (which nobody can tell apart) named `print` from `node` on. It
    *  adds no node (docs/adding-plays.md, "Built: naming a card"). Throws, saying why, when it can't
    *  be that card. */
@@ -175,6 +182,8 @@ const solver: Solver = {
       record,
       wasm.move_by_hand(JSON.stringify(record), node, JSON.stringify(taken), JSON.stringify(to)),
     ),
+  playOn: (record, node, moves, cards) =>
+    JSON.parse(wasm.play_on(JSON.stringify(record), node, JSON.stringify(moves), cards)) as Played,
   nameCard: (record, node, cards, print) =>
     // The start has no card to name: Rust says so.
     withChanged(

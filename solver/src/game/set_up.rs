@@ -92,6 +92,7 @@ fn empty(player: Player, parent: Option<Option<usize>>, set_up_from: Option<usiz
     Node {
         parent,
         set_up_from,
+        starts_play: false,
         label: None,
         called: false,
         action: Arc::new(Action {

@@ -40,7 +40,7 @@ fn active(s: &Session, player: usize) -> Id {
 /// The log's board: your Mega Lucario ex Active with {F}{F}, against Ceruledge ex Active with
 /// Moltres on the Bench, at your turn 2's commands before Mega Brave. Your prizes are Hariyama,
 /// Riolu and 4 Fighting Energy.
-fn before_mega_brave() -> Session<'static> {
+pub(super) fn before_mega_brave() -> Session<'static> {
     let yours: Contents = vec![
         (RIOLU.into(), 4),
         (MEGA_LUCARIO_EX.into(), 4),
@@ -333,6 +333,65 @@ fn from_your_view_the_face_down_prizes_you_take_are_a_chance_over_what_you_knew(
     assert_eq!(in_hand(&s, RIOLU).len(), 1);
     assert_eq!(s.state().players[0].prizes.len(), 4);
     assert_checks(&s);
+}
+
+/// The chance of the prizes Mega Brave takes, on a board from your view.
+fn prizes_taken(s: &mut Session) -> crate::engine::Chance {
+    s.submit(Command::Attack { attack: MEGA_BRAVE }).unwrap();
+    match s.pause().clone() {
+        Pause::Chance(chance) => chance,
+        pause => panic!("{pause:?}"),
+    }
+}
+
+#[test]
+fn a_prize_set_the_record_knows_in_part_is_taken_over_the_whole_set() {
+    // Hariyama is known to be one of your 6 prizes, 5 are face down: any 5 of the 50 other unseen cards
+    // (3 Riolu, 3 Mega Lucario ex, 3 Hariyama, 41 Fighting Energy). Of the 15 pairs you may take, 5 have the
+    // known one; a face-down one is any of the 50.
+    let mut s = as_you_saw_it(&before_mega_brave(), 1);
+    let known = s.state().players[0].prizes[0];
+    assert_eq!(s.state().print_of(known), Some(HARIYAMA));
+    let chance = prizes_taken(&mut s);
+    assert_eq!(chance.kind, ChanceKind::TakePrizes { player: 0, count: 2 });
+    let of = |a: f64, b: f64| a / b;
+    let pairs = 50.0 * 49.0 / 2.0;
+    let mut wrong = Vec::new();
+    for (taken, expected) in [
+        // The known one with a Riolu, or 2 face-down ones that are a Hariyama and a Riolu.
+        (
+            [HARIYAMA, RIOLU],
+            of(5.0, 15.0) * of(3.0, 50.0) + of(10.0, 15.0) * (3.0 * 3.0 / pairs),
+        ),
+        ([RIOLU, RIOLU], of(10.0, 15.0) * (3.0 / pairs)),
+        (
+            [HARIYAMA, HARIYAMA],
+            of(5.0, 15.0) * of(3.0, 50.0) + of(10.0, 15.0) * (3.0 / pairs),
+        ),
+    ] {
+        let got = chance.probability(&Outcome::Cards(prints(&taken)));
+        if (got - expected).abs() > 1e-12 {
+            wrong.push(format!("{taken:?}: {got}, not {expected}"));
+        }
+    }
+    let total: f64 = chance.outcomes().iter().map(|(_, p)| p).sum();
+    if (total - 1.0).abs() > 1e-9 {
+        wrong.push(format!("all of them: {total}"));
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    // Each way it can be called leaves a set of 4, with the known one there unless a Hariyama was taken.
+    for (taken, stays) in [([HARIYAMA, RIOLU], false), ([RIOLU, FIGHTING], true)] {
+        let mut s = s.clone();
+        s.call(Outcome::Cards(prints(&taken))).unwrap();
+        let me = &s.state().players[0];
+        assert_eq!(
+            (me.prizes.len(), me.prizes.contains(&known)),
+            (4, stays),
+            "{taken:?}"
+        );
+        assert_eq!(in_hand(&s, RIOLU).len(), 1, "{taken:?}");
+        assert_checks(&s);
+    }
 }
 
 #[test]

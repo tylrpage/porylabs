@@ -18,4 +18,9 @@ setUpFrom?: number, label?: string,
 /**
  * The action's chance outcome was named (called) rather than left to luck.
  */
-called?: boolean, action: Action, };
+called?: boolean, 
+/**
+ * The first action of a play made in this record with the engine (`engine::play_on`): undoing takes the
+ * play back from here. Nothing but the page reads it.
+ */
+startsPlay?: boolean, action: Action, };

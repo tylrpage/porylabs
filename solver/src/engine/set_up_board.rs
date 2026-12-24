@@ -2,7 +2,7 @@
 //! the queries answer of the turns before, and the plays the engine offers. Expected values are the rules'
 //! and the cards' texts'.
 
-use crate::cards::testing::{assert_checks, cards, in_hand};
+use crate::cards::testing::{assert_checks, cards, in_hand, with_changes, with_damage};
 use crate::engine::{Command, Matters, Pause, Reason, Session, Unstated, UnstatedFact};
 use crate::game::action::ConditionKind;
 use crate::game::queries::{
@@ -1068,6 +1068,56 @@ fn a_first_turn_names_only_what_an_earlier_turn_may_have_held() {
         if named != names || asked != [Some(false), theirs] {
             wrong.push(format!("{first_turn:?}: names {named:?}, Knocked Out {asked:?}"));
         }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn an_opponent_who_takes_some_of_the_prizes_you_know_in_part_leaves_you_knowing_none() {
+    // You know one of their Prize cards and see them take 1 for Abra, not which: it may be the one you
+    // knew (as a card that leaves a hand unseen, `docs/game-format.md`, "Projection"). When it is their
+    // last, it is the one you knew.
+    let record = with(
+        &empty(),
+        &[
+            (100, 0, ABRA, Zone::Active),
+            (101, 0, KADABRA, Zone::Bench),
+            (200, 1, BUDEW, Zone::Active),
+        ],
+    )
+    .unwrap();
+    let mut wrong = Vec::new();
+    for (left, forgets) in [(6, true), (1, false)] {
+        let s = with_damage(&at_end(&record), 100, 40);
+        let mut prizes = s.state().players[1].prizes.clone();
+        let known = prizes.remove(0);
+        let mut s = with_changes(
+            &s,
+            vec![
+                ChangeKind::NameCard {
+                    id: known,
+                    card: FIGHTING.into(),
+                },
+                ChangeKind::Move {
+                    cards: prizes.split_off(left - 1),
+                    to: crate::game::action::Loc {
+                        zone: Zone::Hand,
+                        player: Some(1),
+                    },
+                },
+            ],
+        );
+        s.submit(Command::EndTurn).unwrap();
+        s.submit(Command::Attack { attack: 0 }).unwrap();
+        let state = s.state();
+        let now = (state.players[1].prizes.len(), state.print_of(known).is_none());
+        if now != (left - 1, forgets) {
+            wrong.push(format!(
+                "{left} left: {now:?} (prizes, forgotten), {:?}",
+                s.pause()
+            ));
+        }
+        assert_checks(&s);
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }

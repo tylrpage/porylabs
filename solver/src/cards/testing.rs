@@ -477,7 +477,8 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "pokemon", "name": "Rummaging Test Pokémon", "stage": "Basic", "hp": 90, "types": ["Colorless"], "tags": [],
      "abilities": [], "attacks": [
         {"name": "Rummage", "cost": [], "damage": "", "text": "Look at the top 4 cards of your deck and put up to 2 of them into your hand. Shuffle the other cards back into your deck."},
-        {"name": "Salvage", "cost": [], "damage": "", "text": "Put up to 2 cards from your discard pile into your hand."}],
+        {"name": "Salvage", "cost": [], "damage": "", "text": "Put up to 2 cards from your discard pile into your hand."},
+        {"name": "Toss", "cost": [], "damage": "", "text": "Discard a card from your hand."}],
      "retreat": 1, "rules": [], "id": "TEST-77"}
 ]"#;
 
@@ -682,6 +683,7 @@ pub fn after_taking_a_prize(s: Session<'static>) -> Session<'static> {
     let mut record = s.record().clone();
     record.nodes.push(Node {
         set_up_from: None,
+        starts_play: false,
         parent: None,
         label: None,
         called: false,
@@ -713,6 +715,7 @@ pub fn after_the_opponent_takes_prizes(s: Session<'static>, count: u32) -> Sessi
     let mut record = s.record().clone();
     record.nodes.push(Node {
         set_up_from: None,
+        starts_play: false,
         parent: None,
         label: None,
         called: false,
@@ -752,6 +755,7 @@ pub fn with_action_and_changes(s: &Session, kind: ActionKind, changes: Vec<Chang
     let mut record = s.record().clone();
     record.nodes.push(Node {
         set_up_from: None,
+        starts_play: false,
         parent: None,
         label: None,
         called: false,

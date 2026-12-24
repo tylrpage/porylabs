@@ -44,15 +44,15 @@ const cls = (...names: (string | false | undefined)[]) => names.filter(Boolean).
 export default function Board({
   bottom,
   onlyNamed = null,
-  byHand = false,
+  adding = null,
   caption,
 }: {
   bottom: number
   /** A player whose cards are all unknown (the passive opponent at node 0): their area shows
    *  only their name. */
   onlyNamed?: number | null
-  /** By hand is on: a dashed frame says so. */
-  byHand?: boolean
+  /** What taps add to the record: a dashed frame for changes by hand, a solid one for plays. */
+  adding?: 'byHand' | 'play' | null
   caption: ReactNode
 }) {
   const { state } = useViewer()
@@ -60,7 +60,13 @@ export default function Board({
   // Cards are only pending inside an action; if a record leaves some there, show them.
   const pending = [...state.players[top].pending, ...state.players[bottom].pending]
   return (
-    <div className={cls('board-box', byHand && 'by-hand-on')}>
+    <div
+      className={cls(
+        'board-box',
+        adding === 'byHand' && 'by-hand-on',
+        adding === 'play' && 'play-on',
+      )}
+    >
       <div className="board">
         <PlayerArea player={top} at="top" onlyName={onlyNamed === top} />
         <div className="mid">
@@ -229,7 +235,7 @@ function PokemonCard({ mon, where }: { mon: Pokemon; where: string }) {
         'mon',
         (option !== undefined || touched(v, [...mon.stack, ...mon.attached])) && 'hit',
         tap.cls,
-        isHeld(v, mon.stack) && 'by-hand-held',
+        isHeld(v, mon.stack) && (v.tap?.look === 'play' ? 'play-held' : 'by-hand-held'),
       )}
       data-rot={mon.conditions.rotation ?? undefined}
       aria-label={`${pokemonLabel(v, mon, where)}${optionLabel(v, option)}${tap.label}`}
@@ -516,7 +522,7 @@ function Hand({ player }: { player: number }) {
                   'hand-card',
                   (hit || option !== undefined) && 'hit',
                   tap.cls,
-                  isHeld(v, [id]) && 'by-hand-held',
+                  isHeld(v, [id]) && (v.tap?.look === 'play' ? 'play-held' : 'by-hand-held'),
                 )}
                 aria-label={`${cardName(db, print)}${unsupportedLabel(db, print)}${hit ? `, ${v.hitText}` : ''}${optionLabel(v, option)}${tap.label}`}
                 onClick={tap.onClick}
@@ -601,7 +607,7 @@ function Stadium({ bottom }: { bottom: number }) {
               'stadium-card',
               hit && 'hit',
               tap.cls,
-              isHeld(v, [id]) && 'by-hand-held',
+              isHeld(v, [id]) && (v.tap?.look === 'play' ? 'play-held' : 'by-hand-held'),
             )}
             aria-label={`Stadium: ${cardName(db, print)}${unsupportedLabel(db, print)}${hit ? `, ${v.hitText}` : ''}${tap.label}`}
             onClick={tap.onClick}

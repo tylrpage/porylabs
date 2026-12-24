@@ -218,6 +218,10 @@ pub(in crate::engine) fn passes(s: &Session, id: Id, filter: &Filter) -> bool {
     if s.hidden_may_be_any() && s.state.print_of(id).is_none() {
         return true;
     }
+    if s.state.print_of(id).is_none() {
+        s.asked_unnamed.set(true);
+        return false;
+    }
     if filter.is_any() {
         return s.state.print_of(id).is_some();
     }

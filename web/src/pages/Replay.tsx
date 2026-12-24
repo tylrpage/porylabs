@@ -22,6 +22,7 @@ import {
   focusOf,
   isNewGameFromYourDecklist,
   isSetUpBoard,
+  lastAdded,
   lineThrough,
   parentOf,
   passiveOpponent,
@@ -82,6 +83,8 @@ import { isTyped, spotAt, spotName, typedDeck, type Spot } from '../replay/setUp
 import { BoardFactsRow, WhichCardDialog } from '../replay/BoardFacts.tsx'
 import SetUpDialog from '../replay/SetUpDialog.tsx'
 import TypedDeckDialog from '../replay/TypedDeckDialog.tsx'
+import PlayPanel, { PlayBar, PlayTag } from '../replay/PlayPanel.tsx'
+import { usePlaying } from '../replay/usePlaying.ts'
 import ByHandPanel, { ByHandBar, ByHandTag } from '../replay/ByHandPanel.tsx'
 import CardFace from '../replay/CardFace.tsx'
 import {
@@ -520,6 +523,7 @@ function moveReplayItems(solver: Solver, session: ImportState, record: GameRecor
     goals: moveToRebuilt(session.goals ?? [], anchors.goals, record, own),
     record: moved.record,
     lostByHand: moved.lost,
+    lostPlays: moved.lostPlays,
     lostNames: moved.lostNames,
   }
 }
@@ -531,9 +535,17 @@ function lossSummary(db: CardDb, moved: ReturnType<typeof moveReplayItems>): Los
   const notes = moved.notes.lost.map((n) => quote(n.text))
   const goals = moved.goals.lost.map((g) => storedWords(db, g.rows, g.groups))
   const byHand = moved.lostByHand
+  const plays = moved.lostPlays
   const names = moved.lostNames
-  if (notes.length === 0 && goals.length === 0 && byHand === 0 && names === 0) return null
-  return { notes, goals, ...(byHand > 0 && { byHand }), ...(names > 0 && { names }) }
+  if (notes.length === 0 && goals.length === 0 && byHand === 0 && plays === 0 && names === 0)
+    return null
+  return {
+    notes,
+    goals,
+    ...(byHand > 0 && { byHand }),
+    ...(plays > 0 && { plays }),
+    ...(names > 0 && { names }),
+  }
 }
 
 /** "Finishing will delete 2 notes: ..." for what couldn't move. */
@@ -543,6 +555,7 @@ function LossWarning({ loss }: { loss: Loss }) {
     loss.notes.length > 0 && `${count(loss.notes.length, 'note')}: ${loss.notes.join(', ')}`,
     loss.goals.length > 0 && `${count(loss.goals.length, 'goal')}: ${loss.goals.join('; ')}`,
     loss.byHand && `${count(loss.byHand, 'change')} by hand`,
+    loss.plays && count(loss.plays, 'play'),
     loss.names && `${count(loss.names, 'name')} given to unknown cards`,
   ].filter(Boolean)
   return (
@@ -1627,7 +1640,25 @@ function Viewer({
         ...pickList(db, record, state, knowledge, does.pile, does.player, hold),
       })
   }
-  // Undo takes back the last name given at the node shown, else the newest change, only while the line
+  // Playing on with the engine (docs/adding-plays.md, "Playing"), or changes by hand: one at a time.
+  const [playOpen, setPlayOpen] = useState(false)
+  const playOn = playOpen && onEdit !== undefined && !lineView
+  // Seen as one player, an all-seeing record would ask for cards the board hides.
+  const playBlocked =
+    view === record.viewpoint ? null : 'View › Both players first: a play may ask about either'
+  const playing = usePlaying({
+    on: playOn && playBlocked === null,
+    solver,
+    record,
+    node: mNode,
+    state,
+    cards: runCards,
+    name: (p) => playerName(record.viewpoint, p),
+    show: (s) => setShownStack((st) => [...st, s]),
+    closeShown: () => setShownStack([]),
+    onPlay: (nodes) => addChange(() => ({ ...record, nodes: [...record.nodes, ...nodes] })),
+  })
+  // Undo takes back the last name given at the node shown, else the newest change or play, only while the line
   // shown holds it: never one out of sight.
   const newest = record.nodes.length - 1
   const namedHere =
@@ -1644,11 +1675,9 @@ function Viewer({
       return false
     }
   }, [record, newest, placing, boardNode, bottom, solver])
-  const canUndo =
-    onEdit !== undefined &&
-    (namedHere ||
-      setUpAsItWas ||
-      (record.nodes[newest]?.action.type === 'byHand' && mLine.includes(newest)))
+  // The first node Undo deletes: a play goes whole.
+  const undoFrom = setUpAsItWas ? newest : mLine.includes(newest) ? lastAdded(record) : null
+  const canUndo = onEdit !== undefined && (namedHere || undoFrom !== null)
   const undo = () => {
     if (!onEdit) return
     if (namedHere) {
@@ -1661,16 +1690,18 @@ function Viewer({
       }
       return
     }
-    const edited = { ...record, nodes: record.nodes.slice(0, newest) }
-    const kept = <T extends { node: NoteAt }>(items: T[]) => items.filter((i) => i.node !== newest)
+    if (undoFrom === null) return
+    const edited = { ...record, nodes: record.nodes.slice(0, undoFrom) }
+    const kept = <T extends { node: NoteAt }>(items: T[]) =>
+      items.filter((i) => i.node === null || i.node < undoFrom)
     setTapSaid(null)
-    for (const g of goalBook.goals) if (g.node === newest) dropGoal(g.id)
+    for (const g of goalBook.goals) if (g.node !== null && g.node >= undoFrom) dropGoal(g.id)
     onEdit({
       record: edited,
       notes: kept(replayNotes?.notes ?? []),
       goals: kept(goalBook.goals),
     })
-    const parent = record.nodes[newest].setUpFrom ?? parentOf(record, newest)
+    const parent = record.nodes[undoFrom].setUpFrom ?? parentOf(record, undoFrom)
     setTip(parent ?? undefined)
     setPos(parent === null ? 0 : lineThrough(edited, parent).indexOf(parent) + 1)
   }
@@ -1903,6 +1934,7 @@ function Viewer({
     else if (key === 'End') seek(last)
     else if (key === 'Escape' && lineView) setLineShown(null)
     else if (key === 'Escape' && byHandOn && tool) cancelTool()
+    else if (key === 'Escape' && playOn && playing.begun) playing.cancel()
     else return
     e.preventDefault()
   }
@@ -2018,11 +2050,13 @@ function Viewer({
             : pointedHere
               ? 'shown from Calculate'
               : 'changed by this action',
-        tap:
-          !byHandOn || !tool
+        tap: playOn
+          ? playing.tap
+          : !byHandOn || !tool
             ? null
             : tool.tool === 'damage'
               ? {
+                  look: 'byHand',
                   takes: (place) => place.at === 'pokemon',
                   text: () => `${amountText(tool.amount)} damage by hand`,
                   marks: () => true,
@@ -2034,6 +2068,7 @@ function Viewer({
               : tool.tool === 'place'
                 ? {
                     // The deck's list shows as usual, unless it is typed: what isn't placed is there or in the prizes.
+                    look: 'byHand',
                     takes: (at) => placing !== null && spotAt(record, state, placing, at) !== null,
                     text: () => 'choose its cards',
                     marks: () => true,
@@ -2043,6 +2078,7 @@ function Viewer({
                 : tool.tool === 'conditions'
                   ? {
                       // Only an Active Pokémon has them (rulebook, Special Conditions).
+                      look: 'byHand',
                       takes: (place) => activeOwner(state, place) !== null,
                       text: () => 'its Special Conditions',
                       marks: (place) => activeOwner(state, place) !== tool.player,
@@ -2053,6 +2089,7 @@ function Viewer({
                       held: new Set(conditionsOn?.stack),
                     }
                   : {
+                      look: 'byHand',
                       takes: () => true,
                       text: (place) => tapText(db, held, tapped(db, state, held, place)),
                       marks: (place) => {
@@ -2249,6 +2286,9 @@ function Viewer({
                 onCancel={cancelTool}
               />
             )}
+            {playOn && (
+              <PlayBar playing={playing} db={db} state={state} name={name} blocked={playBlocked} />
+            )}
             {byHandOn && facts && (
               <BoardFactsRow
                 facts={facts}
@@ -2260,7 +2300,7 @@ function Viewer({
             )}
             {noteBar}
             <Board
-              byHand={byHandOn}
+              adding={playOn ? 'play' : byHandOn ? 'byHand' : null}
               bottom={bottom}
               onlyNamed={onlyNamed}
               caption={
@@ -2277,6 +2317,30 @@ function Viewer({
               }
             />
           </div>
+          {playOn && (
+            <PlayPanel
+              playing={playing}
+              db={db}
+              blocked={playBlocked !== null}
+              onLook={(id) => {
+                const top = findPokemon(state, id)?.stack.at(-1)
+                show({
+                  kind: 'closeUp',
+                  print: top === undefined ? null : (state.cards[top]?.card ?? null),
+                })
+              }}
+              onUndo={canUndo ? undo : undefined}
+              onSetUp={
+                mNode === null || placing
+                  ? undefined
+                  : () => {
+                      setPlayOpen(false)
+                      setByHandOpen(true)
+                      setUpFromHere()
+                    }
+              }
+            />
+          )}
           {byHandOn && (
             <ByHandPanel
               tool={tool}
@@ -2383,11 +2447,26 @@ function Viewer({
               {onEdit && !lineView && (
                 <button
                   type="button"
+                  className="play"
+                  aria-pressed={playOpen}
+                  onClick={() => {
+                    setTool(null)
+                    setByHandOpen(false)
+                    setPlayOpen(!playOpen)
+                  }}
+                >
+                  Play
+                </button>
+              )}
+              {onEdit && !lineView && (
+                <button
+                  type="button"
                   className="by-hand"
                   aria-pressed={byHandOpen}
                   onClick={() => {
                     // A board that can still be placed opens ready to place, as a new one does.
                     setTool(!byHandOpen && placing ? { tool: 'place' } : null)
+                    setPlayOpen(false)
                     setByHandOpen(!byHandOpen)
                   }}
                 >
@@ -2624,6 +2703,11 @@ function Caption({ step, start }: { step: LogStep | null; start: string }) {
         {step.actor !== null && (
           <>
             <Player player={step.actor} />:{' '}
+          </>
+        )}
+        {step.play && (
+          <>
+            <PlayTag />{' '}
           </>
         )}
         {step.byHand && (

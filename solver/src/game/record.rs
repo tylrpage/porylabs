@@ -176,6 +176,11 @@ pub struct Node {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[ts(optional, as = "Option<bool>")]
     pub called: bool,
+    /// The first action of a play made in this record with the engine (`engine::play_on`): undoing takes the
+    /// play back from here. Nothing but the page reads it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(optional, as = "Option<bool>")]
+    pub starts_play: bool,
     // Shared with the history of every state folded through it, so cloning a record or a
     // state doesn't copy its actions.
     pub action: Arc<Action>,

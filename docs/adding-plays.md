@@ -7,7 +7,7 @@ it. Settled with the owner (grill, 2026-12-22/23); why it isn't Explore again:
 Built so far: damage counters, moving cards and Special Conditions by hand, and naming an unknown card
 ("By hand", Built), goals on a branch ("Branches and fixes"), and a board set up from a decklist, with none, or from
 a position, with its two dropdowns and its first-turn choice ("Set-up boards", Built), and the Calculate tab saying why it is off ("When analysis
-is off", Built).
+is off", Built), and playing an attack or the end of the turn with the engine ("Playing", Built).
 
 It is one feature: **adding actions to a record from the node you're on**. Trying another play,
 setting up a question and recording a game differ only in where you start and who picks the draws.
@@ -21,6 +21,32 @@ setting up a question and recording a game differ only in where you start and wh
 - Attacks apply the engine's damage without asking. Tap the damage to correct it; the correction is
   By hand.
 - There is no bot. The opponent does only what you enter.
+
+**Built: attacks and the end of the turn** (M9.2 01), at any position of a game, a branch or a set-up board, for
+the player whose turn it is. Rust's `engine::play_on` answers from the record, the node and the moves so far, and
+keeps nothing between calls: what it waits for, and once the play is over its actions. They are the actions a
+`Session` writes anywhere; nothing in the rules asks whether the page is playing.
+- **Play** in the row under the timeline opens the panel (`PlayPanel.tsx`, `usePlaying.ts`), beside By hand: one of
+  the two is on at a time. **Tap the Active Pokémon** of the player whose turn it is for its attacks. One that can't
+  be used is off and says why. The other Pokémon have none.
+- **End turn** ends it. Where the attack is already done, or the turn has ended, the button is **Go on** or
+  **Next turn**: what the rules still owe there.
+- **What it asks:** a card on the table (a tap, or its button), yes or no, heads or tails, and which cards were drawn or
+  taken as Prize cards, one at a time from the cards they can be. A card the record's player can't see isn't asked:
+  the opponent's draw and their Prize cards go in as not known.
+- **A play is kept whole.** It ends when the next player can act, or the game is over: the attack, the Knock Outs with
+  their Prize cards and the new Active, Pokémon Checkup, the next turn and its draw. Until then nothing is in the
+  record, and **Cancel** drops it. Its first node has `startsPlay` (`docs/game-format.md`), which only the page reads: **Undo**
+  takes back all of the last play, after a reload or from a file too. The caption and the log tag its actions "Play".
+- **Prize cards the record names and the player hadn't seen** (a Live log names one only when it is taken, which may be
+  later) are forgotten by the play's first action: from there any card they haven't seen may be a prize.
+- **What it can't do yet** says so and offers **Set up from here**: an attack whose text isn't supported, and an answer
+  the page can't ask (a search's picks, which cards are prized, one of several effects). So does an attack that asks
+  what a card nobody has named is: the engine never takes it for no card.
+- **An all-seeing record** is played on under Both players: seen as one player, it would ask for cards the board hides.
+- Change answers moves plays as it moves changes by hand, and counts the ones that go.
+- Not built: every other play (a card from the hand, an Ability, a retreat), correcting an attack's damage, and what the
+  turn has used, in the panel's third row.
 
 ## By hand
 
@@ -48,7 +74,7 @@ and its asterisk.
 playing a Supporter as a play uses the turn's attachment or Supporter, for the player and the solver;
 playing a card is always a play, even an unsupported one whose effect is then done by hand. A change by
 hand only edits the table and uses none of the turn's limits. The page makes clear which of the two
-you're doing. (Plays come with M9.2; until then every change is by hand.)
+you're doing. (Built as plays so far: attacks and the end of the turn. Everything else is still by hand.)
 
 A Pokémon put into play by hand during a game counts as **just played**: it can't evolve that turn. By
 hand mostly stands in for an effect that puts Pokémon onto the Bench.
@@ -89,8 +115,8 @@ refused, saying why; what the rules forbid is not:
   and the odds never count it as in the deck.
   The other player didn't see which card it was: from a hand they knew cards of, they forget those
   (`docs/game-format.md`, "Projection").
-- Taking prizes in play when some are known this way and others aren't still stops the engine
-  ("unsupported"), which M9.2 has to settle. The odds take unknown ones first.
+- Taking prizes in play when some are known this way and others aren't is a chance over the whole set, as any
+  (`docs/engine.md`, "Taking Prize cards"). The odds take unknown ones first.
 - After Change answers, a move the rebuilt table can't hold (its card is now a prize) is counted as lost.
 
 **Built: Special Conditions** (M9.1 04). Each toggle of the **Conditions** tool is a `condition` change of its
@@ -151,8 +177,11 @@ the line itself they would never be seen.
 
 **Naming an unknown card is on the Play side** (owner, 2026-12-23): it is the one thing an unknown card
 can do. It isn't a change to the table, uses nothing for the turn and isn't marked By hand. Where there
-is no Play side (a set-up board, and everywhere until M9.2), **Name it** is among the picked-up card's
-actions in Move.
+is no Play side (a set-up board), **Name it** is among the picked-up card's actions in Move. It is there everywhere
+until the Play side has the hand's plays.
+
+As built so far, the switch is two buttons in the row under the timeline, **Play** and **By hand**, and a set-up board
+has both: Place stays off once something was played, until Undo takes it back.
 
 ## Branches and fixes
 

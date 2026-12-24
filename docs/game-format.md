@@ -60,6 +60,8 @@ change old readers would misread, and add a migration from the previous version.
   Missing means `false`.
 - `"setUpFrom": 19` on a `setUp` node: the earlier node whose table the board was filled with (M9.1 07). Its `parent` is
   `null`, so its state holds nothing of that game. Only the page reads it.
+- `"startsPlay": true`: the first action of a play made in this record with the engine (`docs/adding-plays.md`, "Playing"). The
+  play is the actions from it on, each after the one before. Only the page reads it, to undo a play whole. Missing means `false`.
 - The **main line** follows each node's first child. Other children are branches, optionally
   with a `label`. Solver results (probabilities at a node) can go in an `annotations` object
   later; readers ignore keys they don't know.

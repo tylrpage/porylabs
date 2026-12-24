@@ -279,6 +279,11 @@ they've seen, in any zone. Their deck and their unknown prizes are among them. A
 unknown prizes asks which unseen cards are prized (a chance).
 _Avoid_: remaining cards, outs (for these)
 
+**Play**:
+What a player does by the rules, added to a record with the engine: an attack or the end of the turn, with all that
+follows from it until the next player can act. It counts for the turn and is undone whole. The log marks its actions "Play".
+_Avoid_: move, simulate, explore
+
 **By hand**:
 A change to the table made outside the engine: move a card, add damage counters, change a card that has
 the wrong name. For unsupported cards, corrections and illegal shortcuts. The log marks the action "By

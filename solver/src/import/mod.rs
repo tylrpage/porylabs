@@ -764,6 +764,7 @@ fn result(
             .iter()
             .map(|a| Node {
                 set_up_from: None,
+                starts_play: false,
                 parent: None,
                 label: None,
                 called: false,

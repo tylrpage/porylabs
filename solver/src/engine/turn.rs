@@ -924,10 +924,10 @@ fn knock_out(s: &mut Session) -> Result<(), EngineError> {
 
 /// The player takes `count` of their Prize cards. Prize cards are face down, so which they get
 /// is chance over their whole prize set (`ChanceKind::TakePrizes`), rolled or called; the cards
-/// known only by inference are part of it. Cards the viewer can't know (the opponent's in a
-/// record from your view, the passive opponent's) go to the hand as unknown instances without
-/// a pause, as do the viewer's own once `take_prizes_unseen` is set. A take with one possible
-/// outcome doesn't pause either.
+/// known only by inference are part of it, beside the ones the record names. Cards the viewer can't
+/// know (the opponent's in a record from your view, the passive opponent's, those of a deck with no
+/// decklist) go to the hand without a pause, unknown (`take_prizes_untold`), as do the viewer's own once
+/// `take_prizes_unseen` is set. A take with one possible outcome doesn't pause either.
 fn take_prizes(
     s: &mut Session,
     step: Step,
@@ -937,10 +937,7 @@ fn take_prizes(
     let prizes = s.state.players[player as usize].prizes.clone();
     let known: Vec<Option<&str>> = prizes.iter().map(|&id| s.state.print_of(id)).collect();
     let theirs_seen = s.record.viewpoint == Viewer::Player(player);
-    if known.iter().all(Option::is_none) && (!theirs_seen || s.prizes_unseen) {
-        take_prizes_unseen(s, player, count)?;
-        return Ok(None);
-    }
+    let unseen_by_viewer = !theirs_seen && s.record.viewpoint != Viewer::All;
     if s.prizes_unseen && theirs_seen {
         // Face-down ones first: they go to the hand unknown, the known ones stay put.
         let face_down = known.iter().filter(|k| k.is_none()).count();
@@ -952,7 +949,9 @@ fn take_prizes(
             "Prize cards the record knows, taken in an analysis (it never counts them)",
         ));
     }
-    let chance = if known.iter().all(Option::is_some) {
+    let chance = if unseen_by_viewer {
+        None
+    } else if known.iter().all(Option::is_some) {
         let mut pool: crate::game::record::Contents = Vec::new();
         for print in known.into_iter().flatten() {
             match pool.iter_mut().find(|(p, _)| p == print) {
@@ -960,31 +959,54 @@ fn take_prizes(
                 None => pool.push((print.to_string(), 1)),
             }
         }
-        Chance {
+        Some(Chance {
             kind: ChanceKind::TakePrizes { player, count },
             pool,
             unknown: None,
-        }
-    } else if known.iter().any(Option::is_some) {
-        return Err(EngineError::Unsupported(
-            "taking Prize cards when the record knows some of them and not others",
-        ));
+        })
     } else {
-        match s.chance_as_they_knew(player, ChanceKind::TakePrizes { player, count })? {
-            Some(chance) => chance,
-            None => {
-                return Err(EngineError::Unsupported(
-                    "taking Prize cards from a deck whose decklist the session doesn't know",
-                ));
-            }
-        }
+        s.prizes_known_in_part(player, count)?
+    };
+    let Some(chance) = chance else {
+        take_prizes_untold(s, player, count)?;
+        return Ok(None);
     };
     let outcomes = chance.outcomes();
+    if outcomes.is_empty() {
+        return Err(EngineError::Unsupported(
+            "taking Prize cards from a deck whose decklist doesn't fit the cards seen",
+        ));
+    }
     if let [(Outcome::Cards(prints), _)] = &outcomes[..] {
         take_prizes_named(s, player, count, prints)?;
         return Ok(None);
     }
     s.wait(step, Pause::Chance(chance))
+}
+
+/// Takes `count` of the player's prizes when nobody can say which: any of them may be the ones that went,
+/// so the record knows none of them afterwards (`ChangeKind::Conceal`), unless they take them all.
+fn take_prizes_untold(s: &mut Session, player: Player, count: u32) -> Result<(), EngineError> {
+    let prizes = &s.state.players[player as usize].prizes;
+    let known: Vec<Id> = prizes
+        .iter()
+        .copied()
+        .filter(|&id| s.state.print_of(id).is_some())
+        .collect();
+    let cards = prizes[..count as usize].to_vec();
+    let some_stay = prizes.len() > count as usize;
+    s.begin(ActionKind::TakePrizes { player, count })?;
+    if some_stay && !known.is_empty() {
+        s.change(ChangeKind::Conceal { cards: known })?;
+    }
+    s.change(ChangeKind::Move {
+        cards,
+        to: Loc {
+            zone: Zone::Hand,
+            player: Some(player),
+        },
+    })?;
+    s.finish()
 }
 
 /// Takes `count` of the player's prizes as they are: unknown instances stay unknown.

@@ -47,6 +47,7 @@ pub fn add_by_hand(
     let mut out = record.clone();
     out.nodes.push(Node {
         set_up_from: None,
+        starts_play: false,
         // Left out when it's the node before, as every linear record does.
         parent: (node != new.checked_sub(1)).then_some(node),
         label: None,
@@ -448,6 +449,7 @@ mod tests {
             let mut record = s.record().clone();
             record.nodes.push(Node {
                 set_up_from: None,
+                starts_play: false,
                 parent: None,
                 label: None,
                 called: false,
@@ -949,6 +951,7 @@ mod tests {
         let changes = changes.into_iter().map(|kind| Change { kind, note: note() });
         record.nodes.push(Node {
             set_up_from: None,
+            starts_play: false,
             parent: None,
             label: None,
             called: false,

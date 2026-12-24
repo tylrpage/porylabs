@@ -261,11 +261,12 @@ Grilled with the owner (2026-12-22/23); the spec is `docs/adding-plays.md`,
 
 ### M9.1 — By hand and set-up boards ☐
 By-hand tools at any position, goals on branches, and set-up boards from a decklist, from none, or from a
-position in a game. Until M9.2 every change is by hand: none counts as a play.
+position in a game. A change by hand never counts as a play.
 [Tickets](https://github.com/tylrpage/porylabs/issues?q=milestone%3AM9.1)
 
 ### M9.2 — Playing with the engine ☐
-- ☐ Tap a card for its legal plays, from any node; choices, searches, named draws, flips, attacks
+- ☐ Tap a card for its legal plays, from any node; choices, searches, named draws, flips, attacks (attacks and the end of
+  the turn are built, with every question but a search's)
 - ☐ A set-up board that starts on the opponent's turn, to play their attack before yours
 - ☐ The set-up board's two dropdowns go once playing covers them (the opponent's attack, a Supporter)
 - ☐ Edit, Add before and Delete in the log

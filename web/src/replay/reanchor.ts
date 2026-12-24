@@ -99,7 +99,8 @@ const shapeOf = (action: GameRecord['nodes'][number]['action']) =>
 
 /** The player's nodes put into a rebuilt record of the same import. One moves when the actions up
  *  to the node it hangs from are the same but for the prints they name, so every card id still
- *  means the same card; the rest, and what hangs from them, are left out (`lost` counts them).
+ *  means the same card; the rest, and what hangs from them, are left out (`lost` counts them,
+ *  `lostPlays` the plays among them, each with all its actions).
  *  One the rebuilt table can't hold any more (a card moved out of the deck that an answer now puts
  *  in the prizes), as `check` says, is left out too. `nodes`: where each moved node went.
  *  A name given at one of the import's own nodes is given again when the actions up to it are the
@@ -108,9 +109,15 @@ export function moveAdded(
   added: Added | undefined,
   imported: GameRecord,
   { check, nameCard }: Pick<Solver, 'check' | 'nameCard'>,
-): { record: GameRecord; nodes: Map<number, number>; lost: number; lostNames: number } {
+): {
+  record: GameRecord
+  nodes: Map<number, number>
+  lost: number
+  lostPlays: number
+  lostNames: number
+} {
   const nodes = new Map<number, number>()
-  if (!added) return { record: imported, nodes, lost: 0, lostNames: 0 }
+  if (!added) return { record: imported, nodes, lost: 0, lostPlays: 0, lostNames: 0 }
   const old = added.record.nodes
   let same = 0
   while (
@@ -155,10 +162,21 @@ export function moveAdded(
     for (const [i] of bad) refused.add(i)
     record = rebuilt
   }
+  let lost = 0
+  let lostPlays = 0
+  let inPlay = false
+  for (let i = added.imported; i < old.length; i++) {
+    const { action, startsPlay } = old[i]
+    inPlay = startsPlay || (inPlay && action.type !== 'byHand' && action.type !== 'setUp')
+    if (nodes.has(i)) continue
+    if (startsPlay) lostPlays++
+    else if (!inPlay) lost++
+  }
   return {
     record,
     nodes,
-    lost: old.length - added.imported - nodes.size,
+    lost,
+    lostPlays,
     lostNames,
   }
 }

@@ -180,6 +180,22 @@ describe('moving changes by hand to a rebuilt record', () => {
     ])
   })
 
+  it('counts a play that goes as one, whatever its actions, apart from changes by hand', () => {
+    // At the end of the game: a play of two actions, then a change by hand on it.
+    const nodes = [
+      ...imported.map((action) => ({ action })),
+      { parent: 3, startsPlay: true, action: play(20) },
+      { action: end },
+      { action: counters(1) },
+    ]
+    const played = { imported: 4, record: { nodes } as unknown as GameRecord }
+    const same = moveAdded(played, recordOf(...imported), fits)
+    expect([same.lost, same.lostPlays]).toEqual([0, 0])
+    expect(same.record.nodes.map((n) => n.startsPlay ?? false).indexOf(true)).toBe(4)
+    const out = moveAdded(played, recordOf(imported[0], imported[1], play(12), end), fits)
+    expect([out.lost, out.lostPlays]).toEqual([1, 1])
+  })
+
   it('takes a note on one along, to its new node, or loses it with the change', () => {
     const rebuilt = recordOf(imported[0], imported[1], play(12), end, turn(1))
     const { nodes } = moveAdded(added, rebuilt, fits)
