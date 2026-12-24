@@ -762,11 +762,12 @@ input.replay-title {
   container-type: inline-size;
 }
 
+/* A turned card keeps its size: only the Active turns, and its row has room either side. */
 .mon[data-rot='asleep'] .mon-card {
-  transform: rotate(-90deg) scale(0.8);
+  transform: rotate(-90deg);
 }
 .mon[data-rot='paralyzed'] .mon-card {
-  transform: rotate(90deg) scale(0.8);
+  transform: rotate(90deg);
 }
 .mon[data-rot='confused'] .mon-card {
   transform: rotate(180deg);
