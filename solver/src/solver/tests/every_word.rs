@@ -58,6 +58,9 @@ pub(super) const MOST: u64 = 600_000;
 /// suite takes no longer as card files are added.
 pub(super) const BOARDS_IN_SUITE: usize = 130;
 
+/// The same for the boards whose prizes the player doesn't know, whose questions take longer.
+const UNKNOWN_IN_SUITE: usize = 20;
+
 /// The most positions of a question's search with every speed-up off.
 const MOST_ALL_OFF: u64 = 2_000;
 
@@ -2115,7 +2118,49 @@ fn a_card_by_a_route_has_the_plain_references_odds() {
 /// The by-hand runs, as `cargo test --lib` finds each.
 const EVERY_CARD: &str = "every_card_by";
 const TO_DRAW: &str = "a_board_with_a_card_to_draw";
+const UNKNOWN_PRIZES: &str = "every_board_with_unknown_prizes";
 const KNOWN_PLACES: &str = "is_brought_by_every_kind_of_move";
+
+/// The boards as the player sees them before they looked at their deck: the 6 prizes are any of the deck's cards
+/// and 6 fillers. Each question that asks for several things at once is also asked for any one of them, where
+/// which play comes next may depend on the prizes a play shows.
+fn with_unknown_prizes(cases: impl Iterator<Item = Case>) -> Vec<Case> {
+    let unknown = |mut case: Case| {
+        case.board.prizes_unknown = true;
+        let any = |goal: &Goal| match goal {
+            Goal::And { parts } => Some(Goal::Or { parts: parts.clone() }),
+            _ => None,
+        };
+        let any: Vec<Goal> = case.goals.iter().filter_map(any).collect();
+        case.goals.extend(any);
+        case
+    };
+    cases.map(unknown).collect()
+}
+
+/// `UNKNOWN_IN_SUITE` of the boards of one card and of two, half each; the rest by hand, below.
+#[test]
+fn a_board_whose_prizes_the_player_doesnt_know_has_the_plain_references_odds() {
+    let of_one = cases();
+    let every = of_one.len().div_ceil(UNKNOWN_IN_SUITE / 2);
+    let of_two = super::every_pair::some_of_cards(|a, b| a != b, UNKNOWN_IN_SUITE / 2);
+    let boards = with_unknown_prizes(of_one.into_iter().step_by(every).chain(of_two));
+    let out = run(&boards, 1, false, MOST_IN_SUITE);
+    assert_right(&out.in_run(UNKNOWN_PRIZES));
+}
+
+/// All of them, or with `EVERY` one in that many.
+#[test]
+#[ignore = "the full run, by hand"]
+fn every_board_with_unknown_prizes_has_the_plain_references_odds() {
+    let every = std::env::var("EVERY").map_or(1, |n| n.parse().unwrap());
+    let all = || with_unknown_prizes(cases().into_iter().chain(super::every_pair::all_cases()));
+    let began = std::time::Instant::now();
+    let out = run(&by_hand(all, all), every, true, 3_000).in_run(UNKNOWN_PRIZES);
+    println!("{} s", began.elapsed().as_secs());
+    out.print();
+    assert_right(&out);
+}
 
 /// Every board. Prints where each card isn't and why, and the odds that are lower by thinning.
 #[test]

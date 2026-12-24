@@ -1602,18 +1602,24 @@ impl DrawGroups {
 }
 
 /// The draw's pool by class: each print that matters, then each kind of ignored cards; and how
-/// many there are of the first.
+/// many there are of the first. A print whose chance to be a prize is its own (the player saw a card of it go into a
+/// deck they don't know, `PrizeWeights`) is a class of its own, though ignored: drawn, it says something else of
+/// what is left in the deck.
 fn classes(alike: &[Vec<Print>], chance: &Chance) -> (Vec<Vec<(Print, u32)>>, usize) {
+    let own: &[(Print, Vec<f64>)] = chance.unknown.as_ref().map_or(&[], |u| &u.weights.0);
     let mut apart = Vec::new();
     let mut kinds: Vec<Vec<(Print, u32)>> = vec![Vec::new(); alike.len()];
+    let mut uneven = Vec::new();
     for (print, n) in &chance.pool {
         match alike.iter().position(|kind| kind.contains(print)) {
+            Some(_) if own.iter().any(|(p, _)| p == print) => uneven.push(vec![(print.clone(), *n)]),
             Some(i) => kinds[i].push((print.clone(), *n)),
             None => apart.push(vec![(print.clone(), *n)]),
         }
     }
     let matter = apart.len();
     apart.extend(kinds.into_iter().filter(|kind| !kind.is_empty()));
+    apart.extend(uneven);
     (apart, matter)
 }
 

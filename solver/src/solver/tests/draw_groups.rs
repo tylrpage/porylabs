@@ -3,14 +3,18 @@
 //! against the exhaustive search and odds worked out by hand. Every small board of the word and
 //! pair checks is searched with and without them too (`every_word.rs`, `check`).
 
+use super::described::in_play;
 use super::described::question;
+use super::every_word::{Board, InPlayNow};
 use super::inert::{LUNATONE, SOLROCK, contents, play_first};
 use super::keys::import_log;
 use super::small_boards::all_in_hand;
 use super::*;
+use crate::cards::testing::FILLER_STAGE_2 as FILLER;
 use crate::cards::testing::{
     DRAW_2_POKEMON, ENERGY_DRAW_2_POKEMON, ENERGY_DRAW_3_SUPPORTER, ENERGY_HAND_DRAW_SUPPORTER, NEW_HAND_ITEM,
 };
+use crate::solver::Place;
 use crate::solver::by_thinning::without_thinning;
 use crate::solver::forward::{Found, Odds, With, forward_with};
 use crate::solver::{Question, choose};
@@ -194,5 +198,33 @@ fn a_position_worth_at_most_some_odds_with_few_draws_left_isnt_done() {
         let found = searched(&question, fine_groups, u64::MAX);
         assert!(found.whole);
         assert!(close(found.odds, plain), "{} vs {plain}", found.odds);
+    }
+}
+
+const JUDGE: &str = "POR-76"; // each player shuffles their hand into their deck and draws 4
+
+/// The prizes unknown: Solrock is one of 14 cards not seen, 6 of them prizes. Draw 4 Supporter shuffles the
+/// Energy and a filler in, 10 cards, and Draw 2 Pokémon draws after it: Solrock is in the deck in 8 of 14 and
+/// among 6 of its 10 cards. The Energy matters to no play, but it was seen going in, so it is no prize: drawn, it says
+/// less of where Solrock is than a card that might have been one, and the two aren't one group.
+#[test]
+fn a_card_seen_going_into_the_deck_isnt_alike_with_one_that_may_be_a_prize() {
+    let pokemon = |print: &'static str| InPlayNow {
+        stack: vec![print],
+        attached: Vec::new(),
+    };
+    for goal in [in_hand(SOLROCK, 1), in_play(SOLROCK, Place::InPlay)] {
+        for supporter in [DRAW_4_SUPPORTER, JUDGE] {
+            let board = Board {
+                pokemon: vec![pokemon(RIOLU), pokemon(DRAW_2_POKEMON)],
+                hand: vec![FIGHTING, supporter],
+                deck: [&[SOLROCK][..], &[FILLER; 7]].concat(),
+                prizes_unknown: true,
+                ..Board::default()
+            };
+            let odds = super::described::searched(&board.build(), &goal, None).odds;
+            let by_hand = 8.0 / 14.0 * 6.0 / 10.0;
+            assert!(close(odds, by_hand), "{supporter}, {goal:?}: {odds}, {by_hand}");
+        }
     }
 }
