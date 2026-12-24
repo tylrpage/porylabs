@@ -514,8 +514,11 @@ card, unless no real card fits. Card-writer writes the rest of the batch.
    row left not known in your summary.
    **The small boards** (`solver/src/solver/tests/every_word.rs`, `every_pair.rs`) take the new cards by
    themselves; a new `Effect` variant doesn't compile until `moves` there says, from its own fields and
-   not from the description, which cards it moves. Run both in full once
-   (`cargo test --lib every_card_by -- --ignored`, about 7 minutes, and `every_pair_of`, about an hour).
+   not from the description, which cards it moves. Run every card in full once
+   (`cargo test --lib every_card_by -- --ignored`, about 7 minutes). Not every pair (`every_pair_of`, about an
+   hour): full runs of it are rare, after a few big changes, in a session the owner starts. The suite's
+   part of the pairs has to pass, and your result says the full run of every pair is left to do (until #331,
+   which lets it take only the boards of a card or a word).
    Then `the_odds_fall_without_each` (`every_part.rs`, about 15): a part of the new word that no board shows
    gets a board by hand there (`by_hand`).
    **Solver facts** (`solver/facts.rs`, the line rules', until the switch): a new `Effect`
