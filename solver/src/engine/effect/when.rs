@@ -39,6 +39,11 @@ impl Handler for When {
             another(effect)
         };
         if condition.holds(s, player, building_source(s)) {
+            #[cfg(test)]
+            {
+                s.condition_held(condition);
+                s.goes_on();
+            }
             s.queue.push_front(Step::Effect {
                 player,
                 effect: (**then).clone(),

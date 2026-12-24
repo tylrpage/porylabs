@@ -84,7 +84,7 @@ pub(super) fn in_play(print: &str, place: Place) -> Goal {
 // ---- each word hidden in turn --------------------------------------------------------------
 
 /// A condition, as a word.
-fn asked(condition: Condition) -> (String, Word) {
+pub(super) fn asked(condition: Condition) -> (String, Word) {
     (format!("if {condition:?}"), Word::of_condition(&condition))
 }
 

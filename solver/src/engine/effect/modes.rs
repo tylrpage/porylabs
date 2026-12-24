@@ -70,7 +70,11 @@ impl Handler for Modes {
             another(effect)
         };
         match picks_of(input)[..] {
-            [Pick::Count(mode)] => queue_mode(s, player, &modes[mode as usize]),
+            [Pick::Count(mode)] => {
+                #[cfg(test)]
+                s.goes_on();
+                queue_mode(s, player, &modes[mode as usize])
+            }
             // Left: nothing of it runs.
             [] if may.is_some() => {}
             ref picks => unreachable!("a mode is picked by its index, not {picks:?}"),

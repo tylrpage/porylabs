@@ -12,6 +12,8 @@
 #[cfg(test)]
 mod blank_cards;
 #[cfg(test)]
+pub(crate) mod carried_out;
+#[cfg(test)]
 mod checkup_knock_outs;
 pub mod continuous;
 pub mod damage;
@@ -1120,9 +1122,9 @@ pub struct Session<'c> {
     /// A table built from a log (`on_table`): a card whose print isn't known could be any
     /// card, so it passes every filter.
     hidden_may_be_any: bool,
-    /// The effects of card texts the command being played (or the last one) ran (`ran`).
+    /// What the card texts of the command being played (or the last one) did.
     #[cfg(test)]
-    ran: Vec<(Id, Effect)>,
+    carried_out: carried_out::CarriedOut,
 }
 
 /// What a played command read so far (`docs/engine.md`, "What a command read").
@@ -1168,7 +1170,7 @@ impl Clone for Session<'_> {
             settled,
             hidden_may_be_any,
             #[cfg(test)]
-            ran,
+            carried_out,
         } = self;
         let record = {
             profile!("engine: clone the record");
@@ -1196,7 +1198,7 @@ impl Clone for Session<'_> {
             settled: settled.clone(),
             hidden_may_be_any: *hidden_may_be_any,
             #[cfg(test)]
-            ran: ran.clone(),
+            carried_out: carried_out.clone(),
         }
     }
 }
@@ -1290,7 +1292,7 @@ impl<'c> Session<'c> {
             settled: None,
             hidden_may_be_any: false,
             #[cfg(test)]
-            ran: Vec::new(),
+            carried_out: Default::default(),
         };
         session.run();
         Ok(session)
@@ -1340,7 +1342,7 @@ impl<'c> Session<'c> {
             settled: None,
             hidden_may_be_any: true,
             #[cfg(test)]
-            ran: Vec::new(),
+            carried_out: Default::default(),
         }
     }
 
@@ -1771,7 +1773,9 @@ impl<'c> Session<'c> {
         };
         self.steps = 0;
         #[cfg(test)]
-        self.ran.clear();
+        {
+            self.carried_out = Default::default();
+        }
         for id in named(&command) {
             self.note_read(id);
         }
@@ -1810,13 +1814,6 @@ impl<'c> Session<'c> {
     pub fn reads(&self) -> Vec<Id> {
         self.settle_reads();
         self.reads.borrow().read.clone()
-    }
-
-    /// Each effect of a card's text that the command being played, or the last one played, came to,
-    /// with the card whose text it is, in order: a chosen mode's steps, not another mode's.
-    #[cfg(test)]
-    pub(crate) fn ran(&self) -> &[(Id, Effect)] {
-        &self.ran
     }
 
     fn note_read(&self, id: Id) {
@@ -2080,9 +2077,7 @@ impl<'c> Session<'c> {
 
     fn exec(&mut self, step: Step) -> Result<Option<Pause>, EngineError> {
         #[cfg(test)]
-        if let Step::Effect { effect, .. } = &step {
-            self.ran.push((effect::running_card(self), effect.clone()));
-        }
+        self.step_runs(&step);
         match step {
             Step::StartTurn { .. }
             | Step::Main { .. }
@@ -2280,6 +2275,8 @@ impl<'c> Session<'c> {
         };
         let face_down = face_down_now(&self.state);
         apply_change(&mut self.state, &change, face_down).map_err(EngineError::Record)?;
+        #[cfg(test)]
+        self.change_made(&change.kind);
         self.building
             .as_mut()
             .expect("changes go into an action")

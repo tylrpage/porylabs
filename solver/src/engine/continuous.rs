@@ -327,9 +327,9 @@ struct Placed<'s> {
 }
 
 /// The continuous effects of cards with this print that apply to something now, a Pokémon in play or
-/// a player: each with its card, and its place in the card file's `continuous`.
+/// a player, one that lasts "during this turn" included: each with its card.
 #[cfg(test)]
-pub(crate) fn in_force(s: &Session, print: &str) -> Vec<(Id, usize)> {
+pub(crate) fn in_force(s: &Session, print: &str) -> Vec<(Id, &'static ContinuousEffect)> {
     let Some(def) = cards::of(print) else {
         return Vec::new();
     };
@@ -338,14 +338,15 @@ pub(crate) fn in_force(s: &Session, print: &str) -> Vec<(Id, usize)> {
             .print_of(*id)
             .is_some_and(|p| cards::of(p).is_some_and(|d| std::ptr::eq(d, def)))
     };
-    let mut out = Vec::new();
+    let applied = |p: &Placed| {
+        pokemon(s).any(|(whose, pk)| applies(s, p, whose, pk.stack[0]))
+            || [0, 1].into_iter().any(|player| applies_to_player(s, p, player))
+    };
+    let of_this_turn = this_turn_by_card(s).into_iter();
+    let of_this_turn = of_this_turn.filter(|(card, p)| is(card) && applied(p));
+    let mut out: Vec<_> = of_this_turn.map(|(card, p)| (card, p.effect)).collect();
     for p in in_play(s) {
-        let Some(at) = def.continuous.iter().position(|e| std::ptr::eq(e, p.effect)) else {
-            continue;
-        };
-        let applied = pokemon(s).any(|(whose, pk)| applies(s, &p, whose, pk.stack[0]))
-            || [0, 1].into_iter().any(|player| applies_to_player(s, &p, player));
-        if !applied {
+        if !def.continuous.iter().any(|e| std::ptr::eq(e, p.effect)) || !applied(&p) {
             continue;
         }
         let on = pokemon(s).find(|(_, pk)| Some(pk.stack[0]) == p.holder);
@@ -353,7 +354,7 @@ pub(crate) fn in_force(s: &Session, print: &str) -> Vec<(Id, usize)> {
             Some((_, pk)) => pk.stack.last().into_iter().chain(&pk.attached).copied().collect(),
             None => s.state.stadium.clone(),
         };
-        out.extend(cards.into_iter().filter(is).map(|id| (id, at)));
+        out.extend(cards.into_iter().filter(is).map(|id| (id, p.effect)));
     }
     out
 }
@@ -526,7 +527,12 @@ pub(crate) const DURING_THIS_TURN: &str = "duringThisTurn";
 /// of this turn marks in force (a `duringThisTurn` change, written as its step ran: the mode
 /// chosen, the coin flip's heads, the condition as it was checked), owned by that player, with
 /// no holder. The same for every card.
-fn this_turn(s: &Session) -> Vec<Placed<'static>> {
+fn this_turn(s: &Session) -> impl Iterator<Item = Placed<'static>> {
+    this_turn_by_card(s).into_iter().map(|(_, placed)| placed)
+}
+
+/// Those, each with the card played.
+fn this_turn_by_card(s: &Session) -> Vec<(Id, Placed<'static>)> {
     let mut out = Vec::new();
     for step in s
         .state
@@ -549,11 +555,12 @@ fn this_turn(s: &Session) -> Vec<Placed<'static>> {
                 .filter_map(|change| match &change.kind {
                     crate::game::action::ChangeKind::Choose { what, value } if what == DURING_THIS_TURN => {
                         let effect = *effects.get(value.parse::<usize>().ok()?)?;
-                        Some(Placed {
+                        let placed = Placed {
                             effect,
                             owner: player,
                             holder: None,
-                        })
+                        };
+                        Some((card, placed))
                     }
                     _ => None,
                 }),

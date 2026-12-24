@@ -39,7 +39,11 @@ impl Handler for Draw {
             another(effect)
         };
         let count = match instead {
-            Some((condition, n)) if condition.holds(s, player, building_source(s)) => *n,
+            Some((condition, n)) if condition.holds(s, player, building_source(s)) => {
+                #[cfg(test)]
+                s.condition_held(condition);
+                *n
+            }
             _ => count,
         };
         // Queued at the front: the opponent's draw first, so it comes after yours.

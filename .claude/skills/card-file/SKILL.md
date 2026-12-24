@@ -520,7 +520,8 @@ card, unless no real card fits. Card-writer writes the rest of the batch.
    row left not known in your summary.
    **The small boards** (`solver/src/solver/tests/every_word.rs`, `every_pair.rs`) take the new cards by
    themselves; a new `Effect` variant doesn't compile until `moves` there says, from its own fields and
-   not from the description, which cards it moves. Then run what `docs/forward-search.md`, "When to run what" says, filtered to the
+   not from the description, which cards it moves. Nor until `shown` (`engine/carried_out.rs`) says how a play shows that it
+   did something: that decides which pairs of words count as played. Then run what `docs/forward-search.md`, "When to run what" says, filtered to the
    word or the card. A part of the new word that no board shows gets a board by hand (`by_hand` in `every_part.rs`). So does
    one the run lists under "shown by three cards" or "shown by two cards": those searches are the slow ones, and with its own board the part never gets there.
    **Solver facts** (`solver/facts.rs`, the line rules', until the switch): a new `Effect`

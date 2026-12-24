@@ -28,7 +28,7 @@ use super::*;
 use crate::cards::{CardDef, CardEffect, Script};
 use crate::engine::continuous::Source;
 use crate::engine::{AttachAmong, Command, Condition, Effect, LookTo, Outcome, Pause, Pokemons};
-use crate::game::action::ConditionKind;
+use crate::game::action::{ConditionKind, Zone};
 use crate::solver::by_thinning::without_thinning_or;
 use crate::solver::describe::{NotKnown, PARTS_READ, Reader, Word, describe};
 use crate::solver::forward::{Found, With, forward_with};
@@ -138,7 +138,8 @@ fn read_by(question: &Question, reader: Reader) -> Option<(f64, bool)> {
     }
 }
 
-type Base = Mutex<HashMap<(usize, usize), Option<f64>>>;
+/// What the search with every part read says of each question asked so far (`read_by`).
+type Base = Mutex<HashMap<(usize, usize), Option<(f64, bool)>>>;
 
 /// How the forward search without the part shows it.
 #[derive(Clone, Copy, PartialEq)]
@@ -146,7 +147,7 @@ enum Sign {
     /// Its odds are lower than with it, by more than thinning.
     Falls,
     /// Its odds are above the plain reference's, or cards it had counted as alike are told apart later:
-    /// either fails the check of a board (`every_word::check`).
+    /// either fails the check of a board (`every_word::check`), which passes with the part read.
     Noticed,
 }
 
@@ -163,11 +164,11 @@ fn shown(left: &[Left], cases: &[Case], sign: Sign, base: &Base) -> Option<Strin
                 let q = asked(record, goal);
                 let known = base.lock().unwrap().get(&(i, j)).copied();
                 let read = known.unwrap_or_else(|| {
-                    let read = read_by(&q, Reader::default()).map(|(odds, _)| odds);
+                    let read = read_by(&q, Reader::default());
                     base.lock().unwrap().insert((i, j), read);
                     read
                 });
-                let Some(read) = read else { continue };
+                let Some((read, read_apart)) = read else { continue };
                 if sign == Sign::Falls && read == 0.0 {
                     continue;
                 }
@@ -181,7 +182,10 @@ fn shown(left: &[Left], cases: &[Case], sign: Sign, base: &Base) -> Option<Strin
                                 .is_ok_and(|(_, least)| odds < least - 1e-9)
                     }
                     Sign::Noticed => {
-                        apart || (odds > read + 1e-9 && plain(&q).is_some_and(|most| odds > most + 1e-9))
+                        // Above the reference both ways, or told apart both ways, says nothing of the part.
+                        let above = |odds: f64| plain(&q).is_some_and(|most| odds > most + 1e-9);
+                        let fails = apart || (odds > read + 1e-9 && above(odds));
+                        fails && !read_apart && !above(read)
                     }
                 };
                 if signs {
@@ -469,43 +473,115 @@ fn always(name: &str, left: &[Left]) -> Option<String> {
         .then(|| "the Pokémon whose Ability it is passes".into())
 }
 
-/// Whether the effect may put a Pokémon onto the opponent's Bench, so that there are more. No catch-all: a
-/// new effect says which it is.
+/// Whether the effect may put a Pokémon onto the opponent's Bench, so that there are more. No catch-all, and
+/// each field named: a new effect, or a new field of one (whose deck it searches), says which it is.
 fn adds_to_their_bench(e: &Effect) -> bool {
+    /// Cards that leave play for a Bench may be the opponent's; every other place is off it.
+    fn a_bench(to: &Zone) -> bool {
+        match to {
+            Zone::Bench => true,
+            Zone::Hand
+            | Zone::Deck
+            | Zone::DeckTop
+            | Zone::DeckBottom
+            | Zone::Active
+            | Zone::Discard
+            | Zone::Prizes
+            | Zone::LostZone
+            | Zone::Stadium
+            | Zone::Pending
+            | Zone::Stack { on: _ }
+            | Zone::Attached { on: _ } => false,
+        }
+    }
     match e {
         // The player's own cards, onto their own Bench if any.
-        Effect::Discard { .. }
-        | Effect::Search { .. }
-        | Effect::Look { .. }
-        | Effect::Draw { .. }
-        | Effect::DrawUntil { .. }
-        | Effect::DrawFor { .. }
+        Effect::Discard {
+            from: _,
+            count: _,
+            filter: _,
+        }
+        | Effect::Search {
+            from: _,
+            filter: _,
+            count: _,
+            to: _,
+            reveal: _,
+        }
+        | Effect::Look {
+            count: _,
+            filter: _,
+            take: _,
+            to: _,
+            reveal: _,
+            rest: _,
+        }
+        | Effect::DrawUntil { hand_size: _ }
+        | Effect::DrawFor { count: _, each: _ }
         | Effect::EvolveSkippingStage1
-        | Effect::EvolveFromDeck { .. }
-        | Effect::Attach { .. }
-        | Effect::Devolve { .. }
+        | Effect::EvolveFromDeck { filter: _ }
+        | Effect::Attach {
+            from: _,
+            filter: _,
+            count: _,
+            to: _,
+            different_types: _,
+            to_hand: _,
+            reveal: _,
+        }
+        | Effect::Devolve { filter: _ }
         | Effect::ShuffleDeck
         | Effect::BenchThis => false,
         // One comes to the Bench as another leaves it.
-        Effect::SwitchActive { .. } => false,
-        // Never onto the Bench.
-        Effect::ShuffleHandIntoDeck { .. }
-        | Effect::HandToDeckBottom { .. }
-        | Effect::OpponentDraws { .. }
-        | Effect::Leave { .. } => false,
+        Effect::SwitchActive {
+            whose: _,
+            filter: _,
+            active: _,
+        } => false,
+        // Into the hand or the deck, never onto the Bench.
+        Effect::Draw {
+            count: _,
+            instead: _,
+            each_player: _,
+        }
+        | Effect::ShuffleHandIntoDeck { each_player: _ }
+        | Effect::HandToDeckBottom { whose: _ }
+        | Effect::OpponentDraws { count: _ } => false,
+        Effect::Leave { what: _, to } => a_bench(to),
         // They move no card.
-        Effect::SpecialCondition { .. }
+        Effect::SpecialCondition {
+            whose: _,
+            condition: _,
+        }
         | Effect::Lockout(_)
         | Effect::ThisTurn(_)
         | Effect::Lasting(_)
-        | Effect::SelfDamage { .. }
-        | Effect::AttackDamage { .. }
-        | Effect::Damage { .. }
-        | Effect::Counters { .. }
-        | Effect::MoveCounters { .. }
+        | Effect::SelfDamage { amount: _ }
+        | Effect::AttackDamage { per: _, count: _ }
+        | Effect::Damage {
+            per: _,
+            count: _,
+            to: _,
+        }
+        | Effect::Counters {
+            per: _,
+            count: _,
+            on: _,
+        }
+        | Effect::MoveCounters {
+            count: _,
+            from: _,
+            one_source: _,
+            to: _,
+        }
         | Effect::Unclassified => false,
         // Those inside are asked on their own (`effects`).
-        Effect::When { .. } | Effect::FlipCoin { .. } | Effect::Modes { .. } => false,
+        Effect::When {
+            condition: _,
+            then: _,
+        }
+        | Effect::FlipCoin { heads: _ }
+        | Effect::Modes { modes: _, may: _ } => false,
     }
 }
 
@@ -579,6 +655,8 @@ const LUXRAY: &str = "POR-28";
 const NIGHTTIME_MINE: &str = "ASC-197"; // Stadium: a Tera Pokémon's attacks cost {C} more
 const WATCHTOWER: &str = "ASC-210"; // Stadium: Colorless Pokémon have no Abilities
 const GENESECT: &str = "SFA-40"; // with a Tool, the opponent can't play ACE SPECs
+const BLOWTORCH: &str = "PFL-86"; // a Fire Energy of the hand: discards a Tool of the opponent's
+const FIRE: &str = "MEE-2";
 const TOOL_SCRAPPER: &str = "ASC-212";
 const PRECIOUS_TROLLEY: &str = "SSP-185"; // ACE SPEC: Basics from the deck to the Bench
 const GREAT_TUSK: &str = "PRE-55"; // Basic, Ancient, Retreat Cost 3
@@ -888,6 +966,24 @@ fn by_hand() -> Vec<ByHand> {
             goal: in_play(LUXRAY, Place::InPlay),
             odds: 1.0,
         },
+        // Genesect has no Tool any more, so an ACE SPEC can be played.
+        ByHand {
+            part: "Leave moves Attached(Any) → Discard (Opponents, Chosen)",
+            print: BLOWTORCH,
+            besides: Besides::TheRest,
+            after_the_retreat: false,
+            board: Board {
+                theirs: Some(GENESECT),
+                ..board(
+                    &[(RIOLU, &[])],
+                    &[BLOWTORCH, FIRE, PRECIOUS_TROLLEY],
+                    &[SOLROCK],
+                    5,
+                )
+            },
+            goal: in_play(SOLROCK, Place::InPlay),
+            odds: 1.0,
+        },
         // Flutter Mane takes the Ability of the Active, which draws 2 of the 6 once it is on the Bench.
         ByHand {
             part: "SwitchActive moves Active → Bench (Opponents, All)",
@@ -984,8 +1080,8 @@ fn a_board_by_hand_shows_its_part() {
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
-/// Listed for the owner: relevance reads none of these to the player's gain, so no board's odds can fall
-/// without them, though the engine's change with the effect. Each has a board (`listed_boards`).
+/// Listed for the owner, each with why no board's odds fall without it, though the engine's change with the
+/// effect. Each has a board (`listed_boards`).
 const LISTED: [(&str, &str); 5] = [
     (
         "AttackCost needs a Pokémon that passes in play",

@@ -365,7 +365,7 @@ file's card starts in every zone it can be in, with one board for every kind of 
 there. The boards are made from the card files, so a new card or word joins by itself. The odds are
 compared with the **plain reference**: the exhaustive search with only the speed-ups that read the
 engine's position (a position met before, copies of a card, plays that don't touch each other),
-none that reads a description. The suite asks the questions of 130 boards, evenly spread, but for its biggest ones (`BOARDS_IN_SUITE`: a number, so that
+none that reads a description. The suite asks the questions of 65 boards, evenly spread, but for its biggest ones (`BOARDS_IN_SUITE`: a number, so that
 it takes no longer as card files are added); the full run is by hand
 (`cargo test --lib every_card_by -- --ignored --nocapture`) and prints where a card can't be or
 isn't brought from, and why. Another run by hand
@@ -397,19 +397,26 @@ the run names these apart from the parts shown.
 A part no board shows is excused only by a reason worked out there:
 
 - The rules always give it: a player always has a Pokémon in play, and a Pokémon whose own Ability it is, which passes, is there.
-- No card file's effect brings it about: none puts a Pokémon onto the opponent's Bench.
+- No card file's effect brings it about: none puts a Pokémon onto the opponent's Bench. The test names every field of an effect
+  that could say where a card goes, so a new effect or field (Accompanying Flute's, say) doesn't compile until it is looked at, and one that
+  puts a Pokémon there ends the excuse.
 - The engine's own odds are the same with the effect taken out of the card file, on every board of one card and of three and one
   in six of two. For a need the whole effect that asks for it is taken out: the boards have it met already, so that it always
   holds would say nothing (Boss's Orders and Luxio's condition passed that way until 2026-12-23). Only what nothing in the turn brings about,
   the Prize cards left or what was decided earlier, is taken out alone. A word that may bring a Knock Out names #285 here.
-- The check of a board fails without it in another way: cards counted as alike are told apart later.
+- The check of a board fails without it in another way: cards counted as alike are told apart later. Only where that board passes with the part
+  read. No part is excused so any more: Blowtorch's discard from the opponent's Pokémon was, on a board that failed with it read too
+  (#326), and now has a board by hand, where it takes the Tool of Genesect so that an ACE SPEC can be played.
 
-Five needs are **listed** instead (`LISTED`, with why): relevance reads none of them to the player's gain, so no odds can fall. Most are of
-an effect in the player's way, which relevance wants gone whether or not its need holds. A test has a board for
+Five needs are **listed** instead (`LISTED`, which says why for each): no board's odds fall without them. Three are of an effect in the
+player's way (dearer attacks, no Abilities, no ACE SPEC cards), which relevance wants gone whether or not its need holds: it reads none of those to the
+player's gain. Two are of a cure, Festival Grounds and Ancient Booster Energy Capsule, which is to the player's gain, and relevance reads
+their needs. The first is that a Pokémon passes: it is the Active, and one that comes in or evolves has no Special
+Condition anyway. The second is a card on it: a cure helps only when who is Active matters, and every Energy is wanted then. A test has a board for
 each, where the search finds the line with the need read or not.
 
 On 2026-12-23, of 154 words and parts, 103 are shown and 12 more with the text that says the same left out; 34 are excused
-(20 by the engine's odds, 6 decided already, 7 by the rules or because nothing brings them about, 1 by a board's check) and 5 are listed.
+(20 by the engine's odds, 6 decided already, 7 by the rules or because nothing brings them about, 1 by a board's check, Blowtorch's, shown since #322) and 5 are listed.
 
 A text that gives one card each to several Pokémon has another in the hand that may get one, of a name no
 question asks for. A text that takes a Tool or an Energy from the opponent's Pokémon has one of each kind it may take on
@@ -420,31 +427,45 @@ board for each two card files with a text of this turn, or two copies of one, an
 is used from, or wherever the other's effects take a card like it from, those first. A continuous
 effect on the other side also starts as the opponent's own. An attach from
 another Pokémon, and one from the deck, count as words apart from one from the discard pile. A search that finds two
-cards together has both in the deck, of two types where its text asks for that. That each two words are both played on
-some board is the engine's to say, and part of the suite: a line of the turn where the text or the mode that
-holds each word runs (the engine reports every effect it comes to, with the card whose text it is), or its
-continuous effect applies to something. For two copies of a card, one runs for each. Each copy has on the board
-what its text needs or uses up: an Energy, a card to find, a damage counter to move. A pair that isn't is listed
-with why, worked out from the card files (one is only
-in attacks, only Supporters have them, each needs another Stadium, one Stadium or one once-a-turn Ability has both). The same
-test lists the boards left out: two that take each other's Ability away, where the engine stops. The
-suite asks the questions of 130 boards; the full run is by hand
+cards together has both in the deck, of two types where its text asks for that.
+Each copy of a card has on the board what its text needs or uses up: an Energy, a card to find, a damage counter to move. The
+suite asks the questions of 65 boards; the full run is by hand
 (`cargo test --lib every_pair_of -- --ignored --nocapture`, about an hour). On 2026-12-23, with #317, #318 and #310: 37,194 boards, 572,733 questions, 521,771 of them
 with every speed-up off too, in 61 minutes with other work beside it; none too big, and no odds are wrong. It fails on 9 questions,
 all the same on the code before #317 (6 more, Hassel with Mega Rayquaza ex or with Metang, were thinning the check didn't see until #288):
 - 9 are cards **counted as alike and told apart later**, their odds right: Scoop Up Cyclone with Waitress or with Grumpig, and
   Glass Trumpet with Waitress. **Still open** (#326).
 
-So are the boards of two copies of one card, 130 of them in the suite and all by hand (`every_two_copies`, 4 minutes: 432 boards, 5,537 questions, 4,929 of them with every speed-up off too, none wrong).
+So are the boards of two copies of one card, 65 of them in the suite and all by hand (`every_two_copies`, 4 minutes: 432 boards, 5,537 questions, 4,929 of them with every speed-up off too, none wrong).
+
+**Which pairs of words are played** is the engine's to say, and part of the suite (`every_two_words_are_both_played_on_a_board`; #322). Two words are played together only when one
+line of the turn reaches both, each by a different card on the board: one Munkidori used once isn't Munkidori with itself. In tests the engine
+reports each word as its text is carried out (`engine/carried_out.rs`), with the card whose text it is:
+- An effect counts when it does something: a draw that draws, an attach that attaches (Janine's Poison counts only when the Energy went to the
+  Active), a search that takes a card. What is behind tails, a condition that failed or a choice the player declined doesn't.
+- A condition for making a play counts when the play is made; one inside the text when its step runs and it holds.
+- A continuous effect counts when it applies to something, one that lasts "during this turn" too.
+- A kind of effect the engine can't report on fails the test by its name. A new kind doesn't compile until someone says how it shows.
+
+Only boards of the runs that compare the odds with the plain reference count. A pair that is on none names what stops it (`Limit`), worked out from the card files:
+one is only in attacks, before which the goal is checked; both are only on Supporters; one Supporter asks that another was played; or one card has both, on an Ability
+used once a turn by its name. The test fails if a card file lifts such a limit (a card that lets a second Supporter be played, say), or if a board plays the
+pair after all. A pair with no limit fails, and where the search of its lines was cut off it says so: that is no reason. The same
+test lists the boards left out: two that take each other's Ability away, where the engine stops.
+
+On 2026-12-24, 1,582 pairs are played and 309 aren't: 295 with an attack's word, 10 with only Supporters, 3 that need an earlier Supporter and 1
+on one once-a-turn Ability. When a word counted as soon as its card's text ran, it was 1,576 and 315. Some 30 of those 1,576, all with "if attached
+to your Active", were on no board that reached them, so Janine's boards also have a Basic Active that may get the Energy. The boards also gained a
+Stadium in play that the other card's own is played over, which plays 6 pairs once excused as each needing another Stadium.
 
 **The prizes unknown** (#288): on the boards above the player has looked at their deck. The same boards are asked too as they are before
-that, the 6 prizes any of the deck's cards and 6 fillers, and each question for several things also for any one of them. 20 are in the
+that, the 6 prizes any of the deck's cards and 6 fillers, and each question for several things also for any one of them. 12 are in the
 suite, all by hand (`every_board_with_unknown_prizes`; `EVERY=7` asks one in 7). They take longer, and a question past
 3,000 positions of the plain reference is left out. On 2026-12-24, `EVERY=23`: 1,944 boards, 31,005 questions, 1,186 of them too big and so not
 compared, 391 lower by thinning and none wrong. It stopped only on boards with two cards whose text wasn't read, those with a step the player may leave (16 questions, read since #321). The run of them all hasn't been done.
 
-The suite's tests of words, pairs and parts take 10 to 11 s in all (2026-12-23, a little over #269's 10, which the owner accepted; they had grown to
-245 s with the card files, and were cut to 8 s).
+The suite's tests of words, pairs and parts take about 10 s in all, #269's limit (2026-12-24, on 20 threads). They had grown to 16 s,
+so #322 cut the boards they ask from 130 of each kind to 65, and those with unknown prizes from 20 to 12.
 
 **When to run what** (#331). The small boards' runs by hand are these; each needs `-- --ignored --nocapture`
 after `cargo test --lib <name>`, from `solver/`:

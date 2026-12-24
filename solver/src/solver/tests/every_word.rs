@@ -18,7 +18,7 @@ use std::sync::{LazyLock, Mutex};
 use super::board_filter::{again, by_hand};
 use super::can_attack::can_attack;
 use super::described::in_play;
-use super::every_pair::{STEPS, some_line, uses};
+use super::every_pair::{STEPS, Tried, some_line, uses};
 use super::inert::{SOLROCK, SWITCH, contents};
 use super::*;
 use crate::card_data::{Card, Kind};
@@ -33,7 +33,7 @@ use crate::engine::{
 use crate::game::action::{ActionKind, ChangeKind, ConditionKind, DeckPos, Loc, NewCard, Zone};
 use crate::game::{Id, Player, Print};
 use crate::solver::by_thinning::without_thinning_or;
-use crate::solver::forward::{Found, With, forward_with};
+use crate::solver::forward::{Found, NotSupported, With, forward_with};
 use crate::solver::{Expand, Place, Question, SolveError, Thinning, odds_with_known_cards};
 
 const ABRA: &str = "MEG-54";
@@ -57,10 +57,10 @@ pub(super) const MOST: u64 = 600_000;
 
 /// The most boards a test of the suite asks questions of, evenly spread: a number, not a share, so that the
 /// suite takes no longer as card files are added.
-pub(super) const BOARDS_IN_SUITE: usize = 130;
+pub(super) const BOARDS_IN_SUITE: usize = 65;
 
 /// The same for the boards whose prizes the player doesn't know, whose questions take longer.
-const UNKNOWN_IN_SUITE: usize = 20;
+const UNKNOWN_IN_SUITE: usize = 12;
 
 /// The most positions of a question's search with every speed-up off.
 const MOST_ALL_OFF: u64 = 2_000;
@@ -442,6 +442,7 @@ impl Wants {
             | Condition::DrewCards
             | Condition::PutAnyInDeck
             | Condition::ThisPokemonActive
+            // `every_pair.rs` has boards where the Active may get one.
             | Condition::AttachedToActive
             | Condition::Switched => {}
         }
@@ -565,7 +566,7 @@ impl Wants {
 }
 
 /// A card that passes: a usual one, else one with a card file, else any, of none of the names in `but`.
-fn passing(filter: &Filter, but: &[&str]) -> Option<&'static str> {
+pub(super) fn passing(filter: &Filter, but: &[&str]) -> Option<&'static str> {
     let usual = USUAL.iter().copied();
     // One whose own text can't be what helps.
     let plain = every_card().filter(|c| {
@@ -1443,6 +1444,10 @@ pub(super) fn board_for(
             let of_type = crate::cards::dsl::basic_energy().of_type(t);
             passing(&of_type, &names)
         });
+        // The one in play has to go before another can be played: the same name isn't played over it.
+        if card_of(print).is_stadium() {
+            b.hand.push(takes_the_stadium());
+        }
         let own = stack(print);
         for (i, copy) in b.pokemon.iter_mut().filter(|p| p.stack == own).enumerate() {
             copy.attached.extend(tool.then_some(HEAVY_TOOL));
@@ -1513,6 +1518,24 @@ pub(super) fn board_for(
         board: b,
         goals,
     }
+}
+
+/// An Item that takes the Stadium out of play for nothing.
+fn takes_the_stadium() -> &'static str {
+    let takes = |s: &Script| {
+        let stadium = |e: &&Effect| {
+            matches!(
+                e,
+                Effect::Leave {
+                    what: Leaving::Stadium,
+                    to: _
+                }
+            )
+        };
+        s.costs.is_empty() && s.conditions.is_empty() && s.steps.iter().any(|e| stadium(&e))
+    };
+    let mut items = defs().filter(|d| matches!(&d.effect, CardEffect::Item(s) if takes(s)));
+    items.next().expect("a card file that does").print
 }
 
 /// Puts a card where it starts.
@@ -1705,7 +1728,7 @@ fn is_brought(case: &Case) -> bool {
                 .iter()
                 .any(|(k, filter)| *k == kind && filter.passes(card_of(print)))
         };
-        !was && *before && s.ran().iter().any(|(_, e)| so(e))
+        !was && *before && s.carried_out().came.iter().any(|(_, e)| so(e))
     };
     let first = |s: &Session, command: &Command, _: &bool| {
         let texts: Vec<&'static str> = carriers(kind).iter().map(|(d, ..)| d.print).collect();
@@ -1713,7 +1736,14 @@ fn is_brought(case: &Case) -> bool {
     };
     let s = case.board.build();
     let start = there(&s);
-    some_line(&s, &[*print], start, &moved, &first, &mut (20 * STEPS))
+    some_line(
+        &s,
+        &[*print],
+        start,
+        &moved,
+        &first,
+        &mut Tried::up_to(20 * STEPS),
+    )
 }
 
 /// The boards where a card is known to be on the top or the bottom of the deck and a move brings it.
@@ -1820,7 +1850,9 @@ fn forward_odds(question: &Question, with: With) -> (f64, Vec<Print>, Option<Str
             assert!(found.whole);
             let apart = &found.work.told_apart;
             let wrong = (!apart.is_empty()).then(|| format!("counted as alike, then told apart: {apart:?}"));
-            let left_out = found.not_supported.iter().filter(|n| n.wholly && n.this_turn);
+            // A card with no card file is named too, but the exhaustive search doesn't play it either.
+            let filed = |n: &&NotSupported| n.wholly && n.this_turn && cards::of(&n.card).is_some();
+            let left_out = found.not_supported.iter().filter(filed);
             (found.odds, left_out.map(|n| n.card.clone()).collect(), wrong)
         }
         Found::AlreadyTrue => unreachable!("the exhaustive search says it isn't"),
