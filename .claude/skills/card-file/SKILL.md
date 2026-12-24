@@ -515,7 +515,8 @@ card, unless no real card fits. Card-writer writes the rest of the batch.
    **The small boards** (`solver/src/solver/tests/every_word.rs`, `every_pair.rs`) take the new cards by
    themselves; a new `Effect` variant doesn't compile until `moves` there says, from its own fields and
    not from the description, which cards it moves. Then run what `docs/forward-search.md`, "When to run what" says, filtered to the
-   word or the card. A part of the new word that no board shows gets a board by hand (`by_hand` in `every_part.rs`).
+   word or the card. A part of the new word that no board shows gets a board by hand (`by_hand` in `every_part.rs`). So does
+   one the run lists under "shown by three cards" or "shown by two cards": those searches are the slow ones, and with its own board the part never gets there.
    **Solver facts** (`solver/facts.rs`, the line rules', until the switch): a new `Effect`
    variant fails to compile in `Effect::facts` and `Effect::inner`. Give it one arm: start from `..q` (does nothing the solver reads) and set
    each fact the effect has (each field's doc comment says what it means). Leave

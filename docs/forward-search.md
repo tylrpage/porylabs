@@ -334,7 +334,8 @@ stops the test.
 and need a description says, and each word whole, is left out alone (`Reader::without`), and some board's odds have to fall by more than
 thinning. A need is mostly met on a board made for the card, so there are also boards where what the text needs is in the
 deck and a Pokémon or a Supporter draws, and some **made by hand** (`by_hand`, all in the suite), with the odds worked out from the
-card text. A word added later that no board shows gets one there. Where another text on the board says the same as
+card text. A word added later that no board shows gets one there, and so does a part of it shown only by the boards of three
+cards or of two, which take the longest to search (owner, 2026-12-23). Where another text on the board says the same as
 a part, leaving the part out alone changes nothing: Dudunsparce's draw makes it worth using whatever its shuffle
 brings. Then the other is left out both times, so the odds with the part are compared with those with neither, and
 the run names these apart from the parts shown.
