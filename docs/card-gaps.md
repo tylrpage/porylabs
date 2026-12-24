@@ -119,6 +119,8 @@ file lands.
   Croconaw ASC-42, Weavile ASC-45, Raichu ASC-56, Dartrix POR-11, Probopass POR-38, Braixen CRI-12,
   Emolga CRI-30, Trubbish CRI-56, Shieldon PBL-61, Rust Syndicate Grunt PBL-81, Pikachu 30C-51,
   Miraidon 30C-62, Koraidon 30C-86, Minior 30C-124, Heatmor DLR-24, Jolteon DLR-32, Sharpedo DLR-62.
+- **A cost in play that isn't a card attached to the Pokémon itself** (`only_if` stops the build): Ange Floette
+  CRI-75 ("only if you discard a Prism Tower in play").
 - **A Tool and a Special Energy from the same Pokémon** (two `leaves_play` steps on one chosen Pokémon): Ruffian
   JTG-157.
 - **"You may" in an attack** (leave cards or not, "If you do, …", "and have this attack do n more
@@ -133,8 +135,10 @@ file lands.
 - **Values `leaves_play` doesn't take yet**: "Before doing damage, discard all Pokémon Tools from your
   opponent's Active Pokémon" (Seaking TWM-45, Mow Rotom SCR-8, Raticate POR-61, Zamazenta 30C-107, and
   more); a count of Energy **cards**, and damage "for
-  each card you discarded in this way" (Scizor ex TEF-111, Heatran TWM-123, Mega
-  Diancie ex PFL-41); an Energy for each heads (Klawf JTG-90, Lugia ex PRE-82); every Benched Pokémon
+  each card you discarded in this way" (Scizor ex TEF-111, Heatran TWM-123, Galvantula WHT-34, Ethan's Magcargo
+  ASC-24, Electivire DLR-31; from your Pokémon: Raging Bolt ex TEF-123, Mega Charizard X ex PFL-13; from your Benched
+  Pokémon: Jolteon ex PRE-30, Team Rocket's Mewtwo ex ASC-79; a count of Energy **cards** too: Mega Diancie ex PFL-41,
+  Sinistcha TWM-22 from your Pokémon); an Energy for each heads (Klawf JTG-90, Lugia ex PRE-82); every Benched Pokémon
   not chosen (Shiftry TEF-5).
 - **Damage to the new Active Pokémon after a switch in the same attack**: Mawile TEF-112
   (`every(active_pokemon(…))` panics until this is a word).
