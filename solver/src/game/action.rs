@@ -332,9 +332,9 @@ pub enum ChangeKind {
         cards: BTreeMap<Id, Print>,
         to: Viewer,
     },
-    /// The record no longer knows these cards' identities: the opponent moved a card the
-    /// viewer didn't see from a hand holding them (Academy at Night), so any of them may be
-    /// the one that went. A later reveal names them again.
+    /// The record no longer knows these cards' identities: a card left the opponent's hand
+    /// holding them for a hidden place, and the viewer didn't see which (Academy at Night), so
+    /// any of them may be the one that went. A later reveal names them again.
     Conceal {
         cards: Vec<Id>,
     },

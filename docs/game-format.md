@@ -123,7 +123,7 @@ when its identity is unknown to the viewer.
 | `toDeck` | `cards: id[]`, `pos` (`pool`/`top`/`bottom`/`bottomGroup`) | Into the pool ends the instances. `bottomGroup`: on the bottom as one group with no order inside (a hand shuffled first, Special Red Card's). |
 | `shuffle` | `player` | Known top and bottom cards rejoin the pool; their instances end. |
 | `reveal` | `cards: { id: print }`, `to` (`0`/`1`/`all`) | Makes identities known. |
-| `conceal` | `cards: id[]` | Makes identities unknown again: the opponent moved a card the viewer didn't see from a hand holding these known cards (Academy at Night's card to the top), so any of them may be the one that went. In a projection the viewer forgets them, so a later reveal names them again (owner, 2026-12-18). |
+| `conceal` | `cards: id[]` | Makes identities unknown again: a card left the opponent's hand for a hidden place and the viewer didn't see which (Academy at Night's card to the top), so any of these known cards of it may be the one that went ("Projection" has the one rule). In a projection the viewer forgets them, so a later reveal names them again (owner, 2026-12-18). |
 | `nameCard` | `id`, `card` | The record's owner says which card an unknown one is (`docs/adding-plays.md`, "Built: naming a card"). The record knows it from here on; no player does by this alone. `project` leaves it out of a player's view, their own record's too, until they have seen the card. Not `reveal`, which is somebody seeing it. |
 | `lookAtDeck` | `player`, `contents`?: `[print, count][]` | The player sees their whole deck (e.g. a search). Its known top and bottom cards rejoin the pool first, prints counted, as at the search's shuffle (M6a 21), so the search finds them like any other card; `contents` is the whole deck then. In the other player's projection it is a `shuffle` (they see the search, not the deck). Without `contents`: they saw it, but the record doesn't know all of it (a Live import with unknown prizes); the consistency check skips it. |
 | `switch` | `player`, `bench: id` | Swaps the Active with that Benched Pokémon. |
@@ -305,9 +305,18 @@ face down; into a public zone: everyone), `reveal` → `to`. When a card the pla
 seen enters a public zone or their own hand or pending zone (a prize taken, the opponent's
 played card), projection adds a `reveal` (to `all` or to the player), so the projected
 record still folds. A `nameCard` stays only for a card the player has had in sight, else it comes when they see
-it (their own prizes: at a deck search while they are prizes). A player's own record is projected for this alone. When some but not all of the opponent's hand goes into their deck (a `toDeck`:
-Academy at Night), projection first adds a `conceal` of the cards of that hand the player knew: any
-of them may be the one that went. The opponent's decklist is dropped.
+it (their own prizes: at a deck search while they are prizes). A player's own record is projected for this alone. The opponent's decklist is dropped.
+
+**A hand's known cards are forgotten only when the player didn't see which card left** (owner, #303).
+When some but not all of the opponent's hand goes to a hidden place (a `toDeck`, or a `move` into the
+prizes or face down into play during the setup), projection first adds a `conceal` of the cards of that
+hand the player knew: any of them may be the one that went. Not when the player saw it leave: they still
+know the others, and that card where it went, as far as the effect says (on the bottom, not once it is
+shuffled in). The record says so with a `reveal` to them of exactly the cards that leave, as the change
+just before: Paw-cket Pilfer's random card, or the Energy you choose with Energy Swatter, revealed on its
+own after the whole hand. A `reveal` of more than what leaves isn't enough, nor is having known the card:
+when the opponent picks one, face down, from a hand you know in full, you didn't see which left. An effect
+that shows which card leaves writes that `reveal`. A card being played (the pending zone) is face up.
 
 **Both players** (M5): the replay viewer's union of the two projections: every identity
 either player saw, nothing neither saw (prizes before their owner's first deck search, an

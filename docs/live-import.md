@@ -229,7 +229,8 @@ A per-card table in the importer, each entry tested against a real log:
   by name. An unnamed card the opponent moves from their hand to their deck is one you
   didn't see, so it's never asked: when cards stay in the hand, its known cards are
   concealed first (`conceal`, `docs/game-format.md`; owner, 2026-12-18), since any of them
-  may be the one that went. Your own unnamed card is a choice. An effect whose
+  may be the one that went. A card the log names is one you saw leave, so the rest of the hand stays
+  known: the projection's one rule (`docs/game-format.md`, "Projection"). Your own unnamed card is a choice. An effect whose
   text discards from the top of your deck ("discard the top … of your deck", Seek
   Inspiration) takes its discards off the top like a draw, known top cards first
   (`dipplin-academy-at-night`).

@@ -87,6 +87,8 @@ refused, saying why; what the rules forbid is not:
   they don't.
 - A known card put into the **prizes** by hand is one the player saw go in: it's face up in their list,
   and the odds never count it as in the deck.
+  The other player didn't see which card it was: from a hand they knew cards of, they forget those
+  (`docs/game-format.md`, "Projection").
 - Taking prizes in play when some are known this way and others aren't still stops the engine
   ("unsupported"), which M9.2 has to settle. The odds take unknown ones first.
 - After Change answers, a move the rebuilt table can't hold (its card is now a prize) is counted as lost.

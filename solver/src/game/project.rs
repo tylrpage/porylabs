@@ -259,7 +259,8 @@ fn project_action(
     begin_action(&mut progress.state, node, action)?;
     let face_down = face_down_now(&progress.state);
     for (c, change) in action.changes.iter().enumerate() {
-        changes.extend(conceal_hand(progress, change, viewer));
+        let before = c.checked_sub(1).map(|b| &action.changes[b]);
+        changes.extend(conceal_hand(progress, before, change, viewer, face_down));
         if let Some(projected) = project_change(progress, change, viewer, setting) {
             changes.push(projected);
         }
@@ -282,16 +283,24 @@ fn project_action(
     })
 }
 
-/// Some but not all cards of the other player's hand go into their deck (Academy at Night): the
-/// viewer doesn't see which, so any card of that hand they knew may be the one that went, and they
-/// know none of them now.
-fn conceal_hand(progress: &mut Progress, change: &Change, viewer: Player) -> Option<Change> {
-    let ChangeKind::ToDeck { cards, .. } = &change.kind else {
-        return None;
+/// Some but not all cards of the other player's hand go to a place the viewer can't see, and the viewer
+/// didn't see which (Academy at Night): any card of that hand they knew may be one that went, and they
+/// know none of them now. `before`: the change just before this one in the action.
+fn conceal_hand(
+    progress: &mut Progress,
+    before: Option<&Change>,
+    change: &Change,
+    viewer: Player,
+    face_down: bool,
+) -> Option<Change> {
+    let cards = match &change.kind {
+        ChangeKind::ToDeck { cards, .. } => cards,
+        ChangeKind::Move { cards, to } if hides(to.zone, face_down) => cards,
+        _ => return None,
     };
     let hand = &progress.state.players[1 - viewer as usize].hand;
     let some = cards.iter().any(|id| hand.contains(id));
-    if !some || hand.iter().all(|id| cards.contains(id)) {
+    if !some || hand.iter().all(|id| cards.contains(id)) || shown_leaving(before, cards, viewer) {
         return None;
     }
     let known: Vec<Id> = hand
@@ -307,6 +316,32 @@ fn conceal_hand(progress: &mut Progress, change: &Change, viewer: Player) -> Opt
         kind: ChangeKind::Conceal { cards: known },
         note: Note::default(),
     })
+}
+
+/// Whether a card moved from the other player's hand to `zone` is out of the viewer's sight there.
+fn hides(zone: Zone, face_down: bool) -> bool {
+    match zone {
+        Zone::Prizes | Zone::Deck | Zone::DeckTop | Zone::DeckBottom => true,
+        // The Pokémon put down during the setup.
+        Zone::Active | Zone::Bench => face_down,
+        // A card being played is face up.
+        Zone::Pending => false,
+        Zone::Hand
+        | Zone::Discard
+        | Zone::LostZone
+        | Zone::Stadium
+        | Zone::Stack { .. }
+        | Zone::Attached { .. } => false,
+    }
+}
+
+/// Whether the viewer saw which cards left: the change just before is a `reveal` to them of these cards
+/// and no other. A reveal of more (the whole hand) says what could leave, not what did.
+fn shown_leaving(before: Option<&Change>, cards: &[Id], viewer: Player) -> bool {
+    let Some(ChangeKind::Reveal { cards: shown, to }) = before.map(|b| &b.kind) else {
+        return false;
+    };
+    to.includes(viewer) && shown.len() == cards.len() && cards.iter().all(|id| shown.contains_key(id))
 }
 
 /// The change as the viewer sees it, or `None` if they don't see it at all. `setting`: the action sets
