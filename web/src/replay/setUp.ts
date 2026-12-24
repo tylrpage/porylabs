@@ -86,15 +86,15 @@ export function leftToPlace(
 const isUnknownPrize = (p: Placed, player: number) =>
   p.to.zone === 'prizes' && p.player === player && p.card === undefined
 
-/** `placed` with one more card at the spot. A known Prize card is one of those that were unknown. */
+/** `placed` with one more card at the spot, numbered `id`. A known Prize card is one of those that were unknown. */
 export function put(
   db: CardDb,
   placed: readonly Placed[],
   spot: Spot,
   player: number,
   print: string | null,
+  id: number,
 ): Placed[] {
-  const id = Math.max(0, ...placed.map((p) => p.id)) + 1
   const pokemon = print !== null && db.cardOfPrint(print)?.kind === 'pokemon'
   const to: Placed['to'] =
     spot.at === 'pokemon'
@@ -115,14 +115,15 @@ export function takeOff(placed: readonly Placed[], id: number): Placed[] {
 }
 
 /** `placed` with that Pokémon in the other of the Active Spot and the Bench; one already in the Active
- *  Spot switches with it. */
+ *  Spot switches with it. Special Conditions don't go to the Bench. */
 export function switchSpot(placed: readonly Placed[], id: number): Placed[] {
   const mon = placed.find((p) => p.id === id)!
   const to = mon.to.zone === 'active' ? 'bench' : 'active'
   return placed.map((p) => {
-    if (p.id === id) return { ...p, to: { zone: to } }
     const active = p.player === mon.player && p.to.zone === 'active'
-    return to === 'active' && active ? { ...p, to: { zone: 'bench' } } : p
+    if (p.id !== id && !(to === 'active' && active)) return p
+    const { conditions: _, ...rest } = p
+    return { ...rest, to: { zone: p.id === id ? to : 'bench' } }
   })
 }
 

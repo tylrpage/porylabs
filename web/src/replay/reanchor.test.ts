@@ -157,6 +157,29 @@ describe('moving changes by hand to a rebuilt record', () => {
     expect(none.record.nodes).toHaveLength(4)
   })
 
+  it('keeps every board set up from a position, saying from where while that node is there', () => {
+    const board = (setUpFrom: number) => ({
+      parent: null,
+      setUpFrom,
+      action: { type: 'setUp', player: 0, changes: [] },
+    })
+    const nodes = [...added.record.nodes, board(0), board(3), board(5)]
+    const withBoards = { ...added, record: { ...added.record, nodes } as GameRecord }
+    // Another card played third: node 0 and the branch (5, now 6) are there, node 3 isn't the same.
+    const out = moveAdded(
+      withBoards,
+      recordOf(imported[0], imported[1], play(12), end, turn(1)),
+      fits,
+    )
+    expect(out.lost).toBe(1)
+    const boards = out.record.nodes.filter((n) => n.action.type === 'setUp')
+    expect(boards.map((n) => [n.parent, n.setUpFrom])).toEqual([
+      [null, 0],
+      [null, undefined],
+      [null, 6],
+    ])
+  })
+
   it('takes a note on one along, to its new node, or loses it with the change', () => {
     const rebuilt = recordOf(imported[0], imported[1], play(12), end, turn(1))
     const { nodes } = moveAdded(added, rebuilt, fits)

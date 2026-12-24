@@ -156,6 +156,11 @@ pub struct Node {
     )]
     #[ts(optional, type = "number | null")]
     pub parent: Option<Option<usize>>,
+    /// On a set-up board filled from a position of this record (`game::set_up_from`): that node. The board
+    /// is a new game, whose `parent` is the start, so nothing but the page reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub set_up_from: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub label: Option<String>,
@@ -247,6 +252,15 @@ impl Record {
                     node: Some(i),
                     change: None,
                     message: format!("parent {p} is not an earlier node"),
+                });
+            }
+            if let Some(from) = node.set_up_from
+                && from >= i
+            {
+                return Err(RecordError {
+                    node: Some(i),
+                    change: None,
+                    message: format!("node {from}, which it was set up from, is not an earlier node"),
                 });
             }
         }

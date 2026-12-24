@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use super::action::{Action, ActionKind, Change, ChangeKind, ConditionKind, DeckPos, Loc, NewCard, Zone};
-use super::record::{Contents, Id, Player, Print, Record, RecordError};
+use super::record::{Contents, Id, PLACEHOLDER, Player, Print, Record, RecordError};
 use super::state::{CardInfo, Conditions, Deck, GameResult, Phase, PlayerState, Pokemon, State, Step};
 
 /// The turn a set-up board leaves the game in: the first that is neither player's first turn and the
@@ -523,7 +523,9 @@ fn take_from_contents(deck: &mut Deck, print: Option<&Print>) -> Result<(), Stri
     let Some(contents) = &mut deck.contents else {
         return Ok(());
     };
-    let Some(print) = print else {
+    // The placeholder stands for a Pokémon nobody named, unless the deck lists it.
+    let made_up = |p: &&Print| *p == PLACEHOLDER && !contents.iter().any(|(listed, _)| listed == *p);
+    let Some(print) = print.filter(|p| !made_up(p)) else {
         // The viewer doesn't know what left, so they no longer know what's in the pool.
         deck.contents = None;
         return Ok(());

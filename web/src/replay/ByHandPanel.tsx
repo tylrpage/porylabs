@@ -79,6 +79,7 @@ export default function ByHandPanel({
   onCondition,
   conditionsFor,
   onUndo,
+  onSetUp,
   placing,
 }: {
   tool: ByHandTool | null
@@ -99,6 +100,8 @@ export default function ByHandPanel({
   conditionsFor: number
   /** Takes back the last change; none when there is none on the line shown. */
   onUndo?: () => void
+  /** Starts a set-up board from the position shown; none where there is none to start. */
+  onSetUp?: () => void
   /** A set-up board's Place tool: the spots with no place to tap, or why it is off. */
   placing?: { spots: { label: string; open(): void }[] } | { off(): void }
 }) {
@@ -120,6 +123,11 @@ export default function ByHandPanel({
         <button type="button" disabled={!onUndo} onClick={onUndo}>
           Undo
         </button>
+        {onSetUp && (
+          <button type="button" onClick={onSetUp}>
+            Set up from here
+          </button>
+        )}
       </div>
       <fieldset className="by-hand-row" aria-label="Tools">
         {placing &&

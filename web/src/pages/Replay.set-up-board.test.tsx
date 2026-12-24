@@ -12,6 +12,7 @@ import {
   goHome,
   openFile,
   openReplay,
+  openSample,
   pickMenuItem,
   reloadReplay,
   savedReplay,
@@ -293,5 +294,112 @@ describe('odds on a set-up board', () => {
     const sheet = calculate()
     // The goal is asked again of the board as it is now.
     expect(await sheet.findByText('15%', {}, { timeout: 15_000 })).toBeInTheDocument()
+  })
+})
+
+describe('set up from here', () => {
+  const slider = () => screen.getByRole('slider', { name: 'Action' })
+  const goTo = (action: number) => fireEvent.change(slider(), { target: { value: String(action) } })
+  const log = () => {
+    press('Log')
+    return within(screen.getByRole('dialog', { name: 'Log' }))
+  }
+  /** What a player's side of the table says, but for what a tap would do there. */
+  const table = (player: string) =>
+    side(player)
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('aria-label') ?? b.textContent)
+      .map((name) => name!.replace(/, (tap|changed by).*/, ''))
+      .filter((name) => !/^(Deck|Bench$|Active Spot)/.test(name))
+
+  /** The sample Live game after the opponent's first attack: 10 damage on your Active. */
+  async function inAGame() {
+    openReplay()
+    await openSample(/PTCG Live game/)
+    goTo(20)
+    press('By hand')
+  }
+
+  it('starts a board with that table, ready to rearrange, and the game is unchanged', async () => {
+    await inAGame()
+    const { record: game } = await savedReplay()
+    const tables = [table('You'), table('Opponent')]
+    press('Set up from here')
+    expect([table('You'), table('Opponent')]).toEqual(tables)
+    expect(has(/^Active: .*10 damage/)).toBe(1)
+    expect(bar()).toMatch(/Set up: tap a place to put cards there/)
+    const { record } = await savedReplay()
+    const n = game.nodes.length
+    expect(record.nodes.slice(0, n)).toEqual(game.nodes)
+    expect(record.nodes).toHaveLength(n + 1)
+    expect(record.nodes[n]).toMatchObject({ parent: null, setUpFrom: 19 })
+    // Rearranged, it is still one placing.
+    press('Your Lost Zone')
+    pick(/Grass Energy/)
+    close()
+    expect((await savedReplay()).record.nodes).toHaveLength(n + 1)
+    expect(has(/^Lost Zone: 1 card/)).toBe(1)
+  })
+
+  it('the log goes from the game to its board and back', async () => {
+    await inAGame()
+    press('Set up from here')
+    expect(slider()).toHaveAttribute('max', '1')
+    fireEvent.click(log().getByRole('button', { name: /Back to where it was set up from/ }))
+    close()
+    expect(slider()).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Action 20 of/))
+    fireEvent.click(log().getByRole('button', { name: /Board set up from here/ }))
+    close()
+    expect(slider()).toHaveAttribute('max', '1')
+  })
+
+  it('Undo takes the board back until something on it was rearranged', async () => {
+    await inAGame()
+    const { record: game } = await savedReplay()
+    press('Set up from here')
+    press('Undo')
+    expect((await savedReplay()).record).toEqual(game)
+    expect(slider()).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Action 20 of/))
+    press('Set up from here')
+    press('Your Lost Zone')
+    pick(/Grass Energy/)
+    close()
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+    // A change by hand after it is undone as anywhere.
+    press('Damage')
+    tap(/^Active: /)
+    expect(has(/^Active: .*20 damage/)).toBe(1)
+    press('Undo')
+    expect(has(/^Active: .*10 damage/)).toBe(1)
+  })
+
+  it('is there after a reload, where it can still change', async () => {
+    await inAGame()
+    press('Set up from here')
+    const tables = [table('You'), table('Opponent')]
+    await savedReplay()
+    cleanup()
+    await reloadReplay()
+    await screen.findByRole('slider', { name: 'Action' })
+    // It opens where it was left: on the board, placing.
+    expect(slider()).toHaveAttribute('max', '1')
+    expect([table('You'), table('Opponent')]).toEqual(tables)
+    expect(bar()).toMatch(/Set up: tap a place/)
+    press('Your Lost Zone')
+    pick(/Grass Energy/)
+    close()
+    expect(has(/^Lost Zone: 1 card/)).toBe(1)
+  })
+
+  it('has the odds of the same table set up from the decklist', async () => {
+    await newBoard()
+    place(/^Active Spot, tap/, /Riolu/)
+    place(/^Hand, tap/, /Lillie/)
+    press('Damage')
+    tap(/^Active: Riolu/)
+    press('Set up from here')
+    expect(has(/^Active: Riolu, 10 damage/)).toBe(1)
+    // 8 of the 58 cards not seen, as on the board it came from ("weigh the chance a card is prized").
+    expect(await odds(/^Boss/)).toBe('14%')
   })
 })

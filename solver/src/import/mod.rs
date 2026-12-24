@@ -763,6 +763,7 @@ fn result(
             .actions
             .iter()
             .map(|a| Node {
+                set_up_from: None,
                 parent: None,
                 label: None,
                 called: false,

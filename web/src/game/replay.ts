@@ -60,10 +60,20 @@ export function isNewGameFromYourDecklist(record: GameRecord): boolean {
   return passive !== null && record.viewpoint === 1 - passive
 }
 
-/** Whether the record starts from a set-up board: its first action places every card
+/** Whether `node` is a set-up board: the first action of its line, which places every card
  *  (`docs/adding-plays.md`, "Set-up boards"). Only for how the page shows it. */
-export function isSetUpBoard(record: GameRecord): boolean {
-  return record.nodes[0]?.action.type === 'setUp'
+export function isSetUpBoard(record: GameRecord, node = 0): boolean {
+  return record.nodes[node]?.action.type === 'setUp'
+}
+
+/** An id no card of any node has: the next card made gets it. */
+export function nextCardId(record: GameRecord): number {
+  let next = 1
+  for (const { action } of record.nodes)
+    for (const c of action.changes)
+      if (c.type === 'draw' || c.type === 'fromDeck')
+        for (const { id } of c.cards) next = Math.max(next, id + 1)
+  return next
 }
 
 /** "You" / "Opponent" for a player record, "Player 1" / "Player 2" for an all-seeing one. */

@@ -2309,6 +2309,7 @@ impl<'c> Session<'c> {
         // The default parent is the previous node (or the start, for the first node).
         let parent = self.parent_for(index);
         self.record.nodes.push(Node {
+            set_up_from: None,
             parent,
             label: None,
             called: std::mem::take(&mut self.called),

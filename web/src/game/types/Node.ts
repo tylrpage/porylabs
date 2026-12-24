@@ -9,7 +9,12 @@ export type Node = {
  * Missing: the previous node (or the start, for the first node). `null`: the start.
  * A number: that earlier node. Three cases, so it's an `Option` of an `Option`.
  */
-parent?: number | null, label?: string, 
+parent?: number | null, 
+/**
+ * On a set-up board filled from a position of this record (`game::set_up_from`): that node. The board
+ * is a new game, whose `parent` is the start, so nothing but the page reads this.
+ */
+setUpFrom?: number, label?: string, 
 /**
  * The action's chance outcome was named (called) rather than left to luck.
  */

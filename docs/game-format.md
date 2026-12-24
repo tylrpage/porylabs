@@ -58,6 +58,8 @@ change old readers would misread, and add a migration from the previous version.
   named instead of leaving it to luck (`docs/engine.md`, "Commands, choices, chance"). The
   outcome itself is stored as ordinary changes; its probability is a query, never stored.
   Missing means `false`.
+- `"setUpFrom": 19` on a `setUp` node: the earlier node whose table the board was filled with (M9.1 07). Its `parent` is
+  `null`, so its state holds nothing of that game. Only the page reads it.
 - The **main line** follows each node's first child. Other children are branches, optionally
   with a `label`. Solver results (probabilities at a node) can go in an `annotations` object
   later; readers ignore keys they don't know.
@@ -105,7 +107,7 @@ Every action and change may also have:
 | `promote` | `player`, `pokemon` | New Active after a KO. |
 | `endTurn` | `player` | Usually `inferred` after an attack. |
 | `endGame` | `winner` (`0`/`1`/`null` for a tie), `reason` | `reason`: `prizes`, `noPokemon`, `deckOut`, `concede`, `other`. |
-| `setUp` | `player` | The placing of a set-up board for that player's turn (`docs/adding-plays.md`, "Set-up boards"): every card that isn't in the deck, by `fromDeck` changes only. Only as the first action. It happens in turn 2 and leaves the record at the start of turn 3, after the draw, `player` having gone first. An unknown Prize card has no `card`. |
+| `setUp` | `player` | The placing of a set-up board for that player's turn (`docs/adding-plays.md`, "Set-up boards"): every card that isn't in the deck, by `fromDeck` changes, then the damage counters (`counters`) and Special Conditions (`condition`) on the Pokémon. Only as the first action of its line. It happens in turn 2 and leaves the record at the start of turn 3, after the draw, `player` having gone first. An unknown card (a prize, or one in a hand) has no `card`. The placeholder is in no known deck list: once it is placed, what is left in that deck isn't known. |
 | `byHand` | | A change by hand (`docs/adding-plays.md`): the player wrote its `changes`, outside the rules. No `player`: it is no one's play, and uses none of the turn's limits. Damage counters go on with `counters` and come off with `heal`; a card moves with `move`, `fromDeck`, `toDeck` (then `shuffle`, for shuffled in) or `switch`, and may leave from under a Pokémon, which nothing else does. |
 
 ### Change types

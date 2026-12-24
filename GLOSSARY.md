@@ -291,8 +291,8 @@ shuffled away. A player knows it only once they have seen the card, and the odds
 _Avoid_: identify, fill in (that is an import's prize question), reveal (a player seeing a card)
 
 **Set-up board**:
-A position made by placing cards directly, to ask a question about. Its record is a new game whose
-first action places everything.
+A position made by placing cards directly, to ask a question about. It is a new game whose
+first action places everything: a record of its own, or a line of its own in the record it was set up from.
 _Avoid_: sandbox, custom board, scenario
 
 **Placing**:

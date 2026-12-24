@@ -142,7 +142,10 @@ export function moveAdded(
       const parent = was === null || was < same ? was : nodes.get(was)
       if (parent === undefined || refused.has(i)) continue
       nodes.set(i, out.length)
-      out.push({ ...old[i], parent })
+      // A board set up from a node that isn't there any more is still a board.
+      const { setUpFrom: from, ...node } = old[i]
+      const setUpFrom = from === undefined || from < same ? from : nodes.get(from)
+      out.push({ ...node, parent, ...(setUpFrom === undefined ? {} : { setUpFrom }) })
     }
     if (nodes.size === 0) break
     record = { ...rebuilt, nodes: out }

@@ -1240,4 +1240,4 @@ Added with the code that first writes them:
   deck it comes out of (M4 02; `docs/game-format.md`, "State").
 - `byHand`, the action for changes by hand, with free changes (M9.1 02).
 - `nameCard`, the change that names an unknown card for the record (M9.1 04).
-- `setUp`, the action that places the cards of a set-up board (M9.1 06).
+- `setUp`, the action that places the cards of a set-up board (M9.1 06), and `setUpFrom` on its node (M9.1 07).

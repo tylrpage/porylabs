@@ -37,7 +37,8 @@ export interface LogStep extends Described {
   focus: Focus
   /** For a Knock Out: whose Pokémon it was, and "Psyduck Knocked Out". */
   ko?: { owner: number; text: string }
-  /** Other children of this node's parent: branches off the line shown, or back to it. */
+  /** Other children of this node's parent: branches off the line shown, or back to it. And the boards
+   *  set up from this node; on such a board, the node it was set up from. */
   branches: { node: number; label: string }[]
 }
 
@@ -70,7 +71,12 @@ export function buildSteps(
     const after = states[k]
     const d = new Describer(record.viewpoint, before, after, lookup)
     const parent = k === 1 ? null : line[k - 2]
-    const siblings = childrenOf(record, parent)
+    const { setUpFrom } = record.nodes[node]
+    // A board set up from a position is a line of its own from the start: it is listed at that position.
+    const siblings = childrenOf(record, parent).filter(
+      (n) => record.nodes[n].setUpFrom === undefined,
+    )
+    const boards = record.nodes.flatMap((n, i) => (n.setUpFrom === node ? [i] : []))
     const turnOwner =
       after.turn === 0 || after.firstPlayer === null
         ? null
@@ -116,12 +122,18 @@ export function buildSteps(
       turnOwner,
       focus,
       ko,
-      branches: siblings
-        .filter((n) => n !== node)
-        .map((n) => ({
-          node: n,
-          label: n === siblings[0] ? 'Back to the main line' : (record.nodes[n].label ?? 'Branch'),
-        })),
+      branches: [
+        ...(setUpFrom === undefined
+          ? siblings
+              .filter((n) => n !== node)
+              .map((n) => ({
+                node: n,
+                label:
+                  n === siblings[0] ? 'Back to the main line' : (record.nodes[n].label ?? 'Branch'),
+              }))
+          : [{ node: setUpFrom, label: 'Back to where it was set up from' }]),
+        ...boards.map((n) => ({ node: n, label: 'Board set up from here' })),
+      ],
     })
   }
   return steps

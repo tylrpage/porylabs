@@ -1369,7 +1369,9 @@ function Viewer({
   const [noteOpen, setNoteOpen] = useState(false)
   // Node 0 of a new game from your decklist (docs/replay-viewer.md, The node 0 board).
   const newGame = isNewGameFromYourDecklist(record)
-  const board = isSetUpBoard(record)
+  // The set-up board the line shown starts with: the whole record, or one set up from a position of it.
+  const boardNode = mLine.length > 0 && isSetUpBoard(record, mLine[0]) ? mLine[0] : null
+  const board = boardNode !== null
   const start = newGame
     ? 'New game from your decklist'
     : board
@@ -1450,7 +1452,7 @@ function Viewer({
   // On a set-up board, open and placing: everything there is by hand.
   const [byHandOpen, setByHandOpen] = useState(board)
   const [toolPicked, setToolPicked] = useState<{ tool: ByHandTool; at: NoteAt } | null>(
-    board ? { tool: { tool: 'place' }, at: 0 } : null,
+    board ? { tool: { tool: 'place' }, at: boardNode } : null,
   )
   // Why a tap changed nothing, or what it did that the board doesn't show, until the next tap, tool or
   // move.
@@ -1461,8 +1463,11 @@ function Viewer({
   }
   // A card picked up is one of the position's: it's held only there.
   // The cards placed on a set-up board, while the placing can change.
-  const placed = useMemo(() => (board ? solver.placedCards(record) : null), [board, record, solver])
-  const placing = placed !== null && mNode === 0 ? placed : null
+  const placed = useMemo(
+    () => (boardNode === null ? null : solver.placedCards(record, boardNode)),
+    [boardNode, record, solver],
+  )
+  const placing = placed !== null && mNode === boardNode ? placed : null
   const tool: ByHandTool | null =
     toolPicked?.tool.tool === 'move' && toolPicked.at !== mNode
       ? { tool: 'move', held: null }
@@ -1476,11 +1481,12 @@ function Viewer({
   }
   /** The board with these cards placed. Every goal on it is asked again. */
   const placeCards = (cards: Placed[]) => {
-    if (!onEdit) return
+    if (!onEdit || boardNode === null) return
     try {
-      const edited = solver.placeCards(record, cards)
+      const edited = solver.placeCards(record, boardNode, cards)
       setTapSaid(null)
-      for (const g of goalBook.goals) goals.forget(g.id)
+      for (const g of goalBook.goals)
+        if (g.node !== null && comesAfter(record, g.node, boardNode)) goals.forget(g.id)
       onEdit({ record: edited, notes: replayNotes?.notes ?? [], goals: goalBook.goals })
     } catch (e) {
       setTapSaid({ at: mNode, text: (e as Error).message })
@@ -1504,9 +1510,10 @@ function Viewer({
       return setTapSaid({ at: mNode, text: `${cardName(db, print)} has no damage to take off` })
     addChange(() => solver.addByHand(record, mNode ?? undefined, [change]))
   }
-  /** Shows the record `edit` makes, at its new last node; or why it can't be made. */
-  const addChange = (edit: () => GameRecord) => {
-    if (!onEdit) return
+  /** Shows the record `edit` makes, at its new last node, and returns that; or says why it can't be
+   *  made. */
+  const addChange = (edit: () => GameRecord): number | null => {
+    if (!onEdit) return null
     try {
       const edited = edit()
       setTapSaid(null)
@@ -1515,9 +1522,26 @@ function Viewer({
       const added = edited.nodes.length - 1
       setTip(added)
       setPos(lineThrough(edited, added).indexOf(added) + 1)
+      return added
     } catch (e) {
       setTapSaid({ at: mNode, text: (e as Error).message })
+      return null
     }
+  }
+  /** "Set up from here": a board with the table shown, for the bottom player's turn, ready to rearrange. */
+  const setUpFromHere = () => {
+    if (mNode === null || !state) return
+    const added = addChange(() => solver.setUpFrom(record, mNode, bottom))
+    if (added === null) return
+    setToolPicked({ tool: { tool: 'place' }, at: added })
+    const placeKnown = state.players.some(({ deck }) =>
+      [...deck.top, ...deck.bottom].some((id) => state.cards[id]?.card),
+    )
+    if (placeKnown)
+      setTapSaid({
+        at: added,
+        text: 'Cards known on the top or bottom of a deck are only somewhere in it here',
+      })
   }
   /** Puts the picked-up card down, else the tool. */
   const cancelTool = () => (held ? hold(null) : setTool(null))
@@ -1588,9 +1612,23 @@ function Viewer({
   const newest = record.nodes.length - 1
   const namedHere =
     mNode !== null && record.nodes[mNode].action.changes.some((c) => c.type === 'nameCard')
+  // A board set up from a position goes whole, so only while nothing on it was rearranged.
+  const setUpAsItWas = useMemo(() => {
+    const from = record.nodes[newest]?.setUpFrom
+    if (from === undefined || !placing || boardNode !== newest) return false
+    try {
+      const before = { ...record, nodes: record.nodes.slice(0, newest) }
+      const again = solver.setUpFrom(before, from, bottom).nodes[newest]
+      return JSON.stringify(again) === JSON.stringify(record.nodes[newest])
+    } catch {
+      return false
+    }
+  }, [record, newest, placing, boardNode, bottom, solver])
   const canUndo =
     onEdit !== undefined &&
-    (namedHere || (record.nodes[newest]?.action.type === 'byHand' && mLine.includes(newest)))
+    (namedHere ||
+      setUpAsItWas ||
+      (record.nodes[newest]?.action.type === 'byHand' && mLine.includes(newest)))
   const undo = () => {
     if (!onEdit) return
     if (namedHere) {
@@ -1612,7 +1650,7 @@ function Viewer({
       notes: kept(replayNotes?.notes ?? []),
       goals: kept(goalBook.goals),
     })
-    const parent = parentOf(record, newest)
+    const parent = record.nodes[newest].setUpFrom ?? parentOf(record, newest)
     setTip(parent ?? undefined)
     setPos(parent === null ? 0 : lineThrough(edited, parent).indexOf(parent) + 1)
   }
@@ -2170,6 +2208,7 @@ function Viewer({
               // The opponent's, which most conditions go on, unless only yours is there.
               conditionsFor={state?.players[1 - bottom].active ? 1 - bottom : bottom}
               onUndo={canUndo ? undo : undefined}
+              onSetUp={mNode === null || placing ? undefined : setUpFromHere}
               placing={
                 !board
                   ? undefined

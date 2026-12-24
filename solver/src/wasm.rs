@@ -92,19 +92,30 @@ pub fn new_board(cards: &str, decklist: &str) -> Result<String, JsError> {
     Ok(board.to_json())
 }
 
-/// The cards placed on a set-up board, as a `Placed` JSON array (`game::placed_cards`), or `null` when the
-/// record isn't one or something was added after the placing.
+/// The record with a board to set up for `player`'s turn, filled with the table at `node` as they knew it, as
+/// its new last node, as JSON (`game::set_up_from`). Throws, saying why, when it can't be.
 #[wasm_bindgen]
-pub fn placed_cards(record: &str) -> Result<String, JsError> {
-    Ok(serde_json::to_string(&game::placed_cards(&parse(record)?).ok())?)
+pub fn set_up_from(record: &str, node: u32, player: u8) -> Result<String, JsError> {
+    let board =
+        game::set_up_from(&parse(record)?, node as usize, player).map_err(|e| JsError::new(&e.message))?;
+    Ok(board.to_json())
 }
 
-/// The set-up board with these cards (`Placed[]` as JSON) placed and no others, as JSON
+/// The cards placed on the set-up board at node `board`, as a `Placed` JSON array (`game::placed_cards`), or
+/// `null` when the node isn't one or something was added after the placing.
+#[wasm_bindgen]
+pub fn placed_cards(record: &str, board: u32) -> Result<String, JsError> {
+    let placed = game::placed_cards(&parse(record)?, board as usize);
+    Ok(serde_json::to_string(&placed.ok())?)
+}
+
+/// The record with these cards (`Placed[]` as JSON) placed on its set-up board at node `board` and no others, as JSON
 /// (`game::place_cards`). Throws, saying why, when the table or a deck can't hold them.
 #[wasm_bindgen]
-pub fn place_cards(record: &str, placed: &str) -> Result<String, JsError> {
+pub fn place_cards(record: &str, board: u32, placed: &str) -> Result<String, JsError> {
     let placed: Vec<game::Placed> = serde_json::from_str(placed)?;
-    let board = game::place_cards(&parse(record)?, placed).map_err(|e| JsError::new(&e.message))?;
+    let board =
+        game::place_cards(&parse(record)?, board as usize, placed).map_err(|e| JsError::new(&e.message))?;
     Ok(board.to_json())
 }
 

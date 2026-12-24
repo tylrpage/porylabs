@@ -1,5 +1,6 @@
 // What is at a tapped place of a set-up board, and the cards to put there (docs/adding-plays.md,
 // "Set-up boards"). It stays open while cards are picked, but for a spot that holds one.
+import { nextCardId } from '../game/replay.ts'
 import type { GameRecord } from '../game/solver.ts'
 import type { Placed } from '../game/types/Placed'
 import { useViewer, type ListItem, type ListSection } from './context.ts'
@@ -49,7 +50,7 @@ export default function SetUpDialog({
   const one = spot.at === 'stadium' || (spot.at === 'pile' && spot.zone === 'active')
   const full = one && here.length > 0
   const pick = (player: number, print: string | null) => () => {
-    onPlace(put(db, placed, spot, player, print))
+    onPlace(put(db, placed, spot, player, print, nextCardId(record)))
     if (one) onClose()
   }
   const off: ListItem[] = grouped(here.filter((p) => p !== pokemon)).map(({ card, ids }) => ({
@@ -118,7 +119,11 @@ export default function SetUpDialog({
               label: 'Already on their side',
               items: [...new Set(placed.filter((p) => p.player !== you).map((p) => p.card))]
                 .filter((print) => print !== undefined)
-                .filter((print) => fits(db.cardOfPrint(print)!, spot))
+                .filter((print) => {
+                  // A game's cards may be older than the card data.
+                  const card = db.cardOfPrint(print)
+                  return card && fits(card, spot)
+                })
                 .map((print) => ({ print, count: 1, pick: pick(1 - you, print) })),
             }}
             among={(card) => fits(card, spot)}

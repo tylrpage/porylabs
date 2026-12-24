@@ -668,6 +668,7 @@ pub fn after_taking_a_prize(s: Session<'static>) -> Session<'static> {
     let prize = s.state().players[0].prizes[0];
     let mut record = s.record().clone();
     record.nodes.push(Node {
+        set_up_from: None,
         parent: None,
         label: None,
         called: false,
@@ -698,6 +699,7 @@ pub fn after_the_opponent_takes_prizes(s: Session<'static>, count: u32) -> Sessi
     let taken: Vec<Id> = s.state().players[1].prizes[..count as usize].to_vec();
     let mut record = s.record().clone();
     record.nodes.push(Node {
+        set_up_from: None,
         parent: None,
         label: None,
         called: false,
@@ -727,6 +729,7 @@ pub fn after_the_opponent_takes_prizes(s: Session<'static>, count: u32) -> Sessi
 pub fn with_action(s: &Session, kind: ActionKind) -> Session<'static> {
     let mut record = s.record().clone();
     record.nodes.push(Node {
+        set_up_from: None,
         parent: None,
         label: None,
         called: false,

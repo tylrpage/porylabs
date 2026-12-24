@@ -859,6 +859,7 @@ mod tests {
                     })
                     .collect();
                 self.0.nodes.push(Node {
+                    set_up_from: None,
                     parent: None,
                     label: None,
                     called: false,

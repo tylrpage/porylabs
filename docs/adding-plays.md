@@ -5,7 +5,8 @@ changing the table by hand, setting up a board for a question, and recording a g
 it. Settled with the owner (grill, 2026-12-22/23); why it isn't Explore again:
 [ADR 0018](adr/0018-adding-plays-to-a-record.md). Milestones M9.1 to M9.3 in `ROADMAP.md`.
 Built so far: damage counters, moving cards and Special Conditions by hand, and naming an unknown card
-("By hand", Built), goals on a branch ("Branches and fixes"), and a board set up from a decklist ("Set-up boards", Built).
+("By hand", Built), goals on a branch ("Branches and fixes"), and a board set up from a decklist or from
+a position ("Set-up boards", Built).
 
 It is one feature: **adding actions to a record from the node you're on**. Trying another play,
 setting up a question and recording a game differ only in where you start and who picks the draws.
@@ -213,6 +214,25 @@ tapped place takes.
   Both are listed on the Calculate tab (`Session::unstated`), over the goals. They go once a whole turn was played.
 - The board is shown as your turn 2 with you first: a turn that is neither player's first.
 - Calculate waits for your Active Pokémon.
+
+**Built: Set up from here** (M9.1 07). A button beside Undo in the By hand panel, at every position but the start (and
+a board nothing was added to yet, which can still change itself). Rust's `game::set_up_from` makes the board.
+- **It is the same `setUp` action** as on a new board, on a **line of its own from the start** of the record. So its history
+  holds nothing of the game: what the game's turn used, when a Pokémon came into play and whether one was
+  Knocked Out last turn are answered as on any board, by the same queries. No rule asks which way a board was started.
+  The node says where it was set up from (`setUpFrom`), which only the page reads: the log links the position
+  and its boards both ways.
+- **It is your turn** (the bottom player's), whoever's turn the game was in.
+- **What is on it** is what that player knew there: their view of the record, and their prizes as replay knowledge has them,
+  so face down before their first deck search even where the record names them. A card nobody has named is placed as an unknown
+  one, in the prizes or either hand.
+- **Damage and Special Conditions** come along, as changes of the placing. A Pokémon that goes to the Bench loses its
+  Special Conditions.
+- **Not carried over:** where a card known to be on the top or bottom of a deck is (it is somewhere in the deck, and the
+  page says so), and before the first deck search, which cards must be in the deck and can't be prized. A board has no place for either.
+  In the setup, a Pokémon still face down to you isn't placed.
+- **Undo** takes the whole board back only while nothing on it was rearranged.
+- After Change answers a board stays, even when the position it came from is gone.
 
 ## When analysis is off
 

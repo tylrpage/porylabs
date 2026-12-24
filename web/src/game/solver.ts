@@ -62,12 +62,16 @@ export interface Solver {
   /** A board to set up from your decklist, for your turn: nothing placed but the unknown Prize cards
    *  and the opponent's placeholder Pokémon (docs/adding-plays.md, "Set-up boards"). */
   newBoard(db: CardDb, decklist: readonly (readonly [string, number])[]): GameRecord
-  /** The cards placed on a set-up board; null for any other record, and once something was added
-   *  after the placing. */
-  placedCards(record: GameRecord): Placed[] | null
-  /** The set-up board with these cards placed and no others. Throws, saying why, when the table or a
-   *  deck can't hold them. */
-  placeCards(record: GameRecord, placed: Placed[]): GameRecord
+  /** The record with a board to set up for `player`'s turn as its new last node, a line of its own,
+   *  filled with the table at `node` as they knew it. The turn starts afresh. Throws, saying why, when
+   *  it can't be. */
+  setUpFrom(record: GameRecord, node: number, player: number): GameRecord
+  /** The cards placed on the set-up board at node `board`; null for any other node, and once something
+   *  was added after the placing. */
+  placedCards(record: GameRecord, board: number): Placed[] | null
+  /** The record with these cards placed on its set-up board at node `board` and no others. Throws,
+   *  saying why, when the table or a deck can't hold them. */
+  placeCards(record: GameRecord, board: number, placed: Placed[]): GameRecord
   /** What the cards' texts ask at `node` that the record doesn't say. `cards`: the record's
    *  `analysisCards`. */
   unstated(record: GameRecord, node: number | undefined, cards: string): Unstated[]
@@ -175,9 +179,16 @@ const solver: Solver = {
     JSON.parse(
       wasm.new_board(JSON.stringify(cardDataFor(db, decklist, '')), JSON.stringify(decklist)),
     ) as GameRecord,
-  placedCards: (record) => JSON.parse(wasm.placed_cards(JSON.stringify(record))) as Placed[] | null,
-  placeCards: (record, placed) =>
-    JSON.parse(wasm.place_cards(JSON.stringify(record), JSON.stringify(placed))) as GameRecord,
+  setUpFrom: (record, node, player) =>
+    withNew(record, wasm.set_up_from(JSON.stringify(record), node, player)),
+  placedCards: (record, board) =>
+    JSON.parse(wasm.placed_cards(JSON.stringify(record), board)) as Placed[] | null,
+  placeCards: (record, board, placed) =>
+    withChanged(
+      record,
+      board,
+      wasm.place_cards(JSON.stringify(record), board, JSON.stringify(placed)),
+    ),
   unstated: (record, node, cards) =>
     JSON.parse(wasm.unstated(JSON.stringify(record), node, cards)) as Unstated[],
   isLiveLog: (text) => wasm.is_live_log(text),

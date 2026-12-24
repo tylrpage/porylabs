@@ -46,14 +46,12 @@ fn empty() -> Record {
 
 /// The board with these cards placed too, each with the number it is named by.
 fn with(record: &Record, more: &[(Id, u8, &str, Zone)]) -> Result<Record, String> {
-    let mut placed = placed_cards(record).unwrap();
-    placed.extend(more.iter().map(|&(id, player, card, to)| Placed {
-        id,
-        player,
-        card: Some(card.into()),
-        to,
-    }));
-    place_cards(record, placed).map_err(|e| e.message)
+    let mut placed = placed_cards(record, 0).unwrap();
+    placed.extend(
+        more.iter()
+            .map(|&(id, player, card, to)| Placed::new(id, player, Some(card.into()), to)),
+    );
+    place_cards(record, 0, placed).map_err(|e| e.message)
 }
 
 fn at_end(record: &Record) -> Session<'static> {
@@ -101,13 +99,13 @@ fn placing_reads_back_as_it_was_placed_and_survives_json() {
     let record = board();
     let record = Record::from_json(&record.to_json()).unwrap();
     assert_eq!(crate::game::check(&record), []);
-    let mut placed = placed_cards(&record).unwrap();
+    let mut placed = placed_cards(&record, 0).unwrap();
     assert_eq!(placed.len(), 12 + 10);
-    let again = place_cards(&record, placed.clone()).unwrap();
+    let again = place_cards(&record, 0, placed.clone()).unwrap();
     assert_eq!(again, record);
     // One taken off, and only that one is gone.
     placed.retain(|p| p.id != 109);
-    let state = fold(&place_cards(&record, placed).unwrap(), Some(0)).unwrap();
+    let state = fold(&place_cards(&record, 0, placed).unwrap(), Some(0)).unwrap();
     assert!(state.players[0].discard.is_empty());
     assert_eq!(state.players[0].hand.len(), 3);
 }
@@ -130,9 +128,9 @@ fn a_real_opponents_active_takes_the_placeholders_place_and_gives_it_back() {
         state.print_of(active).unwrap().to_string()
     };
     assert_eq!(prints(&placed), BUDEW);
-    let mut cards = placed_cards(&placed).unwrap();
+    let mut cards = placed_cards(&placed, 0).unwrap();
     cards.retain(|p| p.id != 50);
-    assert_eq!(prints(&place_cards(&placed, cards).unwrap()), PLACEHOLDER);
+    assert_eq!(prints(&place_cards(&placed, 0, cards).unwrap()), PLACEHOLDER);
 }
 
 #[test]
@@ -172,13 +170,13 @@ fn the_placing_cannot_change_once_something_was_added_after_it() {
     let taken = Taken::Card { card: 109 };
     let added = move_by_hand(&record, Some(0), &taken, Zone::Hand).unwrap();
     let why = "the placing can't change once something is added after it";
-    assert_eq!(placed_cards(&added).unwrap_err().message, why);
-    let placed = placed_cards(&record).unwrap();
-    assert_eq!(place_cards(&added, placed).unwrap_err().message, why);
+    assert_eq!(placed_cards(&added, 0).unwrap_err().message, why);
+    let placed = placed_cards(&record, 0).unwrap();
+    assert_eq!(place_cards(&added, 0, placed).unwrap_err().message, why);
     // A game that was played isn't a board.
     let game = Session::new_game(cards(), decklist(), crate::engine::Opponent::Passive, 1);
     assert_eq!(
-        placed_cards(game.record()).unwrap_err().message,
+        placed_cards(game.record(), 0).unwrap_err().message,
         "not a set-up board"
     );
 }
@@ -412,20 +410,17 @@ fn an_attack_that_may_have_been_used_stays_named_after_its_pokemon_left_the_acti
     );
 }
 
-/// The opponent's hand can hold cards nobody has seen: a hand nobody filled in isn't said to be empty.
+/// A hand can hold cards nobody has named: it isn't said to be empty. A Pokémon in play can't be one.
 #[test]
-fn the_opponents_hand_holds_unknown_cards_and_yours_cannot() {
-    let unknown = |player| {
-        let mut placed = placed_cards(&board()).unwrap();
-        placed.push(Placed {
-            id: 300,
-            player,
-            card: None,
-            to: Zone::Hand,
-        });
-        place_cards(&board(), placed)
+fn a_hand_holds_unknown_cards_and_the_table_cannot() {
+    let unknown = |player, to| {
+        let mut placed = placed_cards(&board(), 0).unwrap();
+        placed.push(Placed::new(300, player, None, to));
+        place_cards(&board(), 0, placed)
     };
-    let state = fold(&unknown(1).unwrap(), Some(0)).unwrap();
-    assert_eq!(state.players[1].hand.len(), 1);
-    assert!(unknown(0).is_err());
+    for (player, hand) in [(0, 4), (1, 1)] {
+        let state = fold(&unknown(player, Zone::Hand).unwrap(), Some(0)).unwrap();
+        assert_eq!(state.players[player as usize].hand.len(), hand);
+    }
+    assert!(unknown(1, Zone::Bench).is_err());
 }

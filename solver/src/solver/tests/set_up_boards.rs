@@ -7,9 +7,9 @@ use super::by_either_route::{at, odds_of};
 use super::described::in_play;
 use super::every_word::{Board, InPlayNow};
 use super::*;
-use crate::cards::testing::{DRAW_4_SUPPORTER, FILLER_STAGE_2 as F};
+use crate::cards::testing::{BLANK_SUPPORTER, DRAW_4_SUPPORTER, FILLER_STAGE_2 as F};
 use crate::engine::Command;
-use crate::game::{Placed, Zone, new_board, place_cards, placed_cards};
+use crate::game::{ChangeKind, Placed, Zone, add_by_hand, new_board, place_cards, placed_cards, set_up_from};
 use crate::solver::forward::{Found, forward};
 
 const BOSS: &str = "ASC-183";
@@ -41,18 +41,14 @@ fn set_up(played: &Session, prizes: bool) -> Record {
     let list = played.record().start.players[0].deck.contents.clone().unwrap();
     let game = Session::new_game_from_your_view(cards(), list, 1);
     let empty = new_board(game.record(), 0).unwrap();
-    let mut placed = placed_cards(&empty).unwrap();
+    let mut placed = placed_cards(&empty, 0).unwrap();
     if prizes {
         placed.retain(|p| p.player != 0);
     }
     let mut add = |ids: &[u32], player: usize, to: Zone| {
         for &id in ids {
-            placed.push(Placed {
-                id: id + 1000,
-                player: player as u8,
-                card: Some(state.print_of(id).unwrap().into()),
-                to,
-            });
+            let card = state.print_of(id).unwrap().into();
+            placed.push(Placed::new(id + 1000, player as u8, Some(card), to));
         }
     };
     let me = &state.players[0];
@@ -75,7 +71,7 @@ fn set_up(played: &Session, prizes: bool) -> Record {
             add(&pk.attached, player, Zone::Attached { on });
         }
     }
-    place_cards(&empty, placed).unwrap()
+    place_cards(&empty, 0, placed).unwrap()
 }
 
 #[test]
@@ -190,4 +186,117 @@ fn a_supporter_played_on_the_board_is_the_turns_supporter() {
         cards(),
         0
     ));
+}
+
+/// Every command offered there, with its verdict, each card by its name: two boards number theirs apart.
+fn offered(record: &Record, node: usize) -> Vec<String> {
+    let s = at(record, node);
+    let named = |number: &str| {
+        let card = number.parse().ok().and_then(|id| s.state().print_of(id));
+        card.unwrap_or(number).to_string()
+    };
+    let mut out: Vec<String> = Vec::new();
+    for (command, verdict) in s.legal_commands() {
+        let (mut line, mut number) = (String::new(), String::new());
+        for c in format!("{command:?}: {verdict:?}").chars() {
+            if c.is_ascii_digit() {
+                number.push(c);
+                continue;
+            }
+            if !number.is_empty() {
+                line += &named(&std::mem::take(&mut number));
+            }
+            line.push(c);
+        }
+        out.push(line);
+    }
+    out.sort();
+    out
+}
+
+/// One table set up from the decklist and from the game, whose turn has used its Supporter and its Energy:
+/// the same plays and the same odds, and neither is used on the board (#297).
+#[test]
+fn a_board_set_up_from_a_game_is_the_one_set_up_from_the_decklist() {
+    let attach = Goal::EnergyAttached {
+        pokemon: Some("Riolu".into()),
+        energy: vec!["Fighting".into()],
+        at_least: 2,
+    };
+    // The turn's draw goes back into the 10 cards of the deck, and 4 are drawn. With the prizes unknown,
+    // Boss's Orders is one of 16 cards, 6 of them prized.
+    let cases = [
+        (
+            vec![BLANK_SUPPORTER, FIGHTING],
+            in_hand(BOSS, 1),
+            false,
+            4.0 / 11.0,
+        ),
+        (
+            vec![BLANK_SUPPORTER, FIGHTING],
+            in_hand(BOSS, 1),
+            true,
+            10.0 / 16.0 * 4.0 / 11.0,
+        ),
+        (
+            vec![BLANK_SUPPORTER, FIGHTING, FIGHTING],
+            attach.clone(),
+            false,
+            1.0,
+        ),
+        (vec![BLANK_SUPPORTER, FIGHTING, FIGHTING], attach, true, 1.0),
+    ];
+    let mut wrong = Vec::new();
+    for (hand, goal, prizes_unknown, expected) in cases {
+        for asleep in [false, true] {
+            let what = format!("{goal:?}, prizes unknown {prizes_unknown}, asleep {asleep}");
+            let mut played = Board {
+                counters: 3,
+                asleep,
+                ..board(&hand, prizes_unknown)
+            }
+            .build();
+            let card = |s: &Session, print| crate::cards::testing::in_hand(s, print)[0];
+            let active = played.state().players[0].active.as_ref().unwrap().stack[0];
+            let supporter = card(&played, BLANK_SUPPORTER);
+            played.submit(Command::PlayCard { card: supporter }).unwrap();
+            let energy = card(&played, FIGHTING);
+            let onto_active = Command::AttachEnergy {
+                card: energy,
+                onto: active,
+            };
+            played.submit(onto_active).unwrap();
+            let game = played.record();
+            let end = game.nodes.len() - 1;
+            // The damage and the condition go on by hand on the board from the decklist.
+            let listed = set_up(&played, !prizes_unknown);
+            let pokemon = active + 1000;
+            let mut on_it = vec![ChangeKind::Counters { pokemon, count: 3 }];
+            on_it.extend(asleep.then_some(ChangeKind::Condition {
+                pokemon,
+                add: Some(crate::game::action::ConditionKind::Asleep),
+                remove: None,
+            }));
+            let listed = add_by_hand(&listed, Some(0), on_it).unwrap();
+            let from_game = set_up_from(game, end, 0).unwrap();
+            let ways = [("decklist", &listed, 1), ("game", &from_game, end + 1)];
+
+            let [a, b] = ways.map(|(_, record, node)| offered(record, node));
+            if a != b {
+                wrong.push(format!("{what}: the plays are {a:#?} and {b:#?}"));
+            }
+            // In the game both are used.
+            let in_game = odds_of(game, end, &goal);
+            if in_game != [0.0; 3] {
+                wrong.push(format!("{what}, in the game: {in_game:?}"));
+            }
+            for (way, record, node) in ways {
+                let odds = odds_of(record, node, &goal);
+                if odds.iter().any(|&o| !close(o, expected)) {
+                    wrong.push(format!("{what}, from the {way}: {odds:?}, not {expected}"));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }

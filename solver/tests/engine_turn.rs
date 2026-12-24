@@ -411,6 +411,7 @@ fn with_knock_out_after<'c>(cards: &'c Cards, record: &Record, last: usize, poke
     let mut record = record.clone();
     record.nodes.truncate(last + 1);
     record.nodes.push(game::record::Node {
+        set_up_from: None,
         parent: None,
         label: None,
         called: false,
@@ -454,6 +455,7 @@ fn actions_recorded_after_a_checkup_still_start_the_next_turn() {
     let mut record = s.record().clone();
     record.nodes.truncate(checkup + 1);
     record.nodes.push(game::record::Node {
+        set_up_from: None,
         parent: None,
         label: None,
         called: false,
