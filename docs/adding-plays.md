@@ -195,6 +195,10 @@ retreated, used an Ability or just played a Pokémon, set the board up before it
 
 The opponent has the placeholder Pokémon in the Active Spot until a real one is placed.
 
+**The dropdowns are for now** (owner, 2026-12-24): each goes once playing covers it, so that the log says what happened. Knocked Out
+last turn: play the opponent's attack. Supporter already played: play the Supporter on the board. Set up from here still copies both facts
+from the game, and shows them.
+
 **Starting on the opponent's turn** (owner, 2026-12-24; for M9.2, not built): a board may also be set up on the opponent's
 turn. You play their attack with the engine, end their turn, name your draw and ask on your own turn. What lasts into it
 (Itchy Pollen's Items, an attack that stops a retreat) and a Knock Out last turn then come from the history, with no
