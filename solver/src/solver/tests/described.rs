@@ -14,7 +14,7 @@ use crate::game::action::{ChangeKind, ConditionKind, DeckPos, Zone};
 use crate::solver::by_thinning::without_thinning_or;
 use crate::solver::describe::{Reader, Word};
 use crate::solver::forward::{Found, NotSupported, Odds, With, forward_with};
-use crate::solver::{Expand, Place, Print, Question, Thinning, odds_with_known_cards};
+use crate::solver::{Expand, GoalAnswer, Place, Print, Question, Thinning, odds_with_known_cards};
 
 const ABRA: &str = "MEG-54"; // Basic, Retreat Cost 1
 const KADABRA: &str = "MEG-55"; // Retreat Cost 1
@@ -326,7 +326,7 @@ const OPPONENTS: &str = "only the opponent's cards or Pokémon";
 
 /// The words whose hiding lowers no odds on these small boards, and why, or where they do.
 /// `every_part.rs` leaves out one part at a time, on more boards, and works out its reasons.
-pub(super) const NO_DIFFERENCE: [(&str, &str); 42] = [
+pub(super) const NO_DIFFERENCE: [(&str, &str); 43] = [
     ("EvolveEarly", EVERY_WORD),
     ("EvolveFromDeck", EVERY_WORD),
     ("if OpponentsActive", EVERY_WORD),
@@ -371,6 +371,7 @@ pub(super) const NO_DIFFERENCE: [(&str, &str); 42] = [
     ("Lasting", DAMAGE),
     ("Lockout", DAMAGE),
     ("Unclassified", "not known with nothing hidden"),
+    ("BenchThis", "not known with nothing hidden"),
     ("if SupporterPlayed", "not known with nothing hidden"),
     ("if DrewCards", ANOTHER_BOARD),
     ("if Switched", "`plays::a_switch_wants_a_pokemon_it_can_bring_in`"),
@@ -494,6 +495,92 @@ fn a_card_put_on_top_of_the_deck_is_not_known_and_named() {
             assert_eq!(named, [(card, true, what)]);
         }
     }
+}
+
+/// Going second, your turn 1 with Mega Audino ex (Colorless) Active and these in your hand; the rest is
+/// Hariyama.
+fn mega_audino_active(hand: &[&'static str]) -> Session<'static> {
+    const MEGA_AUDINO_EX: &str = "ASC-172";
+    let mut opening = vec![MEGA_AUDINO_EX];
+    opening.extend(hand);
+    opening.resize(7, HARIYAMA);
+    let mut list: Vec<(&str, u32)> = Vec::new();
+    super::can_attack::add(&mut list, &opening);
+    list.push((HARIYAMA, 53));
+    your_turn_1_going_second(contents(&list), &opening, 0, &[HARIYAMA; 6], HARIYAMA)
+}
+
+/// Talonflame ex's file with this as what its Ability does, still used from the hand.
+fn used_from_the_hand(does: impl Into<Script>) -> &'static CardDef {
+    let mut def = cards::of(TALONFLAME_EX).unwrap().clone();
+    let CardEffect::Pokemon(pokemon) = &mut def.effect else {
+        unreachable!("a Pokémon")
+    };
+    pokemon.ability = Some(cards::dsl::once_per_turn(does).used_from_your_hand());
+    Box::leak(Box::new(def))
+}
+
+/// The goal's odds by the forward search and by the line rules, with what each says it leaves out.
+fn both_solvers(s: &Session, goal: &Goal) -> [(f64, Vec<String>); 2] {
+    let odds = searched(s, goal, None);
+    let named = odds.not_supported.iter().filter(|n| n.this_turn);
+    let named = named.map(|n| format!("{}: {}", n.card, n.what)).collect();
+    let GoalAnswer::Odds {
+        odds: by_rules,
+        not_considered,
+        ..
+    } = super::line_rules::answer(s, goal)
+    else {
+        panic!("already true");
+    };
+    [(odds.odds, named), (by_rules, not_considered)]
+}
+
+/// An Ability used from the hand isn't described yet (#320): it is left out and named by both solvers,
+/// even where the engine shows it gets the goal, whether what it does is itself described (a draw) or not.
+#[test]
+fn an_ability_used_from_the_hand_is_not_known_and_named() {
+    use crate::cards::dsl::{draw, put_this_pokemon_onto_your_bench};
+    let s = mega_audino_active(&[TALONFLAME_EX]);
+    let named = format!("{TALONFLAME_EX}: an Ability used from the hand");
+    let left_out = [(0.0, vec![named]), (0.0, vec![TALONFLAME_EX.to_string()])];
+    let bench = in_play(TALONFLAME_EX, Place::Bench);
+    assert_eq!(plain(&s, &bench), Some(1.0));
+    assert_eq!(both_solvers(&s, &bench), left_out);
+    let more = in_hand(HARIYAMA, 6);
+    let draws = used_from_the_hand(draw(1));
+    cards::with_instead(draws, || {
+        assert_eq!(plain(&s, &more), None, "6 in hand already");
+        let more = in_hand(HARIYAMA, 7);
+        assert_eq!(plain(&s, &more), Some(1.0));
+        assert_eq!(both_solvers(&s, &more), left_out);
+    });
+    let benches = used_from_the_hand(put_this_pokemon_onto_your_bench());
+    cards::with_instead(benches, || assert_eq!(both_solvers(&s, &bench), left_out));
+}
+
+/// "Put this Pokémon onto your Bench" by itself, in an Item's text: not known either, and named.
+#[test]
+fn a_pokemon_put_onto_the_bench_by_its_own_text_is_not_known_and_named() {
+    let mut def = cards::of(UNCLASSIFIED_ITEM).unwrap().clone();
+    def.effect = CardEffect::Item(cards::dsl::put_this_pokemon_onto_your_bench().into());
+    cards::with_instead(Box::leak(Box::new(def)), || {
+        let s = mega_audino_active(&[UNCLASSIFIED_ITEM, RIOLU]);
+        let named = format!("{UNCLASSIFIED_ITEM}: a Pokémon put onto the Bench by its own Ability");
+        let left_out = [(1.0, vec![named]), (1.0, vec![UNCLASSIFIED_ITEM.to_string()])];
+        assert_eq!(both_solvers(&s, &in_play(RIOLU, Place::Bench)), left_out);
+    });
+}
+
+/// Only the use from the hand is left out: the card still evolves a Pokémon as the game says.
+#[test]
+fn a_card_with_an_ability_used_from_the_hand_still_evolves() {
+    use crate::cards::testing::with_discard_pile;
+    let stack = ["DLR-86", "DLR-87"]; // Fletchling, Fletchinder
+    let (mut s, _) = with_discard_pile(&[MAKUHITA], &[&stack], &[TALONFLAME_EX], &[]);
+    next_turn(&mut s, MAKUHITA);
+    let [(forward, _), (by_rules, _)] = both_solvers(&s, &in_play(TALONFLAME_EX, Place::Bench));
+    assert_eq!((forward, by_rules), (1.0, 1.0));
 }
 
 /// Your turn 2 going second: `active` Active (under it, what it evolved from, if given) and Riolu

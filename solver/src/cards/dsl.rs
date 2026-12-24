@@ -45,10 +45,20 @@ pub struct Ability {
     pub one_per_turn_named: Option<&'static str>,
     /// It requires the Pokémon using it to Knock Out itself: what Damp takes away.
     pub knocks_out_itself: bool,
+    /// Where the Pokémon is when its Ability is used. From the hand, the Pokémon in play has no
+    /// use of it, and nothing on the table takes it away.
+    pub used_from: UsedFrom,
     /// Its conditions, costs and steps. The card rule applies as for a card: it can't be used
     /// when its conditions or costs fail (`ConditionNotMet`) or every step would do nothing
     /// (`WouldHaveNoEffect`).
     pub script: Script,
+}
+
+/// Where a Pokémon is when its Ability is used.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UsedFrom {
+    InPlay,
+    Hand,
 }
 
 impl From<Script> for Ability {
@@ -59,6 +69,7 @@ impl From<Script> for Ability {
             may: false,
             one_per_turn_named: None,
             knocks_out_itself: false,
+            used_from: UsedFrom::InPlay,
             script,
         }
     }
@@ -120,6 +131,21 @@ impl Ability {
     /// Knock Out itself isn't a step yet (no card file in play needs it).
     pub fn knocks_out_itself(mut self) -> Ability {
         self.knocks_out_itself = true;
+        self
+    }
+
+    /// "Once during your turn, if this Pokémon is in your hand, …, you may use this Ability.": it is
+    /// used from the hand, by the same `UseAbility` command with the card's own id. In play it can't be
+    /// used (`NotInHand`). An effect that removes the Abilities of Pokémon in play doesn't reach a card
+    /// in the hand (TPCi Rules Team 2025-05-29, https://compendium.pokegym.net/ruling/2147/). Each copy
+    /// in the hand has its own use. No choice, no change of its own. Not known to the solver yet (#320).
+    /// Added by Talonflame ex DLR-88.
+    pub fn used_from_your_hand(mut self) -> Ability {
+        assert!(
+            self.trigger.is_none(),
+            "an Ability used from the hand is used by a command"
+        );
+        self.used_from = UsedFrom::Hand;
         self
     }
 }
@@ -663,12 +689,29 @@ pub fn choose_one<M: Into<Script>>(modes: impl IntoIterator<Item = M>) -> Effect
 /// of it runs. Taken, it does as much as it can: 2 Energy where the text says 3 is enough (TPCi Rules
 /// Team 2024-09-12, https://compendium.pokegym.net/ruling/2031/). Writes only what its steps write. A
 /// Trainer or an Ability that is nothing else would do nothing (`WouldHaveNoEffect`) when `step` would.
+///
+/// "You may search your deck for up to 2 cards and put them into your hand. Then, shuffle your deck."
+/// takes the search with what goes with it: `you_may(search(…).then(shuffle_deck()))`. The first step is
+/// the one that must do something; left, the deck isn't shuffled either. Added by Talonflame ex DLR-88.
 /// Not known to the solver yet (#321). Added by Wellspring Mask Ogerpon ex PRE-27.
-pub fn you_may(step: Effect) -> Effect {
+pub fn you_may(steps: impl Into<Script>) -> Effect {
+    let steps = steps.into();
+    assert!(
+        steps.conditions.is_empty() && steps.costs.is_empty() && !steps.steps.is_empty(),
+        "what the player may do is steps only"
+    );
     Effect::Modes {
-        modes: vec![vec![step]],
+        modes: vec![steps.steps],
         may: Some(0),
     }
+}
+
+/// "Put this Pokémon onto your Bench.": the card whose Ability is used from the hand
+/// (`.used_from_your_hand()`) goes onto its player's Bench, whatever its stage. It isn't played from
+/// the hand, so "when you play this Pokémon …" doesn't fire. No choice; one `move` to the Bench. With a
+/// full Bench it would do nothing. Not known to the solver yet (#320). Added by Talonflame ex DLR-88.
+pub fn put_this_pokemon_onto_your_bench() -> Effect {
+    Effect::BenchThis
 }
 
 impl Effect {
@@ -1951,6 +1994,14 @@ impl Filter {
     pub fn ex(mut self) -> Filter {
         assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
         self.all.push(Property::Ex);
+        self
+    }
+
+    /// "Mega Evolution Pokémon ex": a Pokémon ex with the Mega Evolution tag, of any stage (a Basic
+    /// one is one too). Added by Talonflame ex DLR-88.
+    pub fn mega_evolution_ex(mut self) -> Filter {
+        assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
+        self.all.push(Property::MegaEvolutionEx);
         self
     }
 }

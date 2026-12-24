@@ -48,7 +48,8 @@ impl Unread {
                 let all = state.players.iter();
                 let mut all = all.flat_map(|p| p.active.iter().chain(&p.bench));
                 let of = all.find(|pk| pk.stack.contains(pokemon));
-                of.and_then(|pk| pk.stack.last().copied())
+                // Used from the hand, the card itself.
+                Some(of.map_or(*pokemon, |pk| *pk.stack.last().expect("a Pokémon has cards")))
             }
             _ => None,
         };

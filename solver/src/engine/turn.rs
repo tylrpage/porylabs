@@ -409,6 +409,11 @@ pub(super) fn candidates(s: &Session, player: Player) -> Vec<Command> {
             commands.push(Command::UseAbility { pokemon });
         }
     }
+    for &card in hand {
+        if super::playing::ability_from_hand(s, player, card).is_some() {
+            commands.push(Command::UseAbility { pokemon: card });
+        }
+    }
     if super::playing::stadium_use(s).is_ok() {
         commands.push(Command::UseStadium);
     }

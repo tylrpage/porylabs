@@ -22,7 +22,8 @@
 use std::sync::LazyLock;
 
 use super::describe::{At, How, On, describe};
-use crate::cards::{self, Script};
+use crate::cards::dsl::UsedFrom;
+use crate::cards::{self, Ability, Script};
 use crate::engine::{
     AttachFrom, BenchOf, BenchedFrom, BenchedPokemon, Condition, Count, Effect, Filter, Leaving, LeavingFrom,
     LookTo, Property, Rest, Trigger, Whose,
@@ -257,6 +258,9 @@ impl Effect {
             Effect::Search {
                 to: Zone::DeckTop, ..
             } => EffectFacts::UNKNOWN,
+            // Not described yet (#320): a Pokémon into play that no card of the deck or the hand is
+            // chosen for.
+            Effect::BenchThis => EffectFacts::UNKNOWN,
             Effect::Search {
                 from,
                 filter,
@@ -550,6 +554,7 @@ impl Effect {
             Effect::Discard { .. }
             | Effect::Search { .. }
             | Effect::ShuffleDeck
+            | Effect::BenchThis
             | Effect::Look { .. }
             | Effect::SwitchActive { .. }
             | Effect::ShuffleHandIntoDeck { .. }
@@ -585,6 +590,17 @@ impl Effect {
             stack.extend(effect.inner().into_iter().rev());
         }
         out.into_iter()
+    }
+}
+
+/// An Ability's script, as the readers of scripts take it. One used from the hand isn't described yet
+/// (#320): it is read as one step nobody knows, whatever its own steps are, so that no reader takes it
+/// for one used in play or for one that does nothing.
+pub(crate) fn ability_script(ability: &'static Ability) -> &'static Script {
+    static NOT_KNOWN: LazyLock<Script> = LazyLock::new(|| Effect::Unclassified.into());
+    match ability.used_from {
+        UsedFrom::InPlay => &ability.script,
+        UsedFrom::Hand => &NOT_KNOWN,
     }
 }
 

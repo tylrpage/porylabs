@@ -766,7 +766,11 @@ fn play(s: &Session, command: &Command) -> Play {
         Command::PlayCard { card } => (3, print(card), None),
         Command::Evolve { card, onto } => (4, print(card), basic(onto)),
         Command::Retreat { to } => (5, basic(to), None),
-        Command::UseAbility { pokemon: id } => (6, pokemon(id).and_then(|p| print(p.stack.last()?)), None),
+        Command::UseAbility { pokemon: id } => match pokemon(id) {
+            Some(p) => (6, p.stack.last().and_then(print), None),
+            // From the hand.
+            None => (10, print(id), None),
+        },
         Command::UseStadium => (7, state.stadium.first().and_then(print), None),
         Command::Attack { .. } => (8, None, None),
         Command::EndTurn => (9, None, None),

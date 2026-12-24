@@ -54,6 +54,7 @@
 //! kinds, never names). Iono's shape (the hand to the bottom of the deck) isn't this one.
 
 use crate::card_data::{Card, Cards, Kind};
+use crate::cards::dsl::UsedFrom;
 use crate::cards::{self, CardEffect, Script};
 use crate::engine::Condition;
 use crate::engine::{Command, Effect};
@@ -317,7 +318,9 @@ impl Thin {
                 let no_ability = match effect {
                     None => true,
                     Some(CardEffect::Pokemon(pokemon)) => pokemon.ability.as_ref().is_none_or(|a| {
-                        a.trigger.is_none() && a.one_per_turn_named.is_some_and(|n| given.contains(&n))
+                        a.used_from == UsedFrom::InPlay
+                            && a.trigger.is_none()
+                            && a.one_per_turn_named.is_some_and(|n| given.contains(&n))
                     }),
                     Some(_) => false,
                 };
@@ -515,7 +518,12 @@ impl Thin {
             let Some(ability) = &pokemon.ability else {
                 continue;
             };
-            match ability.one_per_turn_named {
+            // Used from the hand, each copy may want a spot of its own.
+            let shared = match ability.used_from {
+                UsedFrom::InPlay => ability.one_per_turn_named,
+                UsedFrom::Hand => None,
+            };
+            match shared {
                 Some(n) if given.contains(&n) || names.contains(&n) => {}
                 Some(n) => {
                     names.push(n);

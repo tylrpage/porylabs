@@ -439,7 +439,7 @@ pub(super) fn listed_outs(
         let Some(CardEffect::Pokemon(pokemon)) = cards::of(&card.id).map(|def| &def.effect) else {
             continue;
         };
-        let Some(ability) = pokemon.ability.as_ref().filter(|a| a.trigger.is_none()) else {
+        let Some(ability) = pokemon.ability_in_play().filter(|a| a.trigger.is_none()) else {
             continue;
         };
         if !usable.iter().any(|u| std::ptr::eq(*u, &ability.script)) {
@@ -929,8 +929,7 @@ fn usable_script_any_turn(card: &Card, supporter_played: bool, given: &[&str]) -
         CardEffect::Item(script) => Some(script),
         CardEffect::Supporter(script) => (!supporter_played).then_some(script),
         CardEffect::Pokemon(pokemon) => pokemon
-            .ability
-            .as_ref()
+            .ability_in_play()
             .filter(|a| !a.one_per_turn_named.is_some_and(|n| given.contains(&n)))
             .map(|a| &a.script),
         CardEffect::Energy(e) => e.on_attach.as_ref().map(|t| &t.script),
@@ -969,7 +968,7 @@ pub(super) fn given_in_play(
         let leaves = super::reach::scripts_of(&cards::of(&card.id).unwrap().effect)
             .iter()
             .any(|s| super::reach::takes_from_play(s));
-        if let Some(ability) = &pokemon.ability
+        if let Some(ability) = pokemon.ability_in_play()
             && ability.trigger.is_none()
             && let Some(name) = ability.one_per_turn_named
             && !leaves
@@ -1108,7 +1107,7 @@ pub(super) fn usable_in_play_named(
     let ability_of = |pk: &crate::game::state::Pokemon| {
         let card = cards.of_print(state.print_of(*pk.stack.last()?)?)?;
         match &cards::of(&card.id)?.effect {
-            CardEffect::Pokemon(pokemon) => pokemon.ability.as_ref().filter(|a| a.trigger.is_none()),
+            CardEffect::Pokemon(pokemon) => pokemon.ability_in_play().filter(|a| a.trigger.is_none()),
             CardEffect::Item(_)
             | CardEffect::Supporter(_)
             | CardEffect::Energy(_)

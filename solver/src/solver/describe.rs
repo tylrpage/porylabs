@@ -20,7 +20,7 @@ use std::sync::LazyLock;
 
 use super::facts::ANY;
 use crate::card_data::{Card, Cards};
-use crate::cards::dsl::AttackRules;
+use crate::cards::dsl::{AttackRules, UsedFrom};
 use crate::cards::{
     self, Ability, AttachTrigger, BenchTrigger, CardDef, CardEffect, DamagedTrigger, EnergyEffect,
     PokemonEffect, Script,
@@ -932,11 +932,20 @@ impl Reader {
             one_per_turn_named,
             // What Damp reads: the engine's.
             knocks_out_itself: _,
+            used_from,
             script,
         } = ability;
         let mut limits = Vec::new();
         limits.extend(once_per_turn.then_some(Limit::EachPokemon));
         limits.extend(one_per_turn_named.map(Limit::Named));
+        let play = match used_from {
+            UsedFrom::InPlay => self.play(At::InPlay, script),
+            // Not described yet (#320), whatever it does.
+            UsedFrom::Hand => Play {
+                does: Does::not_known("an Ability used from the hand"),
+                ..self.play(At::Hand, script)
+            },
+        };
         Play {
             fires: trigger.as_ref().map(|trigger| match trigger {
                 Trigger::PutOntoBench(on) => put_onto_bench(on),
@@ -946,7 +955,7 @@ impl Reader {
                 },
             }),
             limits,
-            ..self.play(At::InPlay, script)
+            ..play
         }
     }
 }
@@ -1002,6 +1011,7 @@ pub(crate) fn describe(effect: &Effect) -> Does<'_> {
             Some((from, to)) => Does::moves([yours(filter, from, to, chosen(*count), count.max)]),
             None => Does::not_known(MOVED_ELSEWHERE),
         },
+        Effect::BenchThis => Does::not_known("a Pokémon put onto the Bench by its own Ability"),
         // The cards of a known place join the others.
         Effect::ShuffleDeck => Does::moves([yours(&ANY, At::PlaceInDeck, At::Deck, How::All, u32::MAX)]),
         Effect::Look {

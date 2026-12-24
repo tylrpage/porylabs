@@ -95,7 +95,7 @@ pub(super) fn scripts_of(effect: &'static CardEffect) -> Vec<&'static Script> {
     match effect {
         CardEffect::Item(script) | CardEffect::Supporter(script) => vec![script],
         CardEffect::Energy(e) => e.on_attach.iter().map(|t| &t.script).collect(),
-        CardEffect::Pokemon(p) => p.ability.iter().map(|a| &a.script).collect(),
+        CardEffect::Pokemon(p) => p.ability.iter().map(facts::ability_script).collect(),
         CardEffect::Tool | CardEffect::Stadium => Vec::new(),
     }
 }
@@ -261,9 +261,10 @@ impl<'a> Reacher<'a> {
         let fills_deck = effects.as_ref().is_none_or(|effects| {
             effects.iter().any(|effect| match effect {
                 CardEffect::Item(script) | CardEffect::Supporter(script) => fills_deck(script),
-                CardEffect::Pokemon(pokemon) => {
-                    pokemon.ability.as_ref().is_some_and(|a| fills_deck(&a.script))
-                }
+                CardEffect::Pokemon(pokemon) => pokemon
+                    .ability
+                    .as_ref()
+                    .is_some_and(|a| fills_deck(facts::ability_script(a))),
                 CardEffect::Energy(e) => e.on_attach.as_ref().is_some_and(|t| fills_deck(&t.script)),
                 CardEffect::Tool | CardEffect::Stadium => false,
             })
@@ -274,7 +275,7 @@ impl<'a> Reacher<'a> {
                 CardEffect::Pokemon(pokemon) => pokemon
                     .ability
                     .as_ref()
-                    .is_some_and(|a| takes_from_play(&a.script)),
+                    .is_some_and(|a| takes_from_play(facts::ability_script(a))),
                 CardEffect::Energy(e) => e.on_attach.as_ref().is_some_and(|t| takes_from_play(&t.script)),
                 CardEffect::Tool | CardEffect::Stadium => false,
             })
@@ -488,9 +489,10 @@ impl<'a> Reacher<'a> {
                 }
                 Some(CardEffect::Item(script)) => brings(script),
                 Some(CardEffect::Supporter(script)) => !supporter_used && brings(script),
-                Some(CardEffect::Pokemon(pokemon)) => {
-                    pokemon.ability.as_ref().is_some_and(|a| brings(&a.script))
-                }
+                Some(CardEffect::Pokemon(pokemon)) => pokemon
+                    .ability
+                    .as_ref()
+                    .is_some_and(|a| brings(facts::ability_script(a))),
             }
         });
         in_hand
@@ -499,9 +501,10 @@ impl<'a> Reacher<'a> {
                     self.card(state, id)
                         .and_then(|card| cards::of(&card.id))
                         .is_some_and(|def| match &def.effect {
-                            CardEffect::Pokemon(pokemon) => {
-                                pokemon.ability.as_ref().is_some_and(|a| brings(&a.script))
-                            }
+                            CardEffect::Pokemon(pokemon) => pokemon
+                                .ability
+                                .as_ref()
+                                .is_some_and(|a| brings(facts::ability_script(a))),
                             CardEffect::Item(_) | CardEffect::Supporter(_) => false,
                             CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium => false,
                         })
@@ -575,7 +578,10 @@ impl<'a> Reacher<'a> {
         };
         match cards::of(&card.id).map(|def| &def.effect) {
             Some(CardEffect::Item(script) | CardEffect::Supporter(script)) => rank(script),
-            Some(CardEffect::Pokemon(pokemon)) => pokemon.ability.as_ref().map_or(0, |a| rank(&a.script)),
+            Some(CardEffect::Pokemon(pokemon)) => pokemon
+                .ability
+                .as_ref()
+                .map_or(0, |a| rank(facts::ability_script(a))),
             Some(CardEffect::Energy(e)) => e.on_attach.as_ref().map_or(0, |t| rank(&t.script)),
             None | Some(CardEffect::Tool | CardEffect::Stadium) => 0,
         }

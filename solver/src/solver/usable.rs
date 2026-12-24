@@ -59,7 +59,7 @@ pub(super) fn uses(effect: &'static CardEffect) -> Vec<(&'static Script, Use)> {
                     triggered: a.trigger.is_some(),
                     once_per_turn: a.once_per_turn,
                 };
-                (&a.script, by)
+                (facts::ability_script(a), by)
             })
             .chain(p.attacks.iter().map(|(_, script)| (script, Use::Attack)))
             .collect(),

@@ -20,7 +20,7 @@
 //! decklist (`holes_of`). The list of how every card word is read is `words.md`, written from the
 //! descriptions (`describe.rs`).
 
-use crate::cards::dsl::AttackRules;
+use crate::cards::dsl::{AttackRules, UsedFrom};
 use crate::cards::{
     Ability, AttachTrigger, BenchTrigger, CardDef, CardEffect, DamagedTrigger, Provides, Script,
 };
@@ -300,6 +300,7 @@ pub(crate) fn effect(effect: &Effect) -> Sort {
             Whose::Opponents => Nothing(OPPONENTS),
         },
         Effect::OpponentDraws { count: _ } => Nothing(OPPONENTS),
+        Effect::BenchThis => Hole(Decklist, "a Pokémon put onto the Bench by its own Ability"),
         Effect::Modes { may: Some(_), .. } => Hole(Decklist, "a step the player may leave"),
         Effect::Modes { may: None, .. } => Read(Steps, "each mode's steps read as their own entry"),
         Effect::ThisTurn(e) => continuous(e),
@@ -457,6 +458,7 @@ fn property(property: &Property) -> Sort {
         | Property::Future
         | Property::Named(_)
         | Property::Ex
+        | Property::MegaEvolutionEx
         | Property::InName(_)
         | Property::NotNamed(_)
         | Property::NotOfType(_) => Read(As::Filter, DATA),
@@ -656,6 +658,7 @@ fn fields(e: &Effect, out: &mut Vec<Sort>) {
         Effect::ThisTurn(c) => continuous_fields(c, out),
         Effect::Lasting(l) => continuous_fields(&l.effect, out),
         Effect::ShuffleDeck
+        | Effect::BenchThis
         | Effect::ShuffleHandIntoDeck { .. }
         | Effect::EvolveSkippingStage1
         | Effect::EvolveFromDeck { .. }
@@ -718,9 +721,13 @@ fn ability(ability: &Ability, out: &mut Vec<Sort>) {
         may,
         one_per_turn_named,
         knocks_out_itself,
+        used_from,
         script: steps,
     } = ability;
     out.push(if *once_per_turn { ONCE } else { ACTIVATED });
+    if *used_from == UsedFrom::Hand {
+        out.push(Hole(Decklist, "an Ability used from the hand"));
+    }
     if let Some(t) = fires {
         out.push(trigger(t));
     }

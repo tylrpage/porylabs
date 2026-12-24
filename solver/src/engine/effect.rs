@@ -8,6 +8,7 @@
 
 mod attach;
 mod attack_damage;
+mod bench_this;
 mod counters;
 mod damage;
 mod devolve;
@@ -87,6 +88,9 @@ pub enum Effect {
         reveal: bool,
     },
     ShuffleDeck,
+    /// The card in the hand whose Ability is being used goes onto its player's Bench (Excited Dive).
+    /// It isn't played from the hand.
+    BenchThis,
     /// The player looks at the top `count` cards of their deck (all of them, with fewer): the known
     /// top cards, then the pool's, then the bottom ones, as a draw takes them. They put `take` of those
     /// that pass `filter` where `to` says (the hand, or their Pokémon, shared as an `Attach` shares
@@ -276,6 +280,7 @@ fn handler(effect: &Effect) -> &'static dyn Handler {
         Effect::Discard { .. } => &discard::Discard,
         Effect::Search { .. } => &search::Search,
         Effect::ShuffleDeck => &shuffle_deck::ShuffleDeck,
+        Effect::BenchThis => &bench_this::BenchThis,
         Effect::Look { .. } => &look::Look,
         Effect::SwitchActive { .. } => &switch_active::SwitchActive,
         Effect::ShuffleHandIntoDeck { .. } => &shuffle_hand_into_deck::ShuffleHandIntoDeck,

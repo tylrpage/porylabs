@@ -754,7 +754,8 @@ impl<'a> Keys<'a> {
             }
             Command::UseAbility { pokemon } => {
                 key = vec![6];
-                key.extend(card(*pokemon));
+                // One used from the hand goes into play.
+                key.extend(into_play(*pokemon));
             }
             Command::Attack { attack } => key = vec![7, *attack as u32],
             Command::EndTurn => key = vec![8],

@@ -233,7 +233,7 @@ pub(super) fn drawing_ability(card: &Card) -> Option<&'static Script> {
     let CardEffect::Pokemon(pokemon) = &cards::of(&card.id)?.effect else {
         return None;
     };
-    let ability = pokemon.ability.as_ref().filter(|a| a.trigger.is_none())?;
+    let ability = pokemon.ability_in_play().filter(|a| a.trigger.is_none())?;
     draws_for_player(&ability.script).then_some(&ability.script)
 }
 
@@ -243,7 +243,7 @@ fn turn_scripts(card: &Card) -> Vec<&'static Script> {
     match cards::of(&card.id).map(|def| &def.effect) {
         Some(CardEffect::Item(script) | CardEffect::Supporter(script)) => vec![script],
         Some(CardEffect::Energy(e)) => e.on_attach.iter().map(|t| &t.script).collect(),
-        Some(CardEffect::Pokemon(p)) => p.ability.iter().map(|a| &a.script).collect(),
+        Some(CardEffect::Pokemon(p)) => p.ability.iter().map(facts::ability_script).collect(),
         _ => Vec::new(),
     }
 }

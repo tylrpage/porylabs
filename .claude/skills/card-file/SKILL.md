@@ -172,7 +172,7 @@ card that added it. Read the doc comment before using a word.
 | `.on_bench()` (on `in_play` or `in_play_named`) | "if you have Lunatone on your Bench" (the Active doesn't count) | Solrock ASC-106 |
 | `when(condition, step)` | "If …, step" | Dudunsparce |
 | `choose_one([mode, mode, …])` | "Choose 1: • … • …" (each mode a script of steps; a mode that would do nothing isn't offered; `Mode` choice, none with one left) | Kieran |
-| `you_may(step)` | "You may shuffle 3 Energy attached to this Pokémon into your deck.": a step the player may leave, in a Trainer, an Ability or an attack (`Mode` choice, 0 or 1; offered only when `step` would do something as it is reached; taken, it does as much as it can). Not known to the solver until #321 | Wellspring Mask Ogerpon ex |
+| `you_may(step)` | "You may shuffle 3 Energy attached to this Pokémon into your deck.": a step the player may leave; "You may search your deck for up to 2 cards and put them into your hand. Then, shuffle your deck." takes the search with its shuffle, `you_may(search(…).then(shuffle_deck()))` (Talonflame ex: left, no shuffle), in a Trainer, an Ability or an attack (`Mode` choice, 0 or 1; offered only when `step` would do something as it is reached; taken, it does as much as it can). Not known to the solver until #321 | Wellspring Mask Ogerpon ex |
 | `.if_you_do(steps)` (on `you_may`) | "If you do, …": runs only when the step was taken; `damage_to` is put before cards that leave play. The step must be a `discard` from the hand or cards attached to this Pokémon, of a count that isn't "up to" (else it panics: a gap) | Wellspring Mask Ogerpon ex |
 
 **Conditions**
@@ -210,6 +210,7 @@ card that added it. Read the doc comment before using a word.
 | `search(Deck, filter, exactly(n), DeckTop)` | "Search your deck for 2 cards, shuffle your deck, then put those cards on top of it in any order": it shuffles the rest itself (no `shuffle_deck()` after it); with more than one card, a `DeckOrder` choice at a time, from the top down | Ciphermaniac's Codebreaking |
 | `search(Hand, filter, exactly(n), DeckTop)` | "put a card from your hand on top of your deck": a `Search` choice among the hand's cards, no shuffle, fine with an empty deck; the hand goes nowhere else so far | Academy at Night |
 | `shuffle_deck()` | Then, shuffle your deck. | Ultra Ball |
+| `put_this_pokemon_onto_your_bench()` | "Put this Pokémon onto your Bench." of an Ability used from the hand (`.used_from_your_hand()`): whatever its stage; not played from the hand, so "when you play this Pokémon" doesn't fire; full Bench: would do nothing. Not known to the solver until #320 | Talonflame ex |
 | `shuffle_hand_into_deck()` | shuffle your hand into your deck | Lillie's Determination |
 | `.each_player()` (on a shuffle of the hand or a draw) | "Each player …", yours first | Judge |
 | `draw(n)` | draw n cards | Lillie's Determination |
@@ -380,6 +381,7 @@ card that added it. Read the doc comment before using a word.
 | `.if_knocked_out_by(attack_damage())` | on `prize_cards`: "if … is Knocked Out by damage from an attack from your opponent's Pokémon"; `attack_damage().used_by(pokemon().tera())`: "… used by your Tera Pokémon" | Lillie's Pearl, Briar |
 | `.tera()` | on a filter: "Tera Pokémon" | Nighttime Mine |
 | `.ex()` | on a filter: "Pokémon ex" (Mega Evolution Pokémon ex too) | Brave Bangle |
+| `.mega_evolution_ex()` | on a filter: "Mega Evolution Pokémon ex", of any stage | Talonflame ex |
 | `.ancient()` | on a filter: "Ancient Pokémon" (a Pokémon card with the Ancient tag) | Ancient Booster Energy Capsule |
 | `.future()` | on a filter: "Future Pokémon" (a Pokémon card with the Future tag) | Reboot Pod |
 
@@ -390,6 +392,7 @@ card that added it. Read the doc comment before using a word.
 | `once_per_turn(script)` | "Once during your turn" (each Pokémon once; a bare script is an Ability with no limit) | Dudunsparce |
 | `.when_played_from_hand_to_bench()` | "when you play this Pokémon from your hand onto your Bench": the put-onto-a-Bench trigger for this Pokémon, onto your Bench, played from the hand (a `playBasic`; never Precious Trolley or Buddy-Buddy Poffin) | Meowth ex |
 | `.when_played_from_hand_to_evolve()` | "when you play this Pokémon from your hand to evolve 1 of your Pokémon" (Rare Candy too) | Kadabra |
+| `.used_from_your_hand()` | "Once during your turn, if this Pokémon is in your hand, …, you may use this Ability.": used from the hand by the same command, each copy its own; never in play (`NotInHand`), and what removes the Abilities of Pokémon in play doesn't reach it. Not known to the solver until #320 | Talonflame ex |
 | `.may()` | "you may use this Ability" (a `May` choice; triggered Abilities only) | Meowth ex |
 | `.knocks_out_itself()` | an Ability that requires the Pokémon using it to Knock Out itself (a mark Damp reads; the Knock Out isn't a step yet) | test-only Knock Out Draw Test Pokémon |
 | `.only_one_per_turn_named("Last-Ditch")` | "more than 1 Ability that has "Last-Ditch" in its name", or the whole name ("more than 1 Lunar Cycle Ability each turn") | Meowth ex |

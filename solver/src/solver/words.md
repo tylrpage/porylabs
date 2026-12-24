@@ -17,12 +17,14 @@ Each row is a value of the word's fields, and what its description says:
 
 What a card may do now, what it costs and which cards it takes at least are the engine's.
 
-**198 words: 117 read, 65 needing nothing, 16 not known for some value** (6 of those only for what they may bring besides what is read).
+**201 words: 118 read, 65 needing nothing, 18 not known for some value** (6 of those only for what they may bring besides what is read).
 
 ## Not known
 
 - `whenever_put_onto_bench` a script that moves or changes something: **not known**, though the rest of the part counts: what it does each time a Pokémon is put onto a Bench
-- `you_may`: **not known**: a step the player may leave, and what follows "If you do"
+- `used_from_your_hand`: **not known**: an Ability used from the hand
+- `you_may` `you_may(draw(1))`, `you_may(search(…).then(shuffle_deck()))`: **not known**: a step the player may leave, and what follows "If you do"
+- `put_this_pokemon_onto_your_bench`: **not known**: a Pokémon put onto the Bench by its own Ability
 - `if_you_do`: **not known**: a step the player may leave, and what follows "If you do"
 - `discard` from `Deck`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Discard`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `search` `Hand` to `DeckTop`, `Deck` to `DeckTop`: **not known**: cards put on top of the deck, in the order the player picks
@@ -195,7 +197,7 @@ The keys of a card file: what kind of play each part of the card is.
 </details>
 
 <details>
-<summary><b>Scripts and Abilities</b> (19 words: 9 read, 8 needing nothing, 2 not known for some value)</summary>
+<summary><b>Scripts and Abilities</b> (21 words: 9 read, 8 needing nothing, 4 not known for some value)</summary>
 
 The shape of a script or an Ability: its conditions, costs, steps, limits and triggers.
 
@@ -291,6 +293,13 @@ The shape of a script or an Ability: its conditions, costs, steps, limits and tr
 </details>
 
 <details>
+<summary><code>put_this_pokemon_onto_your_bench</code>: not known</summary>
+
+- **not known**: a Pokémon put onto the Bench by its own Ability
+
+</details>
+
+<details>
 <summary><code>then</code>: read</summary>
 
 - `draw(1).then(shuffle_deck())`: moves any card (yours), whichever come off the deck, at most 1: the deck → the hand; moves any card (yours), every one: a known place in the deck → the deck
@@ -301,6 +310,13 @@ The shape of a script or an Ability: its conditions, costs, steps, limits and tr
 <summary><code>usable_on_your_first_turn_going_first</code>: read</summary>
 
 - used from: the hand; limit: one Supporter a turn
+
+</details>
+
+<details>
+<summary><code>used_from_your_hand</code>: not known</summary>
+
+- **not known**: an Ability used from the hand
 
 </details>
 
@@ -330,7 +346,7 @@ The shape of a script or an Ability: its conditions, costs, steps, limits and tr
 <details>
 <summary><code>you_may</code>: not known</summary>
 
-- **not known**: a step the player may leave, and what follows "If you do"
+- `you_may(draw(1))`, `you_may(search(…).then(shuffle_deck()))`: **not known**: a step the player may leave, and what follows "If you do"
 
 </details>
 
@@ -876,7 +892,7 @@ What a `provided`, a `when`, an `instead` or a continuous effect's `.when` check
 </details>
 
 <details>
-<summary><b>Filters</b> (24 words: 24 read, 0 needing nothing, 0 not known for some value)</summary>
+<summary><b>Filters</b> (25 words: 25 read, 0 needing nothing, 0 not known for some value)</summary>
 
 Which cards a step takes or a need asks for: passed on as written, and whether a card passes is the engine's.
 
@@ -940,6 +956,13 @@ Which cards a step takes or a need asks for: passed on as written, and whether a
 <summary><code>hp_at_most</code>: read</summary>
 
 - a card that is `HpAtMost(70)`
+
+</details>
+
+<details>
+<summary><code>mega_evolution_ex</code>: read</summary>
+
+- a card that is `MegaEvolutionEx`
 
 </details>
 

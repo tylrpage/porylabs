@@ -388,7 +388,7 @@ fn written(print: &str, word: &str) -> bool {
         "Attach" => has("Attach { from: Zone(Discard)") || has("Attach { from: Zone(Hand)"),
         ATTACHED_TO => has("onto: Some"),
         // An effect of no fields, whose name a card's `Filter` may have too.
-        "ShuffleDeck" | "EvolveSkippingStage1" | "Unclassified" => has(word),
+        "ShuffleDeck" | "BenchThis" | "EvolveSkippingStage1" | "Unclassified" => has(word),
         _ => match word.strip_prefix("if ") {
             Some(condition) => {
                 let mut at = ["condition: ", "when: Some(", "instead: Some((", "unless: Some("].iter();

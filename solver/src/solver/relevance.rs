@@ -666,12 +666,13 @@ impl<'a> Relevance<'a> {
         text.clone()
     }
 
-    /// Whether what the player does by using this card from there is read: every play of its text
-    /// from there is supported. Of a Stadium, a Tool, an Energy or a Pokémon from the hand that is
-    /// only that the card has a file, or needs none (`unread.rs`): it gets into play by the
-    /// game's own play, and a part of it that isn't supported is left out there.
-    pub(super) fn is_read(&self, card: &Card, from: At) -> bool {
-        let used = |play: &Play| play.at == from && play.fires.is_none();
+    /// Whether what the player does by using this card's text from there is read: every play of its
+    /// text from there is supported. With no `from` the card gets into play by the game's own play (a
+    /// Pokémon or an Energy from the hand), whatever its text says of a use from the hand: that is read
+    /// when the card has a file, or needs none (`unread.rs`), and a part of it that isn't supported is
+    /// left out there. So it is of a Stadium or a Tool, which have no use from the hand in their text.
+    pub(super) fn is_read(&self, card: &Card, from: Option<At>) -> bool {
+        let used = |play: &Play| Some(play.at) == from && play.fires.is_none();
         !is_unread(card)
             && cards::of(&card.id).is_none_or(|def| {
                 let text = self.text(def);

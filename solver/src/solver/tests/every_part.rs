@@ -478,7 +478,8 @@ fn adds_to_their_bench(e: &Effect) -> bool {
         | Effect::EvolveFromDeck { .. }
         | Effect::Attach { .. }
         | Effect::Devolve { .. }
-        | Effect::ShuffleDeck => false,
+        | Effect::ShuffleDeck
+        | Effect::BenchThis => false,
         // One comes to the Bench as another leaves it.
         Effect::SwitchActive { .. } => false,
         // Never onto the Bench.

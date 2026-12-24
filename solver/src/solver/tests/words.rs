@@ -608,6 +608,7 @@ fn every_filter() -> Vec<(&'static str, Vec<(String, Filter)>)> {
         ("ancient", any_card().ancient()),
         ("future", any_card().future()),
         ("ex", any_card().ex()),
+        ("mega_evolution_ex", any_card().mega_evolution_ex()),
     ]
     .into_iter()
     .map(|(name, f)| (name, one(f)))
@@ -666,7 +667,11 @@ fn listed() -> Vec<Listed> {
     ] = [0, 1, 2, 3, 4, 5, 6, 7];
     let run = || Script::from(draw(1));
     let ability_file = |a: Ability| pokemon_file(Some(a), Vec::new());
-    let ability = |a: Ability| play(ability_file(a));
+    // What `run()` does is known: one that isn't, isn't by the Ability's own word.
+    let ability = |a: Ability| match described(ability_file(a.clone())).plays[0].does.not_known {
+        Some(not_known) => Row::NotKnown(not_known),
+        None => play(ability_file(a)),
+    };
     let plain = || Ability::from(run());
     let identity = |change: fn(&mut CardDef)| {
         let mut other = file(CardEffect::Item(run()));
@@ -933,8 +938,30 @@ fn listed() -> Vec<Listed> {
                 "a mark another card's restriction reads: the engine's",
             )),
         ),
+        word(
+            "used_from_your_hand",
+            scripts,
+            one(ability(plain().used_from_your_hand())),
+        ),
         word("choose_one", scripts, one(effect(choose_one([draw(1), draw(2)])))),
-        word("you_may", scripts, one(effect(you_may(draw(1))))),
+        word(
+            "you_may",
+            scripts,
+            rows([
+                ("`you_may(draw(1))`", effect(you_may(draw(1)))),
+                (
+                    "`you_may(search(…).then(shuffle_deck()))`",
+                    effect(you_may(
+                        search(Deck, any_card(), up_to(2), Hand).then(shuffle_deck()),
+                    )),
+                ),
+            ]),
+        ),
+        word(
+            "put_this_pokemon_onto_your_bench",
+            scripts,
+            one(effect(put_this_pokemon_onto_your_bench())),
+        ),
         word(
             "if_you_do",
             scripts,

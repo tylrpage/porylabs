@@ -136,6 +136,11 @@ file lands.
   step), and "If you do" after a step that isn't a discard from the hand or cards leaving this Pokémon.
   "You may discard 2 cards from your hand" with 1 in hand isn't offered, though by ruling 2031 it should be: no
   Standard card says it (cards.json, 2026-12-23).
+- **"You may search your deck for …. Then, shuffle your deck." in an attack** (`you_may(search(…).then(shuffle_deck()))`,
+  built, #307). Written with it: Talonflame ex DLR-88. It completes Noctowl TEF-127 with no other word.
+- **An Ability used from the hand** (`.used_from_your_hand()`, built, #307). Written with it: Talonflame ex DLR-88.
+  Still a gap: "if … your opponent has any Stage 2 Pokémon in play" (a condition on all the opponent's Pokémon),
+  Klinklang SCR-101; "when you are setting up to play", Cinderace MEG-28.
 - **"You may" in an attack**, cards not written yet, most played first: Metagross CRI-61 (also "Your opponent
   chooses the new Active Pokémon"), Unfezant TEF-135, Slowking PRE-19,
   Wooloo SCR-124, Mega Latias ex MEG-100, Drifloon 30C-73, Gholdengo SSP-131, Mega Manectric ex

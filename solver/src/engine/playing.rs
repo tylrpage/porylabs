@@ -8,6 +8,7 @@
 //! Using an activated Ability: `useAbility` names the Pokémon, and its script's steps run.
 
 use crate::card_data::{Card, Kind, has_in_name};
+use crate::cards::dsl::UsedFrom;
 use crate::cards::{self, Ability, CardEffect, PokemonEffect, Script};
 use crate::game::action::{ActionKind, ChangeKind, Zone};
 use crate::game::queries::{
@@ -116,15 +117,19 @@ fn tool_targets(s: &Session, player: Player) -> Vec<Id> {
 }
 
 /// The Ability of the player's Pokémon that `pokemon` is part of (its top card's), if it has
-/// a card file and no restriction removed it (the Has Ability query).
+/// a card file, is used in play and no restriction removed it (the Has Ability query); or that of the
+/// card `pokemon` in their hand, if it is used from there (no restriction reaches it: they read Pokémon
+/// in play).
 pub(super) fn ability(s: &Session, player: Player, pokemon: Id) -> Result<&'static Ability, Reason> {
     let me = &s.state.players[player as usize];
     let pk = me
         .active
         .iter()
         .chain(&me.bench)
-        .find(|pk| pk.stack.contains(&pokemon))
-        .ok_or(Reason::NotInPlay)?;
+        .find(|pk| pk.stack.contains(&pokemon));
+    let Some(pk) = pk else {
+        return ability_from_hand(s, player, pokemon).ok_or(Reason::NotInPlay);
+    };
     let top = pk
         .stack
         .last()
@@ -136,13 +141,27 @@ pub(super) fn ability(s: &Session, player: Player, pokemon: Id) -> Result<&'stat
     if let Some(reason) = crate::engine::continuous::ability_removed(s, pk.stack[0]) {
         return Err(reason);
     }
-    match cards::of(&top.id).map(|def| &def.effect) {
-        Some(CardEffect::Pokemon(PokemonEffect {
-            ability: Some(ability),
-            ..
-        })) => Ok(ability),
-        _ => Err(Reason::AbilityUnsupported),
+    let ability = ability_of(top).ok_or(Reason::AbilityUnsupported)?;
+    match ability.used_from {
+        UsedFrom::InPlay => Ok(ability),
+        UsedFrom::Hand => Err(Reason::NotInHand),
     }
+}
+
+/// The Ability this card's file gives it, wherever it is used from.
+fn ability_of(card: &Card) -> Option<&'static Ability> {
+    match &cards::of(&card.id)?.effect {
+        CardEffect::Pokemon(PokemonEffect { ability, .. }) => ability.as_ref(),
+        _ => None,
+    }
+}
+
+/// The Ability of a card in the player's hand, if its card file says it is used from there.
+pub(super) fn ability_from_hand(s: &Session, player: Player, card: Id) -> Option<&'static Ability> {
+    if !s.state.players[player as usize].hand.contains(&card) {
+        return None;
+    }
+    ability_of(s.card(card)?).filter(|ability| ability.used_from == UsedFrom::Hand)
 }
 
 /// Whether anything on the table still reads that the player's Pokémon `pokemon` is part of
@@ -168,7 +187,8 @@ pub(super) fn use_mark_read(s: &Session, player: Player, pokemon: Id) -> Option<
     Some(ability.once_per_turn && !covered)
 }
 
-/// Whether the player can use the Ability of their Pokémon that `pokemon` is part of now.
+/// Whether the player can use the Ability of their Pokémon that `pokemon` is part of now, or of the card
+/// `pokemon` in their hand.
 /// Reads only what the player can see.
 pub(super) fn check_ability(s: &Session, player: Player, pokemon: Id) -> Result<(), Reason> {
     let ability = ability(s, player, pokemon)?;

@@ -53,6 +53,8 @@ pub enum Property {
     Future,
     /// A Pokémon ex (Mega Evolution Pokémon ex too).
     Ex,
+    /// A Mega Evolution Pokémon ex, of any stage.
+    MegaEvolutionEx,
     /// These words in its name, whole words anywhere in it: "has "Team Rocket" in its name", and
     /// a trainer's Pokémon ("Lillie's Pokémon", with `Pokemon`).
     InName(&'static str),
@@ -188,6 +190,10 @@ impl Filter {
             }
             Property::Future => card.kind == Kind::Pokemon && card.tags.iter().any(|t| t == "Future"),
             Property::Ex => card.kind == Kind::Pokemon && card.tags.iter().any(|t| t == "ex"),
+            Property::MegaEvolutionEx => {
+                let tagged = |tag| card.tags.iter().any(|t| t == tag);
+                card.kind == Kind::Pokemon && tagged("MEGA") && tagged("ex")
+            }
             Property::InName(words) => has_in_name(&card.name, words),
             Property::Named(name) => card.name == *name,
             Property::NotNamed(name) => card.name != *name,
@@ -260,5 +266,22 @@ mod tests {
         assert!(!passes(energy(), MAKUHITA));
         assert!(!passes(energy(), RARE_CANDY));
         assert!(!passes(basic_energy(), MIST));
+    }
+
+    /// "Mega Evolution Pokémon ex" (Talonflame ex DLR-88): of any stage, never another Pokémon ex or a
+    /// Trainer that carries the tag.
+    #[test]
+    pub(in crate::engine) fn a_mega_evolution_pokemon_ex_is_of_any_stage_and_never_a_trainer() {
+        for (print, expected) in [
+            ("MEG-104", true),  // Mega Kangaskhan ex, Basic
+            ("PFL-84", true),   // Mega Lopunny ex, Stage 1
+            ("POR-62", false),  // Meowth ex
+            ("DLR-88", false),  // Talonflame ex
+            (MAKUHITA, false),  // Makuhita
+            ("DRI-181", false), // TM Machine, an Item with the tag
+            ("DLR-100", false), // Mega Rayquaza Cap, a Tool with the tag
+        ] {
+            assert_eq!(passes(pokemon().mega_evolution_ex(), print), expected, "{print}");
+        }
     }
 }

@@ -105,6 +105,7 @@ mod word_filter;
 
 const RIOLU: &str = "MEG-76"; // Basic
 const CIPHERMANIACS_CODEBREAKING: &str = "PRE-104"; // 2 cards from the deck on top of it
+const TALONFLAME_EX: &str = "DLR-88"; // An Ability used from the hand: onto the Bench
 const ACADEMY_AT_NIGHT: &str = "SFA-54"; // Stadium: a card from the hand on top of the deck
 const CROBAT: &str = "SFA-29"; // Stage 2, an Ability for a turn a named Supporter was played in
 const MAKUHITA: &str = "MEG-72"; // Basic

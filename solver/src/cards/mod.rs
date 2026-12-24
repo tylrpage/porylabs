@@ -207,6 +207,7 @@ const ALL: &[fn() -> CardDef] = &[
     dlr::kommo_o::def,
     dlr::mega_rayquaza_ex::def,
     dlr::pawmot::def,
+    dlr::talonflame_ex::def,
     jtg::blaziken_ex::def,
     ssp::archaludon_ex::def,
     asc::boss_s_orders::def,
@@ -529,6 +530,15 @@ pub struct PokemonEffect {
     pub ability: Option<Ability>,
     /// Its attacks' effects, by the attack's printed name. Attacks with no text need none.
     pub attacks: Vec<(&'static str, Script)>,
+}
+
+impl PokemonEffect {
+    /// Its Ability, if it is used in play (or fires there): not one used from the hand.
+    pub fn ability_in_play(&self) -> Option<&Ability> {
+        self.ability
+            .as_ref()
+            .filter(|ability| ability.used_from == dsl::UsedFrom::InPlay)
+    }
 }
 
 impl CardEffect {

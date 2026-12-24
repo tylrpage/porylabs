@@ -337,6 +337,34 @@ fn a_search_that_puts_cards_on_top_of_the_deck_is_read_as_no_kind_a_reader_knows
     assert!(to_hand.facts().known && to_hand.facts().search.is_some());
 }
 
+/// An Ability used from the hand (#307): its script is read as one step no reader knows, whatever it does,
+/// and so is a Pokémon put onto the Bench by its own text. Used in play, an Ability is read as before.
+#[test]
+fn an_ability_used_from_the_hand_is_read_as_no_kind_a_reader_knows() {
+    use crate::cards::dsl::*;
+    use crate::solver::facts::{ability_script, of_script};
+    let unknown = format!("{:?}", crate::engine::Effect::Unclassified.facts());
+    let facts = |ability: Ability| -> Vec<String> {
+        let ability: &'static Ability = Box::leak(Box::new(ability));
+        of_script(ability_script(ability))
+            .map(|f| format!("{f:?}"))
+            .collect()
+    };
+    assert_eq!(
+        facts(once_per_turn(draw(1)).used_from_your_hand()),
+        std::slice::from_ref(&unknown)
+    );
+    assert_eq!(facts(once_per_turn(draw(1))), [format!("{:?}", draw(1).facts())]);
+    assert_eq!(
+        format!("{:?}", put_this_pokemon_onto_your_bench().facts()),
+        unknown
+    );
+    let goal = in_hand(RIOLU, 1);
+    let needs = crate::solver::pieces::Needs::of(&goal);
+    let list = contents(&[(RIOLU, 4), (TALONFLAME_EX, 4), (FIGHTING, 52)]);
+    assert!(crate::solver::inert::Inert::new(cards(), &needs, Some(&list), true).is_none());
+}
+
 #[test]
 fn a_pokemon_an_attach_or_devolve_reads_in_play_is_read_in_play() {
     // Energy Attach Item reads Benched Fighting Pokémon, Devolve Item evolved Fighting ones:

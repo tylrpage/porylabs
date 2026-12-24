@@ -2646,7 +2646,7 @@ impl Rules<'_, '_> {
                 let CardEffect::Pokemon(pokemon) = &cards::of(&card.id)?.effect else {
                     return None;
                 };
-                Some((script, pokemon.ability.as_ref()?.one_per_turn_named))
+                Some((script, pokemon.ability_in_play()?.one_per_turn_named))
             })
             .collect();
         let decklist = s.record().start.players[player as usize].deck.contents.as_ref();
@@ -2775,7 +2775,7 @@ impl Rules<'_, '_> {
             let Some(CardEffect::Pokemon(pokemon)) = cards::of(&card.id).map(|def| &def.effect) else {
                 return;
             };
-            let activated = pokemon.ability.as_ref().filter(|a| a.trigger.is_none());
+            let activated = pokemon.ability_in_play().filter(|a| a.trigger.is_none());
             if activated.is_some_and(|a| draws_own(&a.script)) {
                 trace!(
                     "rule 5 leaves out {print}'s Ability ({at}): it has an effect no line rule classifies"
@@ -3172,7 +3172,7 @@ impl Rules<'_, '_> {
                     }
                 }
                 CardEffect::Pokemon(pokemon) => {
-                    if let Some(ability) = &pokemon.ability
+                    if let Some(ability) = pokemon.ability_in_play()
                         && ability.trigger.as_ref().is_some_and(Trigger::fires_on_playing_it)
                     {
                         candidates.push((Command::PlayBasic { card: id }, &ability.script, id));
@@ -3187,7 +3187,7 @@ impl Rules<'_, '_> {
                 continue;
             };
             if let Some(CardEffect::Pokemon(pokemon)) = cards::of(&card.id).map(|d| &d.effect)
-                && let Some(ability) = &pokemon.ability
+                && let Some(ability) = pokemon.ability_in_play()
                 && ability.trigger.is_none()
                 && usable.iter().any(|u| std::ptr::eq(*u, &ability.script))
             {
@@ -3312,7 +3312,7 @@ impl Rules<'_, '_> {
                         usable_script(card, supporter_played, &[], state, self.search.cards, player)?
                     }
                     CardEffect::Pokemon(pokemon) => {
-                        let ability = pokemon.ability.as_ref()?;
+                        let ability = pokemon.ability_in_play()?;
                         (ability.trigger.as_ref().is_some_and(Trigger::fires_on_playing_it))
                             .then_some(&ability.script)?
                     }
@@ -4185,7 +4185,9 @@ fn not_considered(cards: &crate::card_data::Cards, s: &Session, player: crate::g
             };
             let mut scripts: Vec<&Script> = match &def.effect {
                 CardEffect::Item(script) | CardEffect::Supporter(script) => vec![script],
-                CardEffect::Pokemon(pokemon) => pokemon.ability.iter().map(|a| &a.script).collect(),
+                CardEffect::Pokemon(pokemon) => {
+                    pokemon.ability.iter().map(super::facts::ability_script).collect()
+                }
                 CardEffect::Energy(e) => e.on_attach.iter().map(|t| &t.script).collect(),
                 CardEffect::Tool | CardEffect::Stadium => Vec::new(),
             };

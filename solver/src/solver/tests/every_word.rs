@@ -22,6 +22,7 @@ use super::every_pair::{STEPS, some_line, uses};
 use super::inert::{SOLROCK, SWITCH, contents};
 use super::*;
 use crate::card_data::{Card, Kind};
+use crate::cards::dsl::UsedFrom;
 use crate::cards::{self, BenchTrigger, CardDef, CardEffect, Script};
 use crate::engine::continuous::Role;
 use crate::engine::{
@@ -118,9 +119,10 @@ pub(super) fn scripts(def: &CardDef) -> Vec<(Used, &Script)> {
     match &def.effect {
         CardEffect::Item(s) | CardEffect::Supporter(s) => out.push((Used::FromHand, s)),
         CardEffect::Pokemon(p) => out.extend(p.ability.iter().map(|a| {
-            let used = match a.trigger {
-                None => Used::InPlay,
-                Some(Trigger::PutOntoBench(_) | Trigger::PlayedFromHandToEvolve) => Used::Played,
+            let used = match (&a.trigger, a.used_from) {
+                (None, UsedFrom::InPlay) => Used::InPlay,
+                (None, UsedFrom::Hand) => Used::FromHand,
+                (Some(Trigger::PutOntoBench(_) | Trigger::PlayedFromHandToEvolve), _) => Used::Played,
             };
             (used, &a.script)
         })),
@@ -129,6 +131,12 @@ pub(super) fn scripts(def: &CardDef) -> Vec<(Used, &Script)> {
     }
     out.extend(def.stadium_use.iter().map(|s| (Used::Stadium, s)));
     out
+}
+
+/// Whether it is a Pokémon whose Ability is used from the hand.
+fn used_from_hand(print: &str) -> bool {
+    let effect = cards::of(print).map(|def| &def.effect);
+    matches!(effect, Some(CardEffect::Pokemon(p)) if p.ability.as_ref().is_some_and(|a| a.used_from == UsedFrom::Hand))
 }
 
 /// A script's effects, those inside others too.
@@ -317,6 +325,8 @@ pub(super) fn moves(e: &Effect) -> Vec<(Kinds, Filter)> {
         Effect::HandToDeckBottom { whose: Whose::Yours } => {
             vec![((Spot::Hand, Spot::Deck, By::Choice), any())]
         }
+        // Only the card whose text it is: it brings no other card of a board.
+        Effect::BenchThis => Vec::new(),
         // No card of the player's moves. No catch-all: a new effect says which it is.
         Effect::HandToDeckBottom { .. }
         | Effect::SwitchActive { .. }
@@ -1356,13 +1366,14 @@ pub(super) fn board_for(
         b.counters += w.counters as u32;
         if w.skips_stage_1 {
             // The cheapest to retreat: an Asleep Active wakes up as it evolves, and can then retreat for
-            // the one Energy in the hand.
+            // the one Energy in the hand. Not one whose own text is used from the hand: that takes the card.
             let two = defs()
                 .map(|d| d.print)
                 .filter(|p| card_of(p).stage.as_deref() == Some("Stage 2") && *p != FILLER)
+                .filter(|p| !used_from_hand(p))
                 .min_by_key(|p| card_of(p).retreat.unwrap_or(0));
             let mut own = placed.iter().map(|(p, _)| *p);
-            let own = own.find(|p| card_of(p).stage.as_deref() == Some("Stage 2"));
+            let own = own.find(|p| card_of(p).stage.as_deref() == Some("Stage 2") && !used_from_hand(p));
             let two = own.or(two);
             if let Some(two) = two {
                 let basic = stack(two)[0];
@@ -1519,8 +1530,10 @@ fn put(
         below.pop();
         below
     };
+    // A second copy used from the hand needs the room there, not one to evolve from.
+    let own_way = copies > 1 && used_from_hand(print);
     let put_below = |b: &mut Board| {
-        if !below.is_empty() {
+        if !below.is_empty() && !own_way {
             match asleep {
                 true => b.pokemon[0].stack = below.clone(),
                 false => b.bench_up_to(copies, below.clone()),
@@ -2026,13 +2039,15 @@ fn a_search_played_to_shuffle_the_deck_takes_a_card_to_pay_with() {
 }
 
 /// The cards whose text isn't read: the Unclassified Item; until #319 describes it, those that put cards
-/// on top of the deck; until #321, those with a step the player may leave; and Crobat, which asks which
+/// on top of the deck; until #320, the one used from the hand; until #321, those with a step the player may
+/// leave; and Crobat, which asks which
 /// Supporter was played this turn.
-const NOT_READ: [&str; 6] = [
+const NOT_READ: [&str; 7] = [
     CROBAT,
     UNCLASSIFIED_ITEM,
     CIPHERMANIACS_CODEBREAKING,
     ACADEMY_AT_NIGHT,
+    TALONFLAME_EX,
     MAY_DISCARD_ITEM,
     MAY_DISCARD_POKEMON,
 ];

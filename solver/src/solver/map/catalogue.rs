@@ -163,7 +163,7 @@ impl Catalogue {
                 read(script, &Source::Trainer(print.clone()), &needs, &mut out);
             }
             if let CardEffect::Pokemon(pokemon) = &def.effect
-                && let Some(ability) = &pokemon.ability
+                && let Some(ability) = pokemon.ability_in_play()
             {
                 let source = Source::Ability {
                     print: print.clone(),

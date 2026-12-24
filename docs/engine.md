@@ -344,6 +344,12 @@ worked out from the history like the setup:
     during your turn" from the `abilities_used_this_turn` query, then the script's
     `ConditionNotMet` / `WouldHaveNoEffect` as for a played card). A triggered Ability is
     offered with `TriggeredAbility`: it isn't used by a command.
+    **From the hand** (#307): an Ability whose card file says it is used from the hand (Talonflame ex's
+    Excited Dive) is the same command and action with the card's own id, offered for each such card in
+    the player's hand. In play it is refused with `NotInHand`; a card in the hand whose Ability is used in
+    play stays `NotInPlay`. Ability removal reads Pokémon in play, so it doesn't stop one used from the hand
+    ([TPCi Rules Team, 2025-05-29](https://compendium.pokegym.net/ruling/2147/)). Putting itself onto the
+    Bench isn't playing it from the hand: "when you play this Pokémon" doesn't fire.
   - `EndTurn`.
 - **The passive opponent's turn**: `startTurn` with an unknown draw, then `endTurn`, with no
   pause.

@@ -880,16 +880,18 @@ impl<'a> Forward<'a, '_> {
         let state = s.state();
         let me = &state.players[self.search.player as usize];
         let (card, from) = match command {
-            Command::PlayCard { card }
-            | Command::PlayBasic { card }
+            Command::PlayCard { card } => (Some(*card), Some(At::Hand)),
+            Command::PlayBasic { card }
             | Command::Evolve { card, .. }
-            | Command::AttachEnergy { card, .. } => (Some(*card), At::Hand),
+            | Command::AttachEnergy { card, .. } => (Some(*card), None),
             Command::UseAbility { pokemon } => {
                 let mut mine = me.active.iter().chain(&me.bench);
-                let of = mine.find(|pk| pk.stack.contains(pokemon));
-                (of.and_then(|pk| pk.stack.last().copied()), At::InPlay)
+                match mine.find(|pk| pk.stack.contains(pokemon)) {
+                    Some(pk) => (pk.stack.last().copied(), Some(At::InPlay)),
+                    None => (Some(*pokemon), Some(At::Hand)),
+                }
             }
-            Command::UseStadium => (state.stadium.first().copied(), At::Stadium),
+            Command::UseStadium => (state.stadium.first().copied(), Some(At::Stadium)),
             // The game's own.
             Command::Retreat { .. }
             | Command::PlaceStart { .. }
@@ -931,8 +933,11 @@ impl<'a> Forward<'a, '_> {
             Command::UseAbility { pokemon } => {
                 let me = &state.players[self.search.player as usize];
                 let mut mine = me.active.iter().chain(&me.bench);
-                mine.find(|pk| pk.stack.contains(pokemon))
-                    .is_some_and(|pk| tried(Used::InPlay, pk.stack[pk.stack.len() - 1], false))
+                match mine.find(|pk| pk.stack.contains(pokemon)) {
+                    Some(pk) => tried(Used::InPlay, pk.stack[pk.stack.len() - 1], false),
+                    // Used from the hand.
+                    None => tried(Used::Played, *pokemon, false),
+                }
             }
             Command::Retreat { .. } => relevant.active,
             Command::UseStadium | Command::PlaceStart { .. } => true,

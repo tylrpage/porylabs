@@ -25,7 +25,8 @@ use super::every_word::{
 };
 use super::inert::{SOLROCK, SWITCH};
 use super::*;
-use crate::cards::{self, CardDef, CardEffect, Script, dsl};
+use crate::cards::dsl::UsedFrom;
+use crate::cards::{self, Ability, CardDef, CardEffect, Script, dsl};
 use crate::engine::continuous::{Role, Source, in_force};
 use crate::engine::{Command, Condition, ContinuousKind, Effect, InPlay, Pause, Pick, Restriction};
 use crate::game::Id;
@@ -50,7 +51,8 @@ fn ready(def: &CardDef) -> Vec<Spot> {
     let CardEffect::Pokemon(p) = &def.effect else {
         return vec![Spot::Hand];
     };
-    if p.ability.as_ref().is_some_and(|a| a.trigger.is_some()) {
+    let from_hand = |a: &Ability| a.trigger.is_some() || a.used_from == UsedFrom::Hand;
+    if p.ability.as_ref().is_some_and(from_hand) {
         return vec![Spot::Hand];
     }
     let asks_active = scripts(def)
@@ -493,7 +495,8 @@ pub(super) fn uses(s: &Session, command: &Command, cards: &[&'static str]) -> Ve
             Command::UseAbility { pokemon } => {
                 let mine = state.players[0].active.iter().chain(&state.players[0].bench);
                 let mut mine = mine.filter(|pk| pk.stack.contains(pokemon));
-                has(Used::InPlay) && mine.any(|pk| is(*pk.stack.last().unwrap()))
+                (has(Used::InPlay) && mine.any(|pk| is(*pk.stack.last().unwrap())))
+                    || (has(Used::FromHand) && state.players[0].hand.contains(pokemon) && is(*pokemon))
             }
             Command::UseStadium => has(Used::Stadium) && state.stadium.iter().copied().any(is),
             _ => false,
