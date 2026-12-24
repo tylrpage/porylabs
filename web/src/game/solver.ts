@@ -75,6 +75,9 @@ export interface Solver {
   /** The record with these cards placed on its set-up board at node `board` and no others. Throws,
    *  saying why, when the table or a deck can't hold them. */
   placeCards(record: GameRecord, board: number, placed: Placed[]): GameRecord
+  /** The record with damage counters and Special Conditions changed on the Pokémon of its set-up board at
+   *  node `board`, the placeholder too, as part of the placing. Throws, saying why, when it can't be. */
+  changePlaced(record: GameRecord, board: number, changes: Change[]): GameRecord
   /** The record with the deck of its set-up board at node `board`, started with an empty decklist, typed:
    *  `size` cards, `cards` among them and the rest blank. Throws, saying why, when it can't be. */
   typeDeck(record: GameRecord, board: number, cards: [string, number][], size: number): GameRecord
@@ -202,6 +205,12 @@ const solver: Solver = {
       ? (JSON.parse(json) as GameRecord)
       : withChanged(record, board, json)
   },
+  changePlaced: (record, board, changes) =>
+    withChanged(
+      record,
+      board,
+      wasm.change_placed(JSON.stringify(record), board, JSON.stringify(changes)),
+    ),
   typeDeck: (record, board, cards, size) =>
     JSON.parse(
       wasm.type_deck(JSON.stringify(record), board, JSON.stringify(cards), size),

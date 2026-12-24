@@ -71,6 +71,18 @@ const place = (at: RegExp, ...names: RegExp[]) => {
   pick(...names)
   if (screen.queryByRole('dialog')) close()
 }
+/** A change past the placing: your Active Pokémon goes to the Bench by hand. */
+const moveToBench = () => {
+  press('Move')
+  tap(/^Active: /)
+  press('Bench')
+}
+/** Two changes past the placing that leave the table as it was, but for the order of the Bench. */
+const benchAndBack = (name: string) => {
+  moveToBench()
+  tap(new RegExp(`^Bench: ${name}`))
+  tap(/^Active Spot/)
+}
 const bar = () => document.querySelector('.by-hand-bar output')!.textContent
 
 async function newBoard(list = LIST) {
@@ -100,7 +112,7 @@ async function aBoard() {
 }
 
 function expectTheBoard() {
-  expect(has(/^Active: Riolu, 1 Fighting Energy|^Active: Riolu, Fighting Energy/)).toBe(1)
+  expect(has(/^Active: Riolu,.* Fighting Energy/)).toBe(1)
   expect(has(/^Bench: Abra/)).toBe(1)
   expect(has(/^Mega Lucario ex/)).toBe(1)
   expect(has(/^Hassel/)).toBe(1)
@@ -142,8 +154,12 @@ describe('setting up a board', () => {
     tap(/^Deck/)
     expect(dialog().getByLabelText('Cards in it')).toBeInTheDocument()
     close()
-    press('Damage')
-    tap(/^Active: /, 'Opponent')
+    tap(/^Active Spot, tap/)
+    fireEvent.change(dialog().getByRole('searchbox', { name: 'Card name' }), {
+      target: { value: 'riolu' },
+    })
+    pick(/^Riolu/)
+    moveToBench()
     press('By hand')
     press('By hand')
     expect(bar()).toBe('By hand Pick a tool')
@@ -235,9 +251,8 @@ describe('setting up a board', () => {
 
   it('something added after it stops the placing until it is undone', async () => {
     await aBoard()
-    press('Damage')
-    tap(/^Active: Riolu/)
-    expect(has(/^Active: Riolu, 10 damage/)).toBe(1)
+    moveToBench()
+    expect(has(/^Bench: Riolu/)).toBe(1)
     press('Place')
     expect(bar()).toMatch(/The placing can’t change after something was added/)
     press('Undo')
@@ -245,6 +260,74 @@ describe('setting up a board', () => {
     place(/^Bench: Abra/, /Kadabra/)
     expect(has(/^Bench: Kadabra/)).toBe(1)
     expect((await savedReplay()).record.nodes).toHaveLength(1)
+  })
+
+  it('damage and Special Conditions are part of the placing, on the placeholder Pokémon too', async () => {
+    await aBoard()
+    for (const player of ['You', 'Opponent']) {
+      press('Damage')
+      tap(/^Active: /, player)
+      press('+50')
+      tap(/^Active: /, player)
+      press('−10')
+      tap(/^Active: /, player)
+      expect(has(/^Active: .*50 damage/, player)).toBe(1)
+      press('Conditions')
+      tap(/^Active: /, player)
+      press('Asleep')
+      press('Poisoned')
+      press('Confused')
+      expect(has(/^Active: .*Confused, Poisoned/, player)).toBe(1)
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+    }
+    // Placing goes on, and what was put on them stays.
+    press('Place')
+    place(/^Bench: Abra/, /Kadabra/)
+    expect(has(/^Bench: Kadabra/)).toBe(1)
+    for (const player of ['You', 'Opponent'])
+      expect(has(/^Active: .*50 damage.*Confused, Poisoned/, player)).toBe(1)
+    expect((await savedReplay()).record.nodes).toHaveLength(1)
+    // A real Pokémon in the placeholder's place starts with neither.
+    tap(/^Active: Opponent's Pokémon/, 'Opponent')
+    fireEvent.change(dialog().getByRole('searchbox', { name: 'Card name' }), {
+      target: { value: 'budew' },
+    })
+    pick(/^Budew/)
+    expect(has(/^Active: Budew/, 'Opponent')).toBe(1)
+    expect(has(/^Active: .*(damage|Confused|Poisoned)/, 'Opponent')).toBe(0)
+    // On the Bench yours keeps its damage only.
+    tap(/^Bench: Kadabra/)
+    press('Make it Active')
+    expect(has(/^Bench: Riolu.*50 damage/)).toBe(1)
+    expect(has(/Confused|Poisoned/)).toBe(0)
+  })
+
+  it('damage on a Pokémon with none to take off says so, and the placing goes on', async () => {
+    await aBoard()
+    press('Damage')
+    press('−10')
+    tap(/^Active: Riolu/)
+    expect(bar()).toBe('By hand Riolu has no damage to take off')
+    press('Place')
+    expect(bar()).toBe('By hand Set up: tap a place to put cards there')
+  })
+
+  it('damage and Special Conditions are changes by hand after something was added past the placing', async () => {
+    await aBoard()
+    moveToBench()
+    tap(/^Bench: Abra/)
+    tap(/^Active Spot/)
+    press('Damage')
+    tap(/^Active: Abra/)
+    press('Conditions')
+    tap(/^Active: Abra/)
+    press('Burned')
+    expect(has(/^Active: Abra.*10 damage.*Burned/)).toBe(1)
+    const { nodes } = (await savedReplay()).record
+    expect(nodes.map((n) => n.action.type)).toEqual(['setUp', ...Array(4).fill('byHand')])
+    press('Undo')
+    expect(has(/^Active: Abra.*Burned/)).toBe(0)
+    expect(has(/^Active: Abra.*10 damage/)).toBe(1)
   })
 })
 
@@ -297,8 +380,7 @@ describe('what already happened', () => {
   it('cannot change once something was added after the placing', async () => {
     await aBoard()
     state(FACTS[0], 'Yes')
-    press('Damage')
-    tap(/^Active: Riolu/)
+    moveToBench()
     for (const fact of FACTS) expect(dropdown(fact)).toBeDisabled()
     expect(FACTS.map(stated)).toEqual(['Yes', 'No'])
     press('Undo')
@@ -362,8 +444,7 @@ describe('your first turn', () => {
   it('cannot change once something was added after the placing', async () => {
     await aBoard()
     goFirst()
-    press('Damage')
-    tap(/^Active: Riolu/)
+    moveToBench()
     expect(box()).toBeDisabled()
     expect(going()).toBeDisabled()
     expect(stated('Going')).toBe('Going first')
@@ -381,8 +462,7 @@ describe('your first turn', () => {
     await screen.findByRole('slider', { name: 'Action' })
     expect(box()).toBeChecked()
     expect(stated('Going')).toBe('Going first')
-    press('Damage')
-    tap(/^Active: Riolu/)
+    moveToBench()
     press('Set up from here')
     expect(slider()).toHaveAttribute('max', '1')
     expect(box()).not.toBeChecked()
@@ -484,8 +564,7 @@ describe('with no decklist', () => {
     expect(dialog().getByLabelText('Cards in it')).toHaveValue(20)
     size(21)
     close()
-    press('Damage')
-    tap(/^Active: Riolu/)
+    benchAndBack('Riolu')
     press('Set up from here')
     // The other board has the same deck: this one's can't be typed.
     tap(/^Deck/)
@@ -497,14 +576,32 @@ describe('with no decklist', () => {
 })
 
 describe('a set-up board kept', () => {
+  /** 10 damage and Poisoned on both Active Pokémon, the opponent's placeholder too. */
+  const hurtBoth = () => {
+    for (const player of ['You', 'Opponent']) {
+      press('Damage')
+      tap(/^Active: /, player)
+      press('Conditions')
+      tap(/^Active: /, player)
+      press('Poisoned')
+    }
+    press('Place')
+  }
+  const expectHurt = () => {
+    for (const player of ['You', 'Opponent'])
+      expect(has(/^Active: .*10 damage.*Poisoned/, player)).toBe(1)
+  }
+
   it('is there after a reload, and an export and import, and can still change', async () => {
     await aBoard()
     fireEvent.click(screen.getByRole('checkbox', { name: 'This is my first turn' }))
+    hurtBoth()
     const { record } = await savedReplay()
     cleanup()
     await reloadReplay()
     await screen.findByRole('slider', { name: 'Action' })
     expectTheBoard()
+    expectHurt()
     const file = await exportReplay()
     forgetSaved()
     goHome()
@@ -513,6 +610,7 @@ describe('a set-up board kept', () => {
     await screen.findByRole('slider', { name: 'Action' })
     expect((await savedReplay()).record).toEqual(record)
     expectTheBoard()
+    expectHurt()
     expect(stated('Going')).toBe('Going second')
     place(/^Bench: Abra/, /Kadabra/)
     expect(has(/^Bench: Kadabra/)).toBe(1)
@@ -536,6 +634,7 @@ describe('a set-up board kept', () => {
     )
     await aBoard()
     fireEvent.click(screen.getByRole('checkbox', { name: 'This is my first turn' }))
+    hurtBoth()
     const { record } = await savedReplay()
     pickMenuItem('File', 'Share link…')
     fireEvent.click(within(shareDialog()).getByRole('button', { name: 'Create link' }))
@@ -545,6 +644,7 @@ describe('a set-up board kept', () => {
     openReplay(`/s/${id}`)
     await screen.findByRole('slider', { name: 'Action' })
     expectTheBoard()
+    expectHurt()
     expect(stated('Going')).toBe('Going second')
     expect((await savedReplay()).record).toEqual(record)
   })
@@ -711,12 +811,16 @@ describe('set up from here', () => {
     pick(/Grass Energy/)
     close()
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
-    // A change by hand after it is undone as anywhere.
+    // More damage is part of the placing too.
     press('Damage')
     tap(/^Active: /)
     expect(has(/^Active: .*20 damage/)).toBe(1)
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+    // A change by hand after it is undone as anywhere.
+    moveToBench()
+    expect(has(/^Active: .*20 damage/)).toBe(0)
     press('Undo')
-    expect(has(/^Active: .*10 damage/)).toBe(1)
+    expect(has(/^Active: .*20 damage/)).toBe(1)
   })
 
   it('is there after a reload, where it can still change', async () => {
@@ -744,6 +848,7 @@ describe('set up from here', () => {
     place(/^Hand, tap/, /Lillie/)
     press('Damage')
     tap(/^Active: Riolu/)
+    benchAndBack('Riolu')
     press('Set up from here')
     expect(has(/^Active: Riolu, 10 damage/)).toBe(1)
     // 8 of the 58 cards not seen, as on the board it came from ("weigh the chance a card is prized").

@@ -4,6 +4,7 @@
 
 use crate::cards::testing::{assert_checks, cards, in_hand};
 use crate::engine::{Command, Matters, Pause, Reason, Session, Unstated, UnstatedFact};
+use crate::game::action::ConditionKind;
 use crate::game::queries::{
     KnockedOutHow, abilities_used_this_turn, energy_attached_this_turn, entered_play_turn, has_seen_deck,
     knocked_out_last_turn, knocked_out_last_turn_that, last_evolved_turn, retreated_this_turn,
@@ -11,8 +12,8 @@ use crate::game::queries::{
 };
 use crate::game::record::{Contents, PLACEHOLDER, Record};
 use crate::game::{
-    BoardFacts, Going, Happened, Id, Placed, Taken, Zone, add_by_hand, fold, move_by_hand, new_board,
-    place_cards, placed_cards, set_up_from, state_facts,
+    BoardFacts, ChangeKind, Going, Happened, Id, Placed, Taken, Zone, add_by_hand, change_placed, fold,
+    move_by_hand, new_board, place_cards, placed_cards, set_up_from, state_facts,
 };
 
 const RIOLU: &str = "MEG-76";
@@ -180,6 +181,152 @@ fn the_placing_cannot_change_once_something_was_added_after_it() {
         placed_cards(game.record(), 0).unwrap_err().message,
         "not a set-up board"
     );
+}
+
+fn counters(pokemon: Id, count: u32) -> ChangeKind {
+    ChangeKind::Counters { pokemon, count }
+}
+
+fn heal(pokemon: Id, amount: u32) -> ChangeKind {
+    ChangeKind::Heal { pokemon, amount }
+}
+
+fn condition(pokemon: Id, add: Option<ConditionKind>, remove: Option<ConditionKind>) -> ChangeKind {
+    ChangeKind::Condition { pokemon, add, remove }
+}
+
+/// The board with each of these changed on it in turn, as the tools do.
+fn changed(record: &Record, changes: &[ChangeKind]) -> Record {
+    changes.iter().fold(record.clone(), |record, change| {
+        change_placed(&record, 0, vec![change.clone()]).unwrap()
+    })
+}
+
+/// A Pokémon's damage counters and its Special Conditions: Asleep, Confused or Paralyzed, Burned, Poisoned.
+fn on_it(record: &Record, pokemon: Id) -> (u32, Option<ConditionKind>, bool, bool) {
+    let state = fold(record, Some(0)).unwrap();
+    let mut in_play = state.players.iter().flat_map(|p| p.active.iter().chain(&p.bench));
+    let pk = in_play.find(|pk| pk.stack.contains(&pokemon)).unwrap();
+    let on = &pk.conditions;
+    (pk.counters, on.rotation, on.burned, on.poisoned)
+}
+
+fn opponents_active(record: &Record) -> Id {
+    let state = fold(record, Some(0)).unwrap();
+    state.players[1].active.as_ref().unwrap().stack[0]
+}
+
+const CLEAN: (u32, Option<ConditionKind>, bool, bool) = (0, None, false, false);
+
+#[test]
+fn damage_and_conditions_are_part_of_the_placing() {
+    use ConditionKind::{Asleep, Burned, Confused, Paralyzed, Poisoned};
+    let board = board();
+    for mon in [100, opponents_active(&board)] {
+        let steps = [
+            (counters(mon, 5), (5, None, false, false)),
+            (heal(mon, 20), (3, None, false, false)),
+            (condition(mon, Some(Poisoned), None), (3, None, false, true)),
+            (condition(mon, Some(Asleep), None), (3, Some(Asleep), false, true)),
+            // Rulebook, Special Conditions: Asleep, Confused and Paralyzed replace each other.
+            (
+                condition(mon, Some(Paralyzed), None),
+                (3, Some(Paralyzed), false, true),
+            ),
+            (
+                condition(mon, Some(Confused), None),
+                (3, Some(Confused), false, true),
+            ),
+            (
+                condition(mon, Some(Burned), None),
+                (3, Some(Confused), true, true),
+            ),
+            (condition(mon, None, Some(Confused)), (3, None, true, true)),
+            (condition(mon, None, Some(Poisoned)), (3, None, true, false)),
+            (condition(mon, None, Some(Burned)), (3, None, false, false)),
+            (heal(mon, 30), CLEAN),
+        ];
+        let mut record = board.clone();
+        for (change, expected) in steps {
+            record = changed(&record, std::slice::from_ref(&change));
+            assert_eq!(on_it(&record, mon), expected, "card {mon} after {change:?}");
+            assert_eq!(record.nodes.len(), 1, "{change:?}");
+            assert_eq!(crate::game::check(&record), [], "{change:?}");
+            assert_eq!(
+                Record::from_json(&record.to_json()).unwrap(),
+                record,
+                "{change:?}"
+            );
+            // Cards still go on, and it keeps what is on it.
+            let more = with(&record, &[(300, 0, FIGHTING, Zone::Attached { on: 104 })]).unwrap();
+            assert_eq!(on_it(&more, mon), expected, "placing on after {change:?}");
+        }
+        assert_eq!(
+            placed_cards(&record, 0).unwrap(),
+            placed_cards(&board, 0).unwrap()
+        );
+    }
+}
+
+#[test]
+fn what_is_on_a_placed_pokemon_goes_with_it() {
+    use ConditionKind::Poisoned;
+    let hurt =
+        |record: &Record, mon| changed(record, &[counters(mon, 4), condition(mon, Some(Poisoned), None)]);
+    // The placeholder's goes with it: a real Pokémon there starts with neither, and so does the next placeholder.
+    let record = hurt(&board(), opponents_active(&board()));
+    let real = with(&record, &[(50, 1, BUDEW, Zone::Active)]).unwrap();
+    assert_eq!(on_it(&real, 50), CLEAN);
+    let real = hurt(&real, 50);
+    let mut placed = placed_cards(&real, 0).unwrap();
+    placed.retain(|p| p.id != 50);
+    let again = place_cards(&real, 0, placed).unwrap();
+    assert_eq!(on_it(&again, opponents_active(&again)), CLEAN);
+    // To the Bench: the damage stays on it, and it has no Special Conditions there.
+    let mut placed = placed_cards(&real, 0).unwrap();
+    let mon = placed.iter_mut().find(|p| p.id == 50).unwrap();
+    mon.to = Zone::Bench;
+    mon.conditions.clear();
+    let benched = place_cards(&real, 0, placed).unwrap();
+    assert_eq!(on_it(&benched, 50), (4, None, false, false));
+    assert_eq!(on_it(&benched, opponents_active(&benched)), CLEAN);
+}
+
+#[test]
+fn what_cannot_be_changed_on_the_placing_is_refused_and_the_facts_stay() {
+    use ConditionKind::Asleep;
+    let record = saying(YES, None);
+    let after = changed(&record, &[counters(100, 1)]);
+    assert_eq!(after.nodes[0].action.kind, record.nodes[0].action.kind);
+    for (what, change) in [
+        ("a card in the hand", counters(106, 1)),
+        ("no damage to take off", heal(100, 10)),
+        ("no such condition on it", condition(100, None, Some(Asleep))),
+        ("a Benched Pokémon", condition(104, Some(Asleep), None)),
+        ("another kind of change", ChangeKind::Shuffle { player: 0 }),
+    ] {
+        assert!(change_placed(&record, 0, vec![change]).is_err(), "{what}");
+    }
+    let added = add_by_hand(&record, Some(0), vec![counters(100, 1)]).unwrap();
+    assert_eq!(
+        change_placed(&added, 0, vec![counters(100, 1)])
+            .unwrap_err()
+            .message,
+        "the placing can't change once something is added after it"
+    );
+}
+
+/// The Checkup rule (rulebook, Paralyzed): it ends after its owner's next turn. One set up before your turn
+/// ends with that turn, and the opponent's lasts until the end of theirs.
+#[test]
+fn paralysis_set_up_on_a_board_ends_as_any_does() {
+    use crate::game::queries::paralysis_ends;
+    let board = board();
+    let theirs = opponents_active(&board);
+    let on = |mon| condition(mon, Some(ConditionKind::Paralyzed), None);
+    let state = fold(&changed(&board, &[on(100), on(theirs)]), Some(0)).unwrap();
+    assert_eq!(paralysis_ends(&state, 100), Some(state.turn));
+    assert_eq!(paralysis_ends(&state, theirs), Some(state.turn + 1));
 }
 
 #[test]

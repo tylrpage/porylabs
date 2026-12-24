@@ -296,7 +296,7 @@ first action places everything: a record of its own, or a line of its own in the
 _Avoid_: sandbox, custom board, scenario
 
 **Placing**:
-That first action: which card is where on a set-up board. It can change until something is added after it.
+That first action: which card is where on a set-up board, and the damage and Special Conditions on its Pokémon. It can change until something is added after it.
 _Avoid_: layout, position (that is any node's table)
 
 **Blank card**:

@@ -1523,7 +1523,12 @@ function Viewer({
     const print = state.cards[mon.stack[mon.stack.length - 1]]?.card ?? null
     if (change.type === 'heal' && change.amount === 0)
       return setTapSaid({ at: mNode, text: `${cardName(db, print)} has no damage to take off` })
-    addChange(() => solver.addByHand(record, mNode ?? undefined, [change]))
+    changePokemon(change)
+  }
+  /** Damage or a Special Condition: part of the placing while that can change, else a change by hand. */
+  const changePokemon = (change: Change) => {
+    if (placing) changeBoard((node) => solver.changePlaced(record, node, [change]))
+    else addChange(() => solver.addByHand(record, mNode ?? undefined, [change]))
   }
   /** Shows the record `edit` makes, at its new last node, and returns that; or says why it can't be
    *  made. */
@@ -1575,7 +1580,7 @@ function Viewer({
       pokemon: conditionsOn.stack[0],
       ...(on ? { add: kind } : { remove: kind }),
     }
-    addChange(() => solver.addByHand(record, mNode ?? undefined, [change]))
+    changePokemon(change)
   }
   /** The record with a name given or taken back at the node shown: no node is added, so the board
    *  stays there. The goals from there on are asked again: they may read the name. */

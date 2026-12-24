@@ -11,10 +11,12 @@ use ts_rs::TS;
 use super::action::{
     Action, ActionKind, BoardFacts, Change, ChangeKind, ConditionKind, Going, Loc, NewCard, Note, Zone,
 };
+use super::by_hand::add_by_hand;
 use super::fold::fold;
 use super::knowledge::knowledge;
 use super::project::project;
 use super::record::{BLANK, Contents, Id, Node, PLACEHOLDER, Player, Print, Record, RecordError, Source};
+use super::state::Pokemon;
 
 /// How many Prize cards a player starts with.
 const PRIZES: usize = 6;
@@ -65,6 +67,18 @@ impl Placed {
             counters: 0,
             conditions: Vec::new(),
         }
+    }
+
+    /// It gets the damage and Special Conditions that are on `pk`, and no others.
+    fn put_on(&mut self, pk: &Pokemon) {
+        let conditions = &pk.conditions;
+        self.counters = pk.counters;
+        self.conditions = conditions
+            .rotation
+            .into_iter()
+            .chain(conditions.poisoned.then_some(ConditionKind::Poisoned))
+            .chain(conditions.burned.then_some(ConditionKind::Burned))
+            .collect();
     }
 
     /// Whether it is the made-up Pokémon in the Active Spot of `player`.
@@ -170,14 +184,7 @@ pub fn set_up_from(record: &Record, node: usize, player: Player) -> Result<Recor
     }
     for (bottom, pk) in on_pokemon {
         let on = placed[bottom].id;
-        let conditions = &pk.conditions;
-        placed[bottom].counters = pk.counters;
-        placed[bottom].conditions = conditions
-            .rotation
-            .into_iter()
-            .chain(conditions.poisoned.then_some(ConditionKind::Poisoned))
-            .chain(conditions.burned.then_some(ConditionKind::Burned))
-            .collect();
+        placed[bottom].put_on(pk);
         let stack = pk.stack[1..].iter().map(|&id| (id, Zone::Stack { on }));
         let attached = pk.attached.iter().map(|&id| (id, Zone::Attached { on }));
         for (id, to) in stack.chain(attached) {
@@ -330,7 +337,7 @@ pub fn place_cards(record: &Record, board: usize, mut placed: Vec<Placed>) -> Re
             let id = highest.max(record.next_card_id());
             Placed::new(id, other, Some(PLACEHOLDER.into()), Zone::Active)
         }));
-    } else if let Some(gone) = placeholder {
+    } else if let Some(gone) = placeholder.filter(|p| placed.iter().all(|q| q.id != p.id)) {
         // What was on it goes with it.
         placed.retain(|p| !matches!(p.to, Zone::Stack { on } | Zone::Attached { on } if on == gone.id));
     }
@@ -457,6 +464,32 @@ pub fn place_cards(record: &Record, board: usize, mut placed: Vec<Placed>) -> Re
     out.nodes[board].action = action;
     fold(&out, Some(board)).map_err(|e| RecordError::record(e.message))?;
     Ok(out)
+}
+
+/// `record` with damage counters and Special Conditions put on or taken off the Pokémon of its set-up board
+/// `board` (its node), the placeholder too, as part of the placing. `changes` do what they do as a change by hand
+/// (`add_by_hand`), and are refused where those are, or on a Benched Pokémon for a Special Condition.
+pub fn change_placed(record: &Record, board: usize, changes: Vec<ChangeKind>) -> Result<Record, RecordError> {
+    let (_, mut placed) = read(record, board)?;
+    let on_a_pokemon = |change: &ChangeKind| {
+        matches!(
+            change,
+            ChangeKind::Counters { .. } | ChangeKind::Heal { .. } | ChangeKind::Condition { .. }
+        )
+    };
+    if !changes.iter().all(on_a_pokemon) {
+        return Err(RecordError::record(
+            "only damage and Special Conditions change on a placed Pokémon",
+        ));
+    }
+    let by_hand = add_by_hand(record, Some(board), changes)?;
+    let state = fold(&by_hand, Some(record.nodes.len()))?;
+    for pk in state.players.iter().flat_map(|p| p.active.iter().chain(&p.bench)) {
+        if let Some(bottom) = placed.iter_mut().find(|p| p.id == pk.stack[0]) {
+            bottom.put_on(pk);
+        }
+    }
+    place_cards(record, board, placed)
 }
 
 /// Whether `placed` has that card in `player`'s discard pile.

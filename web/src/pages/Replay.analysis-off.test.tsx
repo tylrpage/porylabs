@@ -84,7 +84,10 @@ describe('why Calculate is off', () => {
     expect(await said(OFF)).toEqual(['Your Riolu has no HP left: 100 damage on 80 HP.'])
     await jump(OFF, 'Show on the board')
     expect(pointedAt()).toMatch(/^Active: Riolu, 100 damage.*shown from Calculate/)
-    press('Undo')
+    // Damage is part of the placing: a minus amount takes it off.
+    press('−50')
+    tap(/^Active: Riolu/)
+    tap(/^Active: Riolu/)
     const sheet = calculate()
     expect(await sheet.findByRole('button', { name: 'Find odds' })).toBeInTheDocument()
     expect(sheet.queryByRole('region', { name: OFF })).toBeNull()

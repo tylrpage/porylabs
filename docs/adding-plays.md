@@ -227,7 +227,7 @@ tapped place takes.
 - **The opponent's hand** starts empty. Before the first card file that reads its size (Noivern's Tuning Echo), a hand
   nobody touched has to count as not known there, not as 0 (owner, 2026-12-24).
 - **The Lost Zone** is never offered, here or in Move: no Standard card uses it (owner, 2026-12-24). A record may still hold cards there.
-- **It can change** until something is added after it, by hand too (damage, conditions). Undo that and it can again.
+- **It can change** until something is added after it, by hand too (a move, a name). Undo that and it can again.
   A goal on the board is asked again after each change.
 - **What isn't stated** is found by one question, `queries::knows_turn`: does the record hold anything from before
   that turn's end? Where it doesn't:
@@ -240,6 +240,16 @@ tapped place takes.
   Both are listed on the Calculate tab (`Session::unstated`), over the goals. They go once a whole turn was played.
 - The board is shown as your turn 2 with you first: a turn that is neither player's first, unless it is said to be your first.
 - Calculate waits for your Active Pokémon.
+
+**Built: damage and Special Conditions in the placing** (M9.1 15; owner, #296). While the placing can change, the Damage and
+Conditions tools change the placing itself (`game::change_placed`), on every Pokémon in play, the opponent's placeholder too. So cards can
+still be placed after them, and Undo has nothing to take back: a minus amount or the same toggle takes them off. Once something was added
+after the placing, the same tools add a change by hand.
+- They do what they do by hand, and are refused where they are there: the fold decides both.
+- **They go with the Pokémon.** Taken off the board, it takes them along. Moved to the Bench, it keeps its damage and loses its
+  Special Conditions. A real Pokémon placed over the placeholder starts with neither, and so does the placeholder that comes back.
+- An Evolution placed on a Pokémon takes nothing off it: a board says what is there, not how it came about.
+- They were there before the turn the board starts: your Paralyzed Active recovers after this turn, the opponent's after their next.
 
 **Built: the two dropdowns** (M9.1 08). They are `facts` of the `setUp` action (`BoardFacts`, set with
 `game::state_facts`): each is left out (No), there (Yes), or there with a `card` of the discard pile. They change only with

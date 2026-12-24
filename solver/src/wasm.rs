@@ -120,6 +120,16 @@ pub fn place_cards(record: &str, board: u32, placed: &str) -> Result<String, JsE
     Ok(board.to_json())
 }
 
+/// The record with damage counters and Special Conditions changed on the Pokémon of its set-up board at node `board`,
+/// as part of the placing (`Change[]` as JSON), as JSON (`game::change_placed`). Throws, saying why, when it can't be.
+#[wasm_bindgen]
+pub fn change_placed(record: &str, board: u32, changes: &str) -> Result<String, JsError> {
+    let changes: Vec<game::ChangeKind> = serde_json::from_str(changes)?;
+    let board = game::change_placed(&parse(record)?, board as usize, changes)
+        .map_err(|e| JsError::new(&e.message))?;
+    Ok(board.to_json())
+}
+
 /// The record with the deck of its set-up board at node `board`, started with an empty decklist, typed: `size` cards,
 /// `cards` (`[print, count][]`) among them and the rest blank, as JSON (`game::type_deck`). Throws, saying why, when
 /// it can't be.
