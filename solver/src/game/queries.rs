@@ -114,6 +114,7 @@ pub fn print_named(state: &State, id: Id) -> Option<&str> {
             .flat_map(|step| step.action.changes.iter().rev());
         changes.into_iter().find_map(|c| match &c.kind {
             ChangeKind::Reveal { cards, .. } => cards.get(&id).map(String::as_str),
+            ChangeKind::NameCard { id: named, card } if *named == id => Some(card),
             ChangeKind::Draw { cards, .. } | ChangeKind::FromDeck { cards, .. } => {
                 cards.iter().find(|c| c.id == id)?.card.as_deref()
             }

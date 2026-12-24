@@ -37,9 +37,11 @@ import {
   type State,
 } from '../game/solver.ts'
 import type { Answer } from '../game/types/Answer'
+import type { ConditionKind } from '../game/types/ConditionKind'
 import type { Change } from '../game/types/Change'
 import type { ChoiceKey } from '../game/types/ChoiceKey'
 import type { Pick } from '../game/types/Pick'
+import type { Pokemon } from '../game/types/Pokemon'
 import type { Thinning } from '../game/types/Thinning'
 import type { PlayedPrints } from '../game/types/PlayedPrints'
 import type { Viewer as Seen } from '../game/types/Viewer'
@@ -60,6 +62,7 @@ import { amountText, type ByHandTool } from '../replay/byHand.ts'
 import {
   cardsOn,
   heldIds,
+  nameChoices,
   pickList,
   tapped,
   tapText,
@@ -116,7 +119,7 @@ import {
   type SavedReplay,
 } from '../replay/replays.ts'
 import YourReplays from '../replay/YourReplays.tsx'
-import { anchorItems, moveAdded, moveToRebuilt } from '../replay/reanchor.ts'
+import { anchorItems, moveAdded, moveToRebuilt, namesIn } from '../replay/reanchor.ts'
 import {
   isAvailable,
   type NoteAt,
@@ -499,13 +502,14 @@ type Loss = NonNullable<ImportState['held']>
 function moveReplayItems(solver: Solver, session: ImportState, record: GameRecord) {
   const anchors = session.anchors ?? { notes: [], goals: [] }
   const { added } = session
-  const moved = moveAdded(added, record, solver.check)
+  const moved = moveAdded(added, record, solver)
   const own = added && { imported: added.imported, nodes: moved.nodes }
   return {
     notes: moveToRebuilt(session.notes ?? [], anchors.notes, record, own),
     goals: moveToRebuilt(session.goals ?? [], anchors.goals, record, own),
     record: moved.record,
     lostByHand: moved.lost,
+    lostNames: moved.lostNames,
   }
 }
 
@@ -516,8 +520,9 @@ function lossSummary(db: CardDb, moved: ReturnType<typeof moveReplayItems>): Los
   const notes = moved.notes.lost.map((n) => quote(n.text))
   const goals = moved.goals.lost.map((g) => storedWords(db, g.rows, g.groups))
   const byHand = moved.lostByHand
-  if (notes.length === 0 && goals.length === 0 && byHand === 0) return null
-  return { notes, goals, ...(byHand > 0 && { byHand }) }
+  const names = moved.lostNames
+  if (notes.length === 0 && goals.length === 0 && byHand === 0 && names === 0) return null
+  return { notes, goals, ...(byHand > 0 && { byHand }), ...(names > 0 && { names }) }
 }
 
 /** "Finishing will delete 2 notes: ..." for what couldn't move. */
@@ -527,6 +532,7 @@ function LossWarning({ loss }: { loss: Loss }) {
     loss.notes.length > 0 && `${count(loss.notes.length, 'note')}: ${loss.notes.join(', ')}`,
     loss.goals.length > 0 && `${count(loss.goals.length, 'goal')}: ${loss.goals.join('; ')}`,
     loss.byHand && `${count(loss.byHand, 'change')} by hand`,
+    loss.names && `${count(loss.names, 'name')} given to unknown cards`,
   ].filter(Boolean)
   return (
     <div className="import-note problem warning">
@@ -1132,7 +1138,8 @@ function ImportSteps({
         onEdit={({ record, notes, goals }) => {
           const imported = session.added?.imported ?? result.record.nodes.length
           // Everything taken back: the import's own record again.
-          const added = record.nodes.length > imported ? { record, imported } : undefined
+          const own = record.nodes.length > imported || namesIn(record).length > 0
+          const added = own ? { record, imported } : undefined
           onChange({ ...session, notes, goals, added })
         }}
         replayNotes={{
@@ -1418,10 +1425,11 @@ function Viewer({
   // which is its own record.
   const [byHandOpen, setByHandOpen] = useState(false)
   const [toolPicked, setToolPicked] = useState<{ tool: ByHandTool; at: NoteAt } | null>(null)
-  // Why a tap changed nothing, until the next tap, tool or move.
-  const [tapProblem, setTapProblem] = useState<{ at: NoteAt; text: string } | null>(null)
+  // Why a tap changed nothing, or what it did that the board doesn't show, until the next tap, tool or
+  // move.
+  const [tapSaid, setTapSaid] = useState<{ at: NoteAt; text: string } | null>(null)
   const setTool = (t: ByHandTool | null) => {
-    setTapProblem(null)
+    setTapSaid(null)
     setToolPicked(t && { tool: t, at: mNode })
   }
   // A card picked up is one of the position's: it's held only there.
@@ -1430,6 +1438,9 @@ function Viewer({
       ? { tool: 'move', held: null }
       : (toolPicked?.tool ?? null)
   const held = tool?.tool === 'move' ? tool.held : null
+  // Whose Special Conditions the Conditions tool shows and changes.
+  const conditionsOn =
+    tool?.tool === 'conditions' ? (state?.players[tool.player].active ?? null) : null
   const byHandOn = byHandOpen && onEdit !== undefined && !lineView
   const damageByHand = (pokemon: number, amount: number) => {
     const mon = state && findPokemon(state, pokemon)
@@ -1441,7 +1452,7 @@ function Viewer({
         : { type: 'heal', pokemon, amount: Math.min(-amount, mon.counters * 10) }
     const print = state.cards[mon.stack[mon.stack.length - 1]]?.card ?? null
     if (change.type === 'heal' && change.amount === 0)
-      return setTapProblem({ at: mNode, text: `${cardName(db, print)} has no damage to take off` })
+      return setTapSaid({ at: mNode, text: `${cardName(db, print)} has no damage to take off` })
     addChange(() => solver.addByHand(record, mNode ?? undefined, [change]))
   }
   /** Shows the record `edit` makes, at its new last node; or why it can't be made. */
@@ -1449,14 +1460,14 @@ function Viewer({
     if (!onEdit) return
     try {
       const edited = edit()
-      setTapProblem(null)
+      setTapSaid(null)
       if (held) hold(null)
       onEdit({ record: edited, notes: replayNotes?.notes ?? [], goals: goalBook.goals })
       const added = edited.nodes.length - 1
       setTip(added)
       setPos(lineThrough(edited, added).indexOf(added) + 1)
     } catch (e) {
-      setTapProblem({ at: mNode, text: (e as Error).message })
+      setTapSaid({ at: mNode, text: (e as Error).message })
     }
   }
   /** Puts the picked-up card down, else the tool. */
@@ -1467,6 +1478,48 @@ function Viewer({
   }
   const moveByHand = (taken: Taken, to: Loc) =>
     addChange(() => solver.moveByHand(record, mNode ?? undefined, taken, to))
+  const pokemonName = (mon: Pokemon) =>
+    cardName(db, state?.cards[mon.stack[mon.stack.length - 1]]?.card ?? null)
+  const setCondition = (kind: ConditionKind, on: boolean) => {
+    if (!conditionsOn) return
+    const change: Change = {
+      type: 'condition',
+      pokemon: conditionsOn.stack[0],
+      ...(on ? { add: kind } : { remove: kind }),
+    }
+    addChange(() => solver.addByHand(record, mNode ?? undefined, [change]))
+  }
+  /** The record with a name given or taken back at the node shown: no node is added, so the board
+   *  stays there. The goals from there on are asked again: they may read the name. */
+  const editNames = (edited: GameRecord) => {
+    if (!onEdit || mNode === null) return
+    for (const g of goalBook.goals)
+      if (g.node !== null && comesAfter(record, g.node, mNode)) goals.forget(g.id)
+    onEdit({ record: edited, notes: replayNotes?.notes ?? [], goals: goalBook.goals })
+  }
+  const nameHeld = (h: Held, print: string) => {
+    closeShown()
+    try {
+      const edited = solver.nameCard(record, mNode ?? undefined, h.alike, print)
+      editNames(edited)
+      setTool({ tool: 'move', held: null })
+      // The board shows only what its viewer knows.
+      const seen = solver.knowledge(edited, mNode ?? undefined, view === 'all' ? 'both' : view)
+      const { prizes } = seen.players[h.owner]
+      const hidden =
+        h.from === 'prizes'
+          ? !prizes.some((c) => h.alike.includes(c.id) && c.card)
+          : view !== record.viewpoint && view !== 'all' && h.owner !== view
+      const stays = hidden ? '. It stays face down, and out of the odds, until it’s seen' : ''
+      setTapSaid({ at: mNode, text: `${cardName(db, print)} named${stays}` })
+    } catch (e) {
+      setTapSaid({ at: mNode, text: `Not ${cardName(db, print)}: ${(e as Error).message}` })
+    }
+  }
+  const askName = () => {
+    if (!held || !state) return
+    show(nameChoices(record, state, held.owner, (print) => nameHeld(held, print)))
+  }
   const tapToMove = (place: Place) => {
     if (!state) return
     const does = tapped(db, state, held, place)
@@ -1474,18 +1527,32 @@ function Viewer({
     else if (does.do === 'askDeck')
       setTool({ tool: 'move', held: held && { ...held, askDeck: true } })
     else if (does.do === 'move') moveByHand(does.taken, does.to)
-    else if (does.do === 'nothing') setTapProblem({ at: mNode, text: does.why })
+    else if (does.do === 'nothing') setTapSaid({ at: mNode, text: does.why })
     else show({ kind: 'list', ...pickList(db, state, knowledge, does.pile, does.player, hold) })
   }
-  // Undo takes back the newest change, only while the line shown holds it: never one out of sight.
+  // Undo takes back the last name given at the node shown, else the newest change, only while the line
+  // shown holds it: never one out of sight.
   const newest = record.nodes.length - 1
+  const namedHere =
+    mNode !== null && record.nodes[mNode].action.changes.some((c) => c.type === 'nameCard')
   const canUndo =
-    onEdit !== undefined && record.nodes[newest]?.action.type === 'byHand' && mLine.includes(newest)
+    onEdit !== undefined &&
+    (namedHere || (record.nodes[newest]?.action.type === 'byHand' && mLine.includes(newest)))
   const undo = () => {
     if (!onEdit) return
+    if (namedHere) {
+      try {
+        const edited = solver.unnameCard(record, mNode)
+        setTapSaid(null)
+        editNames(edited)
+      } catch (e) {
+        setTapSaid({ at: mNode, text: (e as Error).message })
+      }
+      return
+    }
     const edited = { ...record, nodes: record.nodes.slice(0, newest) }
     const kept = <T extends { node: NoteAt }>(items: T[]) => items.filter((i) => i.node !== newest)
-    setTapProblem(null)
+    setTapSaid(null)
     // As deleting one does: a new goal may take its number.
     for (const g of goalBook.goals) if (g.node === newest) goals.forget(g.id)
     onEdit({
@@ -1769,16 +1836,28 @@ function Viewer({
                   },
                   held: NONE_HELD,
                 }
-              : {
-                  takes: () => true,
-                  text: (place) => tapText(db, held, tapped(db, state, held, place)),
-                  marks: (place) => {
-                    const does = held && tapped(db, state, held, place).do
-                    return does === 'move' || does === 'askDeck'
+              : tool.tool === 'conditions'
+                ? {
+                    // Only an Active Pokémon has them (rulebook, Special Conditions).
+                    takes: (place) => activeOwner(state, place) !== null,
+                    text: () => 'its Special Conditions',
+                    marks: (place) => activeOwner(state, place) !== tool.player,
+                    use: (place) => {
+                      const player = activeOwner(state, place)
+                      if (player !== null) setTool({ tool: 'conditions', player })
+                    },
+                    held: new Set(conditionsOn?.stack),
+                  }
+                : {
+                    takes: () => true,
+                    text: (place) => tapText(db, held, tapped(db, state, held, place)),
+                    marks: (place) => {
+                      const does = held && tapped(db, state, held, place).do
+                      return does === 'move' || does === 'askDeck'
+                    },
+                    use: tapToMove,
+                    held: held ? heldIds(state, held) : NONE_HELD,
                   },
-                  use: tapToMove,
-                  held: held ? heldIds(state, held) : NONE_HELD,
-                },
         pick: boardPick,
         side,
         name,
@@ -1955,8 +2034,12 @@ function Viewer({
             {byHandOn && (
               <ByHandBar
                 tool={tool}
-                heldName={held && cardName(db, held.print)}
-                problem={tapProblem?.at === mNode ? tapProblem.text : null}
+                heldName={
+                  conditionsOn
+                    ? `${pokemonName(conditionsOn)} (${name(tool?.tool === 'conditions' ? tool.player : 0)})`
+                    : held && cardName(db, held.print)
+                }
+                said={tapSaid?.at === mNode ? tapSaid.text : null}
                 onCancel={cancelTool}
               />
             )}
@@ -1979,6 +2062,11 @@ function Viewer({
                 show({ kind: 'list', ...cardsOn(db, state, held.taken.card, hold) })
               }
               onLook={() => held && show({ kind: 'closeUp', print: held.print })}
+              onName={askName}
+              active={conditionsOn}
+              onCondition={setCondition}
+              // The opponent's, which most conditions go on, unless only yours is there.
+              conditionsFor={state?.players[1 - bottom].active ? 1 - bottom : bottom}
               onUndo={canUndo ? undo : undefined}
             />
           )}
@@ -2290,6 +2378,20 @@ function Caption({ step, newGame }: { step: LogStep | null; newGame: boolean }) 
       )}
     </>
   )
+}
+
+/** Whose Active Pokémon is at this place, if one is. */
+function activeOwner(state: State, place: Place): number | null {
+  if (place.at !== 'pokemon') return null
+  const owner = state.players.findIndex((p) => p.active?.stack.includes(place.id))
+  return owner < 0 ? null : owner
+}
+
+/** Whether `node` is `from` or comes after it on some line. */
+function comesAfter(record: GameRecord, node: number, from: number): boolean {
+  let at: number | null = node
+  while (at !== null && at > from) at = parentOf(record, at)
+  return at === from
 }
 
 /** Whether all of a player's cards are still in their deck. */

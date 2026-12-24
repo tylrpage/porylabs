@@ -340,6 +340,100 @@ describe('moving cards by hand', () => {
   })
 })
 
+describe('Special Conditions by hand', () => {
+  const tools = () => within(panel())
+  const pressed = () =>
+    tools()
+      .getAllByRole('button', { pressed: true })
+      .map((b) => b.textContent)
+
+  it('five toggles show and change what the Active has; the three that replace each other do', async () => {
+    await atTheFirstAttack()
+    const n = (await savedReplay()).record.nodes.length
+    press('By hand')
+    press('Conditions')
+    const bar = () => document.querySelector('.by-hand-bar output')!.textContent
+    expect(bar()).toBe('By hand Special Conditions: Budew (Opponent)')
+    press('Asleep')
+    press('Poisoned')
+    expect(active('Opponent')).toHaveAccessibleName(/Asleep, Poisoned/)
+    expect(caption()).toBe('By hand Budew is now Poisoned')
+    press('Confused')
+    expect(pressed()).toEqual(['Conditions', 'Confused', 'Poisoned'])
+    expect(active('Opponent')).toHaveAccessibleName(/Confused, Poisoned/)
+    press('Paralyzed')
+    press('Burned')
+    expect(pressed()).toEqual(['Conditions', 'Burned', 'Paralyzed', 'Poisoned'])
+    for (const kind of ['Burned', 'Paralyzed', 'Poisoned']) press(kind)
+    expect(pressed()).toEqual(['Conditions'])
+    expect(caption()).toBe('By hand Budew is no longer Poisoned')
+    // Tapping the other Active switches to it.
+    fireEvent.click(active())
+    expect(bar()).toBe('By hand Special Conditions: Rellor (You)')
+    press('Asleep')
+    expect(active()).toHaveAccessibleName(/Asleep/)
+    expect((await savedReplay()).record.nodes).toHaveLength(n + 9)
+    fireEvent.click(undo())
+    expect(active()).not.toHaveAccessibleName(/Asleep/)
+  })
+})
+
+describe('naming an unknown card', () => {
+  const side = (player = 'You') => within(screen.getByRole('region', { name: player }))
+  const bar = () => document.querySelector('.by-hand-bar output')!.textContent
+  const tap = (name: RegExp, player = 'You') =>
+    fireEvent.click(side(player).getAllByRole('button', { name })[0])
+  const dialog = () => within(screen.getByRole('dialog'))
+  /** An unknown card picked up from that pile, and Name it pressed. */
+  const nameOne = (pile: RegExp, player = 'You') => {
+    tap(pile, player)
+    fireEvent.click(dialog().getByRole('button', { name: /Unknown/ }))
+    press('Name it')
+  }
+  const names = (record: { nodes: { action: { changes: { type: string }[] } }[] }) =>
+    record.nodes.flatMap((n, node) =>
+      n.action.changes.filter((c) => c.type === 'nameCard').map((c) => ({ node, ...c })),
+    )
+
+  it('of the opponent, with no decklist: from every Standard card, on the game itself', async () => {
+    await atTheFirstAttack()
+    const before = (await savedReplay()).record
+    press('By hand')
+    press('Move')
+    nameOne(/^Hand/, 'Opponent')
+    // Until something is typed: their cards known so far.
+    expect(dialog().getByRole('button', { name: 'Budew' })).toBeInTheDocument()
+    const pick = (typed: string, name: RegExp) => {
+      fireEvent.change(dialog().getByRole('searchbox', { name: 'Card name' }), {
+        target: { value: typed },
+      })
+      fireEvent.click(dialog().getAllByRole('button', { name })[0])
+      expect(screen.queryByRole('dialog')).toBeNull()
+    }
+    // Every card of that hand is shown later in this game, and none is this one: it stays held.
+    pick('pokegear', /^Pokégear/)
+    expect(bar()).toBe('By hand Not Pokégear 3.0: this game shows it to be another card later')
+    press('Name it')
+    pick('dudun', /^Dudunsparce$/)
+    expect(bar()).toBe('By hand Dudunsparce named')
+    expect(has(/^Hand: .*Dudunsparce/)).toBe(1)
+    // No action and no branch: the game goes on with the card named, and it wasn't before.
+    const { record } = await savedReplay()
+    expect(record.nodes).toHaveLength(before.nodes.length)
+    expect(names(record)).toEqual([expect.objectContaining({ node: 19 })])
+    expect(position()).toMatch(/^Action 20 of/)
+    goTo(21)
+    expect(has(/^Hand: .*Dudunsparce/)).toBe(1)
+    goTo(19)
+    expect(has(/^Hand: .*Dudunsparce/)).toBe(0)
+    expect(undo()).toBeDisabled()
+    goTo(20)
+    fireEvent.click(undo())
+    expect((await savedReplay()).record).toEqual(before)
+  })
+  const has = (name: RegExp) => side('Opponent').queryAllByRole('button', { name }).length
+})
+
 describe('on a finished Live import', () => {
   async function importFestivalLead() {
     openReplay()
@@ -390,6 +484,51 @@ describe('on a finished Live import', () => {
     expect(after.added.record.nodes).toHaveLength(imported + 1)
     expect(after.added.record.nodes[imported].parent).toBe(29)
     expect(after.notes).toEqual([{ node: imported, text: 'What if' }])
+  })
+
+  it('a prize is named from your decklist, stays face down, and is kept by Change answers', async () => {
+    await importFestivalLead()
+    const imported = Number(slider().getAttribute('max'))
+    goTo(12)
+    press('By hand')
+    press('Move')
+    const prizes = () =>
+      within(screen.getByRole('region', { name: 'You' })).getByRole('button', { name: /^Prizes/ })
+    const pick = (name: RegExp) => {
+      fireEvent.click(prizes())
+      const list = within(screen.getByRole('dialog'))
+      fireEvent.click(list.getByRole('button', { name: /Unknown/ }))
+      press('Name it')
+      fireEvent.click(
+        within(screen.getByRole('dialog', { name: /decklist/ })).getAllByRole('button', {
+          name,
+        })[0],
+      )
+    }
+    const said = () => document.querySelector('.by-hand-bar output')!.textContent
+    const named = async () => {
+      const { added } = await savedSession()
+      return (added?.record.nodes ?? []).flatMap((n: { action: { changes: { type: string }[] } }) =>
+        n.action.changes.filter((c) => c.type === 'nameCard'),
+      )
+    }
+    // Named until the decklist has no more of it to give.
+    let last = ''
+    for (let i = 0; i < 5; i++) {
+      pick(/Grass Energy/)
+      last = said()!
+      if (i === 0) expect(last).toMatch(/Grass Energy named. It stays face down/)
+    }
+    expect(last).toMatch(/^By hand Not Basic Grass Energy: /)
+    const given = await named()
+    expect(given.length).toBeGreaterThan(0)
+    expect((await savedSession()).added.record.nodes).toHaveLength(imported)
+
+    pickMenuItem('File', 'Change answers')
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish' }))
+    await finished()
+    await waitFor(async () => expect((await savedSession()).anchors).toBeUndefined())
+    expect(await named()).toEqual(given)
   })
 
   it('everything taken back leaves the import as it was', async () => {

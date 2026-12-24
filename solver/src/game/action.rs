@@ -283,6 +283,13 @@ pub enum ChangeKind {
     Conceal {
         cards: Vec<Id>,
     },
+    /// The record's owner says which card this unknown one is (`docs/adding-plays.md`): the record
+    /// knows it from here on. Nobody sees it by this: a player knows it only once they have seen the
+    /// card itself (`project`).
+    NameCard {
+        id: Id,
+        card: Print,
+    },
     /// The player sees their whole deck pool (e.g. during a search). Without `contents`:
     /// they saw it, but the record doesn't know all of it (a Live import with unknown
     /// prizes), so the pool's contents stay as they were.

@@ -1,8 +1,8 @@
 // Notes and goals are keyed by record node. When a finished import's answers change and the
 // record is rebuilt, each one follows its action: the same turn, the same action (its
 // content, and its position among that turn's actions), not the raw node number.
-import { lineThrough, parentOf } from '../game/replay.ts'
-import type { GameRecord, RecordError } from '../game/solver.ts'
+import { lineThrough, parentOf, tableChanges } from '../game/replay.ts'
+import type { GameRecord, Solver } from '../game/solver.ts'
 import type { NoteAt } from './replay.ts'
 
 /** An action of the main line, named so it can be found in a rebuilt record. */
@@ -77,9 +77,19 @@ export interface Added {
   imported: number
 }
 
-/** An action without the prints it names: what an answer about a print leaves the same. */
-const shapeOf = (action: unknown) =>
-  JSON.stringify(action, (key, value) => {
+/** The names the player gave unknown cards, by the node they are at. */
+export function namesIn(record: GameRecord): { node: number; id: number; card: string }[] {
+  return record.nodes.flatMap(({ action }, node) =>
+    action.changes.flatMap((c) =>
+      c.type === 'nameCard' ? [{ node, id: c.id, card: c.card }] : [],
+    ),
+  )
+}
+
+/** An action without the prints it names (nor the names the player gave there): what an answer about a
+ *  print leaves the same. */
+const shapeOf = (action: GameRecord['nodes'][number]['action']) =>
+  JSON.stringify({ ...action, changes: tableChanges(action.changes) }, (key, value) => {
     if (key === 'card' && typeof value === 'string') return ''
     if (key === 'contents') return undefined
     // A reveal's cards, print by id.
@@ -91,21 +101,37 @@ const shapeOf = (action: unknown) =>
  *  to the node it hangs from are the same but for the prints they name, so every card id still
  *  means the same card; the rest, and what hangs from them, are left out (`lost` counts them).
  *  One the rebuilt table can't hold any more (a card moved out of the deck that an answer now puts
- *  in the prizes), as `check` says, is left out too. `nodes`: where each moved node went. */
+ *  in the prizes), as `check` says, is left out too. `nodes`: where each moved node went.
+ *  A name given at one of the import's own nodes is given again when the actions up to it are the
+ *  same, unless the rebuilt game refuses it (`lostNames` counts those). */
 export function moveAdded(
   added: Added | undefined,
-  rebuilt: GameRecord,
-  check: (record: GameRecord) => RecordError[],
-): { record: GameRecord; nodes: Map<number, number>; lost: number } {
+  imported: GameRecord,
+  { check, nameCard }: Pick<Solver, 'check' | 'nameCard'>,
+): { record: GameRecord; nodes: Map<number, number>; lost: number; lostNames: number } {
   const nodes = new Map<number, number>()
-  if (!added) return { record: rebuilt, nodes, lost: 0 }
+  if (!added) return { record: imported, nodes, lost: 0, lostNames: 0 }
   const old = added.record.nodes
   let same = 0
   while (
-    same < Math.min(added.imported, rebuilt.nodes.length) &&
-    shapeOf(old[same].action) === shapeOf(rebuilt.nodes[same].action)
+    same < Math.min(added.imported, imported.nodes.length) &&
+    shapeOf(old[same].action) === shapeOf(imported.nodes[same].action)
   )
     same++
+  let rebuilt = imported
+  let lostNames = 0
+  for (const { node, id, card } of namesIn(added.record)) {
+    if (node >= added.imported) continue
+    if (node < same)
+      try {
+        rebuilt = nameCard(rebuilt, node, [id], card)
+        continue
+      } catch {
+        // An answer may name it now: the same card isn't lost.
+        if (printsOf(imported).get(id) === card) continue
+      }
+    lostNames++
+  }
   const refused = new Set<number>()
   let record = rebuilt
   for (;;) {
@@ -130,6 +156,7 @@ export function moveAdded(
     record,
     nodes,
     lost: old.length - added.imported - nodes.size,
+    lostNames,
   }
 }
 

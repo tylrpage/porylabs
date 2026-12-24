@@ -261,7 +261,7 @@ describe('replay page', () => {
     const first = caption()
     const file = await exportReplay()
     expect(file.fileName).toBe(`${name}.porylabs.json`)
-    expect(JSON.parse(file.text)).toMatchObject({ format: 'porylabs-replay', version: 3, name })
+    expect(JSON.parse(file.text)).toMatchObject({ format: 'porylabs-replay', version: 4, name })
 
     // Opened from Your Replays: a second Saved Replay, the same game, the same name.
     goHome()

@@ -285,6 +285,11 @@ the wrong name. For unsupported cards, corrections and illegal shortcuts. The lo
 hand". Naming an unknown card isn't one: it says what was already there.
 _Avoid_: cheat, edit, adjustment, override
 
+**Name a card**:
+To say which card one the record doesn't know is. It is that card at every later position, until it is
+shuffled away. A player knows it only once they have seen the card, and the odds read only what they know.
+_Avoid_: identify, fill in (that is an import's prize question), reveal (a player seeing a card)
+
 **Set-up board**:
 A position made by placing cards directly, to ask a question about. Its record is a new game whose
 first action places everything.

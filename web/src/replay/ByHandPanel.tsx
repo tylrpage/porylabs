@@ -1,8 +1,17 @@
 // The panel under the board that adds to the record (docs/adding-plays.md, "The layout"): the
 // by-hand tools. Three rows, one height whatever they show, so the board never changes size.
 import type { ReactNode } from 'react'
+import type { Pokemon } from '../game/types/Pokemon'
 import type { Loc } from '../game/types/Loc'
-import { amountText, DAMAGE_AMOUNTS, type ByHandTool } from './byHand.ts'
+import { CONDITIONS } from '../game/replay.ts'
+import type { ConditionKind } from '../game/types/ConditionKind'
+import {
+  amountText,
+  CONDITION_KINDS,
+  DAMAGE_AMOUNTS,
+  hasCondition,
+  type ByHandTool,
+} from './byHand.ts'
 import { DECK_PLACES, type Held, type Onto } from './moving.ts'
 
 /** What the next tap does, over the board, with Cancel. Always there while By hand is open, so
@@ -10,14 +19,14 @@ import { DECK_PLACES, type Held, type Onto } from './moving.ts'
 export function ByHandBar({
   tool,
   heldName,
-  problem,
+  said,
   onCancel,
 }: {
   tool: ByHandTool | null
-  /** The picked-up card's name. */
+  /** The name of the picked-up card, or of the Active Pokémon the Conditions tool is for. */
   heldName: string | null
-  /** Why the last tap changed nothing. */
-  problem: string | null
+  /** Why the last tap changed nothing, or what it did that the board doesn't show. */
+  said: string | null
   onCancel(): void
 }) {
   const next =
@@ -25,13 +34,17 @@ export function ByHandBar({
       ? 'Pick a tool'
       : tool.tool === 'damage'
         ? `${amountText(tool.amount)} damage: tap a Pokémon`
-        : tool.held === null
-          ? 'Move: tap a card or a pile'
-          : `${heldName}: ${tool.held.askDeck ? 'where in the deck?' : 'tap where it goes'}`
+        : tool.tool === 'conditions'
+          ? heldName
+            ? `Special Conditions: ${heldName}`
+            : 'Special Conditions: no Active Pokémon'
+          : tool.held === null
+            ? 'Move: tap a card or a pile'
+            : `${heldName}: ${tool.held.askDeck ? 'where in the deck?' : 'tap where it goes'}`
   return (
     <div className="by-hand-bar">
       <output>
-        <ByHandTag /> {problem ?? next}
+        <ByHandTag /> {said ?? next}
       </output>
       {tool && (
         <button type="button" onClick={onCancel}>
@@ -59,6 +72,10 @@ export default function ByHandPanel({
   onMove,
   onCardsOn,
   onLook,
+  onName,
+  active,
+  onCondition,
+  conditionsFor,
   onUndo,
 }: {
   tool: ByHandTool | null
@@ -69,6 +86,14 @@ export default function ByHandPanel({
   onCardsOn(): void
   /** Opens the held card's close-up. */
   onLook(): void
+  /** Asks which card the held one is. */
+  onName(): void
+  /** The Active Pokémon the Conditions tool is for. */
+  active: Pokemon | null
+  /** Puts a Special Condition on it, or takes it off. */
+  onCondition(kind: ConditionKind, on: boolean): void
+  /** The player whose Active the Conditions tool starts with. */
+  conditionsFor: number
   /** Takes back the last change; none when there is none on the line shown. */
   onUndo?: () => void
 }) {
@@ -98,11 +123,22 @@ export default function ByHandPanel({
         {toggle(tool?.tool === 'damage', 'Damage', () =>
           onTool(tool?.tool === 'damage' ? null : { tool: 'damage', amount: DAMAGE_AMOUNTS[0] }),
         )}
+        {toggle(tool?.tool === 'conditions', 'Conditions', () =>
+          onTool(
+            tool?.tool === 'conditions' ? null : { tool: 'conditions', player: conditionsFor },
+          ),
+        )}
       </fieldset>
       <fieldset
         className="by-hand-row"
         aria-label={
-          tool?.tool === 'move' ? (held?.askDeck ? 'Where in the deck' : 'Held card') : 'Amount'
+          tool?.tool === 'move'
+            ? held?.askDeck
+              ? 'Where in the deck'
+              : 'Held card'
+            : tool?.tool === 'conditions'
+              ? 'Special Conditions'
+              : 'Amount'
         }
       >
         {held?.askDeck && DECK_PLACES.map(({ label, to }) => action(label, () => onMove(to)))}
@@ -113,11 +149,18 @@ export default function ByHandPanel({
             )}
             {held.taken.from === 'pokemon' && action('Cards on it', onCardsOn)}
             {held.print !== null && action('Look', onLook)}
+            {held.print === null && held.alike.length > 0 && action('Name it', onName)}
             {/* Not on the board while empty, and a full Bench leaves no room to tap. */}
             {action('Lost Zone', () => onMove({ zone: 'lostZone' }))}
             {action('Bench', () => onMove({ zone: 'bench' }))}
           </>
         )}
+        {tool?.tool === 'conditions' &&
+          active &&
+          CONDITION_KINDS.map((kind, i) => {
+            const on = hasCondition(active, kind)
+            return toggle(on, CONDITIONS[kind], () => onCondition(kind, !on), i)
+          })}
         {tool?.tool === 'damage' &&
           DAMAGE_AMOUNTS.map((amount) =>
             toggle(

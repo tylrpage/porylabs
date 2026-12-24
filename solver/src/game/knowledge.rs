@@ -3,17 +3,20 @@
 //! the folded state: a Live import holds your filled-in prizes, which you didn't know until
 //! your first deck search.
 
+use std::borrow::Cow;
+
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::fold::fold;
-use super::project::project;
+use super::project::as_seen;
 use super::queries::{has_seen_deck, prizes_seen_go_in};
 use super::record::{Id, Player, Print, Record, RecordError, Viewer};
 
 mod opponent_deck;
 mod own_deck;
 pub use opponent_deck::{OpponentDeck, opponent_deck};
+pub(super) use own_deck::count;
 pub use own_deck::{OwnDeck, PrizeWeights};
 pub(crate) use own_deck::{Walk, after_deck_search};
 
@@ -62,14 +65,14 @@ pub fn knowledge(record: &Record, node: Option<usize>, viewer: Player) -> Result
     // `truth`: everything the record holds. `seen`: the viewer's projection, what they saw
     // happen. A Live import from your viewpoint is both: it holds your filled-in prizes.
     let truth = fold(record, node)?;
-    let seen = match record.viewpoint {
-        Viewer::All => fold(&project(record, viewer)?, node)?,
-        Viewer::Player(p) if p == viewer => truth.clone(),
-        Viewer::Player(_) => {
-            return Err(RecordError::record(
-                "a player record holds only its player's knowledge",
-            ));
-        }
+    if matches!(record.viewpoint, Viewer::Player(p) if p != viewer) {
+        return Err(RecordError::record(
+            "a player record holds only its player's knowledge",
+        ));
+    }
+    let seen = match as_seen(record, node, viewer)? {
+        Cow::Borrowed(_) => truth.clone(),
+        Cow::Owned(seen) => fold(&seen, node)?,
     };
     let searched = has_seen_deck(&seen, viewer, seen.turn);
     let seen_go_in = prizes_seen_go_in(&seen, viewer);

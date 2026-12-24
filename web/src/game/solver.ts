@@ -46,6 +46,12 @@ export interface Solver {
   /** The same for moving a card or a whole Pokémon to `to`, always on its owner's side. Throws,
    *  saying why, when the table can't hold it there. */
   moveByHand(record: GameRecord, node: number | undefined, taken: Taken, to: Loc): GameRecord
+  /** The record with one of `cards` (which nobody can tell apart) named `print` from `node` on. It
+   *  adds no node (docs/adding-plays.md, "Built: naming a card"). Throws, saying why, when it can't
+   *  be that card. */
+  nameCard(record: GameRecord, node: number | undefined, cards: number[], print: string): GameRecord
+  /** The record without the last name given at `node`. Throws when a later change needs it. */
+  unnameCard(record: GameRecord, node: number): GameRecord
   /** An all-seeing record as `player` sees it. */
   project(record: GameRecord, player: 0 | 1): GameRecord
   /** Node 0 of a new game from your decklist (`[print, count][]`) against the passive
@@ -114,6 +120,13 @@ const withNew = (record: GameRecord, edited: string): GameRecord => ({
   nodes: [...record.nodes, (JSON.parse(edited) as GameRecord).nodes[record.nodes.length]],
 })
 
+/** `record` with its node `node` as `edited` (as JSON) has it, the others the same objects. */
+const withChanged = (record: GameRecord, node: number, edited: string): GameRecord => {
+  const nodes = [...record.nodes]
+  nodes[node] = (JSON.parse(edited) as GameRecord).nodes[node]
+  return { ...record, nodes }
+}
+
 const solver: Solver = {
   fold: (record, node) => JSON.parse(wasm.fold(JSON.stringify(record), node)) as State,
   knowledge: (record, node, viewer) =>
@@ -129,6 +142,15 @@ const solver: Solver = {
       record,
       wasm.move_by_hand(JSON.stringify(record), node, JSON.stringify(taken), JSON.stringify(to)),
     ),
+  nameCard: (record, node, cards, print) =>
+    // The start has no card to name: Rust says so.
+    withChanged(
+      record,
+      node ?? 0,
+      wasm.name_card(JSON.stringify(record), node, JSON.stringify(cards), print),
+    ),
+  unnameCard: (record, node) =>
+    withChanged(record, node, wasm.unname_card(JSON.stringify(record), node)),
   project: (record, player) =>
     JSON.parse(wasm.project(JSON.stringify(record), player)) as GameRecord,
   newGame: (db, decklist) =>

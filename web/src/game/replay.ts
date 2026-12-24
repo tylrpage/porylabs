@@ -273,7 +273,10 @@ export class Describer {
       }
       // What it changed is the action: the page marks it "By hand".
       case 'byHand':
-        return a.changes.flatMap((c, i) => [...(i > 0 ? ['; '] : []), ...this.changeByHand(c)])
+        return tableChanges(a.changes).flatMap((c, i) => [
+          ...(i > 0 ? ['; '] : []),
+          ...this.changeByHand(c),
+        ])
     }
   }
 
@@ -349,6 +352,8 @@ export class Describer {
         const to = c.to === 'all' ? 'everyone' : c.to === this.viewpoint ? 'you' : P(c.to)
         return [`Reveal to ${to}: `, ...this.list(refs)]
       }
+      case 'nameCard':
+        return ['Named: ', { id: c.id, print: c.card }]
       case 'conceal':
         return [`No longer known: ${c.cards.length} ${c.cards.length === 1 ? 'card' : 'cards'}`]
       case 'lookAtDeck':
@@ -377,6 +382,9 @@ export class Describer {
     }
   }
 }
+
+/** An action's changes without the names given to unknown cards, which change nothing on the table. */
+export const tableChanges = (changes: Change[]) => changes.filter((c) => c.type !== 'nameCard')
 
 export const CONDITIONS = {
   asleep: 'Asleep',

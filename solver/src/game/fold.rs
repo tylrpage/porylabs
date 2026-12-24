@@ -350,18 +350,10 @@ pub(crate) fn apply_change(state: &mut State, change: &Change, face_down: bool) 
         }
         ChangeKind::Reveal { cards, .. } => {
             for (&id, print) in cards {
-                let info = state
-                    .cards
-                    .get_mut(&id)
-                    .ok_or_else(|| format!("card {id} is not a live instance"))?;
-                match &info.card {
-                    Some(known) if known != print => {
-                        return Err(format!("card {id} is {known}, revealed as {print}"));
-                    }
-                    _ => info.card = Some(print.clone()),
-                }
+                learn(state, id, print)?;
             }
         }
+        ChangeKind::NameCard { id, card } => learn(state, *id, card)?,
         ChangeKind::LookAtDeck { player, contents } => {
             check_player(*player)?;
             // A whole-deck search ends with a shuffle, so the known top and bottom cards
@@ -428,6 +420,21 @@ pub(crate) fn apply_change(state: &mut State, change: &Change, face_down: bool) 
         ChangeKind::CoinFlip { .. } | ChangeKind::Choose { .. } => {}
     }
     Ok(())
+}
+
+/// The record knows from here on that card `id` is `print`.
+fn learn(state: &mut State, id: Id, print: &Print) -> Result<(), String> {
+    let info = state
+        .cards
+        .get_mut(&id)
+        .ok_or_else(|| format!("card {id} is not a live instance"))?;
+    match &info.card {
+        Some(known) if known != print => Err(format!("card {id} is {known}, revealed as {print}")),
+        _ => {
+            info.card = Some(print.clone());
+            Ok(())
+        }
+    }
 }
 
 /// Takes one card from a player's deck. A draw (`top_first`) takes the known top card if

@@ -372,3 +372,22 @@ pub fn prize_question(log: &str, cards: &str, input: &str) -> Result<String, JsE
         log, &cards, &input,
     ))?)
 }
+
+/// The record with one of `cards` (ids as a JSON array: cards nobody can tell apart) named `print` from
+/// `node` on, as JSON (`game::name_card`): no node is added. Throws, saying why, when it can't be that card.
+#[wasm_bindgen]
+pub fn name_card(record: &str, node: Option<u32>, cards: &str, print: &str) -> Result<String, JsError> {
+    let record = parse(record)?;
+    let cards: Vec<game::Id> = serde_json::from_str(cards)?;
+    let named = game::name_card(&record, node.map(|n| n as usize), &cards, &print.to_string())
+        .map_err(|e| JsError::new(&e.message))?;
+    Ok(named.to_json())
+}
+
+/// The record without the last name given at `node`, as JSON (`game::unname_card`). Throws, saying why.
+#[wasm_bindgen]
+pub fn unname_card(record: &str, node: u32) -> Result<String, JsError> {
+    let record = parse(record)?;
+    let out = game::unname_card(&record, node as usize).map_err(|e| JsError::new(&e.message))?;
+    Ok(out.to_json())
+}

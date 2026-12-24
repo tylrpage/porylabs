@@ -77,7 +77,7 @@ describe('Replay files', () => {
 
   it('is plain, versioned JSON', () => {
     const value = JSON.parse(writeReplayFile('A', replay))
-    expect(value).toMatchObject({ format: 'porylabs-replay', version: 3, name: 'A' })
+    expect(value).toMatchObject({ format: 'porylabs-replay', version: 4, name: 'A' })
     // Goal ids are the page's own numbering: the file doesn't keep them.
     expect(value.goals[0].id).toBeUndefined()
   })
@@ -151,7 +151,7 @@ describe('Replay files', () => {
   })
 
   it('refuses a file from a newer version, saying so', () => {
-    const value = { ...JSON.parse(writeReplayFile('A', replay)), version: 4 }
+    const value = { ...JSON.parse(writeReplayFile('A', replay)), version: 5 }
     expect(readReplayFile(JSON.stringify(value))).toEqual({
       error: 'This Replay file is from a newer version of porylabs and can’t be opened here.',
     })

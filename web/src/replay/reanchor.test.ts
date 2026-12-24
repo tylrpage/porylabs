@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { parentOf } from '../game/replay.ts'
 import type { GameRecord } from '../game/solver.ts'
-import { anchorsOf, moveAdded, moveToRebuilt, type Anchor } from './reanchor.ts'
+import { anchorsOf, moveAdded, moveToRebuilt, namesIn, type Anchor } from './reanchor.ts'
 
 type A = Record<string, unknown>
 const turn = (player: number): A => ({ type: 'startTurn', player, changes: [] })
@@ -27,7 +27,21 @@ const anchored = (nodes: (number | null)[]): (Anchor | null)[] => {
   return nodes.map((n) => (n === null ? null : at[n]))
 }
 
-const fits = () => []
+// Everything fits, and a name is written where it's given.
+const fits = {
+  check: () => [],
+  nameCard: (record: GameRecord, node: number | undefined, [id]: number[], card: string) => ({
+    ...record,
+    nodes: record.nodes.map((n, i) =>
+      i === node
+        ? {
+            ...n,
+            action: { ...n.action, changes: [...n.action.changes, { type: 'nameCard', id, card }] },
+          }
+        : n,
+    ) as GameRecord['nodes'],
+  }),
+}
 
 describe('moving notes to a rebuilt record', () => {
   it('keeps a note on its action when earlier turns grew', () => {
@@ -163,9 +177,35 @@ describe('moving changes by hand to a rebuilt record', () => {
           ? [{ node, change: 0, message: 'no such card in the deck' }]
           : [],
       )
-    const out = moveAdded(added, recordOf(...imported), check)
+    const out = moveAdded(added, recordOf(...imported), { ...fits, check })
     expect(out.lost).toBe(2)
     expect(parents(out.record, 4)).toEqual([3])
     expect([...out.nodes]).toEqual([[6, 4]])
+  })
+
+  it('gives the names of unknown cards again where the game is the same so far, and counts the rest', () => {
+    const named = fits.nameCard(fits.nameCard(added.record, 1, [30], 'MEG-54'), 2, [31], 'MEG-55')
+    const namedIn = { imported: 4, record: named }
+    const same = moveAdded(namedIn, recordOf(...imported), fits)
+    expect([same.lost, same.lostNames]).toEqual([0, 0])
+    expect(namesIn(same.record)).toEqual(namesIn(named))
+    // Another card played third: its name goes, the one before it stays.
+    const other = recordOf(imported[0], imported[1], play(12), end)
+    const some = moveAdded(namedIn, other, fits)
+    expect(some.lostNames).toBe(1)
+    expect(namesIn(some.record)).toEqual([{ node: 1, id: 30, card: 'MEG-54' }])
+    // One the rebuilt game refuses is lost, unless the answers now name it so themselves.
+    const refuses = {
+      ...fits,
+      nameCard: () => {
+        throw new Error('no')
+      },
+    }
+    expect(moveAdded(namedIn, recordOf(...imported), refuses).lostNames).toBe(2)
+    const answered = recordOf(imported[0], imported[1], imported[2], {
+      ...end,
+      changes: [{ type: 'reveal', cards: { 30: 'MEG-54' }, to: 'all' }],
+    })
+    expect(moveAdded(namedIn, answered, refuses).lostNames).toBe(1)
   })
 })

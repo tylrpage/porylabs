@@ -532,7 +532,7 @@ question says why, adding "The Replay wasn't deleted."
 **Old links keep opening.** `readReplayFile` brings a file of any older version up to the
 current one through a chain of steps, one per version (v2 → v3, v3 → v4, …); each format
 change adds its step and a test that opens a kept fixture file of the old version. Only
-versions 2 and 3 exist so far; 2 → 3 changes nothing in a file (changes by hand are new). A file
+versions 2 to 4 exist so far; 2 → 3 (changes by hand) and 3 → 4 (names given to unknown cards) change nothing in a file. A file
 of a newer version is refused, as
 before.
 

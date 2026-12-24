@@ -121,6 +121,7 @@ when its identity is unknown to the viewer.
 | `shuffle` | `player` | Known top and bottom cards rejoin the pool; their instances end. |
 | `reveal` | `cards: { id: print }`, `to` (`0`/`1`/`all`) | Makes identities known. |
 | `conceal` | `cards: id[]` | Makes identities unknown again: the opponent moved a card the viewer didn't see from a hand holding these known cards (Academy at Night's card to the top), so any of them may be the one that went. In a projection the viewer forgets them, so a later reveal names them again (owner, 2026-12-18). |
+| `nameCard` | `id`, `card` | The record's owner says which card an unknown one is (`docs/adding-plays.md`, "Built: naming a card"). The record knows it from here on; no player does by this alone. `project` leaves it out of a player's view, their own record's too, until they have seen the card. Not `reveal`, which is somebody seeing it. |
 | `lookAtDeck` | `player`, `contents`?: `[print, count][]` | The player sees their whole deck (e.g. a search). Its known top and bottom cards rejoin the pool first, prints counted, as at the search's shuffle (M6a 21), so the search finds them like any other card; `contents` is the whole deck then. In the other player's projection it is a `shuffle` (they see the search, not the deck). Without `contents`: they saw it, but the record doesn't know all of it (a Live import with unknown prizes); the consistency check skips it. |
 | `switch` | `player`, `bench: id` | Swaps the Active with that Benched Pokémon. |
 | `damage` | `pokemon`, `amount` | Damage, after Weakness and Resistance. Stored as counters. |
@@ -290,7 +291,8 @@ default for who sees it: `draw` → owner, `fromDeck` → `seen` (into prizes: n
 face down; into a public zone: everyone), `reveal` → `to`. When a card the player hadn't
 seen enters a public zone or their own hand or pending zone (a prize taken, the opponent's
 played card), projection adds a `reveal` (to `all` or to the player), so the projected
-record still folds. When some but not all of the opponent's hand goes into their deck (a `toDeck`:
+record still folds. A `nameCard` stays only for a card the player has had in sight, else it comes when they see
+it (their own prizes: at their deck search). A player's own record is projected for this alone. When some but not all of the opponent's hand goes into their deck (a `toDeck`:
 Academy at Night), projection first adds a `conceal` of the cards of that hand the player knew: any
 of them may be the one that went. The opponent's decklist is dropped.
 

@@ -35,7 +35,7 @@ export type Session =
       anchors?: { notes: (Anchor | null)[]; goals: (Anchor | null)[] }
       /** What finishing was last warned would be deleted: finishing again with the same
        *  loss goes ahead. */
-      held?: { notes: string[]; goals: string[]; byHand?: number }
+      held?: { notes: string[]; goals: string[]; byHand?: number; names?: number }
       /** The prints or card question shown: answers before it are fixed for the importer. */
       at: number
     }

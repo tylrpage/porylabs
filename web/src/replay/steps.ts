@@ -92,8 +92,11 @@ export function buildSteps(
       text: d.action(action),
       byHand: action.type === 'byHand',
       changes: [
-        // A change by hand's text already says them.
-        ...(action.type === 'byHand' ? [] : action.changes).map((c) => ({
+        // A change by hand's text already says them, but not a name given there.
+        ...(action.type === 'byHand'
+          ? action.changes.filter((c) => c.type === 'nameCard')
+          : action.changes
+        ).map((c) => ({
           text: d.change(c),
         })),
         // A run of one card's triggers that changed nothing, as one entry (a Live import).

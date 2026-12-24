@@ -29,6 +29,8 @@ const STEPS: readonly ReplayFileStep[] = [
   // 2 → 3: changes by hand (a record's `byHand` actions, an import's `imported`). A version 2
   // file has none, so nothing in it changes.
   (file) => file,
+  // 3 → 4: names given to unknown cards (a record's `nameCard` changes). A version 3 file has none.
+  (file) => file,
 ]
 const VERSION = FIRST_VERSION + STEPS.length
 

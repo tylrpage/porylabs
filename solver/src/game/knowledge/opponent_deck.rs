@@ -4,14 +4,13 @@
 //! Both go by print: a record holds settled prints (an import settles them by inference and
 //! questions), so two prints of one name are two different cards.
 
-use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::game::fold::{apply_change, begin_action, face_down_now, finish_action};
-use crate::game::project::project;
+use crate::game::project::as_seen;
 use crate::game::record::{Contents, Id, Player, Print, Record, RecordError, Viewer};
 use crate::game::state::State;
 
@@ -38,15 +37,12 @@ pub fn opponent_deck(
     if viewer > 1 {
         return Err(RecordError::record(format!("no player {viewer}")));
     }
-    let seen: Cow<Record> = match record.viewpoint {
-        Viewer::All => Cow::Owned(project(record, viewer)?),
-        Viewer::Player(p) if p == viewer => Cow::Borrowed(record),
-        Viewer::Player(_) => {
-            return Err(RecordError::record(
-                "a player record holds only its player's knowledge",
-            ));
-        }
-    };
+    if matches!(record.viewpoint, Viewer::Player(p) if p != viewer) {
+        return Err(RecordError::record(
+            "a player record holds only its player's knowledge",
+        ));
+    }
+    let seen = as_seen(record, node, viewer)?;
     let them = 1 - viewer;
     let mut state = State::new_game(&seen.start);
     // A clock of changes: when each of their live cards left the pool (`born`), and when

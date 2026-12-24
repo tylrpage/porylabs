@@ -37,6 +37,8 @@ export interface Confirm {
 export type Shown =
   | { kind: 'closeUp'; print: string | null; sections?: ListSection[]; confirm?: Confirm }
   | { kind: 'list'; title: string; sections: ListSection[] }
+  /** Every Standard card, to pick one by its name: `first` until something is typed. */
+  | { kind: 'anyCard'; title: string; first: ListSection; pick(print: string): void }
 
 /** "a": the bottom player's colour, "b": the top player's. */
 export type Side = 'a' | 'b'

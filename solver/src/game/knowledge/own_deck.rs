@@ -14,9 +14,9 @@ use ts_rs::TS;
 
 use super::super::action::{Action, ActionKind, ChangeKind, DeckPos};
 use super::super::fold::{apply_change, begin_action, face_down_now, finish_action};
-use super::super::project::project;
+use super::super::project::as_seen;
 use super::super::queries::{has_seen_deck, prizes_seen_go_in};
-use super::super::record::{Contents, Id, Player, Print, Record, RecordError, Viewer};
+use super::super::record::{Contents, Id, Player, Print, Record, RecordError};
 use super::super::state::State;
 
 /// The player's deck pool and prizes as they knew them. Known top and bottom cards are
@@ -60,15 +60,8 @@ pub(super) fn own_deck(
     let Some(decklist) = &record.start.players[player as usize].deck.contents else {
         return Ok(None);
     };
-    let projected;
-    let seen_record = match record.viewpoint {
-        Viewer::All => {
-            projected = project(record, player)?;
-            &projected
-        }
-        _ => record,
-    };
-    let mut walk = Walk::new(seen_record, player);
+    let seen_record = as_seen(record, node, player)?;
+    let mut walk = Walk::new(&seen_record, player);
     for i in node.map(|n| seen_record.path_to(n)).unwrap_or_default() {
         walk.step(i, &seen_record.nodes[i].action, decklist)?;
     }
@@ -367,7 +360,12 @@ fn choose(n: u32, k: u32) -> f64 {
 }
 
 /// One change's effect on the known-in-deck counts, read from the state before it.
-fn count(state: &State, change: &ChangeKind, player: Player, known: &mut BTreeMap<Print, u32>) {
+pub(in crate::game) fn count(
+    state: &State,
+    change: &ChangeKind,
+    player: Player,
+    known: &mut BTreeMap<Print, u32>,
+) {
     let mut put_in = |id| {
         let info = state.cards.get(id);
         if let Some(print) = info.filter(|i| i.owner == player).and_then(|i| i.card.clone()) {

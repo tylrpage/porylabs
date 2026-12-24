@@ -4,7 +4,8 @@ How a player adds to a record in the replay view: playing on from any position w
 changing the table by hand, setting up a board for a question, and recording a game as they watch
 it. Settled with the owner (grill, 2026-12-22/23); why it isn't Explore again:
 [ADR 0018](adr/0018-adding-plays-to-a-record.md). Milestones M9.1 to M9.3 in `ROADMAP.md`.
-Built so far: damage counters and moving cards by hand ("By hand", Built).
+Built so far: damage counters, moving cards and Special Conditions by hand, and naming an unknown card
+("By hand", Built).
 
 It is one feature: **adding actions to a record from the node you're on**. Trying another play,
 setting up a question and recording a game differ only in where you start and who picks the draws.
@@ -80,8 +81,30 @@ refused, saying why; what the rules forbid is not:
   ("unsupported"), which M9.2 has to settle. The odds take unknown ones first.
 - After Change answers, a move the rebuilt table can't hold (its card is now a prize) is counted as lost.
 
-**Naming a prize by hand** isn't the player knowing it: before their first deck search the odds are
-what they were.
+**Built: Special Conditions** (M9.1 04). Each toggle of the **Conditions** tool is a `condition` change of its
+own. The fold makes Asleep, Confused and Paralyzed replace each other. Paralysis put on by hand ends as any
+does, from the turn it was put on in.
+
+**Built: naming a card** (M9.1 04). The record knowing a card and the player having seen it are separate facts,
+and the odds read only the second.
+- **Where it's written:** a name isn't a play or a change to the table, so it makes no action and no branch.
+  It is a `nameCard` change in the action the position is after, and holds at every later position of every
+  line from there, until the card is shuffled away. Earlier positions don't have it.
+- **What it's picked from:** the owner's decklist when the record has one, else every Standard card, by name
+  and picture, starting with their cards already known in the game.
+- **Which card:** unknown Prize cards, and the unknown cards of the opponent's hand, can't be told apart. The
+  name goes to the first the rest of the game fits, one the game later shows to be that card before the others.
+  A card still among the unknown ones of a deck isn't a card of the table yet, so it can't be named there.
+- **Refused, with a reason** (`game::name_card`): more copies than the decklist holds at any later position,
+  counting the ones that went back into the deck; a card the game shows to be another, or that the deck didn't have
+  left when it came off; a card the record already names.
+- **What the player knows** (`project`): a named card is theirs to know once they have seen it: it was in their
+  hand, face up, or among their prizes when or after they looked through their deck. So naming a prize before their first deck
+  search changes no odds, and from the search on the odds use it. A card they had seen before it was named counts as known
+  since it came off the deck.
+- **Undo** takes back the last name given at the position shown, before anything else.
+- **Change answers** gives each name again where the game up to it is the same; the rest are counted in the
+  warning before Finish.
 
 ## The layout
 
