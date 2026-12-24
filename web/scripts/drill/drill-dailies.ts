@@ -22,12 +22,10 @@ const { values } = parseArgs({
 })
 const seed = Number(values.seed)
 const { tournaments, db } = readSaved(root)
-const icons = readIcons(root)
-const { ranks, decks, writeDailies, writeSamples } = dailyWriter(tournaments, db, icons)
+const { ranks, decks, writeDailies, writeSamples } = dailyWriter(tournaments, db, readIcons(root))
 const made: DailyFile = {
   dailies: writeDailies(dayOf(Date.now()), Number(values.days), seed),
   decks,
-  icons: Object.fromEntries(decks.map((deck) => [deck, icons[deck] ?? []])),
   ranks,
   source: sourceOf(tournaments),
   samples: writeSamples(seed),

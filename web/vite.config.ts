@@ -15,27 +15,28 @@ function commit(): string {
   }
 }
 
-/** The dailies `npm run drill-dailies` wrote, for the Decklist drilling page. The dev server only: they are no
- *  part of the built site. */
-const drillDailies: Plugin = {
-  name: 'drill-dailies',
+/** The questions `npm run drill-dailies` and `npm run drill-set` wrote, for the Decklist drilling page. The dev
+ *  server only: they are no part of the built site. */
+const drillQuestions: Plugin = {
+  name: 'drill-questions',
   apply: 'serve',
   configureServer(server) {
-    server.middlewares.use('/dev-data/dailies.json', (_req, res) => {
-      const file = '../data/.cache/dailies.json'
-      if (!existsSync(file)) {
-        res.statusCode = 404
-        return res.end()
-      }
-      res.setHeader('Content-Type', 'application/json')
-      createReadStream(file).pipe(res)
-    })
+    for (const name of ['dailies.json', 'drill-set.json'])
+      server.middlewares.use(`/dev-data/${name}`, (_req, res) => {
+        const file = `../data/.cache/${name}`
+        if (!existsSync(file)) {
+          res.statusCode = 404
+          return res.end()
+        }
+        res.setHeader('Content-Type', 'application/json')
+        createReadStream(file).pipe(res)
+      })
   },
 }
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), drillDailies],
+  plugins: [react(), drillQuestions],
   define: { __COMMIT__: JSON.stringify(commit()) },
   // The solver's .wasm (src/game/wasm) is a plain asset; tests import it with `?inline`.
   assetsInclude: ['**/*.wasm'],

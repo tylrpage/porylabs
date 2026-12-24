@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { DailyFile } from './daily.ts'
 import type { Drill } from './question.ts'
 
@@ -19,12 +20,16 @@ export default function DrillDevBar({
   run,
   onRun,
   onStartOver,
+  onForget,
 }: {
   file: DailyFile
   run: DevRun
   onRun: (run: DevRun) => void
   onStartOver: () => void
+  /** Clears what the page players get has saved in this browser. */
+  onForget: () => void
 }) {
+  const [forgot, setForgot] = useState(false)
   /** Its place among the most played decks, 1 the most. A build of Dragapult has Dragapult's. */
   const rankOf = (archetype: string) =>
     file.ranks.indexOf(archetype) + 1 || file.ranks.indexOf('Dragapult') + 1 || '?'
@@ -64,6 +69,15 @@ export default function DrillDevBar({
         </select>
         <button type="button" onClick={onStartOver}>
           Start over
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            onForget()
+            setForgot(true)
+          }}
+        >
+          {forgot ? 'Real page reset' : 'Reset the real page'}
         </button>
       </div>
       <details>

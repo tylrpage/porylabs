@@ -17,8 +17,6 @@ const dateText = (day: string, withYear: boolean) =>
     timeZone: 'UTC',
   })
 
-/** "Based on 9,429 decklists from 46 online tournaments on Limitless, November 7 to December 22, 2026." */
-export function sourceText({ lists, tournaments, from, to }: Source): string {
-  const dates = `${dateText(from, from.slice(0, 4) !== to.slice(0, 4))} to ${dateText(to, true)}`
-  return `Based on ${lists.toLocaleString('en-US')} decklists from ${tournaments} online tournaments on Limitless, ${dates}.`
-}
+/** "November 7 to December 22, 2026" */
+export const datesText = ({ from, to }: Source): string =>
+  `${dateText(from, from.slice(0, 4) !== to.slice(0, 4))} to ${dateText(to, true)}`

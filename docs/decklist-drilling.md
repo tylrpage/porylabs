@@ -3,12 +3,12 @@
 The page where a player practises reading a deck from a few of its cards (M10). Why it is built
 this way, and the model behind it: [ADR 0016](adr/0016-decklist-drilling-from-real-lists.md). Status:
 designed 2026-12-21; the model, the archetype, mulligan and count questions, the deck facts with their questions, the tech questions, the drill sheet, and the day's set (as a file) are built
-(`web/scripts/drill/`), and the page has its daily, while developing only (owner, 2026-12-24). Endless isn't built. **(owner)** marks what the owner decided; the rest is proposed.
+(`web/scripts/drill/`), and the page has its daily and endless, while developing only (owner, 2026-12-24). The server and the daily job aren't built. **(owner)** marks what the owner decided; the rest is proposed.
 
 ## The page
 
 - "Decklist drilling" (owner) at `/decklist-drilling`, in the site nav. It opens on the daily (below), with endless
-  always one click away, never locked behind the daily (owner, 2026-12-24). Endless: one drill question at a time, with a streak (owner).
+  always one click away at `/decklist-drilling/endless`, never locked behind the daily (owner, 2026-12-24). Endless: one drill question at a time, with a streak (owner).
 - **Shows** some cards of a real deck as card pictures: as many as the question needs (below), each
   once (owner, 2026-12-24).
 - **Asks** one of:
@@ -34,9 +34,10 @@ designed 2026-12-21; the model, the archetype, mulligan and count questions, the
   After a wrong pick for "Which deck is this?", one more line says which cards shown don't fit that deck (owner; "What the
   first questions settle", below).
 - **Score:** right, answered and streak (below).
-- **Filter:** all decks, or one archetype (which then asks only count questions); and difficulty.
+- **Filter** (endless): all decks, or one archetype, which then asks only the questions that name it: counts and tech.
+  With all decks, also a difficulty. It is remembered, and another one leaves the open question unanswered.
 - Says where the questions come from, with how many lists and their dates, at the bottom of the page ("Based on 9,429
-  decklists from 46 online tournaments on Limitless, November 7 to December 22, 2026." Owner, 2026-12-24).
+  decklists from 46 online tournaments on Limitless, November 7 to December 22, 2026. porylabs isn't affiliated with or endorsed by Limitless." Owner, 2026-12-24), Limitless linked.
 - States: loading, can't connect (with Try again), no questions for this archetype.
 
 ## The daily (owner, 2026-12-24)
@@ -83,9 +84,10 @@ player's own: the next one starts at their midnight.
 - Kept in this browser only: today's answers, and each finished day's score.
 
 **For now** `npm run drill-dailies` (from `web/`) writes 14 days from today to `data/.cache/dailies.json` (not
-committed), and only the dev server hands it out. A dashed box on the page, for developing only, plays any day, starts it
-over, lists the deck behind every question, and has **samples**: for each place, one question about every deck, the most
-played first.
+committed), and only the dev server hands it out. The page plays today's as players will get it. `/dev/decklist-drilling`,
+on the dev server only (owner, 2026-12-24), plays any day, starts it over, lists the deck behind every question, and has
+**samples**: for each place, one question about every deck, the most played first. It keeps no answers, and can reset what
+the real page has saved.
 
 ## The score
 
@@ -113,9 +115,10 @@ This is spaced repetition: what was missed is asked again after growing gaps, un
   other, before and after the answer. The developer view shows it (below).
 - **Still relevant** (owner): old questions are never kept or asked. A miss saves only what
   the question was about (type, archetype, card), and today's set supplies a new question about it, so the answer follows the latest lists.
-  - If the right answers changed since the miss, its gaps start over.
+  - If none of the answers right at the miss still are, its gaps start over. They differ a little with the cards shown.
   - If today's set has nothing on it (the deck left the field, or its count now varies too much),
     it waits. After 30 days of that it is dropped.
+- Right before it is due changes nothing; wrong starts it over.
 - Kept in this browser with the score: the thing's fields, its gap, when it is due, and the right
   answers when last asked.
 
@@ -126,6 +129,8 @@ spaced sessions found that repeats spread over days matter, with less and less g
 right answers in one sitting.
 
 ## Developer view (owner: see which questions appear, and why)
+
+Not built for endless; `/dev/decklist-drilling` has the dailies so far ("The daily", above).
 
 `/dev/decklist-drilling`: the same page with a panel beside each question. Like the other `/dev`
 pages it is on the live site but linked from nowhere, so it works on the owner's phone with that
@@ -406,9 +411,9 @@ the two tech questions. Another link (`/facts`) lists every deck fact, with the 
 rests on and how it did in the newer ones. The build prints how many questions each archetype gave, of the times it was
 picked. The lists come from `node tools/deck-reading/fetch.mjs`.
 
-Archetypes among the choices and right answers show Limitless's icons beside the name (owner, 2026-12-22: names
-alone confuse, such as Lucario Hariyama beside Mega Lucario). The sheet loads them from Limitless; where the
-site's page gets its pictures is open.
+On the sheet, archetypes among the choices and right answers show Limitless's icons beside the name (owner, 2026-12-22:
+names alone confuse, such as Lucario Hariyama beside Mega Lucario), loaded from Limitless. Only the owner opens it. The
+site's page has names only for now ("Needed before building").
 
 Each question is answered first, as on the site: click a choice, type a deck or a number. The answer turns green or
 red, and then the right answers, the why and how the question was made show (owner, 2026-12-22).
@@ -583,7 +588,7 @@ other endpoints.
   (`data/README.md`). An archetype is Limitless's name for
   it: if they rename one, misses about it wait and are dropped like any other (above).
 - **Mixed drilling** (no filter) reads a ready-made batch of 20, one row, written by the job with the
-  popular archetypes weighted. Picking at random from all 4,300 on each request would read them
+  popular archetypes weighted. With only a difficulty, those of the batches at that difficulty. Picking at random from all 4,300 on each request would read them
   all, and spend D1's free 5 million daily reads in about 1,200 requests.
 
 The page asks for one of (batches: owner):
@@ -597,7 +602,8 @@ request takes the cards seen in a game (ADR 0016).
 ## Needed before building
 
 - Limitless calls some decks "Other": never asked as an archetype.
-- Ask Limitless before launch.
+- Ask Limitless before launch, and whether the page may show their deck icons, and how. Until they agree the page has
+  names only and loads nothing from their servers (owner, 2026-12-24).
 
 ## Later
 

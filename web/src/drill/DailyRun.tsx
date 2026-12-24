@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import type { CardDb } from '../cards/db.ts'
 import { copyText } from '../components/clipboard.ts'
 import { useNow } from '../replay/useNow.ts'
@@ -6,6 +7,7 @@ import { type Daily, dayOf, scoreOf, shareText, untilMidnight } from './daily.ts
 import DrillQuestion, { type Decks } from './DrillQuestion.tsx'
 import Mark from './Mark.tsx'
 import { type Answer, type Drill, isRight } from './question.ts'
+import { useTopOfEach } from './useTopOfEach.ts'
 
 /**
  * A fixed run of drill questions, one at a time, then the result. `answers` are those given so far, in
@@ -32,13 +34,7 @@ export default function DailyRun({
   // The question shown: the first one not answered, until Next leaves the one just answered. Past the last
   // is the result.
   const [at, setAt] = useState(answers.length)
-  const top = useRef<HTMLDivElement>(null)
-  const isFirst = useRef(true)
-  useLayoutEffect(() => {
-    // Each question starts at its cards, wherever the last one's why was read.
-    if (!isFirst.current) top.current?.scrollIntoView?.({ block: 'start' })
-    isFirst.current = false
-  }, [at])
+  const top = useTopOfEach(at)
   const isDone = answers.length === questions.length
   const next = () => setAt(isDone ? questions.length : at + 1)
   return (
@@ -117,6 +113,9 @@ function Result({
           </p>
           <CopyResult text={shareText(daily, answers)} />
           <NextDaily day={daily.day} />
+          <p>
+            <Link to="/decklist-drilling/endless">Keep drilling</Link>
+          </p>
         </>
       )}
       <p className="muted small">Pick a square to see that question again.</p>

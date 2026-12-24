@@ -15,8 +15,6 @@ export interface DailyFile {
   dailies: Daily[]
   /** Every archetype that can be picked where a question has no choices, by name. */
   decks: string[]
-  /** Limitless's names of each archetype's icons. */
-  icons: Record<string, string[]>
   /** The decks that can be asked about, the most played first, all Dragapult builds as one. */
   ranks: string[]
   source: Source
@@ -96,6 +94,8 @@ export function saveHistory(history: DailyHistory): void {
     // Nothing to do.
   }
 }
+
+export const forgetHistory = (): void => localStorage.removeItem(KEY)
 
 /** The history once these are the answers given to a daily. Its day is the one it was started on, even past midnight. */
 export function withAnswers(

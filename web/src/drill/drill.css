@@ -5,6 +5,51 @@
   scroll-margin-top: 0.5rem;
 }
 
+/* Daily and Endless. */
+.drill-modes {
+  margin-bottom: 1rem;
+}
+
+/* Endless: what to be asked, and the score. */
+.drill-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.drill-score {
+  display: flex;
+  gap: 1rem;
+  margin: 0;
+}
+.drill-score > div {
+  display: flex;
+  gap: 0.35rem;
+}
+.drill-score dt {
+  color: var(--muted);
+}
+.drill-score dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 40.01rem) {
+  .drill-score {
+    margin-left: auto;
+  }
+}
+@media (max-width: 40rem) {
+  .drill-bar select {
+    flex: 1 1 8rem;
+    min-width: 0;
+  }
+  .drill-score {
+    flex-basis: 100%;
+  }
+}
+
 .drill-squares {
   display: flex;
   flex-wrap: wrap;
@@ -229,14 +274,6 @@
 .drill-options.cards .drill-share {
   margin-left: 0;
 }
-.drill-deck {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-}
-.drill-deck img {
-  height: 2rem;
-}
 
 .drill-typed {
   width: min(100%, 24rem);
@@ -295,6 +332,7 @@ main:has(> .drill-source) {
 }
 /* As tall as the window, so the source line is at its bottom on a short question too. */
 .drill-run {
+  padding-bottom: 1.5rem;
   min-height: 100vh;
   min-height: 100dvh;
 }

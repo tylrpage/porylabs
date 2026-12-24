@@ -1,9 +1,8 @@
 import { lazy, Suspense } from 'react'
-import { Navigate, Route, Routes } from 'react-router'
+import { Navigate, Outlet, Route, Routes } from 'react-router'
 import Layout from './components/Layout.tsx'
 import About from './pages/About.tsx'
 import Deck from './pages/Deck.tsx'
-import DecklistDrilling from './pages/DecklistDrilling.tsx'
 import Home from './pages/Home.tsx'
 import NotFound from './pages/NotFound.tsx'
 import Odds from './pages/Odds.tsx'
@@ -15,6 +14,10 @@ const ReplayPage = lazy(() => import('./pages/Replay.tsx'))
 // downloads them.
 const MapPage = lazy(() => import('./dev/MapPage.tsx'))
 const StylePage = lazy(() => import('./dev/StylePage.tsx'))
+// While developing only, until it is ready: elsewhere the addresses are a 404, and the built site has none
+// of the code.
+const Drilling = import.meta.env.DEV ? lazy(() => import('./pages/DecklistDrilling.tsx')) : null
+const DrillPage = import.meta.env.DEV ? lazy(() => import('./dev/DrillPage.tsx')) : null
 
 export default function App() {
   return (
@@ -37,8 +40,19 @@ export default function App() {
             }
           />
         ))}
-        {/* While developing only, until it is ready: elsewhere the address is a 404. */}
-        {import.meta.env.DEV && <Route path="decklist-drilling" element={<DecklistDrilling />} />}
+        {Drilling && DrillPage && (
+          <Route
+            element={
+              <Suspense fallback={<p className="muted">Loading…</p>}>
+                <Outlet />
+              </Suspense>
+            }
+          >
+            <Route path="decklist-drilling" element={<Drilling mode="daily" />} />
+            <Route path="decklist-drilling/endless" element={<Drilling mode="endless" />} />
+            <Route path="dev/decklist-drilling" element={<DrillPage />} />
+          </Route>
+        )}
         <Route path="about" element={<About />} />
         <Route
           path="dev/map"

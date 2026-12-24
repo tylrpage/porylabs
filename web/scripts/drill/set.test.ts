@@ -413,7 +413,8 @@ describe('the file of a set', () => {
     })
     expect([...keys].sort()).toEqual(
       [
-        ...['day', 'decks', 'questions', 'batches'],
+        ...['day', 'decks', 'source', 'questions', 'batches'],
+        ...['tournaments', 'from', 'to'],
         ...['type', 'archetype', 'card', 'otherCard', 'difficulty', 'question', 'made'],
         ...['cards', 'print', 'count', 'choices', 'name', 'answers', 'why', 'funFact', 'kinds'],
         // How it was made: shares within one archetype, or the odds from the cards shown.

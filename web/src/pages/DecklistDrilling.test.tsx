@@ -1,8 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixtureCards, fixtureFetch } from '../cards/fixture.ts'
 import { type DailyFile, dayAfter, dayOf } from '../drill/daily.ts'
+import type { EndlessFile, EndlessHistory } from '../drill/endless.ts'
 import type { Drill } from '../drill/question.ts'
+import DrillPage from '../dev/DrillPage.tsx'
 import DecklistDrilling from './DecklistDrilling.tsx'
 
 // Before anything loads the cards, which are kept.
@@ -54,23 +57,33 @@ const file: DailyFile = {
     { day: dayAfter(today), questions: [energy, typed] },
   ],
   decks: ['Crustle', 'Dragapult'],
-  icons: {},
   ranks: ['Dragapult', 'Crustle'],
   source: { lists: 9429, tournaments: 46, from: '2026-11-07', to: '2026-12-22' },
   samples: [],
 }
 
-async function open(status = 200) {
+const { decks, source } = file
+/** One mixed batch, always in this order. */
+const endless: EndlessFile = {
+  decks,
+  source,
+  questions: [typed, energy],
+  batches: [[0, 1]],
+}
+const savedEndless = () =>
+  JSON.parse(localStorage.getItem('porylabs.drill.endless')!) as EndlessHistory
+
+async function open(status = 200, page = <DecklistDrilling mode="daily" />) {
   const cardsFetch = fixtureFetch()
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) =>
       url.startsWith('/dev-data')
-        ? new Response(JSON.stringify(file), { status })
+        ? new Response(JSON.stringify(url.includes('drill-set') ? endless : file), { status })
         : cardsFetch(url),
     ),
   )
-  return render(<DecklistDrilling />)
+  return render(<MemoryRouter>{page}</MemoryRouter>)
 }
 const pickCrustle = async () => {
   fireEvent.change(await screen.findByRole('textbox', { name: 'Type a deck' }), {
@@ -277,6 +290,17 @@ describe('the daily', () => {
     }
   })
 
+  it('credits Limitless with a link, and loads nothing from them (owner, 2026-12-24)', async () => {
+    const { container } = await open()
+    await pickCrustle()
+    const link = screen.getByRole('link', { name: 'Limitless' })
+    expect(link).toHaveAttribute('href', 'https://play.limitlesstcg.com')
+    expect(link.parentElement).toHaveTextContent(
+      "Based on 9,429 decklists from 46 online tournaments on Limitless, November 7 to December 22, 2026. porylabs isn't affiliated with or endorsed by Limitless.",
+    )
+    expect(container.innerHTML).not.toContain('limitlesstcg.net')
+  })
+
   it('says a fun fact only once answered, apart from the why', async () => {
     await open()
     await pickCrustle()
@@ -295,5 +319,87 @@ describe('the daily', () => {
     await open()
     fireEvent.click(screen.getAllByRole('button', { name: 'Try again' })[0])
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+  })
+})
+
+describe('endless', () => {
+  beforeEach(() => localStorage.clear())
+  const openEndless = () => open(200, <DecklistDrilling mode="endless" />)
+  const score = () =>
+    ['Right', 'Answered', 'Streak'].map(
+      (name) => screen.getByText(name, { selector: 'dt' }).nextElementSibling!.textContent,
+    )
+
+  it('asks one question after another, and keeps the score', async () => {
+    const first = await openEndless()
+    await pickCrustle()
+    expect(score()).toEqual(['0', '1', '0'])
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    answerEight()
+    expect(score()).toEqual(['1', '2', '1'])
+    // Round again: there is always another.
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByRole('heading', { name: 'Which deck is this?' })).toBeInTheDocument()
+    first.unmount()
+    await openEndless()
+    await screen.findByRole('textbox')
+    expect(score()).toEqual(['1', '2', '1'])
+  })
+
+  it('keeps to one deck, with questions that name it, and remembers that', async () => {
+    const first = await openEndless()
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Decks' }), {
+      target: { value: 'Crustle' },
+    })
+    expect(screen.getByRole('heading', { name: /this Crustle deck/ })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Difficulty' })).toBeNull()
+    expect(score()).toEqual(['0', '0', '0'])
+    first.unmount()
+    await openEndless()
+    expect(await screen.findByRole('combobox', { name: 'Decks' })).toHaveValue('Crustle')
+  })
+
+  it('says so when nothing is that hard, and goes on with another difficulty', async () => {
+    await openEndless()
+    const box = await screen.findByRole('combobox', { name: 'Difficulty' })
+    fireEvent.change(box, { target: { value: 'easy' } })
+    expect(screen.getByText(/no questions like that today/)).toBeInTheDocument()
+    fireEvent.change(box, { target: { value: 'medium' } })
+    expect(screen.getByRole('heading', { name: 'Which deck is this?' })).toBeInTheDocument()
+  })
+
+  it("brings back a daily's misses, and doesn't count its answers", async () => {
+    await open()
+    await pickCrustle()
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    answerEight()
+    const saved = savedEndless()
+    expect(saved).toMatchObject({ right: 0, answered: 0, streak: 0 })
+    expect(saved.misses.map((m) => m.thing.archetype)).toEqual(['Dragapult'])
+    fireEvent.click(screen.getByRole('button', { name: 'See your result' }))
+    expect(screen.getByRole('link', { name: 'Keep drilling' })).toHaveAttribute(
+      'href',
+      '/decklist-drilling/endless',
+    )
+  })
+})
+
+describe('the developing page', () => {
+  beforeEach(() => localStorage.clear())
+
+  it('plays any day over and over without touching what the real page saved, and can reset that', async () => {
+    localStorage.setItem('porylabs.drill.daily', '{"finished":{}}')
+    await open(200, <DrillPage />)
+    await pickCrustle()
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Questions to play' }), {
+      target: { value: dayAfter(today) },
+    })
+    expect(screen.getByRole('heading', { name: /How many/ })).toBeInTheDocument()
+    expect(localStorage.getItem('porylabs.drill.daily')).toBe('{"finished":{}}')
+    expect(localStorage.getItem('porylabs.drill.endless')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Reset the real page' }))
+    expect(localStorage.getItem('porylabs.drill.daily')).toBeNull()
   })
 })

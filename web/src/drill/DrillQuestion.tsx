@@ -19,10 +19,9 @@ import {
 } from './question.ts'
 import Spread from './Spread.tsx'
 
-/** What naming a deck needs: every one that can be picked, and Limitless's names of their icons. */
+/** Every deck that can be picked, by name. */
 export interface Decks {
   decks: string[]
-  icons: Record<string, string[]>
 }
 
 /** A mouse, so a keyboard: typing needs no on-screen one, which would cover the cards. */
@@ -124,7 +123,7 @@ export default function DrillQuestion({
           drill={drill}
           options={(question.choices as string[]).map((name, i) => ({
             value: name,
-            label: <DeckLabel name={name} icons={decks.icons} />,
+            label: name,
             share: percent(question.odds![i]),
           }))}
           answer={answer}
@@ -213,22 +212,6 @@ function CardImage({ print, db, big }: { print: string; db: CardDb; big?: true }
       alt={card!.name}
       onError={high ? () => setNoHigh(true) : image.onError}
     />
-  )
-}
-
-/** An archetype as Limitless shows it: its Pokémon's icons, then its name. */
-function DeckLabel({ name, icons }: { name: string; icons: Decks['icons'] }) {
-  return (
-    <span className="drill-deck">
-      {icons[name]?.map((icon) => (
-        <img
-          key={icon}
-          src={`https://r2.limitlesstcg.net/pokemon/gen9/${encodeURIComponent(icon)}.png`}
-          alt=""
-        />
-      ))}
-      {name}
-    </span>
   )
 }
 
@@ -357,7 +340,7 @@ const MOST_FOUND = { mouse: 15, touch: 8 }
 function TypedDeck({
   asks,
   drill,
-  decks: { decks, icons },
+  decks: { decks },
   answer,
   onAnswer,
 }: {
@@ -406,7 +389,7 @@ function TypedDeck({
         drill={drill}
         options={shown.map((name) => ({
           value: name,
-          label: <DeckLabel name={name} icons={icons} />,
+          label: name,
           share: rights.includes(name) ? percent(odds![rights.indexOf(name)]) : undefined,
         }))}
         answer={answer}

@@ -15,6 +15,7 @@ import {
   type Thing,
   TYPES,
 } from '../../src/drill/question.ts'
+import type { Source } from '../../src/drill/source.ts'
 import type { ArchetypeIcons, SavedTournament } from '../decklists/standings.ts'
 import { type Evidence, factArchetype } from './facts.ts'
 import type { ArchetypeOdds } from './model.ts'
@@ -27,6 +28,7 @@ import {
   type Sort,
   SORTS,
 } from './questions.ts'
+import { sourceOf } from './savedLists.ts'
 
 export { type AskedQuestion, misfitLine, type QuestionType, type Thing, TYPES }
 
@@ -50,6 +52,7 @@ export interface DrillSet {
   day: string
   /** Every archetype that can be picked where an archetype question has no choices, by name. */
   decks: string[]
+  source: Source
   questions: SetQuestion[]
   /** Mixed drilling: each is 20 places in `questions`, in the order to ask them. */
   batches: number[][]
@@ -331,7 +334,13 @@ export function buildSet(
   const count = (archetype: string, type: QuestionType) =>
     questions.filter((q) => q.archetype === archetype && q.type === type).length
   return {
-    set: { day, decks, questions, batches },
+    set: {
+      day,
+      decks,
+      source: sourceOf(tournaments),
+      questions,
+      batches,
+    },
     report: {
       archetypes: names.map((archetype) => ({
         archetype,
