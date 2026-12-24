@@ -75,6 +75,10 @@ ask the owner only when that doesn't settle it; don't let the test encode a gues
 
 - **Red before green.** Write the failing test, see it fail for the right reason, then write
   only enough code to pass it. No speculative features.
+- **A failure says what to fix.** From its output alone: which case (the board, card, goal or node), what was
+  expected and what came. A test over many cases checks them all and then fails with every one that's
+  wrong, the worst kind first: a count isn't enough, and one check never hides another. A long run prints
+  each as it is found, so a stopped run has said them.
 - **One slice at a time.** One seam, one test, one minimal change per cycle.
 - **Refactor on green, before the checkpoint.** Once a slice's tests pass, tidy what it
   touched with the tests staying green, then commit (the stop hook runs clippy / tsc /

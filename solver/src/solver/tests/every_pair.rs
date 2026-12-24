@@ -19,7 +19,8 @@ use super::can_attack::can_attack;
 use super::described::{in_play, label, lasting_words, parts, searched, words_of};
 use super::every_word::{
     BOARDS_IN_SUITE, Board, Case, InPlayNow, MOST, MOST_IN_SUITE, Route, Spot, Used, Wants, assert_right,
-    board_for, can_start, card_of, defs, effects, moves, on_threads, run, scripts,
+    assert_right_and_all_asked, board_for, can_start, card_of, defs, effects, moves, on_threads, run,
+    scripts,
 };
 use super::inert::{SOLROCK, SWITCH};
 use super::*;
@@ -647,8 +648,7 @@ fn every_two_copies_have_the_plain_references_odds() {
     let out = run(&copies(), 1, true, MOST);
     println!("{} s", began.elapsed().as_secs());
     out.print();
-    assert_right(&out);
-    assert!(out.too_big.is_empty(), "{:#?}", out.too_big);
+    assert_right_and_all_asked(&out);
 }
 
 /// Every board of two cards.
@@ -659,8 +659,7 @@ fn every_pair_of_words_has_the_plain_references_odds() {
     let out = run(&cases(), 1, true, MOST);
     println!("{} s", began.elapsed().as_secs());
     out.print();
-    assert_right(&out);
-    assert!(out.too_big.is_empty(), "{:#?}", out.too_big);
+    assert_right_and_all_asked(&out);
 }
 
 // ---- what the pairs found ---------------------------------------------------------------------

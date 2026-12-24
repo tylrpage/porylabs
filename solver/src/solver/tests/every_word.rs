@@ -1753,6 +1753,7 @@ fn check(case: &Case, all_off: bool, cap: u64, out: &Mutex<Checked>) {
             Ok((GoalOdds::Odds { odds }, _)) => odds,
             Ok((GoalOdds::AlreadyTrue, _)) => continue,
             Err(SolveError::TooBig) => {
+                println!("TOO BIG: {what}");
                 out.lock().unwrap().too_big.push(what);
                 continue;
             }
@@ -1835,6 +1836,10 @@ fn check(case: &Case, all_off: bool, cap: u64, out: &Mutex<Checked>) {
         out.open += now.open;
         out.thinned.extend(now.thinned);
         out.left_out.extend(now.left_out);
+        // As they are found, so that a run that is stopped has said them.
+        for wrong in &now.wrong {
+            println!("WRONG: {wrong}");
+        }
         out.wrong.extend(now.wrong);
         out.all_off += now.all_off;
         out.slow.push((began.elapsed().as_millis(), what));
@@ -1939,16 +1944,68 @@ fn a_search_played_to_shuffle_the_deck_takes_a_card_to_pay_with() {
 /// read are the Unclassified Item's and, until #321, those with a step the player may leave: a word that comes
 /// to be not known shows here.
 pub(super) fn assert_right(out: &Checked) {
+    report(problems(out, out.questions / 10));
+}
+
+/// The same for a full run, where no question may be too big.
+pub(super) fn assert_right_and_all_asked(out: &Checked) {
+    report(problems(out, 0));
+}
+
+fn report(problems: Vec<String>) {
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// Everything wrong with a run, each with its questions, wrong odds first: one kind never hides another.
+fn problems(out: &Checked, most_too_big: usize) -> Vec<String> {
     let unread = [UNCLASSIFIED_ITEM, MAY_DISCARD_ITEM, MAY_DISCARD_POKEMON];
     let unread = unread.map(|card| format!("without [\"{card}\"]"));
     let other = |what: &&String| !unread.iter().any(|card| what.ends_with(card));
+    let not_known: Vec<&String> = out.left_out.iter().filter(other).collect();
+    let too_big = if out.too_big.len() > most_too_big {
+        &out.too_big[..]
+    } else {
+        &[]
+    };
+    let kinds = [
+        ("wrong", out.wrong.iter().collect()),
+        ("lower by a text that should be read", not_known),
+        ("too big", too_big.iter().collect()),
+    ];
+    let found = kinds.into_iter().filter(|(_, what)| !what.is_empty());
+    found
+        .map(|(kind, what): (_, Vec<&String>)| format!("{} {kind}: {what:#?}", what.len()))
+        .collect()
+}
+
+#[test]
+fn a_run_with_several_problems_reports_them_all() {
+    let out = Checked {
+        questions: 100,
+        wrong: vec!["board A: 0.5 over 0.25".into()],
+        left_out: vec![
+            format!("board B: 0 under 0.5, without [\"{UNCLASSIFIED_ITEM}\"]"),
+            "board C: 0 under 0.5, without [\"SVI-1\"]".into(),
+        ],
+        too_big: vec!["board D".into()],
+        ..Checked::default()
+    };
+    let all = problems(&out, 0);
+    assert_eq!(all.len(), 3, "{all:#?}");
     assert!(
-        !out.left_out.iter().any(|what| other(&what)),
-        "{:#?}",
-        out.left_out
+        all[0].contains("1 wrong") && all[0].contains("board A"),
+        "{all:#?}"
     );
-    assert!(out.wrong.is_empty(), "{:#?}", out.wrong);
-    assert!(out.questions > 10 * out.too_big.len(), "{:#?}", out.too_big);
+    assert!(
+        all[1].contains("board C") && !all[1].contains("board B"),
+        "{all:#?}"
+    );
+    assert!(all[2].contains("board D"), "{all:#?}");
+    assert_eq!(
+        problems(&out, 10).len(),
+        2,
+        "a few too big are allowed in the suite"
+    );
 }
 
 /// `BOARDS_IN_SUITE` of the boards; the rest by hand, below.
@@ -1979,8 +2036,7 @@ fn every_card_by_every_route_has_the_plain_references_odds() {
     let out = run(&cases(), 1, true, MOST);
     println!("{} s", began.elapsed().as_secs());
     out.print();
-    assert_right(&out);
-    assert!(out.too_big.is_empty(), "{:#?}", out.too_big);
+    assert_right_and_all_asked(&out);
 }
 
 /// The boards of one card with what it needs to draw, one in 8, and those of three cards.
