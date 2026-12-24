@@ -27,7 +27,9 @@ setting up a question and recording a game differ only in where you start and wh
 **On set-up boards only** (owner, 2026-12-24; not built yet, the tools still work in games): a game or a branch is changed by playing on, and a table is
 rearranged on a set-up board, which **Set up from here** makes from any position. So there are two kinds of branch: one you
 played on, and a set-up board. Naming an unknown card stays in games, as an action of its own. A Replay that already has changes by hand
-still opens and shows them. The recorder brings the tools back, for itself only. Below, "from any position" is the
+still opens and shows them. The recorder brings the tools back, for itself only.
+On a board, By hand on is setting it up, off is playing on from it. You can go back to setting it up at any time: when something was played on
+the board, the first change asks, since it deletes the plays, goals and notes made after it. Below, "from any position" is the
 older rule.
 
 Tools that change the table outside the engine: move a card anywhere, add or remove damage counters,
