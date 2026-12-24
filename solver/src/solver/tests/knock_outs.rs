@@ -54,10 +54,30 @@ fn hurt(s: &Session, player: usize, count: u32) -> Session<'static> {
     with_changes(s, vec![ChangeKind::Counters { pokemon, count }])
 }
 
-/// The finished odds, the same with the bound and without.
+/// The finished odds, the same with the bound and without. The exhaustive search that goes on past a Prize
+/// card taken finds more only where the answer names a play that ended a line.
 fn odds(s: &Session, goal: &Goal) -> Odds {
     let [with, _] = finished(s, goal);
     assert!(with.work.told_apart.is_empty(), "{:?}", with.work.told_apart);
+    let past = number(
+        odds_with(
+            cards(),
+            s.record(),
+            s.record().main_line_end(),
+            goal,
+            Horizon::ThisTurn,
+            SpeedUps::ALL,
+        )
+        .unwrap()
+        .0,
+    );
+    assert_eq!(
+        with.odds < past - 1e-9,
+        !with.ended_by_prizes.is_empty(),
+        "{}, {past} past a Prize card taken, {:?}",
+        with.odds,
+        with.ended_by_prizes
+    );
     with
 }
 
@@ -92,6 +112,37 @@ fn no_play_is_made_after_a_prize_card_is_taken() {
     let found = odds(&hurt(&s, 1, 5), &second_active());
     assert_eq!(found.odds, 1.0);
     assert!(found.ended_by_prizes.is_empty());
+}
+
+/// With one Prize card left the player wins the game by taking it: it ends before the goal is checked, so
+/// the goal isn't reached (`docs/solver.md`, "From where, knowing what"). The play is named.
+#[test]
+fn a_last_prize_card_taken_ends_the_game_and_is_named() {
+    let s = hurt(&beach().build(), 1, 9);
+    let to = Loc {
+        zone: Zone::LostZone,
+        player: None,
+    };
+    let cards = s.state().players[0].prizes[1..].to_vec();
+    let s = with_changes(&s, vec![ChangeKind::Move { cards, to }]);
+    let [found, _] = finished(&s, &in_play(SURFING_BEACH, Place::InPlay));
+    assert_eq!(found.odds, 0.0);
+    assert_eq!(found.ended_by_prizes, ["play Surfing Beach"]);
+}
+
+/// Both players take a Prize card for the same play: the player's ends the line.
+#[test]
+fn a_prize_card_each_ends_the_line() {
+    let board = Board {
+        pokemon: [beach().pokemon, vec![pokemon(&[MAKUHITA])]].concat(),
+        ..beach()
+    };
+    let s = hurt(&board.build(), 1, 9);
+    let pokemon = s.state().players[0].bench[1].stack[0];
+    let s = with_changes(&s, vec![ChangeKind::Counters { pokemon, count: 9 }]);
+    let found = odds(&s, &second_active());
+    assert_eq!(found.odds, 0.0);
+    assert_eq!(found.ended_by_prizes, ["play Surfing Beach"]);
 }
 
 /// The same with the counters on the player's own Benched Makuhita: the opponent takes the Prize card, and

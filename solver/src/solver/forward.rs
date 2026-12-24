@@ -526,12 +526,20 @@ impl<'a> Forward<'a, '_> {
             Pause::Commands(p) if *p == me && self.stopped.get() => Ok(self.found_before(s)),
             Pause::Commands(p) if *p == me => self.commands(s, least),
             Pause::Commands(_) => Ok(self.search.checked(s)),
-            Pause::Ended => Ok(0.0),
+            Pause::Ended => {
+                // The player's last Prize card: the game is won before the goal is checked.
+                if self.search.took_a_prize(s) {
+                    self.ended_by_prizes.borrow_mut().insert(self.playing.get());
+                }
+                Ok(0.0)
+            }
             Pause::Stopped(e) => Err(SolveError::Engine(e.clone())),
             Pause::Choice(choice) if choice.player == me => self.picks(s, choice, least),
             Pause::Choice(choice) => {
                 let mut sum = 0.0;
+                let playing = self.playing.get();
                 for (picks, p) in super::their_answers(choice)? {
+                    self.playing.set(playing);
                     let next = after(s, |n| n.answer(&picks).is_ok());
                     sum += p * self.path.by_chance(|| self.value(&next, -1.0))?;
                 }

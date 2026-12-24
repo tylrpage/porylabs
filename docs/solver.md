@@ -63,7 +63,7 @@ notes) is `docs/replay-viewer.md`, "Analysis, Replays and notes" (owner, 2026-11
   so the odds can only come out low; the solver doesn't consider prize cards taken
   mid-turn, owner 2026-12-11, and their rule for when it does is in `docs/engine.md`,
   "Turns"; a take that needs a prize the record knows still stops it); a game that
-  ends before the goal check (no Pokémon left, the opponent's last prize) doesn't reach the
+  ends before the goal check (no Pokémon left, a player's last prize) doesn't reach the
   goal; a goal true at the node isn't "Already true" by next turn (Checkup can undo it).
 - Built (M6 15): **By your turn 1 / 2** (`Horizon::YourTurn1`, `YourTurn2`) from node 0 of a
   new game or an import's setup nodes, the player being the record's viewer, against the

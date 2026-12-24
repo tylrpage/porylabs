@@ -198,7 +198,8 @@ hand unseen and doesn't count (`docs/solver.md`, "From where, knowing what"). On
 player's own Pokémon, ends no line, nor does one taken earlier in the turn than the question. So a Knock Out
 brings no Prize card within reach: the bound and the question of which cards in the prizes are alike count the
 prizes as on any other board, from one list (`Relevant::out_of_prizes`). The answer names the plays that ended a
-line this way short of the goal (`Odds::ended_by_prizes`). The exhaustive search the tests compare with stops
+line this way short of the goal (`Odds::ended_by_prizes`). Their last Prize card ends the game before the goal
+is checked, so the goal isn't reached, as in any game that ends first; that play is named too. The exhaustive search the tests compare with stops
 there too. Tests: `solver/src/solver/tests/knock_outs.rs`.
 
 **Merging.** Every other card is **ignored**, and a draw counts ignored cards by **kind**:
