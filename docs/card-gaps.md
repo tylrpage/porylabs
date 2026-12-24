@@ -98,7 +98,9 @@ file lands.
     Tornadus WHT-78, Frosmoth ASC-53, Dewgong POR-19.
   - **To this Pokémon**: Azumarill ex ASC-84.
   - **Several Energy**: N's Plan BLK-83, Delcatty TEF-131, Forretress DRI-140, Yanmega ex DRI-3,
-    Kilowattrel SSP-67, Castform Sunny Form SSP-20.
+    Kilowattrel SSP-67, Castform Sunny Form SSP-20; Iron Leaves ex TEF-25 (the one that is played, in 2 of the 50
+    test decklists; it switches itself in first), Latios MEG-101 and Cobalion ex CRI-64 (both when a Pokémon moves
+    from the Bench to the Active Spot).
   - **After a switch, between the two Pokémon that changed places**: Scramble Switch SSP-186, Zinnia's Trust
     DLR-103.
 - **Cards leaving play** (`leaves_play`, built, #277). Written with it: Meowth ex POR-62, Chien-Pao
