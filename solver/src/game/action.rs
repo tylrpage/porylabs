@@ -382,6 +382,26 @@ pub enum Zone {
 }
 
 impl Zone {
+    /// Every place the table has for a card, those on a Pokémon being on `on`. Each variant names the
+    /// next, so one added to the type doesn't compile until it's here.
+    pub fn every(on: Id) -> impl Iterator<Item = Zone> {
+        std::iter::successors(Some(Zone::Hand), move |zone| match zone {
+            Zone::Hand => Some(Zone::Deck),
+            Zone::Deck => Some(Zone::DeckTop),
+            Zone::DeckTop => Some(Zone::DeckBottom),
+            Zone::DeckBottom => Some(Zone::Active),
+            Zone::Active => Some(Zone::Bench),
+            Zone::Bench => Some(Zone::Discard),
+            Zone::Discard => Some(Zone::Prizes),
+            Zone::Prizes => Some(Zone::LostZone),
+            Zone::LostZone => Some(Zone::Stadium),
+            Zone::Stadium => Some(Zone::Pending),
+            Zone::Pending => Some(Zone::Stack { on }),
+            Zone::Stack { .. } => Some(Zone::Attached { on }),
+            Zone::Attached { .. } => None,
+        })
+    }
+
     /// Zones whose cards everyone can see (face-down setup Pokémon aside).
     pub fn is_public(self) -> bool {
         matches!(

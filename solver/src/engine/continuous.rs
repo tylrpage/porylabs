@@ -467,7 +467,7 @@ pub(crate) fn lasting_held(s: &Session) -> Vec<Held> {
             },
         };
         let Some(std::borrow::Cow::Borrowed(script)) = s
-            .card(source)
+            .card_named(source)
             .and_then(|card| cards::attack_script(card, attack as usize))
         else {
             continue;
@@ -538,7 +538,7 @@ fn this_turn(s: &Session) -> Vec<Placed<'static>> {
         let crate::game::action::ActionKind::PlayCard { player, card } = step.action.kind else {
             continue;
         };
-        let Some(script) = s.card(card).and_then(|c| cards::of(&c.id)?.effect.script()) else {
+        let Some(script) = s.card_named(card).and_then(|c| cards::of(&c.id)?.effect.script()) else {
             continue;
         };
         let effects = script.during_this_turn();
@@ -912,7 +912,7 @@ pub(crate) fn prizes_owed(s: &Session, bottom: Id) -> u32 {
                 && attacker.as_ref().is_none_or(|filter| {
                     crate::game::queries::stack_before(&s.state, k.attacker, k.at)
                         .last()
-                        .and_then(|&top| s.card(top))
+                        .and_then(|&top| s.card_named(top))
                         .is_some_and(|card| filter.passes(card))
                 })
         }),

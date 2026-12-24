@@ -2639,6 +2639,14 @@ button.by-hand[aria-pressed='true'] {
   white-space: nowrap;
 }
 
+/* Two lines at most: why a tap was refused can be long for a phone. */
+.by-hand-bar output {
+  min-width: 0;
+  font-size: 0.85rem;
+  line-height: 1.1;
+  white-space: normal;
+}
+
 /* Under the board: three rows, each as tall when empty. */
 .by-hand-panel {
   flex: none;
@@ -2649,6 +2657,9 @@ button.by-hand[aria-pressed='true'] {
 
 .by-hand-row {
   min-width: 0;
+  /* A phone's width may not fit the held card's actions; the row scrolls, never wraps. */
+  overflow: auto hidden;
+  scrollbar-width: none;
   margin: 0;
   padding: 0;
   border: none;
@@ -2663,7 +2674,31 @@ button.by-hand[aria-pressed='true'] {
   outline-offset: -2px;
 }
 
-.mon.by-hand-target .mon-card {
+.mon.by-hand-target .mon-card,
+.board button.by-hand-target:not(.mon) {
   outline: 2px dashed var(--accent-line);
   outline-offset: 1px;
+}
+
+/* The card picked up to move: its edge is solid, since it isn't somewhere to go. */
+.mon.by-hand-held .mon-card,
+.board button.by-hand-held:not(.mon) {
+  outline: 3px solid var(--accent-line);
+  outline-offset: 1px;
+}
+
+/* An empty spot, or the Bench's free space, as a button while a card can go there. It lies behind
+   the cards and takes no room of its own. */
+.active-row .slot,
+.bench-row,
+.hand-row,
+.stadium-empty {
+  position: relative;
+}
+.bench-row > .mon {
+  z-index: 1;
+}
+.board .empty-place {
+  position: absolute;
+  inset: 0;
 }

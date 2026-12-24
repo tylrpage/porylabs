@@ -1254,7 +1254,7 @@ impl<'c> Session<'c> {
         seed: u64,
     ) -> Result<Session<'c>, game::RecordError> {
         let state = game::fold(&record, node)?;
-        let next_id = max_id(&record) + 1;
+        let next_id = record.next_card_id();
         let mut session = Session {
             cards,
             placeholder: Card::placeholder(),
@@ -1446,6 +1446,15 @@ impl<'c> Session<'c> {
             PLACEHOLDER => Some(&self.placeholder),
             print => self.cards.of_print(print),
         }
+    }
+
+    /// The card an earlier action names (the one played, the Pokémon that attacked), wherever it went
+    /// since: shuffled into the deck, it's no longer a card the state knows (`queries::print_named`).
+    pub(crate) fn card_named(&self, id: Id) -> Option<&Card> {
+        self.card(id).or_else(|| {
+            self.cards
+                .of_print(crate::game::queries::print_named(&self.state, id)?)
+        })
     }
 
     /// The commands the engine waits for, each with whether it's legal: generated from the
@@ -2339,19 +2348,4 @@ fn within(prints: &[Print], pool: &Contents) -> bool {
             }
             None => false,
         })
-}
-
-/// The largest instance ID any node of the record creates (0 if none).
-fn max_id(record: &Record) -> Id {
-    record
-        .nodes
-        .iter()
-        .flat_map(|n| &n.action.changes)
-        .flat_map(|c| match &c.kind {
-            ChangeKind::Draw { cards, .. } | ChangeKind::FromDeck { cards, .. } => cards.as_slice(),
-            _ => &[],
-        })
-        .map(|c| c.id)
-        .max()
-        .unwrap_or(0)
 }

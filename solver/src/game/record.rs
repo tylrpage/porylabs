@@ -15,7 +15,7 @@ use ts_rs::TS;
 
 use std::sync::Arc;
 
-use super::action::Action;
+use super::action::{Action, ChangeKind};
 
 /// A player: `0` or `1`. (A type alias: just another name for `u8`, an unsigned byte.)
 pub type Player = u8;
@@ -205,6 +205,16 @@ impl std::fmt::Display for RecordError {
 }
 
 impl Record {
+    /// An id no card of any node has: the next card made gets it.
+    pub fn next_card_id(&self) -> Id {
+        let changes = self.nodes.iter().flat_map(|n| &n.action.changes);
+        let made = changes.flat_map(|c| match &c.kind {
+            ChangeKind::Draw { cards, .. } | ChangeKind::FromDeck { cards, .. } => cards.as_slice(),
+            _ => &[],
+        });
+        made.map(|c| c.id).max().unwrap_or(0) + 1
+    }
+
     /// Parses a record and checks its header and tree shape (not its contents: see `fold`).
     ///
     /// `Result<T, E>` is either `Ok(value)` or `Err(error)`; Rust has no exceptions, so

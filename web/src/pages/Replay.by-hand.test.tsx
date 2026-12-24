@@ -1,5 +1,5 @@
 // Changes by hand in the replay view (docs/adding-plays.md): damage counters on any Pokémon in
-// play, at any position. Tap, add, then the board, the log and the saved Replay.
+// play and moving any card, at any position. Tap, change, then the board, the log and the saved Replay.
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixtureFetch } from '../cards/fixture.ts'
@@ -191,6 +191,152 @@ describe('damage counters by hand', () => {
     fireEvent.click(within(log()).getByRole('button', { name: /Branch/ }))
     closeLog()
     expect(active()).toHaveAccessibleName(/, 60 damage/)
+  })
+})
+
+describe('moving cards by hand', () => {
+  const side = (player = 'You') => within(screen.getByRole('region', { name: player }))
+  const bar = () => document.querySelector('.by-hand-bar output')!.textContent
+  const tap = (name: RegExp, player = 'You') =>
+    fireEvent.click(side(player).getAllByRole('button', { name })[0])
+  const list = () => within(screen.getByRole('dialog', { name: /^Move a card|^Cards on it/ }))
+
+  const has = (name: RegExp, player = 'You') =>
+    side(player).queryAllByRole('button', { name }).length
+  /** The sample game's first attack, with the Move tool picked. Your Active is Rellor, your Bench
+   *  one Applin with a Grass Energy; Budew is theirs. */
+  async function moving() {
+    await atTheFirstAttack()
+    press('By hand')
+    press('Move')
+  }
+
+  it('a card from the hand to a pile, a spot and a Pokémon, each an action of its own', async () => {
+    await moving()
+    const n = (await savedReplay()).record.nodes.length
+    tap(/^Switch/)
+    expect(bar()).toBe('By hand Switch: tap where it goes')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    tap(/^Discard pile/)
+    expect(has(/^Discard pile: 2 cards, top: Switch/)).toBe(1)
+    expect(has(/^Switch/)).toBe(0)
+    expect(caption()).toBe('By hand Switch → discard pile')
+    // A Pokémon card onto a Pokémon is its Evolution unless you say otherwise.
+    tap(/^Dipplin/)
+    tap(/^Bench: Applin/)
+    expect(has(/^Bench: Dipplin, Grass Energy, evolved from Applin/)).toBe(1)
+    // Into free space on the Bench.
+    tap(/^Dipplin/)
+    tap(/^Bench, tap/)
+    expect(has(/^Bench: Dipplin/)).toBe(2)
+    // A Tool is attached.
+    tap(/^Brave Bangle/)
+    tap(/^Active: Rellor/)
+    expect(active()).toHaveAccessibleName(/Tool: Brave Bangle/)
+    // The Stadium's empty spot takes a card too.
+    tap(/^Lillie's Determination/)
+    press("Stadium, tap: move Lillie's Determination here")
+    expect(screen.getByRole('button', { name: /^Stadium: Lillie's/ })).toBeInTheDocument()
+    expect((await savedReplay()).record.nodes).toHaveLength(n + 5)
+  })
+
+  it('a whole Pokémon takes everything on it along; Cards on it takes one off', async () => {
+    await moving()
+    tap(/^Bench: Applin/)
+    press('Cards on it')
+    fireEvent.click(list().getByRole('button', { name: /Grass Energy/ }))
+    expect(bar()).toMatch(/^By hand Basic Grass Energy: |^By hand Grass Energy: /)
+    tap(/^Active: Rellor/)
+    expect(active()).toHaveAccessibleName(/Grass Energy/)
+    expect(has(/^Bench: Applin, Grass/)).toBe(0)
+    // The Active and a Benched Pokémon switch, whichever was tapped first.
+    tap(/^Active: Rellor/)
+    tap(/^Bench: Applin/)
+    expect(active()).toHaveAccessibleName(/^Active: Applin/)
+    tap(/^Bench: Rellor/)
+    tap(/^Active: Applin/)
+    expect(active()).toHaveAccessibleName(/^Active: Rellor/)
+    tap(/^Active: Rellor/)
+    press('Lost Zone')
+    expect(has(/^Lost Zone: 2 cards/)).toBe(1)
+    // The empty Active Spot takes the Benched one.
+    tap(/^Bench: Applin/)
+    tap(/^Active Spot, tap/)
+    expect(active()).toHaveAccessibleName(/^Active: Applin/)
+  })
+
+  it('a pile lists its cards to pick one, and a deck asks where', async () => {
+    await moving()
+    tap(/^Deck/)
+    fireEvent.click(list().getByRole('button', { name: /^Seaking/ }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    tap(/^Lillie's/)
+    expect(has(/^Deck: 44 cards/)).toBe(1)
+    expect(has(/^Seaking/)).toBe(1)
+    tap(/^Seaking/)
+    tap(/^Deck/)
+    expect(bar()).toBe('By hand Seaking: where in the deck?')
+    press('On top')
+    expect(has(/^Deck: 45 cards, top: Seaking/)).toBe(1)
+    tap(/^Discard pile/)
+    fireEvent.click(list().getByRole('button', { name: 'Poké Pad' }))
+    // Tapped again, its own pile offers another.
+    tap(/^Discard pile/)
+    fireEvent.click(list().getByRole('button', { name: 'Poké Pad' }))
+    tap(/^Prizes/)
+    expect(has(/^Prizes: 7 cards/)).toBe(1)
+    expect(has(/^Discard pile: 0 cards/)).toBe(1)
+    tap(/^Discard pile/)
+    expect(bar()).toBe('By hand No card in the discard pile to move')
+  })
+
+  it('what the table can’t hold is refused, saying why, and nothing changes', async () => {
+    await moving()
+    const { record } = await savedReplay()
+    tap(/^Switch/)
+    tap(/^Prizes/, 'Opponent')
+    expect(bar()).toBe('By hand Cards only go to their owner’s side')
+    press('Cancel')
+    // One of their hand cards, which you never saw.
+    tap(/^Hand/, 'Opponent')
+    fireEvent.click(list().getByRole('button', { name: /Unknown/ }))
+    tap(/^Discard pile/, 'Opponent')
+    expect(bar()).toMatch(/isn't known/)
+    // It is still held, and goes where nobody sees it.
+    expect((await savedReplay()).record).toEqual(record)
+    tap(/^Deck/, 'Opponent')
+    press('Shuffle in')
+    expect((await savedReplay()).record.nodes).toHaveLength(record.nodes.length + 1)
+  })
+
+  it('Cancel, Escape, another tap or another position puts the card down; Undo takes a move back', async () => {
+    await moving()
+    const pick = 'By hand Move: tap a card or a pile'
+    tap(/^Switch/)
+    press('Cancel')
+    expect(bar()).toBe(pick)
+    tap(/^Switch/)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(bar()).toBe(pick)
+    tap(/^Switch/)
+    tap(/^Switch/)
+    expect(bar()).toBe(pick)
+    tap(/^Switch/)
+    goTo(19)
+    expect(bar()).toBe(pick)
+    goTo(20)
+    press('Cancel')
+    tap(/^Active: Rellor/)
+    press('Look')
+    expect(screen.getByRole('dialog', { name: 'Rellor' })).toBeInTheDocument()
+    closeLog()
+    press('Bench')
+    expect(has(/^Active: /)).toBe(0)
+    expect(has(/^Bench: Rellor, 10 damage/)).toBe(1)
+    fireEvent.click(undo())
+    expect(active()).toHaveAccessibleName(/^Active: Rellor, 10 damage/)
+    expect(position()).toMatch(/^Action 20 of/)
+    expect(bar()).toBe(pick)
   })
 })
 

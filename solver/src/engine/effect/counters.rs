@@ -137,20 +137,19 @@ impl Handler for Counters {
 
 /// The Pokémon (by bottom card) that used the latest attack, if it's still in play for `side`.
 fn attacking_pokemon(s: &Session, side: Player) -> Option<Id> {
-    let attacker = s
+    let (index, attacker) = s
         .state
         .history
         .iter()
+        .enumerate()
         .rev()
-        .find_map(|step| match step.action.kind {
-            ActionKind::Attack { player, pokemon, .. } if player == side => Some(pokemon),
+        .find_map(|(index, step)| match step.action.kind {
+            ActionKind::Attack { player, pokemon, .. } if player == side => Some((index, pokemon)),
             _ => None,
         })?;
     let theirs = &s.state.players[side as usize];
-    theirs
-        .active
-        .iter()
-        .chain(&theirs.bench)
-        .any(|pk| pk.stack[0] == attacker)
-        .then_some(attacker)
+    let mut in_play = theirs.active.iter().chain(&theirs.bench);
+    (in_play.any(|pk| pk.stack[0] == attacker)
+        && !crate::game::queries::moved_since(&s.state, attacker, index))
+    .then_some(attacker)
 }

@@ -4,9 +4,10 @@
 use crate::card_data::{Card, Cards, has_in_name};
 use crate::profile::profile;
 
-use super::action::{ActionKind, ChangeKind, ConditionKind, Zone};
+use super::action::{Action, ActionKind, ChangeKind, ConditionKind, Zone};
+use super::lives::{Life, Lives};
 use super::record::{Contents, Id, Player};
-use super::state::{Pokemon, State, Step};
+use super::state::{Pokemon, State};
 
 /// Whether `player` has looked at their whole deck by the end of global turn `turn` (any
 /// `lookAtDeck` of theirs so far). From then on they know which cards are prized.
@@ -34,7 +35,16 @@ pub fn abilities_used_this_turn(state: &State) -> Vec<Id> {
         .take_while(|step| step.turn == state.turn)
         .collect();
     let mut used = Vec::new();
-    for pk in state.players.iter().flat_map(|p| p.active.iter().chain(&p.bench)) {
+    let in_play = state.players.iter().flat_map(|p| p.active.iter().chain(&p.bench));
+    // Only a change by hand takes a card from under a Pokémon: the use may name that card.
+    if turn.iter().any(|step| step.action.kind == ActionKind::ByHand) {
+        let lives = lives_now(state);
+        return in_play
+            .map(|pk| pk.stack[0])
+            .filter(|&bottom| lives.of(bottom).is_some_and(|l| l.used == Some(state.turn)))
+            .collect();
+    }
+    for pk in in_play {
         let ours = |id: &Id| pk.stack.contains(id);
         // Newest first: the first thing found decides.
         for step in &turn {
@@ -44,14 +54,10 @@ pub fn abilities_used_this_turn(state: &State) -> Vec<Id> {
                 break;
             }
             // A card of it moved anywhere but around play, or a card evolved onto it.
-            let renewed = step.action.changes.iter().any(|c| match &c.kind {
-                ChangeKind::Move { cards, to } => match to.zone {
-                    Zone::Stack { on } => ours(&on) || cards.iter().any(ours),
-                    Zone::Active | Zone::Bench => false,
-                    _ => cards.iter().any(ours),
-                },
-                ChangeKind::ToDeck { cards, .. } => cards.iter().any(ours),
-                _ => false,
+            let renewed = step.action.changes.iter().any(|c| match moved_cards(&c.kind) {
+                Some((Some(Zone::Active | Zone::Bench), _)) | None => false,
+                Some((Some(Zone::Stack { on }), _)) if ours(&on) => true,
+                Some((_, moved)) => moved.ids().any(|id| ours(&id)),
             });
             if renewed {
                 break;
@@ -70,7 +76,7 @@ pub fn ability_uses_this_turn(state: &State) -> Vec<(Player, Id)> {
     profile!("query: ability_uses_this_turn");
     let Some(settled) = state.settled() else {
         let mut uses = Vec::new();
-        Stacks::default().follow(&state.history, state.turn, &mut uses);
+        Lives::default().follow(&state.history, state.turn, &mut uses);
         return uses;
     };
     let mut uses = settled.uses.clone();
@@ -79,72 +85,108 @@ pub fn ability_uses_this_turn(state: &State) -> Vec<(Player, Id)> {
         .iter()
         .any(|step| matches!(step.action.kind, ActionKind::UseAbility { .. }))
     {
-        settled.stacks.clone().follow(since, state.turn, &mut uses);
+        settled.lives.clone().follow(since, state.turn, &mut uses);
     }
     uses
 }
 
-/// The cards of each Pokémon in play, bottom first, followed through the history: every card
-/// put onto a stack (an `evolve`, or Rare Candy inside a `playCard`) and every card that leaves
-/// play. A card played again after leaving play starts a new stack.
-#[derive(Clone, Debug, Default)]
-pub(super) struct Stacks(Vec<Vec<Id>>);
-
-impl Stacks {
-    /// Follows these actions, adding the Ability uses of turn `turn` (`ability_uses_this_turn`).
-    pub(super) fn follow(&mut self, steps: &[Step], turn: u32, uses: &mut Vec<(Player, Id)>) {
-        let stacks = &mut self.0;
-        for step in steps {
-            if let ActionKind::UseAbility { player, pokemon } = &step.action.kind
-                && step.turn == turn
-            {
-                let top = stacks
-                    .iter()
-                    .find(|stack| stack.contains(pokemon))
-                    .and_then(|stack| stack.last());
-                uses.push((*player, *top.unwrap_or(pokemon)));
-            }
-            for change in &step.action.changes {
-                let (cards, zone) = match &change.kind {
-                    ChangeKind::Move { cards, to } => (cards, Some(to.zone)),
-                    ChangeKind::ToDeck { cards, .. } => (cards, None),
-                    _ => continue,
-                };
-                for &card in cards {
-                    let in_play = stacks.iter().any(|stack| stack.contains(&card));
-                    match zone {
-                        Some(Zone::Stack { on }) => {
-                            stacks.iter_mut().for_each(|stack| stack.retain(|&c| c != card));
-                            match stacks.iter_mut().find(|stack| stack.contains(&on)) {
-                                Some(stack) => stack.push(card),
-                                None => stacks.push(vec![on, card]),
-                            }
-                        }
-                        // Into play from elsewhere, or moving around play.
-                        Some(Zone::Active | Zone::Bench) => {
-                            if !in_play {
-                                stacks.push(vec![card]);
-                            }
-                        }
-                        // Out of play.
-                        _ => stacks.iter_mut().for_each(|stack| stack.retain(|&c| c != card)),
-                    }
-                }
-                stacks.retain(|stack| !stack.is_empty());
-            }
+/// The Pokémon in play now (`lives.rs`).
+fn lives_now(state: &State) -> Lives {
+    match state.settled() {
+        None => Lives::after(state, state.history.len()),
+        Some(settled) => {
+            let mut lives = settled.lives.clone();
+            lives.follow(&state.history[settled.len..], state.turn, &mut Vec::new());
+            lives
         }
     }
 }
 
+/// The print of a card the history names, wherever it went since: its own while the record knows it,
+/// else the last one the history gave it. A card shuffled into the deck ends as an instance, but the
+/// Supporter played or the Pokémon that attacked is still that card.
+pub fn print_named(state: &State, id: Id) -> Option<&str> {
+    state.print_of(id).or_else(|| {
+        let changes = state
+            .history
+            .iter()
+            .rev()
+            .flat_map(|step| step.action.changes.iter().rev());
+        changes.into_iter().find_map(|c| match &c.kind {
+            ChangeKind::Reveal { cards, .. } => cards.get(&id).map(String::as_str),
+            ChangeKind::Draw { cards, .. } | ChangeKind::FromDeck { cards, .. } => {
+                cards.iter().find(|c| c.id == id)?.card.as_deref()
+            }
+            _ => None,
+        })
+    })
+}
+
+/// Whose card the history names, wherever it went since: a card comes into the record from its
+/// owner's deck.
+fn owner_named(state: &State, id: Id) -> Option<Player> {
+    state.cards.get(&id).map(|c| c.owner).or_else(|| {
+        let mut changes = state.history.iter().flat_map(|step| &step.action.changes);
+        changes.find_map(|c| match &c.kind {
+            ChangeKind::Draw { player, cards } | ChangeKind::FromDeck { player, cards, .. } => {
+                cards.iter().any(|c| c.id == id).then_some(*player)
+            }
+            _ => None,
+        })
+    })
+}
+
+/// Whether any action after the history's `index` moved `card` anywhere but around play (a Pokémon
+/// between the Active Spot and the Bench): what was on the table then as that card isn't any more, even
+/// if the card is back where it was.
+pub fn moved_since(state: &State, card: Id, index: usize) -> bool {
+    let mut since = state.history.iter().skip(index + 1);
+    since.any(|step| moves_away(&step.action, card))
+}
+
+/// Whether the action moved `card` anywhere but around play.
+pub(crate) fn moves_away(action: &Action, card: Id) -> bool {
+    action.changes.iter().any(|c| match moved_cards(&c.kind) {
+        Some((Some(Zone::Active | Zone::Bench), _)) | None => false,
+        Some((_, moved)) => moved.contains(card),
+    })
+}
+
+/// The player's prizes they saw go in: a card whose print they knew, moved into the prizes by anything but
+/// setting them (a change by hand). `state` as they saw it. They know those before their first deck
+/// search; the rest are the unknown prizes.
+pub fn prizes_seen_go_in(state: &State, player: Player) -> Vec<Id> {
+    let prizes = &state.players[player as usize].prizes;
+    // A player's prizes have no print before their first deck search but for these (and the ones a
+    // Live import names, set with the rest).
+    if prizes.iter().all(|&id| state.print_of(id).is_none()) {
+        return Vec::new();
+    }
+    let put_in = |id: Id| {
+        let mut latest = state.history.iter().rev();
+        latest
+            .find(|step| moves_away(&step.action, id))
+            .is_some_and(|step| !matches!(step.action.kind, ActionKind::SetPrizes { .. }))
+    };
+    prizes
+        .iter()
+        .copied()
+        .filter(|&id| state.print_of(id).is_some() && put_in(id))
+        .collect()
+}
+
 /// Whether the player used the Stadium `card` this turn (a `useStadium` of it): "Once during
-/// each player's turn". A Stadium played after it is another card.
+/// each player's turn". A Stadium played after it is another card, and so is the same card once it
+/// left play.
 pub fn stadium_used_this_turn(state: &State, player: Player, card: Id) -> bool {
-    state
+    let used = state
         .history
         .iter()
+        .enumerate()
         .rev()
-        .take_while(|step| step.turn == state.turn)
-        .any(|step| matches!(step.action.kind, ActionKind::UseStadium { player: p, card: c } if p == player && c == card))
+        .take_while(|(_, step)| step.turn == state.turn)
+        .find(|(_, step)| matches!(step.action.kind, ActionKind::UseStadium { player: p, card: c } if p == player && c == card));
+    used.is_some_and(|(index, _)| !moved_since(state, card, index))
 }
 
 /// Whether the player used an Ability with `part` in its name this turn (by the card that used
@@ -154,7 +196,7 @@ pub fn ability_named_used_this_turn(state: &State, cards: &Cards, player: Player
     ability_uses_this_turn(state)
         .into_iter()
         .filter(|&(who, _)| who == player)
-        .filter_map(|(_, user)| state.print_of(user).and_then(|print| cards.of_print(print)))
+        .filter_map(|(_, user)| print_named(state, user).and_then(|print| cards.of_print(print)))
         .any(|c| c.abilities.iter().any(|a| has_in_name(&a.name, part)))
 }
 
@@ -191,8 +233,7 @@ fn played_this_turn(state: &State, cards: &Cards, player: Player, kind: fn(&Card
         .rev()
         .take_while(|step| step.turn == state.turn)
         .any(|step| match step.action.kind {
-            ActionKind::PlayCard { player: p, card } if p == player => state
-                .print_of(card)
+            ActionKind::PlayCard { player: p, card } if p == player => print_named(state, card)
                 .and_then(|print| cards.of_print(print))
                 .is_some_and(kind),
             _ => false,
@@ -256,6 +297,18 @@ pub fn knocked_out_by_attack_damage(state: &State, pokemon: Id, at: usize) -> Op
                 ActionKind::KnockOut { .. } | ActionKind::Trigger { .. } | ActionKind::ByHand
             )
         })?;
+    // Only a change by hand comes between the attack and the Knock Out and moves the Pokémon's cards:
+    // the Pokémon hit is the one Knocked Out, whichever card is at its bottom now.
+    let by_hand = state.history[index..at.min(state.history.len())]
+        .iter()
+        .any(|step| step.action.kind == ActionKind::ByHand);
+    let was_hit = |hit: Id| {
+        if !by_hand {
+            return hit == pokemon;
+        }
+        let number = |card, len| Lives::after(state, len).of(card).map(|life| life.number);
+        number(hit, index).is_some_and(|n| number(pokemon, at) == Some(n))
+    };
     let ActionKind::Attack {
         player,
         pokemon: attacker,
@@ -264,10 +317,11 @@ pub fn knocked_out_by_attack_damage(state: &State, pokemon: Id, at: usize) -> Op
     else {
         return None;
     };
-    let hit =
-        step.action.changes.iter().any(
-            |c| matches!(c.kind, ChangeKind::Damage { pokemon: p, amount } if p == pokemon && amount > 0),
-        );
+    let hit = step
+        .action
+        .changes
+        .iter()
+        .any(|c| matches!(c.kind, ChangeKind::Damage { pokemon: p, amount } if amount > 0 && was_hit(p)));
     hit.then_some(AttackKnockOut {
         player,
         attacker,
@@ -295,9 +349,7 @@ pub fn knocked_out_last_turn(state: &State, player: Player) -> bool {
     for step in state.history.iter().filter(|step| step.turn == theirs) {
         match step.action.kind {
             ActionKind::EndTurn { .. } => ended = true,
-            ActionKind::KnockOut { pokemon }
-                if !ended && state.cards.get(&pokemon).is_some_and(|c| c.owner == player) =>
-            {
+            ActionKind::KnockOut { pokemon } if !ended && owner_named(state, pokemon) == Some(player) => {
                 return true;
             }
             _ => {}
@@ -391,41 +443,37 @@ pub fn play_turns(state: &State, card: Id) -> Option<(u32, Option<u32>)> {
     }
     for step in &state.history[from..] {
         for change in &step.action.changes {
-            // Whether the change moves any card of the Pokémon, and its bottom card.
-            let (any, has_bottom, zone) = match &change.kind {
-                ChangeKind::Move { cards, to } => {
-                    (cards.iter().any(ours), cards.contains(&bottom), Some(to.zone))
-                }
-                ChangeKind::FromDeck { cards, to, .. } => (
-                    cards.iter().any(|c| ours(&c.id)),
-                    cards.iter().any(|c| c.id == bottom),
-                    Some(to.zone),
-                ),
-                ChangeKind::ToDeck { cards, .. } => (cards.iter().any(ours), cards.contains(&bottom), None),
-                _ => continue,
+            let Some((zone, moved)) = moved_cards(&change.kind) else {
+                continue;
             };
+            // Whether the change moves any card of the Pokémon, and its bottom card.
+            let has_bottom = moved.contains(bottom);
             match zone {
-                Some(Zone::Stack { on }) if ours(&on) && any => {
-                    evolved = Some(step.turn);
-                }
-                _ if !has_bottom => {}
                 Some(Zone::Active | Zone::Bench) => {
-                    if !in_play {
+                    if has_bottom && !in_play {
                         in_play = true;
                         entered = Some(step.turn);
                         evolved = None;
                     }
                 }
-                Some(Zone::Stack { .. } | Zone::Attached { .. }) => {}
-                _ => in_play = false,
+                // Out of play, or onto or attached to another Pokémon.
+                _ if has_bottom => in_play = false,
+                // Whichever card it was put onto, it is on this Pokémon now.
+                Some(Zone::Stack { .. }) if moved.ids().any(|id| ours(&id)) => evolved = Some(step.turn),
+                _ => {}
             }
         }
+    }
+    // Its bottom card didn't come into play as a Pokémon: the one under it left.
+    if !in_play {
+        let lives = lives_now(state);
+        return lives.of(bottom).map(|life| (life.entered, life.evolved()));
     }
     Some((entered?, evolved))
 }
 
-/// Whether the Pokémon that `card` is part of devolved this turn: in one change, some cards of
-/// its stack left for anywhere outside play while the rest stayed in play ("That Pokémon can't
+/// Whether the Pokémon that `card` is part of devolved this turn: in one change, its top
+/// card left it (out of play, or for another Pokémon) while the rest stayed in play ("That Pokémon can't
 /// evolve this turn", Strange Timepiece). Only its own stack is
 /// followed: a long line asks this of every Pokémon at every position.
 pub fn devolved_this_turn(state: &State, card: Id) -> bool {
@@ -441,8 +489,13 @@ pub fn devolved_this_turn(state: &State, card: Id) -> bool {
     if let Some(settled) = state.settled() {
         devolved = settled.devolved.contains(&bottom);
         from = settled.len;
-        if let Some(then) = settled.stacks.0.iter().find(|stack| stack[0] == bottom) {
-            stack.clone_from(then);
+        if let Some(then) = settled
+            .lives
+            .of(bottom)
+            .map(Life::stack)
+            .filter(|s| s[0] == bottom)
+        {
+            stack = then;
         }
     }
     for step in &state.history[from..] {
@@ -450,35 +503,34 @@ pub fn devolved_this_turn(state: &State, card: Id) -> bool {
             let Some((zone, moved)) = moved_cards(&change.kind) else {
                 continue;
             };
-            let cards: Vec<Id> = moved.ids().collect();
-            match zone {
-                Some(Zone::Stack { on }) => {
-                    if stack.is_empty() && on == bottom {
-                        stack.push(bottom);
-                    }
-                    let onto = stack.contains(&on);
-                    stack.retain(|c| !cards.contains(c));
-                    if onto {
-                        stack.extend(cards);
-                    }
+            if matches!(zone, Some(Zone::Active | Zone::Bench)) {
+                if stack.is_empty() && moved.contains(bottom) {
+                    stack.push(bottom);
+                    devolved = false;
                 }
-                Some(Zone::Active | Zone::Bench) => {
-                    if stack.is_empty() && cards.contains(&bottom) {
-                        stack.push(bottom);
-                        devolved = false;
-                    }
-                }
-                Some(Zone::Attached { .. }) => {}
-                _ if stack.is_empty() => {}
-                // It left play whole, or its cards that stayed are another Pokémon's now.
-                _ if cards.contains(&bottom) => stack.clear(),
-                _ => {
-                    let before = stack.len();
-                    stack.retain(|c| !cards.contains(c));
-                    devolved |= stack.len() < before && step.turn == state.turn;
-                }
+                continue;
             }
+            if stack.is_empty() {
+                continue;
+            }
+            // It left play whole, or its cards that stayed are another Pokémon's now.
+            if moved.contains(bottom) {
+                stack.clear();
+                continue;
+            }
+            let onto = matches!(zone, Some(Zone::Stack { on }) if stack.contains(&on));
+            let top = stack.last().copied();
+            stack.retain(|&c| !moved.contains(c));
+            if onto {
+                stack.extend(moved.ids());
+            }
+            devolved |= step.turn == state.turn && top.is_some_and(|top| !stack.contains(&top));
         }
+    }
+    // Its bottom card didn't come into play as a Pokémon: the one under it left.
+    if stack.is_empty() {
+        let lives = lives_now(state);
+        return lives.of(bottom).is_some_and(|l| l.devolved == Some(state.turn));
     }
     devolved
 }
@@ -515,7 +567,7 @@ pub fn stack_before(state: &State, bottom: Id, index: usize) -> Vec<Id> {
                 continue;
             };
             match zone {
-                Some(Zone::Stack { on }) if stack.contains(&on) => {
+                Some(Zone::Stack { on }) if stack.contains(&on) && !moved.contains(bottom) => {
                     stack.retain(|c| !moved.contains(*c));
                     stack.extend(moved.ids());
                 }
@@ -524,7 +576,6 @@ pub fn stack_before(state: &State, bottom: Id, index: usize) -> Vec<Id> {
                         stack.push(bottom);
                     }
                 }
-                Some(Zone::Attached { .. }) => {}
                 _ => {
                     if moved.contains(bottom) {
                         stack.clear();
@@ -535,26 +586,33 @@ pub fn stack_before(state: &State, bottom: Id, index: usize) -> Vec<Id> {
             }
         }
     }
+    // Not in play then, or a card came from under it and it didn't come into play as `bottom`.
+    if stack.is_empty() {
+        return Lives::after(state, index)
+            .of(bottom)
+            .map(Life::stack)
+            .unwrap_or_default();
+    }
     stack
 }
 
 /// The cards a change moves, read in place: those of a `move` or `toDeck`, or the new cards
 /// of a `fromDeck`.
 #[derive(Clone, Copy)]
-enum Moved<'a> {
+pub(super) enum Moved<'a> {
     Ids(&'a [Id]),
     New(&'a [super::action::NewCard]),
 }
 
 impl Moved<'_> {
-    fn contains(self, id: Id) -> bool {
+    pub(super) fn contains(self, id: Id) -> bool {
         match self {
             Moved::Ids(ids) => ids.contains(&id),
             Moved::New(cards) => cards.iter().any(|c| c.id == id),
         }
     }
 
-    fn ids(self) -> impl Iterator<Item = Id> {
+    pub(super) fn ids(self) -> impl Iterator<Item = Id> {
         let (ids, new) = match self {
             Moved::Ids(ids) => (ids, &[][..]),
             Moved::New(cards) => (&[][..], cards),
@@ -565,7 +623,7 @@ impl Moved<'_> {
 
 /// The zone a change moves cards to (`None`: into the deck) and the cards, for a `move`,
 /// `fromDeck` or `toDeck`.
-fn moved_cards(kind: &ChangeKind) -> Option<(Option<Zone>, Moved<'_>)> {
+pub(super) fn moved_cards(kind: &ChangeKind) -> Option<(Option<Zone>, Moved<'_>)> {
     match kind {
         ChangeKind::Move { cards, to } => Some((Some(to.zone), Moved::Ids(cards))),
         ChangeKind::FromDeck { cards, to, .. } => Some((Some(to.zone), Moved::New(cards))),

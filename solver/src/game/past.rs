@@ -6,9 +6,8 @@
 use std::sync::Arc;
 
 use super::action::ActionKind;
-use super::queries::{
-    Stacks, devolved_this_turn, has_seen_deck, knocked_out_last_turn, play_turns, stack_before,
-};
+use super::lives::Lives;
+use super::queries::{devolved_this_turn, has_seen_deck, knocked_out_last_turn, play_turns, stack_before};
 use super::record::{Id, Player};
 use super::state::State;
 
@@ -33,8 +32,8 @@ pub struct Settled {
     turn: u32,
     /// Each Pokémon in play: its stack then, and its `play_turns`.
     pub(super) turns: Vec<(Vec<Id>, PlayTurns)>,
-    /// Every Pokémon's cards as `Stacks` follows them, and the turn's Ability uses.
-    pub(super) stacks: Stacks,
+    /// Every Pokémon in play, and the turn's Ability uses.
+    pub(super) lives: Lives,
     pub(super) uses: Vec<(Player, Id)>,
     /// The Pokémon (by their bottom cards) that devolved this turn.
     pub(super) devolved: Vec<Id>,
@@ -52,16 +51,16 @@ impl State {
     pub fn settle(&mut self) {
         self.past = Past::default();
         let in_play = || self.players.iter().flat_map(|p| p.active.iter().chain(&p.bench));
-        let mut stacks = Stacks::default();
+        let mut lives = Lives::default();
         let mut uses = Vec::new();
-        stacks.follow(&self.history, self.turn, &mut uses);
+        lives.follow(&self.history, self.turn, &mut uses);
         let settled = Settled {
             len: self.history.len(),
             turn: self.turn,
             turns: in_play()
                 .filter_map(|pk| Some((pk.stack.clone(), play_turns(self, pk.stack[0])?)))
                 .collect(),
-            stacks,
+            lives,
             uses,
             devolved: in_play()
                 .map(|pk| pk.stack[0])
@@ -92,9 +91,15 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cards::testing::*;
+    use crate::engine::{Command, Pause, Session};
     use crate::game::fold;
-    use crate::game::queries::{ability_uses_this_turn, knocked_out_by_attack_damage};
+    use crate::game::queries::{
+        abilities_used_this_turn, ability_uses_this_turn, knocked_out_by_attack_damage,
+    };
     use crate::game::record::Record;
+    use crate::game::record::Viewer;
+    use crate::game::{ChangeKind, Taken, Zone, check, move_by_hand};
     use crate::solver::tests::keys::import_log;
 
     /// Every query that reads the settled facts, asked of everything it can be asked of.
@@ -106,7 +111,9 @@ mod tests {
                 (id, play_turns(state, id), devolved_this_turn(state, id))
             })
             .collect();
-        let of_steps: Vec<_> = (0..state.history.len())
+        let mut used = abilities_used_this_turn(state);
+        used.sort_unstable();
+        let of_steps: Vec<Vec<Id>> = (0..state.history.len())
             .filter_map(|i| match state.history[i].action.kind {
                 ActionKind::Attack { pokemon, .. } => Some(stack_before(state, pokemon, i)),
                 ActionKind::KnockOut { pokemon } => {
@@ -122,7 +129,7 @@ mod tests {
             )
         });
         format!(
-            "{of_pokemon:?} {of_steps:?} {of_players:?} {:?}",
+            "{of_pokemon:?} {used:?} {of_steps:?} {of_players:?} {:?}",
             ability_uses_this_turn(state)
         )
     }
@@ -158,5 +165,191 @@ mod tests {
             }
         }
         assert!(compared > 1000, "{compared}");
+    }
+
+    /// What the queries say of every Pokémon in play, and what `Lives` says of it, which follows every
+    /// Pokémon through every change.
+    fn agrees_with_lives(state: &State, why: &str) {
+        let lives = Lives::after(state, state.history.len());
+        let used = abilities_used_this_turn(state);
+        for pk in state.players.iter().flat_map(|p| p.active.iter().chain(&p.bench)) {
+            let id = pk.stack[0];
+            let life = lives.of(id).unwrap_or_else(|| panic!("{why}: {id} not followed"));
+            assert_eq!(life.stack(), pk.stack, "{why}: the stack of {id}");
+            assert_eq!(
+                play_turns(state, id),
+                Some((life.entered, life.evolved())),
+                "{why}: when {id} came into play and evolved"
+            );
+            assert_eq!(
+                devolved_this_turn(state, id),
+                life.devolved == Some(state.turn),
+                "{why}: whether {id} devolved"
+            );
+            assert_eq!(
+                used.contains(&id),
+                life.used == Some(state.turn),
+                "{why}: whether {id} used its Ability"
+            );
+            for index in 0..=state.history.len() {
+                let then = Lives::after(state, index);
+                assert_eq!(
+                    stack_before(state, id, index),
+                    then.of(id).map(|l| l.stack()).unwrap_or_default(),
+                    "{why}: the stack of {id} before {index}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn real_games_answer_as_following_every_pokemon_does() {
+        let cards = cards();
+        for name in ["alakazam-mirror", "mlucario-ceruledge"] {
+            let record: Record = import_log(cards, name);
+            let path = record.path_to(record.main_line_end().unwrap());
+            for &n in path.iter().step_by(7) {
+                agrees_with_lives(&fold(&record, Some(n)).unwrap(), &format!("{name}, node {n}"));
+            }
+        }
+    }
+
+    /// Moves by hand and plays, mixed at random: after each, every query answers as following every
+    /// Pokémon does, and the same settled at every earlier node of the turn as read whole.
+    #[test]
+    fn after_moves_by_hand_and_plays_in_any_order_every_query_is_right() {
+        const ABRA: &str = "MEG-54";
+        const KADABRA: &str = "MEG-55";
+        const PSYCHIC: &str = "MEE-5";
+        let deck = vec![(ABRA.into(), 4), (KADABRA.into(), 4), (PSYCHIC.into(), 52)];
+        let hand = [ABRA, ABRA, KADABRA, KADABRA, PSYCHIC, PSYCHIC, PSYCHIC];
+        let mut start = your_turn_1(deck, &hand, 1, &[PSYCHIC; 6], PSYCHIC);
+        next_turn(&mut start, KADABRA);
+        // How many plays of each kind came after a move by hand in the same turn.
+        let (mut evolved, mut used, mut devolved, mut settled_from) = (0, 0, 0, 0);
+        for seed in 0..60u64 {
+            let mut random = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+            let mut pick = |n: usize| {
+                random ^= random << 13;
+                random ^= random >> 7;
+                random ^= random << 17;
+                (random % n as u64) as usize
+            };
+            let mut s: Session<'static> = start.clone();
+            let mut states = vec![s.state().clone()];
+            let mut log = Vec::new();
+            for _ in 0..9 {
+                let by_hand = pick(3) > 0;
+                if by_hand {
+                    let me = &s.state().players[0];
+                    let mons: Vec<_> = me.active.iter().chain(&me.bench).collect();
+                    let mut from: Vec<Taken> = Vec::new();
+                    let printed = |id: &Id| s.state().print_of(*id) != Some(PSYCHIC);
+                    let loose = me.hand.iter().chain(&me.discard).chain(&me.deck.top);
+                    let on = mons.iter().flat_map(|pk| pk.stack.iter().chain(&pk.attached));
+                    from.extend(
+                        loose
+                            .filter(|id| printed(id))
+                            .chain(on)
+                            .map(|&card| Taken::Card { card }),
+                    );
+                    from.extend(mons.iter().map(|pk| Taken::Pokemon { card: pk.stack[0] }));
+                    for print in [ABRA, KADABRA] {
+                        let print = Some(print.to_string());
+                        from.push(Taken::Deck { player: 0, print });
+                    }
+                    let taken = from[pick(from.len())].clone();
+                    let onto = mons[pick(mons.len())].stack[0];
+                    let to: Vec<Zone> = Zone::every(onto).collect();
+                    // Onto a Pokémon or into play half the time.
+                    let to = if pick(2) == 0 {
+                        [Zone::Bench, Zone::Stack { on: onto }][pick(2)]
+                    } else {
+                        to[pick(to.len())]
+                    };
+                    let end = s.record().nodes.len() - 1;
+                    let Ok(record) = move_by_hand(s.record(), Some(end), &taken, to) else {
+                        continue;
+                    };
+                    log.push(format!("{taken:?} to {to:?}"));
+                    assert_eq!(check(&record), []);
+                    let left = fold(&record, Some(end + 1)).unwrap();
+                    // The game goes on only with an Active Pokémon.
+                    if left.players[0].active.is_none() {
+                        continue;
+                    }
+                    s = Session::at(cards(), record, Some(end + 1), s.passive(), 1).unwrap();
+                } else {
+                    let commands = s.legal_commands();
+                    let legal: Vec<Command> = commands
+                        .into_iter()
+                        .filter(|(c, ok)| ok.is_ok() && matches!(c, Command::Evolve { .. }))
+                        .map(|(c, _)| c)
+                        .collect();
+                    let me = &s.state().players[0];
+                    let mons: Vec<_> = me.active.iter().chain(&me.bench).cloned().collect();
+                    let mon = mons[pick(mons.len())].clone();
+                    if !legal.is_empty() && pick(2) == 0 {
+                        let play = legal[pick(legal.len())].clone();
+                        log.push(format!("{play:?}"));
+                        s.submit(play).unwrap();
+                        s = Session::at(
+                            cards(),
+                            s.record().clone(),
+                            Some(s.record().nodes.len() - 1),
+                            s.passive(),
+                            1,
+                        )
+                        .unwrap();
+                        evolved += 1;
+                    } else if mon.stack.len() > 1 && pick(2) == 0 {
+                        // As a card's effect devolves it: its top card back to the hand.
+                        log.push(format!("devolve {:?}", mon.stack));
+                        let to = crate::game::Loc {
+                            zone: Zone::Hand,
+                            player: None,
+                        };
+                        let card = *mon.stack.last().unwrap();
+                        let effect = ActionKind::Trigger {
+                            player: 0,
+                            card,
+                            affected: Vec::new(),
+                        };
+                        s = with_changes(
+                            &with_action(&s, effect),
+                            vec![ChangeKind::Move {
+                                cards: vec![card],
+                                to,
+                            }],
+                        );
+                        devolved += 1;
+                    } else {
+                        log.push(format!("Ability of {:?}", mon.stack));
+                        let pokemon = mon.stack[0];
+                        s = with_action(&s, ActionKind::UseAbility { player: 0, pokemon });
+                        used += 1;
+                    }
+                }
+                assert!(!matches!(s.pause(), Pause::Stopped(_)), "{log:?}");
+                let now = s.state().clone();
+                let why = format!("seed {seed}: {}", log.join("; "));
+                agrees_with_lives(&now, &why);
+                let plain = answers(&now);
+                for from in &states {
+                    let mut settled = from.clone();
+                    settled.settle();
+                    let mut later = now.clone();
+                    later.past = settled.past;
+                    assert_eq!(answers(&later), plain, "{why}, from {}", from.history.len());
+                    settled_from += 1;
+                }
+                states.push(now);
+            }
+        }
+        assert_eq!(start.record().viewpoint, Viewer::All);
+        assert!(
+            evolved > 20 && used > 20 && devolved > 10 && settled_from > 500,
+            "{evolved} {used} {devolved} {settled_from}"
+        );
     }
 }

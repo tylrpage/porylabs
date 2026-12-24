@@ -11,6 +11,7 @@
 //! first.
 
 use crate::game::action::{ActionKind, ChangeKind, Zone};
+use crate::game::queries::moves_away;
 use crate::game::state::Step as HistoryStep;
 use crate::game::{Id, Player};
 
@@ -130,9 +131,10 @@ pub(super) fn next(s: &Session) -> Option<Step> {
     None
 }
 
-/// The triggers the latest action that isn't a trigger's fired (a change by hand that fired none is
-/// passed over: what waited before it still waits), less one for each use of the
-/// same card since (`useAbility`, `trigger`) and each decline, in the order they fired.
+/// The triggers the latest action that isn't a trigger's fired, less one for each use of the
+/// same card since (`useAbility`, `trigger`) and each decline, in the order they fired. A change by
+/// hand fires none and is passed over: it only edits the table (`docs/adding-plays.md`), and what waited
+/// before it still waits, but for a card it moved.
 fn unresolved(s: &Session) -> Vec<Pending> {
     let mut resolved = Vec::new();
     for (index, step) in s.state.history.iter().enumerate().rev() {
@@ -145,12 +147,11 @@ fn unresolved(s: &Session) -> Vec<Pending> {
                 resolved.push(card);
                 continue;
             }
+            ActionKind::ByHand => continue,
             _ => {}
         }
         let mut out = fired(s, index);
-        if out.is_empty() && step.action.kind == ActionKind::ByHand {
-            continue;
-        }
+        out.retain(|t| still_there(s, index, t));
         let declined = s
             .declined_triggers
             .iter()
@@ -164,6 +165,28 @@ fn unresolved(s: &Session) -> Vec<Pending> {
         return out;
     }
     Vec::new()
+}
+
+/// Whether what a trigger of the history's action at `index` is about is still on the table as it was:
+/// no change by hand since moved its card, the Pokémon it fired for, or the top card of either.
+fn still_there(s: &Session, index: usize, t: &Pending) -> bool {
+    let top = |id: Id| {
+        let players = s.state.players.iter();
+        let mut in_play = players.flat_map(|p| p.active.iter().chain(&p.bench));
+        in_play
+            .find(|pk| pk.stack.contains(&id))
+            .and_then(|pk| pk.stack.last().copied())
+    };
+    let mut about = vec![t.pokemon];
+    about.extend(top(t.pokemon));
+    if let Some((_, target)) = t.target {
+        about.push(target);
+        about.extend(top(target));
+    }
+    let mut since = s.state.history.iter().skip(index + 1);
+    !since.any(|step| {
+        step.action.kind == ActionKind::ByHand && about.iter().any(|&id| moves_away(&step.action, id))
+    })
 }
 
 fn pending(s: &Session) -> Vec<Pending> {

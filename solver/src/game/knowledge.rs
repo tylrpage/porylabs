@@ -8,7 +8,7 @@ use ts_rs::TS;
 
 use super::fold::fold;
 use super::project::project;
-use super::queries::has_seen_deck;
+use super::queries::{has_seen_deck, prizes_seen_go_in};
 use super::record::{Id, Player, Print, Record, RecordError, Viewer};
 
 mod opponent_deck;
@@ -72,16 +72,19 @@ pub fn knowledge(record: &Record, node: Option<usize>, viewer: Player) -> Result
         }
     };
     let searched = has_seen_deck(&seen, viewer, seen.turn);
+    let seen_go_in = prizes_seen_go_in(&seen, viewer);
     let side = |player: Player| {
         let prizes = truth.players[player as usize]
             .prizes
             .iter()
             .map(|&id| KnownCard {
                 id,
-                // Your own prizes: face down until your first deck search, then all known
-                // (as far as the record knows them). The opponent's: only where revealed.
+                // Your own prizes: face down until your first deck search but for the ones you
+                // saw go in, then all known (as far as the record knows them). The opponent's: only where revealed.
                 card: if player == viewer {
-                    searched.then(|| truth.print_of(id)).flatten()
+                    (searched || seen_go_in.contains(&id))
+                        .then(|| truth.print_of(id))
+                        .flatten()
                 } else {
                     seen.print_of(id)
                 }

@@ -7,12 +7,15 @@ import type { EnergyType } from '../cards/types.ts'
 import { CONDITIONS, type Focus } from '../game/replay.ts'
 import type { Knowledge, State } from '../game/solver.ts'
 import type { Pokemon } from '../game/types/Pokemon'
+import type { Place } from './moving.ts'
 import { cardName } from './steps.ts'
 
 /** Same cards counted together; `print` null for cards the viewer doesn't know. */
 export interface ListItem {
   print: string | null
   count: number
+  /** Set when the list is there to pick from: what picking this one does. */
+  pick?: () => void
 }
 export interface ListSection {
   label?: string
@@ -45,6 +48,19 @@ export interface BoardPick {
   confirm(id: number): void
 }
 
+/** What a by-hand tool does with taps on the board. */
+export interface BoardTap {
+  /** Whether the tool takes a tap there; elsewhere it opens a close-up or a list as usual. */
+  takes(place: Place): boolean
+  /** What a tap there does, in words; null when it can only say why not. */
+  text(place: Place): string | null
+  /** Whether the place is marked as one the tool works on. */
+  marks(place: Place): boolean
+  use(place: Place): void
+  /** The cards picked up. */
+  held: Set<number>
+}
+
 export interface Viewer {
   db: CardDb
   state: State
@@ -56,9 +72,8 @@ export interface Viewer {
   focus: Focus | null
   /** What the focus outline means, for screen readers ("changed by this action"). */
   hitText: string
-  /** Set while a by-hand tool is picked (docs/adding-plays.md): a tap on a Pokémon in play (by
-   *  its bottom card) uses it instead of opening the close-up. `text` says what it does. */
-  tap: { text: string; use(pokemon: number): void } | null
+  /** Set while a by-hand tool is picked (docs/adding-plays.md). */
+  tap: BoardTap | null
   /** Set while the board shows a question's options. */
   pick: BoardPick | null
   side(player: number): Side
@@ -159,6 +174,19 @@ export function pokemonLabel(v: Viewer, mon: Pokemon, where: string): string {
   if (v.abilityUsed.has(mon.stack[0])) facts.push('Ability used this turn')
   if (touched(v, [...mon.stack, ...mon.attached])) facts.push(v.hitText)
   return `${where}: ${facts.join(', ')}`
+}
+
+/** A board button's part in the by-hand tool picked: its class, its label's end, and its tap, which
+ *  is `otherwise` where no tool takes it. */
+export function tapOn(v: Viewer, place: Place, otherwise: () => void) {
+  const { tap } = v
+  if (!tap?.takes(place)) return { cls: false as const, label: '', onClick: otherwise }
+  const text = tap.text(place)
+  return {
+    cls: tap.marks(place) && 'by-hand-target',
+    label: text === null ? '' : `, tap: ${text}`,
+    onClick: () => tap.use(place),
+  }
 }
 
 export function touched(v: Viewer, ids: number[]): boolean {

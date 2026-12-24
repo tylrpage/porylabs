@@ -4,7 +4,7 @@ How a player adds to a record in the replay view: playing on from any position w
 changing the table by hand, setting up a board for a question, and recording a game as they watch
 it. Settled with the owner (grill, 2026-12-22/23); why it isn't Explore again:
 [ADR 0018](adr/0018-adding-plays-to-a-record.md). Milestones M9.1 to M9.3 in `ROADMAP.md`.
-Built so far: damage counters by hand ("By hand", Built).
+Built so far: damage counters and moving cards by hand ("By hand", Built).
 
 It is one feature: **adding actions to a record from the node you're on**. Trying another play,
 setting up a question and recording a game differ only in where you start and who picks the draws.
@@ -57,6 +57,26 @@ changes nothing. The rest of the site's half is in `web/src/pages/Replay.tsx`:
   counted in the warning before Finish.
 - What the rules read as "the action just before" passes over a change by hand: a triggered Ability
   still waits after one, and a Knock Out by an attack's damage stays the attack's.
+
+**Built: moving cards** (M9.1 03). `game::move_by_hand` takes a card, a whole Pokémon or a card from the
+deck, and a place, and writes the changes; `Zone::every` is the list of places, and a test tries every
+pair. In the page, `web/src/replay/moving.ts` says what each tap does. What the table can't hold is
+refused, saying why; what the rules forbid is not:
+- A card goes only to its **owner's side**, or onto any Pokémon.
+- A card the record doesn't name can't go where everyone sees it (a set-up's face-down cards aside).
+- The last card of a Pokémon can't leave what is attached to it: move the whole Pokémon.
+- The Active Spot holds one. A **Benched Pokémon sent to a taken Active Spot switches** with it, and so
+  does the Active tapped onto a Benched one.
+- A **second Stadium** goes beside the first (Legendary Stadiums are two cards), never a third.
+- A Pokémon out of play by hand and back is a new one, just played. Moved between the Active Spot and
+  the Bench it's the same one.
+- A move **fires no triggers**: no "when you play this Pokémon" or "when you attach". An Energy attached
+  or a Stadium put down by hand uses nothing for the turn.
+- **Damage counters** go with a whole Pokémon within play; put onto another Pokémon as its Evolution,
+  they don't.
+- A known card put into the **prizes** by hand is one the player saw go in: it's face up in their list,
+  and the odds never count it as in the deck.
+- After Change answers, a move the rebuilt table can't hold (its card is now a prize) is counted as lost.
 
 **Naming a prize by hand** isn't the player knowing it: before their first deck search the odds are
 what they were.

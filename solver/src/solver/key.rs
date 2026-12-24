@@ -62,7 +62,7 @@ use crate::game::action::ConditionKind;
 use crate::game::knowledge::{OwnDeck, PrizeWeights, own_deck_with_weights};
 use crate::game::queries::{
     abilities_used_this_turn, ability_uses_this_turn, devolved_this_turn, energy_attached_this_turn,
-    has_seen_deck, knocked_out_last_turn, paralysis_ends, play_turns, retreated_this_turn,
+    has_seen_deck, knocked_out_last_turn, paralysis_ends, play_turns, print_named, retreated_this_turn,
     stadium_played_this_turn, stadium_used_this_turn, supporter_played_this_turn,
 };
 use crate::game::state::{Phase, Pokemon};
@@ -540,7 +540,12 @@ impl<'a> Keys<'a> {
         key.push(END);
         let mut uses: Vec<(u32, u32)> = ability_uses_this_turn(state)
             .into_iter()
-            .map(|(p, id)| (p as u32, self.print(state, id)))
+            .map(|(p, id)| {
+                (
+                    p as u32,
+                    print_named(state, id).map_or(UNKNOWN, |p| self.named(p)),
+                )
+            })
             .collect();
         uses.sort_unstable();
         // Only whether one was used is read ("more than 1 … Ability each turn"), not how often.

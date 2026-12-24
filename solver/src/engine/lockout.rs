@@ -100,7 +100,7 @@ pub fn lockouts(s: &Session, player: Player) -> Lockouts {
             },
         };
         let Some(script) = s
-            .card(source)
+            .card_named(source)
             .and_then(|card| cards::attack_script(card, attack as usize))
         else {
             continue;

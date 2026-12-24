@@ -8,11 +8,13 @@ import type { Change } from './types/Change'
 import type { ImportInput } from './types/ImportInput'
 import type { ImportResult } from './types/ImportResult'
 import type { Knowledge } from './types/Knowledge'
+import type { Loc } from './types/Loc'
 import type { LogNeed } from './types/LogNeed'
 import type { PrizeQuestion } from './types/PrizeQuestion'
 import type { Record as GameRecord } from './types/Record'
 import type { RecordError } from './types/RecordError'
 import type { State } from './types/State'
+import type { Taken } from './types/Taken'
 
 export type {
   GameRecord,
@@ -41,6 +43,9 @@ export interface Solver {
    *  node: at the end of a line they extend it, anywhere else they start a branch
    *  (docs/adding-plays.md). Throws, saying why, when they can't be made or change nothing. */
   addByHand(record: GameRecord, node: number | undefined, changes: Change[]): GameRecord
+  /** The same for moving a card or a whole Pokémon to `to`, always on its owner's side. Throws,
+   *  saying why, when the table can't hold it there. */
+  moveByHand(record: GameRecord, node: number | undefined, taken: Taken, to: Loc): GameRecord
   /** An all-seeing record as `player` sees it. */
   project(record: GameRecord, player: 0 | 1): GameRecord
   /** Node 0 of a new game from your decklist (`[print, count][]`) against the passive
@@ -102,6 +107,13 @@ export function cardDataFor(
   return db.cards.filter((c) => picked.has(c))
 }
 
+/** `record` with the last node of `edited` (as JSON) added. The nodes there were stay the same
+ *  objects, so the page needn't fold them again. */
+const withNew = (record: GameRecord, edited: string): GameRecord => ({
+  ...record,
+  nodes: [...record.nodes, (JSON.parse(edited) as GameRecord).nodes[record.nodes.length]],
+})
+
 const solver: Solver = {
   fold: (record, node) => JSON.parse(wasm.fold(JSON.stringify(record), node)) as State,
   knowledge: (record, node, viewer) =>
@@ -110,13 +122,13 @@ const solver: Solver = {
     ) as Knowledge,
   abilitiesUsed: (state) => JSON.parse(wasm.abilities_used(JSON.stringify(state))) as number[],
   check: (record) => JSON.parse(wasm.check(JSON.stringify(record))) as RecordError[],
-  // The nodes there were stay the same objects, so the page needn't fold them again.
-  addByHand: (record, node, changes) => {
-    const added = JSON.parse(
-      wasm.add_by_hand(JSON.stringify(record), node, JSON.stringify(changes)),
-    ) as GameRecord
-    return { ...record, nodes: [...record.nodes, added.nodes[record.nodes.length]] }
-  },
+  addByHand: (record, node, changes) =>
+    withNew(record, wasm.add_by_hand(JSON.stringify(record), node, JSON.stringify(changes))),
+  moveByHand: (record, node, taken, to) =>
+    withNew(
+      record,
+      wasm.move_by_hand(JSON.stringify(record), node, JSON.stringify(taken), JSON.stringify(to)),
+    ),
   project: (record, player) =>
     JSON.parse(wasm.project(JSON.stringify(record), player)) as GameRecord,
   newGame: (db, decklist) =>

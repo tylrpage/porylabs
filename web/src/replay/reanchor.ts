@@ -2,7 +2,7 @@
 // record is rebuilt, each one follows its action: the same turn, the same action (its
 // content, and its position among that turn's actions), not the raw node number.
 import { lineThrough, parentOf } from '../game/replay.ts'
-import type { GameRecord } from '../game/solver.ts'
+import type { GameRecord, RecordError } from '../game/solver.ts'
 import type { NoteAt } from './replay.ts'
 
 /** An action of the main line, named so it can be found in a rebuilt record. */
@@ -90,10 +90,12 @@ const shapeOf = (action: unknown) =>
 /** The player's nodes put into a rebuilt record of the same import. One moves when the actions up
  *  to the node it hangs from are the same but for the prints they name, so every card id still
  *  means the same card; the rest, and what hangs from them, are left out (`lost` counts them).
- *  `nodes`: where each moved node went. */
+ *  One the rebuilt table can't hold any more (a card moved out of the deck that an answer now puts
+ *  in the prizes), as `check` says, is left out too. `nodes`: where each moved node went. */
 export function moveAdded(
   added: Added | undefined,
   rebuilt: GameRecord,
+  check: (record: GameRecord) => RecordError[],
 ): { record: GameRecord; nodes: Map<number, number>; lost: number } {
   const nodes = new Map<number, number>()
   if (!added) return { record: rebuilt, nodes, lost: 0 }
@@ -104,16 +106,28 @@ export function moveAdded(
     shapeOf(old[same].action) === shapeOf(rebuilt.nodes[same].action)
   )
     same++
-  const out = [...rebuilt.nodes]
-  for (let i = added.imported; i < old.length; i++) {
-    const was = parentOf(added.record, i)
-    const parent = was === null || was < same ? was : nodes.get(was)
-    if (parent === undefined) continue
-    nodes.set(i, out.length)
-    out.push({ ...old[i], parent })
+  const refused = new Set<number>()
+  let record = rebuilt
+  for (;;) {
+    nodes.clear()
+    const out = [...rebuilt.nodes]
+    for (let i = added.imported; i < old.length; i++) {
+      const was = parentOf(added.record, i)
+      const parent = was === null || was < same ? was : nodes.get(was)
+      if (parent === undefined || refused.has(i)) continue
+      nodes.set(i, out.length)
+      out.push({ ...old[i], parent })
+    }
+    if (nodes.size === 0) break
+    record = { ...rebuilt, nodes: out }
+    const wrong = new Set(check(record).map((e) => e.node))
+    const bad = [...nodes].filter(([, node]) => wrong.has(node))
+    if (bad.length === 0) break
+    for (const [i] of bad) refused.add(i)
+    record = rebuilt
   }
   return {
-    record: nodes.size > 0 ? { ...rebuilt, nodes: out } : rebuilt,
+    record,
     nodes,
     lost: old.length - added.imported - nodes.size,
   }

@@ -63,8 +63,8 @@ function Sections({ sections }: { sections: ListSection[] }) {
                 <button
                   type="button"
                   aria-label={`${item.count > 1 ? `${item.count} × ` : ''}${name}${unsupportedLabel(db, item.print)}`}
-                  disabled={item.print === null}
-                  onClick={() => show({ kind: 'closeUp', print: item.print })}
+                  disabled={item.print === null && !item.pick}
+                  onClick={item.pick ?? (() => show({ kind: 'closeUp', print: item.print }))}
                 >
                   <CardFace db={db} print={item.print} />
                   <UnsupportedMark db={db} print={item.print} />

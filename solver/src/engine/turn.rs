@@ -15,8 +15,8 @@ use std::cmp::Ordering;
 use crate::cards::{self, Script};
 use crate::game::action::{ActionKind, ChangeKind, Coin, ConditionKind, EndReason, Loc, Zone};
 use crate::game::queries::{
-    bench_limit, devolved_this_turn, energy_attached_this_turn, going_firsts_first_turn, paralysis_ends,
-    play_turns, retreated_this_turn,
+    bench_limit, devolved_this_turn, energy_attached_this_turn, going_firsts_first_turn, moved_since,
+    paralysis_ends, play_turns, retreated_this_turn,
 };
 use crate::game::state::Conditions;
 use crate::game::{Id, Player, Viewer};
@@ -77,17 +77,19 @@ pub(super) fn next(s: &Session) -> Option<Step> {
     })
 }
 
-/// The Pokémon (by bottom card) of each attack the player used this turn, in order.
-fn attacks_this_turn(s: &Session, player: Player) -> Vec<Id> {
+/// The Pokémon (by bottom card) of each attack the player used this turn, and the attack's place in the
+/// history, latest first.
+fn attacks_this_turn(s: &Session, player: Player) -> Vec<(usize, Id)> {
     s.state
         .history
         .iter()
+        .enumerate()
         .rev()
-        .take_while(|step| step.turn == s.state.turn)
-        .filter_map(|step| match step.action.kind {
+        .take_while(|(_, step)| step.turn == s.state.turn)
+        .filter_map(|(index, step)| match step.action.kind {
             ActionKind::Attack {
                 player: p, pokemon, ..
-            } if p == player => Some(pokemon),
+            } if p == player => Some((index, pokemon)),
             _ => None,
         })
         .collect()
@@ -97,14 +99,16 @@ fn attacks_this_turn(s: &Session, player: Player) -> Vec<Id> {
 /// second attack"): the Pokémon that attacked is still the Active and a modifier that works
 /// lets it attack twice (Festival Lead with Festival Grounds in play).
 fn second_attack_open(s: &Session, player: Player) -> bool {
-    let [attacker] = attacks_this_turn(s, player)[..] else {
+    let [(index, attacker)] = attacks_this_turn(s, player)[..] else {
         return false;
     };
     let active = s.state.players[player as usize]
         .active
         .as_ref()
         .map(|pk| pk.stack[0]);
-    active == Some(attacker) && super::continuous::second_attack(s, attacker)
+    active == Some(attacker)
+        && !moved_since(&s.state, attacker, index)
+        && super::continuous::second_attack(s, attacker)
 }
 
 /// The check ladder's last rungs once the setup is done: a player without an Active promotes

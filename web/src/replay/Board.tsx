@@ -18,10 +18,12 @@ import {
   optionIn,
   plural,
   pokemonLabel,
+  tapOn,
   touched,
   useViewer,
   type ListSection,
 } from './context.ts'
+import type { Place } from './moving.ts'
 import { opponentDeckList } from './opponentPiles.ts'
 import {
   bottomSection,
@@ -96,10 +98,12 @@ function PlayerArea({
           ) : (
             <span className="slot">
               <span className="visually-hidden">Active Spot: empty</span>
+              <EmptyPlace name="Active Spot" place={{ at: 'pile', pile: 'active', player }} />
             </span>
           )}
         </div>
         <div className="bench-row">
+          <EmptyPlace name="Bench" place={{ at: 'pile', pile: 'bench', player }} />
           {p.bench.map((mon) => (
             <PokemonCard key={mon.stack[0]} mon={mon} where="Bench" />
           ))}
@@ -174,6 +178,22 @@ function useBenchLayout(count: number) {
   return ref
 }
 
+/** Where a by-hand tool can put a card and there is none to tap: a button over the empty space,
+ *  taking none of its own, there only while the tool would use it. */
+function EmptyPlace({ name, place }: { name: string; place: Place }) {
+  const v = useViewer()
+  if (!v.tap?.takes(place) || !v.tap.marks(place)) return null
+  const tap = tapOn(v, place, () => {})
+  return (
+    <button
+      type="button"
+      className={cls('empty-place', tap.cls)}
+      aria-label={`${name}${tap.label}`}
+      onClick={tap.onClick}
+    />
+  )
+}
+
 function PokemonCard({ mon, where }: { mon: Pokemon; where: string }) {
   const v = useViewer()
   const { db, state } = v
@@ -188,25 +208,26 @@ function PokemonCard({ mon, where }: { mon: Pokemon; where: string }) {
   if (under.length) sections.push({ label: 'Evolved from', items: group(state, under) })
   if (mon.attached.length) sections.push({ label: 'Attached', items: group(state, mon.attached) })
   const option = optionIn(v, mon.stack)
+  const tap = tapOn(v, { at: 'pokemon', id: mon.stack[0] }, () =>
+    v.show({
+      kind: 'closeUp',
+      print: mon.faceDown ? null : print,
+      sections,
+      confirm: option === undefined ? undefined : confirmFor(v, option),
+    }),
+  )
   return (
     <button
       type="button"
       className={cls(
         'mon',
         (option !== undefined || touched(v, [...mon.stack, ...mon.attached])) && 'hit',
-        v.tap !== null && 'by-hand-target',
+        tap.cls,
+        isHeld(v, mon.stack) && 'by-hand-held',
       )}
       data-rot={mon.conditions.rotation ?? undefined}
-      aria-label={`${pokemonLabel(v, mon, where)}${optionLabel(v, option)}${v.tap ? `, tap: ${v.tap.text}` : ''}`}
-      onClick={() => {
-        if (v.tap) return v.tap.use(mon.stack[0])
-        v.show({
-          kind: 'closeUp',
-          print: mon.faceDown ? null : print,
-          sections,
-          confirm: option === undefined ? undefined : confirmFor(v, option),
-        })
-      }}
+      aria-label={`${pokemonLabel(v, mon, where)}${optionLabel(v, option)}${tap.label}`}
+      onClick={tap.onClick}
     >
       <span className="mon-card">
         {tools.map((id, i) => (
@@ -241,6 +262,9 @@ function PokemonCard({ mon, where }: { mon: Pokemon; where: string }) {
   )
 }
 
+const isHeld = (v: ReturnType<typeof useViewer>, ids: number[]) =>
+  ids.some((id) => v.tap?.held.has(id))
+
 /** Marks a question's option on the board; the outline alone would be colour only. */
 function PickTag({ picked }: { picked: boolean }) {
   return (
@@ -266,24 +290,25 @@ function Prizes({ player }: { player: number }) {
     known ? (known.find((c) => c.id === id)?.card ?? null) : (state.cards[id]?.card ?? null)
   const items = groupPrints(prizes.map(printOf))
   const hit = touched(v, prizes)
+  const tap = tapOn(v, { at: 'pile', pile: 'prizes', player }, () =>
+    v.show({
+      kind: 'list',
+      ...(own && known
+        ? ownPrizeList(own, known)
+        : {
+            title: `Prizes (${prizes.length})`,
+            // Prizes have no order that matters, so the list doesn't mention one.
+            sections: [{ items }],
+          }),
+    }),
+  )
   // The highlight goes on each changed card, not the whole column, like every other card.
   return (
     <button
       type="button"
-      className="prizes"
-      aria-label={`Prizes: ${plural(prizes.length, 'card')}${hit ? `, ${v.hitText}` : ''}`}
-      onClick={() =>
-        v.show({
-          kind: 'list',
-          ...(own && known
-            ? ownPrizeList(own, known)
-            : {
-                title: `Prizes (${prizes.length})`,
-                // Prizes have no order that matters, so the list doesn't mention one.
-                sections: [{ items }],
-              }),
-        })
-      }
+      className={cls('prizes', tap.cls)}
+      aria-label={`Prizes: ${plural(prizes.length, 'card')}${hit ? `, ${v.hitText}` : ''}${tap.label}`}
+      onClick={tap.onClick}
     >
       <span className="fan" style={vars({ '--n': prizes.length })}>
         {/* Empty: the slot is placed exactly as the first prize would be. */}
@@ -343,22 +368,23 @@ function Deck({ player }: { player: number }) {
   ]
     .filter(Boolean)
     .join(', ')
+  const tap = tapOn(v, { at: 'pile', pile: 'deck', player }, () =>
+    v.show({
+      kind: 'list',
+      ...(own
+        ? ownDeckList(state, player, own)
+        : theirs
+          ? opponentDeckList(state, player, theirs)
+          : { title: `Deck (${count})`, sections }),
+    }),
+  )
   return (
     <button
       type="button"
-      className={cls('pile', hit && 'hit')}
+      className={cls('pile', hit && 'hit', tap.cls)}
       style={pileDepth(count)}
-      aria-label={`Deck: ${plural(count, 'card')}${known ? `, ${known}` : ''}${hit ? `, ${v.hitText}` : ''}`}
-      onClick={() =>
-        v.show({
-          kind: 'list',
-          ...(own
-            ? ownDeckList(state, player, own)
-            : theirs
-              ? opponentDeckList(state, player, theirs)
-              : { title: `Deck (${count})`, sections }),
-        })
-      }
+      aria-label={`Deck: ${plural(count, 'card')}${known ? `, ${known}` : ''}${hit ? `, ${v.hitText}` : ''}${tap.label}`}
+      onClick={tap.onClick}
     >
       {count === 0 ? (
         <span className="slot" />
@@ -387,25 +413,26 @@ function Discard({ player, lost = false }: { player: number; lost?: boolean }) {
   const topPrint = ids.length ? (state.cards[ids[ids.length - 1]]?.card ?? null) : null
   const hit = touched(v, ids)
   const newestFirst = [...ids].reverse()
+  const tap = tapOn(v, { at: 'pile', pile: lost ? 'lostZone' : 'discard', player }, () =>
+    v.show({
+      kind: 'list',
+      title: `${name} (${ids.length})`,
+      sections: [
+        {
+          label: ids.length ? 'Newest first' : undefined,
+          items: group(state, newestFirst),
+          note: ids.length ? undefined : 'Empty',
+        },
+      ],
+    }),
+  )
   return (
     <button
       type="button"
-      className={cls('pile', lost && 'lost', hit && 'hit')}
+      className={cls('pile', lost && 'lost', hit && 'hit', tap.cls)}
       style={pileDepth(ids.length)}
-      aria-label={`${name}: ${plural(ids.length, 'card')}${topPrint ? `, top: ${cardName(db, topPrint)}` : ''}${hit ? `, ${v.hitText}` : ''}`}
-      onClick={() =>
-        v.show({
-          kind: 'list',
-          title: `${name} (${ids.length})`,
-          sections: [
-            {
-              label: ids.length ? 'Newest first' : undefined,
-              items: group(state, newestFirst),
-              note: ids.length ? undefined : 'Empty',
-            },
-          ],
-        })
-      }
+      aria-label={`${name}: ${plural(ids.length, 'card')}${topPrint ? `, top: ${cardName(db, topPrint)}` : ''}${hit ? `, ${v.hitText}` : ''}${tap.label}`}
+      onClick={tap.onClick}
     >
       {ids.length === 0 ? (
         <span className="slot" />
@@ -458,24 +485,31 @@ function Hand({ player }: { player: number }) {
   const scroller = useWheelScrollsSideways<HTMLUListElement>()
   return (
     <div className="hand-row">
+      {hand.length === 0 && <EmptyPlace name="Hand" place={{ at: 'pile', pile: 'hand', player }} />}
       <ul className="hand" aria-label="Hand" ref={scroller}>
         {hand.map((id) => {
           const print = state.cards[id]?.card ?? null
           const hit = touched(v, [id])
           const option = optionIn(v, [id])
+          const tap = tapOn(v, { at: 'card', id, pile: 'hand' }, () =>
+            v.show({
+              kind: 'closeUp',
+              print,
+              confirm: option === undefined ? undefined : confirmFor(v, option),
+            }),
+          )
           return (
             <li key={id}>
               <button
                 type="button"
-                className={cls('hand-card', (hit || option !== undefined) && 'hit')}
-                aria-label={`${cardName(db, print)}${unsupportedLabel(db, print)}${hit ? `, ${v.hitText}` : ''}${optionLabel(v, option)}`}
-                onClick={() =>
-                  v.show({
-                    kind: 'closeUp',
-                    print,
-                    confirm: option === undefined ? undefined : confirmFor(v, option),
-                  })
-                }
+                className={cls(
+                  'hand-card',
+                  (hit || option !== undefined) && 'hit',
+                  tap.cls,
+                  isHeld(v, [id]) && 'by-hand-held',
+                )}
+                aria-label={`${cardName(db, print)}${unsupportedLabel(db, print)}${hit ? `, ${v.hitText}` : ''}${optionLabel(v, option)}${tap.label}`}
+                onClick={tap.onClick}
               >
                 <CardFace db={db} print={print} />
                 <UnsupportedMark db={db} print={print} />
@@ -509,14 +543,15 @@ function HandStrip({ player }: { player: number }) {
   const items = group(state, hand)
   // Changed cards are highlighted one by one; the strip itself gets no outline.
   const hit = touched(v, hand)
+  const tap = tapOn(v, { at: 'pile', pile: 'hand', player }, () =>
+    v.show({ kind: 'list', title: `Hand (${hand.length})`, sections: [{ items }] }),
+  )
   return (
     <button
       type="button"
-      className="hand-strip"
-      aria-label={`Hand: ${plural(hand.length, 'card')}${hand.length ? ` (${itemsText(db, items)})` : ''}${hit ? `, ${v.hitText}` : ''}`}
-      onClick={() =>
-        v.show({ kind: 'list', title: `Hand (${hand.length})`, sections: [{ items }] })
-      }
+      className={cls('hand-strip', tap.cls)}
+      aria-label={`Hand: ${plural(hand.length, 'card')}${hand.length ? ` (${itemsText(db, items)})` : ''}${hit ? `, ${v.hitText}` : ''}${tap.label}`}
+      onClick={tap.onClick}
     >
       <span className="strip-cards">
         {hand.map((id) => (
@@ -545,20 +580,33 @@ function Stadium({ bottom }: { bottom: number }) {
       {ids.map((id) => {
         const print = state.cards[id]?.card ?? null
         const hit = touched(v, [id])
+        const tap = tapOn(v, { at: 'card', id, pile: 'stadium' }, () =>
+          v.show({ kind: 'closeUp', print }),
+        )
         return (
           <button
             key={id}
             type="button"
-            className={cls('stadium-card', hit && 'hit')}
-            aria-label={`Stadium: ${cardName(db, print)}${unsupportedLabel(db, print)}${hit ? `, ${v.hitText}` : ''}`}
-            onClick={() => v.show({ kind: 'closeUp', print })}
+            className={cls(
+              'stadium-card',
+              hit && 'hit',
+              tap.cls,
+              isHeld(v, [id]) && 'by-hand-held',
+            )}
+            aria-label={`Stadium: ${cardName(db, print)}${unsupportedLabel(db, print)}${hit ? `, ${v.hitText}` : ''}${tap.label}`}
+            onClick={tap.onClick}
           >
             <CardFace db={db} print={print} />
             <UnsupportedMark db={db} print={print} />
           </button>
         )
       })}
-      {ids.length === 0 && <span className="slot stadium-empty">No Stadium</span>}
+      {ids.length === 0 && (
+        <span className="slot stadium-empty">
+          No Stadium
+          <EmptyPlace name="Stadium" place={{ at: 'pile', pile: 'stadium', player: null }} />
+        </span>
+      )}
     </div>
   )
 }

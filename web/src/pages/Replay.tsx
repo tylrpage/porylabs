@@ -57,6 +57,17 @@ import type { TreePicks } from '../replay/LineTreeView.tsx'
 import { useGoalRuns, type RunSpec } from '../replay/useGoalRuns.ts'
 import Board from '../replay/Board.tsx'
 import { amountText, type ByHandTool } from '../replay/byHand.ts'
+import {
+  cardsOn,
+  heldIds,
+  pickList,
+  tapped,
+  tapText,
+  type Held,
+  type Place,
+} from '../replay/moving.ts'
+import type { Loc } from '../game/types/Loc'
+import type { Taken } from '../game/types/Taken'
 import ByHandPanel, { ByHandBar, ByHandTag } from '../replay/ByHandPanel.tsx'
 import CardFace from '../replay/CardFace.tsx'
 import {
@@ -229,6 +240,8 @@ function NewReplay({ db, solver }: { db: CardDb; solver: Solver }) {
 
 /** How long the board stays on a node before it is written as the one to reopen at (ms). */
 const AT_SAVE_DELAY = 1000
+/** Nothing picked up by the Move tool. */
+const NONE_HELD: Set<number> = new Set()
 
 type Opened =
   { status: 'loading' } | { status: 'missing' } | { status: 'ready'; saved: SavedReplay }
@@ -483,10 +496,10 @@ type Loss = NonNullable<ImportState['held']>
 
 /** The session's notes, goals and changes by hand moved to the same actions of `record` (Change
  *  answers): `record` with those changes, and what moved and what didn't. */
-function moveReplayItems(session: ImportState, record: GameRecord) {
+function moveReplayItems(solver: Solver, session: ImportState, record: GameRecord) {
   const anchors = session.anchors ?? { notes: [], goals: [] }
   const { added } = session
-  const moved = moveAdded(added, record)
+  const moved = moveAdded(added, record, solver.check)
   const own = added && { imported: added.imported, nodes: moved.nodes }
   return {
     notes: moveToRebuilt(session.notes ?? [], anchors.notes, record, own),
@@ -800,7 +813,7 @@ function ImportSteps({
     stage === 'prizes' || (stage === 'questions' && !asksPrizes && result.questions.length === 1)
   const rebuilt =
     session.anchors && (stage === 'done' || lastStep)
-      ? moveReplayItems(session, result.record)
+      ? moveReplayItems(solver, session, result.record)
       : null
   const loss = rebuilt && lossSummary(db, rebuilt)
   // The finished record: the import's, or once the player added to it, theirs.
@@ -1404,13 +1417,19 @@ function Viewer({
   // Changes by hand, at the node shown (docs/adding-plays.md). Never on a line of a goal's tree,
   // which is its own record.
   const [byHandOpen, setByHandOpen] = useState(false)
-  const [tool, setToolPicked] = useState<ByHandTool | null>(null)
+  const [toolPicked, setToolPicked] = useState<{ tool: ByHandTool; at: NoteAt } | null>(null)
   // Why a tap changed nothing, until the next tap, tool or move.
   const [tapProblem, setTapProblem] = useState<{ at: NoteAt; text: string } | null>(null)
   const setTool = (t: ByHandTool | null) => {
     setTapProblem(null)
-    setToolPicked(t)
+    setToolPicked(t && { tool: t, at: mNode })
   }
+  // A card picked up is one of the position's: it's held only there.
+  const tool: ByHandTool | null =
+    toolPicked?.tool.tool === 'move' && toolPicked.at !== mNode
+      ? { tool: 'move', held: null }
+      : (toolPicked?.tool ?? null)
+  const held = tool?.tool === 'move' ? tool.held : null
   const byHandOn = byHandOpen && onEdit !== undefined && !lineView
   const damageByHand = (pokemon: number, amount: number) => {
     const mon = state && findPokemon(state, pokemon)
@@ -1423,9 +1442,15 @@ function Viewer({
     const print = state.cards[mon.stack[mon.stack.length - 1]]?.card ?? null
     if (change.type === 'heal' && change.amount === 0)
       return setTapProblem({ at: mNode, text: `${cardName(db, print)} has no damage to take off` })
+    addChange(() => solver.addByHand(record, mNode ?? undefined, [change]))
+  }
+  /** Shows the record `edit` makes, at its new last node; or why it can't be made. */
+  const addChange = (edit: () => GameRecord) => {
+    if (!onEdit) return
     try {
-      const edited = solver.addByHand(record, mNode ?? undefined, [change])
+      const edited = edit()
       setTapProblem(null)
+      if (held) hold(null)
       onEdit({ record: edited, notes: replayNotes?.notes ?? [], goals: goalBook.goals })
       const added = edited.nodes.length - 1
       setTip(added)
@@ -1433,6 +1458,24 @@ function Viewer({
     } catch (e) {
       setTapProblem({ at: mNode, text: (e as Error).message })
     }
+  }
+  /** Puts the picked-up card down, else the tool. */
+  const cancelTool = () => (held ? hold(null) : setTool(null))
+  const hold = (h: Held | null) => {
+    closeShown()
+    setTool({ tool: 'move', held: h })
+  }
+  const moveByHand = (taken: Taken, to: Loc) =>
+    addChange(() => solver.moveByHand(record, mNode ?? undefined, taken, to))
+  const tapToMove = (place: Place) => {
+    if (!state) return
+    const does = tapped(db, state, held, place)
+    if (does.do === 'hold') hold(does.held)
+    else if (does.do === 'askDeck')
+      setTool({ tool: 'move', held: held && { ...held, askDeck: true } })
+    else if (does.do === 'move') moveByHand(does.taken, does.to)
+    else if (does.do === 'nothing') setTapProblem({ at: mNode, text: does.why })
+    else show({ kind: 'list', ...pickList(db, state, knowledge, does.pile, does.player, hold) })
   }
   // Undo takes back the newest change, only while the line shown holds it: never one out of sight.
   const newest = record.nodes.length - 1
@@ -1603,7 +1646,7 @@ function Viewer({
     else if (key === 'Home') seek(0)
     else if (key === 'End') seek(last)
     else if (key === 'Escape' && lineView) setLineShown(null)
-    else if (key === 'Escape' && byHandOn && tool) setTool(null)
+    else if (key === 'Escape' && byHandOn && tool) cancelTool()
     else return
     e.preventDefault()
   }
@@ -1714,12 +1757,28 @@ function Viewer({
             : (current?.focus ?? null),
         hitText: at === last && questionFocus ? 'in question' : 'changed by this action',
         tap:
-          byHandOn && tool
-            ? {
-                text: `${amountText(tool.amount)} damage by hand`,
-                use: (pokemon) => damageByHand(pokemon, tool.amount),
-              }
-            : null,
+          !byHandOn || !tool
+            ? null
+            : tool.tool === 'damage'
+              ? {
+                  takes: (place) => place.at === 'pokemon',
+                  text: () => `${amountText(tool.amount)} damage by hand`,
+                  marks: () => true,
+                  use: (place) => {
+                    if (place.at === 'pokemon') damageByHand(place.id, tool.amount)
+                  },
+                  held: NONE_HELD,
+                }
+              : {
+                  takes: () => true,
+                  text: (place) => tapText(db, held, tapped(db, state, held, place)),
+                  marks: (place) => {
+                    const does = held && tapped(db, state, held, place).do
+                    return does === 'move' || does === 'askDeck'
+                  },
+                  use: tapToMove,
+                  held: held ? heldIds(state, held) : NONE_HELD,
+                },
         pick: boardPick,
         side,
         name,
@@ -1896,8 +1955,9 @@ function Viewer({
             {byHandOn && (
               <ByHandBar
                 tool={tool}
+                heldName={held && cardName(db, held.print)}
                 problem={tapProblem?.at === mNode ? tapProblem.text : null}
-                onCancel={() => setTool(null)}
+                onCancel={cancelTool}
               />
             )}
             {noteBar}
@@ -1909,7 +1969,18 @@ function Viewer({
             />
           </div>
           {byHandOn && (
-            <ByHandPanel tool={tool} onTool={setTool} onUndo={canUndo ? undo : undefined} />
+            <ByHandPanel
+              tool={tool}
+              onTool={setTool}
+              onMove={(to) => held && moveByHand(held.taken, to)}
+              onCardsOn={() =>
+                state &&
+                held?.taken.from === 'pokemon' &&
+                show({ kind: 'list', ...cardsOn(db, state, held.taken.card, hold) })
+              }
+              onLook={() => held && show({ kind: 'closeUp', print: held.print })}
+              onUndo={canUndo ? undo : undefined}
+            />
           )}
           <div className="replay-controls">
             <Timeline

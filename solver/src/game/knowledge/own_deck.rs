@@ -15,7 +15,7 @@ use ts_rs::TS;
 use super::super::action::{Action, ActionKind, ChangeKind, DeckPos};
 use super::super::fold::{apply_change, begin_action, face_down_now, finish_action};
 use super::super::project::project;
-use super::super::queries::has_seen_deck;
+use super::super::queries::{has_seen_deck, prizes_seen_go_in};
 use super::super::record::{Contents, Id, Player, Print, Record, RecordError, Viewer};
 use super::super::state::State;
 
@@ -76,15 +76,17 @@ pub(super) fn own_deck(
 }
 
 /// The deck pool and prizes together: the decklist less every other card of theirs they know
-/// (a Live import knows the filled-in prizes; they don't count as known here).
+/// (a Live import knows the filled-in prizes; they don't count as known here, only the ones the player
+/// saw go in, `prizes_seen_go_in`).
 fn pool_and_prizes<'d>(decklist: &'d Contents, seen: &State, player: Player) -> BTreeMap<&'d str, u32> {
     let me = &seen.players[player as usize];
+    let seen_go_in = prizes_seen_go_in(seen, player);
     let mut unseen: BTreeMap<&str, u32> = BTreeMap::new();
     for (print, n) in decklist {
         *unseen.entry(print).or_default() += n;
     }
     for (id, info) in &seen.cards {
-        if info.owner != player || me.prizes.contains(id) {
+        if info.owner != player || me.prizes.contains(id) && !seen_go_in.contains(id) {
             continue;
         }
         if let Some(n) = info.card.as_deref().and_then(|p| unseen.get_mut(p)) {
@@ -116,7 +118,9 @@ fn in_decklist_order(decklist: &Contents, counts: &BTreeMap<&str, u32>) -> Conte
 pub(crate) fn after_deck_search(decklist: &Contents, seen: &State, truth: &State, player: Player) -> OwnDeck {
     let mut unseen = pool_and_prizes(decklist, seen, player);
     let mut unknown_prizes = 0;
-    for &id in &seen.players[player as usize].prizes {
+    let seen_go_in = prizes_seen_go_in(seen, player);
+    let prizes = seen.players[player as usize].prizes.iter();
+    for &id in prizes.filter(|id| !seen_go_in.contains(id)) {
         match truth.print_of(id).and_then(|p| unseen.get_mut(p)) {
             Some(n) => *n = n.saturating_sub(1),
             None => unknown_prizes += 1,
@@ -173,7 +177,10 @@ impl Walk {
         begin_action(state, i, action)?;
         let face_down = face_down_now(state);
         for (c, change) in action.changes.iter().enumerate() {
-            let prizes_before = state.players[player as usize].prizes.clone();
+            // The unknown ones: a prize they saw go in never weighed anything.
+            let seen_go_in = prizes_seen_go_in(state, player);
+            let mut prizes_before = state.players[player as usize].prizes.clone();
+            prizes_before.retain(|id| !seen_go_in.contains(id));
             if *prizes_set {
                 count(state, &change.kind, player, known);
                 weights.before(state, &change.kind, player, decklist);
@@ -216,7 +223,7 @@ impl Walk {
         let me = &seen.players[player as usize];
         let unseen = pool_and_prizes(decklist, seen, player);
         let in_order = |counts: &BTreeMap<&str, u32>| in_decklist_order(decklist, counts);
-        let unknown_prizes = me.prizes.len() as u32;
+        let unknown_prizes = (me.prizes.len() - prizes_seen_go_in(seen, player).len()) as u32;
         if unknown_prizes == 0 {
             // No prizes set yet: the pool is known.
             let own = OwnDeck {
@@ -239,7 +246,7 @@ impl Walk {
             split_deck: me.deck.count.saturating_sub(known_count),
             split_prizes: unknown_prizes,
         };
-        (own, self.weights.done(me.prizes.len()))
+        (own, self.weights.done(unknown_prizes as usize))
     }
 }
 
@@ -258,7 +265,7 @@ impl Weights {
     /// the unseen copies in the deck then (n − k).
     fn before(&mut self, state: &State, change: &ChangeKind, player: Player, decklist: &Contents) {
         let me = &state.players[player as usize];
-        let prizes = me.prizes.len();
+        let prizes = me.prizes.len() - prizes_seen_go_in(state, player).len();
         let print_of = |id: &Id| {
             state
                 .cards

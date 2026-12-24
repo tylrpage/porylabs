@@ -70,6 +70,18 @@ pub fn add_by_hand(record: &str, node: Option<u32>, changes: &str) -> Result<Str
     Ok(added.to_json())
 }
 
+/// The record with a card, or a whole Pokémon, moved by hand at `node` (`undefined`: the start), as its new
+/// last node, as JSON (`game::move_by_hand`). `taken`: a `Taken` as JSON; `to`: a `Zone`. Throws, saying
+/// why, when the table can't hold it there.
+#[wasm_bindgen]
+pub fn move_by_hand(record: &str, node: Option<u32>, taken: &str, to: &str) -> Result<String, JsError> {
+    let record = parse(record)?;
+    let (taken, to) = (serde_json::from_str(taken)?, serde_json::from_str(to)?);
+    let added = game::move_by_hand(&record, node.map(|n| n as usize), &taken, to)
+        .map_err(|e| JsError::new(&e.message))?;
+    Ok(added.to_json())
+}
+
 /// An all-seeing record as one player sees it, as JSON.
 #[wasm_bindgen]
 pub fn project(record: &str, player: u8) -> Result<String, JsError> {

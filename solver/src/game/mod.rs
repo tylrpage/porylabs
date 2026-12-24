@@ -5,6 +5,7 @@ pub mod action;
 pub mod by_hand;
 pub mod fold;
 pub mod knowledge;
+mod lives;
 pub mod past;
 pub mod project;
 pub mod queries;
@@ -12,7 +13,7 @@ pub mod record;
 pub mod state;
 
 pub use action::{Action, ActionKind, Change, ChangeKind, Loc, NewCard, Zone};
-pub use by_hand::add_by_hand;
+pub use by_hand::{Taken, add_by_hand, move_by_hand};
 pub use fold::{check, fold};
 pub use knowledge::{Knowledge, Viewpoint, knowledge, knowledge_for};
 pub use project::{as_they_knew_it, project};
