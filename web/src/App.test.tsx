@@ -94,7 +94,6 @@ describe('site shell', () => {
   })
 
   it('has Replays and About in the nav, and nothing else', () => {
-    vi.stubEnv('DEV', false)
     renderAt('/about')
     const nav = screen.getByRole('navigation', { name: 'Main' })
     expect(
@@ -104,10 +103,8 @@ describe('site shell', () => {
     ).toEqual(['Replays', 'About'])
   })
 
-  it('has Decklist drilling in the nav while developing', async () => {
-    renderAt('/about')
-    const nav = screen.getByRole('navigation', { name: 'Main' })
-    fireEvent.click(within(nav).getByRole('link', { name: 'Decklist drilling' }))
+  it('opens Decklist drilling by its address while developing', async () => {
+    renderAt('/decklist-drilling')
     // The page is split off, so it loads first.
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Decklist drilling' }),
