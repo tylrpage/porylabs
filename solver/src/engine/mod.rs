@@ -77,6 +77,7 @@ pub use effect::{
 pub use lockout::{Locked, Lockout, Lockouts};
 pub use rng::Rng;
 pub use trigger::{BenchOf, BenchedFrom, BenchedPokemon, BenchedWhen, PutOntoBench, Trigger};
+pub(crate) use unstated::Matters;
 pub use unstated::{Unstated, UnstatedFact};
 
 /// Steps one command (or the setup) may run before the engine stops with an error instead

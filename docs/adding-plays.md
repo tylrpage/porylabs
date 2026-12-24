@@ -200,14 +200,15 @@ tapped place takes.
   can go there, from what is left of your decklist or, for the opponent, from every Standard card. On a Pokémon:
   its Evolutions, Energy and Tools. An evolved Pokémon can be placed without the cards under it.
 - **The prizes** start as 6 unknown cards. Placing one says which one of them is; taking an unknown one off
-  means fewer are left. Until they are placed they are weighed as in any game before a deck search.
+  means fewer are left. The opponent's hand can hold unknown cards too. Until they are placed they are weighed as in any game before a deck search.
 - **It can change** until something is added after it, by hand too (damage, conditions). Undo that and it can again.
   A goal on the board is asked again after each change.
 - **What isn't stated** is found by one question, `queries::knows_turn`: does the record hold anything from before
   that turn's end? Where it doesn't:
-  - a text that asks about a **Knock Out last turn** can't be used (`Reason::NotStated`), and the odds leave it out;
+  - a text that asks about a **Knock Out last turn** can't be used (`Reason::NotStated`), and the odds leave the whole
+    Ability, attack or Trainer text out, wherever in it the question stands;
   - an **attack that may have been used last turn**, whose effect would last into this one, counts as not used. It
-    is listed only for a Pokémon that has been Active since the placing.
+    is listed while the engine's own lockouts and lasting effects would still hold had it been used.
 
   Both are listed on the Calculate tab (`Session::unstated`), over the goals. They go once a whole turn was played.
 - The board is shown as your turn 2 with you first: a turn that is neither player's first.

@@ -40,6 +40,7 @@ use super::unread::is_unread;
 use super::{Goal, Place};
 use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, CardDef};
+use crate::engine::Matters;
 use crate::engine::{Condition, Filter, Lifts, Session};
 use crate::game::queries::{abilities_used_this_turn, has_seen_deck};
 use crate::game::{Player, Print};
@@ -390,6 +391,15 @@ fn asks_for_attack(goal: &Goal, name: &str, attack: &str) -> bool {
     }
 }
 
+/// Whether the goal asks if any Pokémon can attack.
+fn asks_to_attack(goal: &Goal) -> bool {
+    match goal {
+        Goal::CanAttack { .. } => true,
+        Goal::And { parts } | Goal::Or { parts } => parts.iter().any(asks_to_attack),
+        Goal::InHand { .. } | Goal::InPlay { .. } | Goal::EnergyAttached { .. } => false,
+    }
+}
+
 /// The parts with text of a card that has no card file. An attack's text may be about its cost.
 fn no_card_file(goal: &Goal, card: &Card) -> Vec<NotSupported> {
     let part = |part: Option<&str>, this_turn| NotSupported {
@@ -713,7 +723,11 @@ impl<'a> Relevance<'a> {
             card: one.card,
             part: one.part,
             what: one.fact.what(),
-            this_turn: true,
+            this_turn: match one.matters {
+                Matters::Now => true,
+                Matters::ToAttacks => asks_to_attack(self.goal),
+                Matters::Later => false,
+            },
             wholly: one.fact.leaves_the_part_out(),
         }));
         out

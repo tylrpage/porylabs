@@ -182,6 +182,12 @@ describe('setting up a board', () => {
     tap(/^Active: Budew/, 'Opponent')
     press('Take it off the board')
     expect(has(/^Active: Opponent's Pokémon/, 'Opponent')).toBe(1)
+    // Cards of theirs nobody has seen.
+    tap(/^Hand: 0 cards/, 'Opponent')
+    press('Add an unknown card')
+    press('Add an unknown card')
+    close()
+    expect(has(/^Hand: 2 cards/, 'Opponent')).toBe(1)
     // A place with nowhere to tap.
     press("Opponent's Lost Zone")
     fireEvent.change(dialog().getByRole('searchbox', { name: 'Card name' }), {

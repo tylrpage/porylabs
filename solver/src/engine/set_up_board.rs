@@ -3,7 +3,7 @@
 //! and the cards' texts'.
 
 use crate::cards::testing::{assert_checks, cards, in_hand};
-use crate::engine::{Command, Pause, Reason, Session, Unstated, UnstatedFact};
+use crate::engine::{Command, Matters, Pause, Reason, Session, Unstated, UnstatedFact};
 use crate::game::queries::{
     abilities_used_this_turn, energy_attached_this_turn, entered_play_turn, has_seen_deck,
     knocked_out_last_turn, last_evolved_turn, retreated_this_turn, stadium_played_this_turn,
@@ -270,6 +270,7 @@ fn asks_knock_out(card: &str, part: Option<&str>) -> Unstated {
         player: 0,
         part: part.map(String::from),
         fact: UnstatedFact::KnockedOutLastTurn,
+        matters: Matters::Now,
     }
 }
 
@@ -279,6 +280,11 @@ fn may_have_used(card: &str, player: u8, attack: &str) -> Unstated {
         player,
         part: Some(attack.into()),
         fact: UnstatedFact::AttackUsedLastTurn,
+        matters: if player == 0 {
+            Matters::ToAttacks
+        } else {
+            Matters::Now
+        },
     }
 }
 
@@ -383,11 +389,43 @@ fn every_card_file_that_asks_about_a_knock_out_last_turn_says_so() {
         let asked = card.is_some_and(|card| {
             super::unstated::asked_by(card)
                 .iter()
-                .any(|(_, c)| format!("{c:?}").contains("KnockedOutLastTurn"))
+                .any(|(_, c, _)| format!("{c:?}").contains("KnockedOutLastTurn"))
         });
         if card.is_some() && written != asked {
             wrong.push(format!("{}: written {written}, asked {asked}", def.print));
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// "During your opponent's next turn, they can't play any Item cards": it goes on whoever is Active since,
+/// unlike an attack that stops the Pokémon that used it.
+#[test]
+fn an_attack_that_may_have_been_used_stays_named_after_its_pokemon_left_the_active_spot() {
+    let other = &[(200, 1, BUDEW, Zone::Active), (201, 1, ABRA, Zone::Bench)];
+    let board = with(&board(), other).unwrap();
+    let switched = move_by_hand(&board, Some(0), &Taken::Pokemon { card: 201 }, Zone::Active).unwrap();
+    let named = at_end(&switched).unstated();
+    assert!(
+        named.contains(&may_have_used(BUDEW, 1, "Itchy Pollen")),
+        "{named:?}"
+    );
+}
+
+/// The opponent's hand can hold cards nobody has seen: a hand nobody filled in isn't said to be empty.
+#[test]
+fn the_opponents_hand_holds_unknown_cards_and_yours_cannot() {
+    let unknown = |player| {
+        let mut placed = placed_cards(&board()).unwrap();
+        placed.push(Placed {
+            id: 300,
+            player,
+            card: None,
+            to: Zone::Hand,
+        });
+        place_cards(&board(), placed)
+    };
+    let state = fold(&unknown(1).unwrap(), Some(0)).unwrap();
+    assert_eq!(state.players[1].hand.len(), 1);
+    assert!(unknown(0).is_err());
 }

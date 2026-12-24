@@ -67,11 +67,14 @@ export default function SetUpDialog({
     note: undefined,
   }
   if (yours.items.length === 0) yours.note = 'No card left that goes here.'
-  const prizesOut = spot.at === 'pile' && spot.zone === 'prizes' && here.length < PRIZES && (
-    <button type="button" onClick={pick(spot.player, null)}>
-      Add an unknown Prize card
-    </button>
-  )
+  // The Prize cards, and what the opponent holds, can be cards nobody has seen.
+  const unknown = spot.at === 'pile' &&
+    ((spot.zone === 'prizes' && here.length < PRIZES) ||
+      (spot.zone === 'hand' && spot.player !== you)) && (
+      <button type="button" onClick={pick(spot.player, null)}>
+        {spot.zone === 'prizes' ? 'Add an unknown Prize card' : 'Add an unknown card'}
+      </button>
+    )
   return (
     <Dialog label={title} className="card-list" onClose={onClose}>
       <h2>{title}</h2>
@@ -105,7 +108,7 @@ export default function SetUpDialog({
           ]}
         />
       )}
-      {prizesOut}
+      {unknown}
       {!full && owner !== 1 - you && <Sections sections={[yours]} />}
       {!full && owner !== you && (
         <section aria-label="Any card">

@@ -5,17 +5,22 @@
 //! effect would last into this turn, can't be refused, since no command asks it: it counts as not used,
 //! and is named.
 
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::card_data::Card;
 use crate::cards::{self, CardEffect, Script};
-use crate::game::queries::{knows_turn, stayed_active_since};
-use crate::game::state::Pokemon;
+use crate::game::action::{Action, ActionKind, Change, ChangeKind, Note};
+use crate::game::fold::apply_action;
+use crate::game::queries::knows_turn;
+use crate::game::state::{State, Step};
 use crate::game::{Player, Print};
 
-use super::continuous::{HeldBy, NextTurn};
-use super::{Condition, Effect, Lockout, Session};
+use super::continuous::{DURING_NEXT_TURN, lasting_held};
+use super::lockout::{Locked, lockouts};
+use super::{Condition, Session};
 
 /// One thing a card's text asks that the record doesn't say.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
@@ -30,6 +35,21 @@ pub struct Unstated {
     #[ts(optional)]
     pub part: Option<String>,
     pub fact: UnstatedFact,
+    /// To which goals of this turn it could matter.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub(crate) matters: Matters,
+}
+
+/// Which goals of this turn an unstated fact could matter to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Matters {
+    #[default]
+    Now,
+    /// Only one that asks whether a Pokémon can attack.
+    ToAttacks,
+    /// None: it is asked on the opponent's plays.
+    Later,
 }
 
 #[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,13 +65,6 @@ pub enum UnstatedFact {
 }
 
 impl UnstatedFact {
-    fn of(condition: &Condition) -> Option<UnstatedFact> {
-        match condition {
-            Condition::KnockedOutLastTurn => Some(UnstatedFact::KnockedOutLastTurn),
-            _ => None,
-        }
-    }
-
     /// Whether the part of the card that asks it isn't used at all.
     pub(crate) fn leaves_the_part_out(self) -> bool {
         self == UnstatedFact::KnockedOutLastTurn
@@ -70,7 +83,7 @@ impl UnstatedFact {
 /// Whether the record answers everything the script asks.
 pub(super) fn is_stated(s: &Session, player: Player, script: &Script) -> bool {
     let mut asked = script.conditions_asked().into_iter();
-    asked.all(|condition| condition.is_stated(&s.state, player))
+    asked.all(|condition| condition.not_stated(&s.state, player).is_none())
 }
 
 impl Session<'_> {
@@ -101,15 +114,19 @@ impl Session<'_> {
             let Some(card) = self.cards.of_print(print) else {
                 continue;
             };
-            for (part, condition) in asked_by(card) {
-                if !condition.is_stated(state, player)
-                    && let Some(fact) = UnstatedFact::of(condition)
-                {
+            for (part, condition, continuous) in asked_by(card) {
+                if let Some(fact) = condition.not_stated(state, player) {
+                    let of_attack = card.attacks.iter().any(|a| part.as_ref() == Some(&a.name));
                     add(Unstated {
                         card: card.id.clone(),
                         player,
                         part,
                         fact,
+                        matters: match (player == me, of_attack) {
+                            (false, _) if !continuous => Matters::Later,
+                            (_, true) => Matters::ToAttacks,
+                            _ => Matters::Now,
+                        },
                     });
                 }
             }
@@ -122,58 +139,88 @@ impl Session<'_> {
         out
     }
 
-    /// The attacks of `player`'s Active whose effect would last into this turn, `me`'s, had it used them
-    /// on its player's last turn, when the record doesn't hold that turn. An attack ends the turn, so the
-    /// Pokémon that attacked is the Active since.
+    /// The attacks `player` may have used on their last turn, when the record doesn't hold it, that would
+    /// change something in this turn, `me`'s. An attack ends the turn, so the Pokémon that attacked is the
+    /// one Active as the record starts. What would still be in force is the engine's own answer (`lockouts`,
+    /// `lasting_held`), asked of the same history with the attack in it.
     fn attacks_that_may_last(&self, me: Player, player: Player) -> Vec<Unstated> {
         let state = &self.state;
-        let own = player == me;
-        let last = state.turn.checked_sub(if own { 2 } else { 1 });
-        if last.is_none_or(|turn| turn == 0 || knows_turn(state, turn)) {
+        let last = state.turn.checked_sub(if player == me { 2 } else { 1 });
+        let Some(last) = last.filter(|&turn| turn > 0 && !knows_turn(state, turn)) else {
+            return Vec::new();
+        };
+        let mut then = State::new_game(&self.record.start);
+        let Some(first) = state.history.first() else {
+            return Vec::new();
+        };
+        if apply_action(&mut then, first.node, &first.action).is_err() {
             return Vec::new();
         }
-        // The Active since the record's start: a switch or an Evolution since ended the effect.
-        let since_start = |pk: &&Pokemon| stayed_active_since(state, pk.stack[0], 0);
-        let active = |p: Player| state.players[p as usize].active.as_ref().filter(since_start);
-        let Some(attacker) = active(player) else {
+        let Some(attacker) = &then.players[player as usize].active else {
             return Vec::new();
         };
-        let defending = active(1 - player).is_some();
-        let holds = |held_by: HeldBy| held_by == HeldBy::ThisPokemon || defending;
-        let lasts = |script: &Script| {
-            let lockout = script.steps.iter().any(|step| match step {
-                Effect::Lockout(Lockout::ThisPokemonCantUse(_) | Lockout::ThisPokemonCantAttack) => own,
-                Effect::Lockout(Lockout::DefendingCantAttack | Lockout::DefendingCantRetreat) => {
-                    !own && defending
-                }
-                Effect::Lockout(Lockout::OpponentCantPlayItems) => !own,
-                _ => false,
-            });
-            let during = if own { NextTurn::Yours } else { NextTurn::Opponents };
-            lockout
-                || (script.lasting().iter()).any(|lasting| lasting.during == during && holds(lasting.held_by))
-        };
-        let top = attacker.stack.last().into_iter();
-        let sources = top.chain(&attacker.attached).filter_map(|&id| self.card(id));
+        let now = (lockouts(self, me), lasting_held(self).len());
+        let top = attacker.stack.last().map(|&id| (id, None)).into_iter();
+        let sources = top.chain(attacker.attached.iter().map(|&id| (id, Some(id))));
         let mut out = Vec::new();
-        for card in sources {
+        for (id, from) in sources {
+            let Some(card) = then.print_of(id).and_then(|print| self.cards.of_print(print)) else {
+                continue;
+            };
             for (position, attack) in card.attacks.iter().enumerate() {
-                if cards::attack_script(card, position).is_some_and(|script| lasts(&script)) {
-                    out.push(Unstated {
-                        card: card.id.clone(),
-                        player,
-                        part: Some(attack.name.clone()),
-                        fact: UnstatedFact::AttackUsedLastTurn,
-                    });
+                let Some(script) = cards::attack_script(card, position) else {
+                    continue;
+                };
+                let marks = (0..script.lasting().len()).map(|place| Change {
+                    kind: ChangeKind::Choose {
+                        what: DURING_NEXT_TURN.into(),
+                        value: place.to_string(),
+                    },
+                    note: Note::default(),
+                });
+                let used = Step {
+                    node: first.node,
+                    turn: last,
+                    action: Arc::new(Action {
+                        kind: ActionKind::Attack {
+                            player,
+                            pokemon: attacker.stack[0],
+                            attack: position as u8,
+                            from,
+                        },
+                        changes: marks.collect(),
+                        note: Note::default(),
+                    }),
+                };
+                let mut had = self.clone();
+                had.state.history.insert(1, used);
+                let locked = lockouts(&had, me);
+                let lasting = lasting_held(&had).len() > now.1;
+                if locked == now.0 && !lasting {
+                    continue;
                 }
+                let stops_attacks = |(_, locked): &(_, Locked)| *locked != Locked::Retreat;
+                let only_attacks = !lasting && !locked.items && locked.pokemon.iter().all(stops_attacks);
+                out.push(Unstated {
+                    card: card.id.clone(),
+                    player,
+                    part: Some(attack.name.clone()),
+                    fact: UnstatedFact::AttackUsedLastTurn,
+                    matters: if only_attacks {
+                        Matters::ToAttacks
+                    } else {
+                        Matters::Now
+                    },
+                });
             }
         }
         out
     }
 }
 
-/// Every condition the card's file asks, with the Ability or attack that asks it.
-pub(super) fn asked_by(card: &Card) -> Vec<(Option<String>, &'static Condition)> {
+/// Every condition the card's file asks, with the Ability or attack that asks it, and whether a continuous
+/// effect does (then it is asked on both players' turns).
+pub(super) fn asked_by(card: &Card) -> Vec<(Option<String>, &'static Condition, bool)> {
     let Some(def) = cards::of(&card.id) else {
         return Vec::new();
     };
@@ -196,12 +243,17 @@ pub(super) fn asked_by(card: &Card) -> Vec<(Option<String>, &'static Condition)>
     scripts.extend(def.when_benched.iter().map(|t| (None, &t.script)));
     let mut out = Vec::new();
     for (part, script) in scripts {
-        out.extend(script.conditions_asked().into_iter().map(|c| (part.clone(), c)));
+        out.extend(
+            script
+                .conditions_asked()
+                .into_iter()
+                .map(|c| (part.clone(), c, false)),
+        );
     }
     out.extend(
         def.continuous
             .iter()
-            .filter_map(|e| Some((ability.clone(), e.when.as_ref()?))),
+            .filter_map(|e| Some((ability.clone(), e.when.as_ref()?, true))),
     );
     out
 }

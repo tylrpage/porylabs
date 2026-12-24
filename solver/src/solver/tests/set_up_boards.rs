@@ -149,6 +149,29 @@ fn a_card_that_asks_what_the_board_does_not_state_is_left_out_and_named() {
     assert!(matches!(named[..], [n] if n.wholly && n.this_turn), "{named:?}");
 }
 
+/// "This Pokémon can't use Accelerating Stab" could change no goal but one about attacking, so a card that
+/// can't be reached is a sure 0%.
+#[test]
+fn an_attack_that_may_be_stopped_matters_only_to_a_goal_about_attacking() {
+    let board = set_up(&board(&[], false).build(), true);
+    let attack = |goal: &Goal| {
+        let asked = super::described::question(&board, goal);
+        let Found::Odds(odds) = forward(&asked, &|_| false, &mut |_| {}).unwrap() else {
+            panic!("already true");
+        };
+        let mut named = odds.not_supported.into_iter();
+        named
+            .find(|n| n.part.as_deref() == Some("Accelerating Stab"))
+            .unwrap()
+    };
+    assert!(!attack(&in_hand(BOSS, 1)).this_turn);
+    let goal = Goal::CanAttack {
+        pokemon: "Riolu".into(),
+        attack: "Accelerating Stab".into(),
+    };
+    assert!(attack(&goal).this_turn);
+}
+
 /// Playing on: what a play used is used, as in any game.
 #[test]
 fn a_supporter_played_on_the_board_is_the_turns_supporter() {

@@ -14,7 +14,7 @@ id: number,
  */
 player: number, 
 /**
- * Left out: not known which card (a Prize card).
+ * Left out: not known which card (a Prize card, or one in the opponent's hand).
  */
 card?: string, 
 /**

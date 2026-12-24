@@ -23,7 +23,7 @@ pub struct Placed {
     pub id: Id,
     /// Whose card.
     pub player: Player,
-    /// Left out: not known which card (a Prize card).
+    /// Left out: not known which card (a Prize card, or one in the opponent's hand).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub card: Option<Print>,
@@ -115,8 +115,14 @@ pub fn place_cards(record: &Record, mut placed: Vec<Placed>) -> Result<Record, R
             Zone::Deck | Zone::DeckTop | Zone::DeckBottom | Zone::Pending => {
                 return refused("a card not placed is in the deck or the prizes".into());
             }
-            to if card.card.is_none() && to != Zone::Prizes => {
-                return refused("only a Prize card can be placed without saying which".into());
+            to if card.card.is_none()
+                && to != Zone::Prizes
+                && (to, card.player) != (Zone::Hand, 1 - player) =>
+            {
+                return refused(
+                    "only a Prize card or one in the opponent's hand can be placed without saying which"
+                        .into(),
+                );
             }
             Zone::Stack { on } | Zone::Attached { on } => {
                 let bottom = |p: &Placed| p.id == on && matches!(p.to, Zone::Active | Zone::Bench);

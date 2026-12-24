@@ -1,7 +1,7 @@
 //! What a step's text depends on.
 
 use crate::cards;
-use crate::engine::Session;
+use crate::engine::{Session, UnstatedFact};
 use crate::game::action::{ChangeKind, Zone};
 use crate::game::queries::{knocked_out_last_turn, prizes_remaining};
 use crate::game::{Id, Player};
@@ -61,7 +61,7 @@ impl Condition {
                 .as_ref()
                 .is_some_and(|pk| pk.stack.contains(&source)),
             Condition::PrizesRemaining { whose, n } => prizes_remaining(&s.state, whose.of(player)) == n,
-            // Not known counts on nothing; what asks it is refused first (`is_stated`).
+            // Not known counts on nothing; what asks it is refused first (`not_stated`).
             Condition::KnockedOutLastTurn => knocked_out_last_turn(&s.state, player) == Some(true),
             Condition::PrizesAtMost { whose, n } => prizes_remaining(&s.state, whose.of(player)) <= n,
             Condition::DrewCards => s.building.as_ref().is_some_and(|b| {
@@ -154,15 +154,26 @@ impl Condition {
         }
     }
 
-    /// Whether the record says if the condition holds: one that asks of an earlier turn may not be
-    /// answered (`queries::knows_turn`).
-    pub fn is_stated(&self, state: &crate::game::State, player: Player) -> bool {
+    /// The fact of an earlier turn the condition asks for, when the record doesn't say it
+    /// (`queries::knows_turn`).
+    pub fn not_stated(&self, state: &crate::game::State, player: Player) -> Option<UnstatedFact> {
         match self {
-            Condition::KnockedOutLastTurn => knocked_out_last_turn(state, player).is_some(),
-            _ => {
-                debug_assert!(!self.is_fixed_for_the_turn(), "{self:?}");
-                true
-            }
+            Condition::KnockedOutLastTurn => knocked_out_last_turn(state, player)
+                .is_none()
+                .then_some(UnstatedFact::KnockedOutLastTurn),
+            // These read the table, or what this turn did.
+            Condition::PrizesRemaining { .. }
+            | Condition::PrizesAtMost { .. }
+            | Condition::MorePrizes
+            | Condition::DrewCards
+            | Condition::InPlay { .. }
+            | Condition::StadiumInPlay(_)
+            | Condition::OpponentsActive(_)
+            | Condition::PutAnyInDeck
+            | Condition::ThisPokemonActive
+            | Condition::ThisPokemonHasEnergy(_)
+            | Condition::Switched
+            | Condition::AttachedToActive => None,
         }
     }
 
