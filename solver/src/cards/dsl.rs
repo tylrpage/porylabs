@@ -693,7 +693,7 @@ pub fn choose_one<M: Into<Script>>(modes: impl IntoIterator<Item = M>) -> Effect
 /// "You may search your deck for up to 2 cards and put them into your hand. Then, shuffle your deck."
 /// takes the search with what goes with it: `you_may(search(…).then(shuffle_deck()))`. The first step is
 /// the one that must do something; left, the deck isn't shuffled either. Added by Talonflame ex DLR-88.
-/// Not known to the solver yet (#321). Added by Wellspring Mask Ogerpon ex PRE-27.
+/// Added by Wellspring Mask Ogerpon ex PRE-27.
 pub fn you_may(steps: impl Into<Script>) -> Effect {
     let steps = steps.into();
     assert!(

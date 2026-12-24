@@ -12,7 +12,8 @@ use super::small_boards::all_in_hand;
 use super::*;
 use crate::cards::testing::FILLER_STAGE_2 as FILLER;
 use crate::cards::testing::{
-    DRAW_2_POKEMON, ENERGY_DRAW_2_POKEMON, ENERGY_DRAW_3_SUPPORTER, ENERGY_HAND_DRAW_SUPPORTER, NEW_HAND_ITEM,
+    DRAW_2_POKEMON, ENERGY_DRAW_2_POKEMON, ENERGY_DRAW_3_SUPPORTER, ENERGY_HAND_DRAW_SUPPORTER,
+    MAY_DISCARD_ITEM, NEW_HAND_ITEM,
 };
 use crate::solver::Place;
 use crate::solver::by_thinning::without_thinning;
@@ -227,4 +228,33 @@ fn a_card_seen_going_into_the_deck_isnt_alike_with_one_that_may_be_a_prize() {
             assert!(close(odds, by_hand), "{supporter}, {goal:?}: {odds}, {by_hand}");
         }
     }
+}
+
+const DUNSPARCE: &str = "JTG-120";
+const DUDUNSPARCE: &str = "PRE-80"; // Ability: draw 3, then it and all cards attached are shuffled into the deck
+
+/// The prizes unknown: Solrock is one of 14 cards not seen, 6 of them prizes. Dudunsparce draws 3 of the 8 in the
+/// deck, then it and its Dunsparce are shuffled into the other 5, and May Discard Item draws 1 of those 7, then 2
+/// for the Energy. Solrock is among the first 3 (3/14) and Dudunsparce among the next 3 (3/7), or both are among
+/// the next 3 (5/14 × 1/7). The 1 card may be Dunsparce, seen going in, or a filler that might have been a prize:
+/// neither matters to a play, but the draws of 2 after them aren't alike.
+#[test]
+fn a_later_draw_isnt_alike_after_a_card_seen_going_in_and_one_that_may_have_been_a_prize() {
+    let pokemon = |stack: &[&'static str]| InPlayNow {
+        stack: stack.to_vec(),
+        attached: Vec::new(),
+    };
+    let board = Board {
+        pokemon: vec![pokemon(&[RIOLU]), pokemon(&[DUNSPARCE, DUDUNSPARCE])],
+        hand: vec![MAY_DISCARD_ITEM, FIGHTING],
+        deck: [&[SOLROCK][..], &[FILLER; 7]].concat(),
+        prizes_unknown: true,
+        ..Board::default()
+    };
+    let goal = Goal::And {
+        parts: vec![in_hand(SOLROCK, 1), in_hand(DUDUNSPARCE, 1)],
+    };
+    let odds = super::described::searched(&board.build(), &goal, None).odds;
+    let by_hand = 3.0 / 14.0 * 3.0 / 7.0 + 5.0 / 14.0 / 7.0;
+    assert!(close(odds, by_hand), "{odds}, {by_hand}");
 }

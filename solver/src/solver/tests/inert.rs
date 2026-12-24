@@ -301,7 +301,8 @@ fn a_kind_of_effect_no_reader_knows_is_read_conservatively() {
     assert_eq!(facts.attaches, u32::MAX);
 }
 
-/// "You may …. If you do, …" (#310) is read as conservatively, until its description (#321): the steps in it are
+/// "You may …. If you do, …" (#310) is read as conservatively by the line rules (the
+/// forward search reads its description, `choices.rs`): the steps in it are
 /// ones the readers know, and none is read as if it ran.
 #[test]
 fn a_step_the_player_may_leave_is_read_conservatively() {

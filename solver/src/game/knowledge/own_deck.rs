@@ -49,6 +49,13 @@ pub struct OwnDeck {
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct PrizeWeights(pub Vec<(Print, Vec<f64>)>);
 
+impl PrizeWeights {
+    /// Whether a print has weights of its own.
+    pub fn lists(&self, print: &str) -> bool {
+        self.0.iter().any(|(p, _)| p == print)
+    }
+}
+
 /// `player`'s own deck as they knew it at `node`, with the prizes' weights; `None` when the
 /// record doesn't know their decklist. `truth` is the record folded at `node`.
 pub(super) fn own_deck(

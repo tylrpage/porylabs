@@ -28,6 +28,7 @@
 //!
 //! This turn's goals only so far; other horizons are the line rules'.
 
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
@@ -732,9 +733,8 @@ impl<'a> Forward<'a, '_> {
         relevant: &Relevant,
         own: Option<&(OwnDeck, PrizeWeights)>,
     ) -> Option<Key> {
-        let mut key = self
-            .keys
-            .merging_kinds(s, self.search.player, &relevant.ignored, own)?;
+        let kinds = evenly_prized(&relevant.ignored, own.map(|(_, weights)| weights));
+        let mut key = self.keys.merging_kinds(s, self.search.player, &kinds, own)?;
         key.push(relevant.more_with_draws as u32 | (relevant.more_to_pay as u32) << 1);
         if let Some(unseen) = &*self.unseen.borrow() {
             key.extend(self.unseen_key(s, unseen));
@@ -1220,10 +1220,10 @@ impl<'a> Forward<'a, '_> {
         profile!("forward: list groups");
         let (classes, apart) = classes(alike, chance);
         let outer = self.unseen.borrow().clone();
-        let own: &[(Print, Vec<f64>)] = chance.unknown.as_ref().map_or(&[], |u| &u.weights.0);
-        let uneven = |print: &Print| own.iter().any(|(p, _)| p == print);
+        let weights = weights_of(chance);
+        let uneven = |print: &Print| weights.is_some_and(|w| w.lists(print));
         let hidden = |print: &Print| outer.as_ref().is_some_and(|o| o.prints & self.number(print) != 0);
-        if own.iter().any(|(p, _)| hidden(p)) {
+        if weights.is_some_and(|w| w.0.iter().any(|(p, _)| hidden(p))) {
             return None;
         }
         let goal = |print: &Print| {
@@ -1451,7 +1451,8 @@ impl<'a> Forward<'a, '_> {
         let own = own_deck(s, self.search.player)?;
         key.extend(self.position_key(s, relevant, own.as_ref())?);
         let mut chance = chance.clone();
-        for (i, kind) in relevant.alike(dealt).iter().enumerate() {
+        let kinds = evenly_prized(relevant.alike(dealt), weights_of(&chance));
+        for (i, kind) in kinds.iter().enumerate() {
             let of_kind = |print: &str| kind.iter().any(|p| p == print);
             let n: u32 = chance
                 .pool
@@ -1606,18 +1607,36 @@ impl DrawGroups {
     }
 }
 
+/// The weights a draw's prizes have; `None` when they are known.
+fn weights_of(chance: &Chance) -> Option<&PrizeWeights> {
+    chance.unknown.as_ref().map(|unknown| &unknown.weights)
+}
+
+/// The ignored kinds as a key may count them together: without the prints whose chance to be a prize is their
+/// own (`classes`). Two positions, or two draws, with one of these in place of another card of its kind leave
+/// decks that aren't alike.
+fn evenly_prized<'k>(kinds: &'k [Vec<Print>], weights: Option<&PrizeWeights>) -> Cow<'k, [Vec<Print>]> {
+    match weights {
+        Some(weights) if !weights.0.is_empty() => kinds
+            .iter()
+            .map(|kind| kind.iter().filter(|p| !weights.lists(p)).cloned().collect())
+            .collect(),
+        _ => kinds.into(),
+    }
+}
+
 /// The draw's pool by class: each print that matters, then each kind of ignored cards; and how
 /// many there are of the first. A print whose chance to be a prize is its own (the player saw a card of it go into a
 /// deck they don't know, `PrizeWeights`) is a class of its own, though ignored: drawn, it says something else of
 /// what is left in the deck.
 fn classes(alike: &[Vec<Print>], chance: &Chance) -> (Vec<Vec<(Print, u32)>>, usize) {
-    let own: &[(Print, Vec<f64>)] = chance.unknown.as_ref().map_or(&[], |u| &u.weights.0);
+    let uneven_print = |print: &Print| weights_of(chance).is_some_and(|w| w.lists(print));
     let mut apart = Vec::new();
     let mut kinds: Vec<Vec<(Print, u32)>> = vec![Vec::new(); alike.len()];
     let mut uneven = Vec::new();
     for (print, n) in &chance.pool {
         match alike.iter().position(|kind| kind.contains(print)) {
-            Some(_) if own.iter().any(|(p, _)| p == print) => uneven.push(vec![(print.clone(), *n)]),
+            Some(_) if uneven_print(print) => uneven.push(vec![(print.clone(), *n)]),
             Some(i) => kinds[i].push((print.clone(), *n)),
             None => apart.push(vec![(print.clone(), *n)]),
         }

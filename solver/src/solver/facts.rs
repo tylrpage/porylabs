@@ -513,7 +513,7 @@ impl Effect {
                 touches_opponents_hand: true,
                 ..q
             },
-            // A step the player may leave: no reader knows it yet.
+            // A step the player may leave: the line rules don't know it (`describe.rs` reads it).
             Effect::Modes { may: Some(_), .. } | Effect::Unclassified => EffectFacts::UNKNOWN,
         }
     }

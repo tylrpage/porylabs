@@ -164,6 +164,16 @@ either while an effect moves cards between Pokémon (`Returns::between`).
   no other card that is like it. A card put into play from another zone is asked whether it could be put there from the hand
   by a play that nothing but room can stop (`put_there_from_the_hand`): one whose own way has a condition or a cost may still be worth
   putting on top of the deck for a play that Benches it from there.
+- **A choice is read option by option** (#321, `Play::steps`): each option of "Choose 1", and the step of "You may …. If you
+  do, …" with what follows from it, is read apart from the steps that always run. Taking none is one more option where the card
+  allows it, and then nothing of the step runs. What an option needs or gives up is a need of that option alone, wanted only when the
+  option, or one offered inside it, brings something: a card that only one option discards isn't wanted for the others. A
+  cost paid as part of the play (`Play::ways` has each way through the choices, "discard 2 cards" in one mode) is that option's too. Room beside wanted cards is counted for each way through, not all
+  of them together. One case goes further: where the player **can't** decline, what they have decides which options the engine
+  offers, so the needs of the options that bring nothing are wanted too while a way through the play that has one does bring something (two
+  hands alike but for a card such an option takes aren't alike). The search tries every option the engine offers, and none where it
+  may be left. The boards are in `choices.rs`, on test-only texts: no Standard card has such a step before the attack that
+  the engine can run, or an option that costs cards of the hand.
 - **Back to where it was**: a card that leaves the hand and comes back is worth moving when a play that helps takes every
   card of the hand that is like it (`How::All`: Carmine's discard, a hand shuffled into the deck). Put on top of the deck,
   or discarded for a play that takes it back, it isn't lost with the others.
@@ -255,7 +265,8 @@ apart. It must be empty.
 Before the player's first look at their deck, a card they saw go into it is no prize, and one they didn't may be. So
 ignored cards aren't alike where one's chance to be a prize is its own (`PrizeWeights`): drawn, each says something else of
 what is left in the deck. Until 2026-12-24 they were counted together there, and odds came out too low (0.338, not 12/35, on a board
-worked by hand in `draw_groups.rs`), or could have come out too high.
+worked by hand in `draw_groups.rs`), or could have come out too high. The keys of what the search keeps, of a position and of a draw,
+still counted them together until #321 (`evenly_prized`; 0.14245, not 1/7, there too).
 
 **The bound** (`bound.rs`) is the most a position can still be worth: the chance that as many of the goal's
 cards as it counts aren't stuck in the prizes, weighed as the engine's own chance for the prizes is. It ends a
@@ -356,7 +367,8 @@ positions; it prints how many. On 2026-12-23, with #317: 5,217 boards, 63,814 qu
 10 minutes with another run beside it; none wrong. Of the boards with a card to draw, 3,272 with 38,692 questions in 4 minutes, no odds are wrong, but on
 two questions two cards are counted as alike and told apart later, **still open** (#326) and older than #317: Megaton Blower, which only
 matters once a Heavy Test Stadium drawn later is in play. Relevance asks whether a Stadium is in the way (`hampers`) only of one in play, not
-of one that may still get there. The odds are right there: only the player would put that Stadium down.
+of one that may still get there. The odds are right there: only the player would put that Stadium down. Blowtorch does the same (5 questions of the run filtered to
+`WORD=Modes`, 2026-12-24, before #321 too).
 
 A card known to be on the top or the bottom of the deck is brought from there by every kind of move from the deck a card file
 makes, a look at the top cards too: on every such board the engine has to find a line where that move brings it
@@ -415,15 +427,13 @@ all the same on the code before #317 (6 more, Hassel with Mega Rayquaza ex or wi
 - 9 are cards **counted as alike and told apart later**, their odds right: Scoop Up Cyclone with Waitress or with Grumpig, and
   Glass Trumpet with Waitress. **Still open** (#326).
 
-It also stops on boards with two cards whose text isn't read: `assert_right` allows for one (the cards with a step the player may
-leave, until #321).
 So are the boards of two copies of one card, 130 of them in the suite and all by hand (`every_two_copies`, 4 minutes: 432 boards, 5,537 questions, 4,929 of them with every speed-up off too, none wrong).
 
 **The prizes unknown** (#288): on the boards above the player has looked at their deck. The same boards are asked too as they are before
 that, the 6 prizes any of the deck's cards and 6 fillers, and each question for several things also for any one of them. 20 are in the
 suite, all by hand (`every_board_with_unknown_prizes`; `EVERY=7` asks one in 7). They take longer, and a question past
 3,000 positions of the plain reference is left out. On 2026-12-24, `EVERY=23`: 1,944 boards, 31,005 questions, 1,186 of them too big and so not
-compared, 391 lower by thinning and none wrong. It stops only on the boards with two cards whose text isn't read, as above (16 questions). The run of them all hasn't been done.
+compared, 391 lower by thinning and none wrong. It stopped only on boards with two cards whose text wasn't read, those with a step the player may leave (16 questions, read since #321). The run of them all hasn't been done.
 
 The suite's tests of words, pairs and parts take 10 to 11 s in all (2026-12-23, a little over #269's 10, which the owner accepted; they had grown to
 245 s with the card files, and were cut to 8 s).
@@ -494,8 +504,7 @@ Boards picked and time, on 2026-12-23 with other runs beside each:
 **Lower only by thinning** is decided on the engine for any board (`solver/src/solver/by_thinning.rs`),
 with no list of boards or games. Where the forward search named a text as not supported, the reference is worked
 out again without that text too (`without_thinning_or`): odds lower by that and nothing else are listed apart, with the card. Only
-the test-only Unclassified Item, and until #321 the two test-only cards with a step the player may leave
-("You may …. If you do, …"), may be there (`assert_right`). The reference's odds are worked
+the test-only Unclassified Item and Crobat's Ability may be there (`assert_right`). The reference's odds are worked
 out again with the plays that only thin left out, and the forward search may not be below that.
 
 **A play only thins** when one line without it is as likely to reach the goal, were its deck as thin (#288). That line:
