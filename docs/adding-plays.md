@@ -24,6 +24,12 @@ setting up a question and recording a game differ only in where you start and wh
 
 ## By hand
 
+**On set-up boards only** (owner, 2026-12-24; not built yet, the tools still work in games): a game or a branch is changed by playing on, and a table is
+rearranged on a set-up board, which **Set up from here** makes from any position. So there are two kinds of branch: one you
+played on, and a set-up board. Naming an unknown card stays in games, as an action of its own. A Replay that already has changes by hand
+still opens and shows them. The recorder brings the tools back, for itself only. Below, "from any position" is the
+older rule.
+
 Tools that change the table outside the engine: move a card anywhere, add or remove damage counters,
 Special Conditions, change a card that has the wrong name, and the other common effects. They cover:
 - **unsupported cards**: clearly labelled, they do nothing by themselves, and you do their effect by

@@ -20,3 +20,8 @@ game whose first action places everything).
 **Consequences:** replaces the cheats toolbox (the old M9) and the game recorder (the old M12). The
 engine is driven from the site, so a card must work in play, not only as far as an analysis reads it.
 Odds are off while recording, since the same tool would work at the table.
+
+**Changed (owner, 2026-12-24, on #297):** changes by hand leave games. Two ways to rearrange a table, by hand on the game or on a board set
+up from it, were confusing. A game is added to by playing; a table is rearranged on a set-up board only, and "Set up from here" copies what the
+game knew (known places in the deck, cards seen going back, the Supporter played, a Knock Out last turn). By hand comes back for
+the recorder, where a card with no effect yet can't stop the recording.
