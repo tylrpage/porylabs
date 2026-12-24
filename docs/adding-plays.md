@@ -22,7 +22,7 @@ setting up a question and recording a game differ only in where you start and wh
 ## By hand
 
 Tools that change the table outside the engine: move a card anywhere, add or remove damage counters,
-Special Conditions, name an unknown card, and the other common effects. They cover:
+Special Conditions, change a card that has the wrong name, and the other common effects. They cover:
 - **unsupported cards**: clearly labelled, they do nothing by themselves, and you do their effect by
   hand;
 - **corrections**, where the engine and the table disagree;
@@ -44,6 +44,38 @@ hand mostly stands in for an effect that puts Pokémon onto the Bench.
 
 **Naming a prize by hand** isn't the player knowing it: before their first deck search the odds are
 what they were.
+
+## The layout
+
+Picked by the owner from three on a throwaway page (#291, 2026-12-23), for a game and a set-up board
+alike: **tools under the board**. The other two were the actions in a card's close-up (it covers the
+board) and a tray with the tapped card's plays and by-hand actions together.
+
+The panel under the board has three rows and one height, so the board never changes size:
+
+1. The **Play / By hand** switch, **Undo** and **End turn**. A set-up board has no switch (everything
+   there is by hand) and no End turn.
+2. **Play:** the tapped card's legal plays, or why it has none ("Supporter already played this turn").
+   **By hand:** the tools, **Move**, **Damage**, **Conditions** and **Add**.
+3. **Play:** what the turn has used (Energy, Supporter, Retreat). **By hand:** the tool's own options.
+
+A line over the board says what the next tap does ("Dipplin: tap where it goes") with **Cancel**; on a
+set-up board it otherwise holds the two dropdowns.
+
+**The tools:**
+- **Move:** tap a card, then where it goes. While a card is picked up, the third row has its own actions:
+  **Change card** (it has the wrong name), **Cards on it** (take off an Energy or a Tool) and **Look**
+  (its close-up). Tapping a pile lists its cards to pick one from. Into a deck asks: on top, shuffle in
+  or on the bottom.
+- **Damage:** pick an amount (+10, +50, +100, −10, −50), then tap Pokémon; each tap does it again.
+- **Conditions:** five toggles that show and change what the **Active Pokémon** has now. The Active they
+  are for glows and is named over the board; tapping the other Active switches to it.
+- **Add:** pick a card once, then tap where each copy goes.
+
+**Naming an unknown card is on the Play side** (owner, 2026-12-23): it is the one thing an unknown card
+can do. It isn't a change to the table, uses nothing for the turn and isn't marked By hand. Where there
+is no Play side (a set-up board, and everywhere until M9.2), **Name it** is among the picked-up card's
+actions in Move.
 
 ## Branches and fixes
 

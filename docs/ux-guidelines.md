@@ -146,6 +146,19 @@ contain` (`-x` for rows that only scroll sideways, so a vertical wheel over a wi
   menu bar's **Report** is on every import step, since a missing option is the moment you
   notice a bug. The site never lets you override its options instead; a wrong option list is
   a bug to report.
+- **Adding to a record never covers the board** (owner, 2026-12-23): its tools sit in a panel under the
+  board, one height whatever it shows. Only picking from a pile, searching for a card and Look open
+  over it. The layout is in `docs/adding-plays.md`.
+- **A play is solid, a change by hand is dashed** (owner, 2026-12-23), in buttons, in the outline of
+  where a card can go, and in the caption's "Play" / "By hand" tag; the board has a dashed frame while
+  By hand is on. Always with the words, never the line style alone. Only a play changes what the turn
+  has used.
+- **A tool that sets a state shows that state** (owner, 2026-12-23): the Special Conditions are toggles,
+  pressed when the Active Pokémon has them, never buttons that only add.
+- **What only one card can do shows once it's tapped**, beside the general tools (Change card, Cards on
+  it, Look), so the tools stay few enough for a phone's width.
+- **A turned card keeps its size** (owner, 2026-12-23): Asleep and Paralyzed turn the Active sideways at
+  full size; its row has room either side.
 - **The centre shows a card only when the board can't.** A card the action moved is
   highlighted where it went (Ultra Ball's find in the hand, Poffin's on the Bench); only
   cards that can't be highlighted (put into a deck, looked at and put back) go in the

@@ -280,8 +280,9 @@ unknown prizes asks which unseen cards are prized (a chance).
 _Avoid_: remaining cards, outs (for these)
 
 **By hand**:
-A change to the table made outside the engine: move a card, add damage counters, name an unknown
-card. For unsupported cards, corrections and illegal shortcuts. The log marks the action "By hand".
+A change to the table made outside the engine: move a card, add damage counters, change a card that has
+the wrong name. For unsupported cards, corrections and illegal shortcuts. The log marks the action "By
+hand". Naming an unknown card isn't one: it says what was already there.
 _Avoid_: cheat, edit, adjustment, override
 
 **Set-up board**:
