@@ -1,7 +1,7 @@
 //! The blank card (`Card::blank`) through the engine: a card with no name, type or text. It is drawn,
-//! discarded and shuffled back as any card, and every filter decides on it as on any card.
+//! discarded and shuffled back as any card, and no play uses one. What each filter
+//! says of it is asked in `solver/tests/words.rs`, from the list of filter words.
 
-use crate::cards::dsl::*;
 use crate::cards::testing::{assert_checks, cards, in_hand};
 use crate::engine::{Command, Outcome, Pause, Pick, Session};
 use crate::game::record::{BLANK, Contents, Record};
@@ -48,29 +48,6 @@ fn deck(record: &Record) -> (Contents, u32) {
     let mut named = deck.contents.clone().unwrap();
     named.retain(|(p, _)| p != BLANK);
     (named, deck.count)
-}
-
-#[test]
-fn every_filter_decides_on_a_blank_card_as_on_a_card_with_nothing_printed() {
-    let blank = cards().of_print(BLANK).unwrap();
-    let asks: Vec<(&str, Filter, bool)> = vec![
-        ("any card", any_card(), true),
-        ("a Pokémon", pokemon(), false),
-        ("a Basic Pokémon", basic_pokemon(), false),
-        ("an Evolution", evolution_pokemon(), false),
-        ("an Energy", energy(), false),
-        ("a Basic Energy", basic_energy(), false),
-        ("an Item", item(), false),
-        ("a Tool", pokemon_tool(), false),
-        ("a Supporter", supporter(), false),
-        ("a Stadium", stadium_card(), false),
-    ];
-    let wrong: Vec<_> = asks
-        .iter()
-        .filter(|(_, f, passes)| f.passes(blank) != *passes)
-        .map(|(what, ..)| what)
-        .collect();
-    assert!(wrong.is_empty(), "{wrong:?}");
 }
 
 #[test]

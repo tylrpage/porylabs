@@ -253,7 +253,8 @@ a board nothing was added to yet, which can still change itself). Rust's `game::
 
 **Built: a board with no decklist** (M9.1 09). **Set up a board** opens with the decklist box empty too.
 - **A blank card** is `Card::blank`, print `blank`, of a kind of its own: no Pokémon, Trainer or Energy. It isn't in the card
-  data, and every filter decides on it as on any card, so it passes only one that asks for nothing printed. It is known to
+  data, and every filter decides on it as on any card: it passes when nothing the filter requires has to be printed on the card, so
+  "any card", and "not named X", "without Abilities" or "without a Rule Box" with nothing else asked. It is known to
   do nothing, so it isn't listed as unsupported. It can be in the hand, the discard pile, the Lost Zone, the prizes and the
   deck, and not placed in play.
 - **The deck** is typed: tap it to add the cards that matter and set its size (`game::type_deck`). It starts at 47 cards, all blank

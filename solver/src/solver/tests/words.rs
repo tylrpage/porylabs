@@ -417,7 +417,7 @@ fn word(name: &'static str, group: usize, rows: Vec<(String, Row)>) -> Listed {
 }
 
 /// One row with no label: the word has one value.
-fn one(row: Row) -> Vec<(String, Row)> {
+fn one<R>(row: R) -> Vec<(String, R)> {
     vec![(String::new(), row)]
 }
 
@@ -426,7 +426,7 @@ fn rows<'a>(it: impl IntoIterator<Item = (&'a str, Row)>) -> Vec<(String, Row)> 
 }
 
 /// A row for each value.
-fn each_of<T: Copy>(values: &[(&str, T)], row: impl Fn(T) -> Row) -> Vec<(String, Row)> {
+fn each_of<R, T: Copy>(values: &[(&str, T)], row: impl Fn(T) -> R) -> Vec<(String, R)> {
     values.iter().map(|(l, v)| (format!("`{l}`"), row(*v))).collect()
 }
 
@@ -580,16 +580,10 @@ fn continuous_kinds() -> Vec<(&'static str, &'static str, ContinuousEffect)> {
     ]
 }
 
-/// The filters a word of the DSL builds or narrows one to.
-fn filters() -> Vec<(&'static str, Vec<(String, Row)>)> {
-    // Seen where a search passes it on.
-    let read = |f: Filter| {
-        let searched = search(Deck, f.clone(), up_to(1), Hand);
-        assert_eq!(*describe(&searched).moves[0].cards, f);
-        Row::Read(which(&f))
-    };
-    let of_types = |f: fn(Type) -> Filter| each_of(&types(), |t| read(f(t)));
-    let mut out: Vec<(&str, Vec<(String, Row)>)> = [
+/// Every filter word of the DSL, with each value its field can hold (`""`: it has none).
+fn every_filter() -> Vec<(&'static str, Vec<(String, Filter)>)> {
+    let of_types = |f: fn(Type) -> Filter| each_of(&types(), f);
+    let mut out: Vec<(&str, Vec<(String, Filter)>)> = [
         ("pokemon", pokemon()),
         ("trainer_card", trainer_card()),
         ("supporter", supporter()),
@@ -616,12 +610,27 @@ fn filters() -> Vec<(&'static str, Vec<(String, Row)>)> {
         ("ex", any_card().ex()),
     ]
     .into_iter()
-    .map(|(name, f)| (name, one(read(f))))
+    .map(|(name, f)| (name, one(f)))
     .collect();
     out.push(("of_type", of_types(|t| any_card().of_type(t))));
     out.push(("not_of_type", of_types(|t| any_card().not_of_type(t))));
-    out.push(("of_stage", each_of(&stages(), |s| read(any_card().of_stage(s)))));
+    out.push(("of_stage", each_of(&stages(), |s| any_card().of_stage(s))));
     out
+}
+
+/// The filters a word of the DSL builds or narrows one to.
+fn filters() -> Vec<(&'static str, Vec<(String, Row)>)> {
+    // Seen where a search passes it on.
+    let read = |f: Filter| {
+        let searched = search(Deck, f.clone(), up_to(1), Hand);
+        assert_eq!(*describe(&searched).moves[0].cards, f);
+        Row::Read(which(&f))
+    };
+    let rows = |all: Vec<(String, Filter)>| all.into_iter().map(|(v, f)| (v, read(f))).collect();
+    every_filter()
+        .into_iter()
+        .map(|(name, all)| (name, rows(all)))
+        .collect()
 }
 
 const IDENTITY: &str = "which card it is: a card's text is described the same whatever its name";
@@ -2038,4 +2047,27 @@ fn the_list_is_current() {
         std::fs::write(&path, &now).unwrap();
     }
     assert!(before == now, "the list was stale: written, check and commit it");
+}
+
+/// Every filter word there is, from the list of words: a blank card passes when nothing the filter requires has to
+/// be printed on the card.
+#[test]
+fn a_blank_card_passes_only_the_filters_that_require_nothing_printed() {
+    let passes = [
+        "any_card",
+        "without_rule_box",
+        "without_abilities",
+        "except_named",
+        "not_of_type",
+    ];
+    let blank = crate::card_data::Card::blank();
+    let mut wrong = Vec::new();
+    for (word, values) in every_filter() {
+        for (value, filter) in values {
+            if filter.passes(blank) != passes.contains(&word) {
+                wrong.push(format!("{word} {value}: {}", filter.passes(blank)));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }

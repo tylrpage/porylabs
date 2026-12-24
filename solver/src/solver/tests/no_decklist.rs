@@ -5,7 +5,7 @@
 use super::by_either_route::{at, odds_of};
 use super::described::question;
 use super::*;
-use crate::cards::testing::{DRAW_4_SUPPORTER, FILLER_STAGE_2 as F, in_hand as hand_ids};
+use crate::cards::testing::{DRAW_4_SUPPORTER, in_hand as hand_ids};
 use crate::engine::Command;
 use crate::game::action::Zone;
 use crate::game::record::{BLANK, Contents};
@@ -19,22 +19,29 @@ const SECRET_BOX: &str = "TWM-163";
 /// Search your deck for a Pokémon that doesn't have a Rule Box.
 const POKE_PAD: &str = "30C-126";
 
+const DRAGAPULT_EX: &str = "TWM-130";
+const KADABRA: &str = "MEG-55";
+const RARE_CANDY: &str = "MEG-125";
+const AIR_BALLOON: &str = "ASC-181";
+const HASSEL: &str = "TWM-151";
+const NIGHTTIME_MINE: &str = "ASC-197";
+
 fn contents(cards: &[(&str, u32)]) -> Contents {
     cards.iter().map(|(p, n)| (p.to_string(), *n)).collect()
 }
 
 /// Makuhita Active, `hand`, and a deck of `size` with `outs` in it: the rest typed as blank cards, or with
-/// `rest` in their place from a decklist, the hand's and the prizes' too.
-fn board(hand: &[&str], outs: &[(&str, u32)], size: u32, rest: Option<&[&str]>) -> Record {
+/// `rest` in their place from a decklist: its first cards in the hand, its others in the deck and the prizes.
+fn board(hand: &[&str], outs: &[(&str, u32)], size: u32, rest: Option<[&[&str]; 2]>) -> Record {
     let named: u32 = outs.iter().map(|(_, n)| n).sum();
-    let mut others = rest.map(|r| r.iter().copied().cycle());
+    let mut others = rest.map(|[_, r]| r.iter().copied().cycle());
     let mut blank = || others.as_mut().map_or(BLANK, |all| all.next().unwrap());
     let mut mine = vec![(MAKUHITA, Zone::Active)];
-    // An Energy in the hand could be attached, which thins what a shuffle puts back.
-    let in_hand = rest.map_or(BLANK, |r| r[0]);
+    let mut held = rest.map(|[held, _]| held.iter().copied().cycle());
+    let mut in_hand = || held.as_mut().map_or(BLANK, |all| all.next().unwrap());
     mine.extend(
         hand.iter()
-            .map(|&p| (if p == BLANK { in_hand } else { p }, Zone::Hand)),
+            .map(|&p| (if p == BLANK { in_hand() } else { p }, Zone::Hand)),
     );
     mine.extend((0..6).map(|_| (blank(), Zone::Prizes)));
     let mut list = std::collections::BTreeMap::new();
@@ -154,8 +161,26 @@ fn real_cards_that_cannot_matter_in_place_of_the_blanks_change_no_odds() {
     let mut wrong = Vec::new();
     for (what, hand, outs, size, goal, expected) in cases {
         let typed = odds_of(&board(hand, outs, size, None), 0, &goal);
-        // Pokémon nothing here evolves into or asks for, Energy no goal needs.
-        for rest in [&[F][..], &[F, FIGHTING]] {
+        // Real cards of every kind, none of which can matter: no Drakloak to evolve, nothing for Rare Candy to
+        // evolve, no Knock Out for Hassel. In the hand only cards that can't be played there: an Energy, a Tool or a
+        // Stadium could be, which thins what a shuffle puts back, and the exhaustive search counts that. Kadabra
+        // is one Poké Pad could take, which thins too.
+        let all = [
+            DRAGAPULT_EX,
+            RARE_CANDY,
+            HASSEL,
+            FIGHTING,
+            AIR_BALLOON,
+            NIGHTTIME_MINE,
+        ];
+        let pads = hand.contains(&POKE_PAD) || outs.iter().any(|(p, _)| *p == POKE_PAD);
+        let with_kadabra = [&[KADABRA][..], &all].concat();
+        let others = if pads { &all[..] } else { &with_kadabra };
+        for rest in [
+            [&[DRAGAPULT_EX, RARE_CANDY, HASSEL][..], others],
+            [&[HASSEL, DRAGAPULT_EX], &[DRAGAPULT_EX]],
+            [&[RARE_CANDY], &[FIGHTING]],
+        ] {
             let real = odds_of(&board(hand, outs, size, Some(rest)), 0, &goal);
             if (0..3).any(|i| !close(typed[i], real[i])) {
                 wrong.push(format!("{what}: {typed:?} with blanks, {real:?} with {rest:?}"));
@@ -206,4 +231,19 @@ fn a_search_finds_the_typed_cards_and_never_a_blank_one() {
         panic!("{:?}", s.pause());
     };
     assert_eq!(choice.options, [crate::engine::Pick::Print(RIOLU.into())]);
+}
+
+/// Only cards with nothing printed are read with no card file: Basic Energy, and the blank card.
+#[test]
+fn the_cards_with_no_text_are_the_basic_energies() {
+    let no_text =
+        |c: &&crate::card_data::Card| c.kind != crate::card_data::Kind::Pokemon && c.rules.is_empty();
+    let all = crate::cards::testing::real_cards();
+    let wrong: Vec<_> = all
+        .iter()
+        .filter(no_text)
+        .filter(|c| !c.basic)
+        .map(|c| &c.id)
+        .collect();
+    assert!(wrong.is_empty(), "{wrong:?}");
 }

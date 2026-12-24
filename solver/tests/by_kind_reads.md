@@ -19,7 +19,7 @@ items, `` - `read` (count): reason ``. The test checks every summary's counts ag
 reads under it, so they can't drift.
 
 <details>
-<summary><b>A limit of the game</b> (138 places, 178 reads)</summary>
+<summary><b>A limit of the game</b> (137 places, 177 reads)</summary>
 
 Reads that are a limit or a fact of the game (the turn's Supporter, attachment and Stadium play, Bench spots, Tool slots, a card's printed stage), the goal's own words, the card file's shape, or proposals the engine decides.
 
@@ -668,12 +668,11 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>unread.rs</code> (2 places, 2 reads)</summary>
+<summary><code>unread.rs</code> (1 place, 1 read)</summary>
 
 <details>
-<summary><code>is_unread</code> (2 reads)</summary>
+<summary><code>is_unread</code> (1 read)</summary>
 
-- `Kind::Blank` (1): A blank card has no name, type or text (`Card::blank`): there is no text that nobody has read.
 - `Kind::Pokemon` (1): What a card's text is the text of, a rule of the game: a Pokémon's is its Ability's and its attacks', parts of it, and it is Benched and evolved without them. Any other card's is the whole card's, so with no card file nothing says whether it may be played.
 
 </details>
