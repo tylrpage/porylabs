@@ -13,7 +13,8 @@
 //! - draws from a deck that has lost the cards the play took out (`thinner`), and that is all it has of the play.
 //!   Where the play left the other cards of the deck counts for the play.
 //!
-//! The same is asked of a pick that takes more cards than another answer.
+//! The same is asked of a pick that takes more cards than another answer, and of one beside an answer that
+//! leaves as many cards out of the deck.
 //!
 //! The odds are then worked out again with those plays left out, wherever a line would make
 //! one. Lower odds than that aren't thinning.
@@ -25,10 +26,11 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
-use super::key::Key;
+use super::key::{Key, own_deck};
 use super::line_path::LinePath;
 use super::{Opened, Question, Search, SolveError, SpeedUps, answer_sets, open, their_answers};
-use crate::engine::{Chance, ChanceKind, Choice, Command, Outcome, Pause, Pick, Session};
+use crate::engine::{Chance, ChanceKind, Choice, Command, Outcome, Pause, Pick, Session, UnknownDeck};
+use crate::game::record::Contents;
 use crate::game::{Id, Print};
 
 /// Sums of chances may differ in the last bits.
@@ -39,7 +41,8 @@ const NEAR: f64 = 1e-9;
 const STEPS: u32 = 20_000;
 
 /// The exhaustive search's odds of the question's goal, playing no card nobody has read
-/// (`odds_with_known_cards`), and the same with every play that only thins left out. `speed_ups` are the exhaustive search's; `TooBig` past `most` positions.
+/// (`odds_with_known_cards`), and the same with every play that only thins left out. `speed_ups` are the
+/// exhaustive search's; `TooBig` past `most` positions.
 pub fn without_thinning(
     question: &Question,
     speed_ups: SpeedUps,
@@ -76,6 +79,7 @@ pub fn without_thinning_or(
         table: RefCell::default(),
         path: LinePath::default(),
         steps: Cell::new(0),
+        allowed: Cell::new(0),
     };
     Ok((of.exhaustive(&s)?, of.value(&s)?.odds))
 }
@@ -131,6 +135,9 @@ struct World {
     out: [Rc<Count>; 2],
 }
 
+/// The outcomes of a chance step, each with the worlds it may come in.
+type Thinner = Vec<(Outcome, Vec<World>)>;
+
 struct Unthinned<'a> {
     search: Search<'a>,
     /// The odds without thinning from each position of the player's commands.
@@ -138,6 +145,8 @@ struct Unthinned<'a> {
     path: LinePath,
     /// Steps left of the line without the play.
     steps: Cell<u32>,
+    /// How many plays that line may make in all.
+    allowed: Cell<u32>,
 }
 
 impl<'a> Unthinned<'a> {
@@ -330,12 +339,21 @@ impl<'a> Unthinned<'a> {
             }
             let mut thins = false;
             for (_, fewer, without) in &answers {
-                if fewer.len() < picks.len() && within(fewer, picks) {
-                    if self.only_thins(&all, without)? {
-                        thins = true;
-                        break;
-                    }
+                if fewer.len() < picks.len() && within(fewer, picks) && self.only_thins(&all, without)? {
+                    thins = true;
+                    break;
                 }
+            }
+            // Nor for another answer after which the same plays do as well, itself worth less only for the plays
+            // that thin: this one's own way made one of them look needed.
+            for (other, _, without) in &answers {
+                if thins || *other < all.odds - NEAR {
+                    break;
+                }
+                thins = !std::ptr::eq(without, next)
+                    && self.takes_no_more(&all, without)
+                    && self.outcomes(without, None)?.odds < all.odds - NEAR
+                    && self.only_thins(&all, without)?;
             }
             if thins {
                 continue;
@@ -361,6 +379,15 @@ impl<'a> Unthinned<'a> {
         }))
     }
 
+    /// Whether no card is out of the deck after `with` that isn't out of it in `without`.
+    fn takes_no_more(&self, with: &Outcomes<'a>, without: &Session<'a>) -> bool {
+        let before = self.outside(without);
+        with.ends.iter().all(|end| {
+            let after = self.outside(&end.session);
+            [0, 1].iter().all(|i| more(&after[*i], &before[*i]).is_empty())
+        })
+    }
+
     /// Whether one line from `without`, making only plays of the line after `with`, does as well with as thin
     /// a deck.
     fn only_thins(&self, with: &Outcomes<'a>, without: &Session<'a>) -> Result<bool, SolveError> {
@@ -370,22 +397,85 @@ impl<'a> Unthinned<'a> {
         for end in &with.ends {
             let after = self.outside(&end.session);
             let out = [0, 1].map(|i| Rc::new(more(&after[i], &before[i])));
-            let same = |w: &&mut World| w.prizes == end.prizes && w.out == out;
-            match worlds.iter_mut().find(same) {
-                Some(world) => world.chance += end.chance,
-                None => worlds.push(World {
-                    chance: end.chance,
-                    prizes: end.prizes.clone(),
-                    out,
-                }),
+            // What the play took out of the deck says which cards are prizes, though it showed none.
+            let prizes = match &end.prizes {
+                None if !out[0].is_empty() => match self.prizes_after(&end.session) {
+                    Some(prizes) => prizes,
+                    None => return Ok(false),
+                },
+                shown => vec![(shown.clone(), 1.0)],
+            };
+            for (prizes, p) in prizes {
+                let chance = end.chance * p;
+                match worlds.iter_mut().find(|w| w.prizes == prizes && w.out == out) {
+                    Some(world) => world.chance += chance,
+                    None => worlds.push(World {
+                        chance,
+                        prizes,
+                        out: out.clone(),
+                    }),
+                }
             }
         }
         self.steps.set(STEPS);
+        self.allowed.set(with.plays.values().sum());
         let odds = self.as_thin(without, worlds, &with.plays, hand)?;
         Ok(odds.is_some_and(|odds| odds >= with.odds - NEAR))
     }
 
-    /// The player's cards out of their deck and prizes (one being looked at is still of the deck); and those that aren't in their hand either.
+    /// The prizes the player may have for what they know there, each with its chance, where they don't know them.
+    /// `None`: more than the steps of a line.
+    #[allow(clippy::type_complexity)]
+    fn prizes_after(&self, s: &Session) -> Option<Vec<(Option<Count>, f64)>> {
+        let Some(Some((own, weights))) = own_deck(s, self.search.player) else {
+            return Some(vec![(None, 1.0)]);
+        };
+        if own.split_prizes == 0 {
+            return Some(vec![(None, 1.0)]);
+        }
+        let mut pool = own.known_in_deck;
+        for (print, n) in own.not_seen_yet {
+            match pool.iter_mut().find(|(p, _)| *p == print) {
+                Some(entry) => entry.1 += n,
+                None => pool.push((print, n)),
+            }
+        }
+        let prizes = own.split_prizes;
+        let unknown = Some(UnknownDeck { prizes, weights });
+        self.splits(s, pool, unknown, prizes)
+            .map(|all| all.into_iter().map(|(prizes, p)| (Some(prizes), p)).collect())
+    }
+
+    /// Every set of this many prizes the pool may have, each with its chance. `None`: more than the steps of
+    /// a line.
+    fn splits(
+        &self,
+        s: &Session,
+        pool: Contents,
+        unknown: Option<UnknownDeck>,
+        prizes: u32,
+    ) -> Option<Vec<(Count, f64)>> {
+        let player = self.search.player;
+        let chance = Chance {
+            kind: ChanceKind::Prizes {
+                player,
+                count: prizes,
+            },
+            pool,
+            unknown,
+        };
+        if self.search.outcome_count(s, &chance) > f64::from(STEPS) {
+            return None;
+        }
+        let of = |(outcome, p)| match outcome {
+            Outcome::Cards(cards) => (count(cards.into_iter()), p),
+            Outcome::Coin(_) => unreachable!("prizes are cards"),
+        };
+        Some(chance.outcomes().into_iter().map(of).collect())
+    }
+
+    /// The player's cards out of their deck and prizes (one being looked at is still of the deck); and those
+    /// that aren't in their hand either.
     fn outside(&self, s: &Session) -> [Count; 2] {
         let state = s.state();
         let me = &state.players[self.search.player as usize];
@@ -484,7 +574,7 @@ impl<'a> Unthinned<'a> {
                 Ok(Some(sum))
             }
             Pause::Chance(chance) => {
-                let Some(outcomes) = self.thinner(s, chance, worlds, hand)? else {
+                let Some(outcomes) = self.thinner(s, chance, worlds, hand, plays)? else {
                     return Ok(None);
                 };
                 let mut sum = 0.0;
@@ -508,10 +598,11 @@ impl<'a> Unthinned<'a> {
         chance: &Chance,
         worlds: Vec<World>,
         hand: &[Id],
-    ) -> Result<Option<Vec<(Outcome, Vec<World>)>>, SolveError> {
+        plays: &Plays,
+    ) -> Result<Option<Thinner>, SolveError> {
         let mine = matches!(chance.kind, ChanceKind::Cards { player, .. } | ChanceKind::Prizes { player, .. }
             if player == self.search.player);
-        let mut out: Vec<(Outcome, Vec<World>)> = Vec::new();
+        let mut out = Thinner::new();
         // The same cards, in whatever order, are the same outcome to the player.
         let mut at: HashMap<Option<Count>, usize> = HashMap::new();
         let mut add = |outcome: Outcome, world: World| {
@@ -535,86 +626,119 @@ impl<'a> Unthinned<'a> {
             }
             return Ok(Some(out));
         }
-        // The hand the line started with went into the deck: a card in the deck's pool is no longer a card of
-        // its own.
-        let deck = &s.state().players[self.search.player as usize].deck;
-        let in_deck =
-            |id: &Id| !s.state().cards.contains_key(id) || deck.top.contains(id) || deck.bottom.contains(id);
+        // Whether the hand the line started with went into the deck: then a card of it is no longer a card of its
+        // own there. A hand whose every card was played may have gone in too, with none to tell by: what is out either
+        // way is all that is sure.
+        let me = &s.state().players[self.search.player as usize];
+        let in_deck = |id: &Id| {
+            !s.state().cards.contains_key(id) || me.deck.top.contains(id) || me.deck.bottom.contains(id)
+        };
         let went_in = hand.iter().any(in_deck);
-        for world in self.with_prizes(chance, worlds) {
-            if let ChanceKind::Prizes { .. } = chance.kind {
-                let prizes = world.prizes.as_ref().expect("worked out above");
-                add(Outcome::Cards(expanded(prizes)), world.clone());
+        let made = self.allowed.get() - plays.values().sum::<u32>();
+        let maybe = !went_in && me.hand.is_empty() && hand.len() <= made as usize;
+        let out_of = |world: &World| match (went_in, maybe) {
+            (true, _) => (*world.out[1]).clone(),
+            (_, false) => (*world.out[0]).clone(),
+            (_, true) => fewest(&world.out[0], &world.out[1]),
+        };
+        let all_prizes = matches!(chance.kind, ChanceKind::Prizes { .. });
+        for world in worlds {
+            let gone = out_of(&world);
+            let any = |c: &Chance| c.pool.iter().any(|(p, _)| gone.contains_key(p));
+            // As the engine says: which cards are prizes says nothing that it doesn't.
+            if world.prizes.is_none() && (all_prizes || !any(chance)) {
+                for (outcome, p) in self.search.chance_outcomes(s, chance)? {
+                    let prizes = match &outcome {
+                        Outcome::Cards(cards) if all_prizes => Some(count(cards.iter().cloned())),
+                        _ => None,
+                    };
+                    add(
+                        outcome,
+                        World {
+                            prizes,
+                            ..world.times(p)
+                        },
+                    );
+                }
                 continue;
             }
-            let ChanceKind::Cards {
-                player,
-                count: wanted,
-            } = chance.kind
-            else {
-                unreachable!("a draw of the player's")
+            let split = match (&world.prizes, &chance.unknown) {
+                (None, Some(unknown)) => {
+                    let all = self.splits(s, chance.pool.clone(), Some(unknown.clone()), unknown.prizes);
+                    let Some(all) = all else { return Ok(None) };
+                    let with = |(prizes, p)| World {
+                        prizes: Some(prizes),
+                        ..world.times(p)
+                    };
+                    all.into_iter().map(with).collect()
+                }
+                _ => vec![world],
             };
-            let mut deck = chance.clone();
-            if chance.unknown.is_some() {
-                take(&mut deck, world.prizes.as_ref().expect("worked out above"));
-                deck.unknown = None;
-            }
-            let whole = deck.pool.clone();
-            take(&mut deck, &world.out[went_in as usize]);
-            let there: u32 = deck.pool.iter().map(|(_, n)| n).sum();
-            let drawn = wanted.min(there);
-            deck.kind = ChanceKind::Cards { player, count: drawn };
-            // Too few: some of those the play took out come too.
-            let mut others = Vec::new();
-            for (print, n) in &whole {
-                let left = deck.pool.iter().find(|(p, _)| p == print).map_or(0, |(_, n)| *n);
-                others.extend(std::iter::repeat_n(print.clone(), (n - left) as usize));
-            }
-            others.truncate((wanted - drawn) as usize);
-            for (outcome, p) in self.search.chance_outcomes(s, &deck)? {
-                let Outcome::Cards(mut cards) = outcome else {
-                    unreachable!("a draw gives cards")
-                };
-                cards.extend(others.iter().cloned());
-                add(Outcome::Cards(cards), world.times(p));
+            for world in split {
+                if all_prizes {
+                    let prizes = world.prizes.as_ref().expect("else as the engine says");
+                    add(Outcome::Cards(expanded(prizes)), world.clone());
+                    continue;
+                }
+                for (outcome, p) in self.draws(s, chance, &world, &gone)? {
+                    add(outcome, world.times(p));
+                }
             }
         }
         Ok((out.len() <= self.steps.get() as usize).then_some(out))
     }
 
-    /// The worlds with their prizes worked out, where the chance is over a deck whose cards the player
-    /// doesn't know.
-    fn with_prizes(&self, chance: &Chance, worlds: Vec<World>) -> Vec<World> {
-        let count_unknown = match (&chance.kind, &chance.unknown) {
-            (ChanceKind::Prizes { count, .. }, _) => *count,
-            (_, Some(unknown)) => unknown.prizes,
-            _ => return worlds,
+    /// A draw of the player's in a world, from the deck less the cards that are gone. Where too few are left, any
+    /// of those gone come too, each as likely.
+    fn draws(
+        &self,
+        s: &Session<'a>,
+        chance: &Chance,
+        world: &World,
+        gone: &Count,
+    ) -> Result<Vec<(Outcome, f64)>, SolveError> {
+        let ChanceKind::Cards {
+            player,
+            count: wanted,
+        } = chance.kind
+        else {
+            unreachable!("a draw of the player's")
         };
-        let split = Chance {
-            kind: ChanceKind::Prizes {
-                player: self.search.player,
-                count: count_unknown,
+        let mut deck = chance.clone();
+        if deck.unknown.take().is_some() {
+            take(
+                &mut deck,
+                world.prizes.as_ref().expect("worked out for this draw"),
+            );
+        }
+        let whole: Count = deck.pool.iter().cloned().collect();
+        take(&mut deck, gone);
+        let there: u32 = deck.pool.iter().map(|(_, n)| n).sum();
+        let drawn = wanted.min(there);
+        deck.kind = ChanceKind::Cards { player, count: drawn };
+        let all = self.search.chance_outcomes(s, &deck)?;
+        if drawn == wanted {
+            return Ok(all);
+        }
+        let left: Count = deck.pool.iter().cloned().collect();
+        let others = Chance {
+            kind: ChanceKind::Cards {
+                player,
+                count: wanted - drawn,
             },
-            pool: chance.pool.clone(),
-            unknown: chance.unknown.clone(),
+            pool: more(&whole, &left).into_iter().collect(),
+            unknown: None,
         };
         let mut out = Vec::new();
-        for world in worlds {
-            if world.prizes.is_some() {
-                out.push(world);
-                continue;
-            }
-            for (outcome, p) in split.outcomes() {
-                let Outcome::Cards(cards) = outcome else {
-                    unreachable!("prizes are cards")
+        for (other, q) in self.search.chance_outcomes(s, &others)? {
+            for (outcome, p) in &all {
+                let (Outcome::Cards(one), Outcome::Cards(two)) = (outcome, &other) else {
+                    unreachable!("a draw gives cards")
                 };
-                out.push(World {
-                    prizes: Some(count(cards.into_iter())),
-                    ..world.times(p)
-                });
+                out.push((Outcome::Cards([&one[..], two].concat()), p * q));
             }
         }
-        out
+        Ok(out)
     }
 }
 
@@ -664,6 +788,12 @@ fn more(than: &Count, other: &Count) -> Count {
         (n > 0).then(|| (print.clone(), n))
     };
     than.iter().filter_map(over).collect()
+}
+
+/// What both have.
+fn fewest(one: &Count, two: &Count) -> Count {
+    let both = |(print, n): (&Print, &u32)| Some((print.clone(), *n.min(two.get(print)?)));
+    one.iter().filter_map(both).collect()
 }
 
 fn expanded(cards: &Count) -> Vec<Print> {

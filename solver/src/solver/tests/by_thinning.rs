@@ -4,7 +4,7 @@
 use super::can_attack::{active, attach};
 use super::described::in_play;
 use super::every_word::{Board, Case, InPlayNow, MOST, assert_right, run};
-use super::inert::{SOLROCK, contents, play_first};
+use super::inert::{SOLROCK, SWITCH, contents, play_first};
 use super::*;
 
 use crate::solver::by_thinning::without_thinning;
@@ -162,6 +162,10 @@ const METAL: &str = "MEE-8";
 const CYRANO: &str = "SSP-170"; // Supporter: up to 3 Pokémon ex from the deck
 const COLRESS: &str = "SFA-57"; // Supporter: a Stadium and an Energy from the deck
 const MEGA_LUCARIO_EX: &str = "ASC-113";
+const MAKUHITA: &str = "MEG-72";
+const EEVEE: &str = "PRE-74"; // evolves the turn it is played while Active
+const LEAFEON: &str = "PRE-5";
+const JUDGE: &str = "POR-76"; // Supporter: each player shuffles their hand in and draws 4
 const STADIUM: &str = "ASC-188";
 const FILLER: &str = crate::cards::testing::FILLER_STAGE_2; // a Stage 2 with no text
 
@@ -293,4 +297,50 @@ fn prizes_unknown_board(hand: &[&'static str], deck: &[&'static str; 4]) -> Boar
 
 fn prizes_unknown(hand: &[&'static str], deck: &[&'static str; 4]) -> Session<'static> {
     prizes_unknown_board(hand, deck).build()
+}
+
+/// Draw 4 Supporter and Draw 2 Pokémon take all 5 cards together: each is needed for the other's odds, 4/5 and
+/// 2/5. The deck without the first one's cards runs short in the second's draw, and any of them may come then,
+/// not the one listed first.
+#[test]
+fn two_draws_that_take_the_whole_deck_are_both_needed() {
+    for deck in [
+        [STADIUM, SOLROCK, SOLROCK, SOLROCK, SOLROCK],
+        [SOLROCK, SOLROCK, SOLROCK, SOLROCK, STADIUM],
+    ] {
+        let board = Board {
+            pokemon: vec![pokemon(&[RIOLU]), pokemon(&[DRAW_2_POKEMON])],
+            hand: vec![DRAW_4_SUPPORTER],
+            deck: deck.to_vec(),
+            ..Board::default()
+        };
+        let mut s = board.build();
+        // The turn's draw, out of the way: only the Supporter is in the hand.
+        let supporter = crate::cards::testing::in_hand(&s, DRAW_4_SUPPORTER)[0];
+        let mut others = s.state().players[0].hand.clone();
+        others.retain(|id| *id != supporter);
+        s = super::with_in_discard(&s, &others);
+        let (exhaustive, without) = both(&s, &in_hand(STADIUM, 1));
+        assert!(close(exhaustive, 1.0), "{exhaustive}");
+        assert!(close(without, 1.0), "{without}");
+    }
+}
+
+/// Switch brings Makuhita up, then Judge shuffles the 4 cards left in and draws 4 of 12. Eevee Benched, Switched
+/// up and evolved with Boosted Evolution, then its retreat paid with the Energy, leaves 1 of them to shuffle
+/// in, 4 of 9. That way needs the Energy only because it Switched to Eevee: all it gains is the thinner deck.
+#[test]
+fn a_way_round_that_needs_a_card_only_to_come_back_thins() {
+    let board = Board {
+        pokemon: vec![pokemon(&[RIOLU]), pokemon(&[MAKUHITA])],
+        hand: vec![FIGHTING, LEAFEON, SWITCH, EEVEE, JUDGE],
+        deck: [&[SOLROCK][..], &[FILLER; 7]].concat(),
+        ..Board::default()
+    };
+    let goal = Goal::And {
+        parts: vec![in_hand(SOLROCK, 1), in_play(MAKUHITA, Place::Active)],
+    };
+    let (exhaustive, without) = both(&board.build(), &goal);
+    assert!(close(exhaustive, 4.0 / 9.0), "{exhaustive}");
+    assert!(close(without, 4.0 / 12.0), "{without}");
 }

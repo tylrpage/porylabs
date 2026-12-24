@@ -305,7 +305,8 @@ for a later draw is worked by hand (`solver/src/solver/tests/draw_groups.rs`).
 **Left out**, all of which can only lower the odds: a play whose only gain is a thinner deck,
 and what isn't known (above). Of **what a play shows** the player, relevance reads one thing: that it shows cards of the deck
 while the prizes aren't known (above). Anything else a play is worth making for only because of what it shows would be left out,
-until the owner decides whether to read it. No question is known to be lower for it: @@SWEEP@@
+until the owner decides whether to read it. No question is known to be lower for it: the 608 answers compared on the kept real
+nodes and 1,944 of the small boards with unknown prizes have none.
 
 **Checks** (`tests/forward.rs`): against the exhaustive search, wherever both finish. It too plays no card
 with no card file and stops where the player takes a Prize card (`odds_with_known_cards`), or both would be too high together; it asks only whether there is a file, not
@@ -395,7 +396,8 @@ So are the boards of two copies of one card, 130 of them in the suite and all by
 **The prizes unknown** (#288): on the boards above the player has looked at their deck. The same boards are asked too as they are before
 that, the 6 prizes any of the deck's cards and 6 fillers, and each question for several things also for any one of them. 20 are in the
 suite, all by hand (`every_board_with_unknown_prizes`; `EVERY=7` asks one in 7). They take longer, and a question past
-3,000 positions of the plain reference is left out. @@RUN@@
+3,000 positions of the plain reference is left out. On 2026-12-24, `EVERY=23`: 1,944 boards, 31,005 questions, 1,186 of them too big and so not
+compared, 391 lower by thinning and none wrong. It stops only on the boards with two cards whose text isn't read, as above (16 questions). The run of them all hasn't been done.
 
 The suite's tests of words, pairs and parts take 10 to 11 s in all (2026-12-23, a little over #269's 10, which the owner accepted; they had grown to
 245 s with the card files, and were cut to 8 s).
@@ -458,7 +460,7 @@ Boards picked and time, on 2026-12-23 with other runs beside each:
 | two copies | 4, 1 s | 42, not run | 444, 4 minutes |
 | a card to draw, three cards | 67, 12 s | 1,074, not run | 9,882 with a filter; without one 4 minutes |
 | top or bottom | 12, 1 s | not run | 2,662, 11 s |
-| prizes unknown | not run | not run | 44,696, @@FULL@@ |
+| prizes unknown | not run | not run | 44,696, not run: under 2 hours at the rate of `EVERY=7` (6,386 boards, 15 minutes) |
 | parts | 20 parts, 7 minutes | not run | 154 parts, 17 minutes |
 
 `WORD=Draw` picks 13,535 of the pairs, 25 to 38 minutes at that rate. So every pair of a common word is left to the full run.
@@ -477,12 +479,15 @@ out again with the plays that only thin left out, and the forward search may not
   so it goes by what that player sees. Which outcome it is, the unknown prizes too, only shows in how likely each of its draws is.
   So a play that shows the player something they then choose by does more than thin: on a board worked by hand, Poké Pad shows whether
   Cyrano or Colress's Tenacity still finds its card.
-- never draws a card the play took out of the deck. When the hand goes into the deck, that is every card the play left in neither.
-  This is all it has of the play. So where a play leaves the cards of the deck counts for the play (a look that puts cards that don't help
+- never draws a card the play took out of the deck, unless the draw is of more cards than are left without them: then any of them
+  may come, each as likely. When the hand goes into the deck, the cards out of it are those the play left in neither. With the prizes
+  unknown, they are as likely as what the play drew or took makes them. This is all it has of the play. So where a play leaves the cards of the deck counts for the play (a look that puts cards that don't help
   on the bottom), and what the smaller deck gives doesn't (Hassel after Mega Rayquaza ex: 67/72 with the look, 8/9 without, and 76/81
   with the Energy out of the deck as often).
 
-A pick that takes more cards than another answer is asked the same. Past 20,000 steps a play counts as needed, so a line
+A pick that takes more cards than another answer is asked the same. So is a pick beside another answer that leaves as many cards out
+of the deck and is worth less only for the plays that thin: with Switch to Eevee, the Energy that pays its retreat back to
+Makuhita looks needed, though Switch to Makuhita does as well. Past 20,000 steps a play counts as needed, so a line
 too long to follow fails a test and hides nothing.
 
 **The speed report** (`tests/speed.rs`, by hand): which questions are over the target time, which
