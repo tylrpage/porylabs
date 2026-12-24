@@ -2652,7 +2652,8 @@ button.by-hand[aria-pressed='true'] {
   white-space: normal;
 }
 
-/* A set-up board's two dropdowns, side by side on a phone too. */
+/* A set-up board's first turn, and under it two dropdowns, side by side on a phone too. As tall with or
+   without what the first turn asks or hides. */
 .board-facts {
   flex: none;
   display: grid;
@@ -2672,6 +2673,16 @@ button.by-hand[aria-pressed='true'] {
 .board-facts select {
   width: 100%;
   text-overflow: ellipsis;
+}
+.board-facts .first-turn {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+}
+.board-facts .first-turn select {
+  width: auto;
 }
 
 /* Under the board: three rows, each as tall when empty. */

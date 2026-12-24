@@ -1,5 +1,5 @@
-// The two dropdowns of a set-up board (docs/adding-plays.md, "Set-up boards"): what already happened this
-// turn and last turn. Which cards' texts each answers is Rust's (`game::queries`).
+// What a set-up board says besides the table (docs/adding-plays.md, "Set-up boards"): whether it is your first
+// turn, and two dropdowns for what already happened this turn and last turn. Which cards' texts each answers is Rust's (`game::queries`).
 import { BOARD_FACTS, type BoardFact } from '../game/replay.ts'
 import type { BoardFacts } from '../game/types/BoardFacts'
 import type { Placed } from '../game/types/Placed'
@@ -36,9 +36,43 @@ export function BoardFactsRow({
   /** Asks which card it was. */
   onPick(fact: BoardFact): void
 }) {
+  const { firstTurn } = facts
+  const asked: BoardFact[] =
+    firstTurn === 'first' ? ['supporterPlayed'] : ['supporterPlayed', 'knockedOut']
   return (
     <div className="board-facts">
-      {(['supporterPlayed', 'knockedOut'] as const).map((fact) => {
+      <div className="first-turn">
+        <label>
+          <input
+            type="checkbox"
+            disabled={off}
+            checked={firstTurn !== undefined}
+            onChange={(e) =>
+              onState({ ...facts, firstTurn: e.target.checked ? 'second' : undefined })
+            }
+          />{' '}
+          This is my first turn
+        </label>
+        {firstTurn && (
+          <select
+            aria-label="Going"
+            disabled={off}
+            value={firstTurn}
+            onChange={(e) =>
+              onState(
+                e.target.value === 'first'
+                  ? // No turn came before it, so nothing was Knocked Out in one.
+                    { ...facts, firstTurn: 'first', knockedOut: undefined }
+                  : { ...facts, firstTurn: 'second' },
+              )
+            }
+          >
+            <option value="second">Going second</option>
+            <option value="first">Going first</option>
+          </select>
+        )}
+      </div>
+      {asked.map((fact) => {
         const said = facts[fact]
         return (
           <label key={fact}>

@@ -6,13 +6,21 @@
 
 use std::sync::Arc;
 
-use super::action::{Action, ActionKind, Change, ChangeKind, ConditionKind, DeckPos, Loc, NewCard, Zone};
+use super::action::{
+    Action, ActionKind, BoardFacts, Change, ChangeKind, ConditionKind, DeckPos, Going, Loc, NewCard, Zone,
+};
 use super::record::{Contents, Id, PLACEHOLDER, Player, Print, Record, RecordError};
 use super::state::{CardInfo, Conditions, Deck, GameResult, Phase, PlayerState, Pokemon, State, Step};
 
-/// The turn a set-up board leaves the game in: the first that is neither player's first turn and the
-/// turn of the player going first.
-const SET_UP_TURN: u32 = 3;
+/// The turn a set-up board leaves the game in: their first, as the board says they went first or second, or the
+/// first turn that is neither player's first and the turn of the player going first.
+fn set_up_turn(facts: &BoardFacts) -> u32 {
+    match facts.first_turn {
+        Some(Going::First) => 1,
+        Some(Going::Second) => 2,
+        None => 3,
+    }
+}
 
 /// The state at `node` (`None`: the start), or the first error on the way there.
 pub fn fold(record: &Record, node: Option<usize>) -> Result<State, RecordError> {
@@ -92,14 +100,15 @@ pub(crate) fn begin_action(state: &mut State, node: usize, action: &Action) -> R
             check_player(*first).map_err(err)?;
             state.first_player = Some(*first);
         }
-        ActionKind::SetUp { player, .. } => {
+        ActionKind::SetUp { player, facts } => {
             check_player(*player).map_err(err)?;
             if !state.history.is_empty() {
                 return Err(err("a board is set up only as the first action".into()));
             }
-            // Who went first isn't stated, and nothing asks it after turn 2.
-            state.first_player = Some(*player);
-            state.turn = SET_UP_TURN - 1;
+            // On a later turn who went first isn't stated, and nothing asks it.
+            let second = facts.first_turn == Some(Going::Second);
+            state.first_player = Some(if second { 1 - *player } else { *player });
+            state.turn = set_up_turn(facts) - 1;
             state.phase = Phase::Play;
         }
         ActionKind::StartTurn { .. } => {
@@ -137,8 +146,8 @@ pub(crate) fn finish_action(state: &mut State, node: usize, action: &Arc<Action>
         turn: state.turn,
         action: Arc::clone(action),
     });
-    if matches!(action.kind, ActionKind::SetUp { .. }) {
-        state.turn = SET_UP_TURN;
+    if let ActionKind::SetUp { facts, .. } = &action.kind {
+        state.turn = set_up_turn(facts);
     }
     check_consistency(state).map_err(|message| RecordError {
         node: Some(node),

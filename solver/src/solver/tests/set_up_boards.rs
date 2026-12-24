@@ -10,7 +10,7 @@ use super::*;
 use crate::cards::testing::{BLANK_SUPPORTER, DRAW_4_SUPPORTER, FILLER_STAGE_2 as F};
 use crate::engine::Command;
 use crate::game::{
-    BoardFacts, ChangeKind, Happened, Placed, Zone, add_by_hand, new_board, place_cards, placed_cards,
+    BoardFacts, ChangeKind, Going, Happened, Placed, Zone, add_by_hand, new_board, place_cards, placed_cards,
     set_up_from, state_facts,
 };
 use crate::solver::forward::{Found, forward};
@@ -140,6 +140,7 @@ fn saying(board: &Record, supporter: Option<Option<&str>>, knocked_out: Option<O
     let facts = BoardFacts {
         supporter_played: happened(supporter),
         knocked_out: happened(knocked_out),
+        first_turn: None,
     };
     state_facts(board, 0, facts).unwrap()
 }
@@ -414,6 +415,98 @@ fn a_board_set_up_from_a_game_is_the_one_set_up_from_the_decklist() {
                 let odds = odds_of(record, node, &goal);
                 if odds.iter().any(|&o| !close(o, expected)) {
                     wrong.push(format!("{what}, from the {way}: {odds:?}, not {expected}"));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// The first turn of the game, going first or second: a board that says it is that turn has the plays and the odds
+/// of a game played to it. The rulebook: going first there is no Supporter and no attack, and neither player
+/// evolves on their first turn, but for the texts that say they may. "Can attack" leaves the first of these out
+/// (`docs/solver.md`, "Goals").
+#[test]
+fn a_first_turn_board_has_the_plays_and_the_odds_of_a_games_first_turn() {
+    use crate::solver::Place;
+    const ABRA: &str = "MEG-54";
+    const KADABRA: &str = "MEG-55";
+    const ALAKAZAM: &str = "MEG-56";
+    const RARE_CANDY: &str = "MEG-125";
+    const KARRABLAST: &str = "BLK-9"; // evolves on your first turn with Shelmet in play
+    const SHELMET: &str = "JTG-12";
+    const ESCAVALIER: &str = "BLK-60";
+    const CARMINE: &str = "PRE-103"; // "If you go first, you may use this card during your first turn."
+    let attack = Goal::CanAttack {
+        pokemon: "Riolu".into(),
+        attack: "Accelerating Stab".into(),
+    };
+    // Boss's Orders is one of the 16 cards not seen, 6 of them prized.
+    let in_deck = 10.0 / 16.0;
+    // The hand besides fillers, the goal, and its odds going first, going second and on a later turn.
+    let cases = [
+        // The 3 fillers are shuffled into the 10 cards, and 4 drawn.
+        (
+            vec![DRAW_4_SUPPORTER],
+            in_hand(BOSS, 1),
+            [0.0, in_deck * 4.0 / 13.0, in_deck * 4.0 / 13.0],
+        ),
+        // Discards the hand and draws 5 of the 10.
+        (vec![CARMINE], in_hand(BOSS, 1), [in_deck * 0.5; 3]),
+        (vec![FIGHTING], attack, [1.0; 3]),
+        (vec![KADABRA], in_play(KADABRA, Place::Bench), [0.0, 0.0, 1.0]),
+        (
+            vec![RARE_CANDY, ALAKAZAM],
+            in_play(ALAKAZAM, Place::Bench),
+            [0.0, 0.0, 1.0],
+        ),
+        (vec![ESCAVALIER], in_play(ESCAVALIER, Place::Bench), [1.0; 3]),
+    ];
+    let mut wrong = Vec::new();
+    for (cards_in_hand, goal, expected) in cases {
+        let mut opening = vec![RIOLU, ABRA, KARRABLAST, SHELMET];
+        opening.extend(&cards_in_hand);
+        opening.resize(7, F);
+        let mut list = vec![(BOSS.to_string(), 1), (F.to_string(), 15 + 1)];
+        for &print in &opening {
+            match list.iter_mut().find(|(p, _)| p == print) {
+                Some((_, n)) => *n += 1,
+                None => list.push((print.into(), 1)),
+            }
+        }
+        let [first, second, later] = expected;
+        for (going, expected) in [(Going::First, first), (Going::Second, second)] {
+            let what = format!("{cards_in_hand:?}, {goal:?}, going {going:?}");
+            let start = match going {
+                Going::First => your_turn_1,
+                Going::Second => your_turn_1_going_second,
+            };
+            let played = start(list.clone(), &opening, 3, &[F; 6], F);
+            let table = set_up(&played, false);
+            let facts = BoardFacts {
+                first_turn: Some(going),
+                ..BoardFacts::default()
+            };
+            let board = state_facts(&table, 0, facts).unwrap();
+            // The game as the player knew it: their prizes face down.
+            let game = project(played.record(), 0).unwrap();
+            let end = game.nodes.len() - 1;
+            let (in_game, on_board) = (offered(&game, end), offered(&board, 0));
+            if in_game != on_board {
+                wrong.push(format!("{what}: the plays are {in_game:#?} and {on_board:#?}"));
+            }
+            let (plays, set_up) = (odds_of(&game, end, &goal), odds_of(&board, 0, &goal));
+            // The line rules propose no line with some of these cards, in the game either.
+            if !close(plays[1], set_up[1]) {
+                wrong.push(format!("{what}, by the line rules: {plays:?} and {set_up:?}"));
+            }
+            for (how, [forward, _, exhaustive], expected) in [
+                ("played", plays, expected),
+                ("set up", set_up, expected),
+                ("set up as a later turn", odds_of(&table, 0, &goal), later),
+            ] {
+                if !close(forward, expected) || !close(exhaustive, expected) {
+                    wrong.push(format!("{what}, {how}: {forward}, {exhaustive}, not {expected}"));
                 }
             }
         }

@@ -187,8 +187,8 @@ pub enum ActionKind {
     ByHand,
     /// The first action of a board set up for a question (`docs/adding-plays.md`, "Set-up boards"): it
     /// places every card, at the end of the turn before `player`'s, so all of it has been there since an
-    /// earlier turn. The turn it leaves the game in is `player`'s, after their draw, and neither player's
-    /// first. What it doesn't state of the turns before is not known (`queries::knows_turn`).
+    /// earlier turn. The turn it leaves the game in is `player`'s, after their draw: their first when `facts`
+    /// say so, else neither player's first. What it doesn't state of the turns before is not known (`queries::knows_turn`).
     SetUp {
         player: Player,
         #[serde(default, skip_serializing_if = "BoardFacts::is_empty")]
@@ -211,12 +211,26 @@ pub struct BoardFacts {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub knocked_out: Option<Happened>,
+    /// It is their first turn of the game, and whether they went first or second. Left out: it is a later
+    /// turn of theirs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub first_turn: Option<Going>,
 }
 
 impl BoardFacts {
     fn is_empty(&self) -> bool {
         *self == BoardFacts::default()
     }
+}
+
+/// Whether a player goes first or second.
+#[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Going {
+    First,
+    Second,
 }
 
 /// Something a set-up board says happened.

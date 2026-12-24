@@ -20,6 +20,7 @@ use crate::cards;
 use crate::engine::{
     Chance, ChanceKind, Choice, ChoiceKind, Command, EngineError, Outcome, Pause, Pick, Session,
 };
+pub use crate::game::Going;
 use crate::game::action::{ActionKind, Coin};
 use crate::game::knowledge::PrizeWeights;
 use crate::game::queries::bench_limit;
@@ -236,15 +237,6 @@ impl Horizon {
             Horizon::YourTurn2 => Some(2),
         }
     }
-}
-
-/// Whether the player goes first or second, for a setup horizon where the record doesn't say.
-#[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub enum Going {
-    First,
-    Second,
 }
 
 #[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq)]

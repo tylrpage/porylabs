@@ -306,6 +306,102 @@ describe('what already happened', () => {
   })
 })
 
+describe('your first turn', () => {
+  const box = () =>
+    screen.getByRole<HTMLInputElement>('checkbox', { name: 'This is my first turn' })
+  const going = () => screen.queryByRole('combobox', { name: 'Going' })
+  const knockedOut = () => screen.queryByRole('combobox', { name: 'Knocked Out last turn' })
+  const goFirst = () => {
+    fireEvent.click(box())
+    state('Going', 'Going first')
+  }
+  const log = () => {
+    press('Log')
+    const text = screen.getByRole('dialog', { name: 'Log' }).textContent
+    close()
+    return text
+  }
+  const slider = () => screen.getByRole('slider', { name: 'Action' })
+
+  it('is off to start, then going second, and shows as your turn 1', async () => {
+    await newBoard()
+    expect(box()).not.toBeChecked()
+    expect(going()).toBeNull()
+    expect(log()).toContain('Your turn 2')
+    fireEvent.click(box())
+    expect(stated('Going')).toBe('Going second')
+    expect(log()).toContain('Your turn 1')
+    expect(log()).toContain('First turn: going second')
+    state('Going', 'Going first')
+    expect(log()).toContain('Your turn 1')
+    expect(log()).toContain('First turn: going first')
+    expect((await savedReplay()).record.nodes).toHaveLength(1)
+    fireEvent.click(box())
+    expect(going()).toBeNull()
+    expect(log()).toContain('Your turn 2')
+    expect(log()).not.toContain('First turn')
+  })
+
+  it('going first asks nothing about last turn, and names nothing as not known for it', async () => {
+    await aBoard()
+    state('Knocked Out last turn', 'Yes')
+    fireEvent.click(box())
+    // Going second the opponent had a turn.
+    expect(stated('Knocked Out last turn')).toBe('Yes')
+    state('Going', 'Going first')
+    expect(knockedOut()).toBeNull()
+    expect(dropdown('Supporter already played')).toBeEnabled()
+    expect(log()).not.toContain('Knocked Out last turn')
+    calculate()
+    expect(screen.queryByRole('region', { name: 'Not known on this board' })).toBeNull()
+    close()
+    state('Going', 'Going second')
+    expect(stated('Knocked Out last turn')).toBe('No')
+  })
+
+  it('cannot change once something was added after the placing', async () => {
+    await aBoard()
+    goFirst()
+    press('Damage')
+    tap(/^Active: Riolu/)
+    expect(box()).toBeDisabled()
+    expect(going()).toBeDisabled()
+    expect(stated('Going')).toBe('Going first')
+    press('Undo')
+    expect(box()).toBeEnabled()
+    expect(going()).toBeEnabled()
+  })
+
+  it('is kept over a reload, while a board set up from it is a later turn', async () => {
+    await aBoard()
+    goFirst()
+    await savedReplay()
+    cleanup()
+    await reloadReplay()
+    await screen.findByRole('slider', { name: 'Action' })
+    expect(box()).toBeChecked()
+    expect(stated('Going')).toBe('Going first')
+    press('Damage')
+    tap(/^Active: Riolu/)
+    press('Set up from here')
+    expect(slider()).toHaveAttribute('max', '1')
+    expect(box()).not.toBeChecked()
+    expect(log()).toContain('Your turn 2')
+  })
+
+  it('has its odds: no Supporter going first, and one going second', async () => {
+    await newBoard()
+    place(/^Active Spot, tap/, /Riolu/)
+    place(/^Hand, tap/, /Lillie/)
+    goFirst()
+    expect(await odds(/^Boss/)).toBe('0%')
+    state('Going', 'Going second')
+    // As on a later turn: 8 of the 58 cards not seen ("weigh the chance a card is prized").
+    const sheet = calculate()
+    expect(await sheet.findByText('14%', {}, { timeout: 15_000 })).toBeInTheDocument()
+  })
+})
+
 describe('with no decklist', () => {
   const search = (region: string, name: string) => {
     const box = within(dialog().getByRole('region', { name: region }))
@@ -403,6 +499,7 @@ describe('with no decklist', () => {
 describe('a set-up board kept', () => {
   it('is there after a reload, and an export and import, and can still change', async () => {
     await aBoard()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'This is my first turn' }))
     const { record } = await savedReplay()
     cleanup()
     await reloadReplay()
@@ -416,6 +513,7 @@ describe('a set-up board kept', () => {
     await screen.findByRole('slider', { name: 'Action' })
     expect((await savedReplay()).record).toEqual(record)
     expectTheBoard()
+    expect(stated('Going')).toBe('Going second')
     place(/^Bench: Abra/, /Kadabra/)
     expect(has(/^Bench: Kadabra/)).toBe(1)
   })
@@ -437,6 +535,7 @@ describe('a set-up board kept', () => {
       }),
     )
     await aBoard()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'This is my first turn' }))
     const { record } = await savedReplay()
     pickMenuItem('File', 'Share link…')
     fireEvent.click(within(shareDialog()).getByRole('button', { name: 'Create link' }))
@@ -446,6 +545,7 @@ describe('a set-up board kept', () => {
     openReplay(`/s/${id}`)
     await screen.findByRole('slider', { name: 'Action' })
     expectTheBoard()
+    expect(stated('Going')).toBe('Going second')
     expect((await savedReplay()).record).toEqual(record)
   })
 })

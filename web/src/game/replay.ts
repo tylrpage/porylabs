@@ -99,7 +99,8 @@ export function turnLabel(turn: number, firstPlayer: number | null, viewpoint: V
   return `${possessive(who)} turn ${Math.ceil(turn / 2)}`
 }
 
-export type BoardFact = keyof BoardFacts
+/** What a set-up board states that a card may be picked for. */
+export type BoardFact = Exclude<keyof BoardFacts, 'firstTurn'>
 
 /** What a set-up board states of this turn and the last one, besides the table. */
 export const BOARD_FACTS: Record<BoardFact, string> = {
@@ -339,13 +340,16 @@ export class Describer {
     return [`${possessive(this.player(c.player))} `, ...this.loc(to, c.player), ': ', ...cards]
   }
 
-  /** What a set-up board states: "Supporter already played: Hassel", or "Yes" for no card named. */
+  /** What a set-up board states: "First turn: going second", then "Supporter already played: Hassel", or
+   *  "Yes" for no card named. */
   facts(facts: BoardFacts): Part[][] {
-    return (['supporterPlayed', 'knockedOut'] as const).flatMap((fact) => {
+    const first = facts.firstTurn ? [[`First turn: going ${facts.firstTurn}`]] : []
+    const happened = (['supporterPlayed', 'knockedOut'] as const).flatMap((fact) => {
       const said = facts[fact]
       if (!said) return []
       return [[`${BOARD_FACTS[fact]}: `, said.card === undefined ? 'Yes' : this.card(said.card)]]
     })
+    return [...first, ...happened]
   }
 
   /** A change by hand: damage counters come off, nothing is healed. */

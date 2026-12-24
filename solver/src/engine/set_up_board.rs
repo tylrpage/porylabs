@@ -11,8 +11,8 @@ use crate::game::queries::{
 };
 use crate::game::record::{Contents, PLACEHOLDER, Record};
 use crate::game::{
-    BoardFacts, Happened, Id, Placed, Taken, Zone, add_by_hand, fold, move_by_hand, new_board, place_cards,
-    placed_cards, set_up_from, state_facts,
+    BoardFacts, Going, Happened, Id, Placed, Taken, Zone, add_by_hand, fold, move_by_hand, new_board,
+    place_cards, placed_cards, set_up_from, state_facts,
 };
 
 const RIOLU: &str = "MEG-76";
@@ -467,6 +467,7 @@ fn saying(supporter_played: Option<Happened>, knocked_out: Option<Happened>) -> 
     let facts = BoardFacts {
         supporter_played,
         knocked_out,
+        first_turn: None,
     };
     state_facts(&asking_board(), 0, facts).unwrap()
 }
@@ -733,7 +734,7 @@ fn the_facts_are_part_of_the_placing() {
     // A card named has to be in your discard pile, and nothing changes once something was added.
     let in_hand = BoardFacts {
         supporter_played: this(111),
-        knocked_out: None,
+        ..BoardFacts::default()
     };
     assert_eq!(
         state_facts(&record, 0, in_hand).unwrap_err().message,
@@ -752,4 +753,174 @@ fn the_facts_are_part_of_the_placing() {
         }),
         BoardFacts::default()
     );
+}
+
+// ---- your first turn ----
+
+const FIRST_TURNS: [Option<Going>; 3] = [None, Some(Going::First), Some(Going::Second)];
+
+/// `record`'s board as a later turn (`None`) or the player's first, and nothing else stated.
+fn as_first_turn(record: &Record, first_turn: Option<Going>) -> Record {
+    let facts = BoardFacts {
+        first_turn,
+        ..BoardFacts::default()
+    };
+    state_facts(record, 0, facts).unwrap()
+}
+
+#[test]
+fn a_board_says_which_turn_of_the_game_it_is_and_keeps_saying_it() {
+    let mut wrong = Vec::new();
+    for (first_turn, turn, own, first_player) in [
+        (None, 3, 2, 0),
+        (Some(Going::First), 1, 1, 0),
+        (Some(Going::Second), 2, 1, 1),
+    ] {
+        let record = as_first_turn(&board(), first_turn);
+        let loaded = Record::from_json(&record.to_json()).unwrap();
+        let more = with(&record, &[(130, 0, FIGHTING, Zone::Hand)]).unwrap();
+        for (how, record) in [("stated", &record), ("loaded", &loaded), ("placed on", &more)] {
+            assert_eq!(crate::game::check(record), []);
+            let state = fold(record, Some(0)).unwrap();
+            let got = (
+                state.turn,
+                state.own_turn_number(0, state.turn),
+                state.first_player,
+            );
+            if got != (turn, Some(own), Some(first_player)) || state.turn_player() != Some(0) {
+                wrong.push(format!("{first_turn:?}, {how}: {got:?}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    // Choosing "a later turn" again is the board as it was, and so is one saved before there was a choice.
+    let back = as_first_turn(&as_first_turn(&board(), Some(Going::First)), None);
+    assert_eq!(back, board());
+    assert!(!board().to_json().contains("firstTurn"));
+    // One set up from it is a later turn again.
+    let first = as_first_turn(&board(), Some(Going::First));
+    let from_it = set_up_from(&first, 0, 0).unwrap();
+    assert_eq!(fold(&from_it, Some(1)).unwrap().turn, 3);
+}
+
+/// "Going first, the opponent has had no turn": no Pokémon was Knocked Out in it.
+#[test]
+fn a_knock_out_before_the_games_first_turn_is_refused() {
+    let facts = |first_turn| BoardFacts {
+        knocked_out: YES,
+        supporter_played: None,
+        first_turn,
+    };
+    let refused = state_facts(&asking_board(), 0, facts(Some(Going::First))).unwrap_err();
+    assert_eq!(
+        refused.message,
+        "no Pokémon was Knocked Out last turn: this is the first turn of the game"
+    );
+    let second = state_facts(&asking_board(), 0, facts(Some(Going::Second))).unwrap();
+    let s = at_end(&second);
+    assert_eq!(knocked_out_last_turn(s.state(), 0), Some(true));
+    // It stands for that turn alone.
+    assert_eq!(
+        knocked_out_last_turn(at_your_next_turn(&second).state(), 0),
+        Some(false)
+    );
+}
+
+/// The rulebook: the player going first can't attack or play a Supporter on their first turn, and neither player
+/// evolves on theirs; but for the texts that say they may.
+#[test]
+fn the_first_turn_rules_hold_on_a_board_that_is_your_first_turn() {
+    const KARRABLAST: &str = "BLK-9"; // "If you have Shelmet in play, this Pokémon can evolve during your first turn"
+    const SHELMET: &str = "JTG-12";
+    const ESCAVALIER: &str = "BLK-60";
+    const CARMINE: &str = "PRE-103"; // "If you go first, you may use this card during your first turn."
+    const LILLIES_DETERMINATION: &str = "MEG-119";
+    const RARE_CANDY: &str = "MEG-125"; // "You can't use this card during your first turn"
+    let list = [
+        (RIOLU, 1),
+        (ABRA, 1),
+        (KADABRA, 1),
+        (ALAKAZAM, 1),
+        (KARRABLAST, 1),
+        (SHELMET, 1),
+        (ESCAVALIER, 1),
+        (CARMINE, 1),
+        (LILLIES_DETERMINATION, 1),
+        (RARE_CANDY, 1),
+        (FIGHTING, 50),
+    ];
+    let list: Contents = list.map(|(print, n)| (print.to_string(), n)).to_vec();
+    let game = Session::new_game_from_your_view(cards(), list, 1);
+    let table = with(
+        &new_board(game.record(), 0).unwrap(),
+        &[
+            (100, 0, RIOLU, Zone::Active),
+            (101, 0, FIGHTING, Zone::Attached { on: 100 }),
+            (105, 0, FIGHTING, Zone::Attached { on: 100 }),
+            (102, 0, ABRA, Zone::Bench),
+            (103, 0, KARRABLAST, Zone::Bench),
+            (104, 0, SHELMET, Zone::Bench),
+            (110, 0, KADABRA, Zone::Hand),
+            (111, 0, ALAKAZAM, Zone::Hand),
+            (112, 0, ESCAVALIER, Zone::Hand),
+            (113, 0, CARMINE, Zone::Hand),
+            (114, 0, LILLIES_DETERMINATION, Zone::Hand),
+            (115, 0, RARE_CANDY, Zone::Hand),
+            (116, 0, FIGHTING, Zone::Hand),
+        ],
+    )
+    .unwrap();
+    let evolve = |card, onto| Command::Evolve { card, onto };
+    let play = |card| Command::PlayCard { card };
+    // For each: whether it may be done on a later turn, on the first going first, and going second.
+    let plays = [
+        ("a Supporter", play(114), [true, false, true]),
+        ("Carmine", play(113), [true, true, true]),
+        ("an attack", Command::Attack { attack: 0 }, [true, false, true]),
+        ("Kadabra onto Abra", evolve(110, 102), [true, false, false]),
+        ("Rare Candy", play(115), [true, false, false]),
+        ("Escavalier onto Karrablast", evolve(112, 103), [true, true, true]),
+        (
+            "an Energy",
+            Command::AttachEnergy { card: 116, onto: 100 },
+            [true, true, true],
+        ),
+        ("a retreat", Command::Retreat { to: 102 }, [true, true, true]),
+    ];
+    let mut wrong = Vec::new();
+    for (i, first_turn) in FIRST_TURNS.into_iter().enumerate() {
+        let s = at_end(&as_first_turn(&table, first_turn));
+        for (what, command, may) in &plays {
+            let got = verdict(&s, command.clone());
+            let submitted = s.clone().submit(command.clone());
+            if got.is_ok() != may[i] || submitted.is_ok() != may[i] {
+                wrong.push(format!("{first_turn:?}, {what}: {got:?}, played {submitted:?}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// Going first there was no turn before, so nothing is asked of one. Going second the opponent had theirs, and you
+/// had none: only their attack may last.
+#[test]
+fn a_first_turn_names_only_what_an_earlier_turn_may_have_held() {
+    let budew = with(&board(), &[(200, 1, BUDEW, Zone::Active)]).unwrap();
+    let mega_brave = may_have_used(&cards().of_print(MEGA_LUCARIO_EX).unwrap().id, 0, "Mega Brave");
+    let itchy_pollen = may_have_used(BUDEW, 1, "Itchy Pollen");
+    let mut wrong = Vec::new();
+    for (first_turn, names, theirs) in [
+        (None, vec![itchy_pollen.clone(), mega_brave], None),
+        (Some(Going::First), vec![], Some(false)),
+        (Some(Going::Second), vec![itchy_pollen], Some(false)),
+    ] {
+        let s = at_end(&as_first_turn(&budew, first_turn));
+        let mut named = s.unstated();
+        named.sort_by_key(|u| u.player != 1);
+        let asked = [0, 1].map(|player| knocked_out_last_turn(s.state(), player));
+        if named != names || asked != [Some(false), theirs] {
+            wrong.push(format!("{first_turn:?}: names {named:?}, Knocked Out {asked:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::action::{
-    Action, ActionKind, BoardFacts, Change, ChangeKind, ConditionKind, Loc, NewCard, Note, Zone,
+    Action, ActionKind, BoardFacts, Change, ChangeKind, ConditionKind, Going, Loc, NewCard, Note, Zone,
 };
 use super::fold::fold;
 use super::knowledge::knowledge;
@@ -467,7 +467,8 @@ fn in_discard(placed: &[Placed], player: Player, id: Id) -> bool {
 
 /// `record` with its set-up board `board` (its node), which nothing was added to, stating `facts` of the
 /// player's turn and the one before. A card they name is one placed in that player's discard pile; whether it
-/// is a Supporter, or a Pokémon, is not asked here, where no card data is.
+/// is a Supporter, or a Pokémon, is not asked here, where no card data is. Before the first turn of the game
+/// there was none to be Knocked Out in.
 pub fn state_facts(record: &Record, board: usize, facts: BoardFacts) -> Result<Record, RecordError> {
     let (player, placed) = read(record, board)?;
     for card in [facts.supporter_played, facts.knocked_out]
@@ -479,6 +480,11 @@ pub fn state_facts(record: &Record, board: usize, facts: BoardFacts) -> Result<R
                 "card {card} is not in the discard pile"
             )));
         }
+    }
+    if facts.first_turn == Some(Going::First) && facts.knocked_out.is_some() {
+        return Err(RecordError::record(
+            "no Pokémon was Knocked Out last turn: this is the first turn of the game",
+        ));
     }
     let mut out = record.clone();
     Arc::make_mut(&mut out.nodes[board].action).kind = ActionKind::SetUp { player, facts };

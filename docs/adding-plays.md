@@ -6,7 +6,7 @@ it. Settled with the owner (grill, 2026-12-22/23); why it isn't Explore again:
 [ADR 0018](adr/0018-adding-plays-to-a-record.md). Milestones M9.1 to M9.3 in `ROADMAP.md`.
 Built so far: damage counters, moving cards and Special Conditions by hand, and naming an unknown card
 ("By hand", Built), goals on a branch ("Branches and fixes"), and a board set up from a decklist, with none, or from
-a position, with its two dropdowns ("Set-up boards", Built), and the Calculate tab saying why it is off ("When analysis
+a position, with its two dropdowns and its first-turn choice ("Set-up boards", Built), and the Calculate tab saying why it is off ("When analysis
 is off", Built).
 
 It is one feature: **adding actions to a record from the node you're on**. Trying another play,
@@ -136,7 +136,7 @@ The panel under the board has three rows and one height, so the board never chan
 3. **Play:** what the turn has used (Energy, Supporter, Retreat). **By hand:** the tool's own options.
 
 A line over the board says what the next tap does ("Dipplin: tap where it goes") with **Cancel**. A
-set-up board has a row under it with the two dropdowns, there whatever the tool: Place is on from the start, so in
+set-up board has rows under it with "This is my first turn" and the two dropdowns, there whatever the tool: Place is on from the start, so in
 the line itself they would never be seen.
 
 **The tools:**
@@ -191,7 +191,7 @@ A blank card has no name, type or text. It is a card like any other to the engin
 discarded for a cost and shuffled back.
 
 It is the start of your turn, after your draw, with nothing used and every Pokémon in play since an
-earlier turn. Two dropdowns change that: **Supporter already played**, and **one of your Pokémon was
+earlier turn, and a later turn of the game, with no first-turn limits, unless you say it's your first (below). Two dropdowns change that: **Supporter already played**, and **one of your Pokémon was
 Knocked Out last turn** (by damage from an attack). Each is **No**, **Yes**, or **Yes, this card…**,
 picked from the discard pile, for the few cards that ask which. With a plain Yes, a card that asks which
 isn't answered: the page names it and suggests picking one. There are no others (owner: no more options than needed): to have attached,
@@ -238,7 +238,7 @@ tapped place takes.
     is listed while the engine's own lockouts and lasting effects would still hold had it been used.
 
   Both are listed on the Calculate tab (`Session::unstated`), over the goals. They go once a whole turn was played.
-- The board is shown as your turn 2 with you first: a turn that is neither player's first.
+- The board is shown as your turn 2 with you first: a turn that is neither player's first, unless it is said to be your first.
 - Calculate waits for your Active Pokémon.
 
 **Built: the two dropdowns** (M9.1 08). They are `facts` of the `setUp` action (`BoardFacts`, set with
@@ -255,6 +255,16 @@ the placing. A picked card that is taken out of the discard pile leaves a plain 
 - The solver doesn't read the text that asks which Supporter was played: it leaves it out and names it as not supported, even
   with the card picked. In a game too.
 - Every board starts with both at No, one set up from a position too, whatever happened in that game.
+
+**Built: your first turn** (M9.1 13). **This is my first turn** is off on every new board, one set up from a position too. Turned
+on, it asks going first or second, with going second picked. It is `firstTurn` of the same `facts`, so it changes only with the placing.
+- **It sets the turn number and who went first**, as a game has them: turn 1 going first, turn 2 going second. So the engine's
+  own first-turn rules hold, and the texts that lift them ("it can evolve during your first turn", "If you go first, you may
+  use this card during your first turn"). Nothing asks whether the board was set up. The log says "Your turn 1".
+- **Going first** there was no turn before. The Knocked Out dropdown isn't there, a Knock Out can't be stated (choosing going first
+  drops one), and no attack is named as one that may have been used.
+- **Going second** the opponent had their first turn, so both are asked and named as on any board, whatever their Pokémon could do on
+  that turn. You had no turn before, so your own attacks aren't named.
 
 **Built: Set up from here** (M9.1 07). A button beside Undo in the By hand panel, at every position but the start (and
 a board nothing was added to yet, which can still change itself). Rust's `game::set_up_from` makes the board.
