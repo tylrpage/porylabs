@@ -27,7 +27,7 @@ const FILES: [&str; 4] = [
     "src/solver/unread.rs",
 ];
 
-/// Where the types card files are written in are declared.
+/// Where the types card files are written in are declared, with every file of `EFFECTS`.
 const WORDS: [&str; 7] = [
     "src/engine/effect.rs",
     "src/engine/continuous.rs",
@@ -36,6 +36,36 @@ const WORDS: [&str; 7] = [
     "src/cards/dsl.rs",
     "src/cards/mod.rs",
     "src/game/action.rs",
+];
+
+/// Each effect's own file, and what they share: read whole, so a type in a new one is covered.
+const EFFECTS: &str = "src/engine/effect";
+
+/// The types of an effect, wherever under `EFFECTS` each is declared: one that isn't found there is no
+/// longer read.
+const OF_EFFECTS: [&str; 22] = [
+    "Effect",
+    "LookTo",
+    "Rest",
+    "Leaving",
+    "LeavingFrom",
+    "WhichPokemon",
+    "AttachFrom",
+    "AttachTo",
+    "AttachAmong",
+    "Share",
+    "Pokemons",
+    "DamageCount",
+    "CountersOn",
+    "Flips",
+    "Each",
+    "Whose",
+    "Condition",
+    "Filter",
+    "Property",
+    "Stage",
+    "Type",
+    "Count",
 ];
 
 /// Of the record's own types (`action.rs`), those a card file writes.
@@ -61,6 +91,23 @@ const LOOKUP: [&str; 3] = ["of", "CardDef", "self"];
 fn source(path: &str) -> String {
     let at = Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
     std::fs::read_to_string(&at).unwrap_or_else(|e| panic!("{}: {e}", at.display()))
+}
+
+/// The Rust files in the folder and the folders in it.
+fn files_in(folder: &str) -> Vec<String> {
+    let at = Path::new(env!("CARGO_MANIFEST_DIR")).join(folder);
+    let entries = std::fs::read_dir(&at).unwrap_or_else(|e| panic!("{}: {e}", at.display()));
+    let mut out = Vec::new();
+    for entry in entries {
+        let entry = entry.unwrap();
+        let path = format!("{folder}/{}", entry.file_name().to_string_lossy());
+        if entry.path().is_dir() {
+            out.extend(files_in(&path));
+        } else if path.ends_with(".rs") {
+            out.push(path);
+        }
+    }
+    out
 }
 
 /// A token of the code: an identifier, a string's text, or one other character.
@@ -187,7 +234,8 @@ fn names() -> Names {
         abilities.chain(c.attacks.iter().map(|a| a.name.clone()))
     });
     let (mut types, mut fields) = (BTreeSet::new(), BTreeSet::new());
-    for file in WORDS {
+    let effects = files_in(EFFECTS);
+    for file in WORDS.map(String::from).iter().chain(&effects) {
         let (mut t, mut f) = declared(&source(file));
         if file.ends_with("action.rs") {
             t.retain(|t| IN_CARD_FILES.contains(&t.as_str()));
@@ -196,6 +244,11 @@ fn names() -> Names {
         types.extend(t);
         fields.extend(f);
     }
+    let missed: Vec<&&str> = OF_EFFECTS.iter().filter(|t| !types.contains(**t)).collect();
+    assert!(
+        missed.is_empty(),
+        "types of an effect that aren't read: {missed:?}"
+    );
     // A description has fields of its own by the same names (`Move::from`).
     let (_, described) = declared(&source("src/solver/describe.rs").replace("pub(crate)", "pub"));
     fields.retain(|f| !SHARED_FIELDS.contains(&f.as_str()) && !described.contains(f));

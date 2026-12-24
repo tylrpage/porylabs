@@ -18,7 +18,7 @@ use crate::cards::{self, BenchTrigger, DamagedTrigger, Script};
 use crate::game::state::State;
 
 use super::Filter;
-use super::effect::{ability, ability_steps, check_use, script_does_nothing};
+use super::playing::{ability, ability_steps, check_use, script_does_nothing};
 use super::{Choice, ChoiceKind, EngineError, Input, Pause, Pick, Session, Step};
 
 /// What makes a triggered effect fire.

@@ -447,21 +447,24 @@ the solver for that card:
 - A modifier of an existing step or filter (a new `Property`, a `Filter` method, a field on
   an `Effect` variant with a builder method that `panic!`s on the wrong step, like
   `.reveal()`) before a new variant. Widening an existing step is a new match arm, not a new
-  step. The `search` from `Discard` is the example: its arm in `exec` offers the matching
+  step. The `search` from `Discard` is the example: its arm in `run` (`engine/effect/search.rs`) offers the matching
   cards themselves (`Pick::Card`, in pile order) as a `ChoiceKind::Search` choice with min
   from `exactly(n)` (the pile is public, so it must take what it can), skips the choice and
   just moves them when every match must be taken, and writes one `move`, no `lookAtDeck`;
   `does_nothing` is "no card in the pile passes". A deck search's options are prints
   instead (`Pick::Print`), since deck cards have no instance yet.
-- `resume`'s search arm that answers the `Prizes` chance is for deck searches only
-  (`from: Zone::Deck`). When you widen `Search` to another zone, keep that arm narrow and
-  give the new zone its own arms.
-- A new `Effect` variant in `solver/src/engine/effect.rs` (or `Condition`, `Property`)
-  needs, in that file: `does_nothing` (from public information only), `condition_met`
-  (conditions for playing it), `can_pay` (if it can be a cost), the run in `exec` (write
-  `ChangeKind`s as the importer would write them; a player's pick is `s.wait(step,
-  Pause::Choice(…))`, answered in `resume`; chance is a `Pause::Chance`, rolled or
-  called), and the `unsupported` list. A `Property` needs `Filter::passes`; a `Condition`
+- The `Prizes` chance is for deck searches only (`SearchDeck` in `engine/effect/shared/deck_search.rs`).
+  When you widen `Search` to another zone, give the new zone its own arms in `run`.
+- A new `Effect` variant is one new file, `solver/src/engine/effect/<its name>.rs`, plus its entry in the list
+  (`Effect` in `engine/effect.rs`) and its line in `handler` there (with the `mod` line). The file never uses
+  another effect's file: code two effects need goes in `engine/effect/shared/`, in a file named for what it does
+  (look there first). A type only this effect uses is in its file.
+  It implements `Handler`: `does_nothing` (from public information only), `condition_met`
+  (conditions for playing it), `can_pay` and `is_a_cost` (if it can be a cost), `run` (write
+  `ChangeKind`s as the importer would write them; a player's pick is a returned
+  `Pause::Choice(…)`, answered in `resume`; chance is a `Pause::Chance`, rolled or
+  called), and `EngineError::Unsupported` for a value that isn't
+  built. A `Property` (`shared/filter.rs`) needs `Filter::passes`; a `Condition` (`shared/condition.rs`)
   needs `holds` and `cannot_hold`.
 - No closures, no card-name checks in the engine, nothing the solver caches.
 - The solver reads every `Effect`, `Condition` and `Trigger` kind through its facts
@@ -489,10 +492,10 @@ numbers and read only those ranges, never a whole file over ~300 lines; test the
 the real card that needs it (write that card file yourself, red → green), not a test-only
 card, unless no real card fits. Card-writer writes the rest of the batch.
 
-1. **Engine** (`engine/effect.rs`): the variant or field, `does_nothing`, `condition_met`,
-   `can_pay`, the `exec` arm, the `resume` arm for each choice, `unsupported`. A second
-   choice after the first is a new `Step` in `engine/mod.rs` (with its two dispatch lines),
-   like `Stage2Onto`, `AttachOnto`. A new `ChoiceKind` needs an arm in
+1. **Engine**: the variant or field in `Effect` (`engine/effect.rs`), and the effect's own file in
+   `engine/effect/` (section above): `does_nothing`, `condition_met`, `can_pay`, `run`, `resume`, the values not
+   built. A second choice after the first is a `NextStep` in the same file, queued with `Step::next(…)`,
+   like `Stage2Onto` (`evolve_skipping_stage_1.rs`). A new `ChoiceKind` needs an arm in
    `solver/tests/common/engine.rs`.
 2. **DSL** (`cards/dsl.rs`): the word, with its doc comment.
 3. **Description** (`solver/describe.rs`, ADR 0009 pillar 8): what the word moves, changes and

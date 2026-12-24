@@ -176,7 +176,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 to: at(Zone::Attached { on: onto }),
             })?;
             // An attach trigger runs inside this action, which its last step finishes.
-            let trigger = super::effect::attach_steps(s, player, card, onto);
+            let trigger = super::playing::attach_steps(s, player, card, onto);
             if trigger.is_empty() {
                 s.finish()?;
             }
@@ -404,7 +404,7 @@ pub(super) fn candidates(s: &Session, player: Player) -> Vec<Command> {
             commands.push(Command::UseAbility { pokemon });
         }
     }
-    if super::effect::stadium_use(s).is_ok() {
+    if super::playing::stadium_use(s).is_ok() {
         commands.push(Command::UseStadium);
     }
     for pk in &s.state.players[player as usize].bench {
@@ -675,9 +675,9 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
             }
             Ok(())
         }
-        Command::PlayCard { card } => super::effect::check_play(s, player, card),
-        Command::UseAbility { pokemon } => super::effect::check_ability(s, player, pokemon),
-        Command::UseStadium => super::effect::check_stadium_use(s, player),
+        Command::PlayCard { card } => super::playing::check_play(s, player, card),
+        Command::UseAbility { pokemon } => super::playing::check_ability(s, player, pokemon),
+        Command::UseStadium => super::playing::check_stadium_use(s, player),
         Command::EndTurn => Ok(()),
         Command::PlaceStart { .. } => Err(Reason::NotNow),
     }

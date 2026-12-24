@@ -6,7 +6,7 @@
 //!
 //! So far the engine plays the setup (`setup.rs`) and turns with evolving, retreating and
 //! attacks (`turn.rs`), and Items, Supporters, Abilities and attack effects from their card
-//! files (`effect.rs`), against the passive opponent or a second decklist.
+//! files (`playing.rs` plays the card, `effect.rs` runs each effect of its script), against the passive opponent or a second decklist.
 
 #[cfg(test)]
 mod checkup_knock_outs;
@@ -29,6 +29,7 @@ pub mod lockout;
 mod look_at_top;
 #[cfg(test)]
 mod one_answer;
+mod playing;
 #[cfg(test)]
 mod reads;
 mod rng;
@@ -82,7 +83,7 @@ pub const STEP_LIMIT: u32 = 1000;
 pub const PASSIVE_DECK: u32 = 60;
 
 /// One step of the engine: plain data, so a session can be cloned or held mid-effect.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 enum Step {
     // The setup (`setup.rs`).
     CallCoin,
@@ -225,7 +226,7 @@ enum Step {
     NoPokemon {
         player: Player,
     },
-    // Card effects (`effect.rs`).
+    // Playing cards (`playing.rs`) and their effects (`effect.rs`).
     /// A checked Item or Supporter: `playCard`, and the card to pending.
     PlayTrainer {
         player: Player,
@@ -236,6 +237,8 @@ enum Step {
         player: Player,
         effect: Effect,
     },
+    /// A later step of an effect, from its own file (`effect::NextStep`).
+    Next(Arc<dyn effect::NextStep>),
     /// A checked Stadium: `playCard`, into the Stadium spot, replacing the one in play.
     PlayStadium {
         player: Player,
@@ -278,105 +281,8 @@ enum Step {
         pokemon: Id,
         source: usize,
     },
-    /// A deck search (`effect` is the `Search`, or the `Attach` that takes its cards from the deck),
-    /// until the deck's pool is settled.
-    SearchDeck {
-        player: Player,
-        effect: Effect,
-        /// The Pokémon (by bottom card) the player didn't choose, when they did before an `Attach`'s
-        /// search: they get none of its cards.
-        left_out: Vec<Id>,
-    },
-    /// Then: the choice among what it found in `pool`.
-    SearchFound {
-        player: Player,
-        effect: Effect,
-        pool: Contents,
-        left_out: Vec<Id>,
-    },
-    /// An `Attach` that puts some of the `cards` it found into the hand and attaches the others: which
-    /// is the next for the hand, where `in_hand` are already.
-    AttachFound {
-        player: Player,
-        cards: Vec<Id>,
-        effect: Effect,
-        left_out: Vec<Id>,
-        in_hand: u32,
-    },
-    /// A look at the top of the deck, once its `count` cards are among the player's pending ones: the
-    /// choice of which to take (`effect` is the `Look`), and where the others go.
-    LookFound {
-        player: Player,
-        effect: Effect,
-        count: u32,
-    },
-    /// Then, when the cards taken are attached, once they are: the others (the last `count` of the
-    /// player's pending cards) go where the text says.
-    LookRest {
-        player: Player,
-        count: u32,
-        rest: Rest,
-    },
-    /// An `EvolveFromDeck`, once the card is found: which of the player's Pokémon that it
-    /// evolves from it goes onto (`effect` is the `EvolveFromDeck`).
-    EvolveFound {
-        player: Player,
-        effect: Effect,
-        print: Print,
-    },
-    /// Rare Candy, once the Basic is chosen: a Stage 2 from the hand onto it.
-    Stage2Onto {
-        player: Player,
-        onto: Id,
-    },
-    /// An `Attach`, or a `Look` that attaches, once its cards are chosen: which Pokémon they go onto, or
-    /// the first of them when they may be shared (`effect` is the `Attach` or the `Look`).
-    AttachOnto {
-        player: Player,
-        cards: Vec<Id>,
-        effect: Effect,
-        /// The Pokémon (by bottom card) that may get no more: this step gave them a card already, or
-        /// the player left them out before the search.
-        given: Vec<Id>,
-    },
-    /// A `MoveCounters`, once its sources (by bottom card) are known: how many counters come
-    /// from each.
-    CountersFrom {
-        player: Player,
-        effect: Effect,
-        sources: Vec<Id>,
-    },
-    /// A `MoveCounters`, once its counters are chosen (each source once per counter): the
-    /// Pokémon they go to.
-    CountersOnto {
-        player: Player,
-        effect: Effect,
-        moved: Vec<Id>,
-    },
-    /// A `Leave` from these Pokémon (by bottom card), once they are known: their cards leave play,
-    /// or a choice of which.
-    LeaveFrom {
-        player: Player,
-        effect: Effect,
-        pokemon: Vec<Id>,
-    },
-    /// A `Devolve`, once its Pokémon (by bottom card) is chosen: how far it devolves.
-    DevolveTo {
-        player: Player,
-        pokemon: Id,
-    },
-    /// An `AttackDamage` counting heads: the next of its coin flips, with the heads so far;
-    /// then the damage.
-    DamageFlip {
-        player: Player,
-        per: u32,
-        flips: Flips,
-        heads: u32,
-        flipped: u32,
-    },
     /// The played card to the discard pile, ending the action.
     TrainerDone {
-        player: Player,
         card: Id,
     },
 }
@@ -1496,14 +1402,17 @@ impl<'c> Session<'c> {
     /// The cards a look at the top of the deck saw, while the player chooses among them.
     pub fn looked_at(&self) -> &[Id] {
         match self.waiting {
-            Some(Step::LookFound { player, count, .. }) => effect::looked_at(self, player, count),
+            Some(Step::Next(ref step)) => match step.looks_at() {
+                Some((player, count)) => effect::looked_at(self, player, count),
+                None => &[],
+            },
             _ => &[],
         }
     }
 
     /// Whether the player is in a look at the top of the deck: from which cards come up to which they take.
     pub fn looking(&self) -> bool {
-        let look = |step: &Step| matches!(step, Step::LookFound { .. });
+        let look = |step: &Step| matches!(step, Step::Next(next) if next.looks_at().is_some());
         self.waiting.as_ref().is_some_and(look) || self.queue.iter().any(look)
     }
 
@@ -1514,13 +1423,8 @@ impl<'c> Session<'c> {
             .iter()
             .chain(&self.queue)
             .filter_map(|step| match step {
-                Step::Effect { effect, .. }
-                | Step::SearchDeck { effect, .. }
-                | Step::SearchFound { effect, .. }
-                | Step::AttachFound { effect, .. }
-                | Step::EvolveFound { effect, .. }
-                | Step::AttachOnto { effect, .. }
-                | Step::LookFound { effect, .. } => Some(effect),
+                Step::Effect { effect, .. } => Some(effect),
+                Step::Next(next) => next.effect(),
                 _ => None,
             })
     }
@@ -1571,10 +1475,10 @@ impl<'c> Session<'c> {
     }
 
     /// Whether anything still reads which of the player's Pokémon used its Ability this
-    /// turn, for the one `pokemon` is part of (`effect::use_mark_read`): its once-a-turn
+    /// turn, for the one `pokemon` is part of (`playing::use_mark_read`): its once-a-turn
     /// limit, unless a limit on the player covers it. `None` without a card file.
     pub fn use_mark_read(&self, player: Player, pokemon: Id) -> Option<bool> {
-        effect::use_mark_read(self, player, pokemon)
+        playing::use_mark_read(self, player, pokemon)
     }
 
     /// The triggers waiting to resolve (`trigger.rs`): for a card's trigger the card, for a
@@ -1806,7 +1710,7 @@ impl<'c> Session<'c> {
     /// text doesn't take, or when what both players can see shows it would do nothing (the
     /// attachment is still made then, the trigger skipped: `docs/engine.md`, "Attach trigger").
     pub fn attach_trigger_fires(&self, player: Player, card: Id, onto: Id) -> bool {
-        !effect::attach_steps(self, player, card, onto).is_empty()
+        !playing::attach_steps(self, player, card, onto).is_empty()
     }
 
     /// Runs a command, or rejects it with the reason (writing nothing).
@@ -1839,15 +1743,15 @@ impl<'c> Session<'c> {
                 });
             }
             Command::PlayCard { card } => {
-                let steps = effect::play_steps(self, player, card);
+                let steps = playing::play_steps(self, player, card);
                 self.queue.extend(steps);
             }
             Command::UseAbility { pokemon } => {
-                let steps = effect::ability_steps(self, player, pokemon);
+                let steps = playing::ability_steps(self, player, pokemon);
                 self.queue.extend(steps);
             }
             Command::UseStadium => {
-                let steps = effect::stadium_steps(self, player);
+                let steps = playing::stadium_steps(self, player);
                 self.queue.extend(steps);
             }
             command => self.queue.push_back(turn::step(player, command)),
@@ -2109,20 +2013,8 @@ impl<'c> Session<'c> {
             | Step::ConfusionFlip { .. }
             | Step::CheckupFlip { .. }
             | Step::TakePrizes { .. } => turn::resume(self, step, input),
-            Step::Effect { .. }
-            | Step::SearchDeck { .. }
-            | Step::SearchFound { .. }
-            | Step::AttachFound { .. }
-            | Step::LookFound { .. }
-            | Step::Stage2Onto { .. }
-            | Step::EvolveFound { .. }
-            | Step::AttachOnto { .. }
-            | Step::CountersFrom { .. }
-            | Step::CountersOnto { .. }
-            | Step::LeaveFrom { .. }
-            | Step::DevolveTo { .. }
-            | Step::DamageFlip { .. }
-            | Step::PlayTool { .. } => effect::resume(self, step, input),
+            Step::Effect { .. } | Step::Next(_) => effect::resume(self, step, input),
+            Step::PlayTool { .. } => playing::resume(self, step, input),
             Step::OrderTriggers { .. } | Step::Trigger { .. } => trigger::resume(self, step, input),
             step => setup::resume(self, step, input),
         };
@@ -2175,21 +2067,8 @@ impl<'c> Session<'c> {
             | Step::PlayTool { .. }
             | Step::UseAbility { .. }
             | Step::UseStadium { .. }
-            | Step::Effect { .. }
-            | Step::SearchDeck { .. }
-            | Step::SearchFound { .. }
-            | Step::AttachFound { .. }
-            | Step::LookFound { .. }
-            | Step::LookRest { .. }
-            | Step::Stage2Onto { .. }
-            | Step::EvolveFound { .. }
-            | Step::AttachOnto { .. }
-            | Step::CountersFrom { .. }
-            | Step::CountersOnto { .. }
-            | Step::LeaveFrom { .. }
-            | Step::DevolveTo { .. }
-            | Step::DamageFlip { .. }
-            | Step::TrainerDone { .. } => effect::exec(self, step),
+            | Step::TrainerDone { .. } => playing::exec(self, step),
+            Step::Effect { .. } | Step::Next(_) => effect::exec(self, step),
             Step::OrderTriggers { .. } | Step::Trigger { .. } | Step::TriggerCard { .. } => {
                 trigger::exec(self, step)
             }

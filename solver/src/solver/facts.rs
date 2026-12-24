@@ -1,6 +1,6 @@
 //! What the solver reads of each kind of effect, condition and trigger, in one place (ticket
 //! cards 01). The speed-ups and line rules ask these facts instead of matching on the kinds,
-//! so a new `Effect` variant needs one arm here (plus its run in `engine/effect.rs`).
+//! so a new `Effect` variant needs one arm here (plus its own file in `engine/effect/`).
 //!
 //! A kind with no facts of its own (`Effect::Unclassified`, the test-only stand-in) gets
 //! `EffectFacts::UNKNOWN`: the conservative answer to each fact. It is never harmless, makes

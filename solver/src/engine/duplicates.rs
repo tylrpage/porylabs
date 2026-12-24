@@ -394,20 +394,9 @@ fn step_names(step: &Step, id: Id) -> bool {
         | Step::CheckupFlip { pokemon, .. }
         | Step::Recover { pokemon, .. }
         | Step::UseAbility { pokemon, .. }
-        | Step::Trigger { pokemon, .. }
-        | Step::DevolveTo { pokemon, .. } => *pokemon == id,
-        Step::OrderTriggers { pokemon, .. } | Step::LeaveFrom { pokemon, .. } => pokemon.contains(&id),
-        Step::Stage2Onto { onto, .. } => *onto == id,
-        // Its card is named by its print.
-        Step::EvolveFound { .. } => false,
-        Step::AttachOnto {
-            cards, given: not, ..
-        }
-        | Step::AttachFound {
-            cards, left_out: not, ..
-        } => cards.contains(&id) || not.contains(&id),
-        Step::SearchDeck { left_out, .. } | Step::SearchFound { left_out, .. } => left_out.contains(&id),
-        Step::CountersFrom { sources: ids, .. } | Step::CountersOnto { moved: ids, .. } => ids.contains(&id),
+        | Step::Trigger { pokemon, .. } => *pokemon == id,
+        Step::OrderTriggers { pokemon, .. } => pokemon.contains(&id),
+        Step::Next(next) => next.names(id),
         _ => false,
     }
 }

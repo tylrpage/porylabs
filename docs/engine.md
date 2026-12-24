@@ -256,7 +256,8 @@ placing is automatic: the placeholder Pokémon to the Active Spot, nothing on th
 
 ### Turns
 
-Rules layer 2 so far (M4 03–05, `solver/src/engine/turn.rs`, card effects in `effect.rs`),
+Rules layer 2 so far (M4 03–05, `solver/src/engine/turn.rs`; playing cards in `playing.rs`, their effects in
+`effect.rs`),
 worked out from the history like the setup:
 - **Start of turn**: `startTurn` with the draw for turn; both players draw on their first
   turn. A player with no card to draw loses: `startTurn` with no draw, then `endGame`
@@ -646,6 +647,18 @@ Build order: the M8 tickets, each ending with its first card's file.
 5. **Replacement / prevention**: "prevent all damage…", "instead of…". Hooks at fixed steps of
    the damage pipeline (below) and of a few other events (Knock Out, discard, moving a
    card: "put it into your hand instead of the discard pile").
+
+**Where an effect's code is** (M8 32). `Effect` in `solver/src/engine/effect.rs` is the list of what a script's
+step can be. Everything the engine does for one is in its own file, named after it, in
+`engine/effect/` (`Effect::DrawFor`: `draw_for.rs`), as a `Handler`: whether it would do nothing, how it runs, how
+it goes on after a choice (`resume`, and a `NextStep` for each later step), and which values aren't built
+yet. A type only that effect uses is there too. A **new effect** is a new file, its entry in `Effect`, and its line in
+`handler`, the one match that hands an effect to its file (with the file's `mod` line); it doesn't compile
+without them. An effect's file never uses another effect's file: what two or more use is in
+`engine/effect/shared/`, in a file named for what it does (`pokemon.rs`, `attaching.rs`, `deck_search.rs`), and
+counts, filters and conditions are always there. Whether a card, an Ability or the Stadium can be played or used, and the
+steps of its script, is `engine/playing.rs`. What a lasting effect does once it is in force is with the
+query that reads it (`continuous.rs`, `lockout.rs`).
 
 ### Trigger points
 
