@@ -2383,7 +2383,8 @@ function Viewer({
                   className="by-hand"
                   aria-pressed={byHandOpen}
                   onClick={() => {
-                    setTool(null)
+                    // A board that can still be placed opens ready to place, as a new one does.
+                    setTool(!byHandOpen && placing ? { tool: 'place' } : null)
                     setByHandOpen(!byHandOpen)
                   }}
                 >

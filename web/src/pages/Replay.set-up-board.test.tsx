@@ -134,6 +134,21 @@ describe('setting up a board', () => {
     expect(calculate().getByText(/Place your Active Pokémon first/)).toBeInTheDocument()
   })
 
+  it('By hand closed and opened again is ready to place, until something was added after the placing', async () => {
+    await newBoard('')
+    press('By hand')
+    press('By hand')
+    expect(bar()).toBe('By hand Set up: tap a place to put cards there')
+    tap(/^Deck/)
+    expect(dialog().getByLabelText('Cards in it')).toBeInTheDocument()
+    close()
+    press('Damage')
+    tap(/^Active: /, 'Opponent')
+    press('By hand')
+    press('By hand')
+    expect(bar()).toBe('By hand Pick a tool')
+  })
+
   it('a tapped place takes cards that go there, from what is left of the decklist', async () => {
     await newBoard()
     tap(/^Active Spot, tap/)
