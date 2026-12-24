@@ -171,8 +171,7 @@ export default function ByHandPanel({
             {held.taken.from === 'pokemon' && action('Cards on it', onCardsOn)}
             {held.print !== null && action('Look', onLook)}
             {held.print === null && held.alike.length > 0 && onName && action('Name it', onName)}
-            {/* Not on the board while empty, and a full Bench leaves no room to tap. */}
-            {action('Lost Zone', () => onMove({ zone: 'lostZone' }))}
+            {/* A full Bench leaves no room to tap. The Lost Zone isn't offered: nothing in Standard uses it. */}
             {action('Bench', () => onMove({ zone: 'bench' }))}
           </>
         )}

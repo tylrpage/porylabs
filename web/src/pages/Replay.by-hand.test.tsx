@@ -257,8 +257,10 @@ describe('moving cards by hand', () => {
     tap(/^Active: Applin/)
     expect(active()).toHaveAccessibleName(/^Active: Rellor/)
     tap(/^Active: Rellor/)
-    press('Lost Zone')
-    expect(has(/^Lost Zone: 2 cards/)).toBe(1)
+    // Nothing in Standard uses the Lost Zone.
+    expect(screen.queryByRole('button', { name: /Lost Zone/ })).toBeNull()
+    tap(/^Discard pile/)
+    expect(has(/^Active: Rellor/)).toBe(0)
     // The empty Active Spot takes the Benched one.
     tap(/^Bench: Applin/)
     tap(/^Active Spot, tap/)

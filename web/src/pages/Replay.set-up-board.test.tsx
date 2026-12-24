@@ -222,14 +222,15 @@ describe('setting up a board', () => {
     press('Add an unknown card')
     close()
     expect(has(/^Hand: 2 cards/, 'Opponent')).toBe(1)
-    // A place with nowhere to tap.
-    press("Opponent's Lost Zone")
+    // Nothing in Standard uses the Lost Zone.
+    expect(screen.queryByRole('button', { name: /Lost Zone/ })).toBeNull()
+    tap(/^Discard pile/, 'Opponent')
     fireEvent.change(dialog().getByRole('searchbox', { name: 'Card name' }), {
       target: { value: 'budew' },
     })
     pick(/^Budew/)
     close()
-    expect(has(/^Lost Zone: 1 card/, 'Opponent')).toBe(1)
+    expect(has(/^Discard pile: 1 card/, 'Opponent')).toBe(1)
   })
 
   it('something added after it stops the placing until it is undone', async () => {
@@ -547,6 +548,15 @@ describe('set up from here', () => {
       .map((name) => name!.replace(/, (tap|changed by).*/, ''))
       .filter((name) => !/^(Deck|Bench$|Active Spot)/.test(name))
 
+  /** The cards in your discard pile. */
+  const discard = () =>
+    Number(
+      side('You')
+        .getByRole('button', { name: /^Discard pile/ })
+        .getAttribute('aria-label')!
+        .match(/\d+/)?.[0] ?? 0,
+    )
+
   /** The sample Live game after the opponent's first attack: 10 damage on your Active. */
   async function inAGame() {
     openReplay()
@@ -569,11 +579,12 @@ describe('set up from here', () => {
     expect(record.nodes).toHaveLength(n + 1)
     expect(record.nodes[n]).toMatchObject({ parent: null, setUpFrom: 19 })
     // Rearranged, it is still one placing.
-    press('Your Lost Zone')
+    const discarded = discard()
+    tap(/^Discard pile/)
     pick(/Grass Energy/)
     close()
     expect((await savedReplay()).record.nodes).toHaveLength(n + 1)
-    expect(has(/^Lost Zone: 1 card/)).toBe(1)
+    expect(discard()).toBe(discarded + 1)
   })
 
   it('the log goes from the game to its board and back', async () => {
@@ -596,7 +607,7 @@ describe('set up from here', () => {
     expect((await savedReplay()).record).toEqual(game)
     expect(slider()).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Action 20 of/))
     press('Set up from here')
-    press('Your Lost Zone')
+    tap(/^Discard pile/)
     pick(/Grass Energy/)
     close()
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
@@ -620,10 +631,11 @@ describe('set up from here', () => {
     expect(slider()).toHaveAttribute('max', '1')
     expect([table('You'), table('Opponent')]).toEqual(tables)
     expect(bar()).toMatch(/Set up: tap a place/)
-    press('Your Lost Zone')
+    const discarded = discard()
+    tap(/^Discard pile/)
     pick(/Grass Energy/)
     close()
-    expect(has(/^Lost Zone: 1 card/)).toBe(1)
+    expect(discard()).toBe(discarded + 1)
   })
 
   it('has the odds of the same table set up from the decklist', async () => {

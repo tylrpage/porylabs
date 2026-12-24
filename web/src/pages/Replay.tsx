@@ -2297,13 +2297,12 @@ function Viewer({
                   ? undefined
                   : placing
                     ? {
-                        // A full Bench leaves no room to tap, and an empty Lost Zone isn't shown.
-                        spots: [bottom, 1 - bottom].flatMap((player) =>
-                          (['bench', 'lostZone'] as const).map((zone) => {
-                            const s: Spot = { at: 'pile', zone, player }
-                            return { label: spotName(s, bottom), open: () => openSpot(s) }
-                          }),
-                        ),
+                        // A full Bench leaves no room to tap. The Lost Zone isn't offered: nothing in
+                        // Standard uses it.
+                        spots: [bottom, 1 - bottom].map((player) => {
+                          const s: Spot = { at: 'pile', zone: 'bench', player }
+                          return { label: spotName(s, bottom), open: () => openSpot(s) }
+                        }),
                       }
                     : {
                         off: () =>
