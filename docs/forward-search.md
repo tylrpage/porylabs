@@ -423,9 +423,12 @@ change wins:
 |---|---|
 | nothing the solver or the engine reads | the suite |
 | a word added, but listed as not known | the suite, until its solver half |
-| a card file added or changed, its words read | every run, filtered to the card |
-| a word that comes to be read, or whose description or effect in the engine changes | every run, filtered to the word |
+| a card file added or changed, its words all read already | every run but the parts, filtered to the card |
+| a word that comes to be read, or whose description or effect in the engine changes | every run, the parts too, filtered to the word |
 | relevance, the search, the reference, how the boards are made, an engine rule that is shared, or any doubt | the suite; the ticket says the full run is left to do |
+
+The parts run asks whether each piece of a word's description matters, so it is only for words that are new or changed
+(owner, 2026-12-23). A new card can still end the excuse of an old part: the next full run shows that.
 
 Full runs are rare (owner, 2026-12-23): one after a few big changes, in a session the owner starts, never as part of a
 queued ticket. A filtered run that would take over 15 minutes is left to that run too, and the ticket says so.
