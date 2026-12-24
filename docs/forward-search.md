@@ -60,11 +60,15 @@ field doesn't compile until it is described. Relevance names none of them. How e
   enough cards but none to spare. An Ability that runs when its card is played from the hand takes that card
   as well (Meowth ex's search leaves no more than before), unless the card is wanted in play anyway.
 - **A card taken just to pay with** (#317). While anything still to come this turn can take cards of any kind from
-  the hand (a play that helps, or a step left of the play being made), every choice that takes cards into the
+  the hand (a play that helps, or a step left of the play being made, if that play helps), every choice that takes cards into the
   hand may take cards that don't matter, as many as its text allows beside the wanted ones: a search or a look,
   from the deck or the discard pile, of a play still to be made or of the one being made. Why the play was made isn't asked
   (Poké Pad played only to shuffle takes a Pokémon for Secret Box's cost). Whether a play is tried is the rule above. So
-  the cards that don't matter are told apart by which of those choices find them (`Relevant::pays`, `roomy`).
+  the cards that don't matter are told apart by which of those choices find them (`Relevant::pays`, `roomy`). A step
+  left that takes cards of a kind wants those cards (`Turn::spending`), as it does for a play still to be made. A play
+  that doesn't help, an Ability tried because its Pokémon matters, brings nothing by being paid for. Whether the search tries a
+  play is asked in one place (`Used::is_tried`). No Standard card takes a card into the hand and then has a cost, so
+  two test-only cards show it (`solver/src/solver/tests/paying.rs`).
 - **Limits** are the engine's queries (`Limit::reached`). A limit on each Pokémon is a new one for a
   Pokémon that comes into play.
 
@@ -232,8 +236,12 @@ every small board of the word and pair checks is searched both ways, and real no
 (`solver/src/solver/tests/bound.rs`). Measured on 2026-12-22: the attack costs, the Energy and the discard pile
 that the line rules' ceiling (`ceiling.rs`) also reads ended no more positions, nor did its check of whether a
 card can still come to the hand (`reach.rs`), so the search uses neither. Each use of the bound pays on a few questions: without the
-first, "2 Riolu and Makuhita" at Lucario 26 takes 152,000 positions, not 68,000; without the second, "Riolu" at
-Lucario 23 takes 12 positions with it and isn't finished after 180,000.
+first, "2 Riolu and Makuhita" at Lucario 26 took 152,000 positions, not 68,000 (2026-12-22). Measured again with #317 on 464 real
+questions (2026-12-23), each stopped at 10,000 positions, the search takes 2.49
+million positions and 206 s with the bound, 3.65 million and 286 s without; 22 take fewer with it, 17 of them are finished only with it (15
+before #317). "Riolu" at Lucario 23 takes 582 positions with it (1,306 before) and isn't finished after 200,000 without. "2 Riolu and
+Makuhita" at Lucario 26 isn't finished after 200,000 either way, before or after. Without the last passes for cards to pay with (below), the
+bound seemed to save nothing: the questions it saves most on weren't finished any more.
 
 **The likeliest hands first.** A line goes through another draw only while it is likely enough to
 get there. Past that it is valued by the plays that need no draw, where a card that only draws
@@ -268,7 +276,10 @@ cards seen going back into a deck the player doesn't know, whose chances are the
 to pay with makes many more groups: the look at the prizes at Lucario 23 ("Riolu") has 6,514. So the coarse passes
 and the others take none just for that (`Relevant::more_to_pay`), and what they find is a floor. Where it reaches the bound it is the
 answer. Where nothing else is left out, the last passes (`Passes::ToPay`) take them, starting at the reach
-the others ended with. A search out of time before then has the odds it would have without the rule.
+the others ended with. A search out of time before then has the odds it would have without the rule. The finished odds are the
+same with every pass taking them (`With::always_to_pay`), on every small board. On 464 real questions
+(`what_the_bound_saves_on_real_nodes`, 2026-12-23) it takes 2.49 million positions and 206 s so, 2.90 million and 220 s with every pass
+taking them.
 
 The finished odds are the same without coarse passes: every small board of the word and pair checks is searched both
 ways (2026-12-22: 184,529 questions, none different), and a board where two hands of one group leave different decks
@@ -290,7 +301,7 @@ and what isn't known (above).
 **Checks** (`tests/forward.rs`): against the exhaustive search, wherever both finish. It too plays no card
 with no card file and stops where the player takes a Prize card (`odds_with_known_cards`), or both would be too high together; it asks only whether there is a file, not
 what a description says. On every
-node of the wide run both finish (572, 2026-12-23) it was never above, and equal or lower only
+node of the wide run both finish (608, 2026-12-23) it was never above, and equal or lower only
 by thinning. "X is Active" goals on real nodes have their own test. Lines where one play has to
 meet another's condition or cost first are in `solver/src/solver/tests/plays.rs`.
 
@@ -305,10 +316,11 @@ it takes no longer as card files are added); the full run is by hand
 isn't brought from, and why. Another run by hand
 (`a_board_with_a_card_to_draw`) takes some of the boards below. Both compare the
 plain reference with the search that has every speed-up off, on each question that takes that one at most 2,000
-positions; it prints how many. On 2026-12-23: 5,147 boards, 63,026 questions, 56,836 of them with every speed-up off too, in
-6.5 minutes; 11 were too low, all with one cause, **still open** (#317): Secret Box is known to be on the bottom of the deck, and Poké Pad is played only
-to shuffle it. The search has it take nothing, so the hand is a card short of Secret Box's cost
-(`a_search_played_to_shuffle_the_deck_takes_a_card_to_pay_with`: 1/6, not 7/22; ignored until it is settled).
+positions; it prints how many. On 2026-12-23, with #317: 5,217 boards, 63,814 questions, 57,506 of them with every speed-up off too, in
+10 minutes with another run beside it; none wrong. Of the boards with a card to draw, 3,272 with 38,692 questions in 4 minutes, no odds are wrong, but on
+two questions two cards are counted as alike and told apart later, **still open** and older than #317: Megaton Blower, which only
+matters once a Heavy Test Stadium drawn later is in play. Relevance asks whether a Stadium is in the way (`hampers`) only of one in play, not
+of one that may still get there. The odds are right there: only the player would put that Stadium down.
 
 A card known to be on the top or the bottom of the deck is brought from there by every kind of move from the deck a card file
 makes, a look at the top cards too: on every such board the engine has to find a line where that move brings it
@@ -360,8 +372,9 @@ with why, worked out from the card files (one is only
 in attacks, only Supporters have them, each needs another Stadium, one Stadium or one once-a-turn Ability has both). The same
 test lists the boards left out: two that take each other's Ability away, where the engine stops. The
 suite asks the questions of 130 boards; the full run is by hand
-(`cargo test --lib every_pair_of -- --ignored --nocapture`, about 21 minutes with other tests running, for 29,748 boards; 390,877 questions, none wrong, 2026-12-23). That run is from before the boards also asked for Energy in total; the suite's part of them does.
-So are the boards of two copies of one card, 130 of them in the suite and all by hand (`every_two_copies`, 3.5 minutes: 425 boards, 5,469 questions, 4,890 of them with every speed-up off too, none wrong).
+(`cargo test --lib every_pair_of -- --ignored --nocapture`, about 21 minutes with other tests running, for 29,748 boards; 390,877 questions, none wrong, 2026-12-23). That run is from before the boards also asked for Energy in total; the suite's part of them does. With #317 it was stopped unfinished after 55 minutes with other runs beside it, so it is **still to be
+run** on that code.
+So are the boards of two copies of one card, 130 of them in the suite and all by hand (`every_two_copies`, 4 minutes: 432 boards, 5,537 questions, 4,929 of them with every speed-up off too, none wrong).
 The suite's tests of words, pairs and parts take about 8 s in all (2026-12-23; they had grown to 245 s with the card files).
 
 **Lower only by thinning** is decided on the engine for any board (`solver/src/solver/by_thinning.rs`),

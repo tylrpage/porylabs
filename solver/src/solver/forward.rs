@@ -1169,6 +1169,11 @@ impl<'a> Forward<'a, '_> {
                 exact = false;
                 break;
             }
+            // Out of time on a last pass: the look at the prizes may have half a million groups left, and the
+            // passes before have odds for all of them already.
+            if self.stopped.get() && self.passes.get() == Passes::ToPay {
+                break;
+            }
             profile!("forward: list groups");
             next = groups.listed.next_counted();
         }
