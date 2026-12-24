@@ -2,7 +2,7 @@
 // is rebuilt (docs/replay-viewer.md, Goals and notes). Records here are bare action lists.
 import { describe, expect, it } from 'vitest'
 import type { GameRecord } from '../game/solver.ts'
-import { anchorsOf, moveToRebuilt, type Anchor } from './reanchor.ts'
+import { anchorsOf, moveAdded, moveToRebuilt, type Anchor } from './reanchor.ts'
 
 type A = Record<string, unknown>
 const turn = (player: number): A => ({ type: 'startTurn', player, changes: [] })
@@ -90,5 +90,64 @@ describe('moving notes to a rebuilt record', () => {
     const out = moveToRebuilt([note(2)], [at[2]], after)
     expect(out.moved.map((n) => n.node)).toEqual([2])
     expect(out.lost).toEqual([])
+  })
+})
+
+describe('moving changes by hand to a rebuilt record', () => {
+  const counters = (pokemon: number): A => ({
+    type: 'byHand',
+    changes: [{ type: 'counters', pokemon, count: 1 }],
+  })
+  const drew = (id: number, card: string): A => ({
+    type: 'startTurn',
+    player: 0,
+    changes: [{ type: 'draw', player: 0, cards: [{ id, card }] }],
+  })
+  // Imported: nodes 0-3. By hand: 4 and 5 on a branch after node 1, 6 at the end of the game.
+  const imported = [drew(1, 'MEG-77'), play(10), play(11), end]
+  const added = {
+    imported: 4,
+    record: {
+      nodes: [
+        ...imported.map((action) => ({ action })),
+        { parent: 1, action: counters(1) },
+        { action: counters(1) },
+        { parent: 3, action: counters(2) },
+      ],
+    } as unknown as GameRecord,
+  }
+  const parents = (record: GameRecord, from: number) =>
+    record.nodes.slice(from).map((n) => n.parent)
+
+  it('keeps every one when the answers are the same, or only name other prints', () => {
+    for (const card of ['MEG-77', 'MEG-78']) {
+      const rebuilt = recordOf(drew(1, card), ...imported.slice(1))
+      const out = moveAdded(added, rebuilt)
+      expect(out.lost).toBe(0)
+      expect(out.record.nodes.slice(0, 4)).toEqual(rebuilt.nodes)
+      expect(parents(out.record, 4)).toEqual([1, 4, 3])
+    }
+  })
+
+  it('leaves out what comes after an action that changed, counting it', () => {
+    // Another card played third: the end of the game isn't the same table; node 1 is.
+    const out = moveAdded(added, recordOf(imported[0], imported[1], play(12), end))
+    expect(out.lost).toBe(1)
+    expect(parents(out.record, 4)).toEqual([1, 4])
+    // A changed first action: the branch goes whole.
+    const none = moveAdded(added, recordOf(drew(7, 'MEG-77'), ...imported.slice(1)))
+    expect(none.lost).toBe(3)
+    expect(none.record.nodes).toHaveLength(4)
+  })
+
+  it('takes a note on one along, to its new node, or loses it with the change', () => {
+    const rebuilt = recordOf(imported[0], imported[1], play(12), end, turn(1))
+    const { nodes } = moveAdded(added, rebuilt)
+    const out = moveToRebuilt([note(5, 'kept'), note(6, 'gone')], [null, null], rebuilt, {
+      imported: 4,
+      nodes,
+    })
+    expect(out.moved).toEqual([{ node: 6, text: 'kept' }])
+    expect(out.lost.map((n) => n.text)).toEqual(['gone'])
   })
 })

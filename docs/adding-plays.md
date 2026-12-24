@@ -4,7 +4,7 @@ How a player adds to a record in the replay view: playing on from any position w
 changing the table by hand, setting up a board for a question, and recording a game as they watch
 it. Settled with the owner (grill, 2026-12-22/23); why it isn't Explore again:
 [ADR 0018](adr/0018-adding-plays-to-a-record.md). Milestones M9.1 to M9.3 in `ROADMAP.md`.
-Nothing here is built yet.
+Built so far: damage counters by hand ("By hand", Built).
 
 It is one feature: **adding actions to a record from the node you're on**. Trying another play,
 setting up a question and recording a game differ only in where you start and who picks the draws.
@@ -41,6 +41,22 @@ you're doing. (Plays come with M9.2; until then every change is by hand.)
 
 A Pokémon put into play by hand during a game counts as **just played**: it can't evolve that turn. By
 hand mostly stands in for an effect that puts Pokémon onto the Bench.
+
+**Built: damage counters** (M9.1 02). The record's action is `byHand` (`docs/game-format.md`); Rust's
+`game::add_by_hand` adds one after any node and refuses, saying why, what the fold refuses or what
+changes nothing. The rest of the site's half is in `web/src/pages/Replay.tsx`:
+- **By hand** in the row under the timeline opens the panel (`ByHandPanel.tsx`), on every Replay and
+  finished import, not at an import's questions or on a line of a goal's tree. With no tool picked,
+  taps open close-ups as usual.
+- Each tap is an action of its own. −50 on a Pokémon with 10 damage takes off the 10, and the log says so.
+- **Undo** takes back the record's newest change, while it's on the line shown; its note and goals go
+  with it. It works after a reload too.
+- **A finished import** is made again from its log each time it opens, so once something is added to
+  it, its session keeps the record itself (`added`). Change answers moves each change to the rebuilt
+  game when every action up to where it was made is the same there but for the prints; the rest are
+  counted in the warning before Finish.
+- What the rules read as "the action just before" passes over a change by hand: a triggered Ability
+  still waits after one, and a Knock Out by an attack's damage stays the attack's.
 
 **Naming a prize by hand** isn't the player knowing it: before their first deck search the odds are
 what they were.
@@ -178,4 +194,4 @@ nothing waits for it.
 
 - How a record holds "one of these unknown cards, not sure which" without a guess (ADR 0001).
 - An all-seeing record with unknown cards in it, for a game recorded from both perspectives.
-- The `byHand` action's shape in the format, and the first action of a set-up board.
+- The first action of a set-up board.

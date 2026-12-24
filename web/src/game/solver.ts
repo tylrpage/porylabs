@@ -4,6 +4,7 @@ import type { CardDb } from '../cards/db.ts'
 import type { Card } from '../cards/types.ts'
 import type { ImportJob, ImportReply } from './importWorker.ts'
 import init, * as wasm from './wasm/porylabs_solver.js'
+import type { Change } from './types/Change'
 import type { ImportInput } from './types/ImportInput'
 import type { ImportResult } from './types/ImportResult'
 import type { Knowledge } from './types/Knowledge'
@@ -36,6 +37,10 @@ export interface Solver {
   abilitiesUsed(state: State): number[]
   /** Every consistency error, on all branches. */
   check(record: GameRecord): RecordError[]
+  /** The record with these changes made by hand at `node` (undefined: the start), as its new last
+   *  node: at the end of a line they extend it, anywhere else they start a branch
+   *  (docs/adding-plays.md). Throws, saying why, when they can't be made or change nothing. */
+  addByHand(record: GameRecord, node: number | undefined, changes: Change[]): GameRecord
   /** An all-seeing record as `player` sees it. */
   project(record: GameRecord, player: 0 | 1): GameRecord
   /** Node 0 of a new game from your decklist (`[print, count][]`) against the passive
@@ -105,6 +110,13 @@ const solver: Solver = {
     ) as Knowledge,
   abilitiesUsed: (state) => JSON.parse(wasm.abilities_used(JSON.stringify(state))) as number[],
   check: (record) => JSON.parse(wasm.check(JSON.stringify(record))) as RecordError[],
+  // The nodes there were stay the same objects, so the page needn't fold them again.
+  addByHand: (record, node, changes) => {
+    const added = JSON.parse(
+      wasm.add_by_hand(JSON.stringify(record), node, JSON.stringify(changes)),
+    ) as GameRecord
+    return { ...record, nodes: [...record.nodes, added.nodes[record.nodes.length]] }
+  },
   project: (record, player) =>
     JSON.parse(wasm.project(JSON.stringify(record), player)) as GameRecord,
   newGame: (db, decklist) =>

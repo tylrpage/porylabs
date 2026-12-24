@@ -271,6 +271,9 @@ export class Describer {
         const who = P(a.winner)
         return [`Game over: ${who} ${who === 'You' ? 'win' : 'wins'} (${reason})`]
       }
+      // What it changed is the action: the page marks it "By hand".
+      case 'byHand':
+        return a.changes.flatMap((c, i) => [...(i > 0 ? ['; '] : []), ...this.changeByHand(c)])
     }
   }
 
@@ -293,6 +296,15 @@ export class Describer {
       default:
         return null
     }
+  }
+
+  /** A change by hand: damage counters come off, nothing is healed. */
+  private changeByHand(c: Change): Part[] {
+    const counters = (n: number) => `${n} damage counter${n === 1 ? '' : 's'}`
+    if (c.type === 'counters') return [`${counters(c.count)} added to `, this.pokemon(c.pokemon)]
+    if (c.type === 'heal')
+      return [`${counters(c.amount / 10)} removed from `, this.pokemon(c.pokemon)]
+    return this.change(c)
   }
 
   /** A change as a sentence, without its `flag` (shown as a tag). */

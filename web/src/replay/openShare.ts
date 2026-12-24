@@ -46,12 +46,13 @@ export async function fetchShare(id: string): Promise<FetchedShare> {
   return readReplayFile(text)
 }
 
-/** The record a session shows on the board: a Replay's, or the one a finished import made
- *  (imported again, as its page does); null for an import at its questions, or one that no
+/** The record a session shows on the board: a Replay's, the one the player added to, or the one a
+ *  finished import made (imported again, as its page does); null for an import at its questions, or one that no
  *  longer imports. */
 export function sessionRecord(solver: Solver, db: CardDb, session: Session): GameRecord | null {
   if (session.kind === 'replay') return session.replay.record
   if (session.stage !== 'done') return null
+  if (session.added) return session.added.record
   const decklist = parseDecklist(session.deck, db).lines.map(
     (l) => [l.printId, l.count] as [string, number],
   )

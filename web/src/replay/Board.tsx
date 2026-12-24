@@ -41,12 +41,15 @@ const cls = (...names: (string | false | undefined)[]) => names.filter(Boolean).
 export default function Board({
   bottom,
   onlyNamed = null,
+  byHand = false,
   caption,
 }: {
   bottom: number
   /** A player whose cards are all unknown (the passive opponent at node 0): their area shows
    *  only their name. */
   onlyNamed?: number | null
+  /** By hand is on: a dashed frame says so. */
+  byHand?: boolean
   caption: ReactNode
 }) {
   const { state } = useViewer()
@@ -54,7 +57,7 @@ export default function Board({
   // Cards are only pending inside an action; if a record leaves some there, show them.
   const pending = [...state.players[top].pending, ...state.players[bottom].pending]
   return (
-    <div className="board-box">
+    <div className={cls('board-box', byHand && 'by-hand-on')}>
       <div className="board">
         <PlayerArea player={top} at="top" onlyName={onlyNamed === top} />
         <div className="mid">
@@ -191,17 +194,19 @@ function PokemonCard({ mon, where }: { mon: Pokemon; where: string }) {
       className={cls(
         'mon',
         (option !== undefined || touched(v, [...mon.stack, ...mon.attached])) && 'hit',
+        v.tap !== null && 'by-hand-target',
       )}
       data-rot={mon.conditions.rotation ?? undefined}
-      aria-label={`${pokemonLabel(v, mon, where)}${optionLabel(v, option)}`}
-      onClick={() =>
+      aria-label={`${pokemonLabel(v, mon, where)}${optionLabel(v, option)}${v.tap ? `, tap: ${v.tap.text}` : ''}`}
+      onClick={() => {
+        if (v.tap) return v.tap.use(mon.stack[0])
         v.show({
           kind: 'closeUp',
           print: mon.faceDown ? null : print,
           sections,
           confirm: option === undefined ? undefined : confirmFor(v, option),
         })
-      }
+      }}
     >
       <span className="mon-card">
         {tools.map((id, i) => (

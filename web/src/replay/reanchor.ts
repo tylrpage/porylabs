@@ -1,7 +1,7 @@
 // Notes and goals are keyed by record node. When a finished import's answers change and the
 // record is rebuilt, each one follows its action: the same turn, the same action (its
 // content, and its position among that turn's actions), not the raw node number.
-import { lineThrough } from '../game/replay.ts'
+import { lineThrough, parentOf } from '../game/replay.ts'
 import type { GameRecord } from '../game/solver.ts'
 import type { NoteAt } from './replay.ts'
 
@@ -69,6 +69,56 @@ export function anchorsOf(record: GameRecord): Record<number, Anchor> {
   return anchors
 }
 
+/** A finished import the player added to (docs/live-import.md, Sessions): the record with their
+ *  changes in it, which the import no longer makes again. */
+export interface Added {
+  record: GameRecord
+  /** How many of its nodes the import made: the player's are those from here on. */
+  imported: number
+}
+
+/** An action without the prints it names: what an answer about a print leaves the same. */
+const shapeOf = (action: unknown) =>
+  JSON.stringify(action, (key, value) => {
+    if (key === 'card' && typeof value === 'string') return ''
+    if (key === 'contents') return undefined
+    // A reveal's cards, print by id.
+    if (key === 'cards' && !Array.isArray(value)) return Object.keys(value as object)
+    return value as unknown
+  })
+
+/** The player's nodes put into a rebuilt record of the same import. One moves when the actions up
+ *  to the node it hangs from are the same but for the prints they name, so every card id still
+ *  means the same card; the rest, and what hangs from them, are left out (`lost` counts them).
+ *  `nodes`: where each moved node went. */
+export function moveAdded(
+  added: Added | undefined,
+  rebuilt: GameRecord,
+): { record: GameRecord; nodes: Map<number, number>; lost: number } {
+  const nodes = new Map<number, number>()
+  if (!added) return { record: rebuilt, nodes, lost: 0 }
+  const old = added.record.nodes
+  let same = 0
+  while (
+    same < Math.min(added.imported, rebuilt.nodes.length) &&
+    shapeOf(old[same].action) === shapeOf(rebuilt.nodes[same].action)
+  )
+    same++
+  const out = [...rebuilt.nodes]
+  for (let i = added.imported; i < old.length; i++) {
+    const was = parentOf(added.record, i)
+    const parent = was === null || was < same ? was : nodes.get(was)
+    if (parent === undefined) continue
+    nodes.set(i, out.length)
+    out.push({ ...old[i], parent })
+  }
+  return {
+    record: nodes.size > 0 ? { ...rebuilt, nodes: out } : rebuilt,
+    nodes,
+    lost: old.length - added.imported - nodes.size,
+  }
+}
+
 /** The anchors of items at nodes of `record` (null for the start, which needs none). */
 export function anchorItems(items: { node: NoteAt }[], record: GameRecord): (Anchor | null)[] {
   const at = anchorsOf(record)
@@ -89,11 +139,13 @@ function findNode(anchor: Anchor, rebuilt: Record<number, Anchor>): number | nul
 
 /** `items` moved to the nodes of the same actions in `rebuilt`; `anchors[i]` is item i's
  *  anchor from the old record. Items at the start stay there; items whose action can't be
- *  found are in `lost`. */
+ *  found are in `lost`. With `added`, an item at a node of the player's goes where it went
+ *  (`moveAdded`). */
 export function moveToRebuilt<T extends { node: NoteAt }>(
   items: T[],
   anchors: (Anchor | null)[],
   rebuilt: GameRecord,
+  added?: { imported: number; nodes: Map<number, number> },
 ): { moved: T[]; lost: T[] } {
   const at = anchorsOf(rebuilt)
   const moved: T[] = []
@@ -101,7 +153,12 @@ export function moveToRebuilt<T extends { node: NoteAt }>(
   items.forEach((item, i) => {
     if (item.node === null) return void moved.push(item)
     const anchor = anchors[i]
-    const node = anchor ? findNode(anchor, at) : null
+    const node =
+      added && item.node >= added.imported
+        ? (added.nodes.get(item.node) ?? null)
+        : anchor
+          ? findNode(anchor, at)
+          : null
     if (node === null) lost.push(item)
     else moved.push({ ...item, node })
   })

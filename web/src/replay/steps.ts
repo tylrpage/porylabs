@@ -24,6 +24,8 @@ export interface LogStep extends Described {
   /** The player who acted, if the action has one. */
   actor: number | null
   changes: Described[]
+  /** A change by hand (docs/adding-plays.md): its text is what it changed, tagged "By hand". */
+  byHand: boolean
   /** The card for the thumbnail. */
   main: CardRef | null
   /** Global turn number after the action (0: setup). */
@@ -88,8 +90,10 @@ export function buildSteps(
       // These sentences name the player themselves.
       actor: 'player' in action && action.type !== 'chooseFirst' ? action.player : null,
       text: d.action(action),
+      byHand: action.type === 'byHand',
       changes: [
-        ...action.changes.map((c) => ({
+        // A change by hand's text already says them.
+        ...(action.type === 'byHand' ? [] : action.changes).map((c) => ({
           text: d.change(c),
         })),
         // A run of one card's triggers that changed nothing, as one entry (a Live import).

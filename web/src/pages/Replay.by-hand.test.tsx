@@ -1,0 +1,289 @@
+// Changes by hand in the replay view (docs/adding-plays.md): damage counters on any Pokémon in
+// play, at any position. Tap, add, then the board, the log and the saved Replay.
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fixtureFetch } from '../cards/fixture.ts'
+import { lineThrough } from '../game/replay.ts'
+import { loadSolver } from '../game/solver.ts'
+import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
+import cardsJson from '../../public/data/cards.json?raw'
+import {
+  allSaved,
+  exportReplay,
+  finished,
+  forgetSaved,
+  goHome,
+  openFile,
+  openReplay,
+  openSample,
+  pickMenuItem,
+  reloadReplay,
+  savedReplay,
+  savedSession,
+  shareDialog,
+  writeNote,
+} from './replayTestPage.tsx'
+
+beforeAll(async () => {
+  const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
+    c.charCodeAt(0),
+  )
+  await loadSolver(bytes)
+})
+
+beforeEach(() => {
+  forgetSaved()
+  vi.stubGlobal('fetch', vi.fn(fixtureFetch(cardsJson)))
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+const caption = () => document.querySelector('.caption')!.textContent
+const slider = () => screen.getByRole('slider', { name: 'Action' })
+const position = () => slider().getAttribute('aria-valuetext')
+const goTo = (action: number) => fireEvent.change(slider(), { target: { value: String(action) } })
+const active = (player = 'You') =>
+  within(screen.getByRole('region', { name: player })).getByRole('button', { name: /^Active: / })
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+const panel = () => screen.getByRole('region', { name: 'By hand' })
+const undo = () => within(panel()).getByRole('button', { name: 'Undo' })
+/** By hand open, with the Damage tool at this amount. */
+const damageTool = (amount: string) => {
+  press('By hand')
+  press('Damage')
+  press(amount)
+}
+const log = () => {
+  press('Log')
+  return screen.getByRole('dialog', { name: 'Log' })
+}
+const closeLog = () =>
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }))
+
+/** The sample Live game just after the opponent's first attack: 10 damage on your Active. */
+async function atTheFirstAttack() {
+  openReplay()
+  await openSample(/PTCG Live game/)
+  goTo(20)
+  expect(active()).toHaveAccessibleName(/, 10 damage/)
+}
+
+describe('damage counters by hand', () => {
+  it('in the middle of a game: a tap adds them on a branch, and the game is unchanged', async () => {
+    await atTheFirstAttack()
+    const before = (await savedReplay()).record
+    damageTool('+50')
+    fireEvent.click(active())
+    expect(active()).toHaveAccessibleName(/, 60 damage/)
+    expect(caption()).toMatch(/^By hand 5 damage counters added to /)
+    // No close-up opened: the tap was the tool's.
+    expect(screen.queryByRole('dialog')).toBeNull()
+    // The next tap goes on along the branch, and −10 takes some off.
+    press('−10')
+    fireEvent.click(active())
+    expect(active()).toHaveAccessibleName(/, 50 damage/)
+    expect(caption()).toMatch(/^By hand 1 damage counter removed from /)
+
+    const { record } = await savedReplay()
+    const n = before.nodes.length
+    expect(record.nodes.slice(0, n)).toEqual(before.nodes)
+    expect(record.nodes).toHaveLength(n + 2)
+    expect(lineThrough(record)).toEqual(lineThrough(before))
+    expect(lineThrough(record, n + 1).slice(-3)).toEqual([19, n, n + 1])
+
+    // The log says By hand and what changed, and leads back to the game.
+    const entries = within(log())
+    expect(
+      entries.getByRole('button', { name: /By hand: 5 damage counters added to / }),
+    ).toBeInTheDocument()
+    fireEvent.click(entries.getByRole('button', { name: /Back to the main line/ }))
+    closeLog()
+    goTo(20)
+    expect(active()).toHaveAccessibleName(/, 10 damage/)
+    expect(slider()).toHaveAttribute('max', String(n))
+  })
+
+  it('at the end of a game: they extend it', async () => {
+    openReplay()
+    await openSample(/A Knock Out/)
+    const n = (await savedReplay()).record.nodes.length
+    fireEvent.keyDown(window, { key: 'End' })
+    damageTool('+100')
+    fireEvent.click(active('Player 2'))
+    expect(active('Player 2')).toHaveAccessibleName(/, 100 damage/)
+    expect(position()).toMatch(new RegExp(`^Action ${n + 1} of ${n + 1},`))
+    expect(lineThrough((await savedReplay()).record)).toHaveLength(n + 1)
+    expect(within(log()).queryByRole('button', { name: /Branch|main line/ })).toBeNull()
+  })
+
+  it('never takes off more than there is, and says so when there is none', async () => {
+    await atTheFirstAttack()
+    const n = (await savedReplay()).record.nodes.length
+    damageTool('−50')
+    fireEvent.click(active())
+    expect(active()).not.toHaveAccessibleName(/\d damage[^ ]/)
+    expect(caption()).toMatch(/^By hand 1 damage counter removed from /)
+    fireEvent.click(active())
+    expect(screen.getByText(/has no damage to take off/)).toBeInTheDocument()
+    expect((await savedReplay()).record.nodes).toHaveLength(n + 1)
+  })
+
+  it('Undo takes back the last change each time, and an emptied branch goes', async () => {
+    await atTheFirstAttack()
+    const before = (await savedReplay()).record
+    damageTool('+10')
+    expect(undo()).toBeDisabled()
+    fireEvent.click(active())
+    writeNote('What if')
+    fireEvent.click(active())
+    expect(active()).toHaveAccessibleName(/, 30 damage/)
+    fireEvent.click(undo())
+    expect(active()).toHaveAccessibleName(/, 20 damage/)
+    expect((await savedReplay()).notes).toHaveLength(1)
+    fireEvent.click(undo())
+    expect(active()).toHaveAccessibleName(/, 10 damage/)
+    expect(position()).toMatch(/^Action 20 of/)
+    expect(undo()).toBeDisabled()
+    const after = await savedReplay()
+    expect(after.record).toEqual(before)
+    expect(after.notes).toEqual([])
+    expect(within(log()).queryByRole('button', { name: /Branch/ })).toBeNull()
+  })
+
+  it('Undo is off while the last change is on a line not shown', async () => {
+    await atTheFirstAttack()
+    damageTool('+10')
+    fireEvent.click(active())
+    fireEvent.click(within(log()).getByRole('button', { name: /Back to the main line/ }))
+    closeLog()
+    expect(undo()).toBeDisabled()
+  })
+
+  it('Cancel puts the tool down: a tap opens the close-up again', async () => {
+    await atTheFirstAttack()
+    damageTool('+10')
+    press('Cancel')
+    fireEvent.click(active())
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(caption()).toMatch(/attacks/)
+  })
+
+  it('a branch is there after a reload, and an export and import', async () => {
+    await atTheFirstAttack()
+    damageTool('+50')
+    fireEvent.click(active())
+    const { record } = await savedReplay()
+    cleanup()
+    await reloadReplay()
+    await screen.findByRole('slider', { name: 'Action' })
+    // Where it was left: on the branch.
+    expect(active()).toHaveAccessibleName(/, 60 damage/)
+
+    const file = await exportReplay()
+    forgetSaved()
+    goHome()
+    await screen.findByRole('button', { name: 'Open a file' })
+    openFile(file)
+    await screen.findByRole('slider', { name: 'Action' })
+    expect((await savedReplay()).record).toEqual(record)
+    goTo(20)
+    fireEvent.click(within(log()).getByRole('button', { name: /Branch/ }))
+    closeLog()
+    expect(active()).toHaveAccessibleName(/, 60 damage/)
+  })
+})
+
+describe('on a finished Live import', () => {
+  async function importFestivalLead() {
+    openReplay()
+    const live = await screen.findByRole('region', { name: 'Import from PTCG Live' })
+    const select = within(live).getByRole('combobox', { name: 'Sample' })
+    const option = within(select).getByRole<HTMLOptionElement>('option', { name: /Festival Lead/ })
+    fireEvent.change(select, { target: { value: option.value } })
+    fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Start' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish' }))
+    await finished()
+  }
+  /** Your Active's damage by hand at action 30, on a branch with a note. */
+  async function branchAt30() {
+    goTo(30)
+    damageTool('+50')
+    fireEvent.click(active())
+    writeNote('What if')
+    return active().getAttribute('aria-label')!
+  }
+
+  it('a branch is there after a reload, an export and import, and Change answers', async () => {
+    await importFestivalLead()
+    const imported = Number(slider().getAttribute('max'))
+    const board = await branchAt30()
+    expect((await savedSession()).added.imported).toBe(imported)
+    cleanup()
+    await reloadReplay()
+    await finished()
+    expect(active()).toHaveAccessibleName(board.replace(/, tap: .*/, ''))
+
+    const file = await exportReplay()
+    forgetSaved()
+    goHome()
+    await screen.findByRole('button', { name: 'Open a file' })
+    openFile(file)
+    await finished()
+    const opened = await savedSession()
+    expect(opened.added.record.nodes).toHaveLength(imported + 1)
+    expect(opened.notes).toEqual([{ node: imported, text: 'What if' }])
+
+    // The same answers again: the branch and its note stay.
+    pickMenuItem('File', 'Change answers')
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish' }))
+    await finished()
+    await waitFor(async () => expect((await savedSession()).anchors).toBeUndefined())
+    const after = await savedSession()
+    expect(after.added.record.nodes).toHaveLength(imported + 1)
+    expect(after.added.record.nodes[imported].parent).toBe(29)
+    expect(after.notes).toEqual([{ node: imported, text: 'What if' }])
+  })
+
+  it('everything taken back leaves the import as it was', async () => {
+    await importFestivalLead()
+    await branchAt30()
+    fireEvent.click(undo())
+    const session = await savedSession()
+    expect(session.added).toBeUndefined()
+    expect(session.notes).toEqual([])
+  })
+
+  it('a branch is there through a share link', async () => {
+    await importFestivalLead()
+    const board = await branchAt30()
+    const imported = Number((await savedSession()).added.imported)
+    // The server: one link, holding what was uploaded.
+    let body: ArrayBuffer | null = null
+    const cards = fixtureFetch(cardsJson)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (!url.startsWith('/api/share')) return cards(input as string)
+        if (init?.method === 'POST') {
+          body = init.body as ArrayBuffer
+          return Response.json({ id: 'abcdefghijk', token: 'secret' })
+        }
+        return new Response(body)
+      }),
+    )
+    pickMenuItem('File', 'Share link…')
+    fireEvent.click(within(shareDialog()).getByRole('button', { name: 'Create link' }))
+    await within(shareDialog()).findByRole('textbox', { name: 'Link' })
+    await waitFor(async () => expect((await allSaved())[0].shares).toHaveLength(1))
+    // Another browser: nothing saved. The link opens at the branch.
+    forgetSaved()
+    cleanup()
+    openReplay(`/s/abcdefghijk?at=${imported}`)
+    await screen.findByRole('slider', { name: 'Action' }, { timeout: 5000 })
+    expect(active()).toHaveAccessibleName(board.replace(/, tap: .*/, ''))
+    expect((await savedSession()).added.imported).toBe(imported)
+  })
+})

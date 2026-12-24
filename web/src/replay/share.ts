@@ -2,7 +2,7 @@
 // its content's fingerprint, and the upload that makes one. The upload is the Replay file
 // File ▸ Export writes, gzipped; the server answers its id and the token that stops it.
 import type { GameRecord } from '../game/solver.ts'
-import { replayFileValue } from './replayFile.ts'
+import { FIRST_VERSION, replayFileValue } from './replayFile.ts'
 import type { Session } from './session.ts'
 
 /** A link a Saved Replay was shared as or opened from. Kept with the Saved Replay in this
@@ -34,10 +34,11 @@ function hash53(text: string): string {
 }
 
 /** The fingerprint of a Replay's content: a hash of its Replay file without its name, so
- *  renaming, starring and the position left at don't change it. */
+ *  renaming, starring and the position left at don't change it. Nor does the file's version (it is
+ *  hashed as the first one's), so links made before a format change still match. */
 export function contentFingerprint(name: string, session: Session, made?: GameRecord): string {
   const { name: _name, ...rest } = replayFileValue(name, session, made) as { name: string }
-  return hash53(JSON.stringify(rest))
+  return hash53(JSON.stringify({ ...rest, version: FIRST_VERSION }))
 }
 
 /** The newest link this browser made for content with this fingerprint, or null. */

@@ -56,6 +56,9 @@ export interface Viewer {
   focus: Focus | null
   /** What the focus outline means, for screen readers ("changed by this action"). */
   hitText: string
+  /** Set while a by-hand tool is picked (docs/adding-plays.md): a tap on a Pokémon in play (by
+   *  its bottom card) uses it instead of opening the close-up. `text` says what it does. */
+  tap: { text: string; use(pokemon: number): void } | null
   /** Set while the board shows a question's options. */
   pick: BoardPick | null
   side(player: number): Side

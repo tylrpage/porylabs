@@ -18,9 +18,11 @@ import { useCardDb } from '../cards/useCardDb.ts'
 import { analysisCards, analysisRunner } from '../game/analysis.ts'
 import {
   bothPlayers,
+  findPokemon,
   focusOf,
   isNewGameFromYourDecklist,
   lineThrough,
+  parentOf,
   passiveOpponent,
   playerName,
   type Focus,
@@ -35,6 +37,7 @@ import {
   type State,
 } from '../game/solver.ts'
 import type { Answer } from '../game/types/Answer'
+import type { Change } from '../game/types/Change'
 import type { ChoiceKey } from '../game/types/ChoiceKey'
 import type { Pick } from '../game/types/Pick'
 import type { Thinning } from '../game/types/Thinning'
@@ -53,6 +56,8 @@ import type { LineShown } from '../replay/lineTree.ts'
 import type { TreePicks } from '../replay/LineTreeView.tsx'
 import { useGoalRuns, type RunSpec } from '../replay/useGoalRuns.ts'
 import Board from '../replay/Board.tsx'
+import { amountText, type ByHandTool } from '../replay/byHand.ts'
+import ByHandPanel, { ByHandBar, ByHandTag } from '../replay/ByHandPanel.tsx'
 import CardFace from '../replay/CardFace.tsx'
 import {
   useViewer,
@@ -100,7 +105,7 @@ import {
   type SavedReplay,
 } from '../replay/replays.ts'
 import YourReplays from '../replay/YourReplays.tsx'
-import { anchorItems, moveToRebuilt } from '../replay/reanchor.ts'
+import { anchorItems, moveAdded, moveToRebuilt } from '../replay/reanchor.ts'
 import {
   isAvailable,
   type NoteAt,
@@ -464,6 +469,7 @@ function ReplaySession({
       view={view}
       tools={tools}
       kept={place}
+      onEdit={(edited) => onChange({ ...replay, ...edited })}
       replayNotes={{ notes: replay.notes, onChange: (notes) => onChange({ ...replay, notes }) }}
       replayGoals={{ goals: replay.goals, onChange: (goals) => onChange({ ...replay, goals }) }}
       report={{ open: reporting, onClose: () => setReporting(false) }}
@@ -475,12 +481,18 @@ type ImportState = Extract<Session, { kind: 'import' }>
 
 type Loss = NonNullable<ImportState['held']>
 
-/** The session's notes and goals moved to the same actions of `record` (Change answers). */
+/** The session's notes, goals and changes by hand moved to the same actions of `record` (Change
+ *  answers): `record` with those changes, and what moved and what didn't. */
 function moveReplayItems(session: ImportState, record: GameRecord) {
   const anchors = session.anchors ?? { notes: [], goals: [] }
+  const { added } = session
+  const moved = moveAdded(added, record)
+  const own = added && { imported: added.imported, nodes: moved.nodes }
   return {
-    notes: moveToRebuilt(session.notes ?? [], anchors.notes, record),
-    goals: moveToRebuilt(session.goals ?? [], anchors.goals, record),
+    notes: moveToRebuilt(session.notes ?? [], anchors.notes, record, own),
+    goals: moveToRebuilt(session.goals ?? [], anchors.goals, record, own),
+    record: moved.record,
+    lostByHand: moved.lost,
   }
 }
 
@@ -490,7 +502,9 @@ function lossSummary(db: CardDb, moved: ReturnType<typeof moveReplayItems>): Los
     `\u201c${text.length > 40 ? `${text.slice(0, 40)}\u2026` : text}\u201d`
   const notes = moved.notes.lost.map((n) => quote(n.text))
   const goals = moved.goals.lost.map((g) => storedWords(db, g.rows, g.groups))
-  return notes.length === 0 && goals.length === 0 ? null : { notes, goals }
+  const byHand = moved.lostByHand
+  if (notes.length === 0 && goals.length === 0 && byHand === 0) return null
+  return { notes, goals, ...(byHand > 0 && { byHand }) }
 }
 
 /** "Finishing will delete 2 notes: ..." for what couldn't move. */
@@ -499,6 +513,7 @@ function LossWarning({ loss }: { loss: Loss }) {
   const parts = [
     loss.notes.length > 0 && `${count(loss.notes.length, 'note')}: ${loss.notes.join(', ')}`,
     loss.goals.length > 0 && `${count(loss.goals.length, 'goal')}: ${loss.goals.join('; ')}`,
+    loss.byHand && `${count(loss.byHand, 'change')} by hand`,
   ].filter(Boolean)
   return (
     <div className="import-note problem warning">
@@ -788,6 +803,8 @@ function ImportSteps({
       ? moveReplayItems(session, result.record)
       : null
   const loss = rebuilt && lossSummary(db, rebuilt)
+  // The finished record: the import's, or once the player added to it, theirs.
+  const finishedRecord = rebuilt?.record ?? session.added?.record ?? result.record
   // What the user was last warned about (set when finishing sent them back) is what shows.
   const warned = lastStep && session.held ? session.held : loss
   const finishWarning = stage !== 'done' && warned && <LossWarning loss={warned} />
@@ -832,6 +849,10 @@ function ImportSteps({
       ...session,
       notes: rebuilt.notes.moved,
       goals: rebuilt.goals.moved,
+      added:
+        rebuilt.record === result.record
+          ? undefined
+          : { record: rebuilt.record, imported: result.record.nodes.length },
       anchors: undefined,
       held: undefined,
     })
@@ -874,14 +895,14 @@ function ImportSteps({
     stage === 'done'
       ? bar({
           report: openReport,
-          exportSession: () => ({ session, made: result.record }),
+          exportSession: () => ({ session, made: finishedRecord }),
           changeAnswers: change
             ? () =>
                 go({
                   ...change,
                   anchors: {
-                    notes: anchorItems(session.notes ?? [], result.record),
-                    goals: anchorItems(session.goals ?? [], result.record),
+                    notes: anchorItems(session.notes ?? [], finishedRecord),
+                    goals: anchorItems(session.goals ?? [], finishedRecord),
                   },
                 })
             : undefined,
@@ -1090,11 +1111,17 @@ function ImportSteps({
         key="done"
         db={db}
         solver={solver}
-        record={result.record}
+        record={finishedRecord}
         tools={menu}
         report={report}
         notes={stopNote}
         kept={place}
+        onEdit={({ record, notes, goals }) => {
+          const imported = session.added?.imported ?? result.record.nodes.length
+          // Everything taken back: the import's own record again.
+          const added = record.nodes.length > imported ? { record, imported } : undefined
+          onChange({ ...session, notes, goals, added })
+        }}
         replayNotes={{
           notes: rebuilt ? rebuilt.notes.moved : (session.notes ?? []),
           onChange: (n) => onChange({ ...session, notes: n }),
@@ -1146,6 +1173,7 @@ function Viewer({
   panel,
   report,
   kept,
+  onEdit,
 }: {
   db: CardDb
   solver: Solver
@@ -1180,6 +1208,9 @@ function Viewer({
   report: ViewerReport
   /** A Replay's board: opens at the node it was left on, and says each node it shows. */
   kept?: BoardPlace
+  /** Adding to the record by hand (docs/adding-plays.md); none without this. The notes and goals
+   *  come along: a node taken back takes its own with it. */
+  onEdit?(edited: Replay): void
 }) {
   const wide = useWide()
   // The line shown runs through `tip` (undefined: the main line); `pos` is how many of its
@@ -1370,6 +1401,60 @@ function Viewer({
   const passive = newGame ? passiveOpponent(record) : null
   const onlyNamed = passive !== null && state && nothingDealt(state, passive) ? passive : null
 
+  // Changes by hand, at the node shown (docs/adding-plays.md). Never on a line of a goal's tree,
+  // which is its own record.
+  const [byHandOpen, setByHandOpen] = useState(false)
+  const [tool, setToolPicked] = useState<ByHandTool | null>(null)
+  // Why a tap changed nothing, until the next tap, tool or move.
+  const [tapProblem, setTapProblem] = useState<{ at: NoteAt; text: string } | null>(null)
+  const setTool = (t: ByHandTool | null) => {
+    setTapProblem(null)
+    setToolPicked(t)
+  }
+  const byHandOn = byHandOpen && onEdit !== undefined && !lineView
+  const damageByHand = (pokemon: number, amount: number) => {
+    const mon = state && findPokemon(state, pokemon)
+    if (!mon || !onEdit) return
+    // Never more off than is on it, so the log says what came off.
+    const change: Change =
+      amount > 0
+        ? { type: 'counters', pokemon, count: amount / 10 }
+        : { type: 'heal', pokemon, amount: Math.min(-amount, mon.counters * 10) }
+    const print = state.cards[mon.stack[mon.stack.length - 1]]?.card ?? null
+    if (change.type === 'heal' && change.amount === 0)
+      return setTapProblem({ at: mNode, text: `${cardName(db, print)} has no damage to take off` })
+    try {
+      const edited = solver.addByHand(record, mNode ?? undefined, [change])
+      setTapProblem(null)
+      onEdit({ record: edited, notes: replayNotes?.notes ?? [], goals: goalBook.goals })
+      const added = edited.nodes.length - 1
+      setTip(added)
+      setPos(lineThrough(edited, added).indexOf(added) + 1)
+    } catch (e) {
+      setTapProblem({ at: mNode, text: (e as Error).message })
+    }
+  }
+  // Undo takes back the newest change, only while the line shown holds it: never one out of sight.
+  const newest = record.nodes.length - 1
+  const canUndo =
+    onEdit !== undefined && record.nodes[newest]?.action.type === 'byHand' && mLine.includes(newest)
+  const undo = () => {
+    if (!onEdit) return
+    const edited = { ...record, nodes: record.nodes.slice(0, newest) }
+    const kept = <T extends { node: NoteAt }>(items: T[]) => items.filter((i) => i.node !== newest)
+    setTapProblem(null)
+    // As deleting one does: a new goal may take its number.
+    for (const g of goalBook.goals) if (g.node === newest) goals.forget(g.id)
+    onEdit({
+      record: edited,
+      notes: kept(replayNotes?.notes ?? []),
+      goals: kept(goalBook.goals),
+    })
+    const parent = parentOf(record, newest)
+    setTip(parent ?? undefined)
+    setPos(parent === null ? 0 : lineThrough(edited, parent).indexOf(parent) + 1)
+  }
+
   const goToNode = (node: number) => {
     setLineShown(null)
     setTip(node)
@@ -1518,6 +1603,7 @@ function Viewer({
     else if (key === 'Home') seek(0)
     else if (key === 'End') seek(last)
     else if (key === 'Escape' && lineView) setLineShown(null)
+    else if (key === 'Escape' && byHandOn && tool) setTool(null)
     else return
     e.preventDefault()
   }
@@ -1627,6 +1713,13 @@ function Viewer({
             ? questionFocus
             : (current?.focus ?? null),
         hitText: at === last && questionFocus ? 'in question' : 'changed by this action',
+        tap:
+          byHandOn && tool
+            ? {
+                text: `${amountText(tool.amount)} damage by hand`,
+                use: (pokemon) => damageByHand(pokemon, tool.amount),
+              }
+            : null,
         pick: boardPick,
         side,
         name,
@@ -1800,13 +1893,24 @@ function Viewer({
       <div className={wide ? 'replay-body horizontal' : 'replay-body vertical'}>
         <div className="replay-stage">
           <div className="board-wrap">
+            {byHandOn && (
+              <ByHandBar
+                tool={tool}
+                problem={tapProblem?.at === mNode ? tapProblem.text : null}
+                onCancel={() => setTool(null)}
+              />
+            )}
             {noteBar}
             <Board
+              byHand={byHandOn}
               bottom={bottom}
               onlyNamed={onlyNamed}
               caption={<Caption step={current} newGame={newGame} />}
             />
           </div>
+          {byHandOn && (
+            <ByHandPanel tool={tool} onTool={setTool} onUndo={canUndo ? undo : undefined} />
+          )}
           <div className="replay-controls">
             <Timeline
               steps={steps}
@@ -1869,6 +1973,19 @@ function Viewer({
                   · {at}/{last}
                 </span>
               </span>
+              {onEdit && !lineView && (
+                <button
+                  type="button"
+                  className="by-hand"
+                  aria-pressed={byHandOpen}
+                  onClick={() => {
+                    setTool(null)
+                    setByHandOpen(!byHandOpen)
+                  }}
+                >
+                  By hand
+                </button>
+              )}
               {!wide && (
                 <span className="sheet-buttons">
                   <button type="button" onClick={() => setLogOpen(true)}>
@@ -1963,6 +2080,15 @@ function BetaTag() {
   )
 }
 
+/** The last line folded: its start, its nodes and the states. A change by hand, or its Undo, folds
+ *  only what's new on a long line (a state depends on nothing but the start and the nodes up to
+ *  it, and a record's nodes are never changed in place). */
+let lastFold: {
+  start: GameRecord['start']
+  line: { at: number; node: GameRecord['nodes'][number] }[]
+  states: State[]
+} | null = null
+
 /** The state before any action of `nodes` (a line of `record`), then after each; stops at
  *  the first that fails. `both`: each player's projection, to show each side as its owner
  *  knew it. */
@@ -1977,13 +2103,31 @@ function foldLine(
     node === undefined ? solver.fold({ ...r, nodes: [] }) : solver.fold(r, node)
   const stateAt = (node?: number) =>
     both ? bothPlayers(foldOf(both[0], node), foldOf(both[1], node)) : foldOf(record, node)
-  try {
-    states.push(stateAt())
-    for (const node of nodes) states.push(stateAt(node))
-    return { states, foldError: null }
-  } catch (e) {
-    return { states, foldError: (e as Error).message }
+  if (!both && lastFold?.start === record.start) {
+    const { line, states: was } = lastFold
+    let same = 0
+    while (
+      same < Math.min(nodes.length, was.length - 1) &&
+      line[same].at === nodes[same] &&
+      line[same].node === record.nodes[nodes[same]]
+    )
+      same++
+    states.push(...was.slice(0, same + 1))
   }
+  let foldError: string | null = null
+  try {
+    if (states.length === 0) states.push(stateAt())
+    for (const node of nodes.slice(states.length - 1)) states.push(stateAt(node))
+  } catch (e) {
+    foldError = (e as Error).message
+  }
+  if (!both)
+    lastFold = {
+      start: record.start,
+      line: nodes.map((at) => ({ at, node: record.nodes[at] })),
+      states: [...states],
+    }
+  return { states, foldError }
 }
 
 type Tab = 'log' | 'analysis'
@@ -2044,6 +2188,11 @@ function Caption({ step, newGame }: { step: LogStep | null; newGame: boolean }) 
         {step.actor !== null && (
           <>
             <Player player={step.actor} />:{' '}
+          </>
+        )}
+        {step.byHand && (
+          <>
+            <ByHandTag />{' '}
           </>
         )}
         <Text parts={step.text} />

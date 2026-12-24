@@ -3,7 +3,8 @@
 // JSON: the name and the Replay (record, goals, notes), or an import still at its questions
 // (its log anonymized, deck and answers). A finished import's file is the Replay it made plus
 // its import, so the Replay opened from it still offers Change answers. A bare game record
-// opens too, as a Replay with nothing else. The Replay codes of before (lz-string) aren't read.
+// opens too, as a Replay with nothing else. An import the player added to says how many of the
+// record's nodes are its own (`import.imported`): its record is kept, not made again. The Replay codes of before (lz-string) aren't read.
 import type { GameRecord } from '../game/solver.ts'
 import type { Anchor } from './reanchor.ts'
 import { anonymizeLog, type ImportStage, type Session } from './session.ts'
@@ -15,7 +16,7 @@ const LEGACY_FORMAT = 'porytools-replay'
 const isRecordFormat = (format: unknown) =>
   format === 'porylabs-game' || format === 'porytools-game'
 /** Version 1 was the Replay code's JSON; files start at 2. */
-const FIRST_VERSION = 2
+export const FIRST_VERSION = 2
 
 /** One step of the chain: a file's JSON at one version, brought to the next. It returns the
  *  file as the next version writes it; the chain sets `version` itself. */
@@ -24,7 +25,11 @@ export type ReplayFileStep = (file: Record<string, unknown>) => Record<string, u
 /** The chain that brings an older file up to the current version (docs/replay-viewer.md,
  *  "Old links keep opening"): `STEPS[i]` brings version `2 + i` to `3 + i`, so the current
  *  version is one past the last step. A format change appends its step here. */
-const STEPS: readonly ReplayFileStep[] = []
+const STEPS: readonly ReplayFileStep[] = [
+  // 2 → 3: changes by hand (a record's `byHand` actions, an import's `imported`). A version 2
+  // file has none, so nothing in it changes.
+  (file) => file,
+]
 const VERSION = FIRST_VERSION + STEPS.length
 
 export type ReadFile = { name: string | null; session: Session } | { error: string }
@@ -46,17 +51,19 @@ export function replayFileValue(name: string, session: Session, made?: GameRecor
     const { record, notes, goals } = session.replay
     return { ...head, record, notes, goals: storedGoals(goals) }
   }
-  const { log, deck, prizes, played, answers, stage, at, notes, goals, anchors } = session
+  const { log, deck, prizes, played, answers, stage, at, notes, goals, anchors, added } = session
+  const own = added && { imported: added.imported }
   if (stage === 'done' && made)
     return {
       ...head,
-      record: made,
+      record: added?.record ?? made,
       notes: notes ?? [],
       goals: storedGoals(goals ?? []),
-      import: { log: anonymizeLog(log), deck, prizes, played, answers, stage, at },
+      import: { log: anonymizeLog(log), deck, prizes, played, answers, stage, at, ...own },
     }
   return {
     ...head,
+    ...(added && { record: added.record }),
     import: {
       log: anonymizeLog(log),
       deck,
@@ -68,6 +75,7 @@ export function replayFileValue(name: string, session: Session, made?: GameRecor
       ...(notes && { notes }),
       ...(goals && { goals: storedGoals(goals) }),
       ...(anchors && { anchors }),
+      ...own,
     },
   }
 }
@@ -117,6 +125,12 @@ export function readReplayFile(text: string, steps: readonly ReplayFileStep[] = 
   if (value.import !== undefined) {
     const session = readImport(value.import)
     if (typeof session === 'string') return { error: session }
+    const { imported } = value.import as { imported?: unknown }
+    if (imported !== undefined) {
+      if (!hasRecord || !isCount(imported) || !(imported <= record!.nodes?.length))
+        return { error: damaged('its import can’t be read.') }
+      session.added = { record: record!, imported }
+    }
     // A finished import: its notes and goals are the Replay's, beside the record it made.
     if (session.stage === 'done' && hasRecord) {
       const goals = readGoals(value.goals)
@@ -135,6 +149,7 @@ export function readReplayFile(text: string, steps: readonly ReplayFileStep[] = 
 }
 
 const STAGES: readonly ImportStage[] = ['intro', 'prints', 'questions', 'prizes', 'done']
+const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0
 const isText = (v: unknown): v is string => typeof v === 'string'
 const isList = (v: unknown): v is unknown[] => Array.isArray(v)
 const isObject = (v: unknown): v is Record<string, unknown> =>

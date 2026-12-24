@@ -312,14 +312,15 @@ and Start over.
   stored), deck and answers, so the Replay opened from it still offers Change answers; one
   made before that has none and opens as a plain Replay. Copy Replay, Paste a Replay and the old codes' reader go (no
   outside users). Decklist links in the URL stay.
-  Built (`web/src/replay/replayFile.ts`): `{format: "porylabs-replay", version: 2, name, …}`
-  (version 1 was the code's JSON, not read) with `record`, `notes` and `goals` (goals as
+  Built (`web/src/replay/replayFile.ts`): `{format: "porylabs-replay", version: 3, name, …}`
+  (version 1 was the code's JSON, not read; 3 added changes by hand) with `record`, `notes` and `goals` (goals as
   stored, without their page numbering), or `import` holding the log (anonymized when
   written), deck, prizes, played prints, answers, stage and question, plus the notes, goals
   and anchors an import carries back to its questions after Change answers. A finished import
   writes the Replay it made (`record`, `notes`, `goals`) and `import` with `stage: "done"`
   (log, deck, prizes, played prints, answers); read back, it is the finished import again,
-  with those notes and goals. A bare game record file opens too, as a Replay with nothing else,
+  with those notes and goals. An import the player added to (`docs/adding-plays.md`) also writes
+  `import.imported`, how many of the record's nodes are its own: read back, that record is kept. A bare game record file opens too, as a Replay with nothing else,
   named "Replay · Dec 17". Refused with a message: not JSON or not a Replay file ("This isn't a
   porylabs Replay file."), a newer version, goals this version can't read, a damaged record or
   import. **Open a file** and a drop on the list take any number of files. One file opens at
@@ -469,7 +470,8 @@ link** dialog:
 Built (M6.5 03, `web/src/replay/ShareDialog.tsx`, the fingerprint and upload in
 `web/src/replay/share.ts`): File ▸ Share link… sits right after Export (both only where Export
 shows). The fingerprint is cyrb53 (53 bits, 14 hex digits) of the Replay file's JSON without
-`name`; an import at its questions counts its `stage` and `at` as content, as its file does.
+`name`, its `version` hashed as 2 whatever it is, so a format change alone doesn't unmatch older
+links; an import at its questions counts its `stage` and `at` as content, as its file does.
 The dialog shows the newest link with a token whose fingerprint matches; else Create link
 posts the file gzipped (`CompressionStream`, `Content-Type: application/gzip`) to
 `/api/share` and adds `{ id, fingerprint, when, token }` to the Saved Replay's `shares` as soon
@@ -530,7 +532,8 @@ question says why, adding "The Replay wasn't deleted."
 **Old links keep opening.** `readReplayFile` brings a file of any older version up to the
 current one through a chain of steps, one per version (v2 → v3, v3 → v4, …); each format
 change adds its step and a test that opens a kept fixture file of the old version. Only
-version 2 exists so far, so the chain starts empty. A file of a newer version is refused, as
+versions 2 and 3 exist so far; 2 → 3 changes nothing in a file (changes by hand are new). A file
+of a newer version is refused, as
 before.
 
 To change the format (`web/src/replay/replayFile.ts`):

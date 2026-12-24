@@ -144,7 +144,10 @@ mod tests {
         assert_eq!(refused(Some(end), remove(theirs, 10)), nothing);
         assert_eq!(refused(Some(end), add(theirs, 0)), nothing);
         assert_eq!(refused(Some(end), Vec::new()), nothing);
-        assert_eq!(refused(Some(end + 9), add(theirs, 1)), format!("no node {}", end + 9));
+        assert_eq!(
+            refused(Some(end + 9), add(theirs, 1)),
+            format!("no node {}", end + 9)
+        );
     }
 
     #[test]

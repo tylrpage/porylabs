@@ -2604,3 +2604,66 @@ input.replay-title {
   display: block;
   margin: 0.2rem 0;
 }
+
+/* Changes by hand (docs/adding-plays.md, "The layout"). By hand is dashed everywhere, a play
+   solid (docs/ux-guidelines.md), and always in words too. */
+.by-hand-tag {
+  padding: 0 0.35em;
+  border: 1px dashed currentColor;
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
+button.by-hand {
+  /* Square, with the dashes as its only edge: a cut corner's edge is a solid gradient. */
+  --cut: 0rem;
+  --edge: transparent;
+  border: 1px dashed var(--accent-line);
+}
+
+button.by-hand[aria-pressed='true'] {
+  --fill: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+/* What the next tap does, over the board. One height with or without Cancel. */
+.by-hand-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  height: 1.9rem;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* Under the board: three rows, each as tall when empty. */
+.by-hand-panel {
+  flex: none;
+  display: grid;
+  grid-template-rows: repeat(3, 2rem);
+  gap: 0.3rem;
+}
+
+.by-hand-row {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+/* The dashed frame while By hand is on, inside the board's edge so nothing moves. */
+.board-box.by-hand-on {
+  outline: 2px dashed var(--accent-line);
+  outline-offset: -2px;
+}
+
+.mon.by-hand-target .mon-card {
+  outline: 2px dashed var(--accent-line);
+  outline-offset: 1px;
+}

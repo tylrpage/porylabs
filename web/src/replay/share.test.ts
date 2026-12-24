@@ -1,7 +1,9 @@
 // Share links (docs/replay-viewer.md, "Share links (M6.5)"): the content's fingerprint, and the
 // upload of the gzipped Replay file.
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import keptV2 from './fixtures/replay-v2.porylabs.json?raw'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
+import { readReplayFile } from './replayFile.ts'
 import type { Session } from './session.ts'
 import {
   contentFingerprint,
@@ -34,6 +36,14 @@ describe('the content fingerprint', () => {
     expect(contentFingerprint('Game 1', session(replay))).toBe(
       contentFingerprint('Renamed', session(replay)),
     )
+  })
+
+  it('is what version 2 made for the same content, so links shared before still match', () => {
+    const read = readReplayFile(keptV2)
+    if ('error' in read) throw new Error(read.error)
+    // Worked out by the site's code of version 2, before changes by hand.
+    const made = JSON.parse(keptV2).record
+    expect(contentFingerprint('Any name', read.session, made)).toBe('14ffd1b5b694a2')
   })
 
   it('changes when a note, a goal or an answer changes', () => {

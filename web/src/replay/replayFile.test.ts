@@ -67,6 +67,8 @@ const importing: Extract<Session, { kind: 'import' }> = {
   at: 1,
 }
 
+const game = (replay as Extract<Session, { kind: 'replay' }>).replay
+
 describe('Replay files', () => {
   it('reads back a Replay whole: its name, record (branches included), goals and notes', () => {
     const text = writeReplayFile('Pikachu ex · Dec 17', replay)
@@ -75,7 +77,7 @@ describe('Replay files', () => {
 
   it('is plain, versioned JSON', () => {
     const value = JSON.parse(writeReplayFile('A', replay))
-    expect(value).toMatchObject({ format: 'porylabs-replay', version: 2, name: 'A' })
+    expect(value).toMatchObject({ format: 'porylabs-replay', version: 3, name: 'A' })
     // Goal ids are the page's own numbering: the file doesn't keep them.
     expect(value.goals[0].id).toBeUndefined()
   })
@@ -149,9 +151,31 @@ describe('Replay files', () => {
   })
 
   it('refuses a file from a newer version, saying so', () => {
-    const value = { ...JSON.parse(writeReplayFile('A', replay)), version: 3 }
+    const value = { ...JSON.parse(writeReplayFile('A', replay)), version: 4 }
     expect(readReplayFile(JSON.stringify(value))).toEqual({
       error: 'This Replay file is from a newer version of porylabs and can’t be opened here.',
+    })
+  })
+
+  it('reads back an import the player added to, finished or while its answers change', () => {
+    const { record } = game
+    const added = { record, imported: 1 }
+    for (const stage of ['done', 'questions'] as const) {
+      const session: Session = { ...importing, stage, notes: [], goals: [], added }
+      const read = readReplayFile(writeReplayFile('Added', session, record))
+      expect(read).toEqual({
+        name: 'Added',
+        session: { ...session, log: anonymizeLog(pasted) },
+      })
+    }
+  })
+
+  it('refuses an import that claims more nodes than its record has', () => {
+    const added = { record: game.record, imported: 1 }
+    const value = JSON.parse(writeReplayFile('A', { ...importing, stage: 'done', added }))
+    value.import.imported = 9999
+    expect(readReplayFile(JSON.stringify(value))).toEqual({
+      error: expect.stringMatching(/damaged/),
     })
   })
 

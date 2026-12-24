@@ -3,6 +3,7 @@
 // the current action).
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { unsupportedLabel } from '../cards/support.ts'
+import { ByHandTag } from './ByHandPanel.tsx'
 import CardFace from './CardFace.tsx'
 import { useViewer } from './context.ts'
 import { cardName, partsText, type Described, type LogStep } from './steps.ts'
@@ -181,7 +182,7 @@ export default function Log({
             {entry({
               node: s.node,
               pos,
-              jumpLabel: `Go to action ${pos}: ${s.actor !== null ? `${v.name(s.actor)}: ` : ''}${partsText(v.db, s.text)}`,
+              jumpLabel: `Go to action ${pos}: ${s.actor !== null ? `${v.name(s.actor)}: ` : ''}${s.byHand ? 'By hand: ' : ''}${partsText(v.db, s.text)}`,
               thumb: s.main ? (
                 <button
                   type="button"
@@ -200,6 +201,11 @@ export default function Log({
                   {s.actor !== null && (
                     <>
                       <Player player={s.actor} />:{' '}
+                    </>
+                  )}
+                  {s.byHand && (
+                    <>
+                      <ByHandTag />{' '}
                     </>
                   )}
                   <Text parts={s.text} />
