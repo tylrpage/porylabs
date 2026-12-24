@@ -270,6 +270,12 @@ what is left in the deck. Until 2026-12-24 they were counted together there, and
 worked by hand in `draw_groups.rs`), or could have come out too high. The keys of what the search keeps, of a position and of a draw,
 still counted them together until #321 (`evenly_prized`; 0.14245, not 1/7, there too).
 
+**Accepted** (owner, 2026-12-24, #288): before that first look, two ignored cards not yet seen going into the deck count as alike even when one
+is the only unseen copy and the other has more. Put back and drawn again, the only copy is known to be the same card, which says a little
+more about the prizes, so in theory the odds could be slightly too high. No board shows it. The general rule would be that two hands are alike
+only when swapping their cards can't change what the player could learn about the prizes. Always telling these cards apart changed none of 34
+answers compared and made the search far slower, so it isn't done.
+
 **The bound** (`bound.rs`) is the most a position can still be worth: the chance that as many of the goal's
 cards as it counts aren't stuck in the prizes, weighed as the engine's own chance for the prizes is. It ends a
 position before any play is tried when it can't beat what another play is worth (0% when every copy is
