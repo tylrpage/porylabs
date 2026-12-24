@@ -108,7 +108,14 @@ export default function DrillQuestion({
         <CardChoices drill={drill} db={db} answer={answer} onAnswer={onAnswer} />
       ) : !isDeck ? (
         isUpTo4(drill) ? (
-          <PickedCount drill={drill} answer={answer} onAnswer={onAnswer} />
+          <Options
+            drill={drill}
+            options={[0, 1, 2, 3, 4].map((n) => ({ value: n, label: n }))}
+            answer={answer}
+            onAnswer={onAnswer}
+            className="counts"
+            keys="as labelled"
+          />
         ) : (
           <TypedCount asks={asks} drill={drill} answer={answer} onAnswer={onAnswer} />
         )
@@ -123,6 +130,7 @@ export default function DrillQuestion({
           answer={answer}
           onAnswer={onAnswer}
           className="decks"
+          keys="numbered"
         />
       ) : (
         <TypedDeck asks={asks} drill={drill} decks={decks} answer={answer} onAnswer={onAnswer} />
@@ -240,6 +248,7 @@ function Options({
   answer,
   onAnswer,
   className = '',
+  keys,
   children,
 }: {
   drill: Drill
@@ -247,25 +256,53 @@ function Options({
   answer: Answer | undefined
   onAnswer: (answer: Answer) => void
   className?: string
+  /** Number keys pick them too: from 1, with the number on each, or a count by its own. */
+  keys?: 'numbered' | 'as labelled'
   children?: ReactNode
 }) {
   const isDone = answer !== undefined
+  const keyOf = (i: number) => keys && (keys === 'numbered' ? `${i + 1}` : `${options[i].value}`)
+  const press = useLatest((key: string) => {
+    const at = options.findIndex((_, i) => keyOf(i) === key)
+    if (at >= 0) onAnswer(options[at].value)
+  })
+  const hasKeys = !!keys && !isDone
+  useEffect(() => {
+    if (!hasKeys) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return
+      // Not while typing somewhere else, or with a card open.
+      if (e.target instanceof Element && e.target.closest('input, textarea, select, dialog')) return
+      press.current(e.key)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [hasKeys, press])
   return (
     <div className={`drill-options ${className}`}>
-      {options.map(({ value, label, share, open }) => {
+      {options.map(({ value, label, share, open }, i) => {
         const right = isRight(drill, value)
         const shows = isDone && (right || value === answer)
         return (
           <button
             key={value}
             type="button"
+            aria-keyshortcuts={keyOf(i)}
             className={shows ? (right ? 'right' : 'wrong') : undefined}
             disabled={isDone && !open}
             onClick={() => (isDone ? open?.() : onAnswer(value))}
           >
             {/* The spaces are for screen readers: the parts are apart anyway. */}
-            {shows && <Mark right={right} />} {label}{' '}
-            {isDone && share && <span className="drill-share">{share}</span>}
+            {shows ? (
+              <Mark right={right} />
+            ) : (
+              keys === 'numbered' && (
+                <span className="drill-key" aria-hidden="true">
+                  {keyOf(i)}
+                </span>
+              )
+            )}{' '}
+            {label} {isDone && share && <span className="drill-share">{share}</span>}
           </button>
         )
       })}
@@ -306,6 +343,7 @@ function CardChoices({
         answer={answer}
         onAnswer={onAnswer}
         className="cards"
+        keys="numbered"
       />
       {opened && <CloseUp print={opened} db={db} onClose={() => setOpened(undefined)} />}
     </>
@@ -382,40 +420,6 @@ function TypedDeck({
         <p className="muted">No deck by that name</p>
       )}
     </>
-  )
-}
-
-/** How many of a card, 0 to 4: a click, or its number key (owner, 2026-12-24). */
-function PickedCount({
-  drill,
-  answer,
-  onAnswer,
-}: {
-  drill: Drill
-  answer: Answer | undefined
-  onAnswer: (answer: Answer) => void
-}) {
-  const isDone = answer !== undefined
-  const pick = useLatest(onAnswer)
-  useEffect(() => {
-    if (isDone) return
-    const onKey = (e: KeyboardEvent) => {
-      if (!/^[0-4]$/.test(e.key) || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return
-      // Not while typing somewhere else, or with a card open.
-      if (e.target instanceof Element && e.target.closest('input, textarea, select, dialog')) return
-      pick.current(Number(e.key))
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [isDone, pick])
-  return (
-    <Options
-      drill={drill}
-      options={[0, 1, 2, 3, 4].map((n) => ({ value: n, label: n }))}
-      answer={answer}
-      onAnswer={onAnswer}
-      className="counts"
-    />
   )
 }
 

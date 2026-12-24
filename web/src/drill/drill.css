@@ -207,6 +207,20 @@
   display: block;
   margin-top: 0.35rem;
 }
+/* The key that picks it, as wide as the mark that takes its place. */
+.drill-key {
+  flex: none;
+  width: 1em;
+  color: var(--muted);
+  font-size: 1em;
+  line-height: 1;
+  text-align: center;
+}
+@media (hover: none) {
+  .drill-key {
+    display: none;
+  }
+}
 .drill-share {
   margin-left: auto;
   font-weight: 700;

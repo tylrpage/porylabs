@@ -252,6 +252,30 @@ describe('the daily', () => {
     }
   })
 
+  it('numbers the choices, and picks one with its key (owner, 2026-12-24)', async () => {
+    const [first] = file.dailies
+    const before = first.questions
+    const choices = ['Alakazam', 'Crustle', 'Dragapult', 'Greninja']
+    first.questions = [
+      {
+        ...typed,
+        difficulty: 'easy',
+        question: { ...typed.question, choices, odds: [0, 0, 1, 0], misfits: [] },
+      },
+    ]
+    try {
+      await open()
+      const third = await screen.findByRole('button', { name: 'Dragapult' })
+      expect(third).toHaveTextContent('3 Dragapult')
+      for (const key of ['0', '5']) fireEvent.keyDown(document.body, { key })
+      expect(screen.getByRole('status')).toBeEmptyDOMElement()
+      fireEvent.keyDown(document.body, { key: '3' })
+      expect(screen.getByRole('status')).toHaveTextContent('Right')
+    } finally {
+      first.questions = before
+    }
+  })
+
   it('says a fun fact only once answered, apart from the why', async () => {
     await open()
     await pickCrustle()
