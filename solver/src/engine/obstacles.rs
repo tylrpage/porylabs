@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::card_data::{Card, Cards, HP_READS, MAX_ACE_SPECS, MAX_COPIES};
+use crate::card_data::{Card, Cards, HP_READS, MAX_ACE_SPECS, MAX_COPIES, mentions};
 use crate::cards;
 use crate::game::action::ActionKind;
 use crate::game::queries::{bench_limit, tool_limit};
@@ -77,17 +77,30 @@ pub fn obstacles(
     node: Option<usize>,
     asker: Player,
 ) -> Result<Vec<Obstacle>, RecordError> {
-    let state = fold(record, node)?;
-    let table = Session::on_table(cards, record.start.clone(), record.viewpoint, state, asker);
-    Ok(table.obstacles(asker))
+    let table = |node| -> Result<Session, RecordError> {
+        let (start, state) = (record.start.clone(), fold(record, node)?);
+        Ok(Session::on_table(cards, start, record.viewpoint, state, asker))
+    };
+    let here = table(node)?;
+    // The Knock Outs the game itself brought: due after its last action, before any changes by hand since.
+    let mut actions = here.state.history.iter().rev();
+    let last = actions.find(|step| !matches!(step.action.kind, ActionKind::ByHand));
+    let due = match last {
+        Some(step) if !matches!(step.action.kind, ActionKind::SetUp { .. }) => {
+            table(Some(step.node))?.no_hp()
+        }
+        _ => Vec::new(),
+    };
+    Ok(here.obstacles(asker, &due))
 }
 
 impl Session<'_> {
-    fn obstacles(&self, asker: Player) -> Vec<Obstacle> {
+    /// `due`: the Pokémon (by bottom card) the game left with no HP, which the engine Knocks Out next.
+    fn obstacles(&self, asker: Player, due: &[Id]) -> Vec<Obstacle> {
         let mut out = self.not_known(asker);
         for player in [asker, 1 - asker] {
             out.extend(self.deck_rules_broken(player));
-            out.extend(self.limits_broken(player));
+            out.extend(self.limits_broken(player, due));
         }
         out.sort_by_key(|one| !one.stops);
         out
@@ -176,7 +189,7 @@ impl Session<'_> {
     }
 
     /// The engine's limits `player`'s side of the table is over.
-    fn limits_broken(&self, player: Player) -> Vec<Obstacle> {
+    fn limits_broken(&self, player: Player, due: &[Id]) -> Vec<Obstacle> {
         let state = &self.state;
         let side = &state.players[player as usize];
         let mut out = Vec::new();
@@ -194,9 +207,8 @@ impl Session<'_> {
                 count: side.bench.len() as u32,
                 limit: limit as u32,
             };
-            let raises = |text: &str| text.contains("have up to") && text.contains("bench");
             let benched = side.bench.iter().map(|pk| pk.stack[0]).collect();
-            over(kind, benched, self.unread_in_play(raises));
+            over(kind, benched, self.unread_in_play(raises_bench));
         }
         let pokemon = || side.active.iter().chain(&side.bench);
         for pk in pokemon() {
@@ -208,38 +220,40 @@ impl Session<'_> {
                     count: tools as u32,
                     limit: limit as u32,
                 };
-                let raises = |text: &str| text.contains("have up to") && text.contains("tool");
-                over(kind, vec![pk.stack[0]], self.unread_in_play(raises));
+                over(kind, vec![pk.stack[0]], self.unread_in_play(raises_tools));
             }
         }
         if state.phase == Phase::Play && pokemon().next().is_none() {
             out.push(stopping(ObstacleKind::NoPokemon, player, Vec::new()));
         }
-        out.extend(pokemon().filter_map(|pk| self.no_hp_left(player, pk)));
+        out.extend(pokemon().filter_map(|pk| self.no_hp_left(player, pk, due)));
         out
     }
 
-    /// Whether the Pokémon has no HP left, which the engine never waits at: it Knocks it Out first. After an
-    /// action of the game that is what happens next, so it is in nobody's way unless an unread card might
-    /// give it more HP. On a table placed or changed by hand no action of the game brought it there.
-    fn no_hp_left(&self, player: Player, pk: &Pokemon) -> Option<Obstacle> {
+    /// The Pokémon in play with no HP left, by bottom card.
+    fn no_hp(&self) -> Vec<Id> {
+        let players = self.state.players.iter();
+        let pokemon = players.flat_map(|p| p.active.iter().chain(&p.bench));
+        let out = pokemon.filter(|pk| hp(self, pk.stack[0]).is_some_and(|hp| pk.counters * 10 >= hp));
+        out.map(|pk| pk.stack[0]).collect()
+    }
+
+    /// Whether the Pokémon has no HP left, which the engine never waits at: it Knocks it Out first. When the
+    /// game brought that (`due`), it is what happens next, so it is only said, and only when an unread card might
+    /// change the HP. Else the engine can't hold the table asked about, whatever that card does: it stops.
+    fn no_hp_left(&self, player: Player, pk: &Pokemon, due: &[Id]) -> Option<Obstacle> {
         let hp = hp(self, pk.stack[0])?;
         let damage = pk.counters * 10;
         if damage < hp {
             return None;
         }
-        let latest = self.state.history.last().map(|step| &step.action.kind);
-        let by_hand = matches!(latest, Some(ActionKind::SetUp { .. } | ActionKind::ByHand));
-        let might_change = self.unread_in_play(|text| {
-            let read = HP_READS.iter();
-            let text = read.fold(text.to_string(), |text, phrase| text.replace(phrase, ""));
-            text.contains(" hp")
-        });
-        if !by_hand && might_change.is_empty() {
+        let stops = !due.contains(&pk.stack[0]);
+        let might_change = self.unread_in_play(changes_hp);
+        if !stops && might_change.is_empty() {
             return None;
         }
         Some(Obstacle {
-            stops: by_hand,
+            stops,
             might_change,
             ..stopping(ObstacleKind::NoHpLeft { hp, damage }, player, vec![pk.stack[0]])
         })
@@ -266,6 +280,24 @@ fn stopping(what: ObstacleKind, player: Player, cards: Vec<Id>) -> Obstacle {
         might_change: Vec::new(),
         stops: true,
     }
+}
+
+// What a text (in lowercase) might change. `the_texts_that_change_a_limit_are_the_ones_known` reads them on every
+// card, so a wording they miss fails there.
+
+fn raises_bench(text: &str) -> bool {
+    text.contains("have up to") && text.contains("bench")
+}
+
+fn raises_tools(text: &str) -> bool {
+    text.contains("have up to") && text.contains("tool")
+}
+
+fn changes_hp(text: &str) -> bool {
+    /// Besides `HP_READS`, which the importer reads Knock Outs by: "has full HP and would be Knocked Out" changes
+    /// those, and no HP.
+    const ONLY_READ: [&str; 3] = ["full hp", "least hp", "'s hp"];
+    mentions(text, " hp", &[HP_READS, &ONLY_READ].concat())
 }
 
 /// The card's text the engine doesn't apply, in lowercase.
@@ -513,5 +545,59 @@ mod tests {
         let active = crate::game::Taken::Pokemon { card: 100 };
         record = crate::game::move_by_hand(&record, Some(0), &active, Zone::Discard).unwrap();
         assert_eq!(found(&record), [stopping(ObstacleKind::NoPokemon, 0, vec![])]);
+    }
+
+    /// A Knock Out due after an attack is the game's own, and stays so after a change by hand to something else.
+    #[test]
+    fn a_knock_out_the_game_brought_is_not_in_the_way() {
+        let json = include_str!("../../tests/fixtures/engine-knock-out.json");
+        let game = Record::from_json(json).unwrap();
+        let attack = |n: &usize| matches!(game.nodes[*n].action.kind, ActionKind::Attack { .. });
+        let node = (0..game.nodes.len()).rev().find(attack).unwrap();
+        let state = fold(&game, Some(node)).unwrap();
+        let out = state.players[1].active.as_ref().unwrap().stack[0];
+        let mine = state.players[0].active.as_ref().unwrap().stack[0];
+        let at = |record: &Record, node| obstacles(cards(), record, Some(node), 0).unwrap();
+        assert_eq!(at(&game, node), []);
+        let on = |pokemon, count| {
+            let change = vec![ChangeKind::Counters { pokemon, count }];
+            add_by_hand(&game, Some(node), change).unwrap()
+        };
+        assert_eq!(at(&on(mine, 1), game.nodes.len()), []);
+        // One of yours left with none by hand is.
+        let found = at(&on(mine, 99), game.nodes.len());
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].stops && found[0].cards == [mine] && mine != out);
+    }
+
+    /// Every Standard card, so a new set's wording is noticed. HP is changed by "gets +30 HP"; a number of Benched
+    /// Pokémon or Tools by "can have" or "may have".
+    #[test]
+    fn the_texts_that_change_a_limit_are_the_ones_known() {
+        let (mut wrong, mut bench, mut tools) = (Vec::new(), Vec::new(), Vec::new());
+        for card in testing::real_cards().iter() {
+            let text = card.all_text();
+            let words: Vec<&str> = text.split([' ', '.', ',']).collect();
+            let gets = words
+                .windows(3)
+                .any(|w| w[0].starts_with("get") && w[1].starts_with(['+', '-']) && w[2] == "hp");
+            if changes_hp(text) != gets {
+                wrong.push(format!("{} {}: HP: {text}", card.id, card.name));
+            }
+            let says = |phrases: &[&str]| phrases.iter().any(|phrase| text.contains(phrase));
+            let number = says(&["can have", "may have", "can't have"]);
+            // "you may have your opponent reveal their hand"
+            if number && !text.contains("may have your opponent") {
+                if text.contains("bench") {
+                    bench.push((card.name.as_str(), raises_bench(text)));
+                }
+                if text.contains("pokémon tool") {
+                    tools.push((card.name.as_str(), raises_tools(text)));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+        assert_eq!(bench, [("Area Zero Underdepths", true)]);
+        assert_eq!(tools, [("Rotom ex", true)]);
     }
 }

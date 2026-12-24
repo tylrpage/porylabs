@@ -292,9 +292,10 @@ in words, with a button that outlines the card or place on the board.
   the same `MAX_COPIES` and `Card::copies_are_limited`.
 - **The Bench and Tools** are held against `bench_limit` and `tool_limit`. Over one of them, an unread card in play whose text
   says "have up to" and names the Bench, or Tools, makes the limit not known: the card is named and the analysis stays on.
-- **No HP left** is damage at or over the engine's own HP for the Pokémon. After an action of the game the engine Knocks it Out next,
-  so that is a real position and nothing is said. On a board, or after a change by hand, nothing in the game brought it there, so the
-  analysis is off. An unread card in play whose text speaks of HP is named either way.
+- **No HP left** is damage at or over the engine's own HP for the Pokémon. When an action of the game left it so, the engine
+  Knocks it Out next: a real position, whatever was changed by hand since. Otherwise a board or a change by hand
+  put it there, and the analysis is off, since the engine would Knock it Out before anything is asked. An unread card in play
+  whose text changes HP is named either way.
 - **No Pokémon in play** for either player: the game is over.
 - A card is **unread** here when it has no card file, or for the parts its card file leaves out.
 

@@ -74,7 +74,7 @@ export function obstacleView(
         ]
       case 'noHpLeft':
         return [
-          `${possessive(who)} ${nameOf(cards[0])} has no HP left: ${what.damage} damage on ${what.hp} HP.${maybe('give it more HP')}${stops ? '' : ' The odds take it as Knocked Out.'}`,
+          `${possessive(who)} ${nameOf(cards[0])} has no HP left: ${what.damage} damage on ${what.hp} HP.${maybe('change its HP')}${stops ? '' : ' The odds take it as Knocked Out.'}`,
           { cards },
         ]
       case 'noPokemon':

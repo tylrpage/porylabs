@@ -21,6 +21,15 @@ pub const MAX_ACE_SPECS: u32 = 1;
 /// of 30").
 pub const HP_READS: &[&str] = &["maximum hp", "remaining hp", " hp or less", " hp or more"];
 
+/// Whether a text (in lowercase) is about `what`, not counting the phrases in `ignore` that mention it without
+/// changing it.
+pub fn mentions(text: &str, what: &str, ignore: &[&str]) -> bool {
+    let left = ignore
+        .iter()
+        .fold(text.to_string(), |text, phrase| text.replace(phrase, ""));
+    left.contains(what)
+}
+
 #[derive(Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Card {
@@ -367,15 +376,7 @@ impl Cards {
         if let Some(&known) = self.mentioned.borrow().get(&key) {
             return known;
         }
-        let answer = if ignore.is_empty() {
-            card.all_text().contains(what)
-        } else {
-            let mut text = card.all_text().to_string();
-            for phrase in ignore {
-                text = text.replace(phrase, "");
-            }
-            text.contains(what)
-        };
+        let answer = mentions(card.all_text(), what, ignore);
         self.mentioned.borrow_mut().insert(key, answer);
         answer
     }
