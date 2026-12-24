@@ -2,7 +2,7 @@
 //! Evolution Pokémon ex in play. The seam is the forward search's odds, against odds worked out by hand from
 //! the card text and against the plain reference (`every_word.rs`), which reads no description.
 
-use super::described::{in_play, used_from_the_hand};
+use super::described::{in_play, plain, searched, used_from_the_hand};
 use super::every_word::{Board, InPlayNow};
 use super::inert::{SOLROCK, SWITCH};
 use super::looking::has;
@@ -117,6 +117,16 @@ fn it_still_evolves_as_the_game_says() {
     has(board(evolves, &[TALONFLAME_EX], &[], 6), there(), 1.0);
 }
 
+/// As `has`, on this thread alone: a card file that stands in for another is only there.
+fn stands(board: Board, goal: Goal, odds: f64) {
+    let s = board.build();
+    let (found, most) = (searched(&s, &goal, None).odds, plain(&s, &goal).unwrap());
+    assert!(
+        close(found, odds) && close(most, odds),
+        "{goal:?}: {found}, the plain reference {most}, not {odds}"
+    );
+}
+
 /// Secret Box needs 3 other cards, and there are 2: Talonflame ex and the turn's draw. Used from the hand, an
 /// Ability leaves its card there, so one that draws 1 is enough; one that Benches its card has to draw 2.
 #[test]
@@ -125,7 +135,7 @@ fn what_it_leaves_in_the_hand_pays_a_cost() {
         let def = used_from_the_hand(provided(in_play_any()).then(does));
         cards::with_instead(def, || {
             let hand = [TALONFLAME_EX, SECRET_BOX];
-            has(
+            stands(
                 board(&[&[AUDINO]], &hand, &[AIR_BALLOON], 9),
                 in_hand(AIR_BALLOON, 1),
                 expected,
@@ -142,25 +152,43 @@ fn in_play_any() -> crate::engine::Condition {
     crate::cards::dsl::in_play(pokemon())
 }
 
-/// The Mega Evolution Pokémon ex is among 7 cards, 2 of them drawn, so its own way holds that often. Put on
-/// top of the deck, a search that Benches an Evolution Pokémon from there always gets it into play. No card
-/// file Benches one from the deck: the Unclassified Item's stands in.
+/// "Once during your turn" where the card stays in the hand: each copy draws 1 of the 10 cards.
 #[test]
-fn from_the_deck_when_its_own_way_may_not_hold() {
-    let mut def: CardDef = cards::of(UNCLASSIFIED_ITEM).unwrap().clone();
-    let benches = search(Deck, evolution_pokemon().of_type(Colorless), up_to(1), Bench);
-    def.effect = CardEffect::Item(benches.then(shuffle_deck()));
-    cards::with_instead(Box::leak(Box::new(def)), || {
-        let with = |stadium| Board {
-            stadium,
-            ..board(
-                &[&[SOLROCK], &[DRAW_2_POKEMON]],
-                &[TALONFLAME_EX, UNCLASSIFIED_ITEM],
-                &[AUDINO],
-                6,
-            )
-        };
-        has(with(None), there(), 2.0 / 7.0);
-        has(with(Some(ACADEMY_AT_NIGHT)), there(), 1.0);
+fn each_copy_that_stays_in_the_hand_is_used_once() {
+    cards::with_instead(used_from_the_hand(draw(1)), || {
+        for copies in [1, 2] {
+            let start = board(&[&[AUDINO]], &vec![TALONFLAME_EX; copies], &[AIR_BALLOON], 9);
+            stands(start, in_hand(AIR_BALLOON, 1), copies as f64 / 10.0);
+        }
+    });
+}
+
+/// The file of this card with another text.
+fn text(print: &str, effect: CardEffect) -> &'static CardDef {
+    let mut def: CardDef = cards::of(print).unwrap().clone();
+    def.effect = effect;
+    Box::leak(Box::new(def))
+}
+
+/// Put on top of the deck by an Item, played only if that helps, for another that Benches a Colorless
+/// Evolution Pokémon from there. No card file's Item does either, so two test-only ones stand in.
+#[test]
+fn it_goes_by_the_deck_when_something_about_its_own_way_may_fail() {
+    let puts = search(Hand, any_card(), exactly(1), DeckTop);
+    let benches = search(Deck, evolution_pokemon().of_type(Colorless), up_to(1), Bench).then(shuffle_deck());
+    let puts = text(UNCLASSIFIED_ITEM, CardEffect::Item(puts.into()));
+    let benches = text(MAY_DISCARD_ITEM, CardEffect::Item(benches));
+    let hand = [TALONFLAME_EX, UNCLASSIFIED_ITEM, MAY_DISCARD_ITEM];
+    let both = |run: &dyn Fn()| cards::with_instead(puts, || cards::with_instead(benches, run));
+    // The Mega Evolution Pokémon ex is among 7 cards, 2 of them drawn: its own way holds that often.
+    both(&|| {
+        let stacks: &[&[&str]] = &[&[SOLROCK], &[DRAW_2_POKEMON]];
+        stands(board(stacks, &hand, &[AUDINO], 6), there(), 1.0);
+        stands(board(stacks, &[TALONFLAME_EX], &[AUDINO], 6), there(), 2.0 / 7.0);
+    });
+    // Its own way costs 4 other cards, and there are 3.
+    let costs = only_if(discard(Hand, 4)).then(put_this_pokemon_onto_your_bench());
+    cards::with_instead(used_from_the_hand(costs), || {
+        both(&|| stands(board(&[&[RIOLU]], &hand, &[], 6), there(), 1.0));
     });
 }

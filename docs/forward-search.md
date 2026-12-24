@@ -157,11 +157,12 @@ either while an effect moves cards between Pokémon (`Returns::between`).
   ends, putting one there helps a draw or a look that helps, whichever card it is. "Can't be played from there" is asked of each Pokémon
   the card may go on: a Riolu Benched this turn may need Lucario from the deck while an older one takes it from the hand.
 - **An Ability used from the hand** (#320, Talonflame ex) is a play of the card where it is used from: the card
-  has to be in the hand, however it gets there, and each copy has its own use. Using it leaves the card in the hand unless
+  has to be in the hand, however it gets there, and each copy has its own use, once a turn while it stays there
+  (`used_from_the_hand_this_turn`, the engine's). Using it leaves the card in the hand unless
   a step moves it, unlike a Trainer card, so what it draws or finds is all gain for a cost to pay (`Play::spends_its_card`).
   A step that moves the card whose text it is from outside play (`How::This` from the hand) brings that card alone, and
   no other card that is like it. A card put into play from another zone is asked whether it could be put there from the hand
-  with nothing else to be so first (`put_there_from_the_hand`): one whose own way has a condition may still be worth
+  by a play that nothing but room can stop (`put_there_from_the_hand`): one whose own way has a condition or a cost may still be worth
   putting on top of the deck for a play that Benches it from there.
 - **Back to where it was**: a card that leaves the hand and comes back is worth moving when a play that helps takes every
   card of the hand that is like it (`How::All`: Carmine's discard, a hand shuffled into the deck). Put on top of the deck,

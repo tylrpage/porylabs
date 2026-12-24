@@ -150,6 +150,39 @@ mod tests {
         assert_checks(&s);
     }
 
+    /// "Once during your turn", for an effect that leaves the card in the hand (no Standard card's does): the
+    /// copy that used it can't again, another can, and it can once it has left the hand and come back.
+    #[test]
+    fn a_card_that_stays_in_your_hand_is_used_once_a_turn() {
+        use crate::cards::dsl::{draw, once_per_turn};
+        use crate::cards::{CardEffect, of};
+        use crate::engine::Outcome;
+        let mut def = of(TALONFLAME_EX).unwrap().clone();
+        let CardEffect::Pokemon(pokemon) = &mut def.effect else {
+            unreachable!("a Pokémon")
+        };
+        pokemon.ability = Some(once_per_turn(draw(1)).used_from_your_hand());
+        with_instead(Box::leak(Box::new(def)), || {
+            let mut s = board(MAKUHITA, &[], &[TALONFLAME_EX, TALONFLAME_EX]);
+            let cards = in_hand(&s, TALONFLAME_EX);
+            s.submit(dive(cards[0])).unwrap();
+            s.call(Outcome::Cards(prints(&[MAKUHITA]))).unwrap();
+            refused(&mut s, dive(cards[0]), Reason::AbilityAlreadyUsed);
+            s.submit(dive(cards[1])).unwrap();
+            s.call(Outcome::Cards(prints(&[MAKUHITA]))).unwrap();
+            assert_eq!(s.submit(dive(cards[1])), Err(Reason::AbilityAlreadyUsed));
+            let to = |zone| {
+                let to = Loc { zone, player: None };
+                let cards = vec![cards[0]];
+                vec![ChangeKind::Move { cards, to }]
+            };
+            let mut back = with_changes(&with_changes(&s, to(Zone::Discard)), to(Zone::Hand));
+            assert_eq!(back.submit(dive(cards[0])), Ok(()));
+            next_turn(&mut s, MAKUHITA);
+            assert_eq!(s.submit(dive(cards[0])), Ok(()));
+        });
+    }
+
     /// A Pokémon that left play is a new one (owner, 2026-11-29).
     #[test]
     fn back_in_your_hand_it_may_be_used_again() {

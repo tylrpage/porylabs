@@ -559,23 +559,23 @@ pub(crate) fn defs() -> Vec<CardDef> {
 
 #[cfg(test)]
 thread_local! {
-    /// What a test plays on this thread in place of the card file of the same print.
-    static INSTEAD: std::cell::Cell<Option<&'static CardDef>> = const { std::cell::Cell::new(None) };
+    /// What a test plays on this thread in place of the card files of the same prints, the newest last.
+    static INSTEAD: std::cell::RefCell<Vec<&'static CardDef>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// Runs `f` with this card file in place of the one of the same print, on this thread.
 #[cfg(test)]
 pub(crate) fn with_instead<T>(def: &'static CardDef, f: impl FnOnce() -> T) -> T {
-    let before = INSTEAD.replace(Some(def));
+    INSTEAD.with_borrow_mut(|all| all.push(def));
     let out = f();
-    INSTEAD.set(before);
+    INSTEAD.with_borrow_mut(|all| all.pop());
     out
 }
 
 /// The effect of the card with this display print, if it has a card file.
 pub fn of(print: &str) -> Option<&'static CardDef> {
     #[cfg(test)]
-    if let Some(def) = INSTEAD.get().filter(|def| def.print == print) {
+    if let Some(def) = INSTEAD.with_borrow(|all| all.iter().rev().find(|def| def.print == print).copied()) {
         return Some(def);
     }
     static DEFS: OnceLock<HashMap<&'static str, CardDef>> = OnceLock::new();

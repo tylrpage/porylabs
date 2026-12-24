@@ -1969,15 +1969,23 @@ impl<'a> Relevance<'a> {
         })
     }
 
-    /// Whether the card in the hand can be put there with nothing else to be so first: by a play that asks for
-    /// no more than room.
+    /// Whether the card in the hand can be put there by a play that nothing but room can stop: no condition,
+    /// no other card it takes from the hand, and nothing its steps read.
     fn put_there_from_the_hand(&self, to: At, i: usize, now: &Now<'a, '_>) -> bool {
         let game = now.game.iter().map(|play| (None, *play));
         let runs = now.runs.iter().flatten().chain(&now.stadium_runs);
         let mut plays = game.chain(runs.map(|run| (run.of, &**run)));
         plays.any(|(of, play)| {
             let puts = |m: &Move| m.from == At::Hand && same_place(m.to, to) && self.takes(m, of, i);
-            play.needs.iter().all(|needs| matches!(needs, Needs::Room(_))) && play.does.moves.iter().any(puts)
+            let mut needs = play.needs.iter().chain(&play.does.needs);
+            let mut from_hand = play
+                .does
+                .moves
+                .iter()
+                .filter(|m| m.whose.yours() && m.from == At::Hand);
+            needs.all(|needs| matches!(needs, Needs::Room(_)))
+                && play.does.moves.iter().any(puts)
+                && from_hand.all(puts)
         })
     }
 

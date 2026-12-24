@@ -65,6 +65,7 @@ use crate::game::queries::{
     abilities_used_this_turn, ability_uses_this_turn, devolved_this_turn, energy_attached_this_turn,
     has_seen_deck, knocked_out_last_turn, paralysis_ends, play_turns, print_named, retreated_this_turn,
     stadium_played_this_turn, stadium_used_this_turn, supporter_played_this_turn, supporter_this_turn,
+    used_from_the_hand_this_turn,
 };
 use crate::game::state::{Phase, Pokemon};
 use crate::game::{Id, Player, State};
@@ -190,6 +191,8 @@ pub(super) struct Table {
     mode: Mode,
     /// Per player: whether a lockout stops them playing Items (`Lockouts::items`).
     items_locked: [bool; 2],
+    /// The cards in either hand that used their Ability from there this turn.
+    used_from_hand: Vec<Id>,
 }
 
 impl<'a> Keys<'a> {
@@ -518,6 +521,7 @@ impl<'a> Keys<'a> {
             pokemon: [side(0), side(1)],
             mode: self.mode(s),
             items_locked: [locks[0].items, locks[1].items],
+            used_from_hand: used_from_the_hand_this_turn(state),
         }
     }
 
@@ -598,6 +602,12 @@ impl<'a> Keys<'a> {
                 key.extend(self.pile(state, pile, mine, mode));
                 key.push(END);
             }
+            // A copy in the hand that used its Ability from there can't again.
+            let used = table.used_from_hand.iter().filter(|id| me.hand.contains(id));
+            let mut used: Vec<u32> = used.map(|&id| self.print(state, id)).collect();
+            used.sort_unstable();
+            key.push(used.len() as u32);
+            key.extend(used);
             key.extend(me.pending.iter().map(|&id| class(id)));
             key.push(END);
             profile!("key: this turn's facts");
@@ -681,7 +691,9 @@ impl<'a> Keys<'a> {
             } else {
                 print
             };
-            return vec![place as u32, p as u32, class];
+            let mut key = vec![place as u32, p as u32, class];
+            key.extend(table.used_from_hand.contains(&id).then_some(END));
+            return key;
         }
         for (p, side) in table.pokemon.iter().enumerate() {
             for (place, d) in side {

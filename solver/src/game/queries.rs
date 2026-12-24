@@ -67,6 +67,27 @@ pub fn abilities_used_this_turn(state: &State) -> Vec<Id> {
     used
 }
 
+/// The cards in a player's hand that used their Ability from there this turn. One that left the hand since
+/// and came back is a new one, as a Pokémon that left play is.
+pub fn used_from_the_hand_this_turn(state: &State) -> Vec<Id> {
+    profile!("query: used_from_the_hand_this_turn");
+    let mut used: Vec<Id> = Vec::new();
+    let from = state.history.partition_point(|step| step.turn < state.turn);
+    for step in &state.history[from..] {
+        if let ActionKind::UseAbility { pokemon, .. } = step.action.kind {
+            used.push(pokemon);
+        }
+        // Its own use may move it too.
+        for (_, moved) in step.action.changes.iter().filter_map(|c| moved_cards(&c.kind)) {
+            for id in moved.ids() {
+                used.retain(|u| *u != id);
+            }
+        }
+    }
+    used.retain(|id| state.players.iter().any(|p| p.hand.contains(id)));
+    used
+}
+
 /// Every Ability use this turn, oldest first: the player, and the card that used it (the
 /// Pokémon's top card then, even if it evolved or left play since). For limits on the
 /// player rather than the Pokémon ("You can't use more than 1 Lunar Cycle Ability each

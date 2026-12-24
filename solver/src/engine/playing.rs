@@ -14,6 +14,7 @@ use crate::game::action::{ActionKind, ChangeKind, Zone};
 use crate::game::queries::{
     abilities_used_this_turn, ability_named_used_this_turn, going_firsts_first_turn,
     stadium_played_this_turn, stadium_used_this_turn, supporter_played_this_turn, tool_limit,
+    used_from_the_hand_this_turn,
 };
 use crate::game::{Id, Player};
 
@@ -202,7 +203,11 @@ pub(super) fn check_ability(s: &Session, player: Player, pokemon: Id) -> Result<
 /// by a command or as it fires: its limits, then its script's conditions.
 pub(super) fn check_use(s: &Session, player: Player, pokemon: Id, ability: &Ability) -> Result<(), Reason> {
     let bottom = crate::engine::turn::bottom(s, player, pokemon);
-    if ability.once_per_turn && abilities_used_this_turn(&s.state).contains(&bottom) {
+    let used = || match ability.used_from {
+        UsedFrom::InPlay => abilities_used_this_turn(&s.state),
+        UsedFrom::Hand => used_from_the_hand_this_turn(&s.state),
+    };
+    if ability.once_per_turn && used().contains(&bottom) {
         return Err(Reason::AbilityAlreadyUsed);
     }
     if let Some(part) = ability.one_per_turn_named
