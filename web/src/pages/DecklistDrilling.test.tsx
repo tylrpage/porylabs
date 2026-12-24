@@ -215,6 +215,43 @@ describe('the daily', () => {
     }
   })
 
+  it('has Next ready for Enter once answered, but not for an Enter held down (owner, 2026-12-24)', async () => {
+    await open()
+    await pickCrustle()
+    const next = screen.getByRole('button', { name: 'Next' })
+    expect(document.activeElement).toBe(next)
+    // fireEvent says false when the key's own action is prevented.
+    expect(fireEvent.keyDown(next, { key: 'Enter', repeat: true })).toBe(false)
+    expect(fireEvent.keyDown(next, { key: 'Enter' })).toBe(true)
+  })
+
+  it('picks a count of 0 to 4 with its number key (owner, 2026-12-24)', async () => {
+    const [first] = file.dailies
+    const before = first.questions
+    first.questions = [
+      {
+        ...energy,
+        type: 'count',
+        question: { ...energy.question, answers: [2], spread: [{ count: 2, share: 1 }] },
+      },
+      typed,
+    ]
+    try {
+      await open()
+      await screen.findByRole('button', { name: '2' })
+      fireEvent.keyDown(document.body, { key: '5' })
+      fireEvent.keyDown(document.body, { key: '2', ctrlKey: true })
+      expect(screen.getByRole('status')).toBeEmptyDOMElement()
+      fireEvent.keyDown(document.body, { key: '2' })
+      expect(screen.getByRole('status')).toHaveTextContent('Right')
+      // A second key changes nothing.
+      fireEvent.keyDown(document.body, { key: '3' })
+      expect(screen.getByRole('status')).toHaveTextContent('Right')
+    } finally {
+      first.questions = before
+    }
+  })
+
   it('says a fun fact only once answered, apart from the why', async () => {
     await open()
     await pickCrustle()

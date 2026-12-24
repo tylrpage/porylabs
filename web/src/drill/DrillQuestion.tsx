@@ -1,8 +1,9 @@
-import { type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { CardDb } from '../cards/db.ts'
 import { printLabel } from '../cards/ids.ts'
 import useCardImage, { highResImage } from '../components/useCardImage.ts'
 import Dialog from '../replay/Dialog.tsx'
+import { useLatest } from '../replay/hooks.ts'
 import Mark from './Mark.tsx'
 import {
   type Answer,
@@ -58,6 +59,25 @@ export default function DrillQuestion({
     const box = hasMouse() ? section.current?.querySelector('input') : null
     ;(box ?? heading.current)?.focus({ preventScroll: true })
   }, [])
+  // Once answered, Enter goes on (owner, 2026-12-24). A question opened again starts at its words.
+  const isDone = answer !== undefined
+  const wasDone = useRef(isDone)
+  useLayoutEffect(() => {
+    if (isDone && !wasDone.current)
+      section.current
+        ?.querySelector<HTMLButtonElement>('.drill-why > button')
+        ?.focus({ preventScroll: true })
+    wasDone.current = isDone
+  }, [isDone])
+  // Holding Enter down to answer doesn't also go on, past the why.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' && e.repeat) e.preventDefault()
+    }
+    const el = section.current
+    el?.addEventListener('keydown', onKey)
+    return () => el?.removeEventListener('keydown', onKey)
+  }, [])
   const isDeck = type === 'archetype' || type === 'mulligan'
   const misfit = isDeck && answer !== undefined && misfitLine(decks, drill, String(answer), db)
   return (
@@ -88,13 +108,7 @@ export default function DrillQuestion({
         <CardChoices drill={drill} db={db} answer={answer} onAnswer={onAnswer} />
       ) : !isDeck ? (
         isUpTo4(drill) ? (
-          <Options
-            drill={drill}
-            options={[0, 1, 2, 3, 4].map((n) => ({ value: n, label: n }))}
-            answer={answer}
-            onAnswer={onAnswer}
-            className="counts"
-          />
+          <PickedCount drill={drill} answer={answer} onAnswer={onAnswer} />
         ) : (
           <TypedCount asks={asks} drill={drill} answer={answer} onAnswer={onAnswer} />
         )
@@ -368,6 +382,40 @@ function TypedDeck({
         <p className="muted">No deck by that name</p>
       )}
     </>
+  )
+}
+
+/** How many of a card, 0 to 4: a click, or its number key (owner, 2026-12-24). */
+function PickedCount({
+  drill,
+  answer,
+  onAnswer,
+}: {
+  drill: Drill
+  answer: Answer | undefined
+  onAnswer: (answer: Answer) => void
+}) {
+  const isDone = answer !== undefined
+  const pick = useLatest(onAnswer)
+  useEffect(() => {
+    if (isDone) return
+    const onKey = (e: KeyboardEvent) => {
+      if (!/^[0-4]$/.test(e.key) || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return
+      // Not while typing somewhere else, or with a card open.
+      if (e.target instanceof Element && e.target.closest('input, textarea, select, dialog')) return
+      pick.current(Number(e.key))
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [isDone, pick])
+  return (
+    <Options
+      drill={drill}
+      options={[0, 1, 2, 3, 4].map((n) => ({ value: n, label: n }))}
+      answer={answer}
+      onAnswer={onAnswer}
+      className="counts"
+    />
   )
 }
 

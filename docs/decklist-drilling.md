@@ -71,6 +71,8 @@ player's own: the next one starts at their midnight.
 **Playing it:**
 - One try each, then right or wrong and the why, as in endless. No "Don't know": forcing a guess is good, since
   the why says what is wrong with the answer given.
+- **Enter** picks the first deck found while typing, and once answered goes on to the next question. The keys 0 to 4 pick that count
+  (owner, 2026-12-24).
 - Left midway, it goes on where it was until the player's midnight. One being played as midnight passes can be finished,
   and counts for the day it was started. After that it is gone: past dailies can't be played.
 - **The result** is how many were right, with no timer or points. It has the squares, days in a row, Copy result, Keep
