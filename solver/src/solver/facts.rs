@@ -88,7 +88,7 @@ fn spots(at: At) -> &'static [Spot] {
         At::Attached(On::Active) => &[Spot::OnActive],
         At::Attached(On::Benched) => &[Spot::OnBench],
         At::Attached(On::Any) => &[Spot::OnActive, Spot::OnBench],
-        At::PlaceInDeck | At::Prizes | At::Stack | At::Evolving(_) | At::Stadium => &[],
+        At::PlaceInDeck(_) | At::Prizes | At::Stack | At::Evolving(_) | At::Stadium => &[],
     }
 }
 
@@ -254,7 +254,7 @@ impl Effect {
                 }),
                 ..q
             },
-            // Not described yet (#319): neither cards put into play nor into the deck's pool.
+            // No line rule reads it: neither cards put into play nor into the deck's pool.
             Effect::Search {
                 to: Zone::DeckTop, ..
             } => EffectFacts::UNKNOWN,

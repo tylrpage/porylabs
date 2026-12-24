@@ -27,7 +27,6 @@ What a card may do now, what it costs and which cards it takes at least are the 
 - `put_this_pokemon_onto_your_bench`: **not known**: a Pokémon put onto the Bench by its own Ability
 - `if_you_do`: **not known**: a step the player may leave, and what follows "If you do"
 - `discard` from `Deck`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Discard`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
-- `search` `Hand` to `DeckTop`, `Deck` to `DeckTop`: **not known**: cards put on top of the deck, in the order the player picks
 - `search` `Hand` to anywhere else, `Deck` to anywhere else, `DeckTop` to anywhere, `DeckBottom` to anywhere, `Active` to anywhere, `Bench` to anywhere, `Discard` to anywhere else, `Prizes` to anywhere, `LostZone` to anywhere, `Stadium` to anywhere, `Pending` to anywhere, `Stack` to anywhere, `Attached` to anywhere: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `attach` from `Hand`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `attach` from `AnotherPokemon`, more than 1: **not known**: several cards moved from the player's Pokémon to others
@@ -494,8 +493,8 @@ The effects that move cards.
 <details>
 <summary><code>hand_to_bottom_of_deck</code>: read</summary>
 
-- `Yours`: moves any card (yours), every one: the hand → a known place in the deck
-- `Opponents`: moves any card (the opponent's), every one: the hand → a known place in the deck
+- `Yours`: moves any card (yours), every one: the hand → the bottom of the deck
+- `Opponents`: moves any card (the opponent's), every one: the hand → the bottom of the deck
 
 </details>
 
@@ -543,11 +542,11 @@ The effects that move cards.
 <summary><code>look_at_top</code>: not known for some values</summary>
 
 - `ShuffledIn`: moves a card that is `Supporter` (yours), chosen among those that come off the deck, at most 1: the deck → the hand; moves any card (yours), every one: a known place in the deck → the deck
-- `OnTheBottom`: moves any card (yours), chosen among those that come off the deck, at most 1: the deck → the hand; moves any card (yours), whichever come off the deck, at most 2: the deck → a known place in the deck
+- `OnTheBottom`: moves any card (yours), chosen among those that come off the deck, at most 1: the deck → the hand; moves any card (yours), whichever come off the deck, at most 2: the deck → the bottom of the deck
 - `Discarded`: moves any card (yours), chosen among those that come off the deck, at most 2: the deck → the hand; moves any card (yours), whichever come off the deck, at most 6: the deck → the discard pile
 - `any_number()`: moves a card that is `Supporter` (yours), chosen among those that come off the deck, at most 4: the deck → the hand; moves any card (yours), every one: a known place in the deck → the deck
 - to `Bench`, not known: **not known**: cards moved from or to a place the engine doesn't move them for this word
-- to `this_pokemon()`: moves a card that is `BasicEnergy` (yours), chosen among those that come off the deck, at most 1: the deck → attached to a Pokémon; moves any card (yours), whichever come off the deck, at most 4: the deck → a known place in the deck
+- to `this_pokemon()`: moves a card that is `BasicEnergy` (yours), chosen among those that come off the deck, at most 1: the deck → attached to a Pokémon; moves any card (yours), whichever come off the deck, at most 4: the deck → the bottom of the deck
 - `any_number()`, `in_any_way(pokemon_in_play(Yours))`: moves a card that is `Energy` (yours), chosen among those that come off the deck, at most 4: the deck → attached to a Pokémon; moves any card (yours), every one: a known place in the deck → the deck; needs a card that is `Pokemon` in play
 - `up_to(1)`, `all_on_1(benched_pokemon(Yours))`: moves a card that is `Energy` (yours), chosen among those that come off the deck, at most 1: the deck → attached to a Benched Pokémon; moves any card (yours), every one: a known place in the deck → the deck; needs a card that is `Pokemon` on the Bench
 - `up_to(2)`, `one_on_each(benched_pokemon(Yours))`: moves a card that is `Energy` (yours), chosen among those that come off the deck, at most 2: the deck → attached to a Benched Pokémon; moves any card (yours), every one: a known place in the deck → the deck; needs a card that is `Pokemon` on the Bench, up to 2 of them
@@ -604,9 +603,10 @@ The effects that move cards.
 <details>
 <summary><code>search</code>: not known for some values</summary>
 
-- `Hand` to `DeckTop`, `Deck` to `DeckTop`: **not known**: cards put on top of the deck, in the order the player picks
+- `Hand` to `DeckTop`: moves any card (yours), chosen, at most 1: the hand → the top of the deck
 - `Hand` to anywhere else, `Deck` to anywhere else, `DeckTop` to anywhere, `DeckBottom` to anywhere, `Active` to anywhere, `Bench` to anywhere, `Discard` to anywhere else, `Prizes` to anywhere, `LostZone` to anywhere, `Stadium` to anywhere, `Pending` to anywhere, `Stack` to anywhere, `Attached` to anywhere: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `Deck` to `Hand`: moves any card (yours), chosen, at most 1: the deck → the hand
+- `Deck` to `DeckTop`: moves any card (yours), chosen, at most 1: the deck → the top of the deck; moves any card (yours), every one: a known place in the deck → the deck
 - `Deck` to `Bench`: moves any card (yours), chosen, at most 1: the deck → the Bench
 - `Deck` to `Discard`: moves any card (yours), chosen, at most 1: the deck → the discard pile
 - `Discard` to `Hand`: moves any card (yours), chosen, at most 1: the discard pile → the hand

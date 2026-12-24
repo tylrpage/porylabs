@@ -285,6 +285,9 @@ struct Wants<'a> {
     /// The moves out of the deck and the discard pile that bring something wanted: what makes a
     /// card worth putting there.
     takes: Vec<Move<'static>>,
+    /// The cards that a play that helps takes from the hand whether the player wants it or not (a discard of
+    /// the whole hand): one may be worth keeping elsewhere until then.
+    swept: Vec<&'static Filter>,
 }
 
 impl Wants<'_> {
@@ -293,7 +296,7 @@ impl Wants<'_> {
         self.energy || self.active
     }
 
-    fn size(&self) -> [usize; 12] {
+    fn size(&self) -> [usize; 13] {
         [
             self.loose.len(),
             self.in_play.len(),
@@ -305,6 +308,7 @@ impl Wants<'_> {
             self.their_bench as usize,
             self.their_active as usize,
             self.takes.len(),
+            self.swept.len(),
             self.room.len(),
             self.open_cost as usize,
         ]
@@ -375,6 +379,12 @@ impl Text {
             changes_hp,
             runs_unread,
         }
+    }
+
+    /// Whether it may put cards in a known place in the player's deck.
+    fn places(&self) -> bool {
+        let mut moves = self.plays.iter().flat_map(|play| &play.does.moves);
+        moves.any(|m| m.whose.yours() && matches!(m.to, At::PlaceInDeck(_)))
     }
 
     fn supported(&self) -> bool {
@@ -557,7 +567,7 @@ fn in_play(at: At) -> bool {
         At::Active | At::Bench | At::InPlay | At::Stack | At::Evolving(_) | At::Attached(_) | At::Stadium => {
             true
         }
-        At::Hand | At::Deck | At::PlaceInDeck | At::Discard | At::Prizes => false,
+        At::Hand | At::Deck | At::PlaceInDeck(_) | At::Discard | At::Prizes => false,
     }
 }
 
@@ -637,10 +647,8 @@ impl<'a> Relevance<'a> {
             known: RefCell::default(),
         };
         let texts: Vec<Rc<Text>> = out.prints.iter().filter_map(|p| Some(out.text(p.3?))).collect();
-        let places = |m: &Move| m.whose.yours() && m.to == At::PlaceInDeck;
         let plays = || texts.iter().flat_map(|text| &text.plays);
-        let moves = || plays().flat_map(|play| &play.does.moves);
-        out.places = moves().any(places);
+        out.places = texts.iter().any(|text| text.places());
         out.limits = plays()
             .chain(GAME.iter())
             .flat_map(|play| &play.limits)
@@ -1468,7 +1476,7 @@ impl<'a> Relevance<'a> {
             At::Stadium => named_in_play(self.goal, print, card),
             At::Hand
             | At::Deck
-            | At::PlaceInDeck
+            | At::PlaceInDeck(_)
             | At::Discard
             | At::Prizes
             | At::Active
@@ -1599,7 +1607,7 @@ impl<'a> Relevance<'a> {
     fn placed(&self, at: At, i: usize, now: &Now<'a, '_>) -> bool {
         let (print, _, card, _) = self.prints[i];
         let there = match at {
-            At::Hand | At::Deck | At::PlaceInDeck | At::Discard | At::Prizes => true,
+            At::Hand | At::Deck | At::PlaceInDeck(_) | At::Discard | At::Prizes => true,
             At::Attached(_) => now.attached.contains(print),
             At::Stadium => now.stadium.contains(card.id.as_str()),
             At::Active | At::Bench | At::InPlay | At::Stack | At::Evolving(_) => {
@@ -1776,7 +1784,7 @@ impl<'a> Relevance<'a> {
                 At::Active | At::Bench | At::InPlay => w.active,
                 At::Hand
                 | At::Deck
-                | At::PlaceInDeck
+                | At::PlaceInDeck(_)
                 | At::Discard
                 | At::Prizes
                 | At::Stack
@@ -1787,7 +1795,7 @@ impl<'a> Relevance<'a> {
                 }
             },
             At::Attached(_) => w.attached() || brings(&w.plays) || self.taken_on(m, now, w),
-            At::Deck | At::PlaceInDeck | At::Discard | At::Prizes => self.taken_on(m, now, w),
+            At::Deck | At::PlaceInDeck(_) | At::Discard | At::Prizes => self.taken_on(m, now, w),
             At::Stack | At::Stadium => false,
         };
         // A card off a Pokémon leaves one that may evolve into something wanted, once devolved.
@@ -1849,14 +1857,15 @@ impl<'a> Relevance<'a> {
                 let put = |(_, to): &(At, At)| same_place(*to, at);
                 now.attached.contains(print) || now.arrives[i].iter().any(put)
             }
-            At::Hand | At::Deck | At::PlaceInDeck | At::Discard | At::Prizes | At::Stadium => true,
+            At::Hand | At::Deck | At::PlaceInDeck(_) | At::Discard | At::Prizes | At::Stadium => true,
         }
     }
 
     /// Whether a card put into the deck, the discard pile or play is worth it for where it goes next:
     /// moves that help take a wanted one on from there, to somewhere it couldn't go from where it was.
     fn taken_on(&self, m: &Move<'static>, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
-        if m.from == At::PlaceInDeck && !now.placed && !self.places {
+        let places = || self.places || self.table_text(&now.stadium, Text::places);
+        if matches!(m.from, At::PlaceInDeck(_)) && !now.placed && !places() {
             return false;
         }
         (0..self.prints.len()).any(|i| {
@@ -1894,7 +1903,7 @@ impl<'a> Relevance<'a> {
         through: &mut Vec<At>,
     ) -> bool {
         let card = self.prints[i].2;
-        let into_deck = |at: At| matches!(at, At::Deck | At::PlaceInDeck);
+        let into_deck = |at: At| matches!(at, At::Deck | At::PlaceInDeck(_));
         through.push(at);
         w.takes.iter().any(|on| {
             // A Pokémon in play may change its spot, with all that is attached to it, or be evolved.
@@ -1902,13 +1911,14 @@ impl<'a> Relevance<'a> {
                 || (into_deck(on.from) && into_deck(at))
                 || (is_pokemon_spot(on.from) && is_pokemon_spot(at))
                 || (same_place(on.from, at) && matches!(at, At::Attached(_)));
-            // Out of a known place the cards only join the others: a draw may then find another
-            // card, and a look see another; a search finds the same ones.
-            if !there || !on.cards.passes(card) || (from == At::PlaceInDeck && !draws(on)) {
+            // Within the deck only the card's place changes: a draw may then find another card, and a
+            // look see another; a search finds the same ones.
+            if !there || !on.cards.passes(card) || (into_deck(from) && into_deck(at) && !draws(on)) {
                 return false;
             }
             match on.to {
-                At::Hand => from != At::Hand,
+                // Back to the hand, once a play has taken the hand's cards away.
+                At::Hand => from != At::Hand || w.swept.iter().any(|swept| swept.passes(card)),
                 // One from the hand takes the turn's attachment: this is one more.
                 At::Attached(_) => true,
                 to if in_play(to) => {
@@ -2008,6 +2018,10 @@ impl<'a> Relevance<'a> {
             // With no other Pokémon in play once this one leaves, the game is lost.
             if leaves_play(m) && m.from != At::Bench && self.bench_may_run_out(now, w) {
                 self.want_in_play(now, w, |_| true);
+            }
+            let sweeps = m.from == At::Hand && !in_play(m.to) && m.how == How::All;
+            if sweeps && !w.swept.contains(&m.cards) {
+                w.swept.push(m.cards);
             }
             let stored = match in_play(m.from) {
                 true => !in_play(m.to),

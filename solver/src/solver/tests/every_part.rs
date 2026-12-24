@@ -691,7 +691,7 @@ fn by_hand() -> Vec<ByHand> {
         },
         // Dudunsparce draws 3 of the 5 over Solrock, on the bottom, and its shuffle leaves it among 5.
         ByHand {
-            part: "Leave moves PlaceInDeck → Deck (Yours, All)",
+            part: "Leave moves PlaceInDeck(Either) → Deck (Yours, All)",
             print: DUDUNSPARCE,
             besides: Besides::TheRest,
             after_the_retreat: false,
@@ -782,9 +782,22 @@ fn by_hand() -> Vec<ByHand> {
             goal: energy(None, 2),
             odds: 10.0 / 14.0,
         },
+        // Solrock, on the bottom, is found among the cards of the deck and put on top: the 2 drawn have it.
+        ByHand {
+            part: "Search moves PlaceInDeck(Either) → Deck (Yours, All)",
+            print: CIPHERMANIACS_CODEBREAKING,
+            besides: Besides::TheRest,
+            after_the_retreat: false,
+            board: Board {
+                bottom: vec![SOLROCK],
+                ..board(&[(DRAW_2_POKEMON, &[])], &[CIPHERMANIACS_CODEBREAKING], &[], 5)
+            },
+            goal: in_hand(SOLROCK, 1),
+            odds: 1.0,
+        },
         // Solrock, on the bottom, is one of 13 once the hand's card is shuffled in: 8 are drawn, then 2.
         ByHand {
-            part: "ShuffleHandIntoDeck moves PlaceInDeck → Deck (Yours, All)",
+            part: "ShuffleHandIntoDeck moves PlaceInDeck(Either) → Deck (Yours, All)",
             print: LILLIE,
             besides: Besides::TheRest,
             after_the_retreat: false,
@@ -796,7 +809,7 @@ fn by_hand() -> Vec<ByHand> {
             odds: 10.0 / 13.0,
         },
         ByHand {
-            part: "ShuffleHandIntoDeck moves PlaceInDeck → Deck (Both, All)",
+            part: "ShuffleHandIntoDeck moves PlaceInDeck(Either) → Deck (Both, All)",
             print: JUDGE,
             besides: Besides::TheRest,
             after_the_retreat: false,

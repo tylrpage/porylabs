@@ -60,7 +60,9 @@ fn place(at: At) -> &'static str {
     match at {
         At::Hand => "the hand",
         At::Deck => "the deck",
-        At::PlaceInDeck => "a known place in the deck",
+        At::PlaceInDeck(End::Top) => "the top of the deck",
+        At::PlaceInDeck(End::Bottom) => "the bottom of the deck",
+        At::PlaceInDeck(End::Either) => "a known place in the deck",
         At::Discard => "the discard pile",
         At::Prizes => "the prizes",
         At::Active => "the Active Spot",

@@ -124,14 +124,22 @@ impl Onto {
     }
 }
 
+/// Which known places of the deck.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum End {
+    Top,
+    Bottom,
+    Either,
+}
+
 /// Where a card is, for what an effect moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum At {
     Hand,
     /// The deck, in no known order.
     Deck,
-    /// A known place in the deck: its top or its bottom.
-    PlaceInDeck,
+    /// A known place in the deck.
+    PlaceInDeck(End),
     Discard,
     /// The player's Prize cards. No word's description takes cards from there yet; one that does says
     /// so here, and the bound and relevance read it.
@@ -674,7 +682,7 @@ impl Reader {
                 });
             }
             Condition::DrewCards => Needs::Earlier(Some(At::Deck), At::Hand),
-            Condition::PutAnyInDeck => Needs::Earlier(Some(At::Hand), At::PlaceInDeck),
+            Condition::PutAnyInDeck => Needs::Earlier(Some(At::Hand), At::PlaceInDeck(End::Either)),
             Condition::Switched => Needs::Earlier(Some(At::Bench), At::Active),
             // From wherever the step before took it.
             Condition::AttachedToActive => Needs::Earlier(None, At::Attached(On::Active)),
@@ -1005,15 +1013,16 @@ pub(crate) fn describe(effect: &Effect) -> Does<'_> {
             // What the opponent sees: nothing the goal reads.
             reveal: _,
         } => match searched(*from, *to) {
-            None if *to == Zone::DeckTop && matches!(from, Zone::Deck | Zone::Hand) => {
-                Does::not_known("cards put on top of the deck, in the order the player picks")
+            Some((from, to)) => {
+                let found = yours(filter, from, to, chosen(*count), count.max);
+                // The rest of the deck is shuffled before the cards go on it.
+                let shuffles = from == At::Deck && matches!(to, At::PlaceInDeck(_));
+                Does::moves([found].into_iter().chain(shuffles.then(|| shuffled(Side::Yours))))
             }
-            Some((from, to)) => Does::moves([yours(filter, from, to, chosen(*count), count.max)]),
             None => Does::not_known(MOVED_ELSEWHERE),
         },
         Effect::BenchThis => Does::not_known("a Pokémon put onto the Bench by its own Ability"),
-        // The cards of a known place join the others.
-        Effect::ShuffleDeck => Does::moves([yours(&ANY, At::PlaceInDeck, At::Deck, How::All, u32::MAX)]),
+        Effect::ShuffleDeck => Does::moves([shuffled(Side::Yours)]),
         Effect::Look {
             count,
             filter,
@@ -1037,8 +1046,8 @@ pub(crate) fn describe(effect: &Effect) -> Does<'_> {
                 yours(filter, At::Deck, to, How::Found, most),
                 match rest {
                     // As a `ShuffleDeck`.
-                    Rest::ShuffledIn => yours(&ANY, At::PlaceInDeck, At::Deck, How::All, u32::MAX),
-                    Rest::OnTheBottom => others(At::PlaceInDeck),
+                    Rest::ShuffledIn => shuffled(Side::Yours),
+                    Rest::OnTheBottom => others(At::PlaceInDeck(End::Bottom)),
                     Rest::Discarded => others(At::Discard),
                 },
             ])
@@ -1056,7 +1065,7 @@ pub(crate) fn describe(effect: &Effect) -> Does<'_> {
             let whose = if *each_player { Side::Both } else { Side::Yours };
             Does::moves([
                 of(whose, &ANY, At::Hand, At::Deck, How::All, u32::MAX),
-                of(whose, &ANY, At::PlaceInDeck, At::Deck, How::All, u32::MAX),
+                shuffled(whose),
             ])
         }
         Effect::EvolveSkippingStage1 => Does::moves([yours(
@@ -1190,7 +1199,7 @@ pub(crate) fn describe(effect: &Effect) -> Does<'_> {
             (*whose).into(),
             &ANY,
             At::Hand,
-            At::PlaceInDeck,
+            At::PlaceInDeck(End::Bottom),
             How::All,
             u32::MAX,
         )]),
@@ -1474,15 +1483,8 @@ fn leaving(what: &Leaving, to: Zone) -> Does<'_> {
             (whose, moves, which)
         }
     };
-    let shuffled = (to == At::Deck).then_some(Move {
-        whose,
-        cards: &ANY,
-        from: At::PlaceInDeck,
-        to: At::Deck,
-        how: How::All,
-        most: u32::MAX,
-    });
-    let does = Does::moves(moves.into_iter().chain(shuffled));
+    let into_deck = (to == At::Deck).then(|| shuffled(whose));
+    let does = Does::moves(moves.into_iter().chain(into_deck));
     match which {
         None => does,
         Some(which) if which.with_counters => {
@@ -1532,6 +1534,18 @@ fn attached_as(filter: &Filter) -> &Filter {
     }
 }
 
+/// A shuffle of the deck: the cards of a known place join the others.
+fn shuffled<'a>(whose: Side) -> Move<'a> {
+    Move {
+        whose,
+        cards: &ANY,
+        from: At::PlaceInDeck(End::Either),
+        to: At::Deck,
+        how: How::All,
+        most: u32::MAX,
+    }
+}
+
 /// Where a search takes cards from and puts them, for the places the engine runs it for.
 fn searched(from: Zone, to: Zone) -> Option<(At, At)> {
     let to = match to {
@@ -1539,8 +1553,9 @@ fn searched(from: Zone, to: Zone) -> Option<(At, At)> {
         Zone::Deck => At::Deck,
         Zone::Discard => At::Discard,
         Zone::Bench => At::Bench,
-        Zone::DeckTop
-        | Zone::DeckBottom
+        // In the order the player picks, the engine's to ask.
+        Zone::DeckTop => At::PlaceInDeck(End::Top),
+        Zone::DeckBottom
         | Zone::Active
         | Zone::Prizes
         | Zone::LostZone
@@ -1550,8 +1565,9 @@ fn searched(from: Zone, to: Zone) -> Option<(At, At)> {
         | Zone::Attached { .. } => return None,
     };
     match (from, to) {
-        (Zone::Deck, At::Hand | At::Bench | At::Discard) => Some((At::Deck, to)),
+        (Zone::Deck, At::Hand | At::Bench | At::Discard | At::PlaceInDeck(End::Top)) => Some((At::Deck, to)),
         (Zone::Discard, At::Hand | At::Deck) => Some((At::Discard, to)),
+        (Zone::Hand, At::PlaceInDeck(End::Top)) => Some((At::Hand, to)),
         (
             Zone::Hand
             | Zone::Deck

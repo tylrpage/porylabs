@@ -1107,8 +1107,10 @@ fn routes(print: &'static str) -> Vec<Route> {
             .filter(|k| k.0 == from && carrier(**k, print).is_some())
         {
             let mut by = vec![kind];
-            // Into the deck is on the way: then it is drawn.
-            if kind.1 == Spot::Deck && kind.2 == By::Choice {
+            // Into the deck is on the way: then it is drawn. Not one known to be in a place there already, whose
+            // boards would be the biggest and ask no more than those of one that isn't.
+            let on_the_way = kind.1 == Spot::Deck || (kind.1 == Spot::DeckTop && start == from);
+            if on_the_way && kind.2 == By::Choice {
                 by.push(draw);
             }
             out.push((start, by));
@@ -2038,15 +2040,11 @@ fn a_search_played_to_shuffle_the_deck_takes_a_card_to_pay_with() {
     assert!(close(odds, 7.0 / 22.0), "{odds}");
 }
 
-/// The cards whose text isn't read: the Unclassified Item; until #319 describes it, those that put cards
-/// on top of the deck; until #320, the one used from the hand; until #321, those with a step the player may
-/// leave; and Crobat, which asks which
-/// Supporter was played this turn.
-const NOT_READ: [&str; 7] = [
+/// The cards whose text isn't read: the Unclassified Item; until #320, the one used from the hand; until
+/// #321, those with a step the player may leave; and Crobat, which asks which Supporter was played this turn.
+const NOT_READ: [&str; 5] = [
     CROBAT,
     UNCLASSIFIED_ITEM,
-    CIPHERMANIACS_CODEBREAKING,
-    ACADEMY_AT_NIGHT,
     TALONFLAME_EX,
     MAY_DISCARD_ITEM,
     MAY_DISCARD_POKEMON,
