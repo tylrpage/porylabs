@@ -23,7 +23,7 @@ import type { Answer } from '../drill/question.ts'
 import '../drill/drill.css'
 
 /** Where players practise reading a deck from a few of its cards (docs/decklist-drilling.md): the daily, and
- *  endless beside it. The page and its nav link are there while developing only. */
+ *  endless beside it. The page is there while developing only, and linked from nowhere until Limitless agrees (owner, 2026-12-24). */
 export default function DecklistDrilling({ mode }: { mode: 'daily' | 'endless' }) {
   return (
     <>

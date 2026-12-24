@@ -7,7 +7,8 @@ designed 2026-12-21; the model, the archetype, mulligan and count questions, the
 
 ## The page
 
-- "Decklist drilling" (owner) at `/decklist-drilling`, in the site nav. It opens on the daily (below), with endless
+- "Decklist drilling" (owner) at `/decklist-drilling`, in the site nav once Limitless agrees; until then it is linked from
+  nowhere (owner, 2026-12-24). It opens on the daily (below), with endless
   always one click away at `/decklist-drilling/endless`, never locked behind the daily (owner, 2026-12-24). Endless: one drill question at a time, with a streak (owner).
 - **Shows** some cards of a real deck as card pictures: as many as the question needs (below), each
   once (owner, 2026-12-24).
