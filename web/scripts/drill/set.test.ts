@@ -415,7 +415,7 @@ describe('the file of a set', () => {
       [
         ...['day', 'decks', 'questions', 'batches'],
         ...['type', 'archetype', 'card', 'otherCard', 'difficulty', 'question', 'made'],
-        ...['cards', 'print', 'count', 'choices', 'name', 'answers', 'why', 'kinds'],
+        ...['cards', 'print', 'count', 'choices', 'name', 'answers', 'why', 'funFact', 'kinds'],
         // How it was made: shares within one archetype, or the odds from the cards shown.
         // Why another deck is wrong: shares of the cards shown alone.
         ...['misfits'],

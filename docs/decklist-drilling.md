@@ -446,11 +446,15 @@ What the first questions settle, where the rules above leave it open (proposed):
   - On the lists up to 2026-12-22 all 29,527 wrong picks of a day's set had a line, all but 111 of them of one card.
 - **A count question shows no unusual card** (owner, 2026-12-22): none that under 10% of the archetype's lists play. Such a
   card looks like a hint and is only that list's own choice: Chien-Pao in Dhelmise.
-- **A count question's why adds what shifts the count** (owner, 2026-12-22): "Decks with Terapagos ex play more: 86% play
-  2 or more. Without Terapagos ex, 55% play 2 or more." It names a card shown, else the one that shifts it most. A card shifts a count
+- **What shifts the count is a fun fact** (owner, 2026-12-24), under the answer and apart from the why, since the answer
+  doesn't rest on it: "Fun fact: Decks with Terapagos ex play more: 86% play 2 or more. Without Terapagos ex, 55% play 2 or
+  more." It names the card that shifts it most, which is never shown. A card shifts a count
   (proposed) when it moves the share of lists that play some number or more by 25 points, with 15 different older lists
   with it and 15 without, and by 15 points the same way in newer lists, with 5 of each. A card
   in over 80% of the lists is what the deck usually plays, so it isn't named. Not said for all Energy together.
+- **No card shown makes the right count wrong** (owner, 2026-12-24). A plain count question shows no card that shifts its count.
+  And in the lists with each card shown, and with all of them, the right counts must hold for two thirds or more, where 15 or
+  more lists play them (proposed). A card that does change the count is for a deck fact's question, which shows it.
 - **Each lesson is asked once** in a sort on the drill sheet (owner, 2026-12-22): a clue, a deck fact, or a card's count in
   a deck. A thing's 5 questions in the day's set have
   different clues while there are enough. No card shown gives away any right answer, not only the deck it is from.

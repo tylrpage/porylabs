@@ -132,6 +132,12 @@ export default function DrillQuestion({
               <Spread type={type} question={question} given={Number(answer)} />
             </figure>
           )}
+          {/* After the answer is explained: it doesn't rest on this (owner, 2026-12-24). */}
+          {question.funFact && (
+            <p className="drill-fun">
+              <strong>Fun fact:</strong> {question.funFact}
+            </p>
+          )}
           {next}
         </div>
       )}

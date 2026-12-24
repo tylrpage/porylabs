@@ -232,7 +232,7 @@ ${answer}
 </div>
 <div class="answer" hidden>
 ${right}
-${q.why && `<p>Why: ${escape(q.why)}</p>\n`}${misfits ? '<p class="misfits" hidden></p>\n' : ''}${made && `<p class="made">${made}</p>\n`}</div>
+${q.why && `<p>Why: ${escape(q.why)}</p>\n`}${'funFact' in q && q.funFact ? `<p>Fun fact: ${escape(q.funFact)}</p>\n` : ''}${misfits ? '<p class="misfits" hidden></p>\n' : ''}${made && `<p class="made">${made}</p>\n`}</div>
 <div class="mark"><label><input type="checkbox"${mark ? ' checked' : ''}> Bad question</label>
 <label>Note <textarea rows="2">${escape(mark?.note ?? '')}</textarea></label>
 <span role="status"></span></div>

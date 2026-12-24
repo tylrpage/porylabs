@@ -1161,7 +1161,7 @@ describe('a card count question', () => {
     expect(shown(10)).toContain('Chien-Pao')
   })
 
-  it('says which card shifts the count: one shown, else the one that shifts it most', () => {
+  it('tells of the card that shifts the count most as a fun fact, and shows none that does (owner, 2026-12-24)', () => {
     // Of 60 lists on each day Judge goes with the 4th Ultra Ball in 20 of 30, and Dawn in 25 of 30.
     const lists = Array.from({ length: 60 }, (_, i) =>
       alakazam({
@@ -1176,21 +1176,33 @@ describe('a card count question', () => {
       ...l,
       cards: [...l.cards, ...alakazam({ Switch: 1 }).cards.filter((c) => c.name === 'Switch')],
     }))
-    const whys = (extra: Record<string, number>) =>
-      countsOf(
-        [on('2026-10-20', ...lists), on('2026-12-20', ...newer)],
-        alakazam({ ...PSYCHIC, 'Ultra Ball': 4, ...extra }),
-        'count',
-      )
-        .filter((q) => q.card === 'Ultra Ball')
-        .map((q) => ({ judge: q.cards.some((c) => c.name === 'Judge'), why: q.why }))
-    const dawn =
-      '100% of Alakazam decks play 3 or 4. Decks with Dawn play more: 83% play 4. Without Dawn, 17% play 4.'
-    const judge =
-      '100% of Alakazam decks play 3 or 4. Decks with Judge play more: 67% play 4. Without Judge, 33% play 4.'
-    const made = whys({ Judge: 1 })
-    expect(made.some((q) => q.judge)).toBe(true)
-    for (const q of made) expect(q.why).toBe(q.judge ? judge : dawn)
+    const made = countsOf(
+      [on('2026-10-20', ...lists), on('2026-12-20', ...newer)],
+      alakazam({ ...PSYCHIC, 'Ultra Ball': 4, Judge: 1, Dawn: 1 }),
+      'count',
+    ).filter((q) => q.card === 'Ultra Ball')
+    expect(made.length).toBeGreaterThan(0)
+    for (const q of made) {
+      expect(q.why).toBe('100% of Alakazam decks play 3 or 4.')
+      expect(q.funFact).toBe('Decks with Dawn play more: 83% play 4. Without Dawn, 17% play 4.')
+      expect(q.cards.map((c) => c.name)).not.toContain('Judge')
+      expect(q.cards.map((c) => c.name)).not.toContain('Dawn')
+    }
+  })
+
+  it('shows no card beside which the right count is wrong for over a third of the lists (owner, 2026-12-24)', () => {
+    // 2 Switch in 88 of 100, but in 8 of the 20 with Judge. All on one day, so nothing older says Judge shifts it.
+    const field = hundred(
+      (i) => ({ ...PSYCHIC, Switch: i < 12 ? 1 : 2, ...(i < 20 && { Judge: 1 }), Dawn: 1 }),
+      () => 0,
+    )
+    const made = countsOf(field, alakazam({ ...PSYCHIC, Switch: 2, Judge: 1, Dawn: 1 }), 'count')
+    const switches = made.filter((q) => q.card === 'Switch')
+    const shown = (questions: typeof made) => questions.flatMap((q) => q.cards.map((c) => c.name))
+    expect(switches[0].answers).toEqual([2])
+    expect(shown(switches)).toContain('Dawn')
+    expect(shown(switches)).not.toContain('Judge')
+    expect(shown(made)).toContain('Judge')
   })
 
   it('is not made of a card whose count in the list shown is not a right one', () => {

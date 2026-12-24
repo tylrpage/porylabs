@@ -123,6 +123,8 @@ export interface CountQuestion {
   spread: CountShare[]
   /** A `fact`'s card that is shown and changes the count: its name, or a kind's print. */
   otherCard?: string
+  /** What else is worth knowing once answered, which the answer doesn't rest on: a card that shifts the count. */
+  funFact?: string
   /** Set when only the kind in `kinds` is counted, not every kind of the name. */
   oneKind?: true
   /** What the question calls the deck where the cards are to say which variant it is: "Lucario". */
@@ -187,6 +189,9 @@ const WRONG_CHOICES = 3
 /** A count question shows no card that fewer of the archetype's lists than this play: one looks like a
  *  hint, and is only one list's own choice (owner, 2026-12-22). */
 const UNUSUAL = 0.1
+/** The right counts must be right in this share of the lists with the cards shown, where at least so many play them. */
+const STILL_RIGHT = 2 / 3
+const ENOUGH_BESIDE = 15
 /** An archetype is asked about from its lists that this many entries played. */
 const WELL_KNOWN = 5
 /** Hands drawn from one list before it can't be asked about, */
@@ -644,16 +649,28 @@ export function questionWriter(
     return made
   }
   const shifts = new Map<CountTopic, CountShift[]>()
-  /** What the why adds of a card that shifts this count: one shown, or what evolves from it, else the
-   *  one that shifts it most. */
-  const shiftWhy = (archetype: string, topic: CountTopic, shown: [Card, number][]): string => {
+  /** The cards that shift this count, the one that shifts it most first. */
+  const shiftsOf = (archetype: string, topic: CountTopic): CountShift[] => {
     const { listName } = topic
     const all = shifts.get(topic) ?? (listName === undefined ? [] : finderOf(archetype)(listName))
     shifts.set(topic, all)
-    const isShown = ({ card }: CountShift) =>
-      shown.some(([c]) => c.name === card.name || evolvesInto(card, c.name, db))
-    const shift = all.find(isShown) ?? all[0]
-    return shift ? ` ${shift.why}` : ''
+    return all
+  }
+  const namesOf = new Map<SavedList, Set<string>>()
+  /** Whether the right counts are still right in the lists that play these cards, by the names the lists write.
+   *  Too few lists can't say they aren't. */
+  const holdsBeside = (
+    shown: string[],
+    lists: SavedList[],
+    { answers, copies }: { answers: number[]; copies: (list: SavedList) => number | undefined },
+  ): boolean => {
+    const counts = lists.flatMap((list) => {
+      const names = namesOf.get(list) ?? new Set(list.cards.map((c) => c.name))
+      namesOf.set(list, names)
+      return shown.every((name) => names.has(name)) ? (copies(list) ?? []) : []
+    })
+    const right = counts.filter((n) => answers.includes(n)).length
+    return counts.length < ENOUGH_BESIDE || right >= STILL_RIGHT * counts.length
   }
 
   /** A question about this count, from a list whose own is a right one. */
@@ -665,26 +682,39 @@ export function questionWriter(
   ): CountQuestion | undefined => {
     // Without what is counted: copies of it shown would give the count away, or rule one out.
     const usual = sharesIn(archetype)
+    const lists = byArchetype.get(archetype)!.map((e) => e.list)
+    // Nor with a card that shifts the count, or that comes to one: the counts of all the lists would be the wrong
+    // ones beside it (owner, 2026-12-24). A deck fact's question is for those.
+    const shifting = shiftsOf(archetype, topic)
+    const shiftsIt = (c: Card, listName: string) =>
+      shifting.some((s) => s.card.name === c.name || evolvesInto(s.card, c.name, db)) ||
+      !holdsBeside([listName], lists, topic)
     const deck: Deck = new Map(
       [...deckOf(list, db)].filter(
         ([card, { listName }]) =>
           !topic.counts(card) &&
           !givesAceSpecAway(topic.card, card, db) &&
-          (usual.get(listName) ?? 0) >= UNUSUAL,
+          (usual.get(listName) ?? 0) >= UNUSUAL &&
+          !shiftsIt(card, listName),
       ),
     )
     const { type, card, kinds, answers, why, spread } = topic
-    return draw(ANY_HAND, deck, db, random, (shown) => ({
-      type,
-      difficulty: 'very hard',
-      archetype,
-      card,
-      kinds,
-      cards: shown.map(shownCard),
-      answers,
-      why: `${why}${shiftWhy(archetype, topic, shown)}`,
-      spread,
-    }))
+    return draw(ANY_HAND, deck, db, random, (shown) => {
+      const names = shown.map(([c]) => deck.get(c)!.listName)
+      if (!holdsBeside(names, lists, topic)) return undefined
+      return {
+        type,
+        difficulty: 'very hard',
+        archetype,
+        card,
+        kinds,
+        cards: shown.map(shownCard),
+        answers,
+        why,
+        ...(shifting.length && { funFact: shifting[0].why }),
+        spread,
+      }
+    })
   }
 
   /** A question about one of the list's counts, or undefined if it has none to ask. */
@@ -770,21 +800,31 @@ export function questionWriter(
     const made = handWith(topic.isGiven, shows, deckOf(list, db), db, random)
     if (!made || made.hand.opening.some((c) => c.name === topic.card)) return undefined
     const { card, kinds, answers, why, spread, otherCard, oneKind, link, named } = topic
-    return draw(made.hand, made.drawn, db, random, (shown) => ({
-      type: 'fact',
-      difficulty: 'very hard',
-      archetype,
-      card,
-      kinds,
-      cards: inAnyOrder(shown, random).map(shownCard),
-      answers,
-      why,
-      spread,
-      otherCard,
-      ...(oneKind && { oneKind }),
-      ...(named && { named }),
-      ...(link && { evidence: { older: link.older, newer: link.newer } }),
-    }))
+    const own = list.archetype!
+    const all = topic.named
+      ? enough.filter(([name]) => areVariants(name, own)).flatMap(([, of]) => of)
+      : (ofBuilds.get(archetype) ?? [])
+    const lists = all.map((e) => e.list)
+    const beside = { answers, copies: topic.ownCount }
+    return draw(made.hand, made.drawn, db, random, (shown) => {
+      const names = shown.map(([c]) => made.drawn.get(c)!.listName)
+      if (!holdsBeside(names, lists, beside)) return undefined
+      return {
+        type: 'fact',
+        difficulty: 'very hard',
+        archetype,
+        card,
+        kinds,
+        cards: inAnyOrder(shown, random).map(shownCard),
+        answers,
+        why,
+        spread,
+        otherCard,
+        ...(oneKind && { oneKind }),
+        ...(named && { named }),
+        ...(link && { evidence: { older: link.older, newer: link.newer } }),
+      }
+    })
   }
 
   /** A question about a count that another card of the list changes, with that card shown: by a

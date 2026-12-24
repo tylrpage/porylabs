@@ -44,6 +44,7 @@ const energy: Drill = {
       { count: 12, share: 0.1 },
     ],
     why: '90% of Crustle decks play 8 or 9.',
+    funFact: 'Decks with Eri play more.',
   },
 }
 const today = dayOf(Date.now())
@@ -212,6 +213,18 @@ describe('the daily', () => {
     } finally {
       vi.stubGlobal('matchMedia', undefined)
     }
+  })
+
+  it('says a fun fact only once answered, apart from the why', async () => {
+    await open()
+    await pickCrustle()
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.queryByText(/Fun fact/)).toBeNull()
+    answerEight()
+    expect(screen.getByText('90% of Crustle decks play 8 or 9.')).toBeTruthy()
+    expect(screen.getByText('Fun fact:').parentElement!.textContent).toBe(
+      'Fun fact: Decks with Eri play more.',
+    )
   })
 
   it('says so when the questions are missing, and can try again', async () => {

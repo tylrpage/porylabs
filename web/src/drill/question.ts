@@ -50,6 +50,8 @@ export interface AskedQuestion {
   /** Every right one: archetypes, counts, or the one choice by name. */
   answers: string[] | number[]
   why: string
+  /** Something else about the count, shown apart from the why, since the answer doesn't rest on it. */
+  funFact?: string
   /** How well the cards fit each choice of an archetype question, or each right answer where it has no
    *  choices, from 0 to 1: shown on them once answered. */
   odds?: number[]

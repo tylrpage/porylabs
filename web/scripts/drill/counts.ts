@@ -101,6 +101,8 @@ export interface CountTopic {
   spread: CountShare[]
   /** Whether this card's copies are among those counted. */
   counts: (card: Card) => boolean
+  /** How many the list plays. */
+  copies: (list: SavedList) => number
   /** The list's own count, if it can be asked about this. */
   ownCount: (list: SavedList) => number | undefined
 }
@@ -177,7 +179,7 @@ export function countTopics(archetype: string, lists: SavedList[], db: CardDb): 
   const topic = (
     copies: number[],
     widest: number,
-    rest: Pick<CountTopic, 'type' | 'card' | 'listName' | 'counts' | 'ownCount'>,
+    rest: Pick<CountTopic, 'type' | 'card' | 'listName' | 'counts' | 'copies' | 'ownCount'>,
     name?: string,
   ): CountTopic[] => {
     const right = rightCounts(copies, widest)
@@ -205,6 +207,7 @@ export function countTopics(archetype: string, lists: SavedList[], db: CardDb): 
         card: cards[0].name,
         listName: name,
         counts: (card) => cards.includes(card),
+        copies: (list) => countsByName(list.cards)[name] ?? 0,
         ownCount: (list) => countsByName(list.cards)[name],
       },
       name,
@@ -217,6 +220,7 @@ export function countTopics(archetype: string, lists: SavedList[], db: CardDb): 
     type: 'energy',
     card: ALL_ENERGY,
     counts: (card) => card.kind === 'energy',
+    copies: (list) => sum(countsByName(list.cards)),
     ownCount: (list) => {
       const counts = countsByName(list.cards)
       // With one Energy card only, this would be the question about that card.
@@ -235,6 +239,7 @@ export function countTopics(archetype: string, lists: SavedList[], db: CardDb): 
     type: 'count',
     card: ALL_STADIUMS,
     counts: isStadium,
+    copies: (list) => stadiumCount(countsByName(list.cards)),
     ownCount: (list) => stadiumCount(countsByName(list.cards)),
   }).map((t) => ({
     ...t,
