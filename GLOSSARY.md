@@ -299,6 +299,15 @@ _Avoid_: sandbox, custom board, scenario
 That first action: which card is where on a set-up board. It can change until something is added after it.
 _Avoid_: layout, position (that is any node's table)
 
+**Blank card**:
+A card with no name, type or text, which fills the rest of a deck typed for a set-up board with no decklist. It can be drawn,
+discarded and shuffled back like any card, and is known to do nothing.
+_Avoid_: unknown card (one nobody named: it could be any), filler, unsupported card (one with a text porylabs doesn't model)
+
+**Typed deck**:
+The deck of a set-up board with no decklist: the cards that matter, its size, and blank cards for the rest.
+_Avoid_: custom deck, partial decklist
+
 **Not stated**:
 Something a card's text asks of this turn or an earlier one that the record doesn't hold, such as which Pokémon was
 Knocked Out before a set-up board that says only that one was. It is named on the page, never answered "no".

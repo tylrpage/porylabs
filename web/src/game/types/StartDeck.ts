@@ -4,4 +4,9 @@ export type StartDeck = { count: number,
 /**
  * The deck's exact contents, when the viewer knows them (their own deck).
  */
-contents?: Array<[string, number]>, };
+contents?: Array<[string, number]>, 
+/**
+ * The deck was typed for a set-up board with no decklist (`game::type_deck`): the start holds the
+ * board's cards, the cards typed and blank ones.
+ */
+typed?: boolean, };

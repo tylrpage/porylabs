@@ -35,6 +35,9 @@ pub const LEGACY_FORMAT: &str = "porytools-game";
 /// The placeholder Pokémon's print: the passive opponent's Active, a made-up Basic shown as
 /// "Opponent's Pokémon". The one card not from the card data.
 pub const PLACEHOLDER: &str = "placeholder";
+/// A blank card's print: a card nobody said anything of, with no name, type or text. It fills the rest of a
+/// deck typed for a set-up board (`game::set_up`), and is not from the card data (`Card::blank`).
+pub const BLANK: &str = "blank";
 /// The newest record version this code reads and writes.
 pub const VERSION: u32 = 1;
 
@@ -141,6 +144,11 @@ pub struct StartDeck {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub contents: Option<Contents>,
+    /// The deck was typed for a set-up board with no decklist (`game::type_deck`): the start holds the
+    /// board's cards, the cards typed and blank ones.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(optional, as = "Option<bool>")]
+    pub typed: bool,
 }
 
 /// One node of the tree: an action, and where it hangs.

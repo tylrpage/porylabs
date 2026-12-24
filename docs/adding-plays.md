@@ -5,7 +5,7 @@ changing the table by hand, setting up a board for a question, and recording a g
 it. Settled with the owner (grill, 2026-12-22/23); why it isn't Explore again:
 [ADR 0018](adr/0018-adding-plays-to-a-record.md). Milestones M9.1 to M9.3 in `ROADMAP.md`.
 Built so far: damage counters, moving cards and Special Conditions by hand, and naming an unknown card
-("By hand", Built), goals on a branch ("Branches and fixes"), and a board set up from a decklist or from
+("By hand", Built), goals on a branch ("Branches and fixes"), and a board set up from a decklist, with none, or from
 a position, with its two dropdowns ("Set-up boards", Built).
 
 It is one feature: **adding actions to a record from the node you're on**. Trying another play,
@@ -250,6 +250,21 @@ a board nothing was added to yet, which can still change itself). Rust's `game::
   In the setup, a Pokémon still face down to you isn't placed.
 - **Undo** takes the whole board back only while nothing on it was rearranged.
 - After Change answers a board stays, even when the position it came from is gone.
+
+**Built: a board with no decklist** (M9.1 09). **Set up a board** opens with the decklist box empty too.
+- **A blank card** is `Card::blank`, print `blank`, of a kind of its own: no Pokémon, Trainer or Energy. It isn't in the card
+  data, and every filter decides on it as on any card, so it passes only one that asks for nothing printed. It is known to
+  do nothing, so it isn't listed as unsupported. It can be in the hand, the discard pile, the Lost Zone, the prizes and the
+  deck, and not placed in play.
+- **The deck** is typed: tap it to add the cards that matter and set its size (`game::type_deck`). It starts at 47 cards, all blank
+  (60 less a hand of 7 and 6 prizes), and holds what was typed whatever is placed: a card placed on the board, any
+  Standard card, takes none out of it.
+- **The prizes** nobody named are blank cards. So every card typed into the deck is in it, the odds need no chance of it being
+  prized, and the Calculate tab says so with the deck's size. The page shows them as unknown.
+- **In the record** the start's deck lists the board's cards, the typed ones and the blank ones, marked `typed`, with no `decklist` for the
+  player (`docs/game-format.md`, "State"). Every line of a record starts with the same deck. So once there is a second board
+  (**Set up from here**) or a change by hand, the deck can't be typed, and on that second board a card taken off is in the deck,
+  as with a decklist.
 
 ## When analysis is off
 

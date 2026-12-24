@@ -2728,6 +2728,15 @@ button.by-hand[aria-pressed='true'] {
 }
 
 /* A Pokémon's own actions in a set-up board's dialog. */
+.deck-size {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.deck-size input {
+  width: 5rem;
+}
+
 .set-up-actions {
   display: flex;
   flex-wrap: wrap;

@@ -290,6 +290,100 @@ describe('what already happened', () => {
   })
 })
 
+describe('with no decklist', () => {
+  const search = (region: string, name: string) => {
+    const box = within(dialog().getByRole('region', { name: region }))
+    fireEvent.change(box.getByRole('searchbox', { name: 'Card name' }), { target: { value: name } })
+    fireEvent.click(box.getAllByRole('button', { name: new RegExp(`^${name}`) })[0])
+  }
+  const size = (cards: number) =>
+    fireEvent.change(dialog().getByLabelText('Cards in it'), { target: { value: `${cards}` } })
+  /** Riolu Active and Lillie's Determination in hand, 20 cards in the deck, 3 of them Boss's Orders. */
+  async function typedBoard() {
+    await newBoard('')
+    tap(/^Active Spot, tap/)
+    search('Your card', 'Riolu')
+    tap(/^Hand, tap/)
+    search('Your card', "Lillie's Determination")
+    close()
+    tap(/^Deck/)
+    // Again: the search stays as typed.
+    for (let i = 0; i < 3; i++) search('Add a card', "Boss's Orders")
+    size(20)
+  }
+
+  it('the deck holds what is typed into it, the rest blank cards', async () => {
+    await newBoard('')
+    expect(has(/^Prizes: 6 cards/)).toBe(1)
+    tap(/^Deck/)
+    expect(dialog().getByText(/^0 named, 47 blank/)).toBeInTheDocument()
+    size(2)
+    search('Add a card', "Boss's Orders")
+    expect(dialog().getByText(/^1 named, 1 blank/)).toBeInTheDocument()
+    // Never fewer than the cards named, and a card more than fits makes it larger.
+    size(0)
+    expect(dialog().getByText(/^1 named, 1 blank/)).toBeInTheDocument()
+    size(1)
+    search('Add a card', 'Riolu')
+    expect(dialog().getByText(/^2 named, 0 blank/)).toBeInTheDocument()
+    fireEvent.click(dialog().getAllByRole('button', { name: /^Boss/ })[0])
+    expect(dialog().getByText(/^1 named, 1 blank/)).toBeInTheDocument()
+    close()
+    expect(has(/^Deck: 2 cards/)).toBe(1)
+    // Placing a card takes none out of it.
+    tap(/^Hand, tap/)
+    search('Your card', 'Riolu')
+    press('Add a blank card')
+    close()
+    expect(has(/^Deck: 2 cards/)).toBe(1)
+    expect(has(/^Blank card/)).toBe(1)
+    // Its prizes are unknown ones.
+    tap(/^Prizes/)
+    expect(dialog().getByRole('button', { name: '6 × Unknown' })).toBeInTheDocument()
+    pick(/Unknown/)
+    press('Add an unknown Prize card')
+    expect(dialog().getByRole('button', { name: '6 × Unknown' })).toBeInTheDocument()
+    close()
+    expect((await savedReplay()).record.nodes).toHaveLength(1)
+  })
+
+  it('has the closed form’s odds, and says no card of the deck counts as prized', async () => {
+    await typedBoard()
+    expect(dialog().getByText(/^3 named, 17 blank/)).toBeInTheDocument()
+    close()
+    const sheet = calculate()
+    expect(sheet.getByText(/^Your deck has 20 cards: 3 named, the rest blank/)).toHaveTextContent(
+      'The odds count none of the cards you put in your deck as prized.',
+    )
+    close()
+    // With 6 Prize cards Lillie's Determination draws 8 of the 20: 1 − (12 × 11 × 10) / (20 × 19 × 18).
+    expect(await odds(/^Boss/)).toBe('81%')
+    expect(calculate().queryByText(/Unsupported cards \(treated as blank\)/)).toBeNull()
+  })
+
+  it('is there after a reload, and stays as typed once something was added', async () => {
+    await typedBoard()
+    close()
+    await savedReplay()
+    cleanup()
+    await reloadReplay()
+    await screen.findByRole('slider', { name: 'Action' })
+    tap(/^Deck/)
+    expect(dialog().getByLabelText('Cards in it')).toHaveValue(20)
+    size(21)
+    close()
+    press('Damage')
+    tap(/^Active: Riolu/)
+    press('Set up from here')
+    // The other board has the same deck: this one's can't be typed.
+    tap(/^Deck/)
+    expect(dialog().queryByLabelText('Cards in it')).toBeNull()
+    close()
+    expect(has(/^Deck: 21 cards/)).toBe(1)
+    expect(await odds(/^Boss/)).toBe('78%')
+  })
+})
+
 describe('a set-up board kept', () => {
   it('is there after a reload, and an export and import, and can still change', async () => {
     await aBoard()

@@ -431,12 +431,14 @@ fn start_players(input: &Input) -> [StartPlayer; 2] {
             deck: StartDeck {
                 count: input.deck_size.unwrap_or(total),
                 contents: input.deck_size.is_none().then(|| input.decklist.clone()),
+                typed: false,
             },
         },
         StartPlayer {
             deck: StartDeck {
                 count: 60,
                 contents: None,
+                typed: false,
             },
         },
     ]

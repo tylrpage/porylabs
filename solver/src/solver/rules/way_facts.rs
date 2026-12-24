@@ -300,6 +300,7 @@ pub(super) fn discard_searches(card: &Card) -> Vec<&'static Filter> {
 pub(super) fn has_a_way(card: &Card) -> bool {
     match card.kind {
         Kind::Energy | Kind::Pokemon => true,
+        Kind::Blank => false,
         Kind::Trainer => {
             switching(card)
                 || !deck_searches(card).is_empty()

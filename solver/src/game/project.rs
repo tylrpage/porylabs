@@ -193,6 +193,7 @@ pub fn project(record: &Record, viewer: Player) -> Result<Record, RecordError> {
     out.start.players[opponent].deck = StartDeck {
         count: record.start.players[opponent].deck.count,
         contents: None,
+        typed: false,
     };
 
     let start = Progress {

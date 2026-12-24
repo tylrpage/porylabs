@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, HashMap};
 use serde::Deserialize;
 
 use crate::game::Print;
+use crate::game::record::BLANK;
 
 #[derive(Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -63,6 +64,9 @@ pub enum Kind {
     Pokemon,
     Trainer,
     Energy,
+    /// None of the three: only `Card::blank`, never in the card data.
+    #[serde(skip)]
+    Blank,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -148,6 +152,20 @@ impl Card {
             provides: None,
             text: String::new(),
         }
+    }
+
+    /// The blank card (`game::record::BLANK`): no name, no type and no text, so it is no Pokémon, Trainer
+    /// or Energy and is known to do nothing. Every `Cards` has it.
+    pub fn blank() -> &'static Card {
+        static CARD: std::sync::LazyLock<Card> = std::sync::LazyLock::new(|| Card {
+            kind: Kind::Blank,
+            name: String::new(),
+            id: crate::game::record::BLANK.into(),
+            prints: vec![crate::game::record::BLANK.into()],
+            stage: None,
+            ..Card::placeholder()
+        });
+        &CARD
     }
 
     pub fn is_tool(&self) -> bool {
@@ -301,12 +319,18 @@ impl Cards {
     }
 
     pub fn of_print(&self, print: &str) -> Option<&Card> {
-        self.by_print.get(print).map(|&i| &self.cards[i])
+        match self.by_print.get(print) {
+            Some(&i) => Some(&self.cards[i]),
+            None => (print == BLANK).then(Card::blank),
+        }
     }
 
     /// The print as the card data holds it, for a reader that keeps it as long as the data.
     pub fn print_kept(&self, print: &str) -> Option<&str> {
-        self.by_print.get_key_value(print).map(|(kept, _)| kept.as_str())
+        match self.by_print.get_key_value(print) {
+            Some((kept, _)) => Some(kept.as_str()),
+            None => (print == BLANK).then_some(BLANK),
+        }
     }
 
     /// The card a PTCG Live log's Live ID names: "sv6-5_38" is SFA-38 (set "sv6pt5" in the

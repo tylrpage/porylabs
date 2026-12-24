@@ -185,6 +185,8 @@ left out in any record: the search doesn't yet weigh playing one Supporter for w
 **A card nobody has read is never played** (`unread.rs`, `Relevance::is_read`). Before any reason to make a play, the
 search asks whether what it does is read:
 
+- A **blank card** (`Card::blank`, on a set-up board with no decklist) has no text, so there is nothing to read: it is never named, and no
+  play uses it.
 - An Item, a Supporter, a Stadium, a Tool or a Special Energy with **no card file** is never played or attached, from the
   hand or by an effect of another card, even when the goal or a condition names it or the hand's size matters. The
   engine plays one as blank, with no cost and no condition of its own (Ange Floette without a Prism Tower), so a line with

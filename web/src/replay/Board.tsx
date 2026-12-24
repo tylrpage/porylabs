@@ -4,6 +4,7 @@
 // both players' prizes are on the left. See docs/replay-viewer.md.
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import type { Pokemon } from '../game/types/Pokemon'
+import { BLANK } from '../cards/ids.ts'
 import { unsupportedLabel } from '../cards/support.ts'
 import { turnPlayer } from '../game/replay.ts'
 import CardFace from './CardFace.tsx'
@@ -286,14 +287,18 @@ function Prizes({ player }: { player: number }) {
   // Face up only where the viewpoint's player knew them (docs/replay-viewer.md, Knowledge).
   const known = v.knowledge?.players[player].prizes
   const own = v.knowledge?.players[player].ownDeck
-  const printOf = (id: number) =>
-    known ? (known.find((c) => c.id === id)?.card ?? null) : (state.cards[id]?.card ?? null)
+  const printOf = (id: number) => {
+    const print = known ? known.find((c) => c.id === id)?.card : state.cards[id]?.card
+    // With no decklist, a Prize card nobody named is a blank one: still not known.
+    return print === undefined || print === BLANK ? null : print
+  }
+  const anyBlank = prizes.some((id) => state.cards[id]?.card === BLANK)
   const items = groupPrints(prizes.map(printOf))
   const hit = touched(v, prizes)
   const tap = tapOn(v, { at: 'pile', pile: 'prizes', player }, () =>
     v.show({
       kind: 'list',
-      ...(own && known
+      ...(own && known && !anyBlank
         ? ownPrizeList(own, known)
         : {
             title: `Prizes (${prizes.length})`,

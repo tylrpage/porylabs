@@ -1,12 +1,16 @@
 // What is at a tapped place of a set-up board, and the cards to put there (docs/adding-plays.md,
 // "Set-up boards"). It stays open while cards are picked, but for a spot that holds one.
+import { BLANK } from '../cards/ids.ts'
 import { nextCardId } from '../game/replay.ts'
 import type { GameRecord } from '../game/solver.ts'
 import type { Placed } from '../game/types/Placed'
 import { useViewer, type ListItem, type ListSection } from './context.ts'
 import Dialog from './Dialog.tsx'
 import {
+  blankFits,
+  canType,
   fits,
+  isTyped,
   leftToPlace,
   placedAt,
   put,
@@ -14,7 +18,8 @@ import {
   spotOwner,
   switchSpot,
   takeOff,
-  type Spot,
+  shownPrint,
+  type PlaceSpot,
 } from './setUp.ts'
 import { CardSearch, Sections } from './ShownDialog.tsx'
 import { cardName } from './steps.ts'
@@ -33,7 +38,7 @@ export default function SetUpDialog({
 }: {
   record: GameRecord
   placed: Placed[]
-  spot: Spot
+  spot: PlaceSpot
   /** The player whose decklist it is. */
   you: number
   /** Why the last pick wasn't placed. */
@@ -58,8 +63,10 @@ export default function SetUpDialog({
     count: ids.length,
     pick: () => onPlace(takeOff(placed, ids[ids.length - 1])),
   }))
+  // With no decklist yours are any cards, until the deck can't change.
+  const typing = canType(record, you)
   const yours: ListSection = {
-    label: 'From your decklist: tap one to put it here',
+    label: `From your ${isTyped(record, you) ? 'deck' : 'decklist'}: tap one to put it here`,
     items: leftToPlace(db, record, placed, you, spot).map(([print, count]) => ({
       print,
       count,
@@ -76,6 +83,18 @@ export default function SetUpDialog({
         {spot.zone === 'prizes' ? 'Add an unknown Prize card' : 'Add an unknown card'}
       </button>
     )
+  /** The cards already on that side that go here, to add another copy. */
+  const again = (theirs: boolean): ListSection => ({
+    label: `Already on ${theirs ? 'their' : 'your'} side`,
+    items: [...new Set(placed.filter((p) => (p.player !== you) === theirs).map((p) => p.card))]
+      .filter((print) => print !== undefined)
+      .filter((print) => {
+        // A game's cards may be older than the card data.
+        const card = db.cardOfPrint(print)
+        return card && fits(card, spot)
+      })
+      .map((print) => ({ print, count: 1, pick: pick(theirs ? 1 - you : you, print) })),
+  })
   return (
     <Dialog label={title} className="card-list" onClose={onClose}>
       <h2>{title}</h2>
@@ -110,22 +129,27 @@ export default function SetUpDialog({
         />
       )}
       {unknown}
-      {!full && owner !== 1 - you && <Sections sections={[yours]} />}
+      {blankFits(record, placed, you, spot) && (
+        <button type="button" onClick={pick(you, BLANK)}>
+          Add a blank card
+        </button>
+      )}
+      {!full && owner !== 1 - you && !typing && <Sections sections={[yours]} />}
+      {!full && owner !== 1 - you && typing && (
+        <section aria-label="Your card">
+          <h3>{owner === null ? 'Yours: any Standard card' : 'Any Standard card'}</h3>
+          <CardSearch
+            first={again(false)}
+            among={(card) => fits(card, spot)}
+            pick={(print) => pick(you, print)()}
+          />
+        </section>
+      )}
       {!full && owner !== you && (
         <section aria-label="Any card">
           <h3>{owner === null ? "The opponent's: any Standard card" : 'Any Standard card'}</h3>
           <CardSearch
-            first={{
-              label: 'Already on their side',
-              items: [...new Set(placed.filter((p) => p.player !== you).map((p) => p.card))]
-                .filter((print) => print !== undefined)
-                .filter((print) => {
-                  // A game's cards may be older than the card data.
-                  const card = db.cardOfPrint(print)
-                  return card && fits(card, spot)
-                })
-                .map((print) => ({ print, count: 1, pick: pick(1 - you, print) })),
-            }}
+            first={again(true)}
             among={(card) => fits(card, spot)}
             pick={(print) => pick(1 - you, print)()}
           />
@@ -142,7 +166,7 @@ const topOf = (cards: Placed[]) =>
 /** Same cards together, the unknown ones last. */
 function grouped(cards: Placed[]): { card: string | null; ids: number[] }[] {
   const by = new Map<string | null, number[]>()
-  for (const { card = null, id } of cards) by.set(card, [...(by.get(card) ?? []), id])
+  for (const p of cards) by.set(shownPrint(p), [...(by.get(shownPrint(p)) ?? []), p.id])
   return [...by]
     .map(([card, ids]) => ({ card, ids }))
     .sort((a, b) => Number(a.card === null) - Number(b.card === null))

@@ -400,7 +400,7 @@ fn share_a_type(a: &Card, b: &Card) -> bool {
     let types = |card: &Card| match card.kind {
         Kind::Pokemon => card.types.clone(),
         Kind::Energy => card.provides.iter().cloned().collect(),
-        Kind::Trainer => Vec::new(),
+        Kind::Trainer | Kind::Blank => Vec::new(),
     };
     types(a).iter().any(|t| types(b).contains(t))
 }

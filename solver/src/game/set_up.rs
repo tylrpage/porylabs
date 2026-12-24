@@ -14,10 +14,16 @@ use super::action::{
 use super::fold::fold;
 use super::knowledge::knowledge;
 use super::project::project;
-use super::record::{Id, Node, PLACEHOLDER, Player, Print, Record, RecordError, Source};
+use super::record::{BLANK, Contents, Id, Node, PLACEHOLDER, Player, Print, Record, RecordError, Source};
 
 /// How many Prize cards a player starts with.
 const PRIZES: usize = 6;
+
+/// The most cards a deck has.
+const DECK: u32 = 60;
+
+/// The cards in a typed deck until its size is said: 60 less a hand of 7 and the Prize cards.
+const TYPED_DECK: u32 = 47;
 
 /// One card placed on a set-up board.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
@@ -86,12 +92,19 @@ fn empty(player: Player, parent: Option<Option<usize>>, set_up_from: Option<usiz
 }
 
 /// `game`, a new game with nothing played, as a board to set up for `player`'s turn: nothing placed but 6
-/// unknown Prize cards for each player and the placeholder Pokémon in the other player's Active Spot.
+/// unknown Prize cards for each player and the placeholder Pokémon in the other player's Active Spot. With an
+/// empty decklist, `player`'s deck is typed (`type_deck`).
 pub fn new_board(game: &Record, player: Player) -> Result<Record, RecordError> {
     if !game.nodes.is_empty() {
         return Err(RecordError::record("a board is set up from a new game"));
     }
     let mut record = game.clone();
+    if record.start.players[player as usize].deck.count == 0 {
+        // No decklist: a deck of blank cards, to type the cards that matter into.
+        record.players[player as usize].decklist = None;
+        record.start.players[player as usize].deck.typed = true;
+        set_start(&mut record, player, vec![(BLANK.into(), TYPED_DECK)]);
+    }
     record.source = Source::Manual;
     record.nodes.push(empty(player, None, None));
     let prizes = [player, 1 - player].into_iter().flat_map(|p| [p; PRIZES]);
@@ -230,14 +243,85 @@ pub fn placed_cards(record: &Record, board: usize) -> Result<Vec<Placed>, Record
     Ok(placed)
 }
 
+fn is_typed(record: &Record, player: Player) -> bool {
+    record.start.players[player as usize].deck.typed
+}
+
+/// Whether the deck the record starts `player` with can still change: no other line of the record has it.
+fn can_type(record: &Record, player: Player) -> bool {
+    is_typed(record, player) && record.nodes.len() == 1
+}
+
+/// `player` starts the record with these cards, each print once and the blank cards last.
+fn set_start(record: &mut Record, player: Player, cards: Contents) {
+    let mut contents: Contents = Vec::new();
+    for (print, n) in cards.into_iter().filter(|(_, n)| *n > 0) {
+        match contents.iter_mut().find(|(p, _)| *p == print) {
+            Some(entry) => entry.1 += n,
+            None => contents.push((print, n)),
+        }
+    }
+    contents.sort_by_key(|(print, _)| print == BLANK);
+    let deck = &mut record.start.players[player as usize].deck;
+    deck.count = contents.iter().map(|(_, n)| n).sum();
+    deck.contents = Some(contents);
+}
+
+/// `player` starts the record with `deck` and their cards among `placed`: so `deck` is what the placing
+/// leaves in it.
+fn start_with(record: &mut Record, player: Player, deck: Contents, placed: &[Placed]) {
+    let theirs = placed.iter().filter(|p| p.player == player);
+    let on_board = theirs.filter_map(|p| Some((p.card.clone()?, 1)));
+    let cards = deck.into_iter().chain(on_board).collect();
+    set_start(record, player, cards);
+}
+
+/// `record` with the deck of its set-up board `board` (its node) typed: `size` cards, `cards` among them and
+/// the rest blank. The cards placed on the board aren't counted. Only for a board started with no decklist, and
+/// while it is all the record has: another line would have its deck changed too.
+pub fn type_deck(record: &Record, board: usize, cards: Contents, size: u32) -> Result<Record, RecordError> {
+    let (player, placed) = read(record, board)?;
+    if !is_typed(record, player) {
+        return Err(RecordError::record("this board's deck is from a decklist"));
+    }
+    if !can_type(record, player) {
+        return Err(RecordError::record(
+            "the deck can't change here: another board of this record has the same one",
+        ));
+    }
+    let mut deck = cards;
+    deck.retain(|(print, _)| print != BLANK);
+    let named: u32 = deck.iter().map(|(_, n)| n).sum();
+    let Some(blank) = size.checked_sub(named) else {
+        return Err(RecordError::record(format!(
+            "a deck of {size} can't hold {named} cards"
+        )));
+    };
+    if size > DECK {
+        return Err(RecordError::record(format!("a deck has at most {DECK} cards")));
+    }
+    deck.push((BLANK.into(), blank));
+    let mut out = record.clone();
+    start_with(&mut out, player, deck, &placed);
+    fold(&out, Some(board)).map_err(|e| RecordError::record(e.message))?;
+    Ok(out)
+}
+
 /// `record` with these cards placed on its set-up board `board` (its node), which nothing was added to, and
 /// no others. The other player's Active Spot has the placeholder Pokémon while none of `placed` is in it.
 /// Refused, saying why, when the table or a player's deck can't hold them. A card a fact names
-/// (`state_facts`) that isn't in the discard pile any more leaves the fact with no card named.
+/// (`state_facts`) that isn't in the discard pile any more leaves the fact with no card named. With a typed deck
+/// (`type_deck`) a card of the player's that isn't said is a blank one, so every card typed into the deck is in it, and
+/// placing a card takes none out of it.
 pub fn place_cards(record: &Record, board: usize, mut placed: Vec<Placed>) -> Result<Record, RecordError> {
     let (player, before) = read(record, board)?;
     let refused = |message: String| Err(RecordError::record(message));
     let other = 1 - player;
+    if is_typed(record, player) {
+        for card in placed.iter_mut().filter(|p| p.player == player) {
+            card.card.get_or_insert_with(|| BLANK.into());
+        }
+    }
     let placeholder = before.into_iter().find(|p| p.is_placeholder_of(other));
     if !placed.iter().any(|p| p.player == other && p.to == Zone::Active) {
         // The one that was there, with the damage on it.
@@ -257,6 +341,11 @@ pub fn place_cards(record: &Record, board: usize, mut placed: Vec<Placed>) -> Re
         match card.to {
             Zone::Deck | Zone::DeckTop | Zone::DeckBottom | Zone::Pending => {
                 return refused("a card not placed is in the deck or the prizes".into());
+            }
+            Zone::Active | Zone::Bench | Zone::Stadium | Zone::Stack { .. } | Zone::Attached { .. }
+                if card.card.as_deref() == Some(BLANK) =>
+            {
+                return refused("a blank card can't be in play".into());
             }
             to if card.card.is_none() && !matches!(to, Zone::Prizes | Zone::Hand) => {
                 return refused(
@@ -295,6 +384,14 @@ pub fn place_cards(record: &Record, board: usize, mut placed: Vec<Placed>) -> Re
         for happened in stated.into_iter().flatten() {
             happened.card = happened.card.filter(|&id| in_discard(&placed, player, id));
         }
+    }
+    let mut out = record.clone();
+    if can_type(record, player) {
+        let deck = fold(record, Some(board))?.players[player as usize]
+            .deck
+            .contents
+            .take();
+        start_with(&mut out, player, deck.unwrap_or_default(), &placed);
     }
     // A card on a Pokémon after the Pokémon. The unknown cards last, while the deck's contents still say
     // what is left of each card.
@@ -357,7 +454,6 @@ pub fn place_cards(record: &Record, board: usize, mut placed: Vec<Placed>) -> Re
         note: Note::default(),
     }));
     Arc::make_mut(&mut action).changes = changes;
-    let mut out = record.clone();
     out.nodes[board].action = action;
     fold(&out, Some(board)).map_err(|e| RecordError::record(e.message))?;
     Ok(out)

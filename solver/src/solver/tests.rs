@@ -70,6 +70,7 @@ mod map_switch_cost;
 mod map_turn_limits;
 mod map_ways;
 mod next_turn;
+mod no_decklist;
 mod out_classes;
 mod outs;
 mod paying;

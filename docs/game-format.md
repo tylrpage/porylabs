@@ -198,6 +198,11 @@ Pokemon
   faceDown       bool                          during setup
 ```
 
+**A typed deck** (`"typed": true` beside `contents`, M9.1 09): a set-up board with no decklist. `contents` lists the cards placed
+on the board, the cards typed into the deck, and `"blank"` for the rest: a blank card, with no name, type or text, which isn't
+in the card data (`Card::blank`). The player's Prize cards nobody named are placed as `"blank"`. `count` needn't be 60, and `players` has no
+`decklist` for them.
+
 **The passive opponent** (a game from a decklist alone, `docs/engine.md`) starts with a deck
 of **60**, like any deck (owner ruling): 59 unknown cards plus the **placeholder Pokémon**, whose print is the
 reserved `"placeholder"` (shown as "Opponent's Pokémon"; it isn't in the card data). Their

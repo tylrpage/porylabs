@@ -24,9 +24,14 @@ export function splitPrintId(id: string): { code: string; number: string } {
  */
 export const PLACEHOLDER = 'placeholder'
 
+/** A blank card's print (Rust `game::record::BLANK`): a card with no name, type or text, which fills the
+ *  rest of a deck typed for a set-up board. Not in the card data either. */
+export const BLANK = 'blank'
+
 /** "TWM-128" → "TWM 128", as decklists write it; the placeholder is "Opponent's Pokémon". */
 export function printLabel(id: string): string {
   if (id === PLACEHOLDER) return "Opponent's Pokémon"
+  if (id === BLANK) return 'Blank card'
   const { code, number } = splitPrintId(id)
   return `${code} ${number}`
 }

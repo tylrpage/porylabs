@@ -10,6 +10,8 @@
 //! passive opponent or a second decklist.
 
 #[cfg(test)]
+mod blank_cards;
+#[cfg(test)]
 mod checkup_knock_outs;
 pub mod continuous;
 pub mod damage;
@@ -1204,12 +1206,14 @@ impl<'c> Session<'c> {
         let deck = |contents: &Contents| StartDeck {
             count: contents.iter().map(|(_, n)| n).sum(),
             contents: Some(contents.clone()),
+            typed: false,
         };
         let (theirs, their_list, passive) = match &opponent {
             Opponent::Passive => (
                 StartDeck {
                     count: PASSIVE_DECK,
                     contents: None,
+                    typed: false,
                 },
                 None,
                 Some(1),

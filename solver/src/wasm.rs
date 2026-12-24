@@ -84,6 +84,7 @@ pub fn move_by_hand(record: &str, node: Option<u32>, taken: &str, to: &str) -> R
 
 /// A new board to set up from your decklist (`[print, count][]`), for your turn, as JSON
 /// (`game::new_board`): nothing placed but the unknown Prize cards and the opponent's placeholder Pokémon.
+/// With an empty decklist the deck is blank cards, to type into (`type_deck`).
 /// `cards`: the card data for every card in the decklist.
 #[wasm_bindgen]
 pub fn new_board(cards: &str, decklist: &str) -> Result<String, JsError> {
@@ -116,6 +117,17 @@ pub fn place_cards(record: &str, board: u32, placed: &str) -> Result<String, JsE
     let placed: Vec<game::Placed> = serde_json::from_str(placed)?;
     let board =
         game::place_cards(&parse(record)?, board as usize, placed).map_err(|e| JsError::new(&e.message))?;
+    Ok(board.to_json())
+}
+
+/// The record with the deck of its set-up board at node `board`, started with an empty decklist, typed: `size` cards,
+/// `cards` (`[print, count][]`) among them and the rest blank, as JSON (`game::type_deck`). Throws, saying why, when
+/// it can't be.
+#[wasm_bindgen]
+pub fn type_deck(record: &str, board: u32, cards: &str, size: u32) -> Result<String, JsError> {
+    let cards: game::record::Contents = serde_json::from_str(cards)?;
+    let board = game::type_deck(&parse(record)?, board as usize, cards, size)
+        .map_err(|e| JsError::new(&e.message))?;
     Ok(board.to_json())
 }
 

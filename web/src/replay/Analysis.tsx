@@ -89,6 +89,8 @@ export type AnalysisPlace =
       setup: SetupPlace | null
       /** What the cards' texts ask that the record doesn't say. */
       unstated: Unstated[]
+      /** On a set-up board with no decklist: your deck there. */
+      typedDeck: { named: number; size: number } | null
       onFind(parts: ResolvedPart[][], groups: ReplayGroup[], when: GoalWhen): void
     }
   | { kind: 'notYourTurn'; jump: { label: string; go(): void } | null }
@@ -226,6 +228,13 @@ export default function Analysis({
         Calculate is in beta: it doesn't find every line, and many cards aren't supported yet.
         Unsupported cards are marked <UnsupportedIcon />.
       </p>
+      {place.typedDeck && (
+        <p>
+          Your deck has {place.typedDeck.size} {plural(place.typedDeck.size, 'card', 'cards')}:{' '}
+          {place.typedDeck.named} named, the rest blank. The odds count none of the cards you put in
+          your deck as prized.
+        </p>
+      )}
       <UnstatedNote unstated={place.unstated} supportDb={supportDb} />
       {goals.length === 0 && <p>Ask how likely you were to reach a goal from here, and how.</p>}
       {goals.map((view) => {

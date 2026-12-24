@@ -14,10 +14,11 @@ use std::path::{Path, PathBuf};
 
 /// The reads that ask what kind a card is: the card data's kind and Trainer subtype, and the
 /// card file's effect variants that carry nothing but the kind (or whose script is ignored).
-const READS: [&str; 14] = [
+const READS: [&str; 15] = [
     "Kind::Pokemon",
     "Kind::Energy",
     "Kind::Trainer",
+    "Kind::Blank",
     "is_tool",
     "is_stadium",
     "is_supporter",

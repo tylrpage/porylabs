@@ -30,7 +30,8 @@ export default function ImportStart({
       <DecklistZone
         db={db}
         title="Set up a board"
-        about="Place the cards of a position from your decklist, then ask for the odds of a goal this turn."
+        about="Place the cards of a position, then ask for the odds of a goal this turn. With no decklist, you add only the cards that matter to your deck."
+        optional
         make={(decklist) => solver.newBoard(db, decklist)}
         decks={decks}
         onOpen={onOpen}
@@ -55,6 +56,7 @@ function DecklistZone({
   db,
   title,
   about,
+  optional = false,
   make,
   decks,
   onOpen,
@@ -62,6 +64,8 @@ function DecklistZone({
   db: CardDb
   title: string
   about: string
+  /** It can start with no decklist. */
+  optional?: boolean
   make(decklist: [string, number][]): GameRecord
   decks: ReplayDeck[]
   onOpen(session: Session): void
@@ -70,7 +74,13 @@ function DecklistZone({
   const [problems, setProblems] = useState<Problem[]>([])
   const id = useId()
 
+  const open = (decklist: [string, number][]) =>
+    onOpen({
+      kind: 'replay',
+      replay: { record: make(decklist), notes: [], goals: [] },
+    })
   const start = () => {
+    if (optional && deck.trim() === '') return open([])
     const parsed = parseDecklist(deck, db)
     if (parsed.lines.length === 0 && parsed.problems.length === 0)
       return setProblems([error('Paste a decklist first.')])
@@ -85,11 +95,7 @@ function DecklistZone({
     )
     const unreadable = parsed.problems.some((p) => p.severity === 'error')
     if (unreadable || total !== DECK_SIZE || !hasBasic) return
-    const decklist = parsed.lines.map((l) => [l.printId, l.count] as [string, number])
-    onOpen({
-      kind: 'replay',
-      replay: { record: make(decklist), notes: [], goals: [] },
-    })
+    open(parsed.lines.map((l) => [l.printId, l.count] as [string, number]))
   }
 
   return (
@@ -108,7 +114,10 @@ function DecklistZone({
       <textarea
         className="decklist-input"
         aria-label="Decklist"
-        placeholder={'Paste a PTCG Live or Limitless decklist\nPokémon: 12\n4 Dreepy TWM 128\n…'}
+        placeholder={
+          (optional ? 'Optional. ' : '') +
+          'Paste a PTCG Live or Limitless decklist\nPokémon: 12\n4 Dreepy TWM 128\n…'
+        }
         value={deck}
         onChange={(e) => {
           setDeck(e.target.value)

@@ -77,9 +77,10 @@ import {
 } from '../replay/moving.ts'
 import type { Loc } from '../game/types/Loc'
 import type { Taken } from '../game/types/Taken'
-import { spotAt, spotName, type Spot } from '../replay/setUp.ts'
+import { isTyped, spotAt, spotName, typedDeck, type Spot } from '../replay/setUp.ts'
 import { BoardFactsRow, WhichCardDialog } from '../replay/BoardFacts.tsx'
 import SetUpDialog from '../replay/SetUpDialog.tsx'
+import TypedDeckDialog from '../replay/TypedDeckDialog.tsx'
 import ByHandPanel, { ByHandBar, ByHandTag } from '../replay/ByHandPanel.tsx'
 import CardFace from '../replay/CardFace.tsx'
 import {
@@ -1499,6 +1500,8 @@ function Viewer({
   }
   const placeCards = (cards: Placed[]) =>
     changeBoard((node) => solver.placeCards(record, node, cards))
+  const typeDeck = (cards: [string, number][], size: number) =>
+    changeBoard((node) => solver.typeDeck(record, node, cards, size))
   const stateFacts = (facts: BoardFacts) =>
     changeBoard((node) => solver.stateFacts(record, node, facts))
   const setUpAction = boardNode === null ? null : record.nodes[boardNode].action
@@ -1818,6 +1821,11 @@ function Viewer({
       return []
     }
   }, [analysisOpen, canRun, setup, solver, analysisAt, runCards])
+  const typedHere = useMemo(() => {
+    if (analyst === null || !fromState || !isTyped(record, analyst)) return null
+    const { cards, size } = typedDeck(fromState, analyst)
+    return { named: cards.reduce((n, [, count]) => n + count, 0), size }
+  }, [analyst, fromState, record])
   const place: AnalysisPlace = step
     ? { kind: 'importing' }
     : analysisAt.unfit
@@ -1825,7 +1833,7 @@ function Viewer({
       : noActive
         ? { kind: 'noActive' }
         : canRun
-          ? { kind: 'turn', entries, setup, unstated, onFind: addGoal }
+          ? { kind: 'turn', entries, setup, unstated, typedDeck: typedHere, onFind: addGoal }
           : {
               kind: 'notYourTurn',
               jump: nearest && {
@@ -1967,11 +1975,11 @@ function Viewer({
                 }
               : tool.tool === 'place'
                 ? {
-                    // The deck's list shows as usual: what isn't placed is there or in the prizes.
-                    takes: (at) => placing !== null && spotAt(state, placing, at) !== null,
+                    // The deck's list shows as usual, unless it is typed: what isn't placed is there or in the prizes.
+                    takes: (at) => placing !== null && spotAt(record, state, placing, at) !== null,
                     text: () => 'choose its cards',
                     marks: () => true,
-                    use: (at) => placing && openSpot(spotAt(state, placing, at)),
+                    use: (at) => placing && openSpot(spotAt(record, state, placing, at)),
                     held: NONE_HELD,
                   }
                 : tool.tool === 'conditions'
@@ -2404,7 +2412,17 @@ function Viewer({
           {analysis}
         </Dialog>
       )}
-      {placing && spot && byHandOn && (
+      {placing && spot?.at === 'deck' && byHandOn && state && (
+        <TypedDeckDialog
+          state={state}
+          placed={placing}
+          player={spot.player}
+          problem={tapSaid?.text ?? null}
+          onType={typeDeck}
+          onClose={() => setSpot(null)}
+        />
+      )}
+      {placing && spot && spot.at !== 'deck' && byHandOn && (
         <SetUpDialog
           record={record}
           placed={placing}

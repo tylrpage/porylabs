@@ -7,7 +7,7 @@ read; the count is how many such reads the function makes. A read not listed fai
 judge the card by what its effect does on this board, or justify the read here. A listed read
 that is gone fails too: lower the count or take the read out, so the list only shrinks.
 
-The reads counted: `Kind::Pokemon`, `Kind::Energy`, `Kind::Trainer`, `is_tool`, `is_stadium`,
+The reads counted: `Kind::Pokemon`, `Kind::Energy`, `Kind::Trainer`, `Kind::Blank`, `is_tool`, `is_stadium`,
 `is_supporter`, `is_basic_pokemon`, a Trainer's subtype (`.trainer`), and the card file's
 variants that carry only the kind or whose script is ignored (`CardEffect::Tool`,
 `CardEffect::Stadium`, `CardEffect::Item(_)`, ...). The engine and the card DSL read a card's
@@ -19,7 +19,7 @@ items, `` - `read` (count): reason ``. The test checks every summary's counts ag
 reads under it, so they can't drift.
 
 <details>
-<summary><b>A limit of the game</b> (135 places, 175 reads)</summary>
+<summary><b>A limit of the game</b> (138 places, 178 reads)</summary>
 
 Reads that are a limit or a fact of the game (the turn's Supporter, attachment and Stadium play, Bench spots, Tool slots, a card's printed stage), the goal's own words, the card file's shape, or proposals the engine decides.
 
@@ -69,11 +69,12 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>inert.rs</code> (6 places, 8 reads)</summary>
+<summary><code>inert.rs</code> (7 places, 9 reads)</summary>
 
 <details>
-<summary><code>of</code> (6 reads)</summary>
+<summary><code>of</code> (7 reads)</summary>
 
+- `Kind::Blank` (1): A blank card has no name, type or text (`Card::blank`): nothing to play and no effect to read.
 - `Kind::Energy` (1): An Energy card's only own effect is its attach trigger (read from the card file); one without is inert for an In hand goal.
 - `Kind::Pokemon` (1): A Pokémon's own effect before the goal is checked is its Ability (read from the card file); attacks end the turn.
 - `Kind::Trainer` (3): Dispatch: a Trainer's subtype picks which of the reads below applies.
@@ -526,7 +527,7 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>rules/way_facts.rs</code> (6 places, 6 reads)</summary>
+<summary><code>rules/way_facts.rs</code> (7 places, 7 reads)</summary>
 
 <details>
 <summary><code>decklist_energy</code> (1 read)</summary>
@@ -536,8 +537,9 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>has_a_way</code> (4 reads)</summary>
+<summary><code>has_a_way</code> (5 reads)</summary>
 
+- `Kind::Blank` (1): A blank card has no name, type or text (`Card::blank`): nothing to play and no effect to read.
 - `Kind::Energy` (1): Proposes only: every Energy card may be attached. A card a way can't use is a wasted proposal, never a wrong value.
 - `Kind::Pokemon` (1): Proposes only: every Pokémon may be X or go into play. A card a way can't use is a wasted proposal, never a wrong value.
 - `Kind::Trainer` (1): Dispatch to the reading of the card's own effect for its kind (a Trainer by what its script does).
@@ -666,11 +668,12 @@ Reads that are a limit or a fact of the game (the turn's Supporter, attachment a
 </details>
 
 <details>
-<summary><code>unread.rs</code> (1 place, 1 read)</summary>
+<summary><code>unread.rs</code> (2 places, 2 reads)</summary>
 
 <details>
-<summary><code>is_unread</code> (1 read)</summary>
+<summary><code>is_unread</code> (2 reads)</summary>
 
+- `Kind::Blank` (1): A blank card has no name, type or text (`Card::blank`): there is no text that nobody has read.
 - `Kind::Pokemon` (1): What a card's text is the text of, a rule of the game: a Pokémon's is its Ability's and its attacks', parts of it, and it is Benched and evolved without them. Any other card's is the whole card's, so with no card file nothing says whether it may be played.
 
 </details>

@@ -2,7 +2,7 @@
 //! Energy with no card file. The engine plays one as blank, with no cost and no condition of its own, so a
 //! line that plays one, or puts one on a Pokémon, may be a line the player can't make. The forward
 //! search and the exhaustive search the tests compare it with never make one. A Pokémon's text is its
-//! Ability and its attacks, parts it is Benched and evolved without.
+//! Ability and its attacks, parts it is Benched and evolved without. A blank card (`Card::blank`) has no text to read.
 //!
 //! Only whether there is a card file is read here, no description.
 
@@ -14,7 +14,7 @@ use crate::engine::{Command, Session};
 use crate::game::{Id, Print};
 
 pub(super) fn is_unread(card: &Card) -> bool {
-    card.kind != Kind::Pokemon && !card.basic && cards::of(&card.id).is_none()
+    !matches!(card.kind, Kind::Pokemon | Kind::Blank) && !card.basic && cards::of(&card.id).is_none()
 }
 
 /// The unread cards in play where a search starts, each with the bottom card of the Pokémon it is on

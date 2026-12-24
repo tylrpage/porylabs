@@ -61,7 +61,8 @@ export interface Solver {
    *  opponent, as you see it (docs/solver.md, One flow). */
   newGame(db: CardDb, decklist: readonly (readonly [string, number])[]): GameRecord
   /** A board to set up from your decklist, for your turn: nothing placed but the unknown Prize cards
-   *  and the opponent's placeholder Pokémon (docs/adding-plays.md, "Set-up boards"). */
+   *  and the opponent's placeholder Pokémon (docs/adding-plays.md, "Set-up boards"). With an empty decklist
+   *  the deck is blank cards, to type into (`typeDeck`). */
   newBoard(db: CardDb, decklist: readonly (readonly [string, number])[]): GameRecord
   /** The record with a board to set up for `player`'s turn as its new last node, a line of its own,
    *  filled with the table at `node` as they knew it. The turn starts afresh. Throws, saying why, when
@@ -73,6 +74,9 @@ export interface Solver {
   /** The record with these cards placed on its set-up board at node `board` and no others. Throws,
    *  saying why, when the table or a deck can't hold them. */
   placeCards(record: GameRecord, board: number, placed: Placed[]): GameRecord
+  /** The record with the deck of its set-up board at node `board`, started with an empty decklist, typed:
+   *  `size` cards, `cards` among them and the rest blank. Throws, saying why, when it can't be. */
+  typeDeck(record: GameRecord, board: number, cards: [string, number][], size: number): GameRecord
   /** The record with its set-up board at node `board` stating these facts of the turn and the last one, and
    *  no others. Throws, saying why, when a card they name isn't in the discard pile. */
   stateFacts(record: GameRecord, board: number, facts: BoardFacts): GameRecord
@@ -187,12 +191,17 @@ const solver: Solver = {
     withNew(record, wasm.set_up_from(JSON.stringify(record), node, player)),
   placedCards: (record, board) =>
     JSON.parse(wasm.placed_cards(JSON.stringify(record), board)) as Placed[] | null,
-  placeCards: (record, board, placed) =>
-    withChanged(
-      record,
-      board,
-      wasm.place_cards(JSON.stringify(record), board, JSON.stringify(placed)),
-    ),
+  placeCards: (record, board, placed) => {
+    const json = wasm.place_cards(JSON.stringify(record), board, JSON.stringify(placed))
+    // A typed deck's start changes too: it lists the cards on the board.
+    return record.start.players.some(({ deck }) => deck.typed)
+      ? (JSON.parse(json) as GameRecord)
+      : withChanged(record, board, json)
+  },
+  typeDeck: (record, board, cards, size) =>
+    JSON.parse(
+      wasm.type_deck(JSON.stringify(record), board, JSON.stringify(cards), size),
+    ) as GameRecord,
   stateFacts: (record, board, facts) =>
     withChanged(
       record,

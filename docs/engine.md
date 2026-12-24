@@ -1242,3 +1242,4 @@ Added with the code that first writes them:
 - `byHand`, the action for changes by hand, with free changes (M9.1 02).
 - `nameCard`, the change that names an unknown card for the record (M9.1 04).
 - `setUp`, the action that places the cards of a set-up board (M9.1 06), `setUpFrom` on its node (M9.1 07), and its `facts` (M9.1 08).
+- `typed` on a player's start deck, and the blank card's print, `"blank"` (M9.1 09).

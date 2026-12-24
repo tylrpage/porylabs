@@ -224,7 +224,9 @@ export function playerEntries(
     entry.count += count
     counts.set(card.id, entry)
   }
-  const decklist = record.players[player].decklist
+  const { deck } = record.start.players[player]
+  // With a deck typed for a set-up board: its cards and the board's.
+  const decklist = record.players[player].decklist ?? (deck.typed ? deck.contents : undefined)
   if (decklist) for (const [print, count] of decklist) add(print, count)
   else
     for (const info of Object.values(state.cards))

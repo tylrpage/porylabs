@@ -152,6 +152,8 @@ pub fn parts(card: &Card) -> Vec<Part<'_>> {
             affects: Affects::Script(When::Turn),
             applied: !energy_may_provide(card).is_empty(),
         }),
+        // No text: nothing to apply.
+        Kind::Blank => {}
     }
     for m in file.iter().flat_map(|def| &def.continuous) {
         let name = match (card.kind, m.source) {

@@ -286,6 +286,8 @@ impl Inert {
         let inert = match card.kind {
             // Attaching one with an attach trigger runs its effect.
             Kind::Energy => blockable.is_some() || cards::attach_script(card).is_none(),
+            // It has no effect and no play.
+            Kind::Blank => true,
             Kind::Trainer if card.is_supporter() => {
                 return match blockable {
                     Some(bit) => InertAs::Blocked {
