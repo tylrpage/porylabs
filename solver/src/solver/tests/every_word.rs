@@ -1107,10 +1107,8 @@ fn routes(print: &'static str) -> Vec<Route> {
             .filter(|k| k.0 == from && carrier(**k, print).is_some())
         {
             let mut by = vec![kind];
-            // Into the deck is on the way: then it is drawn. Not one known to be in a place there already, whose
-            // boards would be the biggest and ask no more than those of one that isn't.
-            let on_the_way = kind.1 == Spot::Deck || (kind.1 == Spot::DeckTop && start == from);
-            if on_the_way && kind.2 == By::Choice {
+            // Into the deck is on the way: then it is drawn.
+            if matches!(kind.1, Spot::Deck | Spot::DeckTop) && kind.2 == By::Choice {
                 by.push(draw);
             }
             out.push((start, by));
@@ -1724,7 +1722,7 @@ fn assert_brought(every: usize) {
     let all = known_places();
     for start in [Spot::DeckTop, Spot::DeckBottom] {
         for kind in every_kind().into_iter().filter(|k| k.0 == Spot::Deck) {
-            let of_kind = |c: &&Case| c.cards[0].1 == (start, vec![kind]);
+            let of_kind = |c: &&Case| c.cards[0].1.0 == start && c.cards[0].1.1.first() == Some(&kind);
             let n = all.iter().filter(of_kind).count();
             println!("from {start:?} to {:?}{}: {n} boards", kind.1, kind.2.said());
             assert!(n > 0, "no board");
@@ -2175,10 +2173,23 @@ fn with_unknown_prizes(cases: impl Iterator<Item = Case>) -> Vec<Case> {
     cases.map(unknown).collect()
 }
 
+/// The boards of one card but those of one in a known place that is put on top and then drawn: most of their
+/// questions are too big with the prizes unknown. They are asked with them known (`EVERY_CARD`).
+fn small_enough_with_unknown_prizes() -> Vec<Case> {
+    let too_big = |case: &Case| {
+        let (start, by) = &case.cards[0].1;
+        let on_top = by.first().is_some_and(|kind| kind.1 == Spot::DeckTop);
+        matches!(start, Spot::DeckTop | Spot::DeckBottom) && on_top && by.len() > 1
+    };
+    let mut out = cases();
+    out.retain(|case| !too_big(case));
+    out
+}
+
 /// `UNKNOWN_IN_SUITE` of the boards of one card and of two, half each; the rest by hand, below.
 #[test]
 fn a_board_whose_prizes_the_player_doesnt_know_has_the_plain_references_odds() {
-    let of_one = cases();
+    let of_one = small_enough_with_unknown_prizes();
     let every = of_one.len().div_ceil(UNKNOWN_IN_SUITE / 2);
     let of_two = super::every_pair::some_of_cards(|a, b| a != b, UNKNOWN_IN_SUITE / 2);
     let boards = with_unknown_prizes(of_one.into_iter().step_by(every).chain(of_two));
@@ -2191,7 +2202,13 @@ fn a_board_whose_prizes_the_player_doesnt_know_has_the_plain_references_odds() {
 #[ignore = "the full run, by hand"]
 fn every_board_with_unknown_prizes_has_the_plain_references_odds() {
     let every = std::env::var("EVERY").map_or(1, |n| n.parse().unwrap());
-    let all = || with_unknown_prizes(cases().into_iter().chain(super::every_pair::all_cases()));
+    let all = || {
+        with_unknown_prizes(
+            small_enough_with_unknown_prizes()
+                .into_iter()
+                .chain(super::every_pair::all_cases()),
+        )
+    };
     let began = std::time::Instant::now();
     let out = run(&by_hand(all, all), every, true, 3_000).in_run(UNKNOWN_PRIZES);
     println!("{} s", began.elapsed().as_secs());

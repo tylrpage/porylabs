@@ -5,7 +5,7 @@
 
 use super::described::{in_play, searched};
 use super::every_word::{Board, By, Case, InPlayNow, Spot, cases_of};
-use super::inert::SOLROCK;
+use super::inert::{SOLROCK, SWITCH};
 use super::looking::has;
 use super::*;
 use crate::cards::testing::{DRAW_2_POKEMON, FILLER_STAGE_2 as F, STADIUM_DISCOUNT_POKEMON as DRAWS_1};
@@ -208,4 +208,67 @@ fn a_stadium_used_for_nothing_tells_no_cards_apart() {
         }
     }
     assert!(asked > 0);
+}
+
+/// Two Drakloak look: with a card put on top, the first sees it and Solrock, the second Boss's Orders and a
+/// filler. Without it the first sees both, and one goes to the bottom.
+#[test]
+fn a_card_put_on_top_keeps_one_look_from_seeing_both() {
+    let recon: &[&[&str]] = &[&[DREEPY, DRAKLOAK], &[DREEPY, DRAKLOAK]];
+    let with = |hand: &[&'static str], stadium| Board {
+        top: vec![BOSS, SOLROCK],
+        stadium,
+        ..board(recon, hand, &[], 6)
+    };
+    let both = all_of(&[SOLROCK, BOSS]);
+    has(with(&[F], None), both.clone(), 0.0);
+    has(with(&[F], Some(ACADEMY_AT_NIGHT)), both.clone(), 1.0);
+    has(with(&[F, ACADEMY_AT_NIGHT], None), both, 1.0);
+}
+
+/// The Riolu in play since last turn takes a Lucario from the hand; the other Riolu, Benched this turn, only one
+/// from the deck.
+#[test]
+fn a_card_put_back_evolves_the_one_the_hand_cannot() {
+    let with = |hand: &[&'static str]| {
+        board(
+            &[&[RIOLU]],
+            &[&[RIOLU, LUCARIO, LUCARIO, SALVATORE], hand].concat(),
+            &[],
+            6,
+        )
+    };
+    let two = || Goal::InPlay {
+        cards: crate::solver::CardGroup {
+            names: vec![name(LUCARIO)],
+            prints: Vec::new(),
+        },
+        at_least: 2,
+        place: Place::InPlay,
+    };
+    has(with(&[]), two(), 0.0);
+    has(with(&[ACADEMY_AT_NIGHT]), two(), 1.0);
+}
+
+/// The new Riolu is Active and can't leave: the older one, Benched, would take the Lucario from the hand, where
+/// it doesn't help.
+#[test]
+fn a_card_put_back_evolves_the_active_the_hand_cannot() {
+    let after_the_switch = |hand: &[&'static str]| {
+        let hand = [&[RIOLU, SWITCH, LUCARIO, SALVATORE], hand].concat();
+        let mut s = board(&[&[SOLROCK], &[RIOLU]], &hand, &[], 6).build();
+        let new = hand_card(&s, RIOLU);
+        s.submit(Command::PlayBasic { card: new }).unwrap();
+        answer_only_choices(&mut s);
+        let card = hand_card(&s, SWITCH);
+        s.submit(Command::PlayCard { card }).unwrap();
+        s.answer(&[Pick::Card(new)]).unwrap();
+        answer_only_choices(&mut s);
+        s
+    };
+    let odds = |hand: &[&'static str]| {
+        searched(&after_the_switch(hand), &in_play(LUCARIO, Place::Active), None).odds
+    };
+    assert_eq!(odds(&[]), 0.0);
+    assert_eq!(odds(&[ACADEMY_AT_NIGHT]), 1.0);
 }

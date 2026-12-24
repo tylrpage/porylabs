@@ -153,6 +153,9 @@ either while an effect moves cards between Pokémon (`Returns::between`).
   when a move that helps takes the card on: any that takes cards of the deck, so a card in the hand
   that can't be played from there may be evolved into or attached from the deck. Within the deck only the card's
   place changes, so only a draw or a look makes that worth it.
+  Any card put on top also pushes the known ones there down, so while a place in the deck is known, or may be before the turn
+  ends, putting one there helps a draw or a look that helps, whichever card it is. "Can't be played from there" is asked of each Pokémon
+  the card may go on: a Riolu Benched this turn may need Lucario from the deck while an older one takes it from the hand.
 - **Back to where it was**: a card that leaves the hand and comes back is worth moving when a play that helps takes every
   card of the hand that is like it (`How::All`: Carmine's discard, a hand shuffled into the deck). Put on top of the deck,
   or discarded for a play that takes it back, it isn't lost with the others.

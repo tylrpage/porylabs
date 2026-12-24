@@ -32,8 +32,8 @@ use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
 use super::describe::{
-    At, Change, Fires, GAME, How, KnocksOut, Lasting, Limit, Move, Needs, NotKnown, On, Onto, Play, Reader,
-    counted_on, units_on,
+    At, Change, End, Fires, GAME, How, KnocksOut, Lasting, Limit, Move, Needs, NotKnown, On, Onto, Play,
+    Reader, counted_on, units_on,
 };
 use super::facts::ANY;
 use super::unread::is_unread;
@@ -1806,7 +1806,8 @@ impl<'a> Relevance<'a> {
                 }
             },
             At::Attached(_) => w.attached() || brings(&w.plays) || self.taken_on(m, now, w),
-            At::Deck | At::PlaceInDeck(_) | At::Discard | At::Prizes => self.taken_on(m, now, w),
+            At::PlaceInDeck(End::Top | End::Either) => self.taken_on(m, now, w) || self.pushes_down(now, w),
+            At::Deck | At::PlaceInDeck(End::Bottom) | At::Discard | At::Prizes => self.taken_on(m, now, w),
             At::Stack | At::Stadium => false,
         };
         // A card off a Pokémon leaves one that may evolve into something wanted, once devolved.
@@ -1872,11 +1873,21 @@ impl<'a> Relevance<'a> {
         }
     }
 
+    /// Whether the player knows a card's place in the deck, or may before the turn ends.
+    fn may_know_places(&self, now: &Now<'a, '_>) -> bool {
+        now.placed || self.places || self.table_text(&now.stadium, Text::places)
+    }
+
+    /// Whether any card put on top of the deck helps, for the known ones it pushes down: a draw or a look that
+    /// helps then takes others of them.
+    fn pushes_down(&self, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
+        self.may_know_places(now) && w.takes.iter().any(|on| on.from == At::Deck && draws(on))
+    }
+
     /// Whether a card put into the deck, the discard pile or play is worth it for where it goes next:
     /// moves that help take a wanted one on from there, to somewhere it couldn't go from where it was.
     fn taken_on(&self, m: &Move<'static>, now: &Now<'a, '_>, w: &Wants<'a>) -> bool {
-        let places = || self.places || self.table_text(&now.stadium, Text::places);
-        if matches!(m.from, At::PlaceInDeck(_)) && !now.placed && !places() {
+        if matches!(m.from, At::PlaceInDeck(_)) && !self.may_know_places(now) {
             return false;
         }
         (0..self.prints.len()).any(|i| {
@@ -1932,12 +1943,30 @@ impl<'a> Relevance<'a> {
                 At::Hand => from != At::Hand || w.swept.iter().any(|swept| swept.passes(card)),
                 // One from the hand takes the turn's attachment: this is one more.
                 At::Attached(_) => true,
+                At::Evolving(onto) if from == At::Hand => self.evolves_one_the_hand_cannot(onto, i, now),
                 to if in_play(to) => {
                     from != At::Hand || !now.arrives[i].iter().any(|(from, _)| *from == At::Hand)
                 }
                 to => to != from && !through.contains(&to) && self.goes_on(to, from, i, now, w, through),
             }
         })
+    }
+
+    /// Whether this way to evolve puts the card on some Pokémon that no move from the hand can put it on: one
+    /// that came into play this turn, whatever others like it did before.
+    fn evolves_one_the_hand_cannot(&self, onto: Onto, i: usize, now: &Now<'a, '_>) -> bool {
+        let card = self.prints[i].2;
+        let may = |onto: Onto| {
+            let pairs = self.pairs(onto, card, now);
+            pairs.filter(move |&(name, lift)| self.may_evolve(onto, name, lift, card, now))
+        };
+        let from_the_hand = |pair: &(&'a str, Option<Lifts>)| {
+            now.arrives[i].iter().any(|(from, to)| match (from, to) {
+                (At::Hand, At::Evolving(onto)) => may(*onto).any(|other| other == *pair),
+                _ => false,
+            })
+        };
+        may(onto).any(|pair| !from_the_hand(&pair))
     }
 
     /// Whether a change made by the player's own card can bring something wanted: to a Retreat
