@@ -92,16 +92,19 @@ and the odds read only the second.
   line from there, until the card is shuffled away. Earlier positions don't have it.
 - **What it's picked from:** the owner's decklist when the record has one, else every Standard card, by name
   and picture, starting with their cards already known in the game.
-- **Which card:** unknown Prize cards, and the unknown cards of the opponent's hand, can't be told apart. The
-  name goes to the first the rest of the game fits, one the game later shows to be that card before the others.
-  A card still among the unknown ones of a deck isn't a card of the table yet, so it can't be named there.
-- **Refused, with a reason** (`game::name_card`): more copies than the decklist holds at any later position,
-  counting the ones that went back into the deck; a card the game shows to be another, or that the deck didn't have
+- **Which card:** the Prize cards as they were set, and the unknown hand of the opponent in your record, can't be
+  told apart. The name goes to the first the rest of the game fits, one the game later shows to be that card
+  before the others. A player's own cards that came off the deck at different times can be (it weighs what is
+  prized), so they are listed apart and one is picked. A card still among the unknown ones of a
+  deck isn't a card of the table yet, so it can't be named there.
+- **Refused, with a reason** (`game::name_card`): more copies than the decklist holds at any position
+  since the card came off it, counting the ones that went back into the deck; a card the game shows to be another, or that the deck didn't have
   left when it came off; a card the record already names.
 - **What the player knows** (`project`): a named card is theirs to know once they have seen it: it was in their
-  hand, face up, or among their prizes when or after they looked through their deck. So naming a prize before their first deck
-  search changes no odds, and from the search on the odds use it. A card they had seen before it was named counts as known
-  since it came off the deck.
+  hand, or face up, or one of their prizes when they looked through their deck. So naming a prize before their first
+  deck search changes no odds, and from the search on the odds use it. A card that becomes a prize unseen after a
+  search is unknown until the next one. A card of their own they had seen before it was named counts as known since it
+  came off the deck.
 - **Undo** takes back the last name given at the position shown, before anything else.
 - **Change answers** gives each name again where the game up to it is the same; the rest are counted in the
   warning before Finish.

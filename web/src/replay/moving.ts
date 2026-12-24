@@ -179,9 +179,22 @@ function pileSize(state: State, pile: Pile, player: number): number {
   return p[pile].length
 }
 
+/** When each card came off its deck: the node and the change. */
+function cameOff(record: GameRecord): Map<number, string> {
+  const came = new Map<number, string>()
+  record.nodes.forEach(({ action }, node) =>
+    action.changes.forEach((c, i) => {
+      if (c.type !== 'draw' && c.type !== 'fromDeck') return
+      for (const { id } of c.cards) if (!came.has(id)) came.set(id, `${node}.${i}`)
+    }),
+  )
+  return came
+}
+
 /** A pile's cards to pick one from: only what the viewer knows of them, the rest as unknown. */
 export function pickList(
   db: CardDb,
+  record: GameRecord,
   state: State,
   knowledge: Knowledge | null,
   pile: Pile,
@@ -202,9 +215,18 @@ export function pickList(
         ? (known.prizes.find((c) => c.id === id)?.card ?? null)
         : printOf(state, id)
     // One entry for the same cards: any of them is as good as another.
-    const same = new Map<string | null, number[]>()
-    for (const id of newest) same.set(print(id), [...(same.get(print(id)) ?? []), id])
-    const items = [...same].map(([card, alike]) => ({
+    // But for unknown ones their own player can tell apart, by when they came off the deck.
+    const theirs = record.viewpoint === 'all' || record.viewpoint === player
+    const came = theirs ? cameOff(record) : null
+    const same = new Map<string, { card: string | null; alike: number[] }>()
+    for (const id of newest) {
+      const card = print(id)
+      const key = card ?? `unknown ${came?.get(id) ?? ''}`
+      const group = same.get(key)
+      if (group) group.alike.push(id)
+      else same.set(key, { card, alike: [id] })
+    }
+    const items = [...same.values()].map(({ card, alike }) => ({
       print: card,
       count: alike.length,
       pick: () => hold(holdCard(db, state, { from: 'card', card: alike[0] }, pile, card, alike)),

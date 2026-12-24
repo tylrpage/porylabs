@@ -19,18 +19,14 @@ use super::state::State;
 struct Progress {
     state: State,
     known: BTreeSet<Id>,
-    /// Only for a record that names cards (`ChangeKind::NameCard`).
-    sight: Option<Sight>,
 }
 
-/// Which cards the viewer has had in sight, whether or not the record knew them then, for the names
-/// the record's owner gave.
-#[derive(Clone, Default)]
+/// Which cards a player has had in sight, for the names the record's owner gave.
+#[derive(Clone)]
 struct Sight {
+    state: State,
     seen: BTreeSet<Id>,
-    /// Whether the viewer has looked through their deck: from then on they know their prizes.
-    looked: bool,
-    /// Cards named before the viewer saw them.
+    /// Cards named before the player saw them.
     waiting: BTreeSet<Id>,
 }
 
@@ -40,10 +36,87 @@ fn names_cards(record: &Record) -> bool {
     changes.any(|c| matches!(c.kind, ChangeKind::NameCard { .. }))
 }
 
-/// `record` as `player` saw the game, for reading what they knew at `node`. A card they saw that the
-/// record's owner named later counts as named from when it came off the deck: they knew it then, so
-/// what it says about the rest of the deck is the same as if the record had said so. Not one of the
-/// prizes as they were set, which nobody saw.
+/// `record` without the names given to cards `player` hasn't seen: each comes when they see the card, if
+/// they do. A deck search shows them the cards that are their prizes then; one that becomes a prize later
+/// unseen isn't among them. Everything else stays as the record has it, so its full truth stays its full
+/// truth but for those names.
+pub(super) fn without_unseen_names(record: &Record, player: Player) -> Result<Cow<'_, Record>, RecordError> {
+    if !names_cards(record) {
+        return Ok(Cow::Borrowed(record));
+    }
+    let mut out = record.clone();
+    let start = Sight {
+        state: State::new_game(&record.start),
+        seen: BTreeSet::new(),
+        waiting: BTreeSet::new(),
+    };
+    let mut after: Vec<Sight> = Vec::with_capacity(record.nodes.len());
+    for (i, node) in record.nodes.iter().enumerate() {
+        let mut sight = match record.parent_of(i) {
+            None => start.clone(),
+            Some(p) => after[p].clone(),
+        };
+        let mut changes = Vec::new();
+        begin_action(&mut sight.state, i, &node.action)?;
+        let face_down = face_down_now(&sight.state);
+        for (c, change) in node.action.changes.iter().enumerate() {
+            match change.kind {
+                ChangeKind::NameCard { id, .. } if !sight.seen.contains(&id) => {
+                    sight.waiting.insert(id);
+                }
+                _ => changes.push(change.clone()),
+            }
+            apply_change(&mut sight.state, change, face_down).map_err(|message| RecordError {
+                node: Some(i),
+                change: Some(c),
+                message,
+            })?;
+            match &change.kind {
+                ChangeKind::LookAtDeck { player: p, .. } if *p == player => {
+                    let prizes = &sight.state.players[player as usize].prizes;
+                    sight.seen.extend(prizes);
+                }
+                ChangeKind::Conceal { cards } => sight.seen.retain(|id| !cards.contains(id)),
+                _ => {}
+            }
+            changes.extend(sight.names_now_seen(player));
+        }
+        finish_action(&mut sight.state, i, &node.action)?;
+        // revealStart flips the starting Pokémon after its changes.
+        changes.extend(sight.names_now_seen(player));
+        Arc::make_mut(&mut out.nodes[i].action).changes = changes;
+        after.push(sight);
+    }
+    Ok(Cow::Owned(out))
+}
+
+impl Sight {
+    /// Takes in what the player sees now: the names that waited for it.
+    fn names_now_seen(&mut self, player: Player) -> Vec<Change> {
+        let Sight { state, seen, waiting } = self;
+        let (public, private) = in_sight(state, player);
+        seen.extend(public.into_iter().chain(private));
+        seen.retain(|id| state.cards.contains_key(id));
+        // A name ends with the card (shuffled away) or when the record no longer knows it.
+        waiting.retain(|&id| state.print_of(id).is_some());
+        let now: Vec<Id> = waiting.intersection(seen).copied().collect();
+        waiting.retain(|id| !seen.contains(id));
+        now.into_iter()
+            .filter_map(|id| {
+                let card = state.print_of(id)?.to_string();
+                Some(Change {
+                    kind: ChangeKind::NameCard { id, card },
+                    note: Note::default(),
+                })
+            })
+            .collect()
+    }
+}
+
+/// `record` as `player` saw the game, for reading what they knew at `node`. A card of their own that they
+/// saw and the record's owner named later counts as named from when it came off their deck: what it says
+/// about the rest of the deck is the same as if the record had said so then. Not one of the prizes as they
+/// were set, which nobody saw, nor the opponent's, which the player saw only later.
 pub(super) fn as_seen(
     record: &Record,
     node: Option<usize>,
@@ -70,15 +143,19 @@ pub(super) fn as_seen(
         if matches!(out.nodes[i].action.kind, ActionKind::SetPrizes { .. }) {
             continue;
         }
-        name_new_cards(Arc::make_mut(&mut out.nodes[i].action), &named);
+        name_new_cards(Arc::make_mut(&mut out.nodes[i].action), player, &named);
     }
     Ok(Cow::Owned(out))
 }
 
-/// Gives the cards that come off a deck in this action, not known to the record, their name in `named`.
-pub(super) fn name_new_cards(action: &mut Action, named: &BTreeMap<Id, Print>) {
+/// Gives the cards that come off `owner`'s deck in this action, not known to the record, their name in
+/// `named`.
+pub(super) fn name_new_cards(action: &mut Action, owner: Player, named: &BTreeMap<Id, Print>) {
     for change in &mut action.changes {
-        if let ChangeKind::Draw { cards, .. } | ChangeKind::FromDeck { cards, .. } = &mut change.kind {
+        if let ChangeKind::Draw { player, cards } | ChangeKind::FromDeck { player, cards, .. } =
+            &mut change.kind
+            && *player == owner
+        {
             for card in cards.iter_mut().filter(|c| c.card.is_none()) {
                 card.card = named.get(&card.id).cloned();
             }
@@ -93,31 +170,27 @@ pub fn project(record: &Record, viewer: Player) -> Result<Record, RecordError> {
     if viewer > 1 {
         return Err(RecordError::record(format!("no player {viewer}")));
     }
-    let names = names_cards(record);
-    let own = match record.viewpoint {
-        Viewer::All => false,
-        Viewer::Player(p) if p == viewer && names => true,
+    let record = &*without_unseen_names(record, viewer)?;
+    match record.viewpoint {
+        Viewer::All => {}
         Viewer::Player(p) if p == viewer => return Ok(record.clone()),
         Viewer::Player(_) => {
             return Err(RecordError::record("can't project another player's record"));
         }
-    };
+    }
 
     let mut out = record.clone();
-    if !own {
-        out.viewpoint = Viewer::Player(viewer);
-        let opponent = (1 - viewer) as usize;
-        out.players[opponent] = PlayerInfo::default();
-        out.start.players[opponent].deck = StartDeck {
-            count: record.start.players[opponent].deck.count,
-            contents: None,
-        };
-    }
+    out.viewpoint = Viewer::Player(viewer);
+    let opponent = (1 - viewer) as usize;
+    out.players[opponent] = PlayerInfo::default();
+    out.start.players[opponent].deck = StartDeck {
+        count: record.start.players[opponent].deck.count,
+        contents: None,
+    };
 
     let start = Progress {
         state: State::new_game(&record.start),
         known: BTreeSet::new(),
-        sight: names.then(Sight::default),
     };
     let mut after: Vec<Progress> = Vec::with_capacity(record.nodes.len());
     for (i, node) in record.nodes.iter().enumerate() {
@@ -125,7 +198,7 @@ pub fn project(record: &Record, viewer: Player) -> Result<Record, RecordError> {
             None => start.clone(),
             Some(p) => after[p].clone(),
         };
-        out.nodes[i].action = Arc::new(project_action(&mut progress, i, &node.action, viewer, own)?);
+        out.nodes[i].action = Arc::new(project_action(&mut progress, i, &node.action, viewer)?);
         after.push(progress);
     }
     Ok(out)
@@ -172,20 +245,15 @@ fn project_action(
     node: usize,
     action: &Arc<Action>,
     viewer: Player,
-    own: bool,
 ) -> Result<Action, RecordError> {
     let setting = matches!(action.kind, ActionKind::SetPrizes { .. });
     let mut changes = Vec::new();
     begin_action(&mut progress.state, node, action)?;
     let face_down = face_down_now(&progress.state);
     for (c, change) in action.changes.iter().enumerate() {
-        if let ChangeKind::NameCard { id, .. } = change.kind {
-            changes.extend(name_if_seen(progress, id).then(|| change.clone()));
-        } else if own {
-            changes.push(change.clone());
-        } else {
-            changes.extend(conceal_hand(progress, change, viewer));
-            changes.extend(project_change(progress, change, viewer, setting));
+        changes.extend(conceal_hand(progress, change, viewer));
+        if let Some(projected) = project_change(progress, change, viewer, setting) {
+            changes.push(projected);
         }
         // Apply the original to the all-seeing state, then see what turned face up.
         apply_change(&mut progress.state, change, face_down).map_err(|message| RecordError {
@@ -194,70 +262,16 @@ fn project_action(
             message,
         })?;
         progress.known.retain(|id| progress.state.cards.contains_key(id));
-        changes.extend(names_now_seen(progress, Some(&change.kind), viewer));
-        if !own {
-            changes.extend(sweep(progress, viewer));
-        }
+        changes.extend(sweep(progress, viewer));
     }
     finish_action(&mut progress.state, node, action)?;
     // revealStart flips the starting Pokémon after its changes.
-    changes.extend(names_now_seen(progress, None, viewer));
-    if !own {
-        changes.extend(sweep(progress, viewer));
-    }
+    changes.extend(sweep(progress, viewer));
     Ok(Action {
         kind: action.kind.clone(),
         changes,
         note: action.note.clone(),
     })
-}
-
-/// Whether the viewer has seen the card that is being named. If not, the name waits until they do.
-fn name_if_seen(progress: &mut Progress, id: Id) -> bool {
-    let sight = progress.sight.as_mut().expect("the record names cards");
-    let seen = sight.seen.contains(&id) || progress.known.contains(&id);
-    if seen {
-        progress.known.insert(id);
-    } else {
-        sight.waiting.insert(id);
-    }
-    seen
-}
-
-/// After a change (`None`: after the whole action): what the viewer has in sight now, and the names that
-/// waited for it.
-fn names_now_seen(progress: &mut Progress, change: Option<&ChangeKind>, viewer: Player) -> Vec<Change> {
-    let Progress { state, known, sight } = progress;
-    let Some(sight) = sight else {
-        return Vec::new();
-    };
-    match change {
-        Some(ChangeKind::LookAtDeck { player, .. }) if *player == viewer => sight.looked = true,
-        Some(ChangeKind::Conceal { cards }) => sight.seen.retain(|id| !cards.contains(id)),
-        _ => {}
-    }
-    let (public, private) = in_sight(state, viewer);
-    sight.seen.extend(public.into_iter().chain(private));
-    if sight.looked {
-        sight.seen.extend(&state.players[viewer as usize].prizes);
-    }
-    sight.seen.retain(|id| state.cards.contains_key(id));
-    // A name ends with the card (shuffled away) or when the record no longer knows it.
-    sight.waiting.retain(|&id| state.print_of(id).is_some());
-    let now: Vec<Id> = sight.waiting.intersection(&sight.seen).copied().collect();
-    now.into_iter()
-        .filter_map(|id| {
-            sight.waiting.remove(&id);
-            // One the viewer knew all along has its print already.
-            known.insert(id).then(|| Change {
-                kind: ChangeKind::NameCard {
-                    id,
-                    card: state.print_of(id).unwrap_or_default().to_string(),
-                },
-                note: Note::default(),
-            })
-        })
-        .collect()
 }
 
 /// Some but not all cards of the other player's hand go into their deck (Academy at Night): the
@@ -347,7 +361,11 @@ fn project_change(progress: &mut Progress, change: &Change, viewer: Player, sett
             }
             ChangeKind::Conceal { cards: cards.clone() }
         }
-        ChangeKind::NameCard { .. } => unreachable!("project_action says who sees a name"),
+        // The names left are of cards the viewer has seen (`without_unseen_names`).
+        ChangeKind::NameCard { id, .. } => {
+            progress.known.insert(*id);
+            change.kind.clone()
+        }
         // The viewer sees the other player search their deck, not what they saw: the known
         // top and bottom cards still rejoin the pool.
         ChangeKind::LookAtDeck { player, .. } if *player != viewer => ChangeKind::Shuffle { player: *player },
@@ -361,7 +379,7 @@ fn project_change(progress: &mut Progress, change: &Change, viewer: Player, sett
 
 fn learn(progress: &mut Progress, card: &NewCard, sees: bool) -> NewCard {
     if sees {
-        // One the record doesn't know is the viewer's to know only by seeing it (`Sight`).
+        // One the record doesn't know is known once it is named.
         if card.card.is_some() {
             progress.known.insert(card.id);
         }

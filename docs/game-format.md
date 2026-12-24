@@ -292,7 +292,7 @@ face down; into a public zone: everyone), `reveal` → `to`. When a card the pla
 seen enters a public zone or their own hand or pending zone (a prize taken, the opponent's
 played card), projection adds a `reveal` (to `all` or to the player), so the projected
 record still folds. A `nameCard` stays only for a card the player has had in sight, else it comes when they see
-it (their own prizes: at their deck search). A player's own record is projected for this alone. When some but not all of the opponent's hand goes into their deck (a `toDeck`:
+it (their own prizes: at a deck search while they are prizes). A player's own record is projected for this alone. When some but not all of the opponent's hand goes into their deck (a `toDeck`:
 Academy at Night), projection first adds a `conceal` of the cards of that hand the player knew: any
 of them may be the one that went. The opponent's decklist is dropped.
 

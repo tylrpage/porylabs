@@ -14,9 +14,10 @@ use super::record::{Contents, Id, Player, Print, Record, RecordError};
 use super::state::State;
 
 /// `record` with one of `cards` named `print` from `node` on. They are cards of one pile nobody can tell
-/// apart (a player's unknown Prize cards, their unknown hand), or a single one: the first that the rest of
-/// the game fits, one the game later shows to be that card before the others. Refused, saying why, when
-/// they have a name, when their owner's decklist can't hold that many, or when the game says otherwise.
+/// apart (the Prize cards as they were set, the unknown hand of a player whose draws nobody here saw), or a
+/// single one: the first that the rest of the game fits, one the game later shows to be that card before
+/// the others. Refused, saying why, when they have a name, when their owner's decklist can't hold that
+/// many, or when the game says otherwise.
 pub fn name_card(
     record: &Record,
     node: Option<usize>,
@@ -39,6 +40,11 @@ pub fn name_card(
     unnamed.retain(|&id| state.print_of(id).is_none());
     if unnamed.is_empty() {
         return Err(refuse("the record already has its name".into()));
+    }
+    if !alike(record, &unnamed, state.cards[&unnamed[0]].owner) {
+        return Err(refuse(
+            "they came off the deck at different times: pick one".into(),
+        ));
     }
     unnamed.sort_by_key(|&id| !shown_to_be(record, id, |shown| shown == print));
     let before = check(record);
@@ -78,6 +84,28 @@ pub fn unname_card(record: &Record, node: usize) -> Result<Record, RecordError> 
     Ok(out)
 }
 
+/// Whether nothing the odds read tells these cards of `owner`'s apart. A player knows when each card of
+/// theirs came off their deck, and that weighs which cards are prizes; in the other player's record it
+/// doesn't.
+fn alike(record: &Record, cards: &[Id], owner: Player) -> bool {
+    let came = |id: Id| {
+        record.nodes.iter().enumerate().find_map(|(i, n)| {
+            let mut changes = n.action.changes.iter();
+            let at = changes.position(|c| new_cards(&c.kind).iter().any(|c| c.id == id))?;
+            Some((i, at))
+        })
+    };
+    !record.viewpoint.includes(owner) || cards.iter().all(|&id| came(id) == came(cards[0]))
+}
+
+/// The cards a change takes off a deck.
+fn new_cards(change: &ChangeKind) -> &[NewCard] {
+    match change {
+        ChangeKind::Draw { cards, .. } | ChangeKind::FromDeck { cards, .. } => cards,
+        _ => &[],
+    }
+}
+
 fn named(
     record: &Record,
     at: usize,
@@ -95,13 +123,16 @@ fn named(
         },
         note: Note::default(),
     });
+    let all_along = as_all_along(&out, at, owner);
     let decklist = record.start.players[owner as usize].deck.contents.as_ref();
     if let Some(decklist) = decklist.or(record.players[owner as usize].decklist.as_ref()) {
         let holds = copies(decklist, print);
         if holds == 0 {
             return Err("that card isn't in the decklist".into());
         }
-        if most_at_once(&out, at, owner, print) > holds {
+        // `all_along` stops where a deck runs out of the card, so the record as named counts too.
+        let most = |r: &Record| most_at_once(r, at, id, owner, print);
+        if most(&out).max(most(&all_along)) > holds {
             return Err(format!("the decklist holds {holds}, all elsewhere in this game"));
         }
     }
@@ -112,13 +143,13 @@ fn named(
             false => "that doesn't fit the rest of this game".into(),
         });
     }
-    // The card was that one all along: the deck it came off had it to give.
-    let mut all_along = out.clone();
-    let name = BTreeMap::from([(id, print.clone())]);
-    for node in &mut all_along.nodes {
-        name_new_cards(Arc::make_mut(&mut node.action), &name);
+    // The deck it came off had it to give.
+    let lines = lines_through(record, at);
+    let wrong =
+        |e: &RecordError| e.node.is_some_and(|n| lines[n]) && !before.iter().any(|b| b.node == e.node);
+    if check(&all_along).iter().any(wrong) {
+        return Err("the deck had none of that card left when it came off".into());
     }
-    fits(&all_along, before).map_err(|_| "the deck had none of that card left when it came off")?;
     Ok(out)
 }
 
@@ -126,6 +157,51 @@ fn named(
 fn fits(record: &Record, before: &[RecordError]) -> Result<(), RecordError> {
     let new = |e: &RecordError| !before.iter().any(|b| b.node == e.node);
     check(record).into_iter().find(new).map_or(Ok(()), Err)
+}
+
+/// The nodes on the path to `at` and the ones after it.
+fn lines_through(record: &Record, at: usize) -> Vec<bool> {
+    let path = record.path_to(at);
+    (0..record.nodes.len())
+        .map(|i| path.contains(&i) || after(record, i, at))
+        .collect()
+}
+
+/// Whether node `i` is `at` or comes after it.
+fn after(record: &Record, mut i: usize, at: usize) -> bool {
+    while i > at {
+        match record.parent_of(i) {
+            Some(p) => i = p,
+            None => return false,
+        }
+    }
+    i == at
+}
+
+/// `record` with the cards of `owner`'s named on the lines through `at` known from when they came off the
+/// deck: a card was that one all along. One named differently on two of those lines stays unknown there.
+fn as_all_along(record: &Record, at: usize, owner: Player) -> Record {
+    let lines = lines_through(record, at);
+    let mut names: BTreeMap<Id, Option<Print>> = BTreeMap::new();
+    for (node, _) in record.nodes.iter().zip(&lines).filter(|(_, on)| **on) {
+        for change in &node.action.changes {
+            if let ChangeKind::NameCard { id, card } = &change.kind {
+                let name = names.entry(*id).or_insert_with(|| Some(card.clone()));
+                if name.as_ref() != Some(card) {
+                    *name = None;
+                }
+            }
+        }
+    }
+    let names = names
+        .into_iter()
+        .filter_map(|(id, name)| Some((id, name?)))
+        .collect();
+    let mut out = record.clone();
+    for node in &mut out.nodes {
+        name_new_cards(Arc::make_mut(&mut node.action), owner, &names);
+    }
+    out
 }
 
 fn copies(list: &Contents, print: &Print) -> u32 {
@@ -143,17 +219,17 @@ fn shown_to_be(record: &Record, id: Id, is: impl Fn(&Print) -> bool) -> bool {
     })
 }
 
-/// The most copies of `print` that are certainly `owner`'s at one position, at `at` or later on any line:
-/// the ones the record can point at, and the ones that went into the deck and can't all have left it.
-fn most_at_once(record: &Record, at: usize, owner: Player, print: &Print) -> u32 {
+/// The most copies of `print` that are certainly `owner`'s at one position on the lines through `at`, from
+/// when card `id` came off the deck: the ones the record can point at, and the ones that went into the deck
+/// and can't all have left it.
+fn most_at_once(record: &Record, at: usize, id: Id, owner: Player, print: &Print) -> u32 {
     type Walked = (State, BTreeMap<Print, u32>);
     let start: Walked = (State::new_game(&record.start), BTreeMap::new());
     let mut after: Vec<Option<Walked>> = Vec::with_capacity(record.nodes.len());
-    let mut from_here = vec![false; record.nodes.len()];
+    let lines = lines_through(record, at);
     let mut most = 0;
     for (i, node) in record.nodes.iter().enumerate() {
         let parent = record.parent_of(i);
-        from_here[i] = i == at || parent.is_some_and(|p| from_here[p]);
         let before = parent.map_or(Some(&start), |p| after[p].as_ref());
         let walked = before.cloned().and_then(|(mut state, mut in_deck)| {
             begin_action(&mut state, i, &node.action).ok()?;
@@ -165,7 +241,8 @@ fn most_at_once(record: &Record, at: usize, owner: Player, print: &Print) -> u32
             finish_action(&mut state, i, &node.action).ok()?;
             Some((state, in_deck))
         });
-        if let Some((state, in_deck)) = walked.as_ref().filter(|_| from_here[i]) {
+        let counts = |state: &State| lines[i] && (i >= at || state.cards.contains_key(&id));
+        if let Some((state, in_deck)) = walked.as_ref().filter(|(state, _)| counts(state)) {
             let mine = state.cards.values().filter(|c| c.owner == owner);
             let out = mine.filter(|c| c.card.as_ref() == Some(print)).count() as u32;
             let known = in_deck.get(print).copied().unwrap_or(0);
@@ -541,6 +618,108 @@ mod tests {
             );
             assert_eq!(knew(&discard.unwrap()), [true, false, false, false]);
         }
+    }
+
+    fn draw(record: &Record, player: Player, card: Option<&str>) -> (Record, Id) {
+        let id = record.next_card_id();
+        let cards = vec![NewCard {
+            id,
+            card: card.map(str::to_string),
+        }];
+        (by_hand(record, ChangeKind::Draw { player, cards }), id)
+    }
+
+    fn shuffled_back(record: &Record, card: Id) -> Record {
+        move_by_hand(record, end(record), &Taken::Card { card }, Zone::Deck).unwrap()
+    }
+
+    fn a_kadabra(record: &Record) -> Id {
+        let s = at(record, end(record));
+        let hand = &s.players[0].hand;
+        *hand.iter().find(|&&id| s.print_of(id) == Some(KADABRA)).unwrap()
+    }
+
+    #[test]
+    fn a_card_that_became_a_prize_unseen_after_the_deck_search_is_unknown_until_the_next_one() {
+        let from_deck = Taken::Deck {
+            player: 0,
+            print: None,
+        };
+        let own = searched(&your_game());
+        let mut all = own.clone();
+        all.viewpoint = crate::game::Viewer::All;
+        for record in [own, all] {
+            let record = move_by_hand(&record, end(&record), &from_deck, Zone::Prizes).unwrap();
+            let id = *at(&record, end(&record)).players[0].prizes.last().unwrap();
+            let named = name(&record, end(&record), &[id], MAKUHITA).unwrap();
+            let shown = |r: &Record| {
+                let known = knowledge(r, end(r), 0).unwrap();
+                let mut prizes = known.players[0].prizes.iter();
+                prizes.any(|c| c.id == id && c.card.is_some())
+            };
+            assert!(!shown(&named));
+            close(odds_of_makuhita(&named), odds_of_makuhita(&record));
+            assert!(shown(&searched(&named)));
+        }
+    }
+
+    #[test]
+    fn cards_of_your_own_that_came_off_the_deck_at_different_times_are_named_one_at_a_time() {
+        let record = your_game();
+        let (record, first) = draw(&record, 0, None);
+        let (record, second) = draw(&shuffled_back(&record, a_kadabra(&record)), 0, None);
+        assert_eq!(
+            name(&record, end(&record), &[first, second], KADABRA).unwrap_err(),
+            "they came off the deck at different times: pick one"
+        );
+        let named = name(&record, end(&record), &[second], KADABRA).unwrap();
+        assert_eq!(at(&named, end(&named)).print_of(second), Some(KADABRA));
+    }
+
+    #[test]
+    fn a_name_given_to_the_opponents_card_doesnt_change_what_you_knew_before_you_saw_it() {
+        // A Goldeen of theirs you know goes into their deck, they draw, and a Goldeen is shown from their hand.
+        let record = your_game();
+        let hand = at(&record, end(&record)).players[1].hand.clone();
+        let reveal = |record: &Record, id: Id| {
+            by_hand(
+                record,
+                ChangeKind::Reveal {
+                    cards: BTreeMap::from([(id, "PRE-20".to_string())]),
+                    to: crate::game::Viewer::All,
+                },
+            )
+        };
+        let record = shuffled_back(&reveal(&record, hand[0]), hand[0]);
+        let (record, _) = draw(&record, 1, None);
+        let before = end(&record);
+        let record = reveal(&record, hand[1]);
+        let named = name(&record, before, &hand[1..], "PRE-20").unwrap();
+        for node in [before, end(&record)] {
+            let deck = |r: &Record| crate::game::knowledge::opponent_deck(r, node, 0).unwrap();
+            assert_eq!(deck(&named), deck(&record));
+        }
+    }
+
+    #[test]
+    fn copies_count_from_when_the_card_came_off_the_deck_not_from_where_it_was_named() {
+        // All 4 Kadabra are out of the prizes and known. Then they go back and two unknown cards are drawn.
+        let mut record = your_game();
+        for _ in 0..2 {
+            record = draw(&record, 0, Some(KADABRA)).0;
+        }
+        for _ in 0..4 {
+            record = shuffled_back(&record, a_kadabra(&record));
+        }
+        for _ in 0..2 {
+            record = draw(&record, 0, None).0;
+        }
+        let prizes = at(&record, end(&record)).players[0].prizes.clone();
+        assert_eq!(
+            name(&record, end(&record), &prizes, KADABRA).unwrap_err(),
+            "the decklist holds 4, all elsewhere in this game"
+        );
+        name(&record, end(&record), &prizes, MAKUHITA).unwrap();
     }
 
     #[test]

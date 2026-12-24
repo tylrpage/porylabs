@@ -1528,7 +1528,11 @@ function Viewer({
       setTool({ tool: 'move', held: held && { ...held, askDeck: true } })
     else if (does.do === 'move') moveByHand(does.taken, does.to)
     else if (does.do === 'nothing') setTapSaid({ at: mNode, text: does.why })
-    else show({ kind: 'list', ...pickList(db, state, knowledge, does.pile, does.player, hold) })
+    else
+      show({
+        kind: 'list',
+        ...pickList(db, record, state, knowledge, does.pile, does.player, hold),
+      })
   }
   // Undo takes back the last name given at the node shown, else the newest change, only while the line
   // shown holds it: never one out of sight.

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::fold::fold;
-use super::project::as_seen;
+use super::project::{as_seen, without_unseen_names};
 use super::queries::{has_seen_deck, prizes_seen_go_in};
 use super::record::{Id, Player, Print, Record, RecordError, Viewer};
 
@@ -64,6 +64,7 @@ pub struct KnownCard {
 pub fn knowledge(record: &Record, node: Option<usize>, viewer: Player) -> Result<Knowledge, RecordError> {
     // `truth`: everything the record holds. `seen`: the viewer's projection, what they saw
     // happen. A Live import from your viewpoint is both: it holds your filled-in prizes.
+    let record = &*without_unseen_names(record, viewer)?;
     let truth = fold(record, node)?;
     if matches!(record.viewpoint, Viewer::Player(p) if p != viewer) {
         return Err(RecordError::record(
@@ -111,6 +112,7 @@ pub(crate) fn own_deck_with_weights(
     node: Option<usize>,
     player: Player,
 ) -> Result<Option<(OwnDeck, PrizeWeights)>, RecordError> {
+    let record = &*without_unseen_names(record, player)?;
     let truth = fold(record, node)?;
     own_deck::own_deck(record, &truth, node, player)
 }

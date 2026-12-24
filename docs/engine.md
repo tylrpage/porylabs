@@ -1235,3 +1235,4 @@ Added with the code that first writes them:
 - The placeholder Pokémon's print, `"placeholder"`, and the passive opponent's 60-card start
   deck it comes out of (M4 02; `docs/game-format.md`, "State").
 - `byHand`, the action for changes by hand, with free changes (M9.1 02).
+- `nameCard`, the change that names an unknown card for the record (M9.1 04).
