@@ -5,14 +5,21 @@
 
 import { renameSync, writeFileSync } from 'node:fs'
 import type { CardDb } from '../../src/cards/db.ts'
+import {
+  ALL_ENERGY,
+  type AskedQuestion,
+  type Difficulty,
+  type Drill,
+  misfitLine,
+  type QuestionType,
+  type Thing,
+  TYPES,
+} from '../../src/drill/question.ts'
 import type { ArchetypeIcons, SavedTournament } from '../decklists/standings.ts'
-import { ALL_ENERGY, type CountShare } from './counts.ts'
 import { type Evidence, factArchetype } from './facts.ts'
-import { type Misfits, misfitText } from './misfits.ts'
 import type { ArchetypeOdds } from './model.ts'
 import {
   type Askable,
-  type Difficulty,
   type DrillQuestion,
   pick,
   questionWriter,
@@ -21,41 +28,7 @@ import {
   SORTS,
 } from './questions.ts'
 
-export const TYPES = ['archetype', 'mulligan', 'count', 'energy', 'fact', 'tech'] as const
-export type QuestionType = (typeof TYPES)[number]
-
-/** What a question is about. A miss brings back the same thing with other cards shown. */
-export interface Thing {
-  type: QuestionType
-  /** Limitless's name, or "Dragapult" where a fact or tech is about every Dragapult build. */
-  archetype: string
-  /** The card counted, or a tech question's right choice: its name, or a kind's print where a deck
-   *  fact is about one. `ALL_ENERGY` for all Energy. Null where the archetype is asked for. */
-  card: string | null
-  /** The card shown that a deck fact starts from, named the same way. */
-  otherCard: string | null
-}
-
-/** What the page needs to ask, score and explain a question. */
-export interface AskedQuestion {
-  /** By print, for their pictures: look them up with `CardDb.cardOfPrint`. */
-  cards: { print: string; count: number }[]
-  /** Every right one: archetypes, counts, or the one choice by name. */
-  answers: string[] | number[]
-  why: string
-  /** How well the cards fit each choice of an archetype question, or each right answer where it has no
-   *  choices, from 0 to 1: shown on them once answered. */
-  odds?: number[]
-  /** Why each of an archetype question's choices is wrong, or each of the set's `decks` where it has no
-   *  choices: `misfitLine` writes it. Null for a right answer. */
-  misfits?: (Misfits | null)[]
-  /** An easy archetype question's four, by name, */
-  choices?: string[] | { print: string; name: string }[]
-  /** A print of each kind counted. None for all Energy. */
-  kinds?: string[]
-  /** Set when only the kind in `kinds` is counted. */
-  oneKind?: true
-}
+export { type AskedQuestion, misfitLine, type QuestionType, type Thing, TYPES }
 
 /** Without how many lists the archetype has in all, which would hint at its share of the field. */
 type SetEvidence = Omit<Evidence, 'of'>
@@ -64,17 +37,11 @@ type SetEvidence = Omit<Evidence, 'of'>
 export interface HowMade {
   /** Every archetype at 1% or more from the cards shown. */
   odds?: ArchetypeOdds[]
-  /** The share of the archetype's lists that play each count, */
-  spread?: CountShare[]
-  /** or each choice, in the order of `choices`. */
-  shares?: number[]
   /** What the deck fact rests on. */
   evidence?: { older: SetEvidence; newer: SetEvidence }
 }
 
-export interface SetQuestion extends Thing {
-  difficulty: Difficulty
-  question: AskedQuestion
+export interface SetQuestion extends Drill {
   made: HowMade
 }
 
@@ -145,7 +112,7 @@ const evidenceOf = (evidence: { older: Evidence; newer: Evidence } | undefined) 
 }
 
 /** What an askable's questions are found by. */
-const fieldsOf = ({ sort, difficulty, archetype, card, otherCard }: Askable) => ({
+export const fieldsOf = ({ sort, difficulty, archetype, card, otherCard }: Askable) => ({
   type: typeOf(sort),
   archetype,
   card,
@@ -154,7 +121,7 @@ const fieldsOf = ({ sort, difficulty, archetype, card, otherCard }: Askable) => 
 })
 
 /** The question and how it was made, apart. */
-function parts(q: DrillQuestion, decks: string[]): Pick<SetQuestion, 'question' | 'made'> {
+export function parts(q: DrillQuestion, decks: string[]): Pick<SetQuestion, 'question' | 'made'> {
   const cards = q.cards.map(({ print, count }) => ({ print, count }))
   const { why } = q
   if (q.type === 'archetype' || q.type === 'mulligan')
@@ -177,36 +144,19 @@ function parts(q: DrillQuestion, decks: string[]): Pick<SetQuestion, 'question' 
         cards,
         choices: q.choices.map(({ print, name }) => ({ print, name })),
         answers: [q.answer],
+        shares: q.choices.map((c) => c.share),
         why,
       },
-      made: { shares: q.choices.map((c) => c.share), ...evidenceOf(q.evidence) },
+      made: { ...evidenceOf(q.evidence) },
     }
   const { kinds, answers, oneKind } = q
   return {
-    question: { cards, kinds, ...(oneKind && { oneKind }), answers, why },
-    made: { spread: q.spread, ...evidenceOf(q.evidence) },
+    question: { cards, kinds, ...(oneKind && { oneKind }), answers, spread: q.spread, why },
+    made: { ...evidenceOf(q.evidence) },
   }
 }
 
-/** The line under the why when this deck was picked. Undefined for a right one, and for other questions. */
-export function misfitLine(
-  { decks }: Pick<DrillSet, 'decks'>,
-  { question }: Pick<SetQuestion, 'question'>,
-  picked: string,
-  db: CardDb,
-): string | undefined {
-  const picks = (question.choices as string[] | undefined) ?? decks
-  const misfits = question.misfits?.[picks.indexOf(picked)]
-  if (!misfits) return undefined
-  return misfitText(
-    picked,
-    String(question.answers[0]),
-    question.cards.map((c) => db.cardOfPrint(c.print)!.name),
-    misfits,
-  )
-}
-
-const thingKey = (t: Thing) => [t.type, t.archetype, t.card, t.otherCard].join('|')
+export const thingKey = (t: Thing) => [t.type, t.archetype, t.card, t.otherCard].join('|')
 
 /** An askable, and its questions' places in the set. */
 interface Asked {

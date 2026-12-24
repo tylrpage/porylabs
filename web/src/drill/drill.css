@@ -1,0 +1,370 @@
+/* The Decklist drilling page (docs/decklist-drilling.md). Right is the site's good cyan and wrong its
+   bad pink, always with a check or a cross. */
+
+.drill-run {
+  scroll-margin-top: 0.5rem;
+}
+
+.drill-squares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.drill-squares li > * {
+  --cut: 0.35rem;
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+}
+.drill-squares li[aria-current] > * {
+  --edge: var(--accent-text);
+}
+
+/* Wrong and right, on a square or an answer. A disabled button is faint elsewhere; here it is the answer. */
+.drill-squares .right,
+.drill-options button.right {
+  --edge: var(--good);
+  --fill: color-mix(in oklch, var(--you) 30%, var(--surface));
+}
+.drill-squares .wrong,
+.drill-options button.wrong {
+  --edge: var(--bad);
+  --fill: color-mix(in oklch, var(--opp) 30%, var(--surface));
+}
+.drill-options button:disabled {
+  opacity: 1;
+  color: var(--muted);
+}
+.drill-options button:is(.right, .wrong):disabled {
+  color: var(--text);
+}
+.drill-options button:is(.right, .wrong):disabled:hover {
+  --edge: var(--accent-line);
+}
+
+.drill-mark {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.drill-mark.right,
+.drill-result .right {
+  color: var(--good);
+}
+.drill-mark.wrong,
+.drill-result .wrong {
+  color: var(--bad);
+}
+
+.drill h2 {
+  margin: 1rem 0 0.75rem;
+  font-size: 1.25rem;
+}
+.drill h2:focus {
+  outline: none;
+}
+
+/* Five across at most, so up to 10 cards are two rows; four on a phone. */
+.drill-cards {
+  --card: min(8.5rem, (100% - 4 * 0.5rem) / 5);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (max-width: 32rem) {
+  .drill-cards {
+    --card: calc((100% - 3 * 0.5rem) / 4);
+  }
+}
+.drill-cards li {
+  width: var(--card);
+}
+.drill-cards.counted {
+  --card: 5.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.drill-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: none;
+}
+.drill-card:focus-visible {
+  border-radius: 5% / 3.6%;
+  box-shadow: 0 0 0 3px var(--accent-text);
+}
+.drill-card img,
+.drill-choice-card img,
+.drill-no-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 245 / 337;
+  object-fit: cover;
+  border-radius: 5% / 3.6%;
+}
+.drill-no-image {
+  display: grid;
+  place-content: center;
+  padding: 0.25rem;
+  overflow: hidden;
+  background: var(--mat);
+  color: var(--text);
+  font-size: 0.75rem;
+  text-align: center;
+}
+/* Flush in the card's corner, like the board's counts. */
+.drill-copies {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0 0.45rem 0 0.6rem;
+  color: var(--text);
+  background: linear-gradient(135deg, transparent 0.35rem, var(--surface) 0.38rem);
+  border-bottom-right-radius: 0.4rem;
+  font-family: var(--display);
+  font-weight: 700;
+}
+.drill-close-up {
+  width: min(24rem, calc(100vw - 2rem));
+}
+.drill-close-up img {
+  display: block;
+  clear: both;
+  width: 100%;
+  border-radius: 5% / 3.6%;
+}
+
+.drill-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 0.5rem;
+}
+.drill-options button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.9rem;
+  text-align: left;
+}
+.drill-options.counts {
+  grid-template-columns: repeat(5, minmax(0, 4.5rem));
+}
+.drill-options.counts button {
+  justify-content: center;
+  padding-inline: 0.25rem;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+.drill-options.cards {
+  grid-template-columns: repeat(4, minmax(0, 9rem));
+}
+.drill-options.cards button {
+  flex-wrap: wrap;
+  align-content: flex-start;
+  justify-content: center;
+  padding: 0.6rem;
+  text-align: center;
+}
+@media (max-width: 32rem) {
+  .drill-options.cards {
+    grid-template-columns: repeat(2, minmax(0, 9rem));
+  }
+}
+.drill-choice-card {
+  display: block;
+  width: 100%;
+  font-size: 0.85rem;
+  line-height: 1.25;
+}
+.drill-choice-card > span:last-child {
+  display: block;
+  margin-top: 0.35rem;
+}
+.drill-share {
+  margin-left: auto;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.drill-options.cards .drill-share {
+  margin-left: 0;
+}
+.drill-deck {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.drill-deck img {
+  height: 2rem;
+}
+
+.drill-typed {
+  width: min(100%, 24rem);
+  margin-bottom: 0.6rem;
+}
+/* iOS zooms into a field with smaller text. */
+.drill :is(.drill-typed, .drill-number input) {
+  padding: 0.5rem 0.7rem;
+  font-size: 1rem;
+}
+.drill-number {
+  display: flex;
+  gap: 0.5rem;
+}
+.drill-number input {
+  width: 5rem;
+}
+
+.drill-result {
+  display: block;
+  min-height: 1.55em;
+  margin: 0.75rem 0 0.25rem;
+  font-size: 1.1rem;
+}
+.drill-why p {
+  margin: 0 0 0.6rem;
+}
+.drill-why figure {
+  margin: 0.75rem 0;
+}
+.drill-why > button,
+.drill-end > button {
+  padding: 0.5rem 1.5rem;
+}
+.drill-end textarea {
+  display: block;
+  width: min(100%, 24rem);
+}
+.drill-source {
+  margin-top: 2.5rem;
+}
+
+.drill-spread {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.drill-spread path {
+  fill: none;
+}
+.drill-spread .axis {
+  stroke: var(--border);
+}
+.drill-spread .line {
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.drill-spread .line.right {
+  stroke: var(--good);
+}
+.drill-spread .area {
+  fill: var(--muted);
+  opacity: 0.12;
+}
+.drill-spread .area.right {
+  fill: var(--you);
+  opacity: 0.35;
+}
+.drill-spread .point rect {
+  fill: transparent;
+}
+.drill-spread circle {
+  fill: var(--muted);
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+.drill-spread .right circle {
+  fill: var(--good);
+}
+.drill-spread text {
+  fill: var(--text);
+  stroke: var(--bg);
+  stroke-width: 4px;
+  paint-order: stroke;
+  font-size: 13px;
+  pointer-events: none;
+}
+.drill-spread .count {
+  fill: var(--muted);
+  text-anchor: middle;
+}
+.drill-spread .right text {
+  fill: var(--text);
+  font-weight: 700;
+}
+.drill-spread .small-share {
+  visibility: hidden;
+}
+.drill-spread .point:hover .small-share {
+  visibility: visible;
+}
+.drill-spread .yours path {
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.drill-spread .yours text {
+  font-weight: 700;
+}
+.drill-spread .yours.right path {
+  stroke: var(--good);
+}
+.drill-spread .yours.right text {
+  fill: var(--good);
+}
+.drill-spread .yours.wrong path {
+  stroke: var(--bad);
+}
+.drill-spread .yours.wrong text {
+  fill: var(--bad);
+}
+
+.drill-dev {
+  margin-bottom: 1.25rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px dashed var(--border);
+}
+.drill-dev-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.drill-dev table {
+  border-collapse: collapse;
+  font-size: 0.75rem;
+}
+.drill-dev td button {
+  width: 100%;
+  min-width: 7.5rem;
+  padding: 0.25rem 0.4rem;
+  background: none;
+  border: none;
+  text-align: left;
+}
+.drill-dev td button:hover {
+  text-decoration: underline;
+}
+.drill-dev tbody tr:nth-child(odd) {
+  background: var(--row-stripe);
+}
+.drill-dev td small {
+  display: block;
+  color: var(--muted);
+}

@@ -3,17 +3,12 @@
 // (docs/decklist-drilling.md, "What the first questions settle").
 
 import { type ListsOf, MOST_CLUES, playingOf, setsOf } from './clues.ts'
-import { shareText } from './distribution.ts'
+import { type Misfits, misfitText } from '../../src/drill/question.ts'
+
+export { type Misfits, misfitText }
 
 /** An archetype can be picked, offered or right from this many entries. */
 export const PICKABLE_ENTRIES = 20
-
-/**
- * The cards that don't fit a deck, by their places among the cards shown, then the shares of lists that
- * play them, in percent: the deck's own and the right one's, for each card in turn, or once for two or
- * three cards when it plays them but rarely together.
- */
-export type Misfits = [places: number[], shares: number[]]
 
 /** The deck plays them at most this much as often as the right one, which rules it out, */
 const RULED_OUT = 1 / 9
@@ -77,36 +72,4 @@ export function misfitsOf(
       return made ? [[archetype, made]] : []
     }),
   )
-}
-
-/** The line under the why. `names` are of the cards shown, in their order, and `right` is the likeliest
- *  right answer. */
-export function misfitText(
-  picked: string,
-  right: string,
-  names: string[],
-  [places, shares]: Misfits,
-): string {
-  const share = (percent: number) => (percent ? shareText(percent / 100) : 'none')
-  const cards = places.map((i) => names[i])
-  const [theirs, ours] = shares
-  const start = `Not ${picked}: ${share(theirs)} of its lists play`
-  const against = `(${shareText(ours / 100)} of ${right} lists do)`
-  if (shares.length === 2) {
-    const played =
-      cards.length === 1
-        ? cards[0]
-        : cards.length === 2
-          ? `both ${cards.join(' and ')}`
-          : `${cards.slice(0, -1).join(', ')} and ${cards.at(-1)} together`
-    return `${start} ${played} ${against}.`
-  }
-  const more = cards
-    .slice(1)
-    .map(
-      (card, i) =>
-        `${share(shares[2 * i + 2])} play ${card} (${shareText(shares[2 * i + 3] / 100)})`,
-    )
-  const last = more.pop()!
-  return `${[`${start} ${cards[0]} ${against}`, ...more].join(', ')}, and ${last}.`
 }

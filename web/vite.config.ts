@@ -1,7 +1,8 @@
 /// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react'
 import { execSync } from 'node:child_process'
-import { defineConfig, searchForWorkspaceRoot } from 'vite'
+import { createReadStream, existsSync } from 'node:fs'
+import { defineConfig, type Plugin, searchForWorkspaceRoot } from 'vite'
 
 // The site version for bug reports: Cloudflare Pages names the commit; locally, ask git.
 function commit(): string {
@@ -14,9 +15,27 @@ function commit(): string {
   }
 }
 
+/** The dailies `npm run drill-dailies` wrote, for the Decklist drilling page. The dev server only: they are no
+ *  part of the built site. */
+const drillDailies: Plugin = {
+  name: 'drill-dailies',
+  apply: 'serve',
+  configureServer(server) {
+    server.middlewares.use('/dev-data/dailies.json', (_req, res) => {
+      const file = '../data/.cache/dailies.json'
+      if (!existsSync(file)) {
+        res.statusCode = 404
+        return res.end()
+      }
+      res.setHeader('Content-Type', 'application/json')
+      createReadStream(file).pipe(res)
+    })
+  },
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), drillDailies],
   define: { __COMMIT__: JSON.stringify(commit()) },
   // The solver's .wasm (src/game/wasm) is a plain asset; tests import it with `?inline`.
   assetsInclude: ['**/*.wasm'],

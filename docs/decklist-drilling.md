@@ -3,11 +3,12 @@
 The page where a player practises reading a deck from a few of its cards (M10). Why it is built
 this way, and the model behind it: [ADR 0016](adr/0016-decklist-drilling-from-real-lists.md). Status:
 designed 2026-12-21; the model, the archetype, mulligan and count questions, the deck facts with their questions, the tech questions, the drill sheet, and the day's set (as a file) are built
-(`web/scripts/drill/`), the page isn't: it is an empty page with a nav link, both while developing only (owner, 2026-12-24). **(owner)** marks what the owner decided; the rest is proposed.
+(`web/scripts/drill/`), and the page has its daily, while developing only (owner, 2026-12-24). Endless isn't built. **(owner)** marks what the owner decided; the rest is proposed.
 
 ## The page
 
-- "Decklist drilling" (owner) at `/decklist-drilling`, in the site nav. Endless: one drill question at a time, with a streak (owner).
+- "Decklist drilling" (owner) at `/decklist-drilling`, in the site nav. It opens on the daily (below), with endless
+  always one click away, never locked behind the daily (owner, 2026-12-24). Endless: one drill question at a time, with a streak (owner).
 - **Shows** some cards of a real deck as card pictures, with ×N for copies seen: as many as the
   question needs (below).
 - **Asks** one of:
@@ -37,6 +38,48 @@ designed 2026-12-21; the model, the archetype, mulligan and count questions, the
 - Says where the questions come from ("Based on recent online tournament decks from Limitless"),
   and when they were last refreshed.
 - States: loading, can't connect (with Try again), no questions for this archetype.
+
+## The daily (owner, 2026-12-24)
+
+The same few questions for everyone on a date, in the same order, so players can compare. The date is the
+player's own: the next one starts at their midnight.
+
+**The shape** is fixed and gets harder. Six questions to try first; the length and shape are one list in the code
+(`SHAPE` in `web/scripts/drill/daily.ts`), to try others:
+
+| Place | Asks | About |
+|---|---|---|
+| 1 | Easy "Which deck is this?" | Any deck |
+| 2 | "Which of these do some of these decks play?" | Any deck |
+| 3 and 4 | Two medium or hard "Which deck is this?", mulligans among them | One popular deck, one less popular |
+| 5 and 6 | Two counts of different sorts: a card, Energy, or a count from a fact | One popular deck, one less popular |
+
+- **Popular** is the 8 most played decks, and **less popular** the 9th to 20th, all Dragapult builds as one deck. In
+  2026-12-24's lists that was 60% and 35% of play, and the last 5 decks 5%.
+- **Any deck** is as likely as it is played. Open (owner): whether a niche deck is too hard for the first two
+  places, to be judged on the samples (below).
+- **Six different decks.** In a pair the popular one can come first or second, or the second would be a hint. Of two
+  decks the easier question is first, by its hardness.
+- **At most one mulligan**, in about half of the dailies.
+- **No repeats within two weeks:** no count or tech twice, and no deck by the same clue. A deck isn't in the same place
+  again within 3 days, where another can be asked (proposed).
+
+**Playing it:**
+- One try each, then right or wrong and the why, as in endless. No "Don't know": forcing a guess is good, since
+  the why says what is wrong with the answer given.
+- Left midway, it goes on where it was until the player's midnight. One being played as midnight passes can be finished,
+  and counts for the day it was started. After that it is gone: past dailies can't be played.
+- **The result** is how many were right, with no timer or points. It has the squares, days in a row, Copy result, Keep
+  drilling (once there is an endless) and the wait for the next one. A square shows that question again.
+- **Days in a row** counts dailies finished, whatever the score. It is apart from endless's streak of right answers.
+- **Copy result** gives the date, a green or red square for each question and the score, with no spoilers.
+- **In endless**, a daily's misses come back like any other, and its answers don't count in the totals or the streak.
+- Kept in this browser only: today's answers, and each finished day's score.
+
+**For now** `npm run drill-dailies` (from `web/`) writes 14 days from today to `data/.cache/dailies.json` (not
+committed), and only the dev server hands it out. A dashed box on the page, for developing only, plays any day, starts it
+over, lists the deck behind every question, and has **samples**: for each place, one question about every deck, the most
+played first.
 
 ## The score
 
@@ -412,8 +455,8 @@ What it settles (proposed; `web/scripts/drill/set.ts`):
 - **5 questions for each thing**, no two showing the same cards. An archetype has 5 of each
   difficulty, and 5 more of each from a mulligan, so the difficulty filter has enough to ask.
 - **Not asked:** a thing no well-known list can show.
-- **How a question was made** (the odds, the spread, what the fact rests on) is kept apart from what the
-  page needs, for the developer view. It leaves out how many lists an archetype has in all, which would hint
+- **How a question was made** (every archetype's odds, what the fact rests on) is kept apart from what the
+  page needs, for the developer view. The spread of counts and the choices' shares are in the question, since they show once it is answered. It leaves out how many lists an archetype has in all, which would hint
   at its share of the field.
 - **Why each wrong pick is wrong** is in the question, so the page needs no request for it: for each of its choices, or
   each of the set's `decks` (every name that can be picked) where it has none, the places of the cards that don't fit
@@ -527,5 +570,5 @@ request takes the cards seen in a game (ADR 0016).
 
 ## Later
 
-A daily set of 10 for everyone; a page of deck facts per archetype; what each archetype shows
+A page of deck facts per archetype; what each archetype shows
 first, learned from replays.

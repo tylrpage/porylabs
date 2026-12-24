@@ -704,6 +704,18 @@ _Avoid_: level
 All the drill questions the site serves for one day, with the mixed batches. The next day's replaces it.
 _Avoid_: pool, bank
 
+**Daily**:
+The few drill questions everyone gets on a date, in a fixed shape that gets harder.
+_Avoid_: daily set (a set is all of a day's questions), challenge, puzzle
+
+**Endless**:
+Drilling one question after another for as long as the player likes, beside the daily.
+_Avoid_: practice mode, free play
+
+**Days in a row**:
+How many dailies a player has finished without missing a date, whatever the scores.
+_Avoid_: streak (that is endless's right answers in a row)
+
 **Mixed batch**:
 20 drill questions of every type, ready to ask in order, with archetypes as often as they are played.
 _Avoid_: quiz, round

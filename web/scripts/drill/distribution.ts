@@ -1,54 +1,10 @@
-// The spread of counts as a distribution chart: a smooth curve through the share of lists that play each
-// count, with the right counts in green and a line where the player answered. The shares are only at the whole counts, so each has its own dot;
-// the curve between them is for the eye, and never goes above or below the dots beside it.
+// The drill sheet's drawing of the distribution chart (`src/drill/chart.ts`), with the right counts in green
+// and a line where the player answered.
 
-import { type CountShare, percent } from './counts.ts'
+import { chartParts, countsShown, slopes } from '../../src/drill/chart.ts'
+import { type CountShare, shareText } from '../../src/drill/question.ts'
 
-const HEIGHT = 188
-/** Room for the peak's number, and the answer's label over it. */
-const TOP = 44
-const BOTTOM = 26
-const SIDE = 28
-/** Between two counts, at most this wide, and the whole at most `WIDEST`. */
-const STEP = 80
-const WIDEST = 640
-/** How far the green goes past a right count, of the way to the next: enough to see around a single one, and
- *  clearly nearer to it than to a wrong one. */
-const PAST = 0.2
-/** A smaller share shows its number only while its count is hovered, unless its count is right. */
-const NUMBERED = 0.05
-/** An Energy chart starts and ends by the counts this many lists play, so one odd list doesn't stretch it. */
-const CHARTED = 0.01
-
-/** A share too small to round to 1% says so, and none at all is 0%. */
-export const shareText = (share: number) =>
-  share > 0 && share < 0.005 ? 'under 1%' : percent(share)
-
-/** Every count on the chart, those no list plays at 0. A card's are 0 to 4. An Energy's go one past those
- *  1% play on each side, so the curve comes down. */
-export function countsShown(spread: CountShare[], upTo4: boolean): CountShare[] {
-  const played = new Map(spread.map((s) => [s.count, s.share]))
-  const counts = spread.filter((s) => upTo4 || s.share >= CHARTED).map((s) => s.count)
-  const lowest = Math.min(...counts)
-  const highest = Math.max(...counts)
-  const from = upTo4 ? 0 : Math.max(lowest - 1, 0)
-  const to = upTo4 ? Math.max(highest, 4) : highest + 1
-  return Array.from({ length: to - from + 1 }, (_, i) => ({
-    count: from + i,
-    share: played.get(from + i) ?? 0,
-  }))
-}
-
-/** The slope at each of these evenly spaced values that keeps the curve between its neighbours: flat at a
- *  peak or a dip, else the harmonic mean of the two sides (Fritsch and Butland). */
-export function slopes(values: number[]): number[] {
-  const rise = values.slice(1).map((v, i) => v - values[i])
-  return values.map((_, i) => {
-    if (i === 0 || i === values.length - 1) return 0
-    const [a, b] = [rise[i - 1], rise[i]]
-    return a * b <= 0 ? 0 : (2 * a * b) / (a + b)
-  })
-}
+export { countsShown, shareText, slopes }
 
 /** The chart, as SVG. The line where the player answered is hidden until `PLACE_ANSWER` puts it there. */
 export function distributionChart(
@@ -57,54 +13,25 @@ export function distributionChart(
   upTo4: boolean,
   id: string,
 ): string {
-  const shown = countsShown(spread, upTo4)
-  const step = Math.min(STEP, (WIDEST - 2 * SIDE) / (shown.length - 1))
-  const width = Math.round(2 * SIDE + step * (shown.length - 1))
-  const base = HEIGHT - BOTTOM
-  const most = Math.max(...shown.map((s) => s.share))
-  const xs = shown.map((_, i) => SIDE + i * step)
-  const ys = shown.map((s) => base - (s.share / most) * (base - TOP))
-  const at = (x: number, y: number) => `${x.toFixed(1)},${y.toFixed(1)}`
-  const slope = slopes(ys)
-  const curve = xs
-    .slice(1)
-    .map(
-      (x, i) =>
-        `C${at(xs[i] + step / 3, ys[i] + slope[i] / 3)} ${at(x - step / 3, ys[i + 1] - slope[i + 1] / 3)} ${at(x, ys[i + 1])}`,
-    )
-    .join('')
-  const line = `M${at(xs[0], ys[0])}${curve}`
-  const area = `${line}L${at(xs[xs.length - 1], base)}L${at(xs[0], base)}Z`
-  const right = shown.flatMap((s, i) => (answers.includes(s.count) ? [i] : []))
-  // Green close around each right count, and all the way between two in a row.
-  const past = step * PAST
-  const green = right.map((i) => {
-    const wide = 2 * past + (right.includes(i + 1) ? step : 0)
-    return `<rect x="${(xs[i] - past).toFixed(1)}" y="0" width="${wide.toFixed(1)}" height="${HEIGHT}"/>`
+  const chart = chartParts(spread, answers, upTo4)
+  const { width, height, base, step, side, line, area, points } = chart
+  const px = (n: number) => n.toFixed(1)
+  const green = chart.rights.map(
+    (r) => `<rect x="${px(r.x)}" y="0" width="${px(r.width)}" height="${height}"/>`,
+  )
+  const drawn = points.map((p) => {
+    const hovered = p.isSmall ? ' class="hovered"' : ''
+    const style = p.anchor === 'middle' ? '' : ` style="text-anchor:${p.anchor}"`
+    const number = `<text${hovered} x="${px(p.textX)}"${style} y="${px(p.y - 10)}">${p.text}</text>`
+    return `<g${p.isRight ? ' class="right"' : ''}><rect x="${px(p.x - step / 2)}" y="0" width="${px(step)}" height="${height}"/><circle cx="${px(p.x)}" cy="${px(p.y)}" r="4.5"/>${number}<text class="count" x="${px(p.x)}" y="${height - 7}">${p.count}</text></g>`
   })
-  /** Beside the dot on the side the curve is lower, or above a peak and at the ends, where there is no room beside. */
-  const numberAt = (i: number) => {
-    if (i === 0 || i === xs.length - 1) return `x="${xs[i].toFixed(1)}"`
-    const [before, after] = [ys[i - 1], ys[i + 1]]
-    if (after < ys[i]) return `x="${(xs[i] - 6).toFixed(1)}" style="text-anchor:end"`
-    if (before < ys[i]) return `x="${(xs[i] + 6).toFixed(1)}" style="text-anchor:start"`
-    return `x="${xs[i].toFixed(1)}"`
-  }
-  const points = shown.map(({ count, share }, i) => {
-    const isRight = right.includes(i)
-    const hovered = isRight || share >= NUMBERED ? '' : ' class="hovered"'
-    const number = `<text${hovered} ${numberAt(i)} y="${(ys[i] - 10).toFixed(1)}">${shareText(share)}</text>`
-    const kind = isRight ? ' class="right"' : ''
-    return `<g${kind}><rect x="${(xs[i] - step / 2).toFixed(1)}" y="0" width="${step.toFixed(1)}" height="${HEIGHT}"/><circle cx="${xs[i].toFixed(1)}" cy="${ys[i].toFixed(1)}" r="4.5"/>${number}<text class="count" x="${xs[i].toFixed(1)}" y="${HEIGHT - 7}">${count}</text></g>`
-  })
-  const label = `Lists that play each count: ${spread.map((s) => `${s.count}: ${shareText(s.share)}`).join(', ')}`
-  return `<svg class="spread" viewBox="0 0 ${width} ${HEIGHT}" width="${width}" height="${HEIGHT}" role="img" aria-label="${label}">
+  return `<svg class="spread" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${chart.label}">
 <clipPath id="${id}">${green.join('')}</clipPath>
 <path class="area" d="${area}"/><path class="area right" d="${area}" clip-path="url(#${id})"/>
 <path class="axis" d="M0,${base}H${width}"/>
 <path class="line" d="${line}"/><path class="line right" d="${line}" clip-path="url(#${id})"/>
-<g class="yours" data-first="${shown[0].count}" data-last="${shown[shown.length - 1].count}" data-side="${SIDE}" data-step="${step}" hidden><path d="M0,18V${base}"/><text y="13"></text></g>
-${points.join('\n')}
+<g class="yours" data-first="${points[0].count}" data-last="${points[points.length - 1].count}" data-side="${side}" data-step="${step}" hidden><path d="M0,18V${base}"/><text y="13"></text></g>
+${drawn.join('\n')}
 </svg>`
 }
 

@@ -1,0 +1,368 @@
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
+import type { CardDb } from '../cards/db.ts'
+import { printLabel } from '../cards/ids.ts'
+import useCardImage, { highResImage } from '../components/useCardImage.ts'
+import Dialog from '../replay/Dialog.tsx'
+import Mark from './Mark.tsx'
+import {
+  type Answer,
+  asksText,
+  countsText,
+  type Drill,
+  isRight,
+  isUpTo4,
+  misfitLine,
+  percent,
+  shareText,
+  spreadText,
+} from './question.ts'
+import Spread from './Spread.tsx'
+
+/** What naming a deck needs: every one that can be picked, and Limitless's names of their icons. */
+export interface Decks {
+  decks: string[]
+  icons: Record<string, string[]>
+}
+
+/**
+ * One drill question: the cards shown, what it asks, and its answers. Once there is an `answer`, also
+ * which were right and why, then `next`. Mount it per question (keyed).
+ */
+export default function DrillQuestion({
+  drill,
+  db,
+  decks,
+  answer,
+  onAnswer,
+  next,
+}: {
+  drill: Drill
+  db: CardDb
+  decks: Decks
+  answer: Answer | undefined
+  onAnswer: (answer: Answer) => void
+  next: ReactNode
+}) {
+  const { type, question } = drill
+  const heading = useRef<HTMLHeadingElement>(null)
+  // Keyboard and screen reader users start each question at its words.
+  useLayoutEffect(() => heading.current?.focus({ preventScroll: true }), [])
+  const isDeck = type === 'archetype' || type === 'mulligan'
+  const misfit = isDeck && answer !== undefined && misfitLine(decks, drill, String(answer), db)
+  return (
+    <section className="drill">
+      <ul className="drill-cards" aria-label="Cards shown">
+        {question.cards.map(({ print, count }) => (
+          <li key={print}>
+            <CardPicture print={print} count={count} db={db} />
+          </li>
+        ))}
+      </ul>
+      <h2 ref={heading} tabIndex={-1}>
+        {asksText(drill, db)}
+      </h2>
+      {!!question.kinds?.length && (
+        <ul className="drill-cards counted" aria-label="Counted">
+          {question.kinds.map((print) => (
+            <li key={print}>
+              <CardPicture print={print} db={db} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {type === 'tech' ? (
+        <CardChoices drill={drill} db={db} answer={answer} onAnswer={onAnswer} />
+      ) : !isDeck ? (
+        isUpTo4(drill) ? (
+          <Options
+            drill={drill}
+            options={[0, 1, 2, 3, 4].map((n) => ({ value: n, label: n }))}
+            answer={answer}
+            onAnswer={onAnswer}
+            className="counts"
+          />
+        ) : (
+          <TypedCount drill={drill} answer={answer} onAnswer={onAnswer} />
+        )
+      ) : question.choices ? (
+        <Options
+          drill={drill}
+          options={(question.choices as string[]).map((name, i) => ({
+            value: name,
+            label: <DeckLabel name={name} icons={decks.icons} />,
+            share: percent(question.odds![i]),
+          }))}
+          answer={answer}
+          onAnswer={onAnswer}
+        />
+      ) : (
+        <TypedDeck drill={drill} decks={decks} answer={answer} onAnswer={onAnswer} />
+      )}
+      {/* There from the start, so screen readers say it when it fills. */}
+      <output className="drill-result">
+        {answer !== undefined &&
+          (isRight(drill, answer) ? (
+            <strong className="right">Right</strong>
+          ) : (
+            <strong className="wrong">Wrong</strong>
+          ))}
+      </output>
+      {answer !== undefined && (
+        <div className="drill-why">
+          {question.why && <p>{question.why}</p>}
+          {misfit && <p>{misfit}</p>}
+          {question.spread && (
+            <figure>
+              <figcaption className="muted small">{spreadText(drill, db)}</figcaption>
+              <Spread type={type} question={question} given={Number(answer)} />
+            </figure>
+          )}
+          {next}
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** A card as its picture. A tap opens it big, since many fit a phone only when small. */
+function CardPicture({ print, count = 1, db }: { print: string; count?: number; db: CardDb }) {
+  const [open, setOpen] = useState(false)
+  const name = db.cardOfPrint(print)?.name ?? print
+  return (
+    <>
+      <button
+        type="button"
+        className="drill-card"
+        aria-label={count > 1 ? `${name}, ${count} copies` : name}
+        onClick={() => setOpen(true)}
+      >
+        <CardImage print={print} db={db} />
+        {count > 1 && <span className="drill-copies">×{count}</span>}
+      </button>
+      {open && (
+        <Dialog label={name} className="drill-close-up" onClose={() => setOpen(false)}>
+          <CardImage print={print} db={db} big />
+        </Dialog>
+      )}
+    </>
+  )
+}
+
+function CardImage({ print, db, big }: { print: string; db: CardDb; big?: true }) {
+  const card = db.cardOfPrint(print)
+  const image = useCardImage(card)
+  if (!image.src)
+    return (
+      <span className="drill-no-image">
+        {card?.name ?? 'Unknown card'} <small>{printLabel(print)}</small>
+      </span>
+    )
+  return (
+    <img
+      key={image.src}
+      src={image.src}
+      srcSet={big && highResImage(image.src) ? `${highResImage(image.src)} 2x` : undefined}
+      alt={card!.name}
+      onError={image.onError}
+    />
+  )
+}
+
+/** An archetype as Limitless shows it: its Pokémon's icons, then its name. */
+function DeckLabel({ name, icons }: { name: string; icons: Decks['icons'] }) {
+  return (
+    <span className="drill-deck">
+      {icons[name]?.map((icon) => (
+        <img
+          key={icon}
+          src={`https://r2.limitlesstcg.net/pokemon/gen9/${encodeURIComponent(icon)}.png`}
+          alt=""
+        />
+      ))}
+      {name}
+    </span>
+  )
+}
+
+interface Option {
+  value: Answer
+  label: ReactNode
+  /** Shown on it once answered. */
+  share?: string
+}
+
+/** Answers to click. Once answered, the right ones and a wrong pick are marked. */
+function Options({
+  drill,
+  options,
+  answer,
+  onAnswer,
+  className = '',
+}: {
+  drill: Drill
+  options: Option[]
+  answer: Answer | undefined
+  onAnswer: (answer: Answer) => void
+  className?: string
+}) {
+  const isDone = answer !== undefined
+  return (
+    <div className={`drill-options ${className}`}>
+      {options.map(({ value, label, share }) => {
+        const right = isRight(drill, value)
+        const shows = isDone && (right || value === answer)
+        return (
+          <button
+            key={value}
+            type="button"
+            className={shows ? (right ? 'right' : 'wrong') : undefined}
+            disabled={isDone}
+            onClick={() => onAnswer(value)}
+          >
+            {/* The spaces are for screen readers: the parts are apart anyway. */}
+            {shows && <Mark right={right} />} {label}{' '}
+            {isDone && share && <span className="drill-share">{share}</span>}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** A tech question's four cards. */
+function CardChoices({
+  drill,
+  db,
+  answer,
+  onAnswer,
+}: {
+  drill: Drill
+  db: CardDb
+  answer: Answer | undefined
+  onAnswer: (answer: Answer) => void
+}) {
+  const choices = drill.question.choices as { print: string; name: string }[]
+  return (
+    <Options
+      drill={drill}
+      options={choices.map(({ print, name }, i) => ({
+        value: name,
+        label: (
+          <span className="drill-choice-card">
+            <CardImage print={print} db={db} />
+            <span>{name}</span>
+          </span>
+        ),
+        share: shareText(drill.question.shares![i]),
+      }))}
+      answer={answer}
+      onAnswer={onAnswer}
+      className="cards"
+    />
+  )
+}
+
+/** Decks offered while typing. */
+const MOST_FOUND = 8
+
+/** Typing narrows every archetype down to a few to pick from. */
+function TypedDeck({
+  drill,
+  decks: { decks, icons },
+  answer,
+  onAnswer,
+}: {
+  drill: Drill
+  decks: Decks
+  answer: Answer | undefined
+  onAnswer: (answer: Answer) => void
+}) {
+  const [text, setText] = useState('')
+  const words = text.toLowerCase().split(' ').filter(Boolean)
+  const found = words.length
+    ? decks.filter((d) => words.every((w) => d.toLowerCase().includes(w))).slice(0, MOST_FOUND)
+    : []
+  const { answers, odds } = drill.question
+  const rights = answers as string[]
+  const shown = answer === undefined ? found : [...new Set([...rights, String(answer)])]
+  return (
+    <>
+      {answer === undefined && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            // Enter picks only when there is nothing left to choose between.
+            if (found.length === 1) onAnswer(found[0])
+          }}
+        >
+          <input
+            aria-label="Type a deck"
+            placeholder="Type a deck, such as Dragapult"
+            className="drill-typed"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            enterKeyHint="done"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </form>
+      )}
+      <Options
+        drill={drill}
+        options={shown.map((name) => ({
+          value: name,
+          label: <DeckLabel name={name} icons={icons} />,
+          share: rights.includes(name) ? percent(odds![rights.indexOf(name)]) : undefined,
+        }))}
+        answer={answer}
+        onAnswer={onAnswer}
+      />
+      {answer === undefined && words.length > 0 && !found.length && (
+        <p className="muted">No deck by that name</p>
+      )}
+    </>
+  )
+}
+
+/** How much Energy: a number, since it goes well above 4. */
+function TypedCount({
+  drill,
+  answer,
+  onAnswer,
+}: {
+  drill: Drill
+  answer: Answer | undefined
+  onAnswer: (answer: Answer) => void
+}) {
+  const [text, setText] = useState('')
+  if (answer !== undefined)
+    return (
+      <p>
+        You said {answer}. {isRight(drill, answer) ? 'What counts as right' : 'Right'}:{' '}
+        <strong>{countsText(drill.question.answers as number[])}</strong>
+      </p>
+    )
+  const isCount = /^\d{1,2}$/.test(text.trim()) && Number(text) <= 60
+  return (
+    <form
+      className="drill-number"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (isCount) onAnswer(Number(text))
+      }}
+    >
+      <input
+        aria-label="How many?"
+        placeholder="8"
+        inputMode="numeric"
+        autoComplete="off"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <button type="submit" className="primary" disabled={!isCount}>
+        Answer
+      </button>
+    </form>
+  )
+}

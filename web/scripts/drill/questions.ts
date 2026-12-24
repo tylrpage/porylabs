@@ -7,6 +7,11 @@
 import { type CardDb, nameKey } from '../../src/cards/db.ts'
 import type { Card, PokemonCard } from '../../src/cards/types.ts'
 import {
+  ARCHETYPE_DIFFICULTIES,
+  type ArchetypeDifficulty,
+  type Difficulty,
+} from '../../src/drill/question.ts'
+import {
   type ArchetypeIcons,
   cardOf,
   countsByName,
@@ -41,6 +46,8 @@ import {
 } from './model.ts'
 import { popularCards, type TechChoice, type TechTopic, techTopics } from './techs.ts'
 
+export { ARCHETYPE_DIFFICULTIES, type ArchetypeDifficulty, type Difficulty }
+
 export interface ShownCard {
   /** A print of the card: look it up with `CardDb.cardOfPrint`. */
   print: string
@@ -48,12 +55,6 @@ export interface ShownCard {
   /** Copies seen, at least 1. */
   count: number
 }
-
-/** How hard "Which deck is this?" can be (docs/decklist-drilling.md, "Difficulty"). */
-export const ARCHETYPE_DIFFICULTIES = ['easy', 'medium', 'hard'] as const
-export type ArchetypeDifficulty = (typeof ARCHETYPE_DIFFICULTIES)[number]
-/** Every count question is very hard, a cut above the rest (owner, 2026-12-22). */
-export type Difficulty = ArchetypeDifficulty | 'very hard'
 
 /** What one build writes as many of each: an archetype question by its difficulty, or from a mulligan at
  *  any, a count, a count from a deck fact, or one of the two tech questions. */

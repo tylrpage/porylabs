@@ -4,7 +4,10 @@
 
 import type { CardDb } from '../../src/cards/db.ts'
 import type { Card } from '../../src/cards/types.ts'
+import { ALL_ENERGY, type CountShare, countsText, percent } from '../../src/drill/question.ts'
 import { cardOf, countsByName, type SavedList } from '../decklists/standings.ts'
+
+export { ALL_ENERGY, type CountShare, countsText, percent }
 
 /** The right counts hold this share of the lists. */
 const HELD = 0.8
@@ -17,12 +20,6 @@ export const MOST_ENERGY_COUNTS = 3
 const SHOWN_KIND = 0.1
 /** and named in the why when this share of all the archetype's lists add it to the usual kind. */
 const TECH_KIND = 0.03
-
-export interface CountShare {
-  count: number
-  /** 0 to 1, of the archetype's lists. */
-  share: number
-}
 
 /** The share of the lists that play each count, the lowest count first. */
 export function spreadOf(counts: number[]): CountShare[] {
@@ -55,9 +52,6 @@ export function rightCounts(
   return undefined
 }
 
-/** What a question about all Energy together is about, where others have a card's name. */
-export const ALL_ENERGY = 'Energy'
-
 /** Something a count question can ask of an archetype. */
 export interface CountTopic {
   type: 'count' | 'energy'
@@ -76,13 +70,7 @@ export interface CountTopic {
   ownCount: (list: SavedList) => number | undefined
 }
 
-export const percent = (x: number): string => `${Math.round(100 * x)}%`
-
 const isEnergy = (name: string, db: CardDb) => db.cardsByName(name)[0]?.kind === 'energy'
-
-/** "3", "15 or 16", "6, 7 or 8". */
-export const countsText = (counts: number[]): string =>
-  counts.length === 1 ? `${counts[0]}` : `${counts.slice(0, -1).join(', ')} or ${counts.at(-1)}`
 
 /** An Ability or attack only this kind has, which players call it by, or else its print. */
 export function kindLabel(kind: Card, others: Card[], db: CardDb): string {
