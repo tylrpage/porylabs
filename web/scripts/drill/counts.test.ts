@@ -38,6 +38,16 @@ describe('the right counts', () => {
     expect(card({ 0: 18, 1: 82 })).toMatchObject({ counts: [1] })
   })
 
+  it('are not a count that fewer play than that, even to make up the 80% (owner, 2026-12-24)', () => {
+    // Night Stretcher in Mega Venusaur: 2 alone is just under 80%.
+    expect(card({ 0: 6, 1: 12, 2: 78, 3: 4 })).toEqual({ counts: [2], share: expect.closeTo(0.78) })
+    expect(card({ 1: 16, 2: 78, 3: 6 })).toMatchObject({ counts: [1, 2] })
+    // Nor 0, so the rest can be asked.
+    expect(card({ 0: 13, 1: 78, 2: 9 })).toMatchObject({ counts: [1] })
+    // From 6 up, 5% is enough.
+    expect(energy({ 6: 4, 7: 78, 8: 6, 9: 12 })).toMatchObject({ counts: [7, 8, 9] })
+  })
+
   it('are not asked when the run is wider than 2 for a card, 3 for basic Energy', () => {
     expect(card({ 1: 30, 2: 40, 3: 30 })).toBeUndefined()
     expect(energy({ 1: 30, 2: 40, 3: 30 })).toEqual({ counts: [1, 2, 3], share: 1 })

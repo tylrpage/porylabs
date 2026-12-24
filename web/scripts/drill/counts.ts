@@ -45,9 +45,9 @@ export function spreadOf(counts: number[]): CountShare[] {
 }
 
 /**
- * The narrowest run of counts that 80% of the lists play, with the counts next to it that enough do, and the
- * share that play them; of two runs as narrow, the one that more play. Takes each list's count. Undefined when it isn't to be asked: the run is
- * wider than `widest`, or holds both 0 and more.
+ * The narrowest run of counts that 80% of the lists play, without the counts at its ends that too few do and with those
+ * next to it that enough do, and the share that play them; of two runs as narrow, the one that more play. Takes each
+ * list's count. Undefined when it isn't to be asked: the run is wider than `widest`, or holds both 0 and more.
  */
 export function rightCounts(
   counts: number[],
@@ -63,9 +63,34 @@ export function rightCounts(
       const share = lists / counts.length
       if (share >= HELD - ROUNDING && share > (best?.share ?? 0)) best = { counts: run, share }
     }
-    if (best) return best.counts[0] === 0 && width > 1 ? undefined : loosened(best, spread, widest)
+    if (!best) continue
+    const right = tightened(best, spread)
+    return right.counts[0] === 0 && right.counts.length > 1
+      ? undefined
+      : loosened(right, spread, widest)
   }
   return undefined
+}
+
+/** The share of the lists that must play a count for it to be right beside the usual one. */
+function enoughBeside(spread: CountShare[]): number {
+  const usual = spread.reduce((a, b) => (b.share > a.share ? b : a)).count
+  return usual >= NEXT_TO_HIGH.usual ? NEXT_TO_HIGH.share : NEXT_TO
+}
+
+/** Without the counts at the ends that are only there to make up the 80% (owner, 2026-12-24): 2 Night Stretcher in
+ *  78% of the lists doesn't make 1 right, which 12% play. */
+function tightened(
+  { counts, share }: { counts: number[]; share: number },
+  spread: CountShare[],
+): { counts: number[]; share: number } {
+  if (counts.length === 1) return { counts, share }
+  const shareOf = (count: number) => spread.find((s) => s.count === count)?.share ?? 0
+  const [first, last] = [counts[0], counts.at(-1)!]
+  const least = shareOf(first) < shareOf(last) ? first : last
+  if (shareOf(least) >= enoughBeside(spread) - ROUNDING) return { counts, share }
+  const fewer = counts.filter((n) => n !== least)
+  return tightened({ counts: fewer, share: share - shareOf(least) }, spread)
 }
 
 /** With the counts next to these that enough lists play, the most played first, up to `widest`. Playing none
@@ -76,8 +101,7 @@ function loosened(
   widest: number,
 ): { counts: number[]; share: number } {
   if (counts[0] === 0) return { counts, share }
-  const usual = spread.reduce((a, b) => (b.share > a.share ? b : a)).count
-  const enough = usual >= NEXT_TO_HIGH.usual ? NEXT_TO_HIGH.share : NEXT_TO
+  const enough = enoughBeside(spread)
   const [next] = spread
     .filter((s) => s.count > 0 && (s.count === counts[0] - 1 || s.count === counts.at(-1)! + 1))
     .filter((s) => s.share >= enough - ROUNDING)

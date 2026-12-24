@@ -369,6 +369,8 @@ Rayquaza's Boss's Orders: 2 or 3, which 98% play. The why shows the run and its 
 - **The count next to the run is right too** when enough lists play it (owner, 2026-12-24): 15% of them, or 5% where the
   usual count is 6 or more, since one off matters less there. Mega Excadrill's Metal: 15 to 17, though 80% play 15 or 16.
   Never past the widths above, and never 0 beside more.
+- **Nor is a count right that fewer play than that**, even to make up the 80% (owner, 2026-12-24). 78% of Mega Venusaur lists
+  play 2 Night Stretcher and 12% play 1: only 2 is right.
 - Not asked when the run holds both 0 and more: "none or one" is a card some builds skip.
 - The count in the list shown must be among the right counts.
 
