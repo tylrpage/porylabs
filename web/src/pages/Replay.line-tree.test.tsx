@@ -185,6 +185,20 @@ describe('the line tree', () => {
     expect(await savedSession()).toEqual(replay)
   })
 
+  it('takes no goal: goals are asked at the Replay’s own positions', async () => {
+    const sheet = await withTree()
+    expect(within(sheet).getByRole('button', { name: 'Add a goal' })).toBeInTheDocument()
+    fireEvent.click(within(tree(sheet)).getAllByRole('button', { name: /Show it$/ })[0])
+    const onLine = openAnalysis()
+    expect(within(onLine).getAllByRole('article')).toHaveLength(1)
+    expect(within(onLine).queryByRole('button', { name: 'Add a goal' })).toBeNull()
+    expect(within(onLine).queryByRole('button', { name: 'Find odds' })).toBeNull()
+    // The goal deleted, its line closes: the board is back at the Replay's position.
+    fireEvent.click(within(onLine).getByRole('button', { name: 'Delete' }))
+    expect(screen.queryByText(/^Line:/)).toBeNull()
+    expect(within(onLine).getByRole('button', { name: 'Find odds' })).toBeInTheDocument()
+  })
+
   it('reopens the sheet at the same picks and scroll', async () => {
     const sheet = await withTree()
     pick(picker(sheet, 'Your play'), 'Play Judge · 75%')

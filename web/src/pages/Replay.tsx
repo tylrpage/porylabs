@@ -25,6 +25,7 @@ import {
   parentOf,
   passiveOpponent,
   playerName,
+  turnLabel,
   type Focus,
 } from '../game/replay.ts'
 import { parseDecklist } from '../deck/parse.ts'
@@ -1276,9 +1277,11 @@ function Viewer({
   // Dev only: the solver each goal is asked of, by goal id. Kept by the page, never in the Replay.
   const [solverChoices, setSolverChoices] = useState<ReadonlyMap<number, SolverChoice>>(new Map())
   const solverOf = (id: number) => solverChoices.get(id) ?? SITE_SOLVER
-  /** A goal is gone: its run and its solver go too, since a new goal may take its number. */
+  /** A goal is gone: its run and its solver go too, since a new goal may take its number, and so
+   *  does its line on the board. */
   const dropGoal = (id: number) => {
     goals.forget(id)
+    setLineShown((l) => (l?.goal === id ? null : l))
     setSolverChoices((m) => new Map([...m].filter(([goal]) => goal !== id)))
   }
   const runCards = useMemo(() => analysisCards(db, record), [db, record])
@@ -1595,12 +1598,9 @@ function Viewer({
   const nodeShown: NoteAt = mAt > 0 ? mLine[mAt - 1] : null
   // At node 0 of a new game or an import's setup nodes: setup goals, for the record's player
   // (Player 1 on an all-seeing record), going first or second as the record says, if it does.
-  const analysisAt = analysisFrom(
-    record,
-    mLine,
-    mStates,
-    nodeShown,
-    states.at(-1)?.firstPlayer ?? null,
+  const analysisAt = useMemo(
+    () => analysisFrom(solver, record, mLine, mStates, nodeShown),
+    [solver, record, mLine, mStates, nodeShown],
   )
   const { state: fromState, analyst } = analysisAt
   const setup: SetupPlace | null = analysisAt.setup
@@ -1608,16 +1608,14 @@ function Viewer({
     () => analysisEntries(db, record, fromState, analyst),
     [db, record, fromState, analyst],
   )
-  // Goals live in the Replay on the main line (the start and the record's own nodes).
-  const onMainLine = nodeShown === null || mainLine.has(nodeShown)
   /** What a run of these rows needs, at the node shown. */
   const specOf = (goal: ReplayGoal): RunSpec | null => {
-    const spec = goalRunSpec(db, solver, record, analysisAt, entries, goal, runCards)
+    const spec = goalRunSpec(db, solver, analysisAt, entries, goal, runCards)
     const forward = import.meta.env.DEV ? forwardCap(solverOf(goal.id), goal.horizon) : undefined
     return spec && forward ? { ...spec, job: { ...spec.job, forward } } : spec
   }
   const allGoals = goalBook.goals
-  const goalsHere = onMainLine ? allGoals.filter((g) => g.node === nodeShown) : []
+  const goalsHere = allGoals.filter((g) => g.node === nodeShown)
   const canRun = analyst !== null && entries.length > 0
   // A goal runs when its node is reached, once: moving away and back keeps its result.
   useEffect(() => {
@@ -1678,11 +1676,22 @@ function Viewer({
     available: isAvailable(goal),
     run: goals.runs.get(goal.id),
   }))
+  /** The turn of a node of the record, on the line shown or another. */
+  const turnTextAt = (node: number) => {
+    const onLine = mSteps.find((s) => s.node === node)
+    if (onLine) return onLine.turnText
+    try {
+      const { turn, firstPlayer } = solver.fold(record, node)
+      return turnLabel(turn, firstPlayer, record.viewpoint)
+    } catch {
+      return 'Setup'
+    }
+  }
   const otherGoals: OtherGoal[] = allGoals
-    .filter((g) => g.node !== nodeShown && (g.node === null || mainLine.has(g.node)))
+    .filter((g) => g.node !== nodeShown && (g.node === null || g.node in record.nodes))
     .map((goal) => ({
       goal,
-      label: `${mSteps.find((s) => s.node === goal.node)?.turnText ?? 'Start'}: ${storedWords(db, goal.rows, goal.groups)}`,
+      label: `${goal.node === null ? 'Start' : turnTextAt(goal.node)}: ${storedWords(db, goal.rows, goal.groups)}`,
     }))
   // Goal markers and log icons: the nodes with goals.
   const goalNodes = useMemo(
@@ -1713,17 +1722,15 @@ function Viewer({
   )
   const place: AnalysisPlace = step
     ? { kind: 'importing' }
-    : !onMainLine
-      ? { kind: 'notMainLine' }
-      : canRun
-        ? { kind: 'turn', entries, setup, onFind: addGoal }
-        : {
-            kind: 'notYourTurn',
-            jump: nearest && {
-              label: `Go to ${nearest.text.replace(/^Your/, 'your')}`,
-              go: () => setPos(nearest.from),
-            },
-          }
+    : canRun
+      ? { kind: 'turn', entries, setup, onFind: addGoal }
+      : {
+          kind: 'notYourTurn',
+          jump: nearest && {
+            label: `Go to ${nearest.text.replace(/^Your/, 'your')}`,
+            go: () => setPos(nearest.from),
+          },
+        }
 
   const onKey = (e: KeyboardEvent | globalThis.KeyboardEvent) => {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
@@ -2045,7 +2052,7 @@ function Viewer({
             Line: <strong>{lineShown.label}</strong>
           </span>
           <button type="button" className="primary" onClick={() => setLineShown(null)}>
-            Back to the main line
+            {mNode === null || mainLine.has(mNode) ? 'Back to the main line' : 'Back to the branch'}
           </button>
         </div>
       )}

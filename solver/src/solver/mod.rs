@@ -728,8 +728,8 @@ fn first_player(going: Going, player: Player) -> Player {
 /// A setup horizon (`docs/solver.md`, "From where, knowing what"): from a node of the setup,
 /// by the end of the player's turn `n`, against the passive opponent from the start. The
 /// player is the record's viewer (player 0, whose decklist it is, on an all-seeing record).
-/// Who goes first is the record's (an import's choice, even when it comes after the node), or
-/// else `going`. The coin flip and the choice are played to match it: how it was decided
+/// Who goes first is what the record says on the line through the node (an import's choice, even
+/// when it comes after the node), or else `going`. The coin flip and the choice are played to match it: how it was decided
 /// changes nothing that follows.
 #[allow(clippy::too_many_arguments)]
 fn open_setup<'a>(
@@ -750,7 +750,7 @@ fn open_setup<'a>(
         Viewer::Player(viewer) => viewer,
         Viewer::All => 0,
     };
-    let fixed = game::fold(record, record.main_line_end())
+    let fixed = game::fold(record, record.line_end(node))
         .map_err(SolveError::Record)?
         .first_player;
     let first = match (fixed, going) {

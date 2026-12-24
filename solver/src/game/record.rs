@@ -276,7 +276,12 @@ impl Record {
     /// The last node of the main line (first child at each step), or `None` if there are no
     /// nodes.
     pub fn main_line_end(&self) -> Option<usize> {
-        let mut at: Option<usize> = None;
+        self.line_end(None)
+    }
+
+    /// The last node of the line on from `node` (`None`: the start), by first children.
+    pub fn line_end(&self, node: Option<usize>) -> Option<usize> {
+        let mut at = node;
         loop {
             let next = (0..self.nodes.len()).find(|&i| self.parent_of(i) == at);
             match next {

@@ -60,14 +60,14 @@ export function reportJob(
   const { record } = report
   if (!record || report.turn === undefined)
     return 'The report has no game (made at an import intro): read its import part by hand'
-  // The main line and its states, as the page folds them.
-  const line = lineThrough(record)
+  // The line through the goal's node and its states, as the page folds them.
+  const line = lineThrough(record, reported.goal.node ?? undefined)
   const states: State[] = [solver.fold({ ...record, nodes: [] })]
   for (const node of line) states.push(solver.fold(record, node))
   const goal: ReplayGoal = { ...reported.goal, id: 0 }
-  const from = analysisFrom(record, line, states, goal.node)
+  const from = analysisFrom(solver, record, line, states, goal.node)
   const entries = analysisEntries(db, record, from.state, from.analyst)
-  const spec = goalRunSpec(db, solver, record, from, entries, goal, analysisCards(db, record))
+  const spec = goalRunSpec(db, solver, from, entries, goal, analysisCards(db, record))
   return (
     spec?.job ?? `The goal doesn't run at node ${goal.node} (no analyst there, or not available)`
   )

@@ -464,6 +464,12 @@ describe('on a finished Live import', () => {
     await reloadReplay()
     await finished()
     expect(active()).toHaveAccessibleName(board.replace(/, tap: .*/, ''))
+    // A goal there too.
+    press('Calculate')
+    const sheet = within(screen.getByRole('dialog', { name: 'Calculate' }))
+    fireEvent.click(sheet.getByRole('button', { name: 'Find odds' }))
+    fireEvent.click(sheet.getByRole('button', { name: 'Close' }))
+    const goal = { node: imported, horizon: 'thisTurn' }
 
     const file = await exportReplay()
     forgetSaved()
@@ -472,6 +478,7 @@ describe('on a finished Live import', () => {
     openFile(file)
     await finished()
     const opened = await savedSession()
+    expect(opened.goals).toMatchObject([goal])
     expect(opened.added.record.nodes).toHaveLength(imported + 1)
     expect(opened.notes).toEqual([{ node: imported, text: 'What if' }])
 
@@ -484,6 +491,7 @@ describe('on a finished Live import', () => {
     expect(after.added.record.nodes).toHaveLength(imported + 1)
     expect(after.added.record.nodes[imported].parent).toBe(29)
     expect(after.notes).toEqual([{ node: imported, text: 'What if' }])
+    expect(after.goals).toMatchObject([goal])
   })
 
   it('a prize is named from your decklist, stays face down, and is kept by Change answers', async () => {

@@ -336,7 +336,8 @@ Replays and notes".
   stay near the top. It opens on the best option and, at each chance step, the
   likeliest group that can still reach the goal.
 - **Looking at a line never changes the Replay.** Lines open as temporary branches with
-  **Back to the main line**; only goals and notes are kept, and only on the main line.
+  **Back to the main line** (**Back to the branch** for a goal on one) and take no goals or notes.
+  Those go on the Replay's own actions, its branches included.
 - **The replay view never sends you to another page's tool.**
 
 ## Look

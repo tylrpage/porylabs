@@ -797,9 +797,11 @@ One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the
 - **Clicking an action row** puts the board there: the line as picked opens as a branch of
   the record, dealing the example hand of each group picked, shown in the log as branches are
   ("↳ Play Judge, then if you draw Riolu (34%)") and as a branch marker on the timeline; the
-  row shown is highlighted. **Back to the main line** (or Esc) returns to the goal's node.
+  row shown is highlighted. **Back to the main line** (or Esc; **Back to the branch** when the goal is on one)
+  returns to the goal's node.
   Lines are temporary: never in the Replay, gone on reload or when the Replay closes, and they
-  take no notes (the note bar is hidden on them). The picks and the tab's scroll are kept by the page, so a phone's sheet reopens
+  take no notes (the note bar is hidden on them) and no goals (no Add a goal while one is open; deleting
+  the goal closes its line). The picks and the tab's scroll are kept by the page, so a phone's sheet reopens
   where it was.
 
 ### Goals and notes
@@ -869,9 +871,8 @@ One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the
 
 - Goals in the Replay (M6 07): a goal is stored as the builder's rows (typed parts, so Edit
   reopens it exactly) with its horizon and note; results are never stored. A code with a goal
-  part or horizon this version can't read refuses to open, with a message. Goals are set on the
-  main line only (a branch says so). On a branch line the Calculate tab shows "Goals are kept on
-  the main line." A goal's link under "n more goals" reads "Turn: goal in words".
+  part or horizon this version can't read refuses to open, with a message. A goal is set on any
+  node of the record, branches included (M9.1 05, `docs/adding-plays.md`). A goal's link under "n more goals" reads "Turn: goal in words".
 - Goal parts (M6 12, 13): each builder row starts with a **Part** dropdown (In hand, In play,
   Can attack, Energy attached); changing it starts the row afresh. Can attack lists the deck's Pokémon
   names that have attacks, then that name's attacks (every print's, by name). Energy attached

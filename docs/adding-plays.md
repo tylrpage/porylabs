@@ -5,7 +5,7 @@ changing the table by hand, setting up a board for a question, and recording a g
 it. Settled with the owner (grill, 2026-12-22/23); why it isn't Explore again:
 [ADR 0018](adr/0018-adding-plays-to-a-record.md). Milestones M9.1 to M9.3 in `ROADMAP.md`.
 Built so far: damage counters, moving cards and Special Conditions by hand, and naming an unknown card
-("By hand", Built).
+("By hand", Built), and goals on a branch ("Branches and fixes").
 
 It is one feature: **adding actions to a record from the node you're on**. Trying another play,
 setting up a question and recording a game differ only in where you start and who picks the draws.
@@ -144,6 +144,14 @@ actions in Move.
 ## Branches and fixes
 
 - Playing from any position but the end of a line starts a **branch**. The game itself is untouched.
+- **Goals on a branch** (M9.1 05, built): a goal is asked at a position. Which line of the record it is on, and
+  whether changes by hand led to it, is never asked, so the same table with the same facts of the turn has the
+  same odds by plays or by hand. A goal set on a branch is saved with the Replay like any other.
+  - In the setup, going first or second is what the **line through the position** says, not the main line: on a
+    branch that leaves the game before anyone chose, the goal asks.
+  - At "Ended your turn" a goal is asked just before the turn ended. After changes by hand made there it still is,
+    with those changes made.
+  - A line opened from a line tree isn't in the Replay and takes no goals.
 - The game is fixed from the log: each action has **Edit**, **Add before** and **Delete**. The later
   actions are replayed on top. Any that no longer fit are kept and flagged, never deleted.
 - **Undo** takes back what you just did.

@@ -67,8 +67,9 @@ notes) is `docs/replay-viewer.md`, "Analysis, Replays and notes" (owner, 2026-11
   goal; a goal true at the node isn't "Already true" by next turn (Checkup can undo it).
 - Built (M6 15): **By your turn 1 / 2** (`Horizon::YourTurn1`, `YourTurn2`) from node 0 of a
   new game or an import's setup nodes, the player being the record's viewer, against the
-  passive opponent from the start. Who goes first is the record's (an import's choice, even
-  at nodes before it), else `Going` per goal (refused when it contradicts the record); the
+  passive opponent from the start. Who goes first is what the record says on the line through
+  the node (an import's choice, even at nodes before it), else `Going` per goal (refused when
+  it contradicts the record); the
   search plays the coin flip and the choice to match, since how it was decided changes
   nothing after. The opening hand and mulligan redraws are chances with multiset outcomes;
   the mulligans are averaged out exactly: a redraw is the same chance from the same deck and

@@ -87,7 +87,6 @@ export type AnalysisPlace =
       onFind(parts: ResolvedPart[][], groups: ReplayGroup[], when: GoalWhen): void
     }
   | { kind: 'notYourTurn'; jump: { label: string; go(): void } | null }
-  | { kind: 'notMainLine' }
   /** An import still at its questions. */
   | { kind: 'importing' }
 
@@ -176,13 +175,6 @@ export default function Analysis({
         <p>Calculate opens once the import is finished.</p>
       </div>
     )
-  if (place.kind === 'notMainLine')
-    return (
-      <div className="analysis">
-        <p>Goals are kept on the main line.</p>
-        {moreGoals}
-      </div>
-    )
   if (place.kind === 'notYourTurn')
     return (
       <div className="analysis">
@@ -195,6 +187,8 @@ export default function Analysis({
         {moreGoals}
       </div>
     )
+  // A line of a goal's tree on the board takes no goal: one made now would be asked elsewhere.
+  const onLine = lines.shown !== null
   const building = adding || goals.length === 0
   return (
     <div
@@ -233,7 +227,7 @@ export default function Analysis({
           />
         )
       })}
-      {building ? (
+      {onLine ? null : building ? (
         <GoalBuilder
           entries={place.entries}
           setup={place.setup}

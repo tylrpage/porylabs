@@ -56,6 +56,24 @@ describe('the repro script on a report', () => {
     expect(open.node).toBe(9)
   })
 
+  it('builds the job of a goal on a branch', () => {
+    const [first, second] = solver.fold(record, 9).players[0].hand
+    // The first move goes on with the game, the second leaves it at the same action.
+    const discard = (r: GameRecord, card: number) =>
+      solver.moveByHand(r, 9, { from: 'card', card }, { zone: 'discard' })
+    const branched = discard(discard(record, first), second)
+    const node = branched.nodes.length - 1
+    const onBranch = goal('card:MEG-72')
+    onBranch.goal.node = node
+    const job = reportJob(
+      db,
+      solver,
+      { ...report, record: branched, goals: [onBranch], open: 0 },
+      1,
+    ) as OddsJob
+    expect(job.node).toBe(node)
+  })
+
   it('with no goal open: the only goal, else asks for --goal', () => {
     expect(pickGoal({ ...report, open: null, goals: [goal('card:ASC-112')] }, undefined)).toBe(1)
     expect(pickGoal({ ...report, open: null }, undefined)).toMatch(/--goal/)
