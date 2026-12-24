@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { type DailyFile, dayOf } from '../../src/drill/daily.ts'
 import { dailyWriter } from './daily.ts'
-import { readIcons, readSaved } from './savedLists.ts'
+import { readIcons, readSaved, sourceOf } from './savedLists.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../../..')
 const { values } = parseArgs({
@@ -29,6 +29,7 @@ const made: DailyFile = {
   decks,
   icons: Object.fromEntries(decks.map((deck) => [deck, icons[deck] ?? []])),
   ranks,
+  source: sourceOf(tournaments),
   samples: writeSamples(seed),
 }
 const file = join(root, 'data/.cache/dailies.json')

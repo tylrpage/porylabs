@@ -5,12 +5,24 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { CardDb } from '../../src/cards/db.ts'
 import type { CardData } from '../../src/cards/types.ts'
+import type { Source } from '../../src/drill/source.ts'
 import { type ArchetypeIcons, isCurrentForm, type SavedTournament } from '../decklists/standings.ts'
 
 /** Takes the repo's root. Empty when none are saved: the sheet then shows names alone. */
 export function readIcons(root: string): ArchetypeIcons {
   const file = join(root, 'data/.cache/limitless-icons.json')
   return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as ArchetypeIcons) : {}
+}
+
+/** What the page says the questions come from. */
+export function sourceOf(tournaments: SavedTournament[]): Source {
+  const dates = tournaments.map((t) => t.date.slice(0, 10)).sort()
+  return {
+    lists: tournaments.reduce((n, t) => n + t.lists.length, 0),
+    tournaments: tournaments.length,
+    from: dates[0],
+    to: dates.at(-1)!,
+  }
 }
 
 /** Takes the repo's root. Ends the program when there are no lists. */

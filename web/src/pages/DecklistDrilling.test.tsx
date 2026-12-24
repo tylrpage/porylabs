@@ -56,6 +56,7 @@ const file: DailyFile = {
   decks: ['Crustle', 'Dragapult'],
   icons: {},
   ranks: ['Dragapult', 'Crustle'],
+  source: { lists: 9429, tournaments: 46, from: '2026-11-07', to: '2026-12-22' },
   samples: [],
 }
 

@@ -2,6 +2,7 @@
 // "The daily"). What the page keeps of it, in this browser only: today's answers, and the score of every day finished.
 
 import { type Answer, type Drill, isRight } from './question.ts'
+import type { Source } from './source.ts'
 
 export interface Daily {
   /** YYYY-MM-DD. A player gets the one of their own date. */
@@ -18,6 +19,7 @@ export interface DailyFile {
   icons: Record<string, string[]>
   /** The decks that can be asked about, the most played first, all Dragapult builds as one. */
   ranks: string[]
+  source: Source
   /** One question about every deck for each place in the daily, in the order of `ranks`: to judge how
    *  hard a place is with a niche deck in it. */
   samples: { name: string; questions: Drill[] }[]

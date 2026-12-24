@@ -281,8 +281,29 @@
   display: block;
   width: min(100%, 24rem);
 }
+/* At the bottom of the page, over the footer, and of the window while the page is taller than that, so it stays
+   put as questions and answers come and go (owner, 2026-12-24). */
+main:has(> .drill-source) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
 .drill-source {
-  margin-top: 2.5rem;
+  margin: auto 0 0;
+  padding: 0.6rem 0;
+  background: var(--bg);
+}
+/* As tall as the window, so the source line is at its bottom on a short question too. */
+.drill-run {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+/* On a phone it would take too much of the window. */
+@media (min-width: 40.01rem) {
+  .drill-source {
+    position: sticky;
+    bottom: 0;
+  }
 }
 
 .drill-spread {

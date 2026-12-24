@@ -12,6 +12,7 @@ import {
 import DailyRun from '../drill/DailyRun.tsx'
 import DrillDevBar, { type DevRun } from '../drill/DrillDevBar.tsx'
 import type { Answer } from '../drill/question.ts'
+import { sourceText } from '../drill/source.ts'
 import '../drill/drill.css'
 
 type FileState =
@@ -123,9 +124,7 @@ function DailyPage({ file, db }: { file: DailyFile; db: CardDb }) {
       ) : (
         <p>There are no questions for today. Run npm run drill-dailies again.</p>
       )}
-      <p className="muted small drill-source">
-        Based on recent online tournament decks from Limitless.
-      </p>
+      <p className="muted small drill-source">{sourceText(file.source)}</p>
     </>
   )
 }

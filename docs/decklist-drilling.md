@@ -35,8 +35,8 @@ designed 2026-12-21; the model, the archetype, mulligan and count questions, the
   first questions settle", below).
 - **Score:** right, answered and streak (below).
 - **Filter:** all decks, or one archetype (which then asks only count questions); and difficulty.
-- Says where the questions come from ("Based on recent online tournament decks from Limitless"),
-  and when they were last refreshed.
+- Says where the questions come from, with how many lists and their dates, at the bottom of the page ("Based on 9,429
+  decklists from 46 online tournaments on Limitless, November 7 to December 22, 2026." Owner, 2026-12-24).
 - States: loading, can't connect (with Try again), no questions for this archetype.
 
 ## The daily (owner, 2026-12-24)
