@@ -708,6 +708,14 @@ impl<'a> Relevance<'a> {
                 }
             }
         }
+        // What a text asks of an earlier turn that the record doesn't say: the engine's answer.
+        out.extend(s.unstated().into_iter().map(|one| NotSupported {
+            card: one.card,
+            part: one.part,
+            what: one.fact.what(),
+            this_turn: true,
+            wholly: one.fact.leaves_the_part_out(),
+        }));
         out
     }
 

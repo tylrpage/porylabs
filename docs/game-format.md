@@ -105,6 +105,7 @@ Every action and change may also have:
 | `promote` | `player`, `pokemon` | New Active after a KO. |
 | `endTurn` | `player` | Usually `inferred` after an attack. |
 | `endGame` | `winner` (`0`/`1`/`null` for a tie), `reason` | `reason`: `prizes`, `noPokemon`, `deckOut`, `concede`, `other`. |
+| `setUp` | `player` | The placing of a set-up board for that player's turn (`docs/adding-plays.md`, "Set-up boards"): every card that isn't in the deck, by `fromDeck` changes only. Only as the first action. It happens in turn 2 and leaves the record at the start of turn 3, after the draw, `player` having gone first. An unknown Prize card has no `card`. |
 | `byHand` | | A change by hand (`docs/adding-plays.md`): the player wrote its `changes`, outside the rules. No `player`: it is no one's play, and uses none of the turn's limits. Damage counters go on with `counters` and come off with `heal`; a card moves with `move`, `fromDeck`, `toDeck` (then `shuffle`, for shuffled in) or `switch`, and may leave from under a Pokémon, which nothing else does. |
 
 ### Change types
@@ -262,8 +263,10 @@ Examples:
   play. Evolution legality uses it (M4 04, with `last_evolved_turn`).
 - `items_locked(state, player)`: during that player's turn, the opponent's previous turn
   used Budew's Itchy Pollen. Nothing is stored; knowing Budew's attack is enough.
+- `knows_turn(state, turn)`: whether the record holds that whole turn: something in its history came before it. A set-up board doesn't hold the turn before it (M9.1 06).
 - `knocked_out_last_turn(state, player)`: a `knockOut` of that player's Pokémon during the
-  opponent's last turn, not in the Checkup after it (Unfair Stamp, Fezandipiti ex; M8 03).
+  opponent's last turn, not in the Checkup after it (Unfair Stamp, Fezandipiti ex; M8 03). None when the record
+  doesn't hold that turn: not known, never "no" (M9.1 06).
 - `knocked_out_by_attack_damage(state, pokemon, at)`: the Knock Out at `at` came right after an
   `attack` whose `damage` change hit that Pokémon; who attacked and with what (M8 03).
 - `paralysis_ends(state, pokemon)`: the global turn after whose Checkup a Paralyzed Pokémon
@@ -350,7 +353,8 @@ its kind (`docs/solver.md`, "Inert cards"). "—": not read by the rules (replay
 | Attach trigger fires (`Session::attach_trigger_fires`, engine) | The card's attach trigger: its Pokémon filter against the top card of the Pokémon it would go onto, and whether what both players can see shows its script would do nothing (the same check the turn's attachment makes) | The map (#198): an attach trigger's way is proposed only where it fires; the engine makes the attachment either way | No |
 | Attacks used | `attack` actions | "If this Pokémon used X during your last turn" | Yes for an earlier turn's attacks |
 | Cards played this turn | `playCard`, `playBasic`, `evolve` | "If you played X this turn" | No |
-| KOs during a turn (`knocked_out_last_turn(state, player)`, M8 03) | A `knockOut` of the player's Pokémon in the opponent's last turn (the global turn before the player's), before that turn's `endTurn`: Checkup is between turns (TPCi, [ruling 1184](https://compendium.pokegym.net/ruling/1184/)). Any way: by attack damage, by counters, by an Ability | Unfair Stamp (TWM-165); Fezandipiti ex Flip the Script | Yes (`Condition::KnockedOutLastTurn`) |
+| KOs during a turn (`knocked_out_last_turn(state, player)`, M8 03) | A `knockOut` of the player's Pokémon in the opponent's last turn (the global turn before the player's), before that turn's `endTurn`: Checkup is between turns (TPCi, [ruling 1184](https://compendium.pokegym.net/ruling/1184/)). Any way: by attack damage, by counters, by an Ability | Unfair Stamp (TWM-165); Fezandipiti ex Flip the Script | Yes (`Condition::KnockedOutLastTurn`). None when the turn isn't in the record (`knows_turn`, M9.1 06): the play is refused with `NotStated` |
+| Whether the record holds a turn (`knows_turn(state, turn)`, M9.1 06) | The first step of the history is of an earlier turn, or there is no history | Everything asked of an earlier turn: Knock Outs last turn, and attacks whose effect would last into this one (`Session::unstated`) | Yes, by what it leaves not known |
 | Knocked Out by damage from an attack (`knocked_out_by_attack_damage(state, pokemon, at)`, M8 03) | The action before the `knockOut` at `at` (or before the one the check ladder is about to write, `at` the history's length), past the other Knock Outs of the same check ladder the `trigger`s the attack fired (Spiky Energy) and any `byHand` (it corrects what the attack did): an `attack` with a `damage` change to that Pokémon. Not `counters` from an attack's text, not Checkup, not an Ability. Gives the attacking player, the attacking Pokémon (its top card then by `stack_before`) and the attack's place | Prize-card modifiers' conditions (Lillie's Pearl, Briar); "If any of your Pokémon were Knocked Out by damage from an attack during your opponent's last turn" (Koraidon ex) later | Yes for a Knock Out in an earlier turn |
 | Items locked | Opponent's last turn: Budew Itchy Pollen | Budew (ASC-16) | Yes (the opponent's last turn) |
 | Paralysis ends (`paralysis_ends`) | The turn of the latest `condition` change that added Paralyzed to any card of the Pokémon, and who goes first | Checkup: recovers at the Checkup after its owner's next turn (M4 14) | No |

@@ -21,6 +21,7 @@ import {
   findPokemon,
   focusOf,
   isNewGameFromYourDecklist,
+  isSetUpBoard,
   lineThrough,
   parentOf,
   passiveOpponent,
@@ -44,6 +45,7 @@ import type { ChoiceKey } from '../game/types/ChoiceKey'
 import type { Pick } from '../game/types/Pick'
 import type { Pokemon } from '../game/types/Pokemon'
 import type { Thinning } from '../game/types/Thinning'
+import type { Placed } from '../game/types/Placed'
 import type { PlayedPrints } from '../game/types/PlayedPrints'
 import type { Viewer as Seen } from '../game/types/Viewer'
 import { analysisEntries, analysisFrom, goalRunSpec } from '../replay/goalJob.ts'
@@ -73,6 +75,8 @@ import {
 } from '../replay/moving.ts'
 import type { Loc } from '../game/types/Loc'
 import type { Taken } from '../game/types/Taken'
+import { spotAt, spotName, type Spot } from '../replay/setUp.ts'
+import SetUpDialog from '../replay/SetUpDialog.tsx'
 import ByHandPanel, { ByHandBar, ByHandTag } from '../replay/ByHandPanel.tsx'
 import CardFace from '../replay/CardFace.tsx'
 import {
@@ -1246,7 +1250,8 @@ function Viewer({
     leftAt !== undefined
       ? lineThrough(record, leftAt).indexOf(leftAt) + 1
       : stopAt === undefined && !openAtEnd
-        ? 0
+        ? // A set-up board opens on what was placed, not on the empty table before it.
+          Number(isSetUpBoard(record))
         : Number.MAX_SAFE_INTEGER,
   )
   const [shownStack, setShownStack] = useState<Shown[]>([])
@@ -1260,7 +1265,9 @@ function Viewer({
   const [tab, setTabState] = useState<Tab>(
     () =>
       savedTab() ??
-      (isNewGameFromYourDecklist(record) || goalBook.goals.some((g) => g.node === null)
+      (isNewGameFromYourDecklist(record) ||
+      isSetUpBoard(record) ||
+      goalBook.goals.some((g) => g.node === null)
         ? 'analysis'
         : 'log'),
   )
@@ -1362,7 +1369,12 @@ function Viewer({
   const [noteOpen, setNoteOpen] = useState(false)
   // Node 0 of a new game from your decklist (docs/replay-viewer.md, The node 0 board).
   const newGame = isNewGameFromYourDecklist(record)
-  const start = newGame ? 'New game from your decklist' : 'Start of the game'
+  const board = isSetUpBoard(record)
+  const start = newGame
+    ? 'New game from your decklist'
+    : board
+      ? 'Nothing placed yet'
+      : 'Start of the game'
   // What the board, log and timeline show: the line's record while a line is open.
   const dShown = lineView?.record ?? shown
   const steps = useMemo(
@@ -1435,8 +1447,11 @@ function Viewer({
 
   // Changes by hand, at the node shown (docs/adding-plays.md). Never on a line of a goal's tree,
   // which is its own record.
-  const [byHandOpen, setByHandOpen] = useState(false)
-  const [toolPicked, setToolPicked] = useState<{ tool: ByHandTool; at: NoteAt } | null>(null)
+  // On a set-up board, open and placing: everything there is by hand.
+  const [byHandOpen, setByHandOpen] = useState(board)
+  const [toolPicked, setToolPicked] = useState<{ tool: ByHandTool; at: NoteAt } | null>(
+    board ? { tool: { tool: 'place' }, at: 0 } : null,
+  )
   // Why a tap changed nothing, or what it did that the board doesn't show, until the next tap, tool or
   // move.
   const [tapSaid, setTapSaid] = useState<{ at: NoteAt; text: string } | null>(null)
@@ -1445,10 +1460,32 @@ function Viewer({
     setToolPicked(t && { tool: t, at: mNode })
   }
   // A card picked up is one of the position's: it's held only there.
+  // The cards placed on a set-up board, while the placing can change.
+  const placed = useMemo(() => (board ? solver.placedCards(record) : null), [board, record, solver])
+  const placing = placed !== null && mNode === 0 ? placed : null
   const tool: ByHandTool | null =
     toolPicked?.tool.tool === 'move' && toolPicked.at !== mNode
       ? { tool: 'move', held: null }
-      : (toolPicked?.tool ?? null)
+      : toolPicked?.tool.tool === 'place' && !placing
+        ? null
+        : (toolPicked?.tool ?? null)
+  const [spot, setSpot] = useState<Spot | null>(null)
+  const openSpot = (s: Spot | null) => {
+    setTapSaid(null)
+    setSpot(s)
+  }
+  /** The board with these cards placed. Every goal on it is asked again. */
+  const placeCards = (cards: Placed[]) => {
+    if (!onEdit) return
+    try {
+      const edited = solver.placeCards(record, cards)
+      setTapSaid(null)
+      for (const g of goalBook.goals) goals.forget(g.id)
+      onEdit({ record: edited, notes: replayNotes?.notes ?? [], goals: goalBook.goals })
+    } catch (e) {
+      setTapSaid({ at: mNode, text: (e as Error).message })
+    }
+  }
   const held = tool?.tool === 'move' ? tool.held : null
   // Whose Special Conditions the Conditions tool shows and changes.
   const conditionsOn =
@@ -1616,7 +1653,9 @@ function Viewer({
   }
   const allGoals = goalBook.goals
   const goalsHere = allGoals.filter((g) => g.node === nodeShown)
-  const canRun = analyst !== null && entries.length > 0
+  // A set-up board is no position to play from until your Active Pokémon is placed.
+  const noActive = board && !setup && analyst !== null && !fromState?.players[analyst].active
+  const canRun = analyst !== null && entries.length > 0 && !noActive
   // A goal runs when its node is reached, once: moving away and back keeps its result.
   useEffect(() => {
     if (!canRun) return
@@ -1720,19 +1759,31 @@ function Viewer({
     (best, s) => (best === null || distance(s) < distance(best) ? s : best),
     null,
   )
+  // What the odds can't read from the record, for the turn's analysis.
+  const unstated = useMemo(() => {
+    if (!analysisOpen || !canRun || setup) return []
+    try {
+      return solver.unstated(analysisAt.record, analysisAt.node, runCards)
+    } catch (e) {
+      console.error("What the record doesn't say couldn't be read", e)
+      return []
+    }
+  }, [analysisOpen, canRun, setup, solver, analysisAt, runCards])
   const place: AnalysisPlace = step
     ? { kind: 'importing' }
     : analysisAt.unfit
       ? { kind: 'unfit' }
-      : canRun
-        ? { kind: 'turn', entries, setup, onFind: addGoal }
-        : {
-            kind: 'notYourTurn',
-            jump: nearest && {
-              label: `Go to ${nearest.text.replace(/^Your/, 'your')}`,
-              go: () => setPos(nearest.from),
-            },
-          }
+      : noActive
+        ? { kind: 'noActive' }
+        : canRun
+          ? { kind: 'turn', entries, setup, unstated, onFind: addGoal }
+          : {
+              kind: 'notYourTurn',
+              jump: nearest && {
+                label: `Go to ${nearest.text.replace(/^Your/, 'your')}`,
+                go: () => setPos(nearest.from),
+              },
+            }
 
   const onKey = (e: KeyboardEvent | globalThis.KeyboardEvent) => {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
@@ -1865,28 +1916,37 @@ function Viewer({
                   },
                   held: NONE_HELD,
                 }
-              : tool.tool === 'conditions'
+              : tool.tool === 'place'
                 ? {
-                    // Only an Active Pokémon has them (rulebook, Special Conditions).
-                    takes: (place) => activeOwner(state, place) !== null,
-                    text: () => 'its Special Conditions',
-                    marks: (place) => activeOwner(state, place) !== tool.player,
-                    use: (place) => {
-                      const player = activeOwner(state, place)
-                      if (player !== null) setTool({ tool: 'conditions', player })
-                    },
-                    held: new Set(conditionsOn?.stack),
+                    // The deck's list shows as usual: what isn't placed is there or in the prizes.
+                    takes: (at) => placing !== null && spotAt(state, placing, at) !== null,
+                    text: () => 'choose its cards',
+                    marks: () => true,
+                    use: (at) => placing && openSpot(spotAt(state, placing, at)),
+                    held: NONE_HELD,
                   }
-                : {
-                    takes: () => true,
-                    text: (place) => tapText(db, held, tapped(db, state, held, place)),
-                    marks: (place) => {
-                      const does = held && tapped(db, state, held, place).do
-                      return does === 'move' || does === 'askDeck'
+                : tool.tool === 'conditions'
+                  ? {
+                      // Only an Active Pokémon has them (rulebook, Special Conditions).
+                      takes: (place) => activeOwner(state, place) !== null,
+                      text: () => 'its Special Conditions',
+                      marks: (place) => activeOwner(state, place) !== tool.player,
+                      use: (place) => {
+                        const player = activeOwner(state, place)
+                        if (player !== null) setTool({ tool: 'conditions', player })
+                      },
+                      held: new Set(conditionsOn?.stack),
+                    }
+                  : {
+                      takes: () => true,
+                      text: (place) => tapText(db, held, tapped(db, state, held, place)),
+                      marks: (place) => {
+                        const does = held && tapped(db, state, held, place).do
+                        return does === 'move' || does === 'askDeck'
+                      },
+                      use: tapToMove,
+                      held: held ? heldIds(state, held) : NONE_HELD,
                     },
-                    use: tapToMove,
-                    held: held ? heldIds(state, held) : NONE_HELD,
-                  },
         pick: boardPick,
         side,
         name,
@@ -2078,7 +2138,18 @@ function Viewer({
               byHand={byHandOn}
               bottom={bottom}
               onlyNamed={onlyNamed}
-              caption={<Caption step={current} newGame={newGame} />}
+              caption={
+                <Caption
+                  step={current}
+                  start={
+                    newGame
+                      ? 'New game from your decklist.'
+                      : board
+                        ? 'Nothing placed yet.'
+                        : 'Start of the game: both decks shuffled.'
+                  }
+                />
+              }
             />
           </div>
           {byHandOn && (
@@ -2092,12 +2163,34 @@ function Viewer({
                 show({ kind: 'list', ...cardsOn(db, state, held.taken.card, hold) })
               }
               onLook={() => held && show({ kind: 'closeUp', print: held.print })}
-              onName={askName}
+              // A Prize card of a board being set up is placed, not named.
+              onName={placing ? undefined : askName}
               active={conditionsOn}
               onCondition={setCondition}
               // The opponent's, which most conditions go on, unless only yours is there.
               conditionsFor={state?.players[1 - bottom].active ? 1 - bottom : bottom}
               onUndo={canUndo ? undo : undefined}
+              placing={
+                !board
+                  ? undefined
+                  : placing
+                    ? {
+                        // A full Bench leaves no room to tap, and an empty Lost Zone isn't shown.
+                        spots: [bottom, 1 - bottom].flatMap((player) =>
+                          (['bench', 'lostZone'] as const).map((zone) => {
+                            const s: Spot = { at: 'pile', zone, player }
+                            return { label: spotName(s, bottom), open: () => openSpot(s) }
+                          }),
+                        ),
+                      }
+                    : {
+                        off: () =>
+                          setTapSaid({
+                            at: mNode,
+                            text: 'The placing can’t change after something was added: Undo that first',
+                          }),
+                      }
+              }
             />
           )}
           <div className="replay-controls">
@@ -2252,6 +2345,17 @@ function Viewer({
           {analysis}
         </Dialog>
       )}
+      {placing && spot && byHandOn && (
+        <SetUpDialog
+          record={record}
+          placed={placing}
+          spot={spot}
+          you={bottom}
+          problem={tapSaid?.text ?? null}
+          onPlace={placeCards}
+          onClose={() => setSpot(null)}
+        />
+      )}
       {shownStack.map((s, i) => (
         <ShownDialog key={i} shown={s} onClose={() => setShownStack((st) => st.slice(0, i))} />
       ))}
@@ -2363,14 +2467,9 @@ interface QuestionPanelSpec {
 }
 
 /** The current action over the Stadium line, with any cards it only looked at or revealed. */
-function Caption({ step, newGame }: { step: LogStep | null; newGame: boolean }) {
+function Caption({ step, start }: { step: LogStep | null; start: string }) {
   const { db, show, focus } = useViewer()
-  if (!step)
-    return (
-      <p className="caption-line cut muted">
-        {newGame ? 'New game from your decklist.' : 'Start of the game: both decks shuffled.'}
-      </p>
-    )
+  if (!step) return <p className="caption-line cut muted">{start}</p>
   return (
     <>
       <p className="caption-line cut">

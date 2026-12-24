@@ -13,6 +13,8 @@ export type ByHandTool =
   | { tool: 'move'; held: Held | null }
   /** For this player's Active Pokémon. */
   | { tool: 'conditions'; player: number }
+  /** Placing the cards of a set-up board (`setUp.ts`), until something is added after it. */
+  | { tool: 'place' }
 
 /** The Special Conditions, in the rulebook's order. */
 export const CONDITION_KINDS = [

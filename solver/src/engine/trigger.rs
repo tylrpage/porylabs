@@ -264,6 +264,10 @@ fn card_script(s: &Session, card: Id) -> Option<&'static Script> {
 /// The triggers an action (the history's `index`) fired.
 fn fired(s: &Session, index: usize) -> Vec<Pending> {
     let step = &s.state.history[index];
+    // Nothing waits from an earlier turn: a turn's start comes after all of it.
+    if step.turn != s.state.turn {
+        return Vec::new();
+    }
     let mut out = match step.action.kind {
         ActionKind::Attack { player, .. } => damaged(s, index, player),
         _ => Vec::new(),

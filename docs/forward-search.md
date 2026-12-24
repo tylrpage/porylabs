@@ -178,7 +178,8 @@ relevance leaves it out, the rest of the card counts, and the answer names it
 (`Odds::not_supported`; `this_turn` is false for an attack or a trigger of the opponent's turn, which
 no goal of this turn could see). When such a part runs by itself on another play (an attach
 trigger), or a Stadium in play does, no two cards are counted as alike. A card with text and no card
-file is named the same way, part by part. A 0% with a part of this turn named is "not known", never "can't".
+file is named the same way, part by part. So is a part that asks what the record doesn't state
+(`Session::unstated`, `docs/adding-plays.md`, "Set-up boards"). A 0% with a part of this turn named is "not known", never "can't".
 
 **A card nobody has read is never played** (`unread.rs`, `Relevance::is_read`). Before any reason to make a play, the
 search asks whether what it does is read:

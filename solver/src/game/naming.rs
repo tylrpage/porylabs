@@ -199,7 +199,7 @@ fn as_all_along(record: &Record, at: usize, owner: Player) -> Record {
         .collect();
     let mut out = record.clone();
     for node in &mut out.nodes {
-        name_new_cards(Arc::make_mut(&mut node.action), owner, &names);
+        name_new_cards(Arc::make_mut(&mut node.action), owner, &names, |_| true);
     }
     out
 }

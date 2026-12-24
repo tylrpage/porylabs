@@ -39,7 +39,7 @@ pub struct Settled {
     pub(super) devolved: Vec<Id>,
     /// By player: `has_seen_deck`, and `knocked_out_last_turn`, which nothing in a turn changes.
     pub(super) seen_deck: [bool; 2],
-    pub(super) knocked_out: [bool; 2],
+    pub(super) knocked_out: [Option<bool>; 2],
     /// `stack_before` of the attackers of this turn and the two before: the action's index, the
     /// attacker and its stack.
     pub(super) attackers: Vec<(usize, Id, Vec<Id>)>,

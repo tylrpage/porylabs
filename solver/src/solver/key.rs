@@ -599,7 +599,7 @@ impl<'a> Keys<'a> {
                     .last()
                     .is_some_and(|&c| stadium_used_this_turn(state, p, c)) as u32,
                 retreated_this_turn(state, p) as u32,
-                knocked_out_last_turn(state, p) as u32,
+                knocked_out_last_turn(state, p).map_or(NONE, u32::from),
                 table.items_locked[p as usize] as u32,
             ]);
             for (place, d) in &table.pokemon[p as usize] {

@@ -204,6 +204,22 @@ impl Script {
         out
     }
 
+    /// Every condition its text asks, in script order: what must hold to use it, what an attack does
+    /// nothing without, and those of its costs and steps, wherever they sit.
+    pub(crate) fn conditions_asked(&self) -> Vec<&Condition> {
+        let mut out: Vec<&Condition> = self.conditions.iter().chain(&self.rules.unless).collect();
+        for effects in [&self.costs, &self.steps] {
+            walk(effects, &mut |step| match step {
+                Effect::When { condition, .. } => out.push(condition),
+                Effect::Draw { instead, .. } => out.extend(instead.iter().map(|(condition, _)| condition)),
+                Effect::ThisTurn(effect) => out.extend(&effect.when),
+                Effect::Lasting(lasting) => out.extend(&lasting.effect.when),
+                _ => {}
+            });
+        }
+        out
+    }
+
     /// Its lasting effects ("During your opponent's next turn, …", `during_opponents_next_turn`),
     /// wherever they sit, as `during_this_turn` lists. A `duringNextTurn` mark names one by its
     /// place in this list.

@@ -196,6 +196,9 @@ pub(super) fn check_use(s: &Session, player: Player, pokemon: Id, ability: &Abil
 /// A script's costs and conditions, and whether it would do anything. `source` is the
 /// played card (pending, so not one of the hand's "other" cards) or the Pokémon using it.
 fn check_script(s: &Session, player: Player, source: Id, script: &Script) -> Result<(), Reason> {
+    if !super::unstated::is_stated(s, player, script) {
+        return Err(Reason::NotStated);
+    }
     if !script.conditions.iter().all(|c| c.holds(s, player, source)) {
         return Err(Reason::ConditionNotMet);
     }

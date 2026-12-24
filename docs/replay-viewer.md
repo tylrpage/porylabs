@@ -226,7 +226,7 @@ and Start over.
   the rows: **New** and **Open a file** (Replay files dropped on the list open too), and one quiet line, "Kept in this browser only. Export a Replay to keep a copy."
   With no Saved Replays yet, the New options show on the page.
 - **New** (a dialog, the same from the list and from the menu bar's File): **Import from
-  PTCG Live** and **New game from a decklist** (no sample for now; switched off for now, by
+  PTCG Live**, **Set up a board** (`docs/adding-plays.md`, "Set-up boards") and **New game from a decklist** (no sample for now; switched off for now, by
   `NEW_FROM_DECKLIST` in `web/src/replay/features.ts`). Making or opening anything
   leaves the Replay that was open saved.
 - **New game from a decklist:** a decklist box and **Open**, with **Use a deck from your

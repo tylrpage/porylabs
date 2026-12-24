@@ -1,0 +1,142 @@
+// Placing cards on a set-up board (docs/adding-plays.md, "Set-up boards"): what a tapped place holds,
+// what can be put there, and the placed cards after each pick. What the table can't hold is Rust's to
+// refuse (game::place_cards).
+import type { CardDb } from '../cards/db.ts'
+import type { Card } from '../cards/types.ts'
+import { sortEntries } from '../deck/order.ts'
+import type { GameRecord, State } from '../game/solver.ts'
+import type { Loc } from '../game/types/Loc'
+import type { Placed } from '../game/types/Placed'
+import type { Place } from './moving.ts'
+
+/** Where a tap puts cards: a player's pile or spot, or a Pokémon (by its bottom card). */
+export type Spot =
+  | { at: 'pile'; zone: PlacePile; player: number }
+  | { at: 'stadium' }
+  | { at: 'pokemon'; id: number }
+
+export type PlacePile = 'active' | 'bench' | 'hand' | 'discard' | 'lostZone' | 'prizes'
+
+/** The place tapped, or null where nothing is put: a card not placed is in the deck or the prizes. */
+export function spotAt(state: State, placed: readonly Placed[], place: Place): Spot | null {
+  const owner = (id: number) => state.cards[id].owner
+  if (place.at === 'pokemon')
+    // The placeholder isn't one of the placed cards: it stands for the empty Active Spot.
+    return placed.some((p) => p.id === place.id)
+      ? { at: 'pokemon', id: place.id }
+      : { at: 'pile', zone: 'active', player: owner(place.id) }
+  if (place.at === 'card')
+    return place.pile === 'stadium'
+      ? { at: 'stadium' }
+      : { at: 'pile', zone: 'hand', player: owner(place.id) }
+  if (place.pile === 'stadium') return { at: 'stadium' }
+  if (place.pile === 'deck' || place.player === null) return null
+  return { at: 'pile', zone: place.pile, player: place.player }
+}
+
+const onIt = (p: Placed) => ('on' in p.to ? p.to.on : null)
+
+/** The cards at a spot; a Pokémon's: its own card, then its Evolutions and what is attached. */
+export function placedAt(placed: readonly Placed[], spot: Spot): Placed[] {
+  if (spot.at === 'pokemon') return placed.filter((p) => p.id === spot.id || onIt(p) === spot.id)
+  if (spot.at === 'stadium') return placed.filter((p) => p.to.zone === 'stadium')
+  return placed.filter((p) => p.to.zone === spot.zone && p.player === spot.player)
+}
+
+/** Whose card goes there; null: either player's (the Stadium). */
+export function spotOwner(placed: readonly Placed[], spot: Spot): number | null {
+  if (spot.at === 'stadium') return null
+  return spot.at === 'pile' ? spot.player : (placed.find((p) => p.id === spot.id)?.player ?? null)
+}
+
+/** Whether a card can be put into play as a Pokémon: some Items say so ("as if it were a …"). */
+const playsAsPokemon = (card: Card) =>
+  card.kind === 'pokemon' ||
+  (card.kind === 'trainer' && card.rules.some((rule) => /as if it were a/.test(rule)))
+
+/** Whether the kind of card goes to that spot. */
+export function fits(card: Card, spot: Spot): boolean {
+  if (spot.at === 'stadium') return card.kind === 'trainer' && card.trainer === 'Stadium'
+  if (spot.at === 'pokemon')
+    return (
+      card.kind === 'energy' ||
+      (card.kind === 'pokemon' && card.stage !== 'Basic') ||
+      (card.kind === 'trainer' && card.trainer === 'Pokémon Tool')
+    )
+  return spot.zone === 'active' || spot.zone === 'bench' ? playsAsPokemon(card) : true
+}
+
+/** The decklist's cards that fit the spot, each with the copies not placed yet, in the site's order. */
+export function leftToPlace(
+  db: CardDb,
+  record: GameRecord,
+  placed: readonly Placed[],
+  player: number,
+  spot: Spot,
+): [print: string, count: number][] {
+  const decklist = record.start.players[player].deck.contents ?? []
+  const entries = decklist.flatMap(([print, listed]) => {
+    const card = db.cardOfPrint(print)
+    const used = placed.filter((p) => p.player === player && p.card === print).length
+    return card && fits(card, spot) && listed > used ? [{ print, card, count: listed - used }] : []
+  })
+  return sortEntries(entries, db).map((e) => [e.print, e.count])
+}
+
+const isUnknownPrize = (p: Placed, player: number) =>
+  p.to.zone === 'prizes' && p.player === player && p.card === undefined
+
+/** `placed` with one more card at the spot. A known Prize card is one of those that were unknown. */
+export function put(
+  db: CardDb,
+  placed: readonly Placed[],
+  spot: Spot,
+  player: number,
+  print: string | null,
+): Placed[] {
+  const id = Math.max(0, ...placed.map((p) => p.id)) + 1
+  const pokemon = print !== null && db.cardOfPrint(print)?.kind === 'pokemon'
+  const to: Placed['to'] =
+    spot.at === 'pokemon'
+      ? { zone: pokemon ? 'stack' : 'attached', on: spot.id }
+      : { zone: spot.at === 'stadium' ? 'stadium' : spot.zone }
+  if (print === null) return [...placed, { id, player, to }]
+  const unknown = to.zone === 'prizes' ? placed.findIndex((p) => isUnknownPrize(p, player)) : -1
+  return [...placed.filter((_, i) => i !== unknown), { id, player, card: print, to }]
+}
+
+/** `placed` without that card, and without all that is on it. A known Prize card is unknown again. */
+export function takeOff(placed: readonly Placed[], id: number): Placed[] {
+  return placed.flatMap((p) => {
+    if (p.id === id && p.to.zone === 'prizes' && p.card !== undefined)
+      return [{ id, player: p.player, to: p.to }]
+    return p.id === id || onIt(p) === id ? [] : [p]
+  })
+}
+
+/** `placed` with that Pokémon in the other of the Active Spot and the Bench; one already in the Active
+ *  Spot switches with it. */
+export function switchSpot(placed: readonly Placed[], id: number): Placed[] {
+  const mon = placed.find((p) => p.id === id)!
+  const to = mon.to.zone === 'active' ? 'bench' : 'active'
+  return placed.map((p) => {
+    if (p.id === id) return { ...p, to: { zone: to } }
+    const active = p.player === mon.player && p.to.zone === 'active'
+    return to === 'active' && active ? { ...p, to: { zone: 'bench' } } : p
+  })
+}
+
+const SPOT_NAMES: Record<PlacePile, string> = {
+  active: 'Active Spot',
+  bench: 'Bench',
+  hand: 'hand',
+  discard: 'discard pile',
+  lostZone: 'Lost Zone',
+  prizes: 'Prizes',
+} satisfies Partial<Record<Loc['zone'], string>>
+
+/** "Your Bench", "Opponent's Prizes", "Stadium". */
+export function spotName(spot: Exclude<Spot, { at: 'pokemon' }>, you: number): string {
+  if (spot.at === 'stadium') return 'Stadium'
+  return `${spot.player === you ? 'Your' : "Opponent's"} ${SPOT_NAMES[spot.zone]}`
+}

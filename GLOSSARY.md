@@ -295,6 +295,15 @@ A position made by placing cards directly, to ask a question about. Its record i
 first action places everything.
 _Avoid_: sandbox, custom board, scenario
 
+**Placing**:
+That first action: which card is where on a set-up board. It can change until something is added after it.
+_Avoid_: layout, position (that is any node's table)
+
+**Not stated**:
+Something a card's text asks of an earlier turn that the record doesn't hold, such as a Knock Out before a
+set-up board. It is named on the page, never answered "no".
+_Avoid_: unknown (that is a card nobody named), assumed
+
 **Recording**:
 Entering a game into a record as you watch it, from one player's perspective or both. Odds are off
 until it's finished.

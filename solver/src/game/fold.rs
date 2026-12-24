@@ -10,6 +10,10 @@ use super::action::{Action, ActionKind, Change, ChangeKind, ConditionKind, DeckP
 use super::record::{Contents, Id, Player, Print, Record, RecordError};
 use super::state::{CardInfo, Conditions, Deck, GameResult, Phase, PlayerState, Pokemon, State, Step};
 
+/// The turn a set-up board leaves the game in: the first that is neither player's first turn and the
+/// turn of the player going first.
+const SET_UP_TURN: u32 = 3;
+
 /// The state at `node` (`None`: the start), or the first error on the way there.
 pub fn fold(record: &Record, node: Option<usize>) -> Result<State, RecordError> {
     record.validate()?;
@@ -88,6 +92,16 @@ pub(crate) fn begin_action(state: &mut State, node: usize, action: &Action) -> R
             check_player(*first).map_err(err)?;
             state.first_player = Some(*first);
         }
+        ActionKind::SetUp { player } => {
+            check_player(*player).map_err(err)?;
+            if !state.history.is_empty() {
+                return Err(err("a board is set up only as the first action".into()));
+            }
+            // Who went first isn't stated, and nothing asks it after turn 2.
+            state.first_player = Some(*player);
+            state.turn = SET_UP_TURN - 1;
+            state.phase = Phase::Play;
+        }
         ActionKind::StartTurn { .. } => {
             state.turn += 1;
             state.phase = Phase::Play;
@@ -123,6 +137,9 @@ pub(crate) fn finish_action(state: &mut State, node: usize, action: &Arc<Action>
         turn: state.turn,
         action: Arc::clone(action),
     });
+    if matches!(action.kind, ActionKind::SetUp { .. }) {
+        state.turn = SET_UP_TURN;
+    }
     check_consistency(state).map_err(|message| RecordError {
         node: Some(node),
         change: None,

@@ -12,7 +12,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::super::action::{Action, ActionKind, ChangeKind, DeckPos};
+use super::super::action::{Action, ChangeKind, DeckPos};
 use super::super::fold::{apply_change, begin_action, face_down_now, finish_action};
 use super::super::project::as_seen;
 use super::super::queries::{has_seen_deck, prizes_seen_go_in};
@@ -188,7 +188,7 @@ impl Walk {
             }
         }
         finish_action(state, i, action)?;
-        if matches!(action.kind, ActionKind::SetPrizes { player: p } if p == player) {
+        if action.kind.sets_prizes(player) {
             *prizes_set = true;
         }
         Ok(())

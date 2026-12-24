@@ -60,6 +60,12 @@ export function isNewGameFromYourDecklist(record: GameRecord): boolean {
   return passive !== null && record.viewpoint === 1 - passive
 }
 
+/** Whether the record starts from a set-up board: its first action places every card
+ *  (`docs/adding-plays.md`, "Set-up boards"). Only for how the page shows it. */
+export function isSetUpBoard(record: GameRecord): boolean {
+  return record.nodes[0]?.action.type === 'setUp'
+}
+
 /** "You" / "Opponent" for a player record, "Player 1" / "Player 2" for an all-seeing one. */
 export function playerName(viewpoint: Viewer, player: number): string {
   if (viewpoint === 'all') return `Player ${player + 1}`
@@ -271,6 +277,8 @@ export class Describer {
         const who = P(a.winner)
         return [`Game over: ${who} ${who === 'You' ? 'win' : 'wins'} (${reason})`]
       }
+      case 'setUp':
+        return ['Set up the board']
       // What it changed is the action: the page marks it "By hand".
       case 'byHand':
         return tableChanges(a.changes).flatMap((c, i) => [
@@ -299,6 +307,17 @@ export class Describer {
       default:
         return null
     }
+  }
+
+  /** Cards placed on a set-up board: "Your Bench: Riolu, Makuhita", "Riolu: 2 Energy". */
+  placing(c: Change): Part[] {
+    if (c.type !== 'fromDeck') return this.change(c)
+    const cards = this.newCards(c.cards)
+    const { to } = c
+    if (to.zone === 'stadium') return ['Stadium: ', ...cards]
+    if (to.zone === 'attached' || to.zone === 'stack')
+      return ['On ', this.pokemon(to.on), ': ', ...cards]
+    return [`${possessive(this.player(c.player))} `, ...this.loc(to, c.player), ': ', ...cards]
   }
 
   /** A change by hand: damage counters come off, nothing is healed. */

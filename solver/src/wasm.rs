@@ -82,6 +82,43 @@ pub fn move_by_hand(record: &str, node: Option<u32>, taken: &str, to: &str) -> R
     Ok(added.to_json())
 }
 
+/// A new board to set up from your decklist (`[print, count][]`), for your turn, as JSON
+/// (`game::new_board`): nothing placed but the unknown Prize cards and the opponent's placeholder Pokémon.
+/// `cards`: the card data for every card in the decklist.
+#[wasm_bindgen]
+pub fn new_board(cards: &str, decklist: &str) -> Result<String, JsError> {
+    let game = parse(&new_game(cards, decklist)?)?;
+    let board = game::new_board(&game, 0).map_err(|e| JsError::new(&e.message))?;
+    Ok(board.to_json())
+}
+
+/// The cards placed on a set-up board, as a `Placed` JSON array (`game::placed_cards`), or `null` when the
+/// record isn't one or something was added after the placing.
+#[wasm_bindgen]
+pub fn placed_cards(record: &str) -> Result<String, JsError> {
+    Ok(serde_json::to_string(&game::placed_cards(&parse(record)?).ok())?)
+}
+
+/// The set-up board with these cards (`Placed[]` as JSON) placed and no others, as JSON
+/// (`game::place_cards`). Throws, saying why, when the table or a deck can't hold them.
+#[wasm_bindgen]
+pub fn place_cards(record: &str, placed: &str) -> Result<String, JsError> {
+    let placed: Vec<game::Placed> = serde_json::from_str(placed)?;
+    let board = game::place_cards(&parse(record)?, placed).map_err(|e| JsError::new(&e.message))?;
+    Ok(board.to_json())
+}
+
+/// What the cards' texts ask at `node` that the record doesn't say, as an `Unstated` JSON array
+/// (`engine::Session::unstated`). `cards`: the card data for every card of the record.
+#[wasm_bindgen]
+pub fn unstated(record: &str, node: Option<u32>, cards: &str) -> Result<String, JsError> {
+    let record = parse(record)?;
+    let cards = crate::card_data::Cards::from_json(cards).map_err(|e| JsError::new(&e))?;
+    let session = crate::engine::Session::at(&cards, record, node.map(|n| n as usize), None, 1)
+        .map_err(|e| JsError::new(&e.to_string()))?;
+    Ok(serde_json::to_string(&session.unstated())?)
+}
+
 /// An all-seeing record as one player sees it, as JSON.
 #[wasm_bindgen]
 pub fn project(record: &str, player: u8) -> Result<String, JsError> {

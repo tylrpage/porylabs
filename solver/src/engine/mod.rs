@@ -36,11 +36,14 @@ mod reads;
 mod rng;
 #[cfg(test)]
 mod second_attack;
+#[cfg(test)]
+mod set_up_board;
 mod setup;
 mod trigger;
 mod turn;
 #[cfg(test)]
 mod unknown_deck;
+mod unstated;
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -74,6 +77,7 @@ pub use effect::{
 pub use lockout::{Locked, Lockout, Lockouts};
 pub use rng::Rng;
 pub use trigger::{BenchOf, BenchedFrom, BenchedPokemon, BenchedWhen, PutOntoBench, Trigger};
+pub use unstated::{Unstated, UnstatedFact};
 
 /// Steps one command (or the setup) may run before the engine stops with an error instead
 /// of looping forever.
@@ -1006,6 +1010,8 @@ pub enum Reason {
     /// The card's text sets a condition for playing it that isn't met (Ultra Ball's 2 other
     /// cards to discard; Rare Candy's Basic that can evolve, with a Stage 2 in hand for it).
     ConditionNotMet,
+    /// The card's text asks about an earlier turn, and the record doesn't say (`unstated.rs`).
+    NotStated,
     /// What both players can see shows the card's effect would do nothing (Buddy-Buddy
     /// Poffin with a full Bench, Switch with no Benched Pokémon, a search of an empty deck).
     WouldHaveNoEffect,

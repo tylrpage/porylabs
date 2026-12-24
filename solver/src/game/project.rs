@@ -115,8 +115,8 @@ impl Sight {
 
 /// `record` as `player` saw the game, for reading what they knew at `node`. A card of their own that they
 /// saw and the record's owner named later counts as named from when it came off their deck: what it says
-/// about the rest of the deck is the same as if the record had said so then. Not one of the prizes as they
-/// were set, which nobody saw, nor the opponent's, which the player saw only later.
+/// about the rest of the deck is the same as if the record had said so then. Not one that went
+/// into the prizes unnamed, which nobody saw, nor the opponent's, which the player saw only later.
 pub(super) fn as_seen(
     record: &Record,
     node: Option<usize>,
@@ -140,22 +140,29 @@ pub(super) fn as_seen(
         }
     }
     for &i in &path {
-        if matches!(out.nodes[i].action.kind, ActionKind::SetPrizes { .. }) {
-            continue;
-        }
-        name_new_cards(Arc::make_mut(&mut out.nodes[i].action), player, &named);
+        let seen = |to: Option<Zone>| to != Some(Zone::Prizes);
+        name_new_cards(Arc::make_mut(&mut out.nodes[i].action), player, &named, seen);
     }
     Ok(Cow::Owned(out))
 }
 
 /// Gives the cards that come off `owner`'s deck in this action, not known to the record, their name in
-/// `named`.
-pub(super) fn name_new_cards(action: &mut Action, owner: Player, named: &BTreeMap<Id, Print>) {
+/// `named`; only those that went where `seen` holds (nowhere: drawn).
+pub(super) fn name_new_cards(
+    action: &mut Action,
+    owner: Player,
+    named: &BTreeMap<Id, Print>,
+    seen: impl Fn(Option<Zone>) -> bool,
+) {
     for change in &mut action.changes {
-        if let ChangeKind::Draw { player, cards } | ChangeKind::FromDeck { player, cards, .. } =
-            &mut change.kind
-            && *player == owner
-        {
+        let (player, cards, to) = match &mut change.kind {
+            ChangeKind::Draw { player, cards } => (*player, cards, None),
+            ChangeKind::FromDeck {
+                player, cards, to, ..
+            } => (*player, cards, Some(to.zone)),
+            _ => continue,
+        };
+        if player == owner && seen(to) {
             for card in cards.iter_mut().filter(|c| c.card.is_none()) {
                 card.card = named.get(&card.id).cloned();
             }

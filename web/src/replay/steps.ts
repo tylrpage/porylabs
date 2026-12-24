@@ -85,10 +85,16 @@ export function buildSteps(
     // The starters are turned face up on the board; a strip of them in the caption would only
     // repeat them (and covered the Active Spots at every game start). They stay highlighted.
     if (action.type === 'revealStart') focus.seen = []
+    // The placing put every card there: highlighting them all would point at nothing.
+    if (action.type === 'setUp')
+      Object.assign(focus, { touched: new Set(), decks: new Set(), seen: [] })
     steps.push({
       node,
       // These sentences name the player themselves.
-      actor: 'player' in action && action.type !== 'chooseFirst' ? action.player : null,
+      actor:
+        'player' in action && action.type !== 'chooseFirst' && action.type !== 'setUp'
+          ? action.player
+          : null,
       text: d.action(action),
       byHand: action.type === 'byHand',
       changes: [
@@ -97,7 +103,7 @@ export function buildSteps(
           ? action.changes.filter((c) => c.type === 'nameCard')
           : action.changes
         ).map((c) => ({
-          text: d.change(c),
+          text: action.type === 'setUp' ? d.placing(c) : d.change(c),
         })),
         // A run of one card's triggers that changed nothing, as one entry (a Live import).
         ...(action.type === 'trigger' && action.affected?.length

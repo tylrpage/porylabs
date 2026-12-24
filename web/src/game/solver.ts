@@ -10,11 +10,13 @@ import type { ImportResult } from './types/ImportResult'
 import type { Knowledge } from './types/Knowledge'
 import type { Loc } from './types/Loc'
 import type { LogNeed } from './types/LogNeed'
+import type { Placed } from './types/Placed'
 import type { PrizeQuestion } from './types/PrizeQuestion'
 import type { Record as GameRecord } from './types/Record'
 import type { RecordError } from './types/RecordError'
 import type { State } from './types/State'
 import type { Taken } from './types/Taken'
+import type { Unstated } from './types/Unstated'
 
 export type {
   GameRecord,
@@ -57,6 +59,18 @@ export interface Solver {
   /** Node 0 of a new game from your decklist (`[print, count][]`) against the passive
    *  opponent, as you see it (docs/solver.md, One flow). */
   newGame(db: CardDb, decklist: readonly (readonly [string, number])[]): GameRecord
+  /** A board to set up from your decklist, for your turn: nothing placed but the unknown Prize cards
+   *  and the opponent's placeholder Pokémon (docs/adding-plays.md, "Set-up boards"). */
+  newBoard(db: CardDb, decklist: readonly (readonly [string, number])[]): GameRecord
+  /** The cards placed on a set-up board; null for any other record, and once something was added
+   *  after the placing. */
+  placedCards(record: GameRecord): Placed[] | null
+  /** The set-up board with these cards placed and no others. Throws, saying why, when the table or a
+   *  deck can't hold them. */
+  placeCards(record: GameRecord, placed: Placed[]): GameRecord
+  /** What the cards' texts ask at `node` that the record doesn't say. `cards`: the record's
+   *  `analysisCards`. */
+  unstated(record: GameRecord, node: number | undefined, cards: string): Unstated[]
   /** Whether pasted text looks like a PTCG Live log. */
   isLiveLog(text: string): boolean
   /** Imports a PTCG Live log with your decklist and answers (docs/live-import.md). */
@@ -157,6 +171,15 @@ const solver: Solver = {
     JSON.parse(
       wasm.new_game(JSON.stringify(cardDataFor(db, decklist, '')), JSON.stringify(decklist)),
     ) as GameRecord,
+  newBoard: (db, decklist) =>
+    JSON.parse(
+      wasm.new_board(JSON.stringify(cardDataFor(db, decklist, '')), JSON.stringify(decklist)),
+    ) as GameRecord,
+  placedCards: (record) => JSON.parse(wasm.placed_cards(JSON.stringify(record))) as Placed[] | null,
+  placeCards: (record, placed) =>
+    JSON.parse(wasm.place_cards(JSON.stringify(record), JSON.stringify(placed))) as GameRecord,
+  unstated: (record, node, cards) =>
+    JSON.parse(wasm.unstated(JSON.stringify(record), node, cards)) as Unstated[],
   isLiveLog: (text) => wasm.is_live_log(text),
   importLive: (log, db, input) =>
     JSON.parse(

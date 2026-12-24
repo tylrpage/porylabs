@@ -180,13 +180,13 @@ fn by_hand(s: &Session, record: &Record, moves: Vec<Moved>) -> (Record, usize) {
     (record, at)
 }
 
-fn at(record: &Record, node: usize) -> Session<'static> {
+pub(super) fn at(record: &Record, node: usize) -> Session<'static> {
     Session::at(cards(), record.clone(), Some(node), Some(1), 1).unwrap()
 }
 
 /// The goal's odds at the node: the forward search's, the line rules' (the site's) and the exhaustive
 /// search's.
-fn odds_of(record: &Record, node: usize, goal: &Goal) -> [f64; 3] {
+pub(super) fn odds_of(record: &Record, node: usize, goal: &Goal) -> [f64; 3] {
     let asked = Question {
         node: Some(node),
         ..question(record, goal)

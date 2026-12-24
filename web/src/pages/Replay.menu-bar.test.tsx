@@ -152,7 +152,8 @@ describe('The menu bar', () => {
         await within(dialog).findByRole('region', { name: 'Import from PTCG Live' }),
       ).toBeVisible()
       expect(within(dialog).getByRole('region', { name: 'New game from a decklist' })).toBeVisible()
-      expect(within(dialog).getAllByRole('region')).toHaveLength(2)
+      expect(within(dialog).getByRole('region', { name: 'Set up a board' })).toBeVisible()
+      expect(within(dialog).getAllByRole('region')).toHaveLength(3)
       const zone = within(dialog).getByRole('region', { name: 'New game from a decklist' })
       fireEvent.change(within(zone).getByRole('textbox', { name: 'Decklist' }), {
         target: { value: alakazamDeck },

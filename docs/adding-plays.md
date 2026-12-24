@@ -5,7 +5,7 @@ changing the table by hand, setting up a board for a question, and recording a g
 it. Settled with the owner (grill, 2026-12-22/23); why it isn't Explore again:
 [ADR 0018](adr/0018-adding-plays-to-a-record.md). Milestones M9.1 to M9.3 in `ROADMAP.md`.
 Built so far: damage counters, moving cards and Special Conditions by hand, and naming an unknown card
-("By hand", Built), and goals on a branch ("Branches and fixes").
+("By hand", Built), goals on a branch ("Branches and fixes"), and a board set up from a decklist ("Set-up boards", Built).
 
 It is one feature: **adding actions to a record from the node you're on**. Trying another play,
 setting up a question and recording a game differ only in where you start and who picks the draws.
@@ -190,6 +190,29 @@ In the record it is still a new game (`docs/game-format.md`, "Start"): the first
 everything. The queries must be able to answer from that action (what came into play when, the two
 switches).
 
+**Built: a new board from a decklist** (M9.1 06). New has **Set up a board**; Rust's `game::new_board`,
+`place_cards` and `placed_cards` (`game/set_up.rs`) make the record, and `web/src/replay/setUp.ts` says what a
+tapped place takes.
+- **The action** is `setUp`, all its cards `fromDeck` changes. It belongs to a turn before the one it leaves the
+  board in, so every question about this turn (what was played, attached, evolved, used) and about when a Pokémon
+  came into play is answered by the queries as they are. Nothing asks whether a board was set up.
+- **Place** is the tool a new board opens with. A tap opens the place's cards: what is there, to take off, and what
+  can go there, from what is left of your decklist or, for the opponent, from every Standard card. On a Pokémon:
+  its Evolutions, Energy and Tools. An evolved Pokémon can be placed without the cards under it.
+- **The prizes** start as 6 unknown cards. Placing one says which one of them is; taking an unknown one off
+  means fewer are left. Until they are placed they are weighed as in any game before a deck search.
+- **It can change** until something is added after it, by hand too (damage, conditions). Undo that and it can again.
+  A goal on the board is asked again after each change.
+- **What isn't stated** is found by one question, `queries::knows_turn`: does the record hold anything from before
+  that turn's end? Where it doesn't:
+  - a text that asks about a **Knock Out last turn** can't be used (`Reason::NotStated`), and the odds leave it out;
+  - an **attack that may have been used last turn**, whose effect would last into this one, counts as not used. It
+    is listed only for a Pokémon that has been Active since the placing.
+
+  Both are listed on the Calculate tab (`Session::unstated`), over the goals. They go once a whole turn was played.
+- The board is shown as your turn 2 with you first: a turn that is neither player's first.
+- Calculate waits for your Active Pokémon.
+
 ## When analysis is off
 
 It says why, and what would turn it on:
@@ -251,4 +274,3 @@ nothing waits for it.
 
 - How a record holds "one of these unknown cards, not sure which" without a guess (ADR 0001).
 - An all-seeing record with unknown cards in it, for a game recorded from both perspectives.
-- The first action of a set-up board.

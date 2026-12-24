@@ -352,28 +352,36 @@ pub fn knocked_out_by_attack_damage(state: &State, pokemon: Id, at: usize) -> Op
 /// it's `player`'s turn, else the one before that), in any way. Not one in Pokémon Checkup
 /// after it: Checkup is between turns ("Poison damage takes place in between turns",
 /// [TPCi Rules Team, 2015-02-05](https://compendium.pokegym.net/ruling/1184/), Teammates).
-pub fn knocked_out_last_turn(state: &State, player: Player) -> bool {
+/// `None`: the record doesn't say, as it doesn't hold that turn (`knows_turn`).
+pub fn knocked_out_last_turn(state: &State, player: Player) -> Option<bool> {
     if let Some(settled) = state.settled() {
         return settled.knocked_out[player as usize];
     }
     let Some(turn_player) = state.turn_player() else {
-        return false;
+        return Some(false);
     };
     let back = if turn_player == player { 1 } else { 2 };
     let Some(theirs) = state.turn.checked_sub(back).filter(|&t| t > 0) else {
-        return false;
+        return Some(false);
     };
     let mut ended = false;
     for step in state.history.iter().filter(|step| step.turn == theirs) {
         match step.action.kind {
             ActionKind::EndTurn { .. } => ended = true,
             ActionKind::KnockOut { pokemon } if !ended && owner_named(state, pokemon) == Some(player) => {
-                return true;
+                return Some(true);
             }
             _ => {}
         }
     }
-    false
+    knows_turn(state, theirs).then_some(false)
+}
+
+/// Whether the record holds global turn `turn` from its start, so that what isn't in its history didn't
+/// happen: something in the history came before it. A game holds every turn; a record whose first action
+/// is of a later turn doesn't hold that turn or the ones before.
+pub fn knows_turn(state: &State, turn: u32) -> bool {
+    state.history.first().is_none_or(|step| step.turn < turn)
 }
 
 /// What the player's unknown cards could be: `deck` (their deck at the start) less every
@@ -970,25 +978,25 @@ mod tests {
         fn a_knock_out_by_an_attack_is_during_the_attackers_turn() {
             let (w, _) = Written::new().attack(damage).knock_out();
             // During your own turn, their last turn is before it.
-            assert!(!knocked_out_last_turn(&w.state(), 1));
+            assert_eq!(knocked_out_last_turn(&w.state(), 1), Some(false));
             let w = w.end_turn(0).start_turn(1);
-            assert!(knocked_out_last_turn(&w.state(), 1));
+            assert_eq!(knocked_out_last_turn(&w.state(), 1), Some(true));
             // Not yours: none of your Pokémon were Knocked Out.
-            assert!(!knocked_out_last_turn(&w.state(), 0));
+            assert_eq!(knocked_out_last_turn(&w.state(), 0), Some(false));
         }
 
         #[test]
         fn a_knock_out_by_counters_from_an_attacks_text_is_during_the_turn_too() {
             let (w, _) = Written::new().attack(counters).knock_out();
             let w = w.end_turn(0).start_turn(1);
-            assert!(knocked_out_last_turn(&w.state(), 1));
+            assert_eq!(knocked_out_last_turn(&w.state(), 1), Some(true));
         }
 
         #[test]
         fn a_knock_out_in_checkup_is_between_turns_not_during_the_last_turn() {
             let (w, _) = Written::new().end_turn(0).checkup().knock_out();
             let w = w.start_turn(1);
-            assert!(!knocked_out_last_turn(&w.state(), 1));
+            assert_eq!(knocked_out_last_turn(&w.state(), 1), Some(false));
         }
 
         #[test]
@@ -1001,7 +1009,7 @@ mod tests {
                 .start_turn(0)
                 .end_turn(0)
                 .start_turn(1);
-            assert!(!knocked_out_last_turn(&w.state(), 1));
+            assert_eq!(knocked_out_last_turn(&w.state(), 1), Some(false));
         }
     }
 }

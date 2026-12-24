@@ -23,4 +23,4 @@ from?: number, } | { "type": "checkup" } | { "type": "knockOut", pokemon: number
 /**
  * `null` for a tie.
  */
-winner: number | null, reason: EndReason, } | { "type": "byHand" }) & { flag?: Flag, };
+winner: number | null, reason: EndReason, } | { "type": "byHand" } | { "type": "setUp", player: number, }) & { flag?: Flag, };

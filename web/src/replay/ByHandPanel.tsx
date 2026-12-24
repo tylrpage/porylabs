@@ -38,9 +38,11 @@ export function ByHandBar({
           ? heldName
             ? `Special Conditions: ${heldName}`
             : 'Special Conditions: no Active Pokémon'
-          : tool.held === null
-            ? 'Move: tap a card or a pile'
-            : `${heldName}: ${tool.held.askDeck ? 'where in the deck?' : 'tap where it goes'}`
+          : tool.tool === 'place'
+            ? 'Set up: tap a place to put cards there'
+            : tool.held === null
+              ? 'Move: tap a card or a pile'
+              : `${heldName}: ${tool.held.askDeck ? 'where in the deck?' : 'tap where it goes'}`
   return (
     <div className="by-hand-bar">
       <output>
@@ -77,6 +79,7 @@ export default function ByHandPanel({
   onCondition,
   conditionsFor,
   onUndo,
+  placing,
 }: {
   tool: ByHandTool | null
   onTool(tool: ByHandTool | null): void
@@ -87,7 +90,7 @@ export default function ByHandPanel({
   /** Opens the held card's close-up. */
   onLook(): void
   /** Asks which card the held one is. */
-  onName(): void
+  onName?(): void
   /** The Active Pokémon the Conditions tool is for. */
   active: Pokemon | null
   /** Puts a Special Condition on it, or takes it off. */
@@ -96,6 +99,8 @@ export default function ByHandPanel({
   conditionsFor: number
   /** Takes back the last change; none when there is none on the line shown. */
   onUndo?: () => void
+  /** A set-up board's Place tool: the spots with no place to tap, or why it is off. */
+  placing?: { spots: { label: string; open(): void }[] } | { off(): void }
 }) {
   const toggle = (pressed: boolean, label: ReactNode, onClick: () => void, key?: number) => (
     <button key={key} type="button" className="by-hand" aria-pressed={pressed} onClick={onClick}>
@@ -117,6 +122,12 @@ export default function ByHandPanel({
         </button>
       </div>
       <fieldset className="by-hand-row" aria-label="Tools">
+        {placing &&
+          toggle(tool?.tool === 'place', 'Place', () =>
+            'off' in placing
+              ? placing.off()
+              : onTool(tool?.tool === 'place' ? null : { tool: 'place' }),
+          )}
         {toggle(tool?.tool === 'move', 'Move', () =>
           onTool(tool?.tool === 'move' ? null : { tool: 'move', held: null }),
         )}
@@ -138,7 +149,9 @@ export default function ByHandPanel({
               : 'Held card'
             : tool?.tool === 'conditions'
               ? 'Special Conditions'
-              : 'Amount'
+              : tool?.tool === 'place'
+                ? 'More places'
+                : 'Amount'
         }
       >
         {held?.askDeck && DECK_PLACES.map(({ label, to }) => action(label, () => onMove(to)))}
@@ -149,12 +162,16 @@ export default function ByHandPanel({
             )}
             {held.taken.from === 'pokemon' && action('Cards on it', onCardsOn)}
             {held.print !== null && action('Look', onLook)}
-            {held.print === null && held.alike.length > 0 && action('Name it', onName)}
+            {held.print === null && held.alike.length > 0 && onName && action('Name it', onName)}
             {/* Not on the board while empty, and a full Bench leaves no room to tap. */}
             {action('Lost Zone', () => onMove({ zone: 'lostZone' }))}
             {action('Bench', () => onMove({ zone: 'bench' }))}
           </>
         )}
+        {tool?.tool === 'place' &&
+          placing &&
+          'spots' in placing &&
+          placing.spots.map(({ label, open }) => action(label, open))}
         {tool?.tool === 'conditions' &&
           active &&
           CONDITION_KINDS.map((kind, i) => {

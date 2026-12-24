@@ -3,7 +3,7 @@
 use crate::cards;
 use crate::engine::Session;
 use crate::game::action::{ChangeKind, Zone};
-use crate::game::queries::prizes_remaining;
+use crate::game::queries::{knocked_out_last_turn, prizes_remaining};
 use crate::game::{Id, Player};
 
 use super::filter::{Filter, Type};
@@ -61,7 +61,8 @@ impl Condition {
                 .as_ref()
                 .is_some_and(|pk| pk.stack.contains(&source)),
             Condition::PrizesRemaining { whose, n } => prizes_remaining(&s.state, whose.of(player)) == n,
-            Condition::KnockedOutLastTurn => crate::game::queries::knocked_out_last_turn(&s.state, player),
+            // Not known counts on nothing; what asks it is refused first (`is_stated`).
+            Condition::KnockedOutLastTurn => knocked_out_last_turn(&s.state, player) == Some(true),
             Condition::PrizesAtMost { whose, n } => prizes_remaining(&s.state, whose.of(player)) <= n,
             Condition::DrewCards => s.building.as_ref().is_some_and(|b| {
                 b.action.changes.iter().any(
@@ -153,11 +154,23 @@ impl Condition {
         }
     }
 
+    /// Whether the record says if the condition holds: one that asks of an earlier turn may not be
+    /// answered (`queries::knows_turn`).
+    pub fn is_stated(&self, state: &crate::game::State, player: Player) -> bool {
+        match self {
+            Condition::KnockedOutLastTurn => knocked_out_last_turn(state, player).is_some(),
+            _ => {
+                debug_assert!(!self.is_fixed_for_the_turn(), "{self:?}");
+                true
+            }
+        }
+    }
+
     /// Whether the condition, for `player`'s card, holds now, when it is fixed for the turn
     /// (`is_fixed_for_the_turn`); `None` when it may change during the turn.
     pub fn fixed_for_the_turn(&self, state: &crate::game::State, player: Player) -> Option<bool> {
         match self {
-            Condition::KnockedOutLastTurn => Some(crate::game::queries::knocked_out_last_turn(state, player)),
+            Condition::KnockedOutLastTurn => Some(knocked_out_last_turn(state, player) == Some(true)),
             _ => {
                 debug_assert!(!self.is_fixed_for_the_turn(), "{self:?}");
                 None
@@ -172,7 +185,7 @@ impl Condition {
                 false
             }
             // The history is public and no step changes it.
-            Condition::KnockedOutLastTurn => !crate::game::queries::knocked_out_last_turn(&s.state, player),
+            Condition::KnockedOutLastTurn => knocked_out_last_turn(&s.state, player) != Some(true),
             Condition::DrewCards => s.state.players[player as usize].deck.size() == 0,
             // The table is public, but a step before this one may change it.
             Condition::InPlay { .. }

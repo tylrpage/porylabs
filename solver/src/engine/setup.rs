@@ -16,7 +16,7 @@ use crate::game::action::{ActionKind, ChangeKind, Coin, DeckPos, Loc, NewCard, Z
 use crate::game::queries::bench_limit;
 use crate::game::record::Contents;
 use crate::game::record::PLACEHOLDER;
-use crate::game::state::Deck;
+use crate::game::state::{Deck, Phase};
 use crate::game::{Id, Player, Viewer};
 
 use super::{
@@ -32,6 +32,10 @@ const PRIZES: u32 = 6;
 /// The next setup step, from the history; `None` once the setup is done.
 pub(super) fn next(s: &Session) -> Option<Step> {
     let state = &s.state;
+    // Nothing of a setup is left once a turn is on: a set-up board starts in one.
+    if state.phase != Phase::Setup {
+        return None;
+    }
     let done = |f: &dyn Fn(&ActionKind) -> bool| state.history.iter().any(|h| f(&h.action.kind));
     let flip = state.history.iter().find_map(|h| match h.action.kind {
         ActionKind::OpeningCoinFlip { winner, .. } => Some(winner),

@@ -11,6 +11,7 @@ pub mod past;
 pub mod project;
 pub mod queries;
 pub mod record;
+pub mod set_up;
 pub mod state;
 
 pub use action::{Action, ActionKind, Change, ChangeKind, Loc, NewCard, Zone};
@@ -20,4 +21,5 @@ pub use knowledge::{Knowledge, Viewpoint, knowledge, knowledge_for};
 pub use naming::{name_card, unname_card};
 pub use project::{as_they_knew_it, project};
 pub use record::{Id, Player, Print, Record, RecordError, Viewer};
+pub use set_up::{Placed, new_board, place_cards, placed_cards};
 pub use state::State;

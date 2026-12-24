@@ -185,6 +185,25 @@ pub enum ActionKind {
     /// A change by hand (`docs/adding-plays.md`): the player wrote its changes, outside the
     /// rules. No player: it is no one's play, and uses none of the turn's limits.
     ByHand,
+    /// The first action of a board set up for a question (`docs/adding-plays.md`, "Set-up boards"): it
+    /// places every card, at the end of the turn before `player`'s, so all of it has been there since an
+    /// earlier turn. The turn it leaves the game in is `player`'s, after their draw, and neither player's
+    /// first. What it doesn't state of the turns before is not known (`queries::knows_turn`).
+    SetUp {
+        player: Player,
+    },
+}
+
+impl ActionKind {
+    /// Whether the action sets out `player`'s Prize cards: what they see go into their deck after it is
+    /// no Prize card.
+    pub fn sets_prizes(&self, player: Player) -> bool {
+        match self {
+            ActionKind::SetPrizes { player: p } => *p == player,
+            ActionKind::SetUp { .. } => true,
+            _ => false,
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]

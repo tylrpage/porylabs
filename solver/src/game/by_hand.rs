@@ -995,10 +995,10 @@ mod tests {
             note: Note::default(),
         });
         apply_action(&mut state, record.nodes.len(), &start).unwrap();
-        assert!(knocked_out_last_turn(&state, 1));
-        assert!(!knocked_out_last_turn(&state, 0));
+        assert_eq!(knocked_out_last_turn(&state, 1), Some(true));
+        assert_eq!(knocked_out_last_turn(&state, 0), Some(false));
         state.settle();
-        assert!(knocked_out_last_turn(&state, 1));
+        assert_eq!(knocked_out_last_turn(&state, 1), Some(true));
     }
 
     #[test]

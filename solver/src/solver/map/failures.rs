@@ -132,7 +132,7 @@ pub(crate) fn sort(reason: Reason) -> Sort {
         // Ability of one that hasn't used it.
         PutIntoPlayThisTurn | EvolvedThisTurn | DevolvedThisTurn | AbilityAlreadyUsed => Sort::NeedOfPlay,
         // The card's own text: its condition, or what it would do on the board.
-        ConditionNotMet | WouldHaveNoEffect => Sort::NeedOfPlay,
+        ConditionNotMet | NotStated | WouldHaveNoEffect => Sort::NeedOfPlay,
         // The card file gives no effect for it, or the Ability fires on its own: a play the
         // map can't propose yet.
         StadiumUnsupported | AttackUnsupported | AbilityUnsupported | TriggeredAbility => Sort::NeedOfPlay,
@@ -172,7 +172,7 @@ mod tests {
             RetreatCostNotMet | NoStadium | SameStadiumInPlay | NoRoomForTool => Sort::NeedOfPlay,
             AttackCostNotMet | DoesNotEvolveFrom | NotATrainer | NoAbility => Sort::NeedOfPlay,
             PutIntoPlayThisTurn | EvolvedThisTurn | DevolvedThisTurn | AbilityAlreadyUsed => Sort::NeedOfPlay,
-            ConditionNotMet | WouldHaveNoEffect => Sort::NeedOfPlay,
+            ConditionNotMet | NotStated | WouldHaveNoEffect => Sort::NeedOfPlay,
             StadiumUnsupported | AttackUnsupported | AbilityUnsupported | TriggeredAbility => {
                 Sort::NeedOfPlay
             }
@@ -187,7 +187,7 @@ mod tests {
     }
 
     /// Every `Reason`, in its declaration order.
-    const ALL: [Reason; 47] = [
+    const ALL: [Reason; 48] = [
         NotNow,
         NotAnOption,
         TooFew,
@@ -223,6 +223,7 @@ mod tests {
         AbilityUnsupported,
         NotATrainer,
         ConditionNotMet,
+        NotStated,
         WouldHaveNoEffect,
         NoAbility,
         AbilityAlreadyUsed,

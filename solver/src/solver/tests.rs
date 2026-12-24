@@ -80,6 +80,7 @@ mod report;
 mod requirement_ways;
 mod run_away_draw;
 mod same_copy;
+mod set_up_boards;
 mod setup;
 mod several_energy;
 mod several_wanted;

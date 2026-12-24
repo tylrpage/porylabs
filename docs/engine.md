@@ -1219,6 +1219,10 @@ The goal is every card supported; unsupported is the fallback, not a plan.
   `byHand` action of its own with free changes (`game::add_by_hand`,
   `game::move_by_hand`). They fire no triggers: what an Ability or a Tool would do is done by hand too. Analysis after one runs as usual, with no asterisk. Spec:
   `docs/adding-plays.md`.
+- **What the record doesn't state** (M9.1 06, `engine/unstated.rs`): a script with a condition about a turn the
+  record doesn't hold (a set-up board's last turn) is refused with `NotStated`, before anything else about it is
+  checked. `Session::unstated` lists every text that asks one, and the attacks that may have been used and would last
+  into this turn.
 - **Passive opponent**: when a solver run starts from a decklist alone, the
   opponent has a 60-card deck: 59 unknown cards (7 in hand, 6 prized, 46 in the deck) and a
   **placeholder Pokémon** in the Active Spot, and takes every turn as draw then end turn. The
@@ -1236,3 +1240,4 @@ Added with the code that first writes them:
   deck it comes out of (M4 02; `docs/game-format.md`, "State").
 - `byHand`, the action for changes by hand, with free changes (M9.1 02).
 - `nameCard`, the change that names an unknown card for the record (M9.1 04).
+- `setUp`, the action that places the cards of a set-up board (M9.1 06).

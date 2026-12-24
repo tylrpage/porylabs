@@ -9,6 +9,7 @@ import type { NoWay } from '../game/types/NoWay'
 import type { Out } from '../game/types/Out'
 import type { Outs } from '../game/types/Outs'
 import type { Thinning } from '../game/types/Thinning'
+import type { Unstated } from '../game/types/Unstated'
 import { isUnsupported } from '../cards/support.ts'
 import type { DeckEntry } from '../deck/parse.ts'
 import { wholePercent } from '../odds/format.ts'
@@ -84,11 +85,15 @@ export type AnalysisPlace =
       entries: DeckEntry[]
       /** At node 0 or an import's setup node; null in a turn. */
       setup: SetupPlace | null
+      /** What the cards' texts ask that the record doesn't say. */
+      unstated: Unstated[]
       onFind(parts: ResolvedPart[][], groups: ReplayGroup[], when: GoalWhen): void
     }
   | { kind: 'notYourTurn'; jump: { label: string; go(): void } | null }
   /** A change by hand made after the turn ended doesn't fit before its end. */
   | { kind: 'unfit' }
+  /** A set-up board with no Active Pokémon of yours yet. */
+  | { kind: 'noActive' }
   /** An import still at its questions. */
   | { kind: 'importing' }
 
@@ -187,6 +192,13 @@ export default function Analysis({
         {moreGoals}
       </div>
     )
+  if (place.kind === 'noActive')
+    return (
+      <div className="analysis">
+        <p>Place your Active Pokémon first: Calculate works from there.</p>
+        {moreGoals}
+      </div>
+    )
   if (place.kind === 'notYourTurn')
     return (
       <div className="analysis">
@@ -212,6 +224,7 @@ export default function Analysis({
         Calculate is in beta: it doesn't find every line, and many cards aren't supported yet.
         Unsupported cards are marked <UnsupportedIcon />.
       </p>
+      <UnstatedNote unstated={place.unstated} supportDb={supportDb} />
       {goals.length === 0 && <p>Ask how likely you were to reach a goal from here, and how.</p>}
       {goals.map((view) => {
         const id = view.goal.id
@@ -277,6 +290,30 @@ export default function Analysis({
         </Dialog>
       )}
     </div>
+  )
+}
+
+/** What the cards' texts ask of earlier turns that the record doesn't say, and what the odds do about
+ *  it: never a silent "no". */
+function UnstatedNote({ unstated, supportDb }: { unstated: Unstated[]; supportDb: CardDb | null }) {
+  if (unstated.length === 0 || !supportDb) return null
+  return (
+    <section className="unstated small" aria-label="Not known on this board">
+      <p>This board doesn&apos;t say what happened on earlier turns:</p>
+      <ul>
+        {unstated.map(({ card, part, fact }) => {
+          const name = supportDb.cardOfPrint(card)?.name ?? supportDb.printLabel(card)
+          return (
+            <li key={`${card} ${part ?? ''} ${fact}`}>
+              <strong>{part ? `${name}'s ${part}` : name}</strong>
+              {fact === 'knockedOutLastTurn'
+                ? ': asks if a Pokémon was Knocked Out last turn. The odds don’t use it.'
+                : ': would still have an effect if used last turn. The odds take it as not used.'}
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 

@@ -1,5 +1,5 @@
-// The New options: a PTCG Live log (with your decklist) to import, a new game from a
-// decklist (off for now: features.ts), side by side
+// The New options: a PTCG Live log (with your decklist) to import, a board to set up from a
+// decklist, a new game from a decklist (off for now: features.ts), side by side
 // (docs/live-import.md, The flow; docs/replay-viewer.md, Getting in and out).
 import { useEffect, useId, useMemo, useState } from 'react'
 import type { CardDb } from '../cards/db.ts'
@@ -7,7 +7,7 @@ import Problems from '../components/Problems.tsx'
 import { parseDecklist, type Problem } from '../deck/parse.ts'
 import { DECK_SIZE, validateDeck } from '../deck/validate.ts'
 import { LIVE_SAMPLES } from '../game/samples.ts'
-import { importRunner, type LogNeed, type Solver } from '../game/solver.ts'
+import { importRunner, type GameRecord, type LogNeed, type Solver } from '../game/solver.ts'
 import { NEW_FROM_DECKLIST } from './features.ts'
 import type { Session } from './session.ts'
 import { fitsLog, useReplayDecks, type ReplayDeck } from './replayDecks.ts'
@@ -27,21 +27,42 @@ export default function ImportStart({
   return (
     <div className="import-start">
       <LiveZone db={db} solver={solver} decks={decks} onOpen={onOpen} />
-      {NEW_FROM_DECKLIST && <DecklistZone db={db} solver={solver} decks={decks} onOpen={onOpen} />}
+      <DecklistZone
+        db={db}
+        title="Set up a board"
+        about="Place the cards of a position from your decklist, then ask for the odds of a goal this turn."
+        make={(decklist) => solver.newBoard(db, decklist)}
+        decks={decks}
+        onOpen={onOpen}
+      />
+      {NEW_FROM_DECKLIST && (
+        <DecklistZone
+          db={db}
+          title="New game from a decklist"
+          about="A new game from your decklist, before the opening hand: ask how likely your setup is."
+          make={(decklist) => solver.newGame(db, decklist)}
+          decks={decks}
+          onOpen={onOpen}
+        />
+      )}
     </div>
   )
 }
 
-/** New from a decklist: a Replay whose record is node 0 of a new game (setup odds start here).
- *  Every Saved Replay's deck can fill the box. */
+/** New from a decklist: a Replay whose record `make` starts from it. Every Saved Replay's deck can fill
+ *  the box. */
 function DecklistZone({
   db,
-  solver,
+  title,
+  about,
+  make,
   decks,
   onOpen,
 }: {
   db: CardDb
-  solver: Solver
+  title: string
+  about: string
+  make(decklist: [string, number][]): GameRecord
   decks: ReplayDeck[]
   onOpen(session: Session): void
 }) {
@@ -67,14 +88,14 @@ function DecklistZone({
     const decklist = parsed.lines.map((l) => [l.printId, l.count] as [string, number])
     onOpen({
       kind: 'replay',
-      replay: { record: solver.newGame(db, decklist), notes: [], goals: [] },
+      replay: { record: make(decklist), notes: [], goals: [] },
     })
   }
 
   return (
     <section className="import-zone cut" aria-labelledby={`${id}-h`}>
       <div className="zone-head">
-        <h2 id={`${id}-h`}>New game from a decklist</h2>
+        <h2 id={`${id}-h`}>{title}</h2>
         <ReplayDeckSelect
           decks={decks}
           onPick={(d) => {
@@ -83,9 +104,7 @@ function DecklistZone({
           }}
         />
       </div>
-      <p className="muted small">
-        A new game from your decklist, before the opening hand: ask how likely your setup is.
-      </p>
+      <p className="muted small">{about}</p>
       <textarea
         className="decklist-input"
         aria-label="Decklist"

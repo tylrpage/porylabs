@@ -160,7 +160,10 @@ fn a_playable_unfair_stamp_is_played_as_a_shuffle_and_draw_and_matches_the_refer
     // nothing else draws, so the line rules' one line is the Stamp, valued by its draw groups
     // as a shuffle-and-draw Supporter's is; the reference search tries every line.
     let s = stamp_playable();
-    assert!(crate::game::queries::knocked_out_last_turn(s.state(), 0));
+    assert_eq!(
+        crate::game::queries::knocked_out_last_turn(s.state(), 0),
+        Some(true)
+    );
     assert!(testing::in_hand(&s, RIOLU).is_empty());
     let goal = in_hand(RIOLU, 1);
     let started = std::time::Instant::now();

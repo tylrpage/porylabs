@@ -44,6 +44,7 @@ pub(super) fn next(s: &Session) -> Option<Step> {
         matches!(
             e.action.kind,
             ActionKind::RevealStart
+                | ActionKind::SetUp { .. }
                 | ActionKind::StartTurn { .. }
                 | ActionKind::Attack { .. }
                 | ActionKind::EndTurn { .. }
@@ -671,8 +672,12 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
             if attack_locked(s, player, attack) {
                 return Err(Reason::AttackLockedOut);
             }
-            if attack_script(s, player, attack).is_none() {
-                return Err(Reason::AttackUnsupported);
+            match attack_script(s, player, attack) {
+                None => return Err(Reason::AttackUnsupported),
+                Some(script) if !super::unstated::is_stated(s, player, &script) => {
+                    return Err(Reason::NotStated);
+                }
+                Some(_) => {}
             }
             if !cost_met(s, player, &attack_cost(s, player, attack)) {
                 return Err(Reason::AttackCostNotMet);
