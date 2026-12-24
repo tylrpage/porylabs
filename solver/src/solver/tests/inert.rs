@@ -324,6 +324,20 @@ fn a_step_the_player_may_leave_is_read_conservatively() {
 }
 
 #[test]
+fn a_search_that_puts_cards_on_top_of_the_deck_is_read_as_no_kind_a_reader_knows() {
+    // Ciphermaniac's Codebreaking and Academy at Night (#303): not cards put into play, into the hand
+    // or into the deck's pool. A search anywhere else is read as before.
+    use crate::cards::dsl::*;
+    let unknown = format!("{:?}", crate::engine::Effect::Unclassified.facts());
+    for from in [Deck, Hand] {
+        let on_top = search(from, any_card(), exactly(1), DeckTop);
+        assert_eq!(format!("{:?}", on_top.facts()), unknown, "{from:?}");
+    }
+    let to_hand = search(Deck, any_card(), exactly(1), Hand);
+    assert!(to_hand.facts().known && to_hand.facts().search.is_some());
+}
+
+#[test]
 fn a_pokemon_an_attach_or_devolve_reads_in_play_is_read_in_play() {
     // Energy Attach Item reads Benched Fighting Pokémon, Devolve Item evolved Fighting ones:
     // putting one into play can let them be used, so it's never a play that only moves a card

@@ -1621,6 +1621,8 @@ fn is_brought(case: &Case) -> bool {
             Spot::Bench => me.bench.iter().any(|pk| pk.stack.last().is_some_and(is)),
             Spot::Stack => pokemon.any(|pk| pk.stack.len() > 1 && pk.stack.last().is_some_and(is)),
             Spot::Attached => pokemon.any(|pk| pk.attached.iter().any(is)),
+            // One there already is among the others while the player looks through the deck.
+            Spot::DeckTop => me.deck.top.iter().any(is),
             Spot::DeckBottom => me.deck.bottom.iter().any(is),
             other => panic!("no effect takes a card of the deck to {other:?}: say how it is seen there"),
         }
@@ -1940,9 +1942,18 @@ fn a_search_played_to_shuffle_the_deck_takes_a_card_to_pay_with() {
     assert!(close(odds, 7.0 / 22.0), "{odds}");
 }
 
+/// The cards whose text isn't read: the Unclassified Item; until #319 describes it, those that put cards
+/// on top of the deck; and until #321, those with a step the player may leave.
+const NOT_READ: [&str; 5] = [
+    UNCLASSIFIED_ITEM,
+    CIPHERMANIACS_CODEBREAKING,
+    ACADEMY_AT_NIGHT,
+    MAY_DISCARD_ITEM,
+    MAY_DISCARD_POKEMON,
+];
+
 /// No odds are wrong, and few questions are too big to ask. The only card files with a text not
-/// read are the Unclassified Item's and, until #321, those with a step the player may leave: a word that comes
-/// to be not known shows here.
+/// read are those of `NOT_READ`: a word that comes to be not known shows here.
 pub(super) fn assert_right(out: &Checked) {
     report(problems(out, out.questions / 10));
 }
@@ -1958,8 +1969,7 @@ fn report(problems: Vec<String>) {
 
 /// Everything wrong with a run, each with its questions, wrong odds first: one kind never hides another.
 fn problems(out: &Checked, most_too_big: usize) -> Vec<String> {
-    let unread = [UNCLASSIFIED_ITEM, MAY_DISCARD_ITEM, MAY_DISCARD_POKEMON];
-    let unread = unread.map(|card| format!("without [\"{card}\"]"));
+    let unread = NOT_READ.map(|card| format!("without [\"{card}\"]"));
     let other = |what: &&String| !unread.iter().any(|card| what.ends_with(card));
     let not_known: Vec<&String> = out.left_out.iter().filter(other).collect();
     let too_big = if out.too_big.len() > most_too_big {

@@ -280,7 +280,9 @@ default for who sees it: `draw` → owner, `fromDeck` → `seen` (into prizes: n
 face down; into a public zone: everyone), `reveal` → `to`. When a card the player hadn't
 seen enters a public zone or their own hand or pending zone (a prize taken, the opponent's
 played card), projection adds a `reveal` (to `all` or to the player), so the projected
-record still folds. The opponent's decklist is dropped.
+record still folds. When some but not all of the opponent's hand goes into their deck (a `toDeck`:
+Academy at Night), projection first adds a `conceal` of the cards of that hand the player knew: any
+of them may be the one that went. The opponent's decklist is dropped.
 
 **Both players** (M5): the replay viewer's union of the two projections: every identity
 either player saw, nothing neither saw (prizes before their owner's first deck search, an

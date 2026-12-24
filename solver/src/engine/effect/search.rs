@@ -1,4 +1,4 @@
-//! `Effect::Search`: the player looks through their deck or discard pile for cards.
+//! `Effect::Search`: the player looks through their deck, discard pile or hand for cards.
 
 use crate::engine::setup::at;
 use crate::engine::{Choice, ChoiceKind, EngineError, Input, Pause, Pick, Session};
@@ -8,7 +8,8 @@ use crate::game::{Id, Player};
 
 use super::shared::answer::cards_of;
 use super::shared::deck_search::{SearchDeck, new_cards};
-use super::shared::moving_cards::{discard_found, put_found, room};
+use super::shared::moving_cards::{discard_found, hand_found, put_found, room};
+use super::shared::on_top::PutOnTop;
 use super::shared::running::in_attack;
 use super::{Effect, Handler, another};
 
@@ -20,7 +21,7 @@ impl Handler for Search {
         &self,
         s: &Session,
         player: Player,
-        _card: Id,
+        card: Id,
         _before: &[Effect],
         effect: &Effect,
     ) -> bool {
@@ -32,6 +33,7 @@ impl Handler for Search {
         };
         match from {
             Zone::Discard => discard_found(s, player, filter).is_empty() || room(s, player, to) == 0,
+            Zone::Hand => hand_found(s, player, card, filter).is_empty() || room(s, player, to) == 0,
             _ => s.state.players[player as usize].deck.size() == 0 || room(s, player, to) == 0,
         }
     }
@@ -43,14 +45,21 @@ impl Handler for Search {
                 Ok(None)
             }
             Effect::Search {
-                from: Zone::Discard,
+                from: from @ (Zone::Discard | Zone::Hand),
                 ref filter,
                 count,
-                to: to @ (Zone::Hand | Zone::Deck),
+                to,
                 ..
-            } => {
-                // The discard pile is public: its cards have ids, so the options are cards.
-                let found = s.listed(|| discard_found(s, player, filter));
+            } if matches!(
+                (from, to),
+                (Zone::Discard, Zone::Hand | Zone::Deck) | (Zone::Hand, Zone::DeckTop)
+            ) =>
+            {
+                // The player sees these cards, and they have ids: the options are cards.
+                let found = s.listed(|| match from {
+                    Zone::Discard => discard_found(s, player, filter),
+                    _ => hand_found(s, player, Id::MAX, filter),
+                });
                 let max = count.max.min(found.len() as u32).min(room(s, player, to));
                 let min = count.least(in_attack(s)).min(max);
                 if max == 0 {
@@ -68,16 +77,16 @@ impl Handler for Search {
                 Ok(Some(Pause::Choice(choice)))
             }
             _ => Err(EngineError::Unsupported(
-                "a search of anything but the deck, or of the discard pile into anywhere but the hand or the deck",
+                "a search from or to a place it isn't built for",
             )),
         }
     }
 
-    /// Of a search of the discard pile.
+    /// Of a search of the discard pile or the hand.
     fn resume(
         &self,
         s: &mut Session,
-        _player: Player,
+        player: Player,
         effect: &Effect,
         input: Input,
     ) -> Result<(), EngineError> {
@@ -87,6 +96,10 @@ impl Handler for Search {
         let cards = cards_of(input);
         // "Up to": none chosen.
         if cards.is_empty() {
+            return Ok(());
+        }
+        if to == Zone::DeckTop {
+            s.queue.push_front(PutOnTop::step(player, cards));
             return Ok(());
         }
         put_found(s, cards, to)
@@ -123,6 +136,9 @@ impl Handler for Search {
             .min(room(s, player, to))
             .min(left);
         if max == 0 {
+            if to == Zone::DeckTop {
+                s.change(ChangeKind::Shuffle { player })?;
+            }
             return Ok(None);
         }
         let choice = Choice {
@@ -153,15 +169,24 @@ impl Handler for Search {
         let &Effect::Search { to, reveal, .. } = effect else {
             another(effect)
         };
-        if picks.is_empty() {
-            return Ok(());
+        // On top of the deck: the rest is shuffled first, whether or not a card was found.
+        let on_top = to == Zone::DeckTop;
+        if !picks.is_empty() {
+            let cards = new_cards(s, picks);
+            if on_top {
+                let ids = cards.iter().map(|c| c.id).collect();
+                s.queue.push_front(PutOnTop::step(player, ids));
+            }
+            s.change(ChangeKind::FromDeck {
+                player,
+                cards,
+                to: at(if on_top { Zone::Pending } else { to }),
+                seen: reveal.then_some(Seen::All),
+            })?;
         }
-        let cards = new_cards(s, picks);
-        s.change(ChangeKind::FromDeck {
-            player,
-            cards,
-            to: at(to),
-            seen: reveal.then_some(Seen::All),
-        })
+        match on_top {
+            true => s.change(ChangeKind::Shuffle { player }),
+            false => Ok(()),
+        }
     }
 }

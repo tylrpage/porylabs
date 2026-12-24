@@ -1,4 +1,4 @@
-//! Cards found in the discard pile, and where found cards go.
+//! Cards found in the discard pile or the hand, and where found cards go.
 
 use crate::engine::setup::at;
 use crate::engine::{EngineError, Session};
@@ -15,6 +15,16 @@ pub(in crate::engine) fn discard_found(s: &Session, player: Player, filter: &Fil
         .iter()
         .copied()
         .filter(|&id| passes(s, id, filter))
+        .collect()
+}
+
+/// The player's cards in hand that pass `filter`, in hand order, but for `card` (the one played).
+pub(in crate::engine) fn hand_found(s: &Session, player: Player, card: Id, filter: &Filter) -> Vec<Id> {
+    s.state.players[player as usize]
+        .hand
+        .iter()
+        .copied()
+        .filter(|&id| id != card && passes(s, id, filter))
         .collect()
 }
 

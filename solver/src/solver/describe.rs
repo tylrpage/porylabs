@@ -988,6 +988,9 @@ pub(crate) fn describe(effect: &Effect) -> Does<'_> {
             // What the opponent sees: nothing the goal reads.
             reveal: _,
         } => match searched(*from, *to) {
+            None if *to == Zone::DeckTop && matches!(from, Zone::Deck | Zone::Hand) => {
+                Does::not_known("cards put on top of the deck, in the order the player picks")
+            }
             Some((from, to)) => Does::moves([yours(filter, from, to, chosen(*count), count.max)]),
             None => Does::not_known(MOVED_ELSEWHERE),
         },

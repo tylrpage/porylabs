@@ -355,8 +355,11 @@ pub enum ChoiceKind {
     /// Which cards to discard for an effect (Ultra Ball's 2 other cards).
     Discard,
     /// Which of the cards a search found to take: from the deck one option per copy, by
-    /// print; from the discard pile, by card.
+    /// print; from the discard pile or the hand, by card.
     Search,
+    /// Which of the cards going on top of the deck goes next, from the top down: asked for one card
+    /// at a time, until one is left.
+    DeckOrder,
     /// Which of the player's Benched Pokémon (by its bottom card), e.g. to switch in.
     Benched,
     /// Which of the player's Pokémon in play (by its bottom card), e.g. Rare Candy's Basic.

@@ -99,6 +99,7 @@ fn project_action(
     begin_action(&mut progress.state, node, action)?;
     let face_down = face_down_now(&progress.state);
     for (c, change) in action.changes.iter().enumerate() {
+        changes.extend(conceal_hand(progress, change, viewer));
         if let Some(projected) = project_change(progress, change, viewer) {
             changes.push(projected);
         }
@@ -118,6 +119,33 @@ fn project_action(
         kind: action.kind.clone(),
         changes,
         note: action.note.clone(),
+    })
+}
+
+/// Some but not all cards of the other player's hand go into their deck (Academy at Night): the
+/// viewer doesn't see which, so any card of that hand they knew may be the one that went, and they
+/// know none of them now.
+fn conceal_hand(progress: &mut Progress, change: &Change, viewer: Player) -> Option<Change> {
+    let ChangeKind::ToDeck { cards, .. } = &change.kind else {
+        return None;
+    };
+    let hand = &progress.state.players[1 - viewer as usize].hand;
+    let some = cards.iter().any(|id| hand.contains(id));
+    if !some || hand.iter().all(|id| cards.contains(id)) {
+        return None;
+    }
+    let known: Vec<Id> = hand
+        .iter()
+        .copied()
+        .filter(|id| progress.known.contains(id))
+        .collect();
+    if known.is_empty() {
+        return None;
+    }
+    progress.known.retain(|id| !known.contains(id));
+    Some(Change {
+        kind: ChangeKind::Conceal { cards: known },
+        note: Note::default(),
     })
 }
 

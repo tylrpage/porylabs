@@ -6,7 +6,8 @@ use crate::game::action::{ChangeKind, Zone};
 use crate::game::{Id, Player};
 
 use super::shared::answer::cards_of;
-use super::shared::filter::{Filter, passes};
+use super::shared::filter::Filter;
+use super::shared::moving_cards::hand_found;
 use super::shared::running::in_attack;
 use super::{Effect, Handler, another};
 
@@ -59,14 +60,7 @@ impl Handler for Discard {
         if from != Zone::Hand {
             return Err(EngineError::Unsupported("a discard from anywhere but the hand"));
         }
-        let hand: Vec<Id> = s.listed(|| {
-            s.state.players[player as usize]
-                .hand
-                .iter()
-                .copied()
-                .filter(|&id| passes(s, id, filter))
-                .collect()
-        });
+        let hand = s.listed(|| hand_found(s, player, Id::MAX, filter));
         // A cost is checked before (`can_pay`); an attack's discard takes what it can.
         let max = count.max.min(hand.len() as u32);
         let min = count.least(in_attack(s)).min(max);
@@ -103,11 +97,7 @@ impl Handler for Discard {
 
 /// How many of the player's other cards in hand pass `filter` (`card` is the one played).
 fn discardable(s: &Session, player: Player, card: Id, filter: &Filter) -> u32 {
-    s.state.players[player as usize]
-        .hand
-        .iter()
-        .filter(|&&id| id != card && passes(s, id, filter))
-        .count() as u32
+    hand_found(s, player, card, filter).len() as u32
 }
 
 fn discard(s: &mut Session, cards: Vec<Id>) -> Result<(), EngineError> {

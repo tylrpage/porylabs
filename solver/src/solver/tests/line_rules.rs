@@ -162,6 +162,39 @@ fn a_card_no_line_rule_classifies_is_listed_under_not_considered_and_never_playe
 }
 
 #[test]
+fn a_card_that_puts_cards_on_top_of_the_deck_is_not_considered_and_never_played() {
+    // Ciphermaniac's Codebreaking puts Riolu on top of the deck, never in the hand this turn.
+    for card in [CIPHERMANIACS_CODEBREAKING, ACADEMY_AT_NIGHT] {
+        let deck = contents(&[
+            (RIOLU, 3),
+            (MAKUHITA, 8),
+            (card, 1),
+            (POKE_PAD, 1),
+            (FIGHTING_GONG, 1),
+        ]);
+        let hand = [
+            MAKUHITA,
+            POKE_PAD,
+            card,
+            FIGHTING_GONG,
+            MAKUHITA,
+            MAKUHITA,
+            MAKUHITA,
+        ];
+        let deck = [deck, contents(&[(PSYCHIC, 20)])].concat();
+        let mut s = your_turn_1_going_second(deck, &hand, 0, &[PSYCHIC; 6], PSYCHIC);
+        play_first(&mut s, POKE_PAD);
+        let goal = in_hand(RIOLU, 1);
+        let (odds, plays) = odds_and_plays(&s, &goal);
+        assert_eq!((odds, plays), (1.0, vec![FIGHTING_GONG.to_string()]));
+        let GoalAnswer::Odds { not_considered, .. } = answer(&s, &goal) else {
+            panic!("already true");
+        };
+        assert_eq!(not_considered, [card]);
+    }
+}
+
+#[test]
 fn a_step_the_engine_refuses_is_an_error_naming_the_card_and_the_step() {
     // Ultra Ball played, then its discard answered with no cards: the engine refuses it.
     let mut s = after_a_first_search([ULTRA_BALL, PSYCHIC, PSYCHIC, FIGHTING, FIGHTING]);

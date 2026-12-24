@@ -25,7 +25,8 @@ What a card may do now, what it costs and which cards it takes at least are the 
 - `you_may`: **not known**: a step the player may leave, and what follows "If you do"
 - `if_you_do`: **not known**: a step the player may leave, and what follows "If you do"
 - `discard` from `Deck`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Discard`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
-- `search` `Hand` to anywhere, `Deck` to anywhere else, `DeckTop` to anywhere, `DeckBottom` to anywhere, `Active` to anywhere, `Bench` to anywhere, `Discard` to anywhere else, `Prizes` to anywhere, `LostZone` to anywhere, `Stadium` to anywhere, `Pending` to anywhere, `Stack` to anywhere, `Attached` to anywhere: **not known**: cards moved from or to a place the engine doesn't move them for this word
+- `search` `Hand` to `DeckTop`, `Deck` to `DeckTop`: **not known**: cards put on top of the deck, in the order the player picks
+- `search` `Hand` to anywhere else, `Deck` to anywhere else, `DeckTop` to anywhere, `DeckBottom` to anywhere, `Active` to anywhere, `Bench` to anywhere, `Discard` to anywhere else, `Prizes` to anywhere, `LostZone` to anywhere, `Stadium` to anywhere, `Pending` to anywhere, `Stack` to anywhere, `Attached` to anywhere: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `attach` from `Hand`, from `DeckTop`, from `DeckBottom`, from `Active`, from `Bench`, from `Prizes`, from `LostZone`, from `Stadium`, from `Pending`, from `Stack`, from `Attached`: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `attach` from `AnotherPokemon`, more than 1: **not known**: several cards moved from the player's Pokémon to others
 - `of_different_types` with `first_into_your_hand(2)`, not known: **not known**: several cards of different types found for the hand
@@ -586,7 +587,8 @@ The effects that move cards.
 <details>
 <summary><code>search</code>: not known for some values</summary>
 
-- `Hand` to anywhere, `Deck` to anywhere else, `DeckTop` to anywhere, `DeckBottom` to anywhere, `Active` to anywhere, `Bench` to anywhere, `Discard` to anywhere else, `Prizes` to anywhere, `LostZone` to anywhere, `Stadium` to anywhere, `Pending` to anywhere, `Stack` to anywhere, `Attached` to anywhere: **not known**: cards moved from or to a place the engine doesn't move them for this word
+- `Hand` to `DeckTop`, `Deck` to `DeckTop`: **not known**: cards put on top of the deck, in the order the player picks
+- `Hand` to anywhere else, `Deck` to anywhere else, `DeckTop` to anywhere, `DeckBottom` to anywhere, `Active` to anywhere, `Bench` to anywhere, `Discard` to anywhere else, `Prizes` to anywhere, `LostZone` to anywhere, `Stadium` to anywhere, `Pending` to anywhere, `Stack` to anywhere, `Attached` to anywhere: **not known**: cards moved from or to a place the engine doesn't move them for this word
 - `Deck` to `Hand`: moves any card (yours), chosen, at most 1: the deck → the hand
 - `Deck` to `Bench`: moves any card (yours), chosen, at most 1: the deck → the Bench
 - `Deck` to `Discard`: moves any card (yours), chosen, at most 1: the deck → the discard pile

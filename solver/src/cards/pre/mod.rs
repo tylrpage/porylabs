@@ -3,6 +3,7 @@
 pub(super) mod briar;
 pub(super) mod bug_catching_set;
 pub(super) mod carmine;
+pub(super) mod ciphermaniac_s_codebreaking;
 pub(super) mod crispin;
 pub(super) mod dudunsparce;
 pub(super) mod eevee;

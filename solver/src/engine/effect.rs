@@ -73,9 +73,11 @@ pub enum Effect {
         count: Count,
         filter: Filter,
     },
-    /// The player looks through `from` (the deck, or the discard pile) for cards that pass
-    /// `filter` and puts the ones they choose into `to` (from the deck: the hand, or the Bench
-    /// up to its limit; from the discard pile: the hand, or the deck's pool).
+    /// The player looks through `from` (the deck, the discard pile or the hand) for cards that pass
+    /// `filter` and puts the ones they choose into `to` (from the deck: the hand, the Bench
+    /// up to its limit, or the top of the deck; from the discard pile: the hand, or the deck's pool;
+    /// from the hand: the top of the deck). On top of the deck they go in the order the player
+    /// picks, after the rest of a deck searched is shuffled.
     Search {
         from: Zone,
         filter: Filter,

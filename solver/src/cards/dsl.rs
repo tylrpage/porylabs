@@ -26,7 +26,7 @@ pub use crate::engine::{
     Property, PutOntoBench, Rest, Share, Stage, Trigger, Type, WhichPokemon, Whose,
 };
 pub use crate::game::action::ConditionKind::{Asleep, Burned, Confused, Paralyzed, Poisoned};
-pub use crate::game::action::Zone::{Bench, Deck, Discard, Hand};
+pub use crate::game::action::Zone::{Bench, Deck, DeckTop, Discard, Hand};
 
 use crate::game::action::{ConditionKind, Zone};
 
@@ -541,6 +541,16 @@ impl Effect {
 /// `toDeck` into the deck's pool, and no `lookAtDeck`. It would do nothing when no card in the
 /// pile passes the filter, or `to` has no room. Night Stretcher (owner 2026-11-29): any
 /// Pokémon counts, it takes a card when one passes, so it can't be played without one.
+///
+/// Onto the top of the deck (`DeckTop`), in an order the player picks: "Search your deck for 2 cards,
+/// shuffle your deck, then put those cards on top of it in any order" is `search(Deck, any_card(),
+/// exactly(2), DeckTop)` (Ciphermaniac's Codebreaking), which shuffles the rest itself, whether or not it
+/// found a card: add no `shuffle_deck()`. "Put a card from your hand on top of your deck" is
+/// `search(Hand, any_card(), exactly(1), DeckTop)` (Academy at Night): a `Search` choice among the cards
+/// of the hand, no shuffle; it would do nothing when no card in the hand passes, and an empty deck is no
+/// obstacle. With more than one card taken, a `DeckOrder` choice (1 of those left) asks which goes next,
+/// from the top down, until one is left. The deck's cards are a `fromDeck` to pending and a `shuffle`; then
+/// one `toDeck` puts them on `top`. From the hand it goes nowhere else so far.
 pub fn search(from: Zone, filter: Filter, count: Count, to: Zone) -> Effect {
     Effect::Search {
         from,

@@ -19,6 +19,7 @@ pub fn drive_until(s: &mut Session, stop: impl Fn(&Session) -> bool) {
                     ChoiceKind::MulliganDraws => vec![c.options.last().unwrap().clone()],
                     ChoiceKind::RetreatCost
                     | ChoiceKind::Discard
+                    | ChoiceKind::DeckOrder
                     | ChoiceKind::Benched
                     | ChoiceKind::OpponentsBenched
                     | ChoiceKind::InPlay

@@ -551,6 +551,7 @@ fn choice_name(kind: ChoiceKind) -> &'static str {
         ChoiceKind::RetreatCost => "which Energy pays the Retreat Cost",
         ChoiceKind::Discard => "which cards and how many to discard",
         ChoiceKind::Search => "which cards and how many the search takes",
+        ChoiceKind::DeckOrder => "the order of the cards put on top of the deck",
         ChoiceKind::Benched => "which Benched Pokémon",
         ChoiceKind::InPlay => "which Pokémon in play",
         ChoiceKind::Attached => "which attached card",

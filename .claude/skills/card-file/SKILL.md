@@ -205,6 +205,8 @@ card that added it. Read the doc comment before using a word.
 | `search(Discard, filter, exactly(n), Hand)` | put n … from your discard pile into your hand | Night Stretcher |
 | `search(Discard, filter, up_to(n), Deck)` + `shuffle_deck()` | shuffle up to n … from your discard pile into your deck | Sacred Ash |
 | one `search(Deck, …, up_to(1), Hand).reveal()` per kind | "a Basic Pokémon, a Stage 1 Pokémon, and a Stage 2 Pokémon" (no word of its own) | Dawn, Hilda |
+| `search(Deck, filter, exactly(n), DeckTop)` | "Search your deck for 2 cards, shuffle your deck, then put those cards on top of it in any order": it shuffles the rest itself (no `shuffle_deck()` after it); with more than one card, a `DeckOrder` choice at a time, from the top down | Ciphermaniac's Codebreaking |
+| `search(Hand, filter, exactly(n), DeckTop)` | "put a card from your hand on top of your deck": a `Search` choice among the hand's cards, no shuffle, fine with an empty deck; the hand goes nowhere else so far | Academy at Night |
 | `shuffle_deck()` | Then, shuffle your deck. | Ultra Ball |
 | `shuffle_hand_into_deck()` | shuffle your hand into your deck | Lillie's Determination |
 | `.each_player()` (on a shuffle of the hand or a draw) | "Each player …", yours first | Judge |

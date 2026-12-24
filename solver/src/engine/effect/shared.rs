@@ -10,5 +10,6 @@ pub(in crate::engine) mod damage_counters;
 pub(in crate::engine) mod deck_search;
 pub(in crate::engine) mod filter;
 pub(in crate::engine) mod moving_cards;
+pub(in crate::engine) mod on_top;
 pub(in crate::engine) mod pokemon;
 pub(in crate::engine) mod running;

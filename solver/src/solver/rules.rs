@@ -2894,6 +2894,7 @@ impl Rules<'_, '_> {
                     _ => false,
                 });
                 (script.costs.is_empty()
+                    && all_classified(script)
                     && only_searches
                     && script.steps.iter().any(|e| matches!(e, Effect::Search { .. }))
                     && !finds_useful
@@ -4148,7 +4149,7 @@ fn classified(effect: &Effect) -> bool {
 }
 
 /// The prints of the player's decklist with a copy in the hand or the deck whose card file
-/// has an effect no line rule classifies (a Trainer's or an Ability's), in the decklist's
+/// has an effect no line rule classifies (a Trainer's, an Ability's or a use of a Stadium), in the decklist's
 /// order.
 fn not_considered(cards: &crate::card_data::Cards, s: &Session, player: crate::game::Player) -> Vec<Print> {
     let state = s.state();
@@ -4171,12 +4172,13 @@ fn not_considered(cards: &crate::card_data::Cards, s: &Session, player: crate::g
             let Some(def) = cards.of_print(print).and_then(|card| cards::of(&card.id)) else {
                 return false;
             };
-            let scripts: Vec<&Script> = match &def.effect {
+            let mut scripts: Vec<&Script> = match &def.effect {
                 CardEffect::Item(script) | CardEffect::Supporter(script) => vec![script],
                 CardEffect::Pokemon(pokemon) => pokemon.ability.iter().map(|a| &a.script).collect(),
                 CardEffect::Energy(e) => e.on_attach.iter().map(|t| &t.script).collect(),
                 CardEffect::Tool | CardEffect::Stadium => Vec::new(),
             };
+            scripts.extend(&def.stadium_use);
             scripts.iter().any(|script| !all_classified(script))
         })
         .cloned()

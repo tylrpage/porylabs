@@ -29,10 +29,16 @@ file lands.
   - **A look whose cards go onto the Bench**: Reuniclus TEF-72, Tatsugiri ex SSP-142, Mega Delphox ex
     PBL-8; Grimsley's Move PFL-90 also "You can't use this card during your first turn".
   - **The bottom of the deck**: Dusk Ball SSP-175.
-  - **Cards put back in any order**: Deduction Kit SSP-171 (or shuffled onto the bottom), Raifort TWM-161
+  - **Cards put back in any order** (the order step is built, `effect/shared/on_top.rs`; the look has no such
+    `rest` yet): Deduction Kit SSP-171 (or shuffled onto the bottom), Raifort TWM-161
     (discard any number first), Iron Valiant TEF-80.
   - **A look at the top card, which may be discarded**: Morpeko TWM-72, Rockruff JTG-84, Litwick WHT-16.
   - **The opponent's deck**: Inkay SFA-33, Team Rocket's Dottler DRI-88, Gothorita WHT-42.
+- **Cards put on top of the deck, in an order the player picks** (`search` to `DeckTop`, from the deck or the
+  hand, built for the engine, #303; the solver doesn't read it until #319, so it leaves such a card out and
+  names it). Written with it: Ciphermaniac's Codebreaking PRE-104, Academy at Night SFA-54. It completes
+  Dialga SSP-135 and Crobat CRI-51 with no other word. Misty's Psyduck DRI-45 also discards the bottom card
+  of the deck and goes on top of it from play.
 - **Look at the top cards of the deck, attach some** (`look_at_top` onto Pokémon, built, #284). Written with
   it: Waitress ASC-215, Mega Rayquaza ex DLR-84, Metang TEF-114, Grumpig MEG-63, Kommo-o DLR-75. Lapras ex
   SCR-32 needs one more thing: damage "for each Energy attached to this Pokémon" (below).

@@ -472,6 +472,25 @@ fn a_part_not_known_is_named() {
     }
 }
 
+/// Cards put on top of the deck aren't described yet (#319): the card that searches for them and the
+/// Stadium that puts one there from the hand are left out and named for that, whatever the goal.
+#[test]
+fn a_card_put_on_top_of_the_deck_is_not_known_and_named() {
+    for card in [CIPHERMANIACS_CODEBREAKING, ACADEMY_AT_NIGHT] {
+        let s = small_board(card, false);
+        for goal in [in_hand(SOLROCK, 1), in_play(MAKUHITA, Place::Active)] {
+            let odds = searched(&s, &goal, None);
+            let named: Vec<_> = odds
+                .not_supported
+                .iter()
+                .map(|n| (n.card.as_str(), n.this_turn, n.what))
+                .collect();
+            let what = "cards put on top of the deck, in the order the player picks";
+            assert_eq!(named, [(card, true, what)]);
+        }
+    }
+}
+
 /// Your turn 2 going second: `active` Active (under it, what it evolved from, if given) and Riolu
 /// on the Bench since last turn, `hand` in hand, the rest Makuhita. `on_active` is put on it.
 fn riolu_benched(first: &'static str, hand: &[&'static str], on_active: &[&str]) -> Session<'static> {

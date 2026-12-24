@@ -100,6 +100,8 @@ mod unread;
 mod word_filter;
 
 const RIOLU: &str = "MEG-76"; // Basic
+const CIPHERMANIACS_CODEBREAKING: &str = "PRE-104"; // 2 cards from the deck on top of it
+const ACADEMY_AT_NIGHT: &str = "SFA-54"; // Stadium: a card from the hand on top of the deck
 const MAKUHITA: &str = "MEG-72"; // Basic
 const MEGA_LUCARIO_EX: &str = "MEG-77"; // Stage 1, Rule Box
 const FIGHTING: &str = "MEE-14"; // Basic Energy

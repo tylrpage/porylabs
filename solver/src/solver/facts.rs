@@ -253,6 +253,10 @@ impl Effect {
                 }),
                 ..q
             },
+            // Not described yet (#319): neither cards put into play nor into the deck's pool.
+            Effect::Search {
+                to: Zone::DeckTop, ..
+            } => EffectFacts::UNKNOWN,
             Effect::Search {
                 from,
                 filter,
