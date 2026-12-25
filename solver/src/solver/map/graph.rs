@@ -1414,7 +1414,7 @@ fn taken_out(_: Case) -> bool {
 /// less every card of theirs known to be elsewhere), which hold their unknown prizes too until
 /// they look at their deck. Empty when the record doesn't hold their decklist.
 pub(crate) fn in_deck(s: &Session, player: Player) -> Contents {
-    match &s.record().start.players[player as usize].deck.contents {
+    match &s.state().start_deck(player).contents {
         Some(list) => unseen(s.state(), list, player),
         None => Contents::new(),
     }

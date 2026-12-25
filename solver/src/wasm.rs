@@ -154,11 +154,11 @@ pub fn move_placed(record: &str, board: u32, taken: &str, to: &str) -> Result<St
     Ok(board.to_json())
 }
 
-/// The record with the deck of its set-up board at node `board`, started with an empty decklist, typed: `size` cards,
-/// `cards` (`[print, count][]`) among them and the rest blank, as JSON (`game::type_deck`). Throws, saying why, when
-/// it can't be.
+/// The record with the deck of its set-up board at node `board`, started with an empty decklist, typed: `cards`
+/// (`[print, count][]`) in it and the rest blank, as JSON (`game::type_deck`). `size` sets how many cards it has;
+/// `undefined` leaves that as it was. Throws, saying why, when it can't be.
 #[wasm_bindgen]
-pub fn type_deck(record: &str, board: u32, cards: &str, size: u32) -> Result<String, JsError> {
+pub fn type_deck(record: &str, board: u32, cards: &str, size: Option<u32>) -> Result<String, JsError> {
     let cards: game::record::Contents = serde_json::from_str(cards)?;
     let board = game::type_deck(&parse(record)?, board as usize, cards, size)
         .map_err(|e| JsError::new(&e.message))?;

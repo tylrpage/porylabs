@@ -74,13 +74,7 @@ mod tests {
         let s = two_kangaskhan();
         let active = s.state().players[0].active.as_ref().unwrap().stack[0];
         let benched = s.state().players[0].bench[0].stack[0];
-        let on = Session::on_table(
-            cards(),
-            s.record().start.clone(),
-            Viewer::All,
-            s.state().clone(),
-            0,
-        );
+        let on = Session::on_table(cards(), Viewer::All, s.state().clone(), 0);
         assert_eq!(on.check_command(&Command::UseAbility { pokemon: active }), Ok(()));
         assert_eq!(
             on.check_command(&Command::UseAbility { pokemon: benched }),

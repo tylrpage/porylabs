@@ -9,6 +9,7 @@ import lucarioDeck from '../../../solver/tests/fixtures/live/mlucario-ceruledge.
 import { anonymizeLog, type Session } from './session.ts'
 import type { ReplayGoal } from './replay.ts'
 import keptV2 from './fixtures/replay-v2.porylabs.json?raw'
+import keptV4 from './fixtures/replay-v4.porylabs.json?raw'
 import {
   exportFileName,
   readReplayFile,
@@ -77,7 +78,7 @@ describe('Replay files', () => {
 
   it('is plain, versioned JSON', () => {
     const value = JSON.parse(writeReplayFile('A', replay))
-    expect(value).toMatchObject({ format: 'porylabs-replay', version: 4, name: 'A' })
+    expect(value).toMatchObject({ format: 'porylabs-replay', version: 5, name: 'A' })
     // Goal ids are the page's own numbering: the file doesn't keep them.
     expect(value.goals[0].id).toBeUndefined()
   })
@@ -151,7 +152,7 @@ describe('Replay files', () => {
   })
 
   it('refuses a file from a newer version, saying so', () => {
-    const value = { ...JSON.parse(writeReplayFile('A', replay)), version: 5 }
+    const value = { ...JSON.parse(writeReplayFile('A', replay)), version: 6 }
     expect(readReplayFile(JSON.stringify(value))).toEqual({
       error: 'This Replay file is from a newer version of porylabs and can’t be opened here.',
     })
@@ -198,6 +199,17 @@ describe('Replay files', () => {
     ])
     // The record the import made rides beside it, as written.
     expect(JSON.parse(keptV2).record.nodes).toHaveLength(105)
+  })
+
+  it('opens the kept version 4 file: two boards with one typed deck, as they were', () => {
+    const read = readReplayFile(keptV4)
+    if ('error' in read) throw new Error(read.error)
+    if (read.session.kind !== 'replay') throw new Error('not a Replay')
+    const { record, goals, notes } = read.session.replay
+    expect(record).toEqual(JSON.parse(keptV4).record)
+    expect(record.start.players[0].deck).toMatchObject({ typed: true, count: 28 })
+    expect(goals.map((g) => g.node)).toEqual([0, 1])
+    expect(notes).toEqual([{ node: 1, text: 'The second board' }])
   })
 
   describe('older versions, through one step per version', () => {

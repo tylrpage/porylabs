@@ -124,7 +124,7 @@ fn every_copy_of_a_wanted_card_prized_is_a_final_0() {
         assert!(odds.work.positions > 1);
     }
 
-    let decklist = s.record().start.players[0].deck.contents.clone().unwrap();
+    let decklist = s.state().start_deck(0).contents.clone().unwrap();
     let bound = Bound::new(cards(), &goal, 0, &decklist).unwrap();
     assert_eq!(bound.at(s.state(), &[], None), 0.0);
     assert_eq!(bound.at(s.state(), &prints(&[PSYCHIC]), None), 0.0);

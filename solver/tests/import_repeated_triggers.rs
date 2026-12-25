@@ -28,10 +28,14 @@ fn fnv(text: &str) -> u64 {
     })
 }
 
-/// The table without its history (which counts actions, not what's on the table).
+/// The table without its history (which counts actions, not what's on the table), nor the decks the game
+/// started with, which a state didn't hold when the fingerprints were taken.
 fn table(mut s: State) -> String {
     s.history.clear();
-    serde_json::to_string(&s).unwrap()
+    let start = format!("\"start\":{},", serde_json::to_string(&s.start).unwrap());
+    let all = serde_json::to_string(&s).unwrap();
+    assert!(all.contains(&start));
+    all.replacen(&start, "", 1)
 }
 
 /// The questions (all but their node, which counts actions) and the tables at every node,

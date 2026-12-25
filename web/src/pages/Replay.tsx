@@ -1556,7 +1556,7 @@ function Viewer({
   }
   const placeCards = (cards: Placed[]) =>
     changeBoard((node) => solver.placeCards(bare, node, cards))
-  const typeDeck = (cards: [string, number][], size: number) =>
+  const typeDeck = (cards: [string, number][], size?: number) =>
     changeBoard((node) => solver.typeDeck(bare, node, cards, size))
   const stateFacts = (facts: BoardFacts) =>
     changeBoard((node) => solver.stateFacts(bare, node, facts))
@@ -1711,11 +1711,7 @@ function Viewer({
             confirmed: false,
             label: 'Name it',
             onConfirm: () =>
-              show(
-                nameChoices(record, state, state.cards[ids[0]].owner, (print) =>
-                  nameCard(ids, print),
-                ),
-              ),
+              show(nameChoices(state, state.cards[ids[0]].owner, (print) => nameCard(ids, print))),
           }),
         }
       : null
@@ -1812,10 +1808,7 @@ function Viewer({
   )
   const { state: fromState, analyst } = analysisAt
   const setup: SetupPlace | null = analysisAt.setup
-  const entries = useMemo(
-    () => analysisEntries(db, record, fromState, analyst),
-    [db, record, fromState, analyst],
-  )
+  const entries = useMemo(() => analysisEntries(db, fromState, analyst), [db, fromState, analyst])
   /** What a run of these rows needs, at the node shown. */
   const specOf = (goal: ReplayGoal): RunSpec | null => {
     const spec = goalRunSpec(db, solver, analysisAt, entries, goal, runCards)
@@ -1975,10 +1968,10 @@ function Viewer({
     }
   }, [analysisOpen, canRun, setup, solver, analysisAt, runCards])
   const typedHere = useMemo(() => {
-    if (analyst === null || !fromState || !isTyped(record, analyst)) return null
+    if (analyst === null || !fromState || !isTyped(fromState, analyst)) return null
     const { cards, size } = typedDeck(fromState, analyst)
     return { named: cards.reduce((n, [, count]) => n + count, 0), size }
-  }, [analyst, fromState, record])
+  }, [analyst, fromState])
   const obstacleViews = (list: typeof obstacles) =>
     fromState
       ? list.map((o) => obstacleView(db, fromState, (p) => playerName(record.viewpoint, p), o))
@@ -2153,10 +2146,10 @@ function Viewer({
                 ? {
                     // The deck's list shows as usual, unless it is typed: what isn't placed is there or in the prizes.
                     look: 'byHand',
-                    takes: (at) => placing !== null && spotAt(bare, state, placing, at) !== null,
+                    takes: (at) => placing !== null && spotAt(state, placing, at) !== null,
                     text: () => 'choose its cards',
                     marks: () => true,
-                    use: (at) => placing && openSpot(spotAt(bare, state, placing, at)),
+                    use: (at) => placing && openSpot(spotAt(state, placing, at)),
                     held: NONE_HELD,
                   }
                 : tool.tool === 'conditions'
@@ -2628,9 +2621,10 @@ function Viewer({
           onClose={() => setSpot(null)}
         />
       )}
-      {placing && spot && spot.at !== 'deck' && byHandOn && (
+      {placing && spot && spot.at !== 'deck' && byHandOn && state && (
         <SetUpDialog
           record={bare}
+          state={state}
           placed={placing}
           spot={spot}
           you={bottom}

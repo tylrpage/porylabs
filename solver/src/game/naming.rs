@@ -124,8 +124,8 @@ fn named(
         note: Note::default(),
     });
     let all_along = as_all_along(&out, at, owner);
-    let decklist = record.start.players[owner as usize].deck.contents.as_ref();
-    if let Some(decklist) = decklist.or(record.players[owner as usize].decklist.as_ref()) {
+    let state = fold(record, Some(at)).ok();
+    if let Some(decklist) = state.as_ref().and_then(|s| s.start_deck(owner).contents.as_ref()) {
         let holds = copies(decklist, print);
         if holds == 0 {
             return Err("that card isn't in the decklist".into());

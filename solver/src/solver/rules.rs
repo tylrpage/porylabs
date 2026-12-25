@@ -353,8 +353,9 @@ impl<'r, 'c> Rules<'r, 'c> {
     /// The rules for a goal with pieces on the board, from the session the line starts at (the
     /// decklist's cards the ways read).
     fn with_board(mut self, s: &Session) -> Self {
-        let decklist = s.record().start.players[self.search.player as usize]
-            .deck
+        let decklist = s
+            .state()
+            .start_deck(self.search.player)
             .contents
             .clone()
             .unwrap_or_default();
@@ -1027,7 +1028,7 @@ impl Rules<'_, '_> {
         let cards = self.search.cards;
         let state = s.state();
         let player = self.search.player;
-        let decklist = s.record().start.players[player as usize].deck.contents.as_ref()?;
+        let decklist = s.state().start_deck(player).contents.as_ref()?;
         let helps = |filters: &[&crate::engine::Filter]| {
             filters.iter().all(|f| {
                 decklist.iter().any(|(print, _)| {
@@ -1779,8 +1780,9 @@ impl Rules<'_, '_> {
         };
         let mut tracked = self.pieces_tracked(s);
         tracked.board_plays = self.board_plays(s);
-        let decklist = s.record().start.players[self.search.player as usize]
-            .deck
+        let decklist = s
+            .state()
+            .start_deck(self.search.player)
             .contents
             .clone()
             .unwrap_or_default();
@@ -2649,7 +2651,7 @@ impl Rules<'_, '_> {
                 Some((script, pokemon.ability_in_play()?.one_per_turn_named))
             })
             .collect();
-        let decklist = s.record().start.players[player as usize].deck.contents.as_ref();
+        let decklist = s.state().start_deck(player).contents.as_ref();
         hand_covers(
             self.search.cards,
             state,
@@ -3082,7 +3084,7 @@ impl Rules<'_, '_> {
     fn work_out_outs(&self, s: &Session) -> (Outs, Vec<(Print, OutKind)>) {
         profile!("rules: outs worked out");
         let player = self.search.player;
-        let decklist = s.record().start.players[player as usize].deck.contents.as_ref();
+        let decklist = s.state().start_deck(player).contents.as_ref();
         outs_and_kinds(
             self.search.cards,
             &self.search.needs,
@@ -3201,8 +3203,9 @@ impl Rules<'_, '_> {
         // The preference reads only the decklist and the search's print, never the deck or the
         // hand's order: two hands of a draw group get the same line (`docs/solver.md`, "Draw
         // groups").
-        let list: Vec<&Card> = s.record().start.players[player as usize]
-            .deck
+        let list: Vec<&Card> = s
+            .state()
+            .start_deck(player)
             .contents
             .iter()
             .flatten()
@@ -3786,8 +3789,8 @@ pub(super) fn known_deck(s: &Session, player: crate::game::Player) -> crate::gam
     if let Some(contents) = &state.players[player as usize].deck.contents {
         return contents.clone();
     }
-    s.record().start.players[player as usize]
-        .deck
+    s.state()
+        .start_deck(player)
         .contents
         .as_ref()
         .map(|decklist| after_deck_search(decklist, state, state, player).known_in_deck)
@@ -4165,7 +4168,7 @@ fn classified(effect: &Effect) -> bool {
 fn not_considered(cards: &crate::card_data::Cards, s: &Session, player: crate::game::Player) -> Vec<Print> {
     let state = s.state();
     let me = &state.players[player as usize];
-    let Some(list) = s.record().start.players[player as usize].deck.contents.as_ref() else {
+    let Some(list) = s.state().start_deck(player).contents.as_ref() else {
         return Vec::new();
     };
     let in_deck = |print: &str| {

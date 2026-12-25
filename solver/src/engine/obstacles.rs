@@ -78,8 +78,12 @@ pub fn obstacles(
     asker: Player,
 ) -> Result<Vec<Obstacle>, RecordError> {
     let table = |node| -> Result<Session, RecordError> {
-        let (start, state) = (record.start.clone(), fold(record, node)?);
-        Ok(Session::on_table(cards, start, record.viewpoint, state, asker))
+        Ok(Session::on_table(
+            cards,
+            record.viewpoint,
+            fold(record, node)?,
+            asker,
+        ))
     };
     let here = table(node)?;
     // The Knock Outs the game itself brought: due after its last action, before any changes by hand since.
@@ -118,7 +122,7 @@ impl Session<'_> {
                 ..stopping(ObstacleKind::HandNotKnown, asker, unnamed)
             });
         }
-        let deck = &self.record.start.players[asker as usize].deck;
+        let deck = &self.state.start_deck(asker);
         if deck.contents.as_ref().is_none_or(Vec::is_empty) {
             out.push(stopping(ObstacleKind::DeckNotKnown, asker, Vec::new()));
         }
@@ -126,10 +130,10 @@ impl Session<'_> {
     }
 
     /// The deck rules (`Card::copies_are_limited`, `MAX_COPIES`, `MAX_ACE_SPECS`) `player`'s cards break: those
-    /// of their deck as the record starts, or where nobody knows it, their cards the position names.
+    /// of the deck the position's line started with, or where nobody knows it, their cards the position names.
     fn deck_rules_broken(&self, player: Player) -> Vec<Obstacle> {
         let state = &self.state;
-        let deck = &self.record.start.players[player as usize].deck;
+        let deck = &self.state.start_deck(player);
         let named: Vec<(&str, u32)> = match &deck.contents {
             Some(list) => list.iter().map(|(print, n)| (print.as_str(), *n)).collect(),
             None => {
@@ -436,13 +440,18 @@ mod tests {
                 &with(&[]),
                 0,
                 vec![("ASC-112".into(), n), (FIGHTING.into(), 9)],
-                40,
+                Some(40),
             )
             .unwrap()
         };
         assert_eq!(found(&typed(3)), []);
         assert_eq!(found(&typed(4)), [stopping(copies(5), 0, vec![100])]);
-        let blanks = typed(3).start.players[0].deck.contents.clone().unwrap();
+        let blanks = fold(&typed(3), Some(0))
+            .unwrap()
+            .start_deck(0)
+            .contents
+            .clone()
+            .unwrap();
         assert!(blanks.iter().any(|(print, n)| print == BLANK && *n > 4));
         // The opponent's, from the cards the position names.
         let theirs: Vec<_> = (0..5).map(|i| (300 + i, 1, ABRA, Zone::Discard)).collect();

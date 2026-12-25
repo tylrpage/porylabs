@@ -203,8 +203,9 @@ For a calculation question with no game behind it. Two ways in:
 - Prizes you place are known to the player.
 - With a decklist, a card not placed is in the deck or the prizes, not yet searched: the odds weigh each
   unseen card's chance of being prized.
-- With an empty decklist, you type the cards that matter into the deck and its size, and the rest are
-  **blank cards**. Cards put in the deck are in the deck: "20 cards left, 3 outs" is exactly that. The
+- With an empty decklist, you type the cards that matter into the deck, and the rest are **blank cards**. Your
+  side comes to 60 cards, as the opponent's does, until you set how many are in the deck. Cards put in the deck are in the
+  deck: "20 cards left, 3 outs" is exactly that. The
   prizes are unknown, and the page says the odds count none of the outs as prized.
 
 A blank card has no name, type or text. It is a card like any other to the engine: it can be drawn,
@@ -332,15 +333,22 @@ on a board nothing was played on yet, which can change itself). Rust's `game::se
   "any card", and "not named X", "without Abilities" or "without a Rule Box" with nothing else asked. It is known to
   do nothing, so it isn't listed as unsupported. It can be in the hand, the discard pile, the Lost Zone, the prizes and the
   deck, and not placed in play.
-- **The deck** is typed: tap it to add the cards that matter and set its size (`game::type_deck`). It starts at 47 cards, all blank
-  (60 less a hand of 7 and 6 prizes), and holds what was typed whatever is placed: a card placed on the board, any
-  Standard card, takes none out of it.
+- **The deck** is typed: tap it to add the cards that matter and set its size (`game::type_deck`), whenever the board can change.
+- **It fills up to 60** until its size is set (owner, #299): with your prizes and every card of yours on the board it comes to 60
+  cards. An empty board has 54 in it. Each card placed, any Standard card, takes one blank card out, and one taken off puts one back.
+  With no blank card left a card more is refused, never one typed taken out.
+- **Once you set a size** it stays at that, whatever is placed. Only a card moved out of the deck or into it (**Move**) changes it. A
+  board saved before decks filled up keeps the size it has.
 - **The prizes** nobody named are blank cards. So every card typed into the deck is in it, the odds need no chance of it being
   prized, and the Calculate tab says so with the deck's size. The page shows them as unknown.
-- **In the record** the start's deck lists the board's cards, the typed ones and the blank ones, marked `typed`, with no `decklist` for the
-  player (`docs/game-format.md`, "State"). Every line of a record starts with the same deck. So once there is a second board
-  (**Set up from here**) the deck can't be typed, and on that second board a card taken off is in the deck,
-  as with a decklist.
+
+**Built: each board's own deck** (M9.1 19).
+- **It is part of the placing:** the `setUp` action holds the decks its line starts with (`docs/game-format.md`, "State"). Changing one
+  changes no other board and nothing in the game.
+- **A new board starts with what its line started with:** the decklist, or the typed deck, set size or not. Where that
+  isn't known, the board's isn't either. What a deck search saw on the way isn't it.
+- **One answer:** what a player's deck started as is `State::start_deck`, of the position asked about. The odds, the prizes, naming a card,
+  the deck rules and the cards a goal can name all ask it.
 
 ## When analysis is off
 
@@ -361,7 +369,7 @@ in words, with a button that outlines the card or place on the board.
   never named, for most of the game, and their odds stay on. The tab says how many there are, and that the odds
   don't know what they are. So such a card may be counted as still in the deck, and the odds can be a little too high or too low: accepted (owner, 2026-12-24).
 - **The deck** stops it only when there is neither a decklist nor a typed deck.
-- **The deck rules** (at most 4 cards of a name, Basic Energy aside, and 1 ACE SPEC) are asked of the deck the record starts with,
+- **The deck rules** (at most 4 cards of a name, Basic Energy aside, and 1 ACE SPEC) are asked of the deck the position's line started with,
   or where nobody knows it, of the player's cards the position names. A blank card is no copy of anything. The importer asks
   the same `MAX_COPIES` and `Card::copies_are_limited`.
 - **The Bench and Tools** are held against `bench_limit` and `tool_limit`. Over one of them, an unread card in play whose text

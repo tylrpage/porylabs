@@ -266,7 +266,7 @@ fn supporter_stated(state: &State, player: Player) -> Option<Happened> {
     // The placing is the history's first action.
     let step = state.history.first()?;
     match step.action.kind {
-        ActionKind::SetUp { player: p, facts } if p == player && step.turn + 1 == state.turn => {
+        ActionKind::SetUp { player: p, facts, .. } if p == player && step.turn + 1 == state.turn => {
             facts.supporter_played
         }
         _ => None,
@@ -468,7 +468,7 @@ pub(super) fn knock_outs_last_turn(state: &State, player: Player) -> KnockOuts {
             ActionKind::KnockOut { pokemon } if !ended && owner_named(state, pokemon) == Some(player) => {
                 found.out.push(KnockedOut::Written { at, pokemon });
             }
-            ActionKind::SetUp { player: p, facts } if p == player => {
+            ActionKind::SetUp { player: p, facts, .. } if p == player => {
                 let stated = facts
                     .knocked_out
                     .map(|happened| KnockedOut::Stated(happened.card));

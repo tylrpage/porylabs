@@ -2,6 +2,7 @@
 import type { StartPlayer } from "./StartPlayer.ts";
 
 /**
- * A new game: just the two decks. Everything else starts empty.
+ * A new game: just the two decks. Everything else starts empty. A record's is where its game starts; a
+ * set-up board has its own (`ActionKind::SetUp`). What a position's decks started as is `State::start_deck`.
  */
 export type Start = { players: [StartPlayer, StartPlayer], };

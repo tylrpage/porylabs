@@ -754,7 +754,7 @@ fn open_setup<'a>(
         (None, None) => return Err(SolveError::GoingFirstOrSecond),
     };
     // The mulligans would never end (`Search::outcomes`, "Mulligans").
-    let decklist = record.start.players[player as usize].deck.contents.as_ref();
+    let decklist = state.start_deck(player).contents.as_ref();
     let basic = |list: &game::record::Contents| {
         list.iter()
             .any(|(print, n)| *n > 0 && cards.of_print(print).is_some_and(|c| c.is_basic_pokemon()))
@@ -840,7 +840,7 @@ impl<'a> Search<'a> {
         s: &Session,
         setup: bool,
     ) -> Search<'a> {
-        let decklist = s.record().start.players[player as usize].deck.contents.clone();
+        let decklist = s.state().start_deck(player).contents.clone();
         let needs = pieces::Needs::of(goal);
         let reacher = Reacher::new(cards, player, decklist.clone());
         let mut keys = if speed_ups.alike_cards || speed_ups.inert_cards {

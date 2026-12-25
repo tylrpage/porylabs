@@ -130,7 +130,7 @@ fn a_fixed_seed_plays_the_whole_setup_and_repeats_it() {
 
     // The passive opponent (owner ruling): a 60-card deck, the placeholder among them, so 7
     // unknown cards in hand, 6 prizes, 46 in the deck, and the placeholder as the Active.
-    assert_eq!(s.record().start.players[1].deck.count, 60);
+    assert_eq!(s.state().start_deck(1).count, 60);
     let them = &state.players[1];
     assert_eq!((them.hand.len(), them.prizes.len(), them.deck.size()), (7, 6, 46));
     assert!(them.hand.iter().all(|id| state.print_of(*id).is_none()));

@@ -241,7 +241,7 @@ and Start over.
   Built (`web/src/replay/replayDecks.ts`, the picker in `ImportStart.tsx`): a dropdown by
   Replay name, beside the box's label (New game: in the zone's heading); a deck two Replays
   share is listed once, under the more recent. A Replay's deck is an import's decklist as
-  typed, else its record's (your player's decklist or your deck's contents at the start),
+  typed, else the decklist its record was given (none for a board whose deck was typed),
   written as PTCG Live exports a list. "The copies the log shows" is the importer's own
   count (`import::log_needs`, off the main thread): the most copies of each of your cards
   known at once, the count it checks your decklist against ("Your log shows 3 Rabsca at
@@ -533,7 +533,7 @@ question says why, adding "The Replay wasn't deleted."
 **Old links keep opening.** `readReplayFile` brings a file of any older version up to the
 current one through a chain of steps, one per version (v2 → v3, v3 → v4, …); each format
 change adds its step and a test that opens a kept fixture file of the old version. Only
-versions 2 to 4 exist so far; 2 → 3 (changes by hand) and 3 → 4 (names given to unknown cards) change nothing in a file. A file
+versions 2 to 5 exist so far; 2 → 3 (changes by hand), 3 → 4 (names given to unknown cards) and 4 → 5 (a set-up board's own decks) change nothing in a file. A file
 of a newer version is refused, as
 before.
 

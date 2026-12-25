@@ -6,6 +6,7 @@ import { fixtureFetch } from '../cards/fixture.ts'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
+import keptV4 from '../replay/fixtures/replay-v4.porylabs.json?raw'
 import {
   exportReplay,
   forgetSaved,
@@ -603,7 +604,7 @@ describe('with no decklist', () => {
     await newBoard('')
     expect(has(/^Prizes: 6 cards/)).toBe(1)
     tap(/^Deck/)
-    expect(dialog().getByText(/^0 named, 47 blank/)).toBeInTheDocument()
+    expect(dialog().getByText(/^0 named, 54 blank/)).toBeInTheDocument()
     size(2)
     search('Add a card', "Boss's Orders")
     expect(dialog().getByText(/^1 named, 1 blank/)).toBeInTheDocument()
@@ -634,6 +635,40 @@ describe('with no decklist', () => {
     expect((await savedReplay()).record.nodes).toHaveLength(1)
   })
 
+  it('comes to 60 cards with your cards on the board, until you set how many are in it', async () => {
+    await newBoard('')
+    expect(has(/^Deck: 54 cards/)).toBe(1)
+    tap(/^Active Spot, tap/)
+    search('Your card', 'Riolu')
+    tap(/^Hand, tap/)
+    search('Your card', "Lillie's Determination")
+    press('Add a blank card')
+    close()
+    expect(has(/^Deck: 51 cards/)).toBe(1)
+    // The opponent's are theirs.
+    tap(/^Hand/, 'Opponent')
+    press('Add an unknown card')
+    close()
+    expect(has(/^Deck: 51 cards/)).toBe(1)
+    tap(/^Deck/)
+    search('Add a card', "Boss's Orders")
+    expect(dialog().getByText(/^1 named, 50 blank.*it comes to 60 cards/)).toBeInTheDocument()
+    close()
+    // Taken off, a card is a blank one again.
+    tap(/^Blank card/)
+    pick(/Blank card/)
+    close()
+    expect(has(/^Deck: 52 cards/)).toBe(1)
+    tap(/^Deck/)
+    size(30)
+    expect(dialog().getByText(/^1 named, 29 blank/)).not.toHaveTextContent(/60 cards/)
+    close()
+    tap(/^Lillie/)
+    press('Add a blank card')
+    close()
+    expect(has(/^Deck: 30 cards/)).toBe(1)
+  })
+
   it('has the closed form’s odds, and says no card of the deck counts as prized', async () => {
     await typedBoard()
     expect(dialog().getByText(/^3 named, 17 blank/)).toBeInTheDocument()
@@ -648,7 +683,7 @@ describe('with no decklist', () => {
     expect(calculate().queryByText(/Unsupported cards \(treated as blank\)/)).toBeNull()
   })
 
-  it('is there after a reload, can be typed after a play, and stays as typed once there is another board', async () => {
+  it('is there after a reload, can be typed after a play, and beside another board', async () => {
     await typedBoard()
     close()
     await savedReplay()
@@ -669,12 +704,52 @@ describe('with no decklist', () => {
     endTurn()
     press('By hand')
     press('Set up from here')
-    // The other board has the same deck: this one's can't be typed.
-    tap(/^Deck/)
-    expect(dialog().queryByLabelText('Cards in it')).toBeNull()
-    close()
     expect(has(/^Deck: 21 cards/)).toBe(1)
     expect(await odds(/^Boss/)).toBe('78%')
+    // The second board's deck is its own: 12 cards with a Makuhita too, the first still as it was.
+    tap(/^Deck/)
+    search('Add a card', 'Makuhita')
+    size(12)
+    close()
+    expect(has(/^Deck: 12 cards/)).toBe(1)
+    // The goal there is asked again: 8 of the 12 are drawn, 1 − 9 / 495.
+    expect(
+      await calculate().findByText('98%', { selector: '.goal-odds' }, { timeout: 20_000 }),
+    ).toBeInTheDocument()
+    close()
+    press('Log')
+    fireEvent.click(
+      dialog().getByRole('button', {
+        name: /Back to where it was set up from/,
+      }),
+    )
+    if (screen.queryByRole('dialog')) close()
+    expect(has(/^Deck: 21 cards/)).toBe(1)
+    // Its goals name its own cards.
+    const names = within(await calculate().findByRole('combobox', { name: 'Card or group' }))
+    expect(names.getByRole('option', { name: /^Boss/ })).toBeInTheDocument()
+    expect(names.queryByRole('option', { name: /^Makuhita/ })).toBeNull()
+  })
+
+  it('opens a file saved before each board had its own deck, with the same odds, to change', async () => {
+    openReplay('/')
+    await screen.findByRole('button', { name: 'Open a file' })
+    openFile({ fileName: 'kept.json', text: keptV4 })
+    await screen.findByRole('slider', { name: 'Action' })
+    expect(has(/^Deck: 20 cards/)).toBe(1)
+    // Its goal, kept with it.
+    expect(
+      await calculate().findByText('81%', { selector: '.goal-odds' }, { timeout: 20_000 }),
+    ).toBeInTheDocument()
+    close()
+    // It keeps the size it has, whatever is placed.
+    tap(/^Lillie/)
+    press('Add a blank card')
+    close()
+    expect(has(/^Deck: 20 cards/)).toBe(1)
+    tap(/^Deck/)
+    size(30)
+    expect(dialog().getByLabelText('Cards in it')).toHaveValue(30)
   })
 })
 

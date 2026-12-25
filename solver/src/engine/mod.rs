@@ -1228,21 +1228,9 @@ impl<'c> Session<'c> {
     /// A new game from a decklist (player 0) against `opponent` (player 1), with an
     /// all-seeing record.
     pub fn new_game(cards: &'c Cards, decklist: Contents, opponent: Opponent, seed: u64) -> Session<'c> {
-        let deck = |contents: &Contents| StartDeck {
-            count: contents.iter().map(|(_, n)| n).sum(),
-            contents: Some(contents.clone()),
-            typed: false,
-        };
+        let deck = |contents: &Contents| StartDeck::of(contents.clone());
         let (theirs, their_list, passive) = match &opponent {
-            Opponent::Passive => (
-                StartDeck {
-                    count: PASSIVE_DECK,
-                    contents: None,
-                    typed: false,
-                },
-                None,
-                Some(1),
-            ),
+            Opponent::Passive => (StartDeck::unknown(PASSIVE_DECK), None, Some(1)),
             Opponent::Deck(list) => (deck(list), Some(list.clone()), None),
         };
         let record = Record {
@@ -1333,17 +1321,11 @@ impl<'c> Session<'c> {
     }
 
     /// A session on a table built elsewhere (the importer's, as far as it has read a log):
-    /// `state` with its history from `start`, waiting for `player`'s commands. For asking what
+    /// `state` with its history, waiting for `player`'s commands. For asking what
     /// the rules allow on that table (`check_command`, `pending_triggers`), and for following
     /// one logged play's effect (`follow`), not for playing on. A card the table doesn't know (a hand the log never showed) could be any
     /// card, so it passes every filter: the log's own lines show what it was.
-    pub fn on_table(
-        cards: &'c Cards,
-        start: Start,
-        viewpoint: Viewer,
-        state: State,
-        player: Player,
-    ) -> Session<'c> {
+    pub fn on_table(cards: &'c Cards, viewpoint: Viewer, state: State, player: Player) -> Session<'c> {
         let next_id = state.cards.keys().max().map_or(0, |id| id + 1);
         let record = Record {
             format: FORMAT.into(),
@@ -1351,7 +1333,7 @@ impl<'c> Session<'c> {
             viewpoint,
             source: Source::PtcglImport,
             players: [PlayerInfo::default(), PlayerInfo::default()],
-            start,
+            start: (*state.start).clone(),
             nodes: Vec::new(),
         };
         Session {
@@ -2211,7 +2193,7 @@ impl<'c> Session<'c> {
         let Viewer::Player(player) = self.record.viewpoint else {
             return Ok(());
         };
-        if let Some(decklist) = &self.record.start.players[player as usize].deck.contents {
+        if let Some(decklist) = &self.state.start_deck(player).contents {
             let path = self.at.map(|n| self.record.path_to(n)).unwrap_or_default();
             let mut walk = Walk::new(&self.record, player);
             for &i in &path {
@@ -2243,18 +2225,14 @@ impl<'c> Session<'c> {
         }
         // Once they've looked at their deck, it's all on the table: no need to fold the record.
         if has_seen_deck(&self.state, player, self.state.turn) {
-            return Ok(self.record.start.players[player as usize]
-                .deck
-                .contents
-                .as_ref()
-                .map(|decklist| {
-                    (
-                        after_deck_search(decklist, &self.state, &self.state, player),
-                        PrizeWeights::default(),
-                    )
-                }));
+            return Ok(self.state.start_deck(player).contents.as_ref().map(|decklist| {
+                (
+                    after_deck_search(decklist, &self.state, &self.state, player),
+                    PrizeWeights::default(),
+                )
+            }));
         }
-        let Some(decklist) = &self.record.start.players[player as usize].deck.contents else {
+        let Some(decklist) = &self.state.start_deck(player).contents else {
             return Ok(None);
         };
         // The record is the player's: what they saw is all it holds.

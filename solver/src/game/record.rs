@@ -123,7 +123,8 @@ pub struct PlayerInfo {
     pub decklist: Option<Contents>,
 }
 
-/// A new game: just the two decks. Everything else starts empty.
+/// A new game: just the two decks. Everything else starts empty. A record's is where its game starts; a
+/// set-up board has its own (`ActionKind::SetUp`). What a position's decks started as is `State::start_deck`.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Start {
@@ -149,6 +150,46 @@ pub struct StartDeck {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[ts(optional, as = "Option<bool>")]
     pub typed: bool,
+    /// On a typed deck nobody set a size for: the blank cards fill it up, so that it holds 60 cards with
+    /// those on the board.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(optional, as = "Option<bool>")]
+    pub fills: bool,
+}
+
+impl StartDeck {
+    /// A deck of `count` cards nobody knows.
+    pub fn unknown(count: u32) -> StartDeck {
+        StartDeck {
+            count,
+            contents: None,
+            typed: false,
+            fills: false,
+        }
+    }
+
+    /// A deck of these cards.
+    pub fn of(contents: Contents) -> StartDeck {
+        StartDeck {
+            contents: Some(contents),
+            ..StartDeck::unknown(0)
+        }
+        .counted()
+    }
+
+    /// The count its contents have.
+    fn counted(mut self) -> StartDeck {
+        self.count = self.contents.iter().flatten().map(|(_, n)| n).sum();
+        self
+    }
+}
+
+impl Start {
+    /// As the other player sees it: how many cards `player`'s deck has, and nothing of what is in it.
+    pub fn hide(&mut self, player: Player) {
+        let deck = &mut self.players[player as usize].deck;
+        *deck = StartDeck::unknown(deck.count);
+    }
 }
 
 /// One node of the tree: an action, and where it hangs.

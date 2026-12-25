@@ -71,7 +71,7 @@ fn check(cards: &Cards, name: &str, record: &Record) -> (Vec<String>, usize) {
             _ => continue,
         };
         // The page has no goals to ask of a player whose decklist it doesn't have.
-        let Some(deck) = &record.start.players[asker as usize].deck.contents else {
+        let Some(deck) = &state.start_deck(asker).contents else {
             continue;
         };
         let Some(first) = deck.iter().find_map(|(print, _)| cards.of_print(print)) else {

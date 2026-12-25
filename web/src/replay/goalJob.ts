@@ -87,11 +87,10 @@ function firstPlayer(
 /** The cards the analyst's goals can name there (`AnalysisFrom`'s state and analyst). */
 export function analysisEntries(
   db: CardDb,
-  record: GameRecord,
   state: State | undefined,
   analyst: number | null,
 ): DeckEntry[] {
-  return state && analyst !== null ? playerEntries(db, record, state, analyst) : []
+  return state && analyst !== null ? playerEntries(db, state, analyst) : []
 }
 
 /** A goal's run from there: its job and what its result shows; null when it can't run.

@@ -131,7 +131,7 @@ pub fn outs(cards: &Cards, record: &Record, node: Option<usize>, goal: &Goal) ->
     };
     let known = game::as_they_knew_it(&seen, node, player).map_err(SolveError::Record)?;
     let state = game::fold(&known, node).map_err(SolveError::Record)?;
-    let decklist = known.start.players[player as usize].deck.contents.clone();
+    let decklist = state.start_deck(player).contents.clone();
     Ok(listed_outs(
         cards,
         &Needs::of(goal),
@@ -145,10 +145,7 @@ pub fn outs(cards: &Cards, record: &Record, node: Option<usize>, goal: &Goal) ->
 impl Search<'_> {
     /// The goal's outs at the search's start, as the result lists them (`listed_outs`).
     pub(super) fn outs(&self, s: &Session) -> Outs {
-        let decklist = s.record().start.players[self.player as usize]
-            .deck
-            .contents
-            .as_ref();
+        let decklist = s.state().start_deck(self.player).contents.as_ref();
         listed_outs(
             self.cards,
             &self.needs,
@@ -163,10 +160,7 @@ impl Search<'_> {
 impl Search<'_> {
     /// What the outs not spent require at the session's position (`required`).
     pub(super) fn required(&self, s: &Session) -> Required<'_> {
-        let decklist = s.record().start.players[self.player as usize]
-            .deck
-            .contents
-            .as_ref();
+        let decklist = s.state().start_deck(self.player).contents.as_ref();
         required(
             self.cards,
             &self.needs,

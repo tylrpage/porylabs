@@ -64,7 +64,7 @@ pub(super) fn own_deck(
     node: Option<usize>,
     player: Player,
 ) -> Result<Option<(OwnDeck, PrizeWeights)>, RecordError> {
-    let Some(decklist) = &record.start.players[player as usize].deck.contents else {
+    let Some(decklist) = &truth.start_deck(player).contents else {
         return Ok(None);
     };
     let seen_record = as_seen(record, node, player)?;

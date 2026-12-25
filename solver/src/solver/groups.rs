@@ -178,10 +178,7 @@ impl Search<'_> {
     /// prints the ceiling counts, the outs and the cards they need. `None` when a tracked
     /// print shares a class with another print of the pool.
     fn tracked(&self, s: &Session, chance: &Chance) -> Option<Vec<(Print, u32, u32)>> {
-        let decklist = s.record().start.players[self.player as usize]
-            .deck
-            .contents
-            .as_ref();
+        let decklist = s.state().start_deck(self.player).contents.as_ref();
         let outs = outs_at(
             self.cards,
             &self.needs,

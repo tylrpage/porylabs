@@ -94,6 +94,15 @@ describe("a Saved Replay's deck", () => {
     expect([...decks[0].decklist].sort()).toEqual(decklist(rayquazaDeck).sort())
   })
 
+  it("is none for a board set up with no decklist, but a board's with one is that list", () => {
+    const board = (list: [string, number][]) => {
+      const replay = { record: solver.newBoard(db, list), notes: [], goals: [] }
+      return newSavedReplay({ kind: 'replay', replay }, list.length ? 'Listed' : 'Typed')
+    }
+    const decks = replayDecks([board([]), board(decklist(fleadDeck))], db)
+    expect(decks.map((d) => d.name)).toEqual(['Listed'])
+  })
+
   it('is listed once when Replays share it, under the first', () => {
     const saved = [
       newSavedReplay(imported(fleadDeck), 'Later'),

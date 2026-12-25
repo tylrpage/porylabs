@@ -9,11 +9,12 @@
 //! key, and `#[serde(flatten)]` merges the enum's fields into the struct's JSON object.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::record::{Contents, Id, Player, Print, Viewer};
+use super::record::{Contents, Id, Player, Print, Start, Viewer};
 
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -195,6 +196,11 @@ pub enum ActionKind {
         #[serde(default, skip_serializing_if = "BoardFacts::is_empty")]
         #[ts(as = "Option<BoardFacts>", optional)]
         facts: BoardFacts,
+        /// The decks the board starts with, in place of the record's `start`. Left out, as in a board saved
+        /// before each kept its own: the record's.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(as = "Option<Start>", optional)]
+        start: Option<Arc<Start>>,
     },
 }
 

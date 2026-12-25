@@ -139,7 +139,7 @@ impl Session<'_> {
     /// `me`'s cards (their decklist's and those in the game) and the cards in play, with whose each is.
     fn cards_with_texts(&self, me: Player) -> impl Iterator<Item = (Player, &Card)> {
         let state = &self.state;
-        let decklist = self.record.start.players[me as usize].deck.contents.iter();
+        let decklist = self.state.start_deck(me).contents.iter();
         let listed = decklist.flatten().map(move |(print, _)| (me, print.as_str()));
         let mine = state.cards.values().filter(move |c| c.owner == me);
         let mine = mine.filter_map(move |c| Some((me, c.card.as_deref()?)));

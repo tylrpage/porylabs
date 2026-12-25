@@ -936,8 +936,8 @@ impl Rules<'_, '_> {
     pub(super) fn accelerates(&self, s: &Session) -> bool {
         let state = s.state();
         let supporter_played = supporter_played_this_turn(state, self.search.cards, self.search.player);
-        s.record().start.players[self.search.player as usize]
-            .deck
+        s.state()
+            .start_deck(self.search.player)
             .contents
             .iter()
             .flatten()
@@ -959,7 +959,7 @@ impl Rules<'_, '_> {
         if state.players[player as usize].bench.len() < crate::game::queries::bench_limit(state, player) {
             return true;
         }
-        let Some(list) = &s.record().start.players[player as usize].deck.contents else {
+        let Some(list) = &s.state().start_deck(player).contents else {
             return true;
         };
         list.iter()
@@ -1143,11 +1143,7 @@ impl Rules<'_, '_> {
         let player = self.search.player;
         let free = crate::game::queries::bench_limit(state, player)
             .saturating_sub(state.players[player as usize].bench.len());
-        let decklist = s.record().start.players[player as usize]
-            .deck
-            .contents
-            .clone()
-            .unwrap_or_default();
+        let decklist = s.state().start_deck(player).contents.clone().unwrap_or_default();
         let benching = self
             .wanted()
             .iter()
@@ -1238,11 +1234,7 @@ impl Rules<'_, '_> {
         let state = s.state();
         let player = self.search.player;
         let cards = self.search.cards;
-        let decklist = s.record().start.players[player as usize]
-            .deck
-            .contents
-            .clone()
-            .unwrap_or_default();
+        let decklist = s.state().start_deck(player).contents.clone().unwrap_or_default();
         if decklist
             .iter()
             .any(|(print, _)| cards.of_print(print).is_some_and(makes_bench_room))
@@ -1378,11 +1370,7 @@ impl Rules<'_, '_> {
             return true;
         }
         let cards = self.search.cards;
-        let decklist = s.record().start.players[player as usize]
-            .deck
-            .contents
-            .clone()
-            .unwrap_or_default();
+        let decklist = s.state().start_deck(player).contents.clone().unwrap_or_default();
         let xs: Vec<&Card> = decklist
             .iter()
             .filter_map(|(print, _)| cards.of_print(print).filter(|card| self.is_x(way, print, card)))

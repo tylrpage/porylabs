@@ -31,6 +31,9 @@ const STEPS: readonly ReplayFileStep[] = [
   (file) => file,
   // 3 → 4: names given to unknown cards (a record's `nameCard` changes). A version 3 file has none.
   (file) => file,
+  // 4 → 5: a set-up board's own decks (a `setUp` action's `start`). A version 4 file has none: its boards
+  // start with the record's.
+  (file) => file,
 ]
 const VERSION = FIRST_VERSION + STEPS.length
 

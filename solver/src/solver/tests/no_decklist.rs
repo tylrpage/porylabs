@@ -68,7 +68,7 @@ fn board(hand: &[&str], outs: &[(&str, u32)], size: u32, rest: Option<[&[&str]; 
     if rest.is_some() {
         return board;
     }
-    type_deck(&board, 0, contents(outs), size).unwrap()
+    type_deck(&board, 0, contents(outs), Some(size)).unwrap()
 }
 
 /// The chance that a draw of `draw` from `size` cards has one of `outs`.
@@ -218,6 +218,42 @@ fn a_board_set_up_from_one_with_no_decklist_has_its_odds() {
     let node = second.nodes.len() - 1;
     let odds = odds_of(&second, node, &in_hand(RIOLU, 1));
     assert!(odds.iter().all(|&o| close(o, closed_form(20, 3, 4))), "{odds:?}");
+}
+
+/// Boards of one record, each with its own typed deck, have the odds each has in a record of its own:
+/// a draw of 4 from as many cards, with as many outs.
+#[test]
+fn each_board_of_a_record_has_the_odds_of_its_own_deck() {
+    let first = board(&[DRAW_4_SUPPORTER], &[(RIOLU, 3)], 20, None);
+    let typed = |record: &Record, at, n, size| type_deck(record, at, contents(&[(RIOLU, n)]), size).unwrap();
+    let two = set_up_from(&first, 0, 0).unwrap();
+    let two = typed(&two, 1, 2, Some(10));
+    // Set up from the board whose deck was changed, then from the first.
+    let three = set_up_from(&two, 1, 0).unwrap();
+    let four = set_up_from(&three, 0, 0).unwrap();
+    let all = typed(&four, 0, 1, Some(8));
+    let expected = [(8, 1), (10, 2), (10, 2), (20, 3)];
+    let mut wrong = Vec::new();
+    for (node, (size, outs)) in expected.into_iter().enumerate() {
+        let expected = closed_form(size, outs, 4);
+        let odds = odds_of(&all, node, &in_hand(RIOLU, 1));
+        if odds.iter().any(|&o| !close(o, expected)) {
+            wrong.push(format!("board {node}: {odds:?}, not {expected}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// Nobody set its size: 60 less the 6 Prize cards, Makuhita and the Supporter.
+#[test]
+fn a_deck_that_fills_up_has_the_odds_of_the_cards_that_makes() {
+    let sized = board(&[DRAW_4_SUPPORTER], &[(RIOLU, 3)], 52, None);
+    let game = Session::new_game_from_your_view(cards(), Contents::new(), 1);
+    let empty = new_board(game.record(), 0).unwrap();
+    let filled = place_cards(&empty, 0, placed_cards(&sized, 0).unwrap()).unwrap();
+    let filled = type_deck(&filled, 0, contents(&[(RIOLU, 3)]), None).unwrap();
+    let odds = odds_of(&filled, 0, &in_hand(RIOLU, 1));
+    assert!(odds.iter().all(|&o| close(o, closed_form(52, 3, 4))), "{odds:?}");
 }
 
 /// The first look at the deck says nothing new: which cards are in it was typed.

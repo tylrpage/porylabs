@@ -17,17 +17,16 @@ use super::fold::fold;
 use super::knowledge::knowledge;
 use super::naming::name_card;
 use super::project::project;
-use super::record::{BLANK, Contents, Id, Node, PLACEHOLDER, Player, Print, Record, RecordError, Source};
+use super::record::{
+    BLANK, Contents, Id, Node, PLACEHOLDER, Player, Print, Record, RecordError, Source, Start, StartDeck,
+};
 use super::state::{Pokemon, State};
 
 /// How many Prize cards a player starts with.
 const PRIZES: usize = 6;
 
-/// The most cards a deck has.
+/// The most cards a deck has, and how many a player's side comes to until they say how many are in the deck.
 const DECK: u32 = 60;
-
-/// The cards in a typed deck until its size is said: 60 less a hand of 7 and the Prize cards.
-const TYPED_DECK: u32 = 47;
 
 /// One card placed on a set-up board.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
@@ -89,8 +88,14 @@ impl Placed {
     }
 }
 
-/// A board of `player`'s with nothing on it yet, on their turn, as a node of its own from the start.
-fn empty(player: Player, parent: Option<Option<usize>>, set_up_from: Option<usize>) -> Node {
+/// A board of `player`'s with nothing on it yet, on their turn, as a node of its own from the start, with the
+/// decks `start`.
+fn empty(
+    player: Player,
+    start: Arc<Start>,
+    parent: Option<Option<usize>>,
+    set_up_from: Option<usize>,
+) -> Node {
     Node {
         parent,
         set_up_from,
@@ -101,6 +106,7 @@ fn empty(player: Player, parent: Option<Option<usize>>, set_up_from: Option<usiz
             kind: ActionKind::SetUp {
                 player,
                 facts: BoardFacts::default(),
+                start: Some(start),
             },
             changes: Vec::new(),
             note: Note::default(),
@@ -116,14 +122,20 @@ pub fn new_board(game: &Record, player: Player) -> Result<Record, RecordError> {
         return Err(RecordError::record("a board is set up from a new game"));
     }
     let mut record = game.clone();
-    if record.start.players[player as usize].deck.count == 0 {
-        // No decklist: a deck of blank cards, to type the cards that matter into.
-        record.players[player as usize].decklist = None;
-        record.start.players[player as usize].deck.typed = true;
-        set_start(&mut record, player, vec![(BLANK.into(), TYPED_DECK)]);
+    let mut start = record.start.clone();
+    let mine = player as usize;
+    if start.players[mine].deck.count == 0 {
+        // No decklist: a deck of blank cards, to type the cards that matter into. The board's alone.
+        record.players[mine].decklist = None;
+        record.start.players[mine].deck = StartDeck::unknown(DECK);
+        start.players[mine].deck = StartDeck {
+            typed: true,
+            fills: true,
+            ..StartDeck::of(vec![(BLANK.into(), DECK)])
+        };
     }
     record.source = Source::Manual;
-    record.nodes.push(empty(player, None, None));
+    record.nodes.push(empty(player, Arc::new(start), None, None));
     let prizes = [player, 1 - player].into_iter().flat_map(|p| [p; PRIZES]);
     let placed = prizes
         .zip(1..)
@@ -133,7 +145,7 @@ pub fn new_board(game: &Record, player: Player) -> Result<Record, RecordError> {
 
 /// `record` with a board to set up for `player`'s turn, filled with the table at `node` as `player` knew it
 /// there, as its new last node. The board is a line of its own from the start and no node there was
-/// changes. What the turn had used, and everything else the game's history says, stays with the game, and so
+/// changes. Its decks start as the ones of `node`'s line did. What the turn had used, and everything else the game's history says, stays with the game, and so
 /// does the place of a card known to be on the top or the bottom of a deck: it is in the deck. A Pokémon
 /// face down to `player` (in the setup) isn't placed.
 pub fn set_up_from(record: &Record, node: usize, player: Player) -> Result<Record, RecordError> {
@@ -159,8 +171,9 @@ pub fn set_up_from(record: &Record, node: usize, player: Player) -> Result<Recor
     }
     let mut out = record.clone();
     let board = out.nodes.len();
-    out.nodes.push(empty(player, Some(None), Some(node)));
-    place_cards(&out, board, placed)
+    let start = fold(record, Some(node))?.start;
+    out.nodes.push(empty(player, start, Some(None), Some(node)));
+    place(&out, board, placed, None)
 }
 
 /// The cards on the table and at a known place in a deck, by their numbers in `state`. The placeholder Pokémon
@@ -278,68 +291,94 @@ pub fn placed_cards(record: &Record, board: usize) -> Result<Vec<Placed>, Record
     Ok(placed)
 }
 
-fn is_typed(record: &Record, player: Player) -> bool {
-    record.start.players[player as usize].deck.typed
+/// The decks the board `board` (its node) starts with.
+fn start_of(record: &Record, board: usize) -> Result<Arc<Start>, RecordError> {
+    Ok(fold(record, Some(board))?.start)
 }
 
-/// Whether the deck the record starts `player` with can still change: no other line of the record has it.
-fn can_type(record: &Record, player: Player) -> bool {
-    is_typed(record, player) && record.nodes.len() == 1
-}
-
-/// `player` starts the record with these cards, each print once and the blank cards last.
-fn set_start(record: &mut Record, player: Player, cards: Contents) {
+/// A typed deck started as `deck` was, with `left` still in it and `player`'s cards among `placed` on the
+/// board: each print once and the blank cards last. While nobody set its size (`StartDeck::fills`), the
+/// blank cards left are as many as make it 60 cards.
+fn typed_deck(
+    deck: &StartDeck,
+    player: Player,
+    mut left: Contents,
+    placed: &[Placed],
+) -> Result<StartDeck, RecordError> {
+    let theirs = placed.iter().filter(|p| p.player == player);
+    let on_board: Contents = theirs.filter_map(|p| Some((p.card.clone()?, 1))).collect();
+    if deck.fills {
+        left.retain(|(print, _)| print != BLANK);
+        let named: u32 = left.iter().chain(&on_board).map(|(_, n)| n).sum();
+        let Some(blank) = DECK.checked_sub(named) else {
+            return Err(RecordError::record(format!(
+                "your deck and your cards on the board come to {DECK} cards, and that makes {named}: take one off, or \
+                 set how many cards are in the deck"
+            )));
+        };
+        left.push((BLANK.into(), blank));
+    }
     let mut contents: Contents = Vec::new();
-    for (print, n) in cards.into_iter().filter(|(_, n)| *n > 0) {
+    for (print, n) in left.into_iter().chain(on_board).filter(|(_, n)| *n > 0) {
         match contents.iter_mut().find(|(p, _)| *p == print) {
             Some(entry) => entry.1 += n,
             None => contents.push((print, n)),
         }
     }
     contents.sort_by_key(|(print, _)| print == BLANK);
-    let deck = &mut record.start.players[player as usize].deck;
-    deck.count = contents.iter().map(|(_, n)| n).sum();
-    deck.contents = Some(contents);
+    Ok(StartDeck {
+        typed: true,
+        fills: deck.fills,
+        ..StartDeck::of(contents)
+    })
 }
 
-/// `player` starts the record with `deck` and their cards among `placed`: so `deck` is what the placing
-/// leaves in it.
-fn start_with(record: &mut Record, player: Player, deck: Contents, placed: &[Placed]) {
-    let theirs = placed.iter().filter(|p| p.player == player);
-    let on_board = theirs.filter_map(|p| Some((p.card.clone()?, 1)));
-    let cards = deck.into_iter().chain(on_board).collect();
-    set_start(record, player, cards);
+/// `record` with the decks of its set-up board `board` (its node) starting as `start`, the board's alone.
+fn with_start(record: &Record, board: usize, decks: Arc<Start>) -> Record {
+    let mut out = record.clone();
+    if let ActionKind::SetUp { start, .. } = &mut Arc::make_mut(&mut out.nodes[board].action).kind {
+        *start = Some(decks);
+    }
+    out
 }
 
-/// `record` with the deck of its set-up board `board` (its node) typed: `size` cards, `cards` among them and
-/// the rest blank. The cards placed on the board aren't counted, but for those on the deck's top or bottom. Only for a board started with no decklist, and
-/// while it is all the record has: another line would have its deck changed too.
-pub fn type_deck(record: &Record, board: usize, cards: Contents, size: u32) -> Result<Record, RecordError> {
+/// `record` with the deck of its set-up board `board` (its node) typed: `cards` in it and the rest blank. `size` sets
+/// how many cards it has, whatever is placed from then on; `None` leaves that as it was: the size set before, or
+/// what makes 60 with the cards on the board. The cards placed on the board aren't counted, but for those on the
+/// deck's top or bottom. Only for a board started with no decklist. No other board changes, nor anything of the game.
+pub fn type_deck(
+    record: &Record,
+    board: usize,
+    cards: Contents,
+    size: Option<u32>,
+) -> Result<Record, RecordError> {
     let Placing { player, placed, .. } = read(record, board)?;
-    if !is_typed(record, player) {
+    let state = fold(record, Some(board))?;
+    let mut deck = state.start_deck(player).clone();
+    if !deck.typed {
         return Err(RecordError::record("this board's deck is from a decklist"));
     }
-    if !can_type(record, player) {
-        return Err(RecordError::record(
-            "the deck can't change here: another board of this record has the same one",
-        ));
+    let mut left = cards;
+    left.retain(|(print, _)| print != BLANK);
+    deck.fills &= size.is_none();
+    if !deck.fills {
+        let size = size.unwrap_or(state.players[player as usize].deck.size());
+        // The cards placed on its top or bottom are in it.
+        let known = |p: &&Placed| p.player == player && matches!(p.to, Zone::DeckTop | Zone::DeckBottom);
+        let named = left.iter().map(|(_, n)| n).sum::<u32>() + placed.iter().filter(known).count() as u32;
+        let Some(blank) = size.checked_sub(named) else {
+            return Err(RecordError::record(format!(
+                "a deck of {size} can't hold {named} cards"
+            )));
+        };
+        if size > DECK {
+            return Err(RecordError::record(format!("a deck has at most {DECK} cards")));
+        }
+        left.push((BLANK.into(), blank));
     }
-    let mut deck = cards;
-    deck.retain(|(print, _)| print != BLANK);
-    // The cards placed on its top or bottom are in it.
-    let known = |p: &&Placed| p.player == player && matches!(p.to, Zone::DeckTop | Zone::DeckBottom);
-    let named = deck.iter().map(|(_, n)| n).sum::<u32>() + placed.iter().filter(known).count() as u32;
-    let Some(blank) = size.checked_sub(named) else {
-        return Err(RecordError::record(format!(
-            "a deck of {size} can't hold {named} cards"
-        )));
-    };
-    if size > DECK {
-        return Err(RecordError::record(format!("a deck has at most {DECK} cards")));
-    }
-    deck.push((BLANK.into(), blank));
-    let mut out = record.clone();
-    start_with(&mut out, player, deck, &placed);
+    let mut start = state.start;
+    Arc::make_mut(&mut start).players[player as usize].deck = typed_deck(&deck, player, left, &placed)?;
+    let out = with_start(record, board, start);
     fold(&out, Some(board)).map_err(|e| RecordError::record(e.message))?;
     Ok(out)
 }
@@ -349,18 +388,19 @@ pub fn type_deck(record: &Record, board: usize, cards: Contents, size: u32) -> R
 /// Refused, saying why, when the table or a player's deck can't hold them. A card a fact names
 /// (`state_facts`) that isn't in the discard pile any more leaves the fact with no card named. With a typed deck
 /// (`type_deck`) a card of the player's that isn't said is a blank one, so every card typed into the deck is in it, and
-/// placing a card takes none out of it.
+/// placing a card takes none of those out of it.
 pub fn place_cards(record: &Record, board: usize, placed: Vec<Placed>) -> Result<Record, RecordError> {
-    let deck = fold(record, Some(board))?.players.map(|p| p.deck.contents);
-    place(record, board, placed, deck)
+    let left = fold(record, Some(board))?.players.map(|p| p.deck.contents);
+    place(record, board, placed, Some(left))
 }
 
-/// `place_cards`, where a deck that is typed has `deck` (by player) left in it.
+/// `place_cards`, where a deck that is typed has `left` (by player) still in it, and what it started as follows.
+/// `None`: what it started as stays, and what isn't placed is in it.
 fn place(
     record: &Record,
     board: usize,
     mut placed: Vec<Placed>,
-    mut deck: [Option<Contents>; 2],
+    left: Option<[Option<Contents>; 2]>,
 ) -> Result<Record, RecordError> {
     let Placing {
         player,
@@ -369,7 +409,9 @@ fn place(
     } = read(record, board)?;
     let refused = |message: String| Err(RecordError::record(message));
     let other = 1 - player;
-    if is_typed(record, player) {
+    let mut start = start_of(record, board)?;
+    let typed = start.players[player as usize].deck.typed;
+    if typed {
         for card in placed.iter_mut().filter(|p| p.player == player) {
             card.card.get_or_insert_with(|| BLANK.into());
         }
@@ -430,17 +472,18 @@ fn place(
             return refused(format!("a player has at most {PRIZES} Prize cards"));
         }
     }
-    let mut action = Arc::clone(&record.nodes[board].action);
+    if let Some(mut left) = left.filter(|_| typed) {
+        let left = left[player as usize].take().unwrap_or_default();
+        let deck = &mut Arc::make_mut(&mut start).players[player as usize].deck;
+        *deck = typed_deck(deck, player, left, &placed)?;
+    }
+    let mut out = with_start(record, board, start);
+    let mut action = Arc::clone(&out.nodes[board].action);
     if let ActionKind::SetUp { facts, .. } = &mut Arc::make_mut(&mut action).kind {
         let stated = [&mut facts.supporter_played, &mut facts.knocked_out];
         for happened in stated.into_iter().flatten() {
             happened.card = happened.card.filter(|&id| in_discard(&placed, player, id));
         }
-    }
-    let mut out = record.clone();
-    if can_type(record, player) {
-        let deck = deck[player as usize].take().unwrap_or_default();
-        start_with(&mut out, player, deck, &placed);
     }
     let unseen = |id: Id| placed.iter().any(|p| p.id == id && p.card.is_none());
     let names: Vec<_> = names.into_iter().filter(|&(id, _)| unseen(id)).collect();
@@ -518,7 +561,7 @@ fn place(
 /// `record` with a card, or a whole Pokémon, moved to `to` on its set-up board `board` (its node), as part of the
 /// placing. It does what it does as a change by hand (`move_by_hand`), and is refused where that is or where the
 /// table can't be placed (`place_cards`). A card that goes into the deck isn't placed any more. With a typed deck
-/// (`type_deck`) a card moved out of the deck leaves it, and one moved into it is in it.
+/// (`type_deck`) a card moved out of the deck leaves it, and one moved into it is in it: a size set goes down or up by it.
 pub fn move_placed(record: &Record, board: usize, taken: &Taken, to: Zone) -> Result<Record, RecordError> {
     let Placing {
         player,
@@ -542,7 +585,8 @@ pub fn move_placed(record: &Record, board: usize, taken: &Taken, to: Zone) -> Re
             card.card = None;
         }
     }
-    place(record, board, placed, state.players.map(|p| p.deck.contents))
+    let left = state.players.map(|p| p.deck.contents);
+    place(record, board, placed, Some(left))
 }
 
 /// `record` with damage counters and Special Conditions put on or taken off the Pokémon of its set-up board
@@ -604,6 +648,8 @@ pub fn state_facts(record: &Record, board: usize, facts: BoardFacts) -> Result<R
         ));
     }
     let mut out = record.clone();
-    Arc::make_mut(&mut out.nodes[board].action).kind = ActionKind::SetUp { player, facts };
+    if let ActionKind::SetUp { facts: stated, .. } = &mut Arc::make_mut(&mut out.nodes[board].action).kind {
+        *stated = facts;
+    }
     Ok(out)
 }

@@ -2,6 +2,7 @@
 // what one is picked from. Whether it can be that card is Rust's to say (game::name_card).
 import type { GameRecord, State } from '../game/solver.ts'
 import type { Shown } from './context.ts'
+import { startDeck } from './setUp.ts'
 
 /** When each card came off its deck: the node and the change. */
 function cameOff(record: GameRecord): Map<number, string> {
@@ -27,15 +28,10 @@ export function alikeGroups(record: GameRecord, state: State, ids: number[]): nu
   return [...groups.values()]
 }
 
-/** What an unknown card is picked from: its owner's decklist when the record has one, else every
+/** What an unknown card is picked from: the cards its owner's deck started with when known, else every
  *  Standard card, the ones of theirs known at this position first. */
-export function nameChoices(
-  record: GameRecord,
-  state: State,
-  owner: number,
-  pick: (print: string) => void,
-): Shown {
-  const decklist = record.start.players[owner].deck.contents ?? record.players[owner].decklist
+export function nameChoices(state: State, owner: number, pick: (print: string) => void): Shown {
+  const decklist = startDeck(state, owner).contents
   const item = (print: string, count: number) => ({ print, count, pick: () => pick(print) })
   if (decklist)
     return {

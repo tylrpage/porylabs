@@ -191,6 +191,6 @@ pub(in crate::engine) fn new_cards(s: &mut Session, picks: Vec<Pick>) -> Vec<New
 /// The player's unseen cards (`queries::unseen`), when the session knows their deck at the
 /// start.
 pub(in crate::engine) fn unseen_cards(s: &Session, player: Player) -> Option<Contents> {
-    let deck = s.record.start.players[player as usize].deck.contents.as_ref()?;
+    let deck = s.state.start_deck(player).contents.as_ref()?;
     Some(unseen(&s.state, deck, player))
 }

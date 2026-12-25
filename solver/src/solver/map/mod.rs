@@ -338,7 +338,7 @@ pub(crate) fn decklist(s: &Session, player: Player) -> Vec<Print> {
             prints.push(p.to_string());
         }
     };
-    if let Some(list) = &s.record().start.players[player as usize].deck.contents {
+    if let Some(list) = &s.state().start_deck(player).contents {
         for (print, _) in list {
             add(print);
         }

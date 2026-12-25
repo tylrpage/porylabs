@@ -161,8 +161,8 @@ impl Cost {
 /// The Energy cards of the player's decklist, one per print.
 pub(super) fn decklist_energy<'c>(s: &Session<'c>, player: Player) -> Vec<&'c Card> {
     let cards = s.card_data();
-    s.record().start.players[player as usize]
-        .deck
+    s.state()
+        .start_deck(player)
         .contents
         .iter()
         .flatten()

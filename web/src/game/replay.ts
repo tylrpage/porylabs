@@ -153,7 +153,13 @@ export function bothPlayers(first: State, second: State): State {
     const info = first.cards[n] ?? second.cards[n]
     cards[n] = views[info.owner].cards[n] ?? info
   }
-  return { ...first, cards, players: [first.players[0], second.players[1]] }
+  const start = { players: [first.start.players[0], second.start.players[1]] as const }
+  return {
+    ...first,
+    start: { players: [...start.players] },
+    cards,
+    players: [first.players[0], second.players[1]],
+  }
 }
 
 /** The Pokémon in play that has `id` in its stack (any card of it names the Pokémon). */

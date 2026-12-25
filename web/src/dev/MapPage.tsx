@@ -204,11 +204,11 @@ function Question({ solver, db, record }: { solver: Solver; db: CardDb; record: 
       : null
   const names = useMemo(() => {
     if (!('state' in folded) || player === null) return []
-    const pokemon = playerEntries(db, record, folded.state, player)
+    const pokemon = playerEntries(db, folded.state, player)
       .filter((e) => e.card.kind === 'pokemon')
       .map((e) => e.card.name)
     return [...new Set(pokemon)]
-  }, [db, record, folded, player])
+  }, [db, folded, player])
   const x = names.includes(name) ? name : (names[0] ?? '')
 
   const run = () => {

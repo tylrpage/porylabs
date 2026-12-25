@@ -9,6 +9,7 @@ import { lineThrough } from '../game/replay.ts'
 import type { GameRecord, Solver } from '../game/solver.ts'
 import type { Session } from './session.ts'
 import type { ReplayPictures } from './replays.ts'
+import { startDeck } from './setUp.ts'
 
 type Decklist = readonly (readonly [string, number])[]
 
@@ -225,11 +226,17 @@ export function mainsName({ yours, theirs }: Mains, date: Date): string {
   return `${pokemon || 'Replay'} - ${shortDate(date)}`
 }
 
-/** Your decklist as the record has it: your player's decklist, or your deck's contents at the
- *  start. */
+/** The decklist you gave the record: none for a board whose deck was typed. */
 export function recordDecklist(record: GameRecord): Decklist {
   const you = record.viewpoint === 'all' ? 0 : record.viewpoint
-  return record.players[you]?.decklist ?? record.start.players[you]?.deck.contents ?? []
+  return record.players[you]?.decklist ?? []
+}
+
+/** What your deck started as on the record's main line; nothing where that isn't known. */
+function mainLineDeck(solver: Solver, record: GameRecord): Decklist {
+  const you = record.viewpoint === 'all' ? 0 : record.viewpoint
+  const line = lineThrough(record)
+  return startDeck(solver.fold(record, line[line.length - 1]), you).contents ?? []
 }
 
 /** Both sides' main Pokémon in this session. An import is read from what its log imports
@@ -237,7 +244,12 @@ export function recordDecklist(record: GameRecord): Decklist {
  *  your decklist alone. */
 export function sessionMains(solver: Solver, db: CardDb, session: Session): Mains {
   if (session.kind === 'replay')
-    return replayMains(solver, db, session.replay.record, recordDecklist(session.replay.record))
+    return replayMains(
+      solver,
+      db,
+      session.replay.record,
+      mainLineDeck(solver, session.replay.record),
+    )
   const decklist = parseDecklist(session.deck, db).lines.map(
     (l) => [l.printId, l.count] as [string, number],
   )

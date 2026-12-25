@@ -1268,4 +1268,5 @@ Added with the code that first writes them:
 - `nameCard`, the change that names an unknown card for the record (M9.1 04).
 - `setUp`, the action that places the cards of a set-up board (M9.1 06), `setUpFrom` on its node (M9.1 07), and its `facts` (M9.1 08).
 - `typed` on a player's start deck, and the blank card's print, `"blank"` (M9.1 09).
+- `start` on `setUp`, the decks that board starts with, and `fills` on a typed deck nobody set the size of (M9.1 19).
 - `startsPlay` on the first node of a play made in a record with the engine (M9.2 01).

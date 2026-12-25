@@ -1057,8 +1057,7 @@ mod tests {
             let record = act(record, ActionKind::EndTurn { player: 1 });
             let record = act(record, ActionKind::StartTurn { player: 0 });
             let state = fold(&record, Some(record.nodes.len() - 1)).unwrap();
-            let start = record.start.clone();
-            let s = Session::on_table(cards(), start, crate::game::Viewer::All, state, 0);
+            let s = Session::on_table(cards(), crate::game::Viewer::All, state, 0);
             assert!(s.lockouts(0).items);
         }
     }

@@ -6,7 +6,7 @@ import { BLANK } from '../cards/ids.ts'
 import type { Card } from '../cards/types.ts'
 import { sortEntries } from '../deck/order.ts'
 import type { BoardFact } from '../game/replay.ts'
-import type { GameRecord, State } from '../game/solver.ts'
+import type { State } from '../game/solver.ts'
 import type { Loc } from '../game/types/Loc'
 import type { Placed } from '../game/types/Placed'
 import type { Place } from './moving.ts'
@@ -19,25 +19,26 @@ export type Spot =
   /** A deck typed with no decklist. */
   | { at: 'deck'; player: number }
 
+/** What the player's deck started as on this position's line: the one place that says it (Rust
+ *  `State::start_deck`), never the record's `start`. */
+export const startDeck = (state: State, player: number) => state.start.players[player].deck
+
 /** Whether the player's deck was typed for a set-up board, with no decklist (Rust `game::type_deck`). */
-export const isTyped = (record: GameRecord, player: number) =>
-  record.start.players[player].deck.typed === true
+export const isTyped = (state: State, player: number) => startDeck(state, player).typed === true
 
-/** Whether it can still change: Rust refuses once the record has another line. */
-export const canType = (record: GameRecord, player: number) =>
-  isTyped(record, player) && record.nodes.length === 1
-
-/** The cards named in a typed deck, and its size. `placed`: how many more were put on its top or bottom. */
+/** The cards named in a typed deck, and its size. `placed`: how many more were put on its top or bottom.
+ *  `fills`: nobody set its size, so it comes to 60 with the cards on the board. */
 export function typedDeck(
   state: State,
   player: number,
-): { cards: [print: string, count: number][]; size: number; placed: number } {
+): { cards: [print: string, count: number][]; size: number; placed: number; fills: boolean } {
   const { contents, count, top, bottom } = state.players[player].deck
   const placed = top.length + bottom.length
   return {
     cards: (contents ?? []).filter(([print]) => print !== BLANK),
     size: count + placed,
     placed,
+    fills: startDeck(state, player).fills === true,
   }
 }
 
@@ -47,13 +48,8 @@ export type PlaceSpot = Exclude<Spot, { at: 'deck' }>
 export type PlacePile = 'active' | 'bench' | 'hand' | 'discard' | 'lostZone' | 'prizes'
 
 /** The place tapped, or null where nothing is put: a card not placed is in the deck or the prizes, unless
- *  the deck can be typed. */
-export function spotAt(
-  record: GameRecord,
-  state: State,
-  placed: readonly Placed[],
-  place: Place,
-): Spot | null {
+ *  the deck was typed. */
+export function spotAt(state: State, placed: readonly Placed[], place: Place): Spot | null {
   const owner = (id: number) => state.cards[id].owner
   if (place.at === 'pokemon')
     // The placeholder isn't one of the placed cards: it stands for the empty Active Spot.
@@ -67,7 +63,7 @@ export function spotAt(
   if (place.pile === 'stadium') return { at: 'stadium' }
   if (place.player === null) return null
   if (place.pile === 'deck')
-    return canType(record, place.player) ? { at: 'deck', player: place.player } : null
+    return isTyped(state, place.player) ? { at: 'deck', player: place.player } : null
   return { at: 'pile', zone: place.pile, player: place.player }
 }
 
@@ -125,12 +121,12 @@ export function couldBe(
 /** The decklist's cards that fit the spot, each with the copies not placed yet, in the site's order. */
 export function leftToPlace(
   db: CardDb,
-  record: GameRecord,
+  state: State,
   placed: readonly Placed[],
   player: number,
   spot: PlaceSpot,
 ): [print: string, count: number][] {
-  const decklist = record.start.players[player].deck.contents ?? []
+  const decklist = startDeck(state, player).contents ?? []
   const entries = decklist.flatMap(([print, listed]) => {
     const card = db.cardOfPrint(print)
     const used = placed.filter((p) => p.player === player && p.card === print).length
@@ -139,20 +135,12 @@ export function leftToPlace(
   return sortEntries(entries, db).map((e) => [e.print, e.count])
 }
 
-/** Whether the player can put a blank card in that pile of theirs: any number, or what the record has left
- *  once its deck can't change. */
-export function blankFits(
-  record: GameRecord,
-  placed: readonly Placed[],
-  player: number,
-  spot: Spot,
-): boolean {
-  if (spot.at !== 'pile' || spot.player !== player || !isTyped(record, player)) return false
-  if (spot.zone !== 'hand' && spot.zone !== 'discard' && spot.zone !== 'lostZone') return false
-  const listed = record.start.players[player].deck.contents?.find(([print]) => print === BLANK)
-  const used = placed.filter((p) => p.player === player && p.card === BLANK).length
-  return canType(record, player) || (listed?.[1] ?? 0) > used
-}
+/** Whether the player can put a blank card in that pile of theirs: with a typed deck. */
+export const blankFits = (state: State, player: number, spot: Spot): boolean =>
+  spot.at === 'pile' &&
+  spot.player === player &&
+  isTyped(state, player) &&
+  (spot.zone === 'hand' || spot.zone === 'discard' || spot.zone === 'lostZone')
 
 /** What a placed Prize card shows as: a blank one is one nobody named. */
 export const shownPrint = (p: Placed): string | null =>

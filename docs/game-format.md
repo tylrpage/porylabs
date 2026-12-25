@@ -109,7 +109,7 @@ Every action and change may also have:
 | `promote` | `player`, `pokemon` | New Active after a KO. |
 | `endTurn` | `player` | Usually `inferred` after an attack. |
 | `endGame` | `winner` (`0`/`1`/`null` for a tie), `reason` | `reason`: `prizes`, `noPokemon`, `deckOut`, `concede`, `other`. |
-| `setUp` | `player`, `facts?` | The placing of that player's set-up board, on their turn or the other player's (`docs/adding-plays.md`, "Set-up boards"): every card that isn't in the deck, and any known to be on its top or bottom, by `fromDeck` changes, then the damage counters (`counters`) and Special Conditions (`condition`) on the Pokémon. Only as the first action of its line. It happens in turn 2 and leaves the record at the start of turn 3, after the draw, `player` having gone first; on a first turn (`facts.firstTurn`), in the turn before that one. An unknown card (a prize, or one in a hand) has no `card`. The placeholder is in no known deck list: once it is placed, what is left in that deck isn't known. `facts` (M9.1 08) states what isn't on the table: `supporterPlayed`, a Supporter `player` has played this turn, and `knockedOut`, one of their Pokémon Knocked Out last turn by damage from an attack. Each is left out when it didn't happen, `{}` when it did, `{"card": 12}` with the card, one in their discard pile. `firstTurn` (M9.1 13), `"first"` or `"second"`, says the board is `player`'s first turn, and that they went first (it happens in turn 0 and leaves the record at turn 1) or second (turn 1, then turn 2, the other player having gone first). Left out, as in a board saved before there was a choice: a later turn. With `"first"` there is no `knockedOut`. `opponentsTurn` (M9.2 02), `true`, says the turn it leaves the record in is the other player's: read the turn numbers, who went first and `firstTurn` with the players swapped. `player` is still the one whose board it is. Then there is no `supporterPlayed` and no `knockedOut`: the plays say it. |
+| `setUp` | `player`, `facts?`, `start?` | The placing of that player's set-up board, on their turn or the other player's (`docs/adding-plays.md`, "Set-up boards"): every card that isn't in the deck, and any known to be on its top or bottom, by `fromDeck` changes, then the damage counters (`counters`) and Special Conditions (`condition`) on the Pokémon. Only as the first action of its line. It happens in turn 2 and leaves the record at the start of turn 3, after the draw, `player` having gone first; on a first turn (`facts.firstTurn`), in the turn before that one. An unknown card (a prize, or one in a hand) has no `card`. The placeholder is in no known deck list: once it is placed, what is left in that deck isn't known. `facts` (M9.1 08) states what isn't on the table: `supporterPlayed`, a Supporter `player` has played this turn, and `knockedOut`, one of their Pokémon Knocked Out last turn by damage from an attack. Each is left out when it didn't happen, `{}` when it did, `{"card": 12}` with the card, one in their discard pile. `firstTurn` (M9.1 13), `"first"` or `"second"`, says the board is `player`'s first turn, and that they went first (it happens in turn 0 and leaves the record at turn 1) or second (turn 1, then turn 2, the other player having gone first). Left out, as in a board saved before there was a choice: a later turn. With `"first"` there is no `knockedOut`. `opponentsTurn` (M9.2 02), `true`, says the turn it leaves the record in is the other player's: read the turn numbers, who went first and `firstTurn` with the players swapped. `player` is still the one whose board it is. Then there is no `supporterPlayed` and no `knockedOut`: the plays say it. `start` (M9.1 19) is the two decks its line starts with ("State"). |
 | `byHand` | | A change by hand (`docs/adding-plays.md`): the player wrote its `changes`, outside the rules. In Replays saved while games could be changed by hand: a set-up board's changes are in its `setUp`. No `player`: it is no one's play, and uses none of the turn's limits. Damage counters go on with `counters` and come off with `heal`; a card moves with `move`, `fromDeck`, `toDeck` (then `shuffle`, for shuffled in) or `switch`, and may leave from under a Pokémon, which nothing else does. |
 
 ### Change types
@@ -171,6 +171,7 @@ The fold's output. A record's `start` is a new game, so it holds only the two de
 
 ```text
 State
+  start          the two decks this position's line started with
   phase          setup | play | ended
   firstPlayer    0 | 1 | null
   turn           n                             global: 0 setup, 1 = first player's T1, 2 = second player's T1…
@@ -200,10 +201,16 @@ Pokemon
   faceDown       bool                          during setup
 ```
 
+**The decks a line starts with:** the record's `start`, or on a set-up board the `start` of its `setUp` action, of the same shape
+(M9.1 19). A board saved before it had one starts with the record's. The fold puts it in the state (`State::start`), and
+`State::start_deck` is the one place that says what a player's deck started as: nothing else reads a record's `start` for that
+(`solver/tests/start_deck.rs` finds code that does).
+
 **A typed deck** (`"typed": true` beside `contents`, M9.1 09): a set-up board with no decklist. `contents` lists the cards placed
 on the board, the cards typed into the deck, and `"blank"` for the rest: a blank card, with no name, type or text, which isn't
-in the card data (`Card::blank`). The player's Prize cards nobody named are placed as `"blank"`. `count` needn't be 60, and `players` has no
-`decklist` for them.
+in the card data (`Card::blank`). The player's Prize cards nobody named are placed as `"blank"`. `"fills": true` beside it: nobody set the deck's
+size, so the blank cards make `count` 60. Without it `count` needn't be 60. `players` has no `decklist` for them, and in the record's own `start`
+their deck is 60 cards nobody knows.
 
 **The passive opponent** (a game from a decklist alone, `docs/engine.md`) starts with a deck
 of **60**, like any deck (owner ruling): 59 unknown cards plus the **placeholder Pokémon**, whose print is the
@@ -307,7 +314,7 @@ face down; into a public zone: everyone), `reveal` → `to`. When a card the pla
 seen enters a public zone or their own hand or pending zone (a prize taken, the opponent's
 played card), projection adds a `reveal` (to `all` or to the player), so the projected
 record still folds. A `nameCard` stays only for a card the player has had in sight, else it comes when they see
-it (their own prizes: at a deck search while they are prizes). A player's own record is projected for this alone. The opponent's decklist is dropped.
+it (their own prizes: at a deck search while they are prizes). A player's own record is projected for this alone. The opponent's decklist is dropped, and what their deck started as, in the record's `start` and in a `setUp`'s.
 
 **A hand's known cards are forgotten only when the player didn't see which card left** (owner, #303).
 When some but not all of the opponent's hand goes to a hidden place (a `toDeck`, or a `move` into the
@@ -335,6 +342,7 @@ on the table). The card-effect authoring skill (M4) points here.
 
 | Fact | Where | Needed by |
 |---|---|---|
+| What each player's deck started as | `State.start` (`State::start_deck`): the record's `start`, or the set-up board's own | Prize candidates, draws from an unknown deck, naming a card, deck rules, the solver's outs, the cards a goal can name |
 | Deck pool count, known top/bottom, known contents | `PlayerState.deck` (the known top and bottom rejoin the pool at a shuffle or a whole-deck search) | Draws, searches, Recon Directive (bottom), deck-out |
 | Bottom groups with no order (`deck.bottomGroups`) | `toDeck` with `bottomGroup` makes one; draws take from the upper group; a shuffle or a whole-deck search clears them with the bottom | Special Red Card's hand on the bottom (issue #45): a draw that reaches it is a pick from the group (a chance in the engine), not the first card listed |
 | Hand, discard, Lost Zone, prizes | `PlayerState` | Every zone rule; Lost Zone (out of play, rulebook appendix 8) |

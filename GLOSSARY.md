@@ -310,7 +310,7 @@ discarded and shuffled back like any card, and is known to do nothing.
 _Avoid_: unknown card (one nobody named: it could be any), filler, unsupported card (one with a text porylabs doesn't model)
 
 **Typed deck**:
-The deck of a set-up board with no decklist: the cards that matter, its size, and blank cards for the rest.
+The deck of a set-up board with no decklist, that board's alone: the cards that matter, and blank cards for the rest. It comes to 60 cards with those on the board until the player sets its size.
 _Avoid_: custom deck, partial decklist
 
 **Not stated**:

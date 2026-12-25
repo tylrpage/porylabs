@@ -14,8 +14,9 @@ import type {
 } from './replay.ts'
 import type { DeckEntry } from '../deck/parse.ts'
 import { sortEntries } from '../deck/order.ts'
-import type { GameRecord, State } from '../game/solver.ts'
+import type { State } from '../game/solver.ts'
 import type { Goal } from '../game/types/Goal'
+import { startDeck } from './setUp.ts'
 
 /** A row against the cards a player can name: a card or group as its picker option. */
 export type ResolvedPart =
@@ -208,14 +209,9 @@ export function goalWords(parts: ResolvedPart[][]): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-/** The cards a player's goals can name: their decklist, or else the cards of theirs the
- *  record shows. In the site's card order. */
-export function playerEntries(
-  db: CardDb,
-  record: GameRecord,
-  state: State,
-  player: number,
-): DeckEntry[] {
+/** The cards a player's goals can name: those their deck started with on this position's line
+ *  (with a typed deck, the board's too), or else the cards of theirs the record shows. In the site's card order. */
+export function playerEntries(db: CardDb, state: State, player: number): DeckEntry[] {
   const counts = new Map<string, DeckEntry>()
   const add = (print: string, count: number) => {
     const card = db.cardOfPrint(print)
@@ -224,10 +220,8 @@ export function playerEntries(
     entry.count += count
     counts.set(card.id, entry)
   }
-  const { deck } = record.start.players[player]
-  // With a deck typed for a set-up board: its cards and the board's.
-  const decklist = record.players[player].decklist ?? (deck.typed ? deck.contents : undefined)
-  if (decklist) for (const [print, count] of decklist) add(print, count)
+  const { contents } = startDeck(state, player)
+  if (contents) for (const [print, count] of contents) add(print, count)
   else
     for (const info of Object.values(state.cards))
       if (info.owner === player && info.card) add(info.card, 1)

@@ -46,8 +46,6 @@ function deckOf(replay: SavedReplay, db: CardDb): ReplayDeck | null {
     return { id, name, decklist: lines.map((l) => [l.printId, l.count]), text: session.deck }
   }
   const { record } = session.replay
-  // A deck typed for a set-up board is no decklist.
-  if (record.start.players.some(({ deck }) => deck.typed)) return null
   const decklist = recordDecklist(record)
   const lines: DeckLine[] = []
   for (const [printId, count] of decklist) {

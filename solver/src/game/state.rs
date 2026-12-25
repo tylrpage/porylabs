@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::action::{Action, ConditionKind};
-use super::record::{Contents, Id, Player, Print, Start};
+use super::record::{Contents, Id, Player, Print, Start, StartDeck};
 
 #[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
@@ -23,6 +23,8 @@ pub enum Phase {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct State {
+    /// The decks this position's line started with: `start_deck`.
+    pub start: Arc<Start>,
     pub phase: Phase,
     pub first_player: Option<Player>,
     /// Global: 0 setup, 1 = first player's turn 1, 2 = second player's turn 1, …
@@ -202,6 +204,7 @@ impl State {
             }
         };
         State {
+            start: Arc::new(start.clone()),
             phase: Phase::Setup,
             first_player: None,
             turn: 0,
@@ -212,6 +215,13 @@ impl State {
             history: Vec::new(),
             past: Default::default(),
         }
+    }
+
+    /// What `player`'s deck started as, on this position's own line. The one answer to that question: a
+    /// set-up board has its own decks, so nothing else reads a record's `start` for it
+    /// (`solver/tests/start_deck.rs`).
+    pub fn start_deck(&self, player: Player) -> &StartDeck {
+        &self.start.players[player as usize].deck
     }
 
     /// The player whose turn it is (`None` during setup).

@@ -10,8 +10,8 @@ use super::*;
 use crate::cards::testing::{BLANK_SUPPORTER, DRAW_4_SUPPORTER, FILLER_STAGE_2 as F};
 use crate::engine::Command;
 use crate::game::{
-    BoardFacts, ChangeKind, Going, Happened, Placed, Zone, add_by_hand, new_board, place_cards, placed_cards,
-    set_up_from, state_facts,
+    BoardFacts, ChangeKind, Going, Happened, Placed, Zone, add_by_hand, fold, new_board, place_cards,
+    placed_cards, set_up_from, state_facts,
 };
 use crate::solver::forward::{Found, forward};
 
@@ -41,7 +41,7 @@ fn board(hand: &[&'static str], prizes_unknown: bool) -> Board {
 /// cards too when `prizes`, and the opponent's Pokémon.
 fn set_up(played: &Session, prizes: bool) -> Record {
     let state = played.state();
-    let list = played.record().start.players[0].deck.contents.clone().unwrap();
+    let list = played.state().start_deck(0).contents.clone().unwrap();
     let game = Session::new_game_from_your_view(cards(), list, 1);
     let empty = new_board(game.record(), 0).unwrap();
     let mut placed = placed_cards(&empty, 0).unwrap();
@@ -333,6 +333,61 @@ fn offered(record: &Record, node: usize) -> Vec<String> {
     }
     out.sort();
     out
+}
+
+/// A board set up from a game after a deck search starts with the game's decklist, not with what the search saw.
+/// The prizes are known by then.
+#[test]
+fn a_board_set_up_from_a_game_after_a_deck_search_has_the_odds_of_that_table() {
+    let mut played = board(&["30C-126"], true).build();
+    let pad = crate::cards::testing::in_hand(&played, "30C-126")[0];
+    played.submit(Command::PlayCard { card: pad }).unwrap();
+    for _ in 0..4 {
+        match played.pause().clone() {
+            crate::engine::Pause::Choice(_) => played.answer(&[]).unwrap(),
+            crate::engine::Pause::Chance(_) => played.roll().unwrap(),
+            _ => break,
+        }
+    }
+    let game = played.record();
+    let end = game.nodes.len() - 1;
+    let searched = fold(game, Some(end)).unwrap();
+    assert!(crate::game::queries::has_seen_deck(&searched, 0, searched.turn));
+    let record = set_up_from(game, end, 0).unwrap();
+    let node = record.nodes.len() - 1;
+    let there = fold(&record, Some(node)).unwrap();
+    assert_eq!(there.start_deck(0), searched.start_deck(0));
+    let mut alone = record.clone();
+    alone.nodes = vec![record.nodes[node].clone()];
+    alone.nodes[0].set_up_from = None;
+    let goal = in_hand(BOSS, 1);
+    let odds = odds_of(&record, node, &goal);
+    assert!(
+        odds.iter()
+            .zip(odds_of(&alone, 0, &goal))
+            .all(|(&a, b)| close(a, b)),
+        "{odds:?}"
+    );
+    // Where the search showed it: a Prize card is never drawn. In the deck, what is left of the hand goes back
+    // into it, and 4 are drawn.
+    let me = &searched.players[0];
+    let in_deck = me
+        .deck
+        .contents
+        .iter()
+        .flatten()
+        .any(|(p, n)| p == BOSS && *n > 0);
+    let back = me.hand.len() as u32 - 1;
+    let expected = if in_deck {
+        4.0 / f64::from(me.deck.size() + back)
+    } else {
+        0.0
+    };
+    assert!(in_deck, "the board asks nothing with it prized");
+    assert!(
+        odds.iter().all(|&o| close(o, expected)),
+        "{odds:?}, not {expected}"
+    );
 }
 
 /// One table set up from the decklist and from the game, whose turn has used its Supporter and its Energy:

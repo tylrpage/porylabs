@@ -137,7 +137,7 @@ impl<'c> Rules<'_, 'c> {
                     .collect();
                 keep.extend(kept);
                 if !self.search.holds_part(part, s) {
-                    let decklist = s.record().start.players[player as usize].deck.contents.as_ref();
+                    let decklist = s.state().start_deck(player).contents.as_ref();
                     let needs = Needs::Cards(vec![Need {
                         cards: group,
                         count: *at_least,
@@ -307,7 +307,7 @@ impl<'c> Rules<'_, 'c> {
             return (no_way, Vec::new());
         }
         let state = s.state();
-        let decklist = s.record().start.players[player as usize].deck.contents.as_ref();
+        let decklist = s.state().start_deck(player).contents.as_ref();
         let needs = Needs::Cards(vec![Need {
             cards: group,
             count: 1,
@@ -727,8 +727,8 @@ impl<'c> Rules<'_, 'c> {
 
     /// The prints of the player's decklist, in its order.
     pub(super) fn decklist_prints(&self, s: &Session) -> Vec<Print> {
-        s.record().start.players[self.search.player as usize]
-            .deck
+        s.state()
+            .start_deck(self.search.player)
             .contents
             .iter()
             .flatten()

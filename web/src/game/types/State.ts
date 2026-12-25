@@ -3,9 +3,14 @@ import type { CardInfo } from "./CardInfo.ts";
 import type { GameResult } from "./GameResult.ts";
 import type { Phase } from "./Phase.ts";
 import type { PlayerState } from "./PlayerState.ts";
+import type { Start } from "./Start.ts";
 import type { Step } from "./Step.ts";
 
-export type State = { phase: Phase, firstPlayer: number | null, 
+export type State = { 
+/**
+ * The decks this position's line started with: `start_deck`.
+ */
+start: Start, phase: Phase, firstPlayer: number | null, 
 /**
  * Global: 0 setup, 1 = first player's turn 1, 2 = second player's turn 1, …
  */

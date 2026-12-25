@@ -71,7 +71,7 @@ export function reportJob(
       `The goal is at node ${goal.node}, after the turn had ended, where no goal is asked any more. ` +
       'An older report ran it from just before the end, with the changes by hand made since'
     )
-  const entries = analysisEntries(db, record, from.state, from.analyst)
+  const entries = analysisEntries(db, from.state, from.analyst)
   const spec = goalRunSpec(db, solver, from, entries, goal, analysisCards(db, record))
   return (
     spec?.job ?? `The goal doesn't run at node ${goal.node} (no analyst there, or not available)`

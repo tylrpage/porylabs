@@ -534,7 +534,7 @@ fn a_move_keeps_what_the_board_says_of_the_turn_but_a_card_that_left_the_discard
 fn a_move_out_of_a_typed_deck_and_into_it_changes_what_it_holds() {
     let game = Session::new_game_from_your_view(cards(), vec![], 1);
     let record = new_board(game.record(), 0).unwrap();
-    let record = type_deck(&record, 0, vec![(RIOLU.into(), 2)], 20).unwrap();
+    let record = type_deck(&record, 0, vec![(RIOLU.into(), 2)], Some(20)).unwrap();
     let in_deck = |record: &Record| {
         let state = fold(record, Some(0)).unwrap();
         let deck = &state.players[0].deck;
@@ -552,7 +552,7 @@ fn a_move_out_of_a_typed_deck_and_into_it_changes_what_it_holds() {
     let top = move_placed(&record, 0, &Taken::Card { card }, Zone::DeckTop).unwrap();
     assert_eq!(in_deck(&top), (19, 1, 1));
     // Its size counts the one on top.
-    let typed = type_deck(&top, 0, vec![(RIOLU.into(), 1)], 20).unwrap();
+    let typed = type_deck(&top, 0, vec![(RIOLU.into(), 1)], Some(20)).unwrap();
     assert_eq!(in_deck(&typed), (19, 1, 1));
     let back = move_placed(&record, 0, &Taken::Card { card }, Zone::Deck).unwrap();
     assert_eq!(in_deck(&back), (20, 0, 2));

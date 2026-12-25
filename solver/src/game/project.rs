@@ -10,7 +10,7 @@ use std::sync::Arc;
 use super::action::{Action, ActionKind, Change, ChangeKind, NewCard, Note, Seen, Zone};
 use super::fold::{apply_change, begin_action, face_down_now, finish_action};
 use super::queries::{has_seen_deck, prizes_seen_go_in};
-use super::record::{Id, Player, PlayerInfo, Print, Record, RecordError, StartDeck, Viewer};
+use super::record::{Id, Player, PlayerInfo, Print, Record, RecordError, Viewer};
 use super::state::State;
 
 /// What the viewer knows after a node: the all-seeing state, and which instances the
@@ -190,11 +190,7 @@ pub fn project(record: &Record, viewer: Player) -> Result<Record, RecordError> {
     out.viewpoint = Viewer::Player(viewer);
     let opponent = (1 - viewer) as usize;
     out.players[opponent] = PlayerInfo::default();
-    out.start.players[opponent].deck = StartDeck {
-        count: record.start.players[opponent].deck.count,
-        contents: None,
-        typed: false,
-    };
+    out.start.hide(1 - viewer);
 
     let start = Progress {
         state: State::new_game(&record.start),
@@ -276,8 +272,15 @@ fn project_action(
     finish_action(&mut progress.state, node, action)?;
     // revealStart flips the starting Pokémon after its changes.
     changes.extend(sweep(progress, viewer));
+    let mut kind = action.kind.clone();
+    if let ActionKind::SetUp {
+        start: Some(start), ..
+    } = &mut kind
+    {
+        Arc::make_mut(start).hide(1 - viewer);
+    }
     Ok(Action {
-        kind: action.kind.clone(),
+        kind,
         changes,
         note: action.note.clone(),
     })

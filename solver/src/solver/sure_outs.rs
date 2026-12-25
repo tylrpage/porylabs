@@ -376,10 +376,7 @@ impl Search<'_> {
                 .filter(|&&id| state.print_of(id) == Some(print))
                 .count() as u32
         };
-        let decklist = s.record().start.players[self.player as usize]
-            .deck
-            .contents
-            .as_ref()?;
+        let decklist = s.state().start_deck(self.player).contents.as_ref()?;
         let outs = outs_at(
             self.cards,
             &self.needs,

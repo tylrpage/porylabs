@@ -1,0 +1,300 @@
+{
+ "format": "porylabs-replay",
+ "version": 4,
+ "name": "Two boards, one typed deck",
+ "record": {
+  "format": "porylabs-game",
+  "version": 1,
+  "viewpoint": 0,
+  "source": "manual",
+  "players": [
+   {},
+   {}
+  ],
+  "start": {
+   "players": [
+    {
+     "deck": {
+      "count": 28,
+      "contents": [
+       [
+        "PAL-172",
+        3
+       ],
+       [
+        "SCR-81",
+        1
+       ],
+       [
+        "MEG-119",
+        1
+       ],
+       [
+        "blank",
+        23
+       ]
+      ],
+      "typed": true
+     }
+    },
+    {
+     "deck": {
+      "count": 60
+     }
+    }
+   ]
+  },
+  "nodes": [
+   {
+    "action": {
+     "type": "setUp",
+     "player": 0,
+     "changes": [
+      {
+       "type": "fromDeck",
+       "player": 0,
+       "cards": [
+        {
+         "id": 1,
+         "card": "blank"
+        },
+        {
+         "id": 2,
+         "card": "blank"
+        },
+        {
+         "id": 3,
+         "card": "blank"
+        },
+        {
+         "id": 4,
+         "card": "blank"
+        },
+        {
+         "id": 5,
+         "card": "blank"
+        },
+        {
+         "id": 6,
+         "card": "blank"
+        }
+       ],
+       "to": {
+        "zone": "prizes"
+       }
+      },
+      {
+       "type": "fromDeck",
+       "player": 0,
+       "cards": [
+        {
+         "id": 100,
+         "card": "SCR-81"
+        }
+       ],
+       "to": {
+        "zone": "active"
+       }
+      },
+      {
+       "type": "fromDeck",
+       "player": 0,
+       "cards": [
+        {
+         "id": 101,
+         "card": "MEG-119"
+        }
+       ],
+       "to": {
+        "zone": "hand"
+       }
+      },
+      {
+       "type": "fromDeck",
+       "player": 1,
+       "cards": [
+        {
+         "id": 13,
+         "card": "placeholder"
+        }
+       ],
+       "to": {
+        "zone": "active"
+       }
+      },
+      {
+       "type": "fromDeck",
+       "player": 1,
+       "cards": [
+        {
+         "id": 7
+        },
+        {
+         "id": 8
+        },
+        {
+         "id": 9
+        },
+        {
+         "id": 10
+        },
+        {
+         "id": 11
+        },
+        {
+         "id": 12
+        }
+       ],
+       "to": {
+        "zone": "prizes"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "parent": null,
+    "setUpFrom": 0,
+    "action": {
+     "type": "setUp",
+     "player": 0,
+     "changes": [
+      {
+       "type": "fromDeck",
+       "player": 0,
+       "cards": [
+        {
+         "id": 102,
+         "card": "SCR-81"
+        }
+       ],
+       "to": {
+        "zone": "active"
+       }
+      },
+      {
+       "type": "fromDeck",
+       "player": 0,
+       "cards": [
+        {
+         "id": 103,
+         "card": "MEG-119"
+        }
+       ],
+       "to": {
+        "zone": "hand"
+       }
+      },
+      {
+       "type": "fromDeck",
+       "player": 0,
+       "cards": [
+        {
+         "id": 104,
+         "card": "blank"
+        },
+        {
+         "id": 105,
+         "card": "blank"
+        },
+        {
+         "id": 106,
+         "card": "blank"
+        },
+        {
+         "id": 107,
+         "card": "blank"
+        },
+        {
+         "id": 108,
+         "card": "blank"
+        },
+        {
+         "id": 109,
+         "card": "blank"
+        }
+       ],
+       "to": {
+        "zone": "prizes"
+       }
+      },
+      {
+       "type": "fromDeck",
+       "player": 1,
+       "cards": [
+        {
+         "id": 110,
+         "card": "placeholder"
+        }
+       ],
+       "to": {
+        "zone": "active"
+       }
+      },
+      {
+       "type": "fromDeck",
+       "player": 1,
+       "cards": [
+        {
+         "id": 111
+        },
+        {
+         "id": 112
+        },
+        {
+         "id": 113
+        },
+        {
+         "id": 114
+        },
+        {
+         "id": 115
+        },
+        {
+         "id": 116
+        }
+       ],
+       "to": {
+        "zone": "prizes"
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "notes": [
+  {
+   "node": 1,
+   "text": "The second board"
+  }
+ ],
+ "goals": [
+  {
+   "node": 0,
+   "rows": [
+    [
+     {
+      "part": "inHand",
+      "key": "card:ASC-183",
+      "atLeast": 1
+     }
+    ]
+   ],
+   "horizon": "thisTurn"
+  },
+  {
+   "node": 1,
+   "rows": [
+    [
+     {
+      "part": "inHand",
+      "key": "card:ASC-183",
+      "atLeast": 1
+     }
+    ]
+   ],
+   "horizon": "thisTurn"
+  }
+ ]
+}

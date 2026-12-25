@@ -89,8 +89,9 @@ export interface Solver {
    *  placing. Throws, saying why, when the table can't hold it there. */
   movePlaced(record: GameRecord, board: number, taken: Taken, to: Loc): GameRecord
   /** The record with the deck of its set-up board at node `board`, started with an empty decklist, typed:
-   *  `size` cards, `cards` among them and the rest blank. Throws, saying why, when it can't be. */
-  typeDeck(record: GameRecord, board: number, cards: [string, number][], size: number): GameRecord
+   *  `cards` in it and the rest blank. `size`: how many cards it has from now on; none: as it was. Throws,
+   *  saying why, when it can't be. */
+  typeDeck(record: GameRecord, board: number, cards: [string, number][], size?: number): GameRecord
   /** The record with its set-up board at node `board` stating these facts of the turn and the last one, and
    *  no others. Throws, saying why, when a card they name isn't in the discard pile. */
   stateFacts(record: GameRecord, board: number, facts: BoardFacts): GameRecord
@@ -170,13 +171,6 @@ const withChanged = (record: GameRecord, node: number, edited: string): GameReco
   return { ...record, nodes }
 }
 
-/** `record` with the placing of its set-up board `board` as `edited` (as JSON) has it. A typed deck's start
- *  changes too: it lists the cards on the board. */
-const withPlaced = (record: GameRecord, board: number, edited: string): GameRecord =>
-  record.start.players.some(({ deck }) => deck.typed)
-    ? (JSON.parse(edited) as GameRecord)
-    : withChanged(record, board, edited)
-
 const solver: Solver = {
   fold: (record, node) => JSON.parse(wasm.fold(JSON.stringify(record), node)) as State,
   knowledge: (record, node, viewer) =>
@@ -218,7 +212,7 @@ const solver: Solver = {
   placedCards: (record, board) =>
     JSON.parse(wasm.placed_cards(JSON.stringify(record), board)) as Placed[] | null,
   placeCards: (record, board, placed) =>
-    withPlaced(
+    withChanged(
       record,
       board,
       wasm.place_cards(JSON.stringify(record), board, JSON.stringify(placed)),
@@ -230,15 +224,17 @@ const solver: Solver = {
       wasm.change_placed(JSON.stringify(record), board, JSON.stringify(changes)),
     ),
   movePlaced: (record, board, taken, to) =>
-    withPlaced(
+    withChanged(
       record,
       board,
       wasm.move_placed(JSON.stringify(record), board, JSON.stringify(taken), JSON.stringify(to)),
     ),
   typeDeck: (record, board, cards, size) =>
-    JSON.parse(
+    withChanged(
+      record,
+      board,
       wasm.type_deck(JSON.stringify(record), board, JSON.stringify(cards), size),
-    ) as GameRecord,
+    ),
   stateFacts: (record, board, facts) =>
     withChanged(
       record,

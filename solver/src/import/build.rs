@@ -18,7 +18,7 @@ use crate::card_data::{Card, Cards, HP_READS, Kind, MAX_COPIES, has_in_name};
 use crate::engine::{Command, Effect, Follow, Pick as EnginePick, Reason, Session};
 use crate::game::action::{Coin, ConditionKind, DeckPos, EndReason, Flag, Note};
 use crate::game::fold::{apply_change, begin_action, face_down_now, finish_action, with_known_cards};
-use crate::game::record::{Contents, Start, StartDeck, StartPlayer};
+use crate::game::record::{Contents, StartDeck, StartPlayer};
 use crate::game::state::Pokemon;
 use crate::game::{
     Action, ActionKind, Change, ChangeKind, Id, Loc, NewCard, Player, Print, State, Viewer, Zone, queries,
@@ -425,21 +425,15 @@ struct Fixed {
 /// The start of the record an import builds: your deck from your decklist, the opponent's 60
 /// unknown cards.
 fn start_players(input: &Input) -> [StartPlayer; 2] {
-    let total: u32 = input.decklist.iter().map(|(_, n)| n).sum();
     [
         StartPlayer {
-            deck: StartDeck {
-                count: input.deck_size.unwrap_or(total),
-                contents: input.deck_size.is_none().then(|| input.decklist.clone()),
-                typed: false,
+            deck: match input.deck_size {
+                Some(size) => StartDeck::unknown(size),
+                None => StartDeck::of(input.decklist.clone()),
             },
         },
         StartPlayer {
-            deck: StartDeck {
-                count: 60,
-                contents: None,
-                typed: false,
-            },
+            deck: StartDeck::unknown(60),
         },
     ]
 }
@@ -1944,15 +1938,7 @@ impl<'a> Builder<'a> {
     /// The engine on the table built so far, waiting for `player`'s commands: what the card
     /// files allow there (`docs/live-import.md`, "No question whose answer changes nothing").
     fn engine(&self, player: Player) -> Session<'a> {
-        Session::on_table(
-            self.input.cards,
-            Start {
-                players: start_players(self.input),
-            },
-            Viewer::Player(YOU),
-            self.state.clone(),
-            player,
-        )
+        Session::on_table(self.input.cards, Viewer::Player(YOU), self.state.clone(), player)
     }
 
     /// What the engine fixes of the damage counters when it runs `play` on the table built

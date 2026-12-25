@@ -9,4 +9,9 @@ contents?: Array<[string, number]>,
  * The deck was typed for a set-up board with no decklist (`game::type_deck`): the start holds the
  * board's cards, the cards typed and blank ones.
  */
-typed?: boolean, };
+typed?: boolean, 
+/**
+ * On a typed deck nobody set a size for: the blank cards fill it up, so that it holds 60 cards with
+ * those on the board.
+ */
+fills?: boolean, };

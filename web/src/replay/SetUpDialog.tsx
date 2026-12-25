@@ -2,13 +2,12 @@
 // "Set-up boards"). It stays open while cards are picked, but for a spot that holds one.
 import { BLANK } from '../cards/ids.ts'
 import { nextCardId } from '../game/replay.ts'
-import type { GameRecord } from '../game/solver.ts'
+import type { GameRecord, State } from '../game/solver.ts'
 import type { Placed } from '../game/types/Placed'
 import { useViewer, type ListItem, type ListSection } from './context.ts'
 import Dialog from './Dialog.tsx'
 import {
   blankFits,
-  canType,
   fits,
   isTyped,
   leftToPlace,
@@ -29,6 +28,7 @@ const PRIZES = 6
 
 export default function SetUpDialog({
   record,
+  state,
   placed,
   spot,
   you,
@@ -37,6 +37,8 @@ export default function SetUpDialog({
   onClose,
 }: {
   record: GameRecord
+  /** The board's. */
+  state: State
   placed: Placed[]
   spot: PlaceSpot
   /** The player whose decklist it is. */
@@ -63,11 +65,11 @@ export default function SetUpDialog({
     count: ids.length,
     pick: () => onPlace(takeOff(placed, ids[ids.length - 1])),
   }))
-  // With no decklist yours are any cards, until the deck can't change.
-  const typing = canType(record, you)
+  // With no decklist yours are any cards.
+  const typing = isTyped(state, you)
   const yours: ListSection = {
-    label: `From your ${isTyped(record, you) ? 'deck' : 'decklist'}: tap one to put it here`,
-    items: leftToPlace(db, record, placed, you, spot).map(([print, count]) => ({
+    label: 'From your decklist: tap one to put it here',
+    items: leftToPlace(db, state, placed, you, spot).map(([print, count]) => ({
       print,
       count,
       pick: pick(you, print),
@@ -129,7 +131,7 @@ export default function SetUpDialog({
         />
       )}
       {unknown}
-      {blankFits(record, placed, you, spot) && (
+      {blankFits(state, you, spot) && (
         <button type="button" onClick={pick(you, BLANK)}>
           Add a blank card
         </button>

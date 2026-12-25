@@ -100,10 +100,13 @@ pub(crate) fn begin_action(state: &mut State, node: usize, action: &Action) -> R
             check_player(*first).map_err(err)?;
             state.first_player = Some(*first);
         }
-        ActionKind::SetUp { player, facts } => {
+        ActionKind::SetUp { player, facts, start } => {
             check_player(*player).map_err(err)?;
             if !state.history.is_empty() {
                 return Err(err("a board is set up only as the first action".into()));
+            }
+            if let Some(start) = start {
+                *state = State::new_game(start);
             }
             // On a later turn who went first isn't stated, and nothing asks it.
             let second = facts.first_turn == Some(Going::Second);

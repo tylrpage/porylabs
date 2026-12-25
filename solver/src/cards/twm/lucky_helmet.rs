@@ -152,7 +152,7 @@ mod tests {
             .position(|n| matches!(n.action.kind, ActionKind::Attack { .. }))
             .expect("their attack");
         let table = crate::game::fold(s.record(), Some(attack)).unwrap();
-        let on = Session::on_table(cards(), s.record().start.clone(), Viewer::All, table, 1);
+        let on = Session::on_table(cards(), Viewer::All, table, 1);
         assert!(on.has_trigger(other));
         assert_eq!(on.pending_triggers(), vec![active_helmet]);
     }

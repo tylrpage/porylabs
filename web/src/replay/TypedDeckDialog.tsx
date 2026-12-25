@@ -21,11 +21,12 @@ export default function TypedDeckDialog({
   player: number
   /** Why the last change wasn't made. */
   problem: string | null
-  onType(cards: [string, number][], size: number): void
+  /** `size`: how many cards it has from now on; none: as it was. */
+  onType(cards: [string, number][], size?: number): void
   onClose(): void
 }) {
   const { db } = useViewer()
-  const { cards, size, placed: known } = typedDeck(state, player)
+  const { cards, size, placed: known, fills } = typedDeck(state, player)
   const named = cards.reduce((n, [, count]) => n + count, known)
   // What is in the box while it isn't a size the deck can have.
   const [typing, setTyping] = useState<string | null>(null)
@@ -35,8 +36,8 @@ export default function TypedDeckDialog({
       .map(([p, n]): [string, number] => [p, p === print ? n + by : n])
       .filter(([, n]) => n > 0)
     setTyping(null)
-    // One more than fits makes the deck larger.
-    onType(next, Math.max(size, named + by))
+    // One more than fits makes a deck whose size was set larger.
+    onType(next, !fills && named + by > size ? named + by : undefined)
   }
   const onBoard = new Set(placed.filter((p) => p.player === player).map((p) => p.card))
   const prints = [...new Set([...cards.map(([print]) => print), ...onBoard])]
@@ -65,6 +66,8 @@ export default function TypedDeckDialog({
       <p className="muted">
         {named} named, {size - named} blank. A blank card can be drawn or discarded, and does
         nothing.
+        {fills &&
+          ' Until you set how many are in it, it comes to 60 cards with your Prizes and your cards on the board.'}
       </p>
       {cards.length > 0 && (
         <Sections
