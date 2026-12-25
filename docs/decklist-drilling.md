@@ -20,7 +20,7 @@ designed 2026-12-21; the model, the archetype, mulligan and count questions, the
 | Archetype, medium or hard | Which deck is this? | Typing, then picking from every archetype (owner) |
 | Mulligan (owner) | Which deck is this?, from an opponent's mulligan | As an archetype question of its difficulty |
 | Staple count | How many copies of this card? | 0 to 4 (owner) |
-| Energy count | How many basic Metal Energy? or: how many Energy in all? (owner) | A number |
+| Energy count | How many basic Metal Energy? or: how many Energy in total? (owner) | A number |
 | Tech (owner) | Which of these is this deck likely to play? | Four choices, one right |
 | Count from a fact | The same, where a card shown changes the usual answer | 0 to 4 |
 
@@ -396,7 +396,7 @@ What the first count questions settle (proposed):
 - **Stadiums** (owner, 2026-12-24) are asked about by name where a deck keeps to one: 80% or more of its lists with any play
   that one only. Else it is "How many Stadiums does this deck play?", all kinds together, with none shown and the
   usual ones in the why.
-- **"Energy in all"** is basic and special Energy together, with the wiggle room of basic Energy.
+- **"Energy in total"** is basic and special Energy together, with the wiggle room of basic Energy.
   It isn't asked of a list with a single Energy card. One special Energy is a card, 0 to 4.
 
 ## The drill sheet

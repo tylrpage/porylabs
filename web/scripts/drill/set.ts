@@ -384,7 +384,7 @@ function shortLine({ type, archetype, card, otherCard, difficulty, made }: SetRe
         ? `which deck from a mulligan, ${difficulty}`
         : type === 'tech'
           ? `likely to play ${card}${beside}`
-          : `how many ${card === ALL_ENERGY ? 'Energy in all' : card}${beside}`
+          : `how many ${card === ALL_ENERGY ? 'Energy in total' : card}${beside}`
   return `${archetype}: ${asks} (${made})`
 }
 

@@ -115,7 +115,7 @@ export function asksText(drill: Drill, db: CardDb): string {
       : kinds > 1
         ? ', of either kind,'
         : ''
-  const what = card === ALL_ENERGY ? 'Energy in all' : `${nameOf(card!, db)}${which}`
+  const what = card === ALL_ENERGY ? 'Energy in total' : `${nameOf(card!, db)}${which}`
   return `How many ${what} does this ${question.named ?? archetype} deck play?`
 }
 

@@ -190,7 +190,7 @@ function countParts(q: CountQuestion, db: CardDb, id: string): Shown {
       : q.kinds.length > 1
         ? ', of either kind,'
         : ''
-  const what = q.card === ALL_ENERGY ? 'Energy in all' : `${q.card}${either}`
+  const what = q.card === ALL_ENERGY ? 'Energy in total' : `${q.card}${either}`
   const kinds = q.kinds.map((print) => picture({ print, name: q.card, count: 1 }, db)).join('')
   const counted = kinds ? `<p>Counted:</p>\n<ul class="cards">${kinds}</ul>\n` : ''
   const other = q.otherCard && (db.cardOfPrint(q.otherCard)?.name ?? q.otherCard)

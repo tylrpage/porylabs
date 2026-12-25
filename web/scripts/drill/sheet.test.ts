@@ -391,10 +391,10 @@ describe('the drill sheet', () => {
     // Its chart, with the two right counts marked.
     const chart = new JSDOM(card).window.document.querySelector('.answer svg.spread')
     expect(chart.querySelectorAll('g.right')).toHaveLength(2)
-    expect(card).not.toContain('Energy in all')
+    expect(card).not.toContain('Energy in total')
 
     const energy = await sheet.page('?sort=energy')
-    expect(energy).toContain('How many Energy in all does this Alakazam deck play?')
+    expect(energy).toContain('How many Energy in total does this Alakazam deck play?')
     expect(energy).toContain('5: under 1%, 6: 12%, 7: 88%')
     expect(energy).toContain('<strong>7, 8 or 9</strong>')
     expect(energy).not.toContain('Abra')
