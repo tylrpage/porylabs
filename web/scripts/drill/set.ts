@@ -1,9 +1,8 @@
 // The set of drill questions the site serves for a day (docs/decklist-drilling.md, "The server"):
 // about 5 for every thing that can be asked, each with the fields it is found by, and mixed batches
-// ready to hand out. Refused when there is too little in it, and the last one then stays. For now
-// it is a file (`drill-set.ts` writes it). Fields are copied one by one, so nothing else about a list gets in.
+// ready to hand out. Refused when there is too little in it, and the last one then stays.
+// `drill-set.ts` writes it to a file, and `drill-upload.ts` uploads it too. Fields are copied one by one, so nothing else about a list gets in.
 
-import { renameSync, writeFileSync } from 'node:fs'
 import type { CardDb } from '../../src/cards/db.ts'
 import {
   ALL_ENERGY,
@@ -18,6 +17,7 @@ import {
 import type { Source } from '../../src/drill/source.ts'
 import type { ArchetypeIcons, SavedTournament } from '../decklists/standings.ts'
 import { type Evidence, factArchetype } from './facts.ts'
+import { saveFile } from './files.ts'
 import type { ArchetypeOdds } from './model.ts'
 import {
   type Askable,
@@ -367,9 +367,7 @@ export function writeSet(
   const built = buildSet(tournaments, db, options)
   if ('refused' in built) return built
   const text = `${JSON.stringify(built.set)}\n`
-  // Beside the file first, so a crash midway leaves the last set.
-  writeFileSync(`${file}.tmp`, text)
-  renameSync(`${file}.tmp`, file)
+  saveFile(file, text)
   return { report: built.report, bytes: Buffer.byteLength(text) }
 }
 

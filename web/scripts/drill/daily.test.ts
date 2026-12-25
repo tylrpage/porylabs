@@ -175,6 +175,17 @@ describe('the dailies', () => {
     expect([...IMPORTANT].filter((name) => !db.cardsByName(name).length)).toEqual([])
   })
 
+  it('leave those handed out as they are, and repeat nothing of them', () => {
+    // The first three days are out, and new ones are written from the second on.
+    const kept = new Map(dailies.slice(0, 3).map((d) => [d.day, d.lessons]))
+    const again = writer.writeDailies('2026-12-25', 13, 7, kept)
+    expect(again.map((d) => d.day)).toEqual(dailies.slice(3).map((d) => d.day))
+    const lessons = [...dailies.slice(0, 3), ...again].flatMap((d) =>
+      d.lessons.map((l) => l.lesson),
+    )
+    expect(lessons.filter((l, i) => lessons.indexOf(l) !== i)).toEqual([])
+  })
+
   it('are the same for the same lists and seed', () => {
     expect(writer.writeDailies('2026-12-24', 14, 1)).toEqual(dailies)
     expect(writer.writeDailies('2026-12-24', 14, 2)).not.toEqual(dailies)

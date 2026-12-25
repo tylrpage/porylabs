@@ -103,7 +103,7 @@ describe('site shell', () => {
     ).toEqual(['Replays', 'About'])
   })
 
-  it('opens Decklist drilling by its address while developing', async () => {
+  it('opens Decklist drilling by its address', async () => {
     renderAt('/decklist-drilling')
     // The page is split off, so it loads first.
     expect(
@@ -111,17 +111,36 @@ describe('site shell', () => {
     ).toBeInTheDocument()
   })
 
-  it('has no Decklist drilling page on the live site', async () => {
+  it('has Decklist drilling on the live site, but not the page to try any daily', async () => {
     vi.stubEnv('DEV', false)
     // Which pages there are is settled when the app loads.
     vi.resetModules()
     const { default: Live } = await import('./App.tsx')
-    render(
-      <MemoryRouter initialEntries={['/decklist-drilling']}>
-        <Live />
-      </MemoryRouter>,
-    )
+    const at = (path: string) =>
+      render(
+        <MemoryRouter initialEntries={[path]}>
+          <Live />
+        </MemoryRouter>,
+      )
+    const dev = at('/dev/decklist-drilling')
     expect(screen.getByRole('heading', { name: /not found/i })).toBeInTheDocument()
+    dev.unmount()
+    for (const path of ['/decklist-drilling', '/decklist-drilling/endless']) {
+      const page = at(path)
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Decklist drilling' }),
+        path,
+      ).toBeInTheDocument()
+      page.unmount()
+    }
+  })
+
+  it('links to Decklist drilling from no other page', () => {
+    for (const path of ['/', '/about', '/deck', '/odds', '/no-such-page']) {
+      const { container, unmount } = renderAt(path)
+      expect(container.innerHTML, path).not.toContain('decklist-drilling')
+      unmount()
+    }
   })
 
   it('sends /replay home, and still opens /deck and /odds by address', async () => {

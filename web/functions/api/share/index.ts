@@ -7,7 +7,14 @@
 // (429). A visitor is a hash of their IP address, kept only in `sends` and only for the
 // window. Only the token's SHA-256 is stored.
 
-import { json, sha256Hex, visitorOf, type D1Database } from '../../_lib/server.ts'
+import {
+  isOverLimit,
+  json,
+  sha256Hex,
+  tooMany,
+  visitorOf,
+  type D1Database,
+} from '../../_lib/server.ts'
 
 export interface Env {
   SHARES: D1Database
@@ -104,17 +111,8 @@ export async function handleShare(
 
   const db = env.SHARES
   const visitor = await visitorOf(request)
-  await db
-    .prepare('DELETE FROM sends WHERE at <= ?')
-    .bind(now - RATE_WINDOW_MS)
-    .run()
-  const recent = await db
-    .prepare('SELECT COUNT(*) AS n FROM sends WHERE visitor = ?')
-    .bind(visitor)
-    .first<{ n: number }>()
-  if ((recent?.n ?? 0) >= RATE_LIMIT) {
-    return json(429, { error: 'tooMany' }, { 'Retry-After': String(RATE_WINDOW_MS / 1000) })
-  }
+  const limits = { limit: RATE_LIMIT, windowMs: RATE_WINDOW_MS }
+  if (await isOverLimit(db, visitor, now, limits)) return tooMany(RATE_WINDOW_MS)
 
   const id = randomBase62(ID_LENGTH)
   const token = randomBase62(TOKEN_LENGTH)

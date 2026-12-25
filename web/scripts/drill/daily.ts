@@ -1,6 +1,7 @@
 // Writes the dailies: the same few drill questions for everyone on a date, in a fixed shape that gets
 // harder (docs/decklist-drilling.md, "The daily"). Each is written knowing those before it, so no question
-// comes back within two weeks. For now they go to a file (`drill-dailies.ts`) that only the dev site reads.
+// comes back within two weeks. `drill-dailies.ts` writes them to a file for the dev site, and `drill-upload.ts`
+// uploads them too.
 
 import type { CardDb } from '../../src/cards/db.ts'
 import { type Daily, type DailyFile, dayAfter } from '../../src/drill/daily.ts'
@@ -49,7 +50,7 @@ const SHAPE: { name: string; asks: Place | Pair }[] = [
   { name: 'Count', asks: { pair: { weights: { count: 4, energy: 2, fact: 3 } }, differ: true } },
 ]
 /** No question comes back within this many days: no archetype by the same clue, no count or tech at all. */
-const NO_REPEAT_DAYS = 14
+export const NO_REPEAT_DAYS = 14
 /** Nor a deck in the same place within this many. */
 const NO_DECK_DAYS = 3
 /** Lists tried for one thing before another is picked, */
@@ -57,15 +58,24 @@ const TRIES = 25
 /** and things tried for one place before the daily is given up. */
 const PICKS = 200
 
-interface Written {
-  drill: Drill
-  sort: Sort
+/** What a question leaves for the dailies after it. */
+export interface Lesson {
   /** The deck it is about, all Dragapult builds as one. */
   deck: string
-  /** Of a typed "Which deck is this?", 0 to 1. */
-  hardness: number
   /** What doesn't come back within two weeks. */
   lesson: string
+}
+
+interface Written extends Lesson {
+  drill: Drill
+  sort: Sort
+  /** Of a typed "Which deck is this?", 0 to 1. */
+  hardness: number
+}
+
+export interface WrittenDaily extends Daily {
+  /** Of each question, in order. For the writer only: the page never gets them. */
+  lessons: Lesson[]
 }
 
 export function dailyWriter(tournaments: SavedTournament[], db: CardDb, icons?: ArchetypeIcons) {
@@ -169,8 +179,8 @@ export function dailyWriter(tournaments: SavedTournament[], db: CardDb, icons?: 
     return sorts
   }
 
-  /** The questions of one day, `before` being those of the days before it, the last first. */
-  const writeDay = (before: Written[][], random: () => number): Written[] => {
+  /** The questions of one day, `before` being what the days before it left, the last first. */
+  const writeDay = (before: Lesson[][], random: () => number): Written[] => {
     const taken = new Set(
       before.slice(0, NO_REPEAT_DAYS - 1).flatMap((day) => day.map((w) => w.lesson)),
     )
@@ -179,7 +189,7 @@ export function dailyWriter(tournaments: SavedTournament[], db: CardDb, icons?: 
     const add = (place: Place, band: Band, places: number[], other?: Written, not?: Sort) => {
       const used = new Set([...today, ...(other ? [other] : [])].map((w) => w.deck))
       const lately = new Set(
-        before.slice(0, NO_DECK_DAYS).flatMap((day) => places.map((p) => day[p].deck)),
+        before.slice(0, NO_DECK_DAYS).flatMap((day) => places.flatMap((p) => day[p]?.deck ?? [])),
       )
       const among = ranks.slice(band.from - 1, band.to).filter((d) => !used.has(d))
       const rested = among.filter((d) => !lately.has(d))
@@ -208,15 +218,31 @@ export function dailyWriter(tournaments: SavedTournament[], db: CardDb, icons?: 
     return today
   }
 
-  /** Dailies for `days` dates from `first`. The same lists and seed give the same ones. */
-  const writeDailies = (first: string, days: number, seed: number): Daily[] => {
+  /** Dailies for `days` dates from `first`, but for those in `kept`: what the dailies that are to stay as they
+   *  are left, by date, those before `first` too. The same lists and seed give the same ones. */
+  const writeDailies = (
+    first: string,
+    days: number,
+    seed: number,
+    kept: ReadonlyMap<string, Lesson[]> = new Map(),
+  ): WrittenDaily[] => {
     const random = seeded(seed)
-    const before: Written[][] = []
-    return Array.from({ length: days }, (_, i) => {
-      const today = writeDay(before, random)
-      before.unshift(today)
-      return { day: dayAfter(first, i), questions: today.map((w) => w.drill) }
-    })
+    const before = Array.from(
+      { length: NO_REPEAT_DAYS },
+      (_, i) => kept.get(dayAfter(first, -1 - i)) ?? [],
+    )
+    const written: WrittenDaily[] = []
+    for (let i = 0; i < days; i++) {
+      const day = dayAfter(first, i)
+      let lessons = kept.get(day)
+      if (!lessons) {
+        const today = writeDay(before, random)
+        lessons = today.map(({ deck, lesson }) => ({ deck, lesson }))
+        written.push({ day, questions: today.map((w) => w.drill), lessons })
+      }
+      before.unshift(lessons)
+    }
+    return written
   }
 
   /** A question about every deck for each place, the most played deck first. */

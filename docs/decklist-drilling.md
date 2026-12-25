@@ -3,12 +3,12 @@
 The page where a player practises reading a deck from a few of its cards (M10). Why it is built
 this way, and the model behind it: [ADR 0016](adr/0016-decklist-drilling-from-real-lists.md). Status:
 designed 2026-12-21; the model, the archetype, mulligan and count questions, the deck facts with their questions, the tech questions, the drill sheet, and the day's set (as a file) are built
-(`web/scripts/drill/`), and the page has its daily and endless, while developing only (owner, 2026-12-24). The server and the daily job aren't built. **(owner)** marks what the owner decided; the rest is proposed.
+(`web/scripts/drill/`), and the page has its daily and endless, served from D1 and linked from nowhere (owner, 2026-12-24). The daily job isn't built. **(owner)** marks what the owner decided; the rest is proposed.
 
 ## The page
 
-- "Decklist drilling" (owner) at `/decklist-drilling`, in the site nav once Limitless agrees; until then it is linked from
-  nowhere (owner, 2026-12-24). It opens on the daily (below), with endless
+- "Decklist drilling" (owner) at `/decklist-drilling`, in the site nav once Limitless agrees. Until then it is live for
+  anyone with the address, but linked from nowhere, and search engines are asked to leave it out (owner, 2026-12-24). It opens on the daily (below), with endless
   always one click away at `/decklist-drilling/endless`, never locked behind the daily (owner, 2026-12-24). Endless: one drill question at a time, with a streak (owner).
 - **Shows** some cards of a real deck as card pictures: as many as the question needs (below), each
   once (owner, 2026-12-24).
@@ -84,8 +84,8 @@ player's own: the next one starts at their midnight.
 - **In endless**, a daily's misses come back like any other, and its answers don't count in the totals or the streak.
 - Kept in this browser only: today's answers, and each finished day's score.
 
-**For now** `npm run drill-dailies` (from `web/`) writes 14 days from today to `data/.cache/dailies.json` (not
-committed), and only the dev server hands it out. The page plays today's as players will get it. `/dev/decklist-drilling`,
+**Written** by `npm run drill-upload` ("The server"). To try others out, `npm run drill-dailies` (from `web/`) writes 14
+days from today to `data/.cache/dailies.json` (not committed), for the dev server only. `/dev/decklist-drilling`,
 on the dev server only (owner, 2026-12-24), plays any day, starts it over, lists the deck behind every question, and has
 **samples**: for each place, one question about every deck, the most played first. It keeps no answers, and can reset what
 the real page has saved.
@@ -96,7 +96,7 @@ Three numbers on the page while drilling (owner), and no other view of them: **r
 **questions answered**, and the **current streak**. The first two are all-time. An answer counts
 once, when it is given; a question skipped or left open doesn't count.
 
-Kept in this browser only: no accounts, nothing sent to the server. The two totals are also saved
+Kept in this browser only: no accounts, and none of it is stored on the server, which is only told what to ask next. The two totals are also saved
 by day, unseen, since that can't be worked out later.
 
 ## Missed answers come back (owner: drill what was wrong until it is consistently right)
@@ -133,9 +133,8 @@ right answers in one sitting.
 
 Not built for endless; `/dev/decklist-drilling` has the dailies so far ("The daily", above).
 
-`/dev/decklist-drilling`: the same page with a panel beside each question. Like the other `/dev`
-pages it is on the live site but linked from nowhere, so it works on the owner's phone with that
-browser's own history. It shows:
+`/dev/decklist-drilling`: the same page with a panel beside each question. It is on the
+dev server only (owner, 2026-12-24). It is to show:
 
 - **Why this question now:** new (and the archetype's weight), or a repeat: when it was missed, which
   gap it is at, when it was due, and its right answers at the time if they have changed.
@@ -145,9 +144,8 @@ browser's own history. It shows:
 - **The repeat list:** everything tracked, with its gap and next date, and a way to make one due now
   or move the clock on, so 21 days can be tested in a minute.
 
-Anyone with the address can open it, so it holds nothing secret: no whole lists, and no box to type
-cards into (that would be the lookup ADR 0016 rules out). How a question was made is fetched only
-here, which keeps the public page's batches small.
+It has no whole lists, and no box to type cards into (that would be the lookup ADR 0016 rules out). How a question
+was made is only in the file on this computer, never sent to the site.
 
 ## Which cards are shown (owner: like what is seen first in a game)
 
@@ -472,8 +470,8 @@ What the first questions settle, where the rules above leave it open (proposed):
 
 ## The day's set, as a file
 
-`npm run drill-set` (from `web/`) writes the set the site will serve for a day to
-`data/.cache/drill-set.json` (not committed), until the database and the daily job are built. It says
+`npm run drill-set` (from `web/`) writes a day's set to `data/.cache/drill-set.json` (not committed), for the dev
+server; `npm run drill-upload` ("The server") writes it there and to the site. It says
 how many questions of each type and archetype it wrote, which things have fewer than 5, and how big the
 set is. If the set is refused it says why, and the last file stays. The same day gives the same set;
 `-- --seed 2` gives another.
@@ -564,8 +562,33 @@ Proposed home: a scheduled GitHub Action, with a Cloudflare token as a repo secr
 
 ## The server
 
-A D1 database of its own, like shares, with a Pages Function rate limited per visitor like the
-other endpoints.
+A D1 database of its own, `porylabs-drills`, bound as `DRILLS` in `web/wrangler.toml` for production and preview
+alike, with its migrations in `web/migrations-drills/`. Two Pages Functions (`web/functions/api/drill/`) read it, rate
+limited per visitor like the other endpoints: 40 requests a minute, both together.
+
+- **`GET /api/drill/daily?day=YYYY-MM-DD`**: one daily, with the names that can be picked and where its questions
+  come from as they were when it was written. Only a date that it is somewhere in the world at that moment, from UTC-12
+  to UTC+14. Any other gets the same 404 as a date without a daily, so nothing says what is coming.
+- **`POST /api/drill/endless`**: up to 20 new questions for the filter, and every question about each of up to 10
+  things missed. The body says which questions were asked lately, so they are left out. Nothing of it is kept.
+- **Never sent:** later dailies, the samples, and how a question was made. The last two aren't in the database at
+  all. A daily's row does say what the next ones must not repeat (`lessons`), which no function reads.
+
+**`npm run drill-upload`** (from `web/`, signed in to wrangler) writes a new set and the dailies from the lists on this
+computer, and uploads both. Until the daily job is built it is run by hand; fetch the lists first
+(`node tools/deck-reading/fetch.mjs`).
+- **A refused set uploads nothing**, the dailies neither, and the site keeps what it has. The new set is served only once
+  all of it is there. The one before it stays until the next upload, for requests that had begun.
+- **A daily already handed out never changes**, nor one it could be anywhere by the database's own clock. Later ones are
+  written anew from the newer lists, repeating nothing of the two weeks before them.
+- **It writes 14 days ahead** (`-- --days 21` for more) and says until when. After that the page has no daily.
+- It writes the dev server's files too, with the same questions, so `/dev/decklist-drilling` shows what is coming.
+- `-- --local` fills wrangler's local copy instead.
+- It took 10 to 13 minutes on a busy computer (2026-12-24), nearly all of it writing the questions. One upload is about
+  5 MB and an estimated 25,000 of the 100,000 rows a day D1 lets one write for free.
+
+**On the dev server** the page runs the same two functions, over the files last written on this computer
+(`web/scripts/drill/devServer.ts`).
 
 **Drill questions are found by what they are about** (owner: fields, not ids). One row each:
 
@@ -588,23 +611,24 @@ other endpoints.
   up by any print, since a card's id in `cards.json` moves to its newest reprint
   (`data/README.md`). An archetype is Limitless's name for
   it: if they rename one, misses about it wait and are dropped like any other (above).
-- **Mixed drilling** (no filter) reads a ready-made batch of 20, one row, written by the job with the
-  popular archetypes weighted. With only a difficulty, those of the batches at that difficulty. Picking at random from all 4,300 on each request would read them
+- **Mixed drilling** (no filter) reads a ready-made batch of 20, the places of its questions in one row, written with
+  the popular archetypes weighted. With only a difficulty, those of the batches at that difficulty. Picking at random from all 4,300 on each request would read them
   all, and spend D1's free 5 million daily reads in about 1,200 requests.
 
 The page asks for one of (batches: owner):
 - the next mixed batch;
 - a batch by field: an archetype, a difficulty, a type, a card, or any of them together;
-- one question for each of a list of things, for misses that are due.
+- the questions about each of a list of things: those missed that are due, and one just missed, since it is back
+  about 5 questions later. The page picks the one with other cards than lately.
 
-It fetches the next batch before the last runs out, and skips questions it has shown recently. No
+It fetches the next batch when 5 questions are left, and skips questions it has shown recently. No
 request takes the cards seen in a game (ADR 0016).
 
 ## Needed before building
 
 - Limitless calls some decks "Other": never asked as an archetype.
-- Ask Limitless before launch, and whether the page may show their deck icons, and how. Until they agree the page has
-  names only and loads nothing from their servers (owner, 2026-12-24).
+- Ask Limitless before the page is linked anywhere (it is live unlinked meanwhile, owner, 2026-12-24), and whether the page may show their deck icons, and how. Until they agree the page has
+  a linked credit, names only and loads nothing from their servers (owner, 2026-12-24).
 
 ## Later
 

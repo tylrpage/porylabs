@@ -1,7 +1,6 @@
 /// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react'
 import { execSync } from 'node:child_process'
-import { createReadStream, existsSync } from 'node:fs'
 import { defineConfig, type Plugin, searchForWorkspaceRoot } from 'vite'
 
 // The site version for bug reports: Cloudflare Pages names the commit; locally, ask git.
@@ -15,22 +14,21 @@ function commit(): string {
   }
 }
 
-/** The questions `npm run drill-dailies` and `npm run drill-set` wrote, for the Decklist drilling page. The dev
- *  server only: they are no part of the built site. */
+/** Decklist drilling's questions, on the dev server only: the live site's functions, over the questions last
+ *  written on this computer (scripts/drill/devServer.ts). */
 const drillQuestions: Plugin = {
   name: 'drill-questions',
   apply: 'serve',
   configureServer(server) {
-    for (const name of ['dailies.json', 'drill-set.json'])
-      server.middlewares.use(`/dev-data/${name}`, (_req, res) => {
-        const file = `../data/.cache/${name}`
-        if (!existsSync(file)) {
-          res.statusCode = 404
-          return res.end()
-        }
-        res.setHeader('Content-Type', 'application/json')
-        createReadStream(file).pipe(res)
-      })
+    server.middlewares.use(async (req, res, next) => {
+      if (!/^\/(api\/drill|dev-data)\//.test(req.url ?? '')) return next()
+      try {
+        const { answer } = await server.ssrLoadModule('/scripts/drill/devServer.ts')
+        await answer(req, res)
+      } catch (e) {
+        next(e)
+      }
+    })
   },
 }
 

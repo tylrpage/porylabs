@@ -1,24 +1,56 @@
 // Endless: one drill question after another (docs/decklist-drilling.md, "The score" and "Missed answers come
-// back"). What it keeps is in this browser only: the totals, the streak, and the things missed.
+// back"). What it keeps is in this browser only: the totals, the streak, and the things missed. The questions
+// come from the server a few at a time (functions/api/drill/endless.ts).
 
 import { dayOf } from './daily.ts'
 import { type Answer, type Difficulty, type Drill, isRight, type Thing } from './question.ts'
 import type { Source } from './source.ts'
-
-/** What the page reads of the set `npm run drill-set` writes, while developing. */
-export interface EndlessFile {
-  decks: string[]
-  source: Source
-  questions: Drill[]
-  /** Mixed batches: each is places in `questions`, in the order to ask them. */
-  batches: number[][]
-}
 
 /** With a deck, its difficulty isn't used: only questions that name the deck are asked. */
 export interface Filter {
   deck?: string
   difficulty?: Difficulty
 }
+
+/** What the page asks the server for. */
+export interface EndlessAsk {
+  filter: Filter
+  /** Whether new questions are wanted, or only those about the things. */
+  more: boolean
+  /** Things missed, to get every question about. */
+  things: Thing[]
+  /** Questions not to send as new ones, by `keyOf`, unless there are no others. */
+  skip: string[]
+}
+
+/** What the server says of the set its questions are from. */
+export interface SetInfo {
+  /** Its number: another once there is a new set. */
+  set: number
+  /** Every archetype that can be picked where a question has no choices, by name. */
+  decks: string[]
+  /** The decks one can keep to. */
+  toAsk: string[]
+  source: Source
+}
+
+export interface EndlessBatch extends SetInfo {
+  /** New ones, in the order to ask them. Empty when the set has none for the filter. */
+  questions: Drill[]
+  /** The questions about each thing asked for, in the same order. */
+  about: Drill[][]
+}
+
+/** The questions the page has from the server, all from one set. */
+export interface Stock {
+  info?: SetInfo
+  /** New ones not asked yet. */
+  queue: Drill[]
+  /** Those about each thing missed that was looked up, by `thingKey`. */
+  about: Record<string, Drill[]>
+}
+
+export const NO_STOCK: Stock = { queue: [], about: {} }
 
 /** A thing missed, which comes back until it is learned. */
 export interface Miss {
@@ -63,6 +95,10 @@ const WAITS = 30
 const RECENT = 200
 /** At least this many new questions between two that come back. */
 const NEW_BETWEEN = 2
+/** With this many new questions left or fewer, more are fetched. */
+const LOW = 5
+/** Things looked up at once. The server takes no more. */
+const THINGS = 10
 const DAY = 864e5
 
 const thingKey = ({ type, archetype, card, otherCard }: Thing) =>
@@ -84,66 +120,72 @@ export function matches(drill: Drill, { deck, difficulty }: Filter): boolean {
 }
 
 /** The decks one can keep to: those with a question that names them. */
-export const decksToAsk = ({ questions }: EndlessFile): string[] =>
+export const decksToAsk = (questions: Drill[]): string[] =>
   [...new Set(questions.filter((q) => !asksWhichDeck(q)).map((q) => q.archetype))].sort()
 
-function shuffled<T>(items: T[], random: () => number): T[] {
-  const left = [...items]
-  for (let i = left.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1))
-    ;[left[i], left[j]] = [left[j], left[i]]
-  }
-  return left
-}
-
-/** New questions to ask next, in order. Those answered lately only when there are no others. Empty when
- *  nothing matches. */
-export function newQuestions(
-  { questions, batches }: EndlessFile,
-  filter: Filter,
-  recent: string[],
-  random: () => number,
-): Drill[] {
-  const isRecent = new Set(recent)
-  const fresh = (drills: Drill[]) => drills.filter((q) => !isRecent.has(keyOf(q)))
-  if (filter.deck !== undefined) {
-    const all = questions.filter((q) => matches(q, filter))
-    const unseen = fresh(all)
-    // One about each thing, or what has the most questions would come up the most.
-    const things = new Map(
-      shuffled(unseen.length ? unseen : all, random).map((q) => [thingKey(q), q]),
-    )
-    return shuffled([...things.values()], random)
-  }
-  // From the batches, which have each deck as often as it is played.
-  let first: Drill[] = []
-  for (const batch of shuffled(batches, random)) {
-    const all = batch.map((place) => questions[place]).filter((q) => matches(q, filter))
-    const unseen = fresh(all)
-    if (unseen.length) return unseen
-    if (!first.length) first = all
-  }
-  return first
-}
-
+const dueAt = (miss: Miss) => miss.asked + GAPS[miss.gap] * DAY
 const isDue = (miss: Miss, answered: number, now: number) =>
-  miss.gap === 0 ? answered - miss.answered >= FIRST_GAP : now >= miss.asked + GAPS[miss.gap] * DAY
+  miss.gap === 0 ? answered - miss.answered >= FIRST_GAP : now >= dueAt(miss)
+
+/** What to ask the server for now: more new questions when few are left, and those about things missed that
+ *  are due, or will be within a few questions. `open` is the question being asked. Undefined when there is
+ *  enough of both. */
+export function askFor(
+  { queue, about }: Stock,
+  { misses, answered, recent, filter }: EndlessHistory,
+  open: Drill | undefined,
+  now: number,
+): EndlessAsk | undefined {
+  const things = misses
+    .filter((m) => (m.gap === 0 || isDue(m, answered, now)) && !about[thingKey(m.thing)])
+    // With a deck, one that never fits isn't looked up.
+    .filter(
+      ({ thing }) =>
+        filter.deck === undefined || (thing.archetype === filter.deck && !asksWhichDeck(thing)),
+    )
+    .sort((a, b) => dueAt(a) - dueAt(b))
+    .slice(0, THINGS)
+    .map((m) => m.thing)
+  const more = queue.length <= LOW
+  if (!more && !things.length) return undefined
+  return {
+    filter,
+    more,
+    things,
+    skip: [...recent, ...[...(open ? [open] : []), ...queue].map(keyOf)],
+  }
+}
+
+/** The stock with what the server answered. Another set's questions replace all there were. */
+export function withBatch(
+  stock: Stock,
+  { things }: EndlessAsk,
+  { questions, about, ...info }: EndlessBatch,
+): Stock {
+  const from = stock.info?.set === info.set ? stock : NO_STOCK
+  const queued = new Set(from.queue.map(keyOf))
+  return {
+    info,
+    queue: [...from.queue, ...questions.filter((q) => !queued.has(keyOf(q)))],
+    about: {
+      ...from.about,
+      ...Object.fromEntries(things.map((t, i) => [thingKey(t), about[i] ?? []])),
+    },
+  }
+}
 
 /** A question about the thing that has been due the longest, with other cards than lately, if one is due.
  *  `sinceRepeat` is how many new ones were asked since the last that came back. */
 export function dueQuestion(
-  { questions }: EndlessFile,
+  stock: Stock,
   { misses, answered, recent, filter }: EndlessHistory,
   sinceRepeat: number,
   now: number,
 ): Drill | undefined {
   if (sinceRepeat < NEW_BETWEEN) return undefined
-  const due = misses
-    .filter((m) => isDue(m, answered, now))
-    .sort((a, b) => a.asked + GAPS[a.gap] * DAY - (b.asked + GAPS[b.gap] * DAY))
+  const due = misses.filter((m) => isDue(m, answered, now)).sort((a, b) => dueAt(a) - dueAt(b))
   for (const { thing } of due) {
-    const key = thingKey(thing)
-    const about = questions.filter((q) => thingKey(q) === key && matches(q, filter))
+    const about = (stock.about[thingKey(thing)] ?? []).filter((q) => matches(q, filter))
     // -1 for one not answered lately, so it goes first; then the one longest ago.
     const lately = new Map(about.map((q) => [q, recent.lastIndexOf(keyOf(q))]))
     about.sort((a, b) => lately.get(a)! - lately.get(b)!)
@@ -200,18 +242,17 @@ export const withDailyAnswer = (
 ): EndlessHistory =>
   isRight(drill, answer) ? history : { ...history, misses: withThing(history, drill, false, now) }
 
-/** Without the things today's set has had nothing about for long. */
-export function withoutGone(
+/** Without the things looked up that today's set has nothing about, and had nothing about for long. */
+export const withoutGone = (
   history: EndlessHistory,
-  { questions }: EndlessFile,
+  { about }: Stock,
   now: number,
-): EndlessHistory {
-  const things = new Set(questions.map(thingKey))
-  const misses = history.misses.filter(
-    (m) => things.has(thingKey(m.thing)) || now < m.asked + (GAPS[m.gap] + WAITS) * DAY,
-  )
-  return { ...history, misses }
-}
+): EndlessHistory => ({
+  ...history,
+  misses: history.misses.filter(
+    (m) => about[thingKey(m.thing)]?.length !== 0 || now < dueAt(m) + WAITS * DAY,
+  ),
+})
 
 const KEY = 'porylabs.drill.endless'
 

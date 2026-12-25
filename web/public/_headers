@@ -1,0 +1,7 @@
+# Cloudflare Pages: headers for the site's own pages (functions set their own).
+# Decklist drilling is linked from nowhere, and kept out of search results, until Limitless agrees
+# (docs/decklist-drilling.md, "The page").
+/decklist-drilling
+  X-Robots-Tag: noindex
+/decklist-drilling/*
+  X-Robots-Tag: noindex

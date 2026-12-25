@@ -7,6 +7,8 @@ export interface DevRun {
   day?: string
   name?: string
   questions?: Drill[]
+  /** The names to pick from, where they aren't the file's. */
+  decks?: string[]
 }
 
 const about = ({ type, difficulty, card, otherCard }: Drill) =>
@@ -33,9 +35,9 @@ export default function DrillDevBar({
   /** Its place among the most played decks, 1 the most. A build of Dragapult has Dragapult's. */
   const rankOf = (archetype: string) =>
     file.ranks.indexOf(archetype) + 1 || file.ranks.indexOf('Dragapult') + 1 || '?'
-  const cell = (q: Drill, i: number, name: string) => (
+  const cell = (q: Drill, i: number, name: string, decks: string[]) => (
     <td key={i}>
-      <button type="button" onClick={() => onRun({ name, questions: [q] })}>
+      <button type="button" onClick={() => onRun({ name, questions: [q], decks })}>
         #{rankOf(q.archetype)} {q.archetype}
         <small>{about(q)}</small>
       </button>
@@ -86,10 +88,10 @@ export default function DrillDevBar({
         <div className="table-scroll">
           <table>
             <tbody>
-              {file.dailies.map(({ day, questions }) => (
+              {file.dailies.map(({ day, questions, decks }) => (
                 <tr key={day}>
                   <th scope="row">{day.slice(5)}</th>
-                  {questions.map((q, i) => cell(q, i, `${day}, question ${i + 1}`))}
+                  {questions.map((q, i) => cell(q, i, `${day}, question ${i + 1}`, decks))}
                 </tr>
               ))}
             </tbody>

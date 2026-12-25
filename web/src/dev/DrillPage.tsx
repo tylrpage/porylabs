@@ -1,12 +1,20 @@
 import { useState } from 'react'
 import type { CardDb } from '../cards/db.ts'
+import Credit from '../drill/Credit.tsx'
 import { type DailyFile, dayOf, forgetHistory } from '../drill/daily.ts'
 import DailyRun from '../drill/DailyRun.tsx'
 import DrillDevBar, { type DevRun } from '../drill/DrillDevBar.tsx'
-import DrillFile from '../drill/DrillFile.tsx'
+import DrillLoad from '../drill/DrillLoad.tsx'
 import { forgetEndless } from '../drill/endless.ts'
 import type { Answer } from '../drill/question.ts'
 import '../drill/drill.css'
+
+/** The file `npm run drill-dailies` or `npm run drill-upload` wrote (scripts/drill/devServer.ts). */
+async function load(): Promise<DailyFile> {
+  const res = await fetch('/dev-data/dailies.json')
+  if (!res.ok) throw new Error('None are written yet. Run: npm run drill-dailies')
+  return (await res.json()) as DailyFile
+}
 
 /** For judging the dailies, at `/dev/decklist-drilling` while developing only: any day, over and over. What is
  *  answered here is kept nowhere, so the page players get stays as it was. */
@@ -14,9 +22,7 @@ export default function DrillPage() {
   return (
     <>
       <h1>Decklist drilling: any daily</h1>
-      <DrillFile<DailyFile> name="dailies">
-        {(file, db) => <AnyDaily file={file} db={db} />}
-      </DrillFile>
+      <DrillLoad load={load}>{(file, db) => <AnyDaily file={file} db={db} />}</DrillLoad>
     </>
   )
 }
@@ -54,11 +60,12 @@ function AnyDaily({ file, db }: { file: DailyFile; db: CardDb }) {
           daily={daily}
           days={1}
           db={db}
-          decks={file}
+          decks={{ decks: run.decks ?? daily?.decks ?? file.decks }}
         />
       ) : (
         <p>There are no questions for today. Run npm run drill-dailies again.</p>
       )}
+      <Credit source={daily?.source ?? file.source} />
     </>
   )
 }

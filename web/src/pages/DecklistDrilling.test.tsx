@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixtureCards, fixtureFetch } from '../cards/fixture.ts'
 import { type DailyFile, dayAfter, dayOf } from '../drill/daily.ts'
-import type { EndlessFile, EndlessHistory } from '../drill/endless.ts'
+import type { EndlessAsk, EndlessBatch, EndlessHistory } from '../drill/endless.ts'
 import type { Drill } from '../drill/question.ts'
 import DrillPage from '../dev/DrillPage.tsx'
 import DecklistDrilling from './DecklistDrilling.tsx'
@@ -51,24 +51,37 @@ const energy: Drill = {
   },
 }
 const today = dayOf(Date.now())
+const decks = ['Crustle', 'Dragapult']
+const source = { lists: 9429, tournaments: 46, from: '2026-11-07', to: '2026-12-22' }
 const file: DailyFile = {
   dailies: [
-    { day: today, questions: [typed, energy] },
-    { day: dayAfter(today), questions: [energy, typed] },
+    { day: today, questions: [typed, energy], decks, source },
+    { day: dayAfter(today), questions: [energy, typed], decks, source },
   ],
-  decks: ['Crustle', 'Dragapult'],
+  decks,
   ranks: ['Dragapult', 'Crustle'],
-  source: { lists: 9429, tournaments: 46, from: '2026-11-07', to: '2026-12-22' },
+  source,
   samples: [],
 }
 
-const { decks, source } = file
-/** One mixed batch, always in this order. */
-const endless: EndlessFile = {
-  decks,
-  source,
-  questions: [typed, energy],
-  batches: [[0, 1]],
+/** What the server was asked for in endless, in order. */
+let asks: EndlessAsk[] = []
+/** The server: one mixed batch, always in this order (functions/api/drill/endless.ts). */
+function endless(ask: EndlessAsk): EndlessBatch {
+  asks.push(ask)
+  const all = [typed, energy]
+  const { deck, difficulty } = ask.filter
+  const fits = all.filter((q) =>
+    deck ? q === energy && q.archetype === deck : !difficulty || q.difficulty === difficulty,
+  )
+  return {
+    set: 1,
+    decks,
+    toAsk: ['Crustle'],
+    source,
+    questions: ask.more ? fits : [],
+    about: ask.things.map((t) => all.filter((q) => q.type === t.type)),
+  }
 }
 const savedEndless = () =>
   JSON.parse(localStorage.getItem('porylabs.drill.endless')!) as EndlessHistory
@@ -77,11 +90,14 @@ async function open(status = 200, page = <DecklistDrilling mode="daily" />) {
   const cardsFetch = fixtureFetch()
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: string) =>
-      url.startsWith('/dev-data')
-        ? new Response(JSON.stringify(url.includes('drill-set') ? endless : file), { status })
-        : cardsFetch(url),
-    ),
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const answer = (body: unknown) => new Response(JSON.stringify(body), { status })
+      if (url === '/dev-data/dailies.json') return answer(file)
+      if (url === '/api/drill/endless')
+        return answer(endless(JSON.parse(init!.body as string) as EndlessAsk))
+      const day = /^\/api\/drill\/daily\?day=(.*)$/.exec(url)?.[1]
+      return day ? answer(file.dailies.find((d) => d.day === day)) : cardsFetch(url)
+    }),
   )
   return render(<MemoryRouter>{page}</MemoryRouter>)
 }
@@ -163,8 +179,8 @@ describe('the daily', () => {
   })
 
   it('shows every copy as a card, and says how many more decks match what is typed (owner, 2026-12-24)', async () => {
-    const decks = file.decks
-    file.decks = [...Array.from({ length: 10 }, (_, i) => `Mega ${i}`), 'Ogerpon Meganium']
+    const [first] = file.dailies
+    first.decks = [...Array.from({ length: 10 }, (_, i) => `Mega ${i}`), 'Ogerpon Meganium']
     try {
       await open()
       fireEvent.change(await screen.findByRole('textbox', { name: 'Type a deck' }), {
@@ -180,7 +196,7 @@ describe('the daily', () => {
       expect(screen.queryByText(/more: keep typing/)).toBeNull()
       expect(screen.getByRole('button', { name: 'Ogerpon Meganium' })).toBeTruthy()
     } finally {
-      file.decks = decks
+      first.decks = decks
     }
   })
 
@@ -314,16 +330,31 @@ describe('the daily', () => {
   })
 
   it('says so when the questions are missing, and can try again', async () => {
-    await open(404)
-    expect(await screen.findByRole('alert')).toHaveTextContent('npm run drill-dailies')
+    await open(500)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "The questions couldn't be loaded. Try again shortly.",
+    )
     await open()
     fireEvent.click(screen.getAllByRole('button', { name: 'Try again' })[0])
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
   })
+
+  it('says so when there is no daily for the date', async () => {
+    await open(404)
+    expect(await screen.findByText(/no daily for today/)).toBeInTheDocument()
+  })
+
+  it('asks search engines to leave the page out', async () => {
+    await open()
+    expect(document.querySelector('meta[name="robots"]')).toHaveAttribute('content', 'noindex')
+  })
 })
 
 describe('endless', () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => {
+    localStorage.clear()
+    asks = []
+  })
   const openEndless = () => open(200, <DecklistDrilling mode="endless" />)
   const score = () =>
     ['Right', 'Answered', 'Streak'].map(
@@ -339,7 +370,7 @@ describe('endless', () => {
     expect(score()).toEqual(['1', '2', '1'])
     // Round again: there is always another.
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
-    expect(screen.getByRole('heading', { name: 'Which deck is this?' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Which deck is this?' })).toBeInTheDocument()
     first.unmount()
     await openEndless()
     await screen.findByRole('textbox')
@@ -351,7 +382,7 @@ describe('endless', () => {
     fireEvent.change(await screen.findByRole('combobox', { name: 'Decks' }), {
       target: { value: 'Crustle' },
     })
-    expect(screen.getByRole('heading', { name: /this Crustle deck/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /this Crustle deck/ })).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Difficulty' })).toBeNull()
     expect(score()).toEqual(['0', '0', '0'])
     first.unmount()
@@ -363,9 +394,36 @@ describe('endless', () => {
     await openEndless()
     const box = await screen.findByRole('combobox', { name: 'Difficulty' })
     fireEvent.change(box, { target: { value: 'easy' } })
-    expect(screen.getByText(/no questions like that today/)).toBeInTheDocument()
+    expect(await screen.findByText(/no questions like that today/)).toBeInTheDocument()
     fireEvent.change(box, { target: { value: 'medium' } })
-    expect(screen.getByRole('heading', { name: 'Which deck is this?' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Which deck is this?' })).toBeInTheDocument()
+  })
+
+  it('leaves a deck that is gone from the set, and asks about all of them', async () => {
+    localStorage.setItem(
+      'porylabs.drill.endless',
+      JSON.stringify({ misses: [], filter: { deck: 'Gone' } }),
+    )
+    await openEndless()
+    expect(await screen.findByRole('combobox', { name: 'Decks' })).toHaveValue('')
+    expect(await screen.findByRole('textbox')).toBeInTheDocument()
+    expect(asks.map((a) => a.filter)).toEqual([{ deck: 'Gone' }, {}])
+  })
+
+  it('says so when no more can be fetched, only once there is no question left', async () => {
+    await openEndless()
+    await screen.findByRole('textbox')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.reject(new TypeError('offline'))),
+    )
+    await pickCrustle()
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    answerEight()
+    fireEvent.click(await screen.findByRole('button', { name: 'Next' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('you may be offline')
+    expect(score()).toEqual(['1', '2', '1'])
   })
 
   it("brings back a daily's misses, and doesn't count its answers", async () => {

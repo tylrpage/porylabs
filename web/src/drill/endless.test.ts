@@ -2,15 +2,19 @@
 // "Missed answers come back": 5 questions, then 1, 3, 7 and 21 days.
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
+  askFor,
   decksToAsk,
   dueQuestion,
-  type EndlessFile,
+  type EndlessBatch,
   type EndlessHistory,
-  newQuestions,
+  keyOf,
+  NO_STOCK,
   NOTHING_YET,
   readEndless,
   saveEndless,
+  type Stock,
   withAnswer,
+  withBatch,
   withDailyAnswer,
   withoutGone,
 } from './endless.ts'
@@ -42,22 +46,16 @@ const judgeAgain = count('Crustle', 'Judge', 'A-2')
 const switches = count('Crustle', 'Switch', 'A-3')
 const poffin = count('Dragapult', 'Poffin', 'A-4')
 const crustle = deck('Crustle', 'A-5')
-const file: EndlessFile = {
-  decks: ['Crustle', 'Dragapult'],
-  source: { lists: 1, tournaments: 1, from: '2026-12-01', to: '2026-12-02' },
-  questions: [judge, judgeAgain, switches, poffin, crustle],
-  batches: [
-    [3, 0],
-    [4, 2],
-  ],
+const stock: Stock = {
+  queue: [],
+  about: { 'count|Crustle|Judge|': [judge, judgeAgain], 'count|Gone|Judge|': [] },
 }
-const random = () => 0
 const answerNew = (h: EndlessHistory, times: number, now = NOW) => {
   for (let i = 0; i < times; i++) h = withAnswer(h, poffin, 2, now)
   return h
 }
 const due = (h: EndlessHistory, now = NOW, sinceRepeat = 9) =>
-  dueQuestion(file, h, sinceRepeat, now)
+  dueQuestion(stock, h, sinceRepeat, now)
 
 describe('the score', () => {
   it('counts right answers, all answers and the streak, and each day apart', () => {
@@ -129,41 +127,76 @@ describe('what was missed', () => {
 
   it('is dropped 30 days after it was due when nothing asks about it', () => {
     const gone = withAnswer(NOTHING_YET, count('Gone', 'Judge', 'A-1'), 4, NOW)
-    expect(withoutGone(gone, file, NOW + 29 * DAY).misses).toHaveLength(1)
-    expect(withoutGone(gone, file, NOW + 30 * DAY).misses).toHaveLength(0)
-    expect(withoutGone(missed, file, NOW + 99 * DAY).misses).toHaveLength(1)
+    expect(withoutGone(gone, stock, NOW + 29 * DAY).misses).toHaveLength(1)
+    expect(withoutGone(gone, stock, NOW + 30 * DAY).misses).toHaveLength(0)
+    expect(withoutGone(missed, stock, NOW + 99 * DAY).misses).toHaveLength(1)
   })
 })
 
-describe('new questions', () => {
-  it('are a mixed batch in its order, without those answered lately', () => {
-    const all = newQuestions(file, {}, [], random)
-    expect([
-      [poffin, judge],
-      [crustle, switches],
-    ]).toContainEqual(all)
-    const { recent } = withAnswer(NOTHING_YET, all[0], 2, NOW)
-    for (let i = 0; i < 10; i++)
-      expect(newQuestions(file, {}, recent, () => i / 10)).not.toContain(all[0])
+describe('what the server is asked for', () => {
+  const missed = withAnswer(NOTHING_YET, judge, 4, NOW)
+  const thing = { type: 'count', archetype: 'Crustle', card: 'Judge', otherCard: null }
+  const full: Stock = { queue: [poffin, poffin, poffin, poffin, poffin, crustle], about: {} }
+
+  it('is more once 5 questions are left, without those on hand or answered lately', () => {
+    expect(askFor(full, NOTHING_YET, undefined, NOW)).toBeUndefined()
+    const history = withAnswer(NOTHING_YET, switches, 2, NOW)
+    const ask = askFor({ ...full, queue: full.queue.slice(1) }, history, judge, NOW)
+    expect(ask).toMatchObject({ more: true, things: [], filter: {} })
+    expect(new Set(ask!.skip)).toEqual(new Set([switches, judge, poffin, crustle].map(keyOf)))
   })
 
-  it('about one deck name it, one for each thing, even once all were answered', () => {
-    const things = (recent: string[]) =>
-      newQuestions(file, { deck: 'Crustle' }, recent, random)
-        .map((q) => q.card)
-        .sort()
-    expect(things([])).toEqual(['Judge', 'Switch'])
-    const all = [judge, judgeAgain, switches].reduce(
-      (h, q) => withAnswer(h, q, 2, NOW),
-      NOTHING_YET,
+  it('has a thing as soon as it is missed, once', () => {
+    expect(askFor(full, missed, undefined, NOW)).toMatchObject({ more: false, things: [thing] })
+    expect(askFor({ ...full, about: stock.about }, missed, undefined, NOW)).toBeUndefined()
+  })
+
+  it('has a thing missed before only once it is due, and never one the deck kept to leaves out', () => {
+    const later = withAnswer(answerNew(missed, 5), judgeAgain, 2, NOW)
+    expect(askFor(full, later, undefined, NOW + DAY - 1)).toBeUndefined()
+    expect(askFor(full, later, undefined, NOW + DAY)).toMatchObject({ things: [thing] })
+    expect(
+      askFor(full, { ...later, filter: { deck: 'Dragapult' } }, undefined, NOW + DAY),
+    ).toBeUndefined()
+  })
+
+  it('has at most 10 things, those due the longest first', () => {
+    let h = NOTHING_YET
+    for (let i = 0; i < 12; i++) h = withAnswer(h, count('Crustle', `Card ${i}`, 'A-1'), 4, NOW + i)
+    expect(askFor(full, h, undefined, NOW + DAY)!.things.map((t) => t.card)).toEqual(
+      Array.from({ length: 10 }, (_, i) => `Card ${i}`),
     )
-    expect(things(all.recent)).toEqual(['Judge', 'Switch'])
-    expect(decksToAsk(file)).toEqual(['Crustle', 'Dragapult'])
   })
 
-  it('keep to a difficulty', () => {
-    expect(newQuestions(file, { difficulty: 'easy' }, [], random)).toEqual([crustle])
-    expect(newQuestions(file, { difficulty: 'hard' }, [], random)).toEqual([])
+  it('is added to what is there, or replaces it when there is a new set', () => {
+    const ask = { filter: {}, more: true, things: [judge], skip: [] }
+    const batch: EndlessBatch = {
+      set: 1,
+      decks: [],
+      toAsk: [],
+      source: { lists: 1, tournaments: 1, from: '2026-12-01', to: '2026-12-02' },
+      questions: [poffin, crustle],
+      about: [[judge]],
+    }
+    const one = withBatch(NO_STOCK, ask, batch)
+    expect(one).toMatchObject({ queue: [poffin, crustle], info: { set: 1 } })
+    const two = withBatch(
+      one,
+      { ...ask, things: [] },
+      { ...batch, questions: [crustle, switches], about: [] },
+    )
+    expect(two.queue).toEqual([poffin, crustle, switches])
+    expect(two.about).toEqual({ 'count|Crustle|Judge|': [judge] })
+    const other = withBatch(
+      two,
+      { ...ask, things: [] },
+      { ...batch, set: 2, questions: [switches], about: [] },
+    )
+    expect(other).toMatchObject({ queue: [switches], about: {}, info: { set: 2 } })
+  })
+
+  it('knows the decks one can keep to: those a question names', () => {
+    expect(decksToAsk([judge, poffin, deck('Toucannon', 'A-9')])).toEqual(['Crustle', 'Dragapult'])
   })
 })
 

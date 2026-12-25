@@ -47,7 +47,8 @@ deploy per refresh).
   use; the endpoint is rate limited as they are.
 - Placement isn't used: it didn't help (below).
 - The source is Limitless's public tournament API. No published terms were found on using
-  results derived from it, so porylabs asks Limitless before launch and credits them.
+  results derived from it, so porylabs asks Limitless before the page is linked anywhere, and credits
+  them. It may be live meanwhile, linked from nowhere and out of search results (owner, 2026-12-24).
 - The page, the questions and the job are specified in `docs/decklist-drilling.md`. Open: where the
   job runs.
 

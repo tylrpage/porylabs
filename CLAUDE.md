@@ -92,7 +92,7 @@ merge commit, never pushing): `docs/parallel-sessions.md`.
 ## Constraints
 - **Standard format only.** Legality from a configurable list of regulation marks.
 - Near-zero running costs: static site, compute client-side. The exceptions run on Cloudflare's
-  free tier: reports, share links, and decklist drilling's questions (ADR 0016, decided, not built).
+  free tier: reports, share links, and decklist drilling's questions (ADR 0016).
 - Non-commercial fan site. Never host card images: previews link to TCGdex's CDN, with a
   pokemontcg.io fallback (never Scrydex), one URL per card in `cards.json`. Every page
   carries the "not affiliated with Nintendo / The Pokémon Company / Creatures / GAME FREAK"
@@ -114,7 +114,7 @@ merge commit, never pushing): `docs/parallel-sessions.md`.
   is published.
 - Decklist drilling (`docs/decklist-drilling.md`, `web/scripts/drill/`): `npm run drill-set` writes a
   day's set of questions to a file, and `npm run drill-sheet` serves its
-  questions locally for the owner to judge; `npm run drill-dailies` writes the dailies the dev site's page plays (its endless plays the set; `/dev/decklist-drilling` plays any daily); bad marks are in `drill-marks.json` (not committed).
+  questions locally for the owner to judge; `npm run drill-dailies` writes the dailies the dev site's page plays (its endless plays the set; `/dev/decklist-drilling` plays any daily); `npm run drill-upload` writes both and uploads them to the site (D1, `porylabs-drills`; the owner runs it); bad marks are in `drill-marks.json` (not committed).
 - Sharing: decklists encoded in the URL (lz-string), no server. Replays (record + goals +
   notes) are saved in the browser and shared as Replay files (M6.3); reports go to a free D1
   database through a Pages Function. Share links (M6.5, [ADR 0015](docs/adr/0015-share-links-on-the-server.md))

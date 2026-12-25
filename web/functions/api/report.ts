@@ -6,7 +6,7 @@
 // visitor's send past RATE_LIMIT within RATE_WINDOW_MS (429). A visitor is a hash of their IP
 // address, kept only in `sends` and only for the window; the report itself is stored as sent.
 
-import { json, visitorOf, type D1Database } from '../_lib/server.ts'
+import { isOverLimit, json, tooMany, visitorOf, type D1Database } from '../_lib/server.ts'
 
 export type { D1Database }
 
@@ -56,17 +56,8 @@ export async function handleReport(
 
   const db = env.REPORTS
   const visitor = await visitorOf(request)
-  await db
-    .prepare('DELETE FROM sends WHERE at <= ?')
-    .bind(now - RATE_WINDOW_MS)
-    .run()
-  const recent = await db
-    .prepare('SELECT COUNT(*) AS n FROM sends WHERE visitor = ?')
-    .bind(visitor)
-    .first<{ n: number }>()
-  if ((recent?.n ?? 0) >= RATE_LIMIT) {
-    return json(429, { error: 'tooMany' }, { 'Retry-After': String(RATE_WINDOW_MS / 1000) })
-  }
+  const limits = { limit: RATE_LIMIT, windowMs: RATE_WINDOW_MS }
+  if (await isOverLimit(db, visitor, now, limits)) return tooMany(RATE_WINDOW_MS)
   const [, stored] = await db.batch([
     db.prepare('INSERT INTO sends (visitor, at) VALUES (?, ?)').bind(visitor, now),
     db

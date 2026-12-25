@@ -10,10 +10,17 @@ export interface Daily {
   questions: Drill[]
 }
 
-/** What `npm run drill-dailies` writes, for the page while developing. */
+/** A daily as the server sends it. */
+export interface ServedDaily extends Daily {
+  /** Every archetype that can be picked where a question has no choices, by name, when it was written. */
+  decks: string[]
+  source: Source
+}
+
+/** What `npm run drill-dailies` and `npm run drill-upload` write, for the dev server only. */
 export interface DailyFile {
-  dailies: Daily[]
-  /** Every archetype that can be picked where a question has no choices, by name. */
+  dailies: ServedDaily[]
+  /** `decks` and `source` are the samples'. */
   decks: string[]
   /** The decks that can be asked about, the most played first, all Dragapult builds as one. */
   ranks: string[]

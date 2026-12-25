@@ -21,6 +21,7 @@
     "review-sheet": "node scripts/review/review-sheet.ts",
     "drill-set": "node scripts/drill/drill-set.ts",
     "drill-dailies": "node scripts/drill/drill-dailies.ts",
+    "drill-upload": "node scripts/drill/drill-upload.ts",
     "drill-sheet": "node scripts/drill/drill-sheet.ts",
     "both-solvers": "node scripts/solvers/both-solvers.ts",
     "reports": "node scripts/reports/pull.ts",

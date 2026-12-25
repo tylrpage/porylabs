@@ -1,19 +1,16 @@
 // Writes two weeks of dailies (`daily.ts`) from the downloaded tournament lists, to
-// `data/.cache/dailies.json` (not committed), which `npm run dev` serves to the Decklist drilling page.
-// Fetch the lists first: node tools/deck-reading/fetch.mjs
+// `data/.cache/dailies.json` (not committed), which only `npm run dev` reads: to try others out. The site's
+// come from `npm run drill-upload`. Fetch the lists first: node tools/deck-reading/fetch.mjs
 //
 //   npm run drill-dailies [-- --days 14 --seed 1]
 //
 // Starts from today. Another seed gives other questions.
-import { renameSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { type DailyFile, dayOf } from '../../src/drill/daily.ts'
+import { dayOf } from '../../src/drill/daily.ts'
 import { dailyWriter } from './daily.ts'
+import { DAILIES_FILE, ROOT, saveDailies, servedDaily } from './files.ts'
 import { readIcons, readSaved, sourceOf } from './savedLists.ts'
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '../../..')
 const { values } = parseArgs({
   options: {
     days: { type: 'string', default: '14' },
@@ -21,19 +18,18 @@ const { values } = parseArgs({
   },
 })
 const seed = Number(values.seed)
-const { tournaments, db } = readSaved(root)
-const { ranks, decks, writeDailies, writeSamples } = dailyWriter(tournaments, db, readIcons(root))
-const made: DailyFile = {
-  dailies: writeDailies(dayOf(Date.now()), Number(values.days), seed),
+const { tournaments, db } = readSaved(ROOT)
+const writer = dailyWriter(tournaments, db, readIcons(ROOT))
+const { decks, ranks } = writer
+const source = sourceOf(tournaments)
+const dailies = writer.writeDailies(dayOf(Date.now()), Number(values.days), seed)
+saveDailies({
+  dailies: dailies.map((d) => servedDaily(d, decks, source)),
   decks,
   ranks,
-  source: sourceOf(tournaments),
-  samples: writeSamples(seed),
-}
-const file = join(root, 'data/.cache/dailies.json')
-// Beside the file first, so a crash midway leaves the last ones.
-writeFileSync(`${file}.tmp`, `${JSON.stringify(made)}\n`)
-renameSync(`${file}.tmp`, file)
-for (const { day, questions } of made.dailies)
+  source,
+  samples: writer.writeSamples(seed),
+})
+for (const { day, questions } of dailies)
   console.log(`${day}: ${questions.map((q) => `${q.type} ${q.archetype}`).join(', ')}`)
-console.log(`${made.dailies.length} dailies, written to ${file}`)
+console.log(`${dailies.length} dailies, written to ${DAILIES_FILE}`)

@@ -291,11 +291,11 @@ Beside M9.1 and M9.2: the cards the test decklists miss (108 on 2026-12-22), don
   many copies of a card it plays. A daily job writes the questions; the site serves them in
   batches. Designed in `docs/decklist-drilling.md`; the accuracy test behind it is done
   (`tools/deck-reading/`), and archetype, mulligan, count and tech questions, and deck facts with theirs, are
-  written to a local drill sheet, and a full day's set to a file. The page's daily and endless are playable while
-  developing only; the server and the daily job are next
+  written to a local drill sheet, and a full day's set to a file. The page's daily and endless are served from
+  D1, linked from nowhere until Limitless answers; the daily job is next
 - ☐ The same model in the replay view, for finished games: archetype labels on Replays, and
   copies left. Never a public lookup
-- ☐ Ask Limitless about using results derived from their API, before that page launches
+- ☐ Ask Limitless about using results derived from their API, before that page is linked anywhere
 
 ## Card coverage (continuous, from M4) ☐
 - ☐ Meta ranking: a build step ranks card names by play in `data/test-decklists.json`, ships
