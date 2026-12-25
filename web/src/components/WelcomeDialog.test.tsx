@@ -1,15 +1,16 @@
 // The first-visit welcome: shown until Sick or ✕ closes it, then never again.
 import { fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { Link, MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import WelcomeDialog, { WELCOMED_KEY } from './WelcomeDialog.tsx'
 
 vi.unmock('./WelcomeDialog.tsx')
 
-const show = () =>
+const show = (path = '/') =>
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <WelcomeDialog />
+      <Link to="/">Home</Link>
     </MemoryRouter>,
   )
 
@@ -40,6 +41,16 @@ describe('the welcome dialog', () => {
     show()
     expect(screen.queryByRole('heading', { name: 'Welcome!' })).not.toBeInTheDocument()
   })
+
+  it.each(['/decklist-drilling', '/decklist-drilling/endless', '/dev/decklist-drilling'])(
+    'waits on %s for the first other page (owner, 2026-12-24)',
+    (path) => {
+      show(path)
+      expect(screen.queryByRole('heading', { name: 'Welcome!' })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('link', { name: 'Home' }))
+      expect(screen.getByRole('heading', { name: 'Welcome!' })).toBeInTheDocument()
+    },
+  )
 
   it('stays until closed', () => {
     const { unmount } = show()

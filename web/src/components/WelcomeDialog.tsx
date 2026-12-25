@@ -1,8 +1,9 @@
-// The welcome dialog: shown on a first visit, on whatever page it lands on. Sick or its ✕
+// The welcome dialog: shown on a first visit, on whatever page it lands on, but never on decklist
+// drilling, where it waits for the first other page (owner, 2026-12-24). Sick or its ✕
 // (or Escape, or the backdrop, the same close) hides it for good, kept in localStorage; so
 // does following one of its links.
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import Dialog from '../replay/Dialog.tsx'
 import DiscordLink from './DiscordLink.tsx'
 import Wordmark from './Wordmark.tsx'
@@ -20,7 +21,8 @@ function welcomed(): boolean {
 
 export default function WelcomeDialog() {
   const [open, setOpen] = useState(() => !welcomed())
-  if (!open) return null
+  const { pathname } = useLocation()
+  if (!open || /^(\/dev)?\/decklist-drilling(\/|$)/.test(pathname)) return null
   const close = () => {
     try {
       localStorage.setItem(WELCOMED_KEY, '1')
