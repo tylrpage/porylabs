@@ -17,6 +17,7 @@ import { parseArgs } from 'node:util'
 import { firstDate, lastDate } from '../../functions/_lib/drill.ts'
 import { dayAfter, type ServedDaily } from '../../src/drill/daily.ts'
 import { dailyWriter, type Lesson } from './daily.ts'
+import { readDeckSprites } from './deckIcons.ts'
 import { ROOT, saveDailies, servedDaily, SET_FILE } from './files.ts'
 import { readIcons, readSaved, sourceOf } from './savedLists.ts'
 import { type DrillSet, reportText, writeSet } from './set.ts'
@@ -75,6 +76,13 @@ if ('refused' in wrote) {
 }
 console.log(reportText(wrote.report))
 const set = JSON.parse(readFileSync(SET_FILE, 'utf8')) as DrillSet
+
+const sprites = readDeckSprites()
+const noIcons = set.decks.filter((deck) => !sprites[deck])
+if (noIcons.length)
+  console.log(
+    `Shown with no icons: ${noIcons.join(', ')}. For them: npm run deck-icons, commit, deploy.`,
+  )
 
 const writer = dailyWriter(tournaments, db, icons)
 const first = firstDate(now)

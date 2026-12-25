@@ -412,7 +412,7 @@ picked. The lists come from `node tools/deck-reading/fetch.mjs`.
 
 On the sheet, archetypes among the choices and right answers show Limitless's icons beside the name (owner, 2026-12-22:
 names alone confuse, such as Lucario Hariyama beside Mega Lucario), loaded from Limitless. Only the owner opens it. The
-site's page has names only for now ("Needed before building").
+site's page has its own ("Deck icons").
 
 Each question is answered first, as on the site: click a choice, type a deck or a number. The answer turns green or
 red, and then the right answers, the why and how the question was made show (owner, 2026-12-22).
@@ -624,11 +624,23 @@ The page asks for one of (batches: owner):
 It fetches the next batch when 5 questions are left, and skips questions it has shown recently. No
 request takes the cards seen in a game (ADR 0016).
 
+## Deck icons
+
+A deck's name has its Pokémon's sprites before it wherever a deck is picked (owner, 2026-12-24). porylabs hosts
+them: PokéAPI's 96 px sprites, about 1.5 KB each.
+
+- `web/src/drill/deckIcons.json` lists each deck's sprites by PokéAPI's numbers. `npm run deck-icons` writes it, from
+  Limitless's icon names in the lists last fetched, and says which it has no sprite for.
+- The sprites aren't ours to license, so they are never committed: `npm run build` downloads those listed from one
+  commit of PokeAPI/sprites, and fails without them. `npm run dev` does too, but goes on without them.
+- A new deck shows its name alone until the list is written again, committed and deployed. `npm run drill-upload` names
+  such decks.
+
 ## Needed before building
 
 - Limitless calls some decks "Other": never asked as an archetype.
-- Ask Limitless before the page is linked anywhere (it is live unlinked meanwhile, owner, 2026-12-24), and whether the page may show their deck icons, and how. Until they agree the page has
-  a linked credit, names only and loads nothing from their servers (owner, 2026-12-24).
+- Ask Limitless before the page is linked anywhere (it is live unlinked meanwhile, owner, 2026-12-24).
+  The page has a linked credit and loads nothing from their servers (owner, 2026-12-24).
 
 ## Later
 

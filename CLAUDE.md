@@ -94,7 +94,9 @@ merge commit, never pushing): `docs/parallel-sessions.md`.
 - Near-zero running costs: static site, compute client-side. The exceptions run on Cloudflare's
   free tier: reports, share links, and decklist drilling's questions (ADR 0016).
 - Non-commercial fan site. Never host card images: previews link to TCGdex's CDN, with a
-  pokemontcg.io fallback (never Scrydex), one URL per card in `cards.json`. Every page
+  pokemontcg.io fallback (never Scrydex), one URL per card in `cards.json`. The one
+  exception for Pokémon art (owner, 2026-12-24): the small sprites beside deck names, from PokéAPI, which
+  a build downloads (`npm run deck-icons` lists new decks'); never committed, since the AGPL can't cover them. Every page
   carries the "not affiliated with Nintendo / The Pokémon Company / Creatures / GAME FREAK"
   disclaimer. The name contains part of a trademark (Porygon), so stay clearly disclaimed.
 - **License: AGPL-3.0-or-later** (MIT before December 2026). Every page's footer links the

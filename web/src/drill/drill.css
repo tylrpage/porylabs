@@ -274,6 +274,23 @@
 .drill-options.cards .drill-share {
   margin-left: 0;
 }
+.drill-deck {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.drill-deck-icons {
+  display: flex;
+  flex: none;
+}
+/* Half their size, sharp on a phone. They have room around the Pokémon, which the margins take back, so a
+   button is no taller for them. */
+.drill-deck img {
+  width: 3rem;
+  height: 3rem;
+  margin: -0.6rem -0.1rem;
+}
 
 .drill-typed {
   width: min(100%, 24rem);

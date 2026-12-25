@@ -317,6 +317,9 @@ describe('the daily', () => {
       await open()
       const third = await screen.findByRole('button', { name: 'Dragapult' })
       expect(third).toHaveTextContent('3 Dragapult')
+      // Each with its icon, from porylabs itself (owner, 2026-12-24).
+      const icons = [...third.querySelectorAll('img')].map((img) => img.getAttribute('src'))
+      expect(icons).toEqual(['/deck-icons/887.png'])
       for (const key of ['0', '5']) fireEvent.keyDown(document.body, { key })
       expect(screen.getByRole('status')).toBeEmptyDOMElement()
       fireEvent.keyDown(document.body, { key: '3' })

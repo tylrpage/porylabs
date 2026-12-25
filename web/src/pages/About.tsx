@@ -43,6 +43,11 @@ export default function About() {
         The project is open source on <a href="https://github.com/tylrpage/porylabs">GitHub</a>,
         under the GNU AGPL v3.0. Ideas and contributions are welcome.
       </p>
+      <p>
+        The Pokémon sprites are © Nintendo, Creatures Inc., and GAME FREAK inc., and aren&apos;t
+        covered by that license. They come from{' '}
+        <a href="https://github.com/PokeAPI/sprites">PokéAPI</a>.
+      </p>
       <h2>Privacy</h2>
       <p>
         Nothing you do here leaves your browser unless you send a report or create a replay share

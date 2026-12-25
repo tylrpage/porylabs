@@ -1,4 +1,7 @@
 # Cloudflare Pages: headers for the site's own pages (functions set their own).
+# A sprite's file never changes (scripts/drill/deckIcons.ts).
+/deck-icons/*
+  Cache-Control: public, max-age=604800
 # Decklist drilling is linked from nowhere, and kept out of search results, until Limitless agrees
 # (docs/decklist-drilling.md, "The page").
 /decklist-drilling

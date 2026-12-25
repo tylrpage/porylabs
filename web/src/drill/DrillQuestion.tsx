@@ -4,6 +4,7 @@ import { printLabel } from '../cards/ids.ts'
 import useCardImage, { highResImage } from '../components/useCardImage.ts'
 import Dialog from '../replay/Dialog.tsx'
 import { useLatest } from '../replay/hooks.ts'
+import deckIcons from './deckIcons.json'
 import Mark from './Mark.tsx'
 import {
   type Answer,
@@ -123,7 +124,7 @@ export default function DrillQuestion({
           drill={drill}
           options={(question.choices as string[]).map((name, i) => ({
             value: name,
-            label: name,
+            label: <DeckLabel name={name} />,
             share: percent(question.odds![i]),
           }))}
           answer={answer}
@@ -212,6 +213,23 @@ function CardImage({ print, db, big }: { print: string; db: CardDb; big?: true }
       alt={card!.name}
       onError={high ? () => setNoHigh(true) : image.onError}
     />
+  )
+}
+
+/** A deck's name after its Pokémon's sprites, or alone for a deck newer than the list of them. */
+function DeckLabel({ name }: { name: string }) {
+  const sprites = (deckIcons as Record<string, number[]>)[name]
+  return (
+    <span className="drill-deck">
+      {sprites && (
+        <span className="drill-deck-icons">
+          {sprites.map((number) => (
+            <img key={number} src={`/deck-icons/${number}.png`} alt="" width={96} height={96} />
+          ))}
+        </span>
+      )}
+      {name}
+    </span>
   )
 }
 
@@ -389,7 +407,7 @@ function TypedDeck({
         drill={drill}
         options={shown.map((name) => ({
           value: name,
-          label: name,
+          label: <DeckLabel name={name} />,
           share: rights.includes(name) ? percent(odds![rights.indexOf(name)]) : undefined,
         }))}
         answer={answer}

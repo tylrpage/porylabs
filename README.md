@@ -51,4 +51,8 @@ as anything you build from it is also released under the AGPL with its full sour
 of a hosted copy can get that source. Commits before the switch to the AGPL (December 2026)
 were released under the MIT License.
 
+The license covers porylabs' own work, not the Pokémon sprites the site shows beside deck names:
+those are © Nintendo, Creatures Inc. and GAME FREAK inc. They aren't in this repository; a build
+downloads them from [PokéAPI](https://github.com/PokeAPI/sprites) (`web/scripts/drill/deckIcons.ts`).
+
 Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
