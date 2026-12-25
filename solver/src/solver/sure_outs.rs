@@ -404,7 +404,7 @@ impl Search<'_> {
         // (`Rules::thin_costs`). Decklist-wide here, so it errs toward tracking the Tool.
         let energy_recovered = || {
             decklist.iter().any(|(p, _)| {
-                card_of(p).and_then(&usable).is_some_and(|script| {
+                card_of(p).and_then(usable).is_some_and(|script| {
                     script.steps.iter().any(|e| {
                         e.facts().search.is_some_and(|f| {
                             f.from == Zone::Discard
