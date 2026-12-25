@@ -255,6 +255,26 @@ describe('the daily', () => {
     expect(fireEvent.keyDown(next, { key: 'Enter' })).toBe(true)
   })
 
+  it.each([
+    ['stays put when the run starts in view', 100, 0],
+    ['goes back up to the run when its start is out of view', -100, 1],
+  ])('%s, on the next question (owner, 2026-12-24)', async (_, top, times) => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    const rect = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, top, 300, 800))
+    try {
+      await open()
+      await pickCrustle()
+      fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+      expect(scroll).toHaveBeenCalledTimes(times)
+    } finally {
+      rect.mockRestore()
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    }
+  })
+
   it('picks a count of 0 to 4 with its number key (owner, 2026-12-24)', async () => {
     const [first] = file.dailies
     const before = first.questions
