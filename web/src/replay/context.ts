@@ -2,6 +2,7 @@
 // focus, player names and colours, and a way to open a close-up or a card list.
 import { createContext, useContext } from 'react'
 import type { CardDb } from '../cards/db.ts'
+import { BLANK } from '../cards/ids.ts'
 import { unsupportedLabel } from '../cards/support.ts'
 import type { EnergyType } from '../cards/types.ts'
 import { CONDITIONS, type Focus } from '../game/replay.ts'
@@ -35,10 +36,32 @@ export interface Confirm {
 }
 
 export type Shown =
-  | { kind: 'closeUp'; print: string | null; sections?: ListSection[]; confirm?: Confirm }
-  | { kind: 'list'; title: string; sections: ListSection[] }
+  | {
+      kind: 'closeUp'
+      print: string | null
+      sections?: ListSection[]
+      confirm?: Confirm
+      /** A line under the card. */
+      note?: string
+    }
+  /** `problem`: why the last pick wasn't taken. */
+  | { kind: 'list'; title: string; sections: ListSection[]; problem?: string }
   /** Every Standard card, to pick one by its name: `first` until something is typed. */
-  | { kind: 'anyCard'; title: string; first: ListSection; pick(print: string): void }
+  | {
+      kind: 'anyCard'
+      title: string
+      first: ListSection
+      pick(print: string): void
+      problem?: string
+    }
+
+/** Naming the unknown cards of the position shown (docs/adding-plays.md, "Built: naming a card"). */
+export interface Naming {
+  /** These unknown cards of one pile, in groups nobody can tell apart. */
+  groups(ids: number[]): number[][]
+  /** The close-up's button that asks which card one of `ids` is. */
+  button(ids: number[]): Confirm
+}
 
 /** "a": the bottom player's colour, "b": the top player's. */
 export type Side = 'a' | 'b'
@@ -78,6 +101,8 @@ export interface Viewer {
   hitText: string
   /** Set while a by-hand tool is picked, or Play is open (docs/adding-plays.md). */
   tap: BoardTap | null
+  /** Set while an unknown card can be named here. */
+  naming: Naming | null
   /** Set while the board shows a question's options. */
   pick: BoardPick | null
   side(player: number): Side
@@ -93,6 +118,31 @@ export function useViewer(): Viewer {
   const v = useContext(ViewerContext)
   if (!v) throw new Error('useViewer outside the replay viewer')
   return v
+}
+
+/** What the close-up of a card that may be unknown offers: to say which it is. */
+export const nameIt = (v: Viewer, id: number, print: string | null): Confirm | undefined =>
+  print === null ? v.naming?.button([id]) : undefined
+
+/** A pile's cards as listed: by print, and the unknown ones last, each opening its close-up where it can be
+ *  named. `printOf`: what the viewer knows of a card. */
+export function listed(
+  v: Viewer,
+  ids: number[],
+  printOf: (id: number) => string | null = (id) => v.state.cards[id]?.card ?? null,
+): ListItem[] {
+  const { naming } = v
+  // A blank card is one the record knows to be nothing in particular: there is no name to give it.
+  const unknown = ids.filter((id) => printOf(id) === null && v.state.cards[id]?.card !== BLANK)
+  if (!naming || unknown.length === 0) return groupPrints(ids.map(printOf))
+  return [
+    ...groupPrints(ids.filter((id) => !unknown.includes(id)).map(printOf)),
+    ...naming.groups(unknown).map((alike) => ({
+      print: null,
+      count: alike.length,
+      pick: () => v.show({ kind: 'closeUp', print: null, confirm: naming.button(alike) }),
+    })),
+  ]
 }
 
 /** Groups cards by print, in order of first appearance, unknown cards last. */

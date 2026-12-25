@@ -5,7 +5,7 @@ import { lineThrough, parentOf } from '../game/replay.ts'
 import { loadSolver, type GameRecord, type Solver, type State } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import liveGame from '../../../solver/tests/fixtures/ptcgl-game.json?raw'
-import { branchOf, goesWith, withoutBranch } from './removing.ts'
+import { branchOf, goesAfter, goesWith, withoutAfter, withoutBranch } from './removing.ts'
 import type { Replay, ReplayGoal } from './replay.ts'
 
 const game = JSON.parse(liveGame) as GameRecord
@@ -31,7 +31,7 @@ const goalAt = (node: number | null, id: number): ReplayGoal => ({
 //   0, 1, 2: a branch after action 20;  3, 4: a branch of its own, after 0
 //   5: a board set up from action 20, 6 added after it;  7: a board set up from 1, on the branch
 //   8: another branch after action 26;  9: past the end of the game;  10: a branch of the board's, after 5
-//   11: a board set up from 8
+//   11: a board set up from 8;  12: a board set up from 6, after the board at 5
 let replay: Replay
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -45,6 +45,7 @@ beforeAll(async () => {
   record = solver.setUpFrom(record, n + 1, you)
   for (const after of [25, n - 1, n + 5]) record = hurt(record, after)
   record = solver.setUpFrom(record, n + 8, you)
+  record = solver.setUpFrom(record, n + 6, you)
   const at = [null, ...record.nodes.keys()]
   replay = {
     record,
@@ -107,12 +108,58 @@ describe('removing a branch', () => {
   })
 })
 
+describe('taking off what was played on a set-up board', () => {
+  it('the board stays, with its goals and notes, and so does every position on another line', () => {
+    const before = positions(replay)
+    const out = withoutAfter(replay, n + 5)
+    // Two branches were played on it, and a board was set up from one of them.
+    for (const g of [6, 10]) before.delete(`at ${n + g}`)
+    before.get(`at ${n + 12}`)!.from = undefined
+    expect(positions(out)).toEqual(before)
+    expect(out.notes).toHaveLength(replay.notes.length - 2)
+    expect(out.goals).toHaveLength(replay.goals.length - 2)
+    expect(out.record.nodes[n + 5]).toEqual(replay.record.nodes[n + 5])
+    expect(solver.check(out.record)).toEqual([])
+    expect(solver.placedCards(out.record, n + 5)).not.toBeNull()
+  })
+
+  it('a board with nothing played on it leaves the Replay as it is', () => {
+    expect(withoutAfter(replay, n + 7)).toBe(replay)
+  })
+
+  it('counts what every branch from it holds, and not the board’s own goals and notes', () => {
+    expect(goesAfter(replay, n + 5)).toEqual({
+      plays: 0,
+      byHand: 2,
+      actions: 0,
+      names: 0,
+      goals: 2,
+      notes: 2,
+      boards: 1,
+    })
+  })
+})
+
 describe('the branch a position is on', () => {
   it('is the one nearest to it; the game itself, what was added past its end and the start are on none', () => {
     const on = [null, 0, 19, n - 1].map((node) => branchOf(replay.record, node))
     expect(on).toEqual([null, null, null, null])
-    const added = Array.from({ length: 12 }, (_, i) => branchOf(replay.record, n + i))
-    expect(added.map((root) => root && root - n)).toEqual([0, 0, 0, 3, 3, 5, 5, 7, 8, null, 10, 11])
+    const added = Array.from({ length: 13 }, (_, i) => branchOf(replay.record, n + i))
+    expect(added.map((root) => root && root - n)).toEqual([
+      0,
+      0,
+      0,
+      3,
+      3,
+      5,
+      5,
+      7,
+      8,
+      null,
+      10,
+      11,
+      12,
+    ])
   })
 
   it('a record that starts with a board: the board is on none', () => {

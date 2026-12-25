@@ -2,19 +2,18 @@
 // docs/ux-guidelines.md, partly known piles): Top, Bottom, In their deck or hand, Seen this
 // game. A list with one group takes its heading as its only title.
 import type { OpponentDeck } from '../game/types/OpponentDeck'
-import type { State } from '../game/solver.ts'
-import { group, type ListItem, type ListSection } from './context.ts'
+import { listed, type ListItem, type ListSection, type Viewer } from './context.ts'
 import { bottomSection, CARDS_NOT_KNOWN, orderLines, titled } from './ownPiles.ts'
 
 const items = (contents: [string, number][]): ListItem[] =>
   contents.map(([print, count]) => ({ print, count }))
 
-export function opponentDeckList(state: State, player: number, theirs: OpponentDeck) {
-  const deck = state.players[player].deck
+export function opponentDeckList(v: Viewer, player: number, theirs: OpponentDeck) {
+  const deck = v.state.players[player].deck
   const count = deck.count + deck.top.length + deck.bottom.length
   const sections: ListSection[] = []
-  if (deck.top.length) sections.push({ label: 'Top (top first)', items: group(state, deck.top) })
-  if (deck.bottom.length) sections.push(bottomSection(state, deck))
+  if (deck.top.length) sections.push({ label: 'Top (top first)', items: listed(v, deck.top) })
+  if (deck.bottom.length) sections.push(bottomSection(v, deck))
   if (theirs.inDeckOrHand.length)
     sections.push({
       label: 'In their deck or hand',

@@ -1,11 +1,11 @@
-// The Move tool (docs/adding-plays.md, "The tools"): what a tap on the board picks up, and where
-// a picked-up card goes. What the table can't hold is Rust's to refuse (game::move_by_hand).
+// The Move tool of a set-up board (docs/adding-plays.md, "The tools"): what a tap on the board picks up, and
+// where a picked-up card goes. What the table can't hold is Rust's to refuse (game::move_placed).
 import type { CardDb } from '../cards/db.ts'
 import { findPokemon } from '../game/replay.ts'
-import type { GameRecord, Knowledge, State } from '../game/solver.ts'
+import type { Knowledge, State } from '../game/solver.ts'
 import type { Loc } from '../game/types/Loc'
 import type { Taken } from '../game/types/Taken'
-import type { ListItem, ListSection, Shown } from './context.ts'
+import type { ListItem, ListSection } from './context.ts'
 import { cardName } from './steps.ts'
 
 export type Pile =
@@ -28,9 +28,6 @@ export interface Held {
   taken: Taken
   print: string | null
   owner: number
-  /** The cards it could be any of, as nobody can tell them apart: an unknown one is named as one of
-   *  them (docs/adding-plays.md, "Built: naming a card"). None for one from the deck's pool. */
-  alike: number[]
   /** The pile it's from, to pick another from when that's tapped again. */
   from: Pile | null
   onto: Onto
@@ -66,12 +63,11 @@ export function holdCard(
   from: Pile | null,
   // Only as much as the player knows: a prize's print may be in the record, not in their sight.
   print: string | null,
-  alike: number[] = taken.from === 'deck' ? [] : [taken.card],
 ): Held {
   const owner = taken.from === 'deck' ? taken.player : state.cards[taken.card].owner
   const pokemon = print !== null && db.cardOfPrint(print)?.kind === 'pokemon'
   const onto = pokemon ? 'stack' : 'attached'
-  return { taken, print, owner, alike, from, onto, askDeck: false }
+  return { taken, print, owner, from, onto, askDeck: false }
 }
 
 /** A whole Pokémon picked up, by any card of it. */
@@ -81,7 +77,6 @@ export function holdPokemon(state: State, id: number): Held {
     taken: { from: 'pokemon', card: mon.stack[0] },
     print: printOf(state, mon.stack[mon.stack.length - 1]),
     owner: state.cards[mon.stack[0]].owner,
-    alike: [mon.stack[mon.stack.length - 1]],
     from: null,
     onto: 'switch',
     askDeck: false,
@@ -179,22 +174,9 @@ function pileSize(state: State, pile: Pile, player: number): number {
   return p[pile].length
 }
 
-/** When each card came off its deck: the node and the change. */
-function cameOff(record: GameRecord): Map<number, string> {
-  const came = new Map<number, string>()
-  record.nodes.forEach(({ action }, node) =>
-    action.changes.forEach((c, i) => {
-      if (c.type !== 'draw' && c.type !== 'fromDeck') return
-      for (const { id } of c.cards) if (!came.has(id)) came.set(id, `${node}.${i}`)
-    }),
-  )
-  return came
-}
-
 /** A pile's cards to pick one from: only what the viewer knows of them, the rest as unknown. */
 export function pickList(
   db: CardDb,
-  record: GameRecord,
   state: State,
   knowledge: Knowledge | null,
   pile: Pile,
@@ -215,21 +197,12 @@ export function pickList(
         ? (known.prizes.find((c) => c.id === id)?.card ?? null)
         : printOf(state, id)
     // One entry for the same cards: any of them is as good as another.
-    // But for unknown ones their own player can tell apart, by when they came off the deck.
-    const theirs = record.viewpoint === 'all' || record.viewpoint === player
-    const came = theirs ? cameOff(record) : null
-    const same = new Map<string, { card: string | null; alike: number[] }>()
-    for (const id of newest) {
-      const card = print(id)
-      const key = card ?? `unknown ${came?.get(id) ?? ''}`
-      const group = same.get(key)
-      if (group) group.alike.push(id)
-      else same.set(key, { card, alike: [id] })
-    }
-    const items = [...same.values()].map(({ card, alike }) => ({
+    const same = new Map<string | null, number[]>()
+    for (const id of newest) same.set(print(id), [...(same.get(print(id)) ?? []), id])
+    const items = [...same].map(([card, ids]) => ({
       print: card,
-      count: alike.length,
-      pick: () => hold(holdCard(db, state, { from: 'card', card: alike[0] }, pile, card, alike)),
+      count: ids.length,
+      pick: pickId(ids[0], card),
     }))
     return { title, sections: [{ items }] }
   }
@@ -272,37 +245,6 @@ export function pickList(
     { label: 'Bottom', items: deck.bottom.map(one) },
   ]
   return { title, sections: sections.filter((s) => s.items.length > 0) }
-}
-
-/** What an unknown card is picked from: its owner's decklist when the record has one, else every
- *  Standard card, the ones of theirs known at this position first. */
-export function nameChoices(
-  record: GameRecord,
-  state: State,
-  owner: number,
-  pick: (print: string) => void,
-): Shown {
-  const decklist = record.start.players[owner].deck.contents ?? record.players[owner].decklist
-  const item = (print: string, count: number) => ({ print, count, pick: () => pick(print) })
-  if (decklist)
-    return {
-      kind: 'list',
-      title: 'Which card of the decklist is it?',
-      sections: [{ items: decklist.map(([print, count]) => item(print, count)) }],
-    }
-  const theirs = Object.entries(state.cards)
-    .filter(([, c]) => c.owner === owner && c.card !== null)
-    .sort(([a], [b]) => Number(b) - Number(a))
-    .map(([, c]) => c.card!)
-  return {
-    kind: 'anyCard',
-    title: 'Which card is it?',
-    first: {
-      label: 'Already known in this game',
-      items: [...new Set(theirs)].map((print) => item(print, 1)),
-    },
-    pick,
-  }
 }
 
 /** The cards of a held Pokémon, to take one off it: its Evolutions newest first, then what's

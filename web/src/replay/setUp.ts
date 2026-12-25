@@ -27,15 +27,17 @@ export const isTyped = (record: GameRecord, player: number) =>
 export const canType = (record: GameRecord, player: number) =>
   isTyped(record, player) && record.nodes.length === 1
 
-/** The cards named in a typed deck, and its size. */
+/** The cards named in a typed deck, and its size. `placed`: how many more were put on its top or bottom. */
 export function typedDeck(
   state: State,
   player: number,
-): { cards: [print: string, count: number][]; size: number } {
+): { cards: [print: string, count: number][]; size: number; placed: number } {
   const { contents, count, top, bottom } = state.players[player].deck
+  const placed = top.length + bottom.length
   return {
     cards: (contents ?? []).filter(([print]) => print !== BLANK),
-    size: count + top.length + bottom.length,
+    size: count + placed,
+    placed,
   }
 }
 

@@ -4,7 +4,7 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixtureFetch } from '../cards/fixture.ts'
-import { loadSolver, type GameRecord } from '../game/solver.ts'
+import { loadSolver, type GameRecord, type Solver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import conditions from '../../../solver/tests/fixtures/engine-conditions.json?raw'
 import liveGame from '../../../solver/tests/fixtures/ptcgl-game.json?raw'
@@ -12,11 +12,12 @@ import cardsJson from '../../public/data/cards.json?raw'
 import type { ReplayGoal } from '../replay/replay.ts'
 import { forgetSaved, openReplay, openSample, savedReplay, seedReplay } from './replayTestPage.tsx'
 
+let solver: Solver
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
     c.charCodeAt(0),
   )
-  await loadSolver(bytes)
+  solver = await loadSolver(bytes)
 })
 beforeEach(() => {
   forgetSaved()
@@ -130,19 +131,19 @@ describe('why Calculate is off', () => {
 
 describe('what to check at a position', () => {
   it('cards in your hand nobody named: the odds are still there', async () => {
-    openReplay()
-    await openSample(/PTCG Live game/)
-    fireEvent.change(screen.getByRole('slider', { name: 'Action' }), { target: { value: '17' } })
-    fireEvent.click(await calculate().findByRole('button', { name: /^Go to your turn/ }))
-    close()
-    press('By hand')
-    press('Move')
-    // An unknown Prize card, put into the hand.
-    tap(/^Prizes/)
-    fireEvent.click(dialog().getByRole('button', { name: /Unknown/ }))
-    fireEvent.click(within(screen.getByRole('list', { name: 'Hand' })).getAllByRole('button')[0])
+    // An unknown Prize card put into the hand on your first turn, in a Replay from when a game could be
+    // changed by hand.
+    const game = JSON.parse(liveGame) as GameRecord
+    const you = game.viewpoint as 0 | 1
+    const start = game.nodes.findIndex(
+      ({ action }) => action.type === 'startTurn' && action.player === you,
+    )
+    const [card] = solver.fold(game, start).players[you].prizes
+    const record = solver.moveByHand(game, start, { from: 'card', card }, { zone: 'hand' })
+    openReplay(`/replay/${seedReplay({ record, notes: [] }, undefined, record.nodes.length - 1)}`)
+    await screen.findByRole('slider', { name: 'Action' })
     expect(await said(CHECK)).toEqual([
-      '1 card in your hand isn’t named, so the odds don’t know what it is. Name it with Move, under By hand.',
+      '1 card in your hand isn’t named, so the odds don’t know what it is. Tap it on the board to name it.',
     ])
     expect(await calculate().findByRole('button', { name: 'Find odds' })).toBeInTheDocument()
     close()
@@ -194,15 +195,13 @@ describe('once your turn has ended', () => {
   })
 
   it('it stays off after a change by hand, and on an all-seeing record goes to the turn that ended', async () => {
-    seedReplay({ record: JSON.parse(conditions), notes: [] })
+    // Damage by hand after Pokémon Checkup, which follows the end of Player 1's turn.
+    const game = JSON.parse(conditions) as GameRecord
+    const pokemon = solver.fold(game, 18).players[0].active!.stack[0]
+    const record = solver.addByHand(game, 18, [{ type: 'counters', pokemon, count: 1 }])
+    seedReplay({ record, notes: [] }, undefined, record.nodes.length - 1)
     openReplay()
-    // After Pokémon Checkup, which follows the end of Player 1's turn.
-    await goTo(19)
-    press('By hand')
-    press('Damage')
-    press('+10')
-    tap(/^Active: /, 'Player 1')
-    press('By hand')
+    await screen.findByRole('slider', { name: 'Action' })
     expect(document.querySelector('.caption')).toHaveTextContent(/By hand/)
     const sheet = calculate()
     expect(sheet.getByText('Calculate works on your turns.')).toBeInTheDocument()

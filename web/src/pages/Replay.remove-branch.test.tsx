@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixtureFetch } from '../cards/fixture.ts'
-import { loadSolver } from '../game/solver.ts'
+import { loadSolver, type GameRecord, type Solver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porylabs_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
 import {
@@ -16,17 +16,19 @@ import {
   openSample,
   pickMenuItem,
   reloadReplay,
+  reopenWithByHand,
   savedReplay,
   savedSession,
   shareDialog,
   writeNote,
 } from './replayTestPage.tsx'
 
+let solver: Solver
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
     c.charCodeAt(0),
   )
-  await loadSolver(bytes)
+  solver = await loadSolver(bytes)
 })
 beforeEach(() => {
   forgetSaved()
@@ -43,12 +45,23 @@ const active = (player = 'You') =>
 const removes = () => screen.queryByRole('button', { name: /^Remove (branch|board)$/ })
 const question = () => within(screen.getByRole('dialog', { name: /^Remove this/ }))
 const answer = (name: string) => fireEvent.click(question().getByRole('button', { name }))
-/** 10 more damage on your Active by hand. */
-const hurt = () => fireEvent.click(active())
+/** 10 more damage on an Active Pokémon by hand after each of these nodes: yours, or the opponent's. */
+const hurt = (record: GameRecord, after: number[], player = record.viewpoint as 0 | 1) =>
+  after.reduce((r, node) => {
+    const pokemon = solver.fold(r, node).players[player].active!.stack[0]
+    return solver.addByHand(r, node, [{ type: 'counters', pokemon, count: 1 }])
+  }, record)
 const byLog = (name: RegExp) => {
   press('Log')
   const log = within(screen.getByRole('dialog', { name: 'Log' }))
   fireEvent.click(log.getByRole('button', { name }))
+  fireEvent.click(log.getByRole('button', { name: 'Close' }))
+}
+/** The same where there are several: the entry at `index`. */
+const byLogAt = (name: RegExp, index: number) => {
+  press('Log')
+  const log = within(screen.getByRole('dialog', { name: 'Log' }))
+  fireEvent.click(log.getAllByRole('button', { name }).at(index)!)
   fireEvent.click(log.getByRole('button', { name: 'Close' }))
 }
 const addGoal = () => {
@@ -58,65 +71,73 @@ const addGoal = () => {
   fireEvent.click(sheet.getByRole('button', { name: 'Close' }))
 }
 
-/** The sample Live game just after the opponent's first attack, 10 damage on your Active, with the Damage tool. */
-async function inAGame() {
+/** The sample Live game from when it could be changed by hand, with 10 more damage on your Active after each of
+ *  these nodes (`n`: the number of its own), with Play open just after the opponent's first attack, 10 damage on
+ *  your Active. Returns the game as it was, and `n`. */
+async function inAGame(after: (n: number) => number[] = () => []) {
   openReplay()
   await openSample(/PTCG Live game/)
+  const game = await savedReplay()
+  const n = game.record.nodes.length
+  await reopenWithByHand((record) => hurt(record, after(n)))
   goTo(20)
-  press('By hand')
-  press('Damage')
+  press('Play')
+  return { game, n }
 }
 
 describe('Remove', () => {
   it('a branch: says what goes, Cancel keeps it all, and after it the page is where it left from', async () => {
-    await inAGame()
+    const { game, n } = await inAGame((n) => [19, n])
     writeNote('The game’s')
-    const before = await savedReplay()
-    hurt()
-    hurt()
+    byLog(/↳ Branch/)
+    fireEvent.keyDown(window, { key: 'End' })
     writeNote('What if')
     press('Remove branch')
     expect(question().getByText(/2 changes by hand and 1 note/)).toBeInTheDocument()
     answer('Cancel')
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(active()).toHaveAccessibleName(/, 30 damage/)
-    expect((await savedReplay()).record.nodes).toHaveLength(before.record.nodes.length + 2)
+    expect((await savedReplay()).record.nodes).toHaveLength(n + 2)
 
     press('Remove branch')
     answer('Remove')
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(active()).toHaveAccessibleName(/, 10 damage/)
     expect(position()).toMatch(/^Action 20 of/)
-    expect(await savedReplay()).toEqual(before)
+    expect(await savedReplay()).toEqual({
+      ...game,
+      notes: [{ node: 19, text: 'The game’s' }],
+    })
     expect(removes()).toBeNull()
   })
 
   it('the game’s own line offers none, what was added past its end neither', async () => {
-    await inAGame()
-    expect(removes()).toBeNull()
-    fireEvent.keyDown(window, { key: 'End' })
-    expect(removes()).toBeNull()
-    fireEvent.click(active('Opponent'))
+    openReplay()
+    await openSample(/PTCG Live game/)
+    const n = (await savedReplay()).record.nodes.length
+    await reopenWithByHand((record) =>
+      hurt(record, [n - 1], (1 - Number(record.viewpoint)) as 0 | 1),
+    )
+    press('Play')
+    for (const at of [0, 20, n, n + 1]) {
+      goTo(at)
+      expect(removes(), `action ${at}`).toBeNull()
+    }
     expect(position()).toMatch(/^Action (\d+) of \1,/)
-    expect(removes()).toBeNull()
-    fireEvent.keyDown(window, { key: 'Home' })
-    expect(removes()).toBeNull()
   })
 
   it('a rearranged board: then the game’s last position, with the branch and its own board as they were', async () => {
-    await inAGame()
-    const n = (await savedReplay()).record.nodes.length
-    // A board with damage added in its placing; then a branch with a note, and a board set up from it.
+    const { n } = await inAGame(() => [19])
+    // A board with damage added in its placing; then a board set up from the branch, with a note.
     press('Set up from here')
     press('Damage')
-    hurt()
+    fireEvent.click(active())
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
     byLog(/Back to where it was set up from/)
-    // The Damage tool is still picked.
-    hurt()
+    byLog(/↳ Branch/)
     writeNote('What if')
     press('Set up from here')
-    const kept = (await savedReplay()).record.nodes.slice(n + 1)
+    const { nodes } = (await savedReplay()).record
     byLog(/Back to where it was set up from/)
     byLog(/Back to the main line/)
     goTo(20)
@@ -126,7 +147,7 @@ describe('Remove', () => {
     answer('Remove')
     expect(position()).toMatch(new RegExp(`^Action ${n} of ${n},`))
     const after = await savedReplay()
-    expect(after.record.nodes.slice(n)).toEqual([kept[0], { ...kept[1], setUpFrom: n }])
+    expect(after.record.nodes.slice(n)).toEqual([nodes[n], { ...nodes[n + 2], setUpFrom: n }])
     expect(after.notes).toEqual([{ node: n, text: 'What if' }])
     // The board left is as it was set up, so Undo still takes it back.
     goTo(20)
@@ -138,11 +159,11 @@ describe('Remove', () => {
   })
 
   it('a branch a board was set up from: the question says the board stays, and it does', async () => {
-    await inAGame()
-    const n = (await savedReplay()).record.nodes.length
-    hurt()
+    const { n } = await inAGame(() => [19])
+    byLog(/↳ Branch/)
     press('Set up from here')
     byLog(/Back to where it was set up from/)
+    press('Play')
     press('Remove branch')
     expect(question().getByText(/board set up from it/)).toBeInTheDocument()
     answer('Remove')
@@ -164,14 +185,9 @@ describe('the other branch, its goal and its note, once one before it is removed
   /** A branch of two changes at the start of your turn, action 22, and one of one change there with a goal and a note, which is left
    *  when the first is removed. Returns the Replay as saved then, and your Active on the branch left. */
   async function oneOfTwo() {
-    await inAGame()
+    const { n } = await inAGame((n) => [21, n, 21])
     goTo(22)
-    const n = (await savedReplay()).record.nodes.length
-    hurt()
-    hurt()
-    byLog(/Back to the main line/)
-    goTo(22)
-    hurt()
+    byLogAt(/↳ Branch/, -1)
     writeNote('Kept')
     addGoal()
     const table = active()
@@ -179,7 +195,7 @@ describe('the other branch, its goal and its note, once one before it is removed
       .replace(/, tap: .*/, '')
     const { goals } = await savedReplay()
     goTo(22)
-    byLog(/↳ Branch/)
+    byLogAt(/↳ Branch/, 0)
     press('Remove branch')
     answer('Remove')
     const left = await savedReplay()
@@ -205,7 +221,7 @@ describe('the other branch, its goal and its note, once one before it is removed
     await reloadReplay()
     await expectKept(kept)
     // Removed as well, its goal and its note go with it.
-    press('By hand')
+    press('Play')
     press('Remove branch')
     expect(question().getByText(/1 change by hand, 1 goal and 1 note/)).toBeInTheDocument()
     answer('Remove')
@@ -258,10 +274,11 @@ it('a finished Live import with its last branch removed is its own again', async
   fireEvent.click(await screen.findByRole('button', { name: 'Start' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Finish' }))
   await finished()
+  await reopenWithByHand((record) => hurt(record, [29]))
+  await finished()
   goTo(30)
-  press('By hand')
-  press('Damage')
-  hurt()
+  byLog(/↳ Branch/)
+  press('Play')
   writeNote('What if')
   expect((await savedSession()).added.record.nodes.at(-1).parent).toBe(29)
   press('Remove branch')

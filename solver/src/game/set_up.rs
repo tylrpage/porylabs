@@ -1,8 +1,9 @@
 //! A board set up for a question (`docs/adding-plays.md`, "Set-up boards"): a new game whose first
 //! action, `setUp`, places every card. The placing is that action's changes and nothing else, so it can
-//! be read back and changed until something is added after it. One set up from a position of a game is the
+//! be read back and changed. The page takes off what was added after it first. One set up from a position of a game is the
 //! same new game, on a line of its own from the start of that record, so its history says the same.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -11,12 +12,13 @@ use ts_rs::TS;
 use super::action::{
     Action, ActionKind, BoardFacts, Change, ChangeKind, ConditionKind, Going, Loc, NewCard, Note, Zone,
 };
-use super::by_hand::add_by_hand;
+use super::by_hand::{Taken, add_by_hand, move_by_hand};
 use super::fold::fold;
 use super::knowledge::knowledge;
+use super::naming::name_card;
 use super::project::project;
 use super::record::{BLANK, Contents, Id, Node, PLACEHOLDER, Player, Print, Record, RecordError, Source};
-use super::state::Pokemon;
+use super::state::{Pokemon, State};
 
 /// How many Prize cards a player starts with.
 const PRIZES: usize = 6;
@@ -140,58 +142,19 @@ pub fn set_up_from(record: &Record, node: usize, player: Player) -> Result<Recor
     if state.players.iter().any(|p| !p.pending.is_empty()) {
         return Err(RecordError::record("a card is still being played there"));
     }
-    let mut placed: Vec<Placed> = Vec::new();
-    let mut next = record.next_card_id();
-    let mut add = |player: Player, card: Option<Print>, to: Zone| {
-        placed.push(Placed::new(next, player, card, to));
-        next += 1;
-        placed.len() - 1
-    };
-    let info = |id: Id| (state.cards[&id].owner, state.cards[&id].card.clone());
-    let mut on_pokemon = Vec::new();
-    for (side, prizes) in state.players.iter().zip(&known.players) {
-        let active = side.active.iter().map(|pk| (pk, Zone::Active));
-        for (pk, spot) in active.chain(side.bench.iter().map(|pk| (pk, Zone::Bench))) {
-            if pk.stack.iter().any(|&id| state.print_of(id).is_none()) {
-                continue;
-            }
-            // The placeholder stands only for an empty Active Spot.
-            if spot != Zone::Active && state.print_of(pk.stack[0]) == Some(PLACEHOLDER) {
-                continue;
-            }
-            let (owner, card) = info(pk.stack[0]);
-            let bottom = add(owner, card, spot);
-            on_pokemon.push((bottom, pk));
+    let mut placed = on_the_table(&state);
+    // Where a card in the deck is stays with the game.
+    placed.retain(|p| !matches!(p.to, Zone::DeckTop | Zone::DeckBottom));
+    let prizes = known.players.iter().flat_map(|side| &side.prizes);
+    let prizes: BTreeMap<Id, &Option<Print>> = prizes.map(|p| (p.id, &p.card)).collect();
+    let numbers: BTreeMap<Id, Id> = placed.iter().map(|p| p.id).zip(record.next_card_id()..).collect();
+    for card in &mut placed {
+        if let Some(print) = prizes.get(&card.id) {
+            card.card = (*print).clone();
         }
-        for (pile, to) in [
-            (&side.hand, Zone::Hand),
-            (&side.discard, Zone::Discard),
-            (&side.lost_zone, Zone::LostZone),
-        ] {
-            for &id in pile {
-                let (owner, card) = info(id);
-                if card.as_deref() != Some(PLACEHOLDER) {
-                    add(owner, card, to);
-                }
-            }
-        }
-        for prize in &prizes.prizes {
-            add(state.cards[&prize.id].owner, prize.card.clone(), Zone::Prizes);
-        }
-    }
-    for &id in &state.stadium {
-        let (owner, card) = info(id);
-        add(owner, card, Zone::Stadium);
-    }
-    for (bottom, pk) in on_pokemon {
-        let on = placed[bottom].id;
-        placed[bottom].put_on(pk);
-        let stack = pk.stack[1..].iter().map(|&id| (id, Zone::Stack { on }));
-        let attached = pk.attached.iter().map(|&id| (id, Zone::Attached { on }));
-        for (id, to) in stack.chain(attached) {
-            let (owner, card) = info(id);
-            placed.push(Placed::new(next, owner, card, to));
-            next += 1;
+        card.id = numbers[&card.id];
+        if let Zone::Stack { on } | Zone::Attached { on } = &mut card.to {
+            *on = numbers[on];
         }
     }
     let mut out = record.clone();
@@ -200,8 +163,61 @@ pub fn set_up_from(record: &Record, node: usize, player: Player) -> Result<Recor
     place_cards(&out, board, placed)
 }
 
-/// The cards placed on the set-up board `board` (its node), and the player whose board it is.
-fn read(record: &Record, board: usize) -> Result<(Player, Vec<Placed>), RecordError> {
+/// The cards on the table and at a known place in a deck, by their numbers in `state`. The placeholder Pokémon
+/// stands only for an empty Active Spot, and a Pokémon with a card nobody has named in it isn't a card to place.
+fn on_the_table(state: &State) -> Vec<Placed> {
+    let placed = |id: Id, to: Zone| {
+        let info = &state.cards[&id];
+        Placed::new(id, info.owner, info.card.clone(), to)
+    };
+    let placeholder = |id: Id| state.print_of(id) == Some(PLACEHOLDER);
+    let mut out = Vec::new();
+    let mut on_pokemon = Vec::new();
+    for side in &state.players {
+        let active = side.active.iter().map(|pk| (pk, Zone::Active));
+        for (pk, spot) in active.chain(side.bench.iter().map(|pk| (pk, Zone::Bench))) {
+            let unnamed = pk.stack.iter().any(|&id| state.print_of(id).is_none());
+            if unnamed || (spot != Zone::Active && placeholder(pk.stack[0])) {
+                continue;
+            }
+            let on = pk.stack[0];
+            let mut bottom = placed(on, spot);
+            bottom.put_on(pk);
+            out.push(bottom);
+            let stack = pk.stack[1..].iter().map(|&id| placed(id, Zone::Stack { on }));
+            let attached = pk.attached.iter().map(|&id| placed(id, Zone::Attached { on }));
+            on_pokemon.extend(stack.chain(attached));
+        }
+        for (pile, to) in [
+            (&side.hand, Zone::Hand),
+            (&side.discard, Zone::Discard),
+            (&side.lost_zone, Zone::LostZone),
+            (&side.prizes, Zone::Prizes),
+            (&side.deck.bottom, Zone::DeckBottom),
+        ] {
+            let real = pile.iter().filter(|&&id| !placeholder(id));
+            out.extend(real.map(|&id| placed(id, to)));
+        }
+        // Each goes on top of the one before.
+        let top = side.deck.top.iter().rev().filter(|&&id| !placeholder(id));
+        out.extend(top.map(|&id| placed(id, Zone::DeckTop)));
+    }
+    out.extend(state.stadium.iter().map(|&id| placed(id, Zone::Stadium)));
+    out.extend(on_pokemon);
+    out
+}
+
+/// What the placing of a set-up board holds.
+struct Placing {
+    /// Whose board it is.
+    player: Player,
+    placed: Vec<Placed>,
+    /// Prize cards named there (`name_card`): placed as unknown ones, since nobody has seen them.
+    names: Vec<(Id, Print)>,
+}
+
+/// The placing of the set-up board `board` (its node), which nothing was added to.
+fn read(record: &Record, board: usize) -> Result<Placing, RecordError> {
     let Some((player, node)) = record.nodes.get(board).and_then(|node| match node.action.kind {
         ActionKind::SetUp { player, .. } => Some((player, node)),
         _ => None,
@@ -209,6 +225,7 @@ fn read(record: &Record, board: usize) -> Result<(Player, Vec<Placed>), RecordEr
         return Err(RecordError::record("not a set-up board"));
     };
     let mut placed = Vec::new();
+    let mut names = Vec::new();
     for change in &node.action.changes {
         match &change.kind {
             ChangeKind::FromDeck {
@@ -232,13 +249,21 @@ fn read(record: &Record, board: usize) -> Result<(Player, Vec<Placed>), RecordEr
                     p.conditions.push(*kind);
                 }
             }
-            _ => return Err(RecordError::record(ADDED_TO)),
+            ChangeKind::NameCard { id, card } => match placed.iter_mut().find(|p| p.id == *id) {
+                Some(p) if p.to != Zone::Prizes => p.card = Some(card.clone()),
+                _ => names.push((*id, card.clone())),
+            },
+            _ => return Err(RecordError::record("not a set-up board")),
         }
     }
     if (0..record.nodes.len()).any(|n| record.parent_of(n) == Some(board)) {
         return Err(RecordError::record(ADDED_TO));
     }
-    Ok((player, placed))
+    Ok(Placing {
+        player,
+        placed,
+        names,
+    })
 }
 
 const ADDED_TO: &str = "the placing can't change once something is added after it";
@@ -246,7 +271,9 @@ const ADDED_TO: &str = "the placing can't change once something is added after i
 /// The cards placed on the set-up board `board` (its node), in the order they were placed, but for the
 /// placeholder Pokémon. Refused once anything was added after the placing.
 pub fn placed_cards(record: &Record, board: usize) -> Result<Vec<Placed>, RecordError> {
-    let (player, mut placed) = read(record, board)?;
+    let Placing {
+        player, mut placed, ..
+    } = read(record, board)?;
     placed.retain(|p| !p.is_placeholder_of(1 - player));
     Ok(placed)
 }
@@ -285,10 +312,10 @@ fn start_with(record: &mut Record, player: Player, deck: Contents, placed: &[Pla
 }
 
 /// `record` with the deck of its set-up board `board` (its node) typed: `size` cards, `cards` among them and
-/// the rest blank. The cards placed on the board aren't counted. Only for a board started with no decklist, and
+/// the rest blank. The cards placed on the board aren't counted, but for those on the deck's top or bottom. Only for a board started with no decklist, and
 /// while it is all the record has: another line would have its deck changed too.
 pub fn type_deck(record: &Record, board: usize, cards: Contents, size: u32) -> Result<Record, RecordError> {
-    let (player, placed) = read(record, board)?;
+    let Placing { player, placed, .. } = read(record, board)?;
     if !is_typed(record, player) {
         return Err(RecordError::record("this board's deck is from a decklist"));
     }
@@ -299,7 +326,9 @@ pub fn type_deck(record: &Record, board: usize, cards: Contents, size: u32) -> R
     }
     let mut deck = cards;
     deck.retain(|(print, _)| print != BLANK);
-    let named: u32 = deck.iter().map(|(_, n)| n).sum();
+    // The cards placed on its top or bottom are in it.
+    let known = |p: &&Placed| p.player == player && matches!(p.to, Zone::DeckTop | Zone::DeckBottom);
+    let named = deck.iter().map(|(_, n)| n).sum::<u32>() + placed.iter().filter(known).count() as u32;
     let Some(blank) = size.checked_sub(named) else {
         return Err(RecordError::record(format!(
             "a deck of {size} can't hold {named} cards"
@@ -321,8 +350,23 @@ pub fn type_deck(record: &Record, board: usize, cards: Contents, size: u32) -> R
 /// (`state_facts`) that isn't in the discard pile any more leaves the fact with no card named. With a typed deck
 /// (`type_deck`) a card of the player's that isn't said is a blank one, so every card typed into the deck is in it, and
 /// placing a card takes none out of it.
-pub fn place_cards(record: &Record, board: usize, mut placed: Vec<Placed>) -> Result<Record, RecordError> {
-    let (player, before) = read(record, board)?;
+pub fn place_cards(record: &Record, board: usize, placed: Vec<Placed>) -> Result<Record, RecordError> {
+    let deck = fold(record, Some(board))?.players.map(|p| p.deck.contents);
+    place(record, board, placed, deck)
+}
+
+/// `place_cards`, where a deck that is typed has `deck` (by player) left in it.
+fn place(
+    record: &Record,
+    board: usize,
+    mut placed: Vec<Placed>,
+    mut deck: [Option<Contents>; 2],
+) -> Result<Record, RecordError> {
+    let Placing {
+        player,
+        placed: before,
+        names,
+    } = read(record, board)?;
     let refused = |message: String| Err(RecordError::record(message));
     let other = 1 - player;
     if is_typed(record, player) {
@@ -347,7 +391,7 @@ pub fn place_cards(record: &Record, board: usize, mut placed: Vec<Placed>) -> Re
             return refused(format!("card {} is placed twice", card.id));
         }
         match card.to {
-            Zone::Deck | Zone::DeckTop | Zone::DeckBottom | Zone::Pending => {
+            Zone::Deck | Zone::Pending => {
                 return refused("a card not placed is in the deck or the prizes".into());
             }
             Zone::Active | Zone::Bench | Zone::Stadium | Zone::Stack { .. } | Zone::Attached { .. }
@@ -395,12 +439,11 @@ pub fn place_cards(record: &Record, board: usize, mut placed: Vec<Placed>) -> Re
     }
     let mut out = record.clone();
     if can_type(record, player) {
-        let deck = fold(record, Some(board))?.players[player as usize]
-            .deck
-            .contents
-            .take();
-        start_with(&mut out, player, deck.unwrap_or_default(), &placed);
+        let deck = deck[player as usize].take().unwrap_or_default();
+        start_with(&mut out, player, deck, &placed);
     }
+    let unseen = |id: Id| placed.iter().any(|p| p.id == id && p.card.is_none());
+    let names: Vec<_> = names.into_iter().filter(|&(id, _)| unseen(id)).collect();
     // A card on a Pokémon after the Pokémon. The unknown cards last, while the deck's contents still say
     // what is left of each card.
     placed.sort_by_key(|p| match p.to {
@@ -464,14 +507,49 @@ pub fn place_cards(record: &Record, board: usize, mut placed: Vec<Placed>) -> Re
     Arc::make_mut(&mut action).changes = changes;
     out.nodes[board].action = action;
     fold(&out, Some(board)).map_err(|e| RecordError::record(e.message))?;
+    for (id, card) in names {
+        out = name_card(&out, Some(board), &[id], &card).map_err(|e| {
+            RecordError::record(format!("a Prize card here was named that card: {}", e.message))
+        })?;
+    }
     Ok(out)
+}
+
+/// `record` with a card, or a whole Pokémon, moved to `to` on its set-up board `board` (its node), as part of the
+/// placing. It does what it does as a change by hand (`move_by_hand`), and is refused where that is or where the
+/// table can't be placed (`place_cards`). A card that goes into the deck isn't placed any more. With a typed deck
+/// (`type_deck`) a card moved out of the deck leaves it, and one moved into it is in it.
+pub fn move_placed(record: &Record, board: usize, taken: &Taken, to: Zone) -> Result<Record, RecordError> {
+    let Placing {
+        player,
+        placed,
+        names,
+    } = read(record, board)?;
+    if let Taken::Card { card } | Taken::Pokemon { card } = taken
+        && placed
+            .iter()
+            .any(|p| p.id == *card && p.is_placeholder_of(1 - player))
+    {
+        return Err(RecordError::record(
+            "it stands for the empty Active Spot: put a Pokémon there",
+        ));
+    }
+    let moved = move_by_hand(record, Some(board), taken, to)?;
+    let state = fold(&moved, Some(record.nodes.len()))?;
+    let mut placed = on_the_table(&state);
+    for card in placed.iter_mut().filter(|p| p.to == Zone::Prizes) {
+        if names.iter().any(|(id, _)| *id == card.id) {
+            card.card = None;
+        }
+    }
+    place(record, board, placed, state.players.map(|p| p.deck.contents))
 }
 
 /// `record` with damage counters and Special Conditions put on or taken off the Pokémon of its set-up board
 /// `board` (its node), the placeholder too, as part of the placing. `changes` do what they do as a change by hand
 /// (`add_by_hand`), and are refused where those are, or on a Benched Pokémon for a Special Condition.
 pub fn change_placed(record: &Record, board: usize, changes: Vec<ChangeKind>) -> Result<Record, RecordError> {
-    let (_, mut placed) = read(record, board)?;
+    let mut placed = read(record, board)?.placed;
     let on_a_pokemon = |change: &ChangeKind| {
         matches!(
             change,
@@ -504,7 +582,7 @@ fn in_discard(placed: &[Placed], player: Player, id: Id) -> bool {
 /// player's discard pile; whether it is a Supporter, or a Pokémon, is not asked here, where no card data is. Before the
 /// first turn of the game there was none to be Knocked Out in, and on the opponent's turn the player's own hasn't come.
 pub fn state_facts(record: &Record, board: usize, facts: BoardFacts) -> Result<Record, RecordError> {
-    let (player, placed) = read(record, board)?;
+    let Placing { player, placed, .. } = read(record, board)?;
     for card in [facts.supporter_played, facts.knocked_out]
         .into_iter()
         .filter_map(|happened| happened?.card)

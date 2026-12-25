@@ -260,8 +260,8 @@ Grilled with the owner (2026-12-22/23); the spec is `docs/adding-plays.md`,
 (game recorder). Goes on beside M6d: it is mostly the site and the engine, not the solver.
 
 ### M9.1 — By hand and set-up boards ☐
-By-hand tools at any position, goals on branches, and set-up boards from a decklist, from none, or from a
-position in a game. A change by hand never counts as a play.
+Set-up boards from a decklist, from none, or from a position in a game, set up by hand, and only they are; naming an
+unknown card in any game; goals on branches.
 [Tickets](https://github.com/tylrpage/porylabs/issues?q=milestone%3AM9.1)
 
 ### M9.2 — Playing with the engine ☐

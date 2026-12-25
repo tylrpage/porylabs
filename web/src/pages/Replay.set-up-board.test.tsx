@@ -17,6 +17,7 @@ import {
   reloadReplay,
   savedReplay,
   shareDialog,
+  writeNote,
 } from './replayTestPage.tsx'
 
 beforeAll(async () => {
@@ -71,18 +72,19 @@ const place = (at: RegExp, ...names: RegExp[]) => {
   pick(...names)
   if (screen.queryByRole('dialog')) close()
 }
-/** A change past the placing: your Active Pokémon goes to the Bench by hand. */
-const moveToBench = () => {
-  press('Move')
-  tap(/^Active: /)
-  press('Bench')
+/** Something played on the board: the end of your turn. */
+const endTurn = () => {
+  press('Play')
+  fireEvent.click(
+    within(screen.getByRole('region', { name: 'Play' })).getByRole('button', { name: 'End turn' }),
+  )
+  expect(position()).not.toMatch(/^Action [01] of/)
 }
-/** Two changes past the placing that leave the table as it was, but for the order of the Bench. */
-const benchAndBack = (name: string) => {
-  moveToBench()
-  tap(new RegExp(`^Bench: ${name}`))
-  tap(/^Active Spot/)
-}
+const position = () => screen.getByRole('slider', { name: 'Action' }).getAttribute('aria-valuetext')
+/** The question before a board something was played on changes. */
+const question = () => within(screen.getByRole('dialog', { name: 'Change this board?' }))
+const answer = (name: string) => fireEvent.click(question().getByRole('button', { name }))
+const YES = 'Change the board'
 const bar = () => document.querySelector('.by-hand-bar output')!.textContent
 
 async function newBoard(list = LIST) {
@@ -146,7 +148,7 @@ describe('setting up a board', () => {
     expect(calculate().getByText(/Place your Active Pokémon first/)).toBeInTheDocument()
   })
 
-  it('By hand closed and opened again is ready to place, until something was added after the placing', async () => {
+  it('By hand closed and opened again is ready to place, after something was played too', async () => {
     await newBoard('')
     press('By hand')
     press('By hand')
@@ -159,10 +161,10 @@ describe('setting up a board', () => {
       target: { value: 'riolu' },
     })
     pick(/^Riolu/)
-    moveToBench()
+    endTurn()
     press('By hand')
-    press('By hand')
-    expect(bar()).toBe('By hand Pick a tool')
+    expect(position()).toMatch(/^Action 1 of/)
+    expect(bar()).toBe('By hand Set up: tap a place to put cards there')
   })
 
   it('a tapped place takes cards that go there, from what is left of the decklist', async () => {
@@ -249,19 +251,6 @@ describe('setting up a board', () => {
     expect(has(/^Discard pile: 1 card/, 'Opponent')).toBe(1)
   })
 
-  it('something added after it stops the placing until it is undone', async () => {
-    await aBoard()
-    moveToBench()
-    expect(has(/^Bench: Riolu/)).toBe(1)
-    press('Place')
-    expect(bar()).toMatch(/The placing can’t change after something was added/)
-    press('Undo')
-    press('Place')
-    place(/^Bench: Abra/, /Kadabra/)
-    expect(has(/^Bench: Kadabra/)).toBe(1)
-    expect((await savedReplay()).record.nodes).toHaveLength(1)
-  })
-
   it('damage and Special Conditions are part of the placing, on the placeholder Pokémon too', async () => {
     await aBoard()
     for (const player of ['You', 'Opponent']) {
@@ -311,23 +300,140 @@ describe('setting up a board', () => {
     press('Place')
     expect(bar()).toBe('By hand Set up: tap a place to put cards there')
   })
+})
 
-  it('damage and Special Conditions are changes by hand after something was added past the placing', async () => {
+describe('changing a board something was played on', () => {
+  const nodes = async () => (await savedReplay()).record.nodes
+  const byLog = (name: RegExp) => {
+    press('Log')
+    fireEvent.click(dialog().getByRole('button', { name }))
+    close()
+  }
+  const goTo = (action: number) =>
+    fireEvent.change(screen.getByRole('slider', { name: 'Action' }), {
+      target: { value: String(action) },
+    })
+
+  /** The board with a goal and a note, and your turn ended on it twice, on a branch each: the first with a
+   *  note and a board set up from it. By hand is open. */
+  async function playedTwice() {
     await aBoard()
-    moveToBench()
+    writeNote('On the board')
+    expect(await odds(/^Boss/)).toMatch(/%$/)
+    endTurn()
+    writeNote('After it')
+    press('Set up from here')
+    byLog(/Back to where it was set up from/)
+    goTo(1)
+    endTurn()
+    press('By hand')
+    const saved = await savedReplay()
+    expect(saved.record.nodes.filter((n) => n.startsPlay)).toHaveLength(2)
+    return saved
+  }
+
+  it('asks first: Cancel changes nothing, and looking deletes nothing', async () => {
+    const saved = await playedTwice()
     tap(/^Bench: Abra/)
-    tap(/^Active Spot/)
-    press('Damage')
-    tap(/^Active: Abra/)
-    press('Conditions')
-    tap(/^Active: Abra/)
-    press('Burned')
-    expect(has(/^Active: Abra.*10 damage.*Burned/)).toBe(1)
-    const { nodes } = (await savedReplay()).record
-    expect(nodes.map((n) => n.action.type)).toEqual(['setUp', ...Array(4).fill('byHand')])
-    press('Undo')
-    expect(has(/^Active: Abra.*Burned/)).toBe(0)
-    expect(has(/^Active: Abra.*10 damage/)).toBe(1)
+    pick(/Kadabra/)
+    expect(question().getByText(/2 plays and 1 note/)).toBeInTheDocument()
+    expect(question().getByText(/stays, the board set up from it too/)).toBeInTheDocument()
+    answer('Cancel')
+    close()
+    expect(has(/^Bench: Abra/)).toBe(1)
+    expect(await savedReplay()).toEqual(saved)
+  })
+
+  it('then takes off all that was played on it, and the board keeps its own goal and note', async () => {
+    const saved = await playedTwice()
+    tap(/^Bench: Abra/)
+    pick(/Kadabra/)
+    answer(YES)
+    close()
+    expect(has(/^Bench: Kadabra/)).toBe(1)
+    expect(position()).toMatch(/^Action 1 of 1,/)
+    const after = await savedReplay()
+    expect(after.goals).toEqual(saved.goals)
+    expect(after.notes).toEqual([{ node: 0, text: 'On the board' }])
+    // The board set up from a position that went stays, and doesn't say from where any more.
+    const other = saved.record.nodes.find((n) => n.setUpFrom !== undefined)!
+    const { setUpFrom: _from, ...rest } = other
+    expect(after.record.nodes).toHaveLength(2)
+    expect(after.record.nodes[1]).toEqual(rest)
+    // Its goal is asked again, of the board as it is now.
+    const sheet = calculate()
+    expect(await sheet.findByText(/^\d+(\.\d+)?%$/, {}, { timeout: 20_000 })).toBeInTheDocument()
+    close()
+    // The next change doesn't ask: nothing is played on it any more.
+    place(/^Active: Riolu/, /Mega Lucario ex/)
+    expect(has(/^Active: Mega Lucario ex/)).toBe(1)
+    expect(await nodes()).toHaveLength(2)
+  })
+
+  it.each([
+    [
+      'moving a card',
+      () => {
+        press('Move')
+        tap(/^Hassel/)
+        tap(/^Discard pile/)
+      },
+      () => has(/^Discard pile: 1 card/),
+    ],
+    [
+      'damage',
+      () => {
+        press('Damage')
+        tap(/^Active: Riolu/)
+      },
+      () => has(/^Active: Riolu, 10 damage/),
+    ],
+    [
+      'a Special Condition',
+      () => {
+        press('Conditions')
+        press('Asleep')
+      },
+      () => has(/^Active: .*Asleep/, 'Opponent'),
+    ],
+    [
+      'what already happened',
+      () => state('Supporter already played', 'Yes'),
+      () => Number(stated('Supporter already played') === 'Yes'),
+    ],
+    [
+      'whose turn it is',
+      () => state('Whose turn', 'Opponent’s turn'),
+      () => Number(stated('Whose turn') === 'Opponent’s turn'),
+    ],
+  ])('%s asks too, and is there after a yes', async (_, change, done) => {
+    await aBoard()
+    endTurn()
+    press('By hand')
+    change()
+    expect(question().getByText(/What goes with it: 1 play\./)).toBeInTheDocument()
+    answer('Cancel')
+    expect(done()).toBe(0)
+    expect((await nodes()).length).toBeGreaterThan(1)
+    // A tool stays picked, and so does the card picked up.
+    if (_ === 'moving a card') tap(/^Discard pile/)
+    else if (_ === 'a Special Condition') press('Asleep')
+    else if (_ === 'damage') tap(/^Active: Riolu/)
+    else change()
+    answer(YES)
+    expect(done()).toBe(1)
+    expect(await nodes()).toHaveLength(1)
+  })
+
+  it('a change the table can’t hold is refused without a question', async () => {
+    await aBoard()
+    endTurn()
+    press('By hand')
+    press('Move')
+    tap(/^Hassel/)
+    tap(/^Prizes/)
+    expect(bar()).toBe('By hand a player has at most 6 Prize cards')
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
 
@@ -377,14 +483,15 @@ describe('what already happened', () => {
     expect(FACTS.map(stated)).toEqual(['Yes', 'No'])
   })
 
-  it('cannot change once something was added after the placing', async () => {
+  it('is shown after the board too while By hand is open, and changes on the board only', async () => {
     await aBoard()
     state(FACTS[0], 'Yes')
-    moveToBench()
+    endTurn()
+    press('By hand')
+    for (const fact of FACTS) expect(dropdown(fact)).toBeEnabled()
+    fireEvent.keyDown(window, { key: 'End' })
     for (const fact of FACTS) expect(dropdown(fact)).toBeDisabled()
     expect(FACTS.map(stated)).toEqual(['Yes', 'No'])
-    press('Undo')
-    for (const fact of FACTS) expect(dropdown(fact)).toBeEnabled()
   })
 })
 
@@ -441,18 +548,6 @@ describe('your first turn', () => {
     expect(stated('Knocked Out last turn')).toBe('No')
   })
 
-  it('cannot change once something was added after the placing', async () => {
-    await aBoard()
-    goFirst()
-    moveToBench()
-    expect(box()).toBeDisabled()
-    expect(going()).toBeDisabled()
-    expect(stated('Going')).toBe('Going first')
-    press('Undo')
-    expect(box()).toBeEnabled()
-    expect(going()).toBeEnabled()
-  })
-
   it('is kept over a reload, while a board set up from it is a later turn', async () => {
     await aBoard()
     goFirst()
@@ -462,7 +557,7 @@ describe('your first turn', () => {
     await screen.findByRole('slider', { name: 'Action' })
     expect(box()).toBeChecked()
     expect(stated('Going')).toBe('Going first')
-    moveToBench()
+    endTurn()
     press('Set up from here')
     expect(slider()).toHaveAttribute('max', '1')
     expect(box()).not.toBeChecked()
@@ -553,7 +648,7 @@ describe('with no decklist', () => {
     expect(calculate().queryByText(/Unsupported cards \(treated as blank\)/)).toBeNull()
   })
 
-  it('is there after a reload, and stays as typed once something was added', async () => {
+  it('is there after a reload, can be typed after a play, and stays as typed once there is another board', async () => {
     await typedBoard()
     close()
     await savedReplay()
@@ -562,9 +657,17 @@ describe('with no decklist', () => {
     await screen.findByRole('slider', { name: 'Action' })
     tap(/^Deck/)
     expect(dialog().getByLabelText('Cards in it')).toHaveValue(20)
-    size(21)
     close()
-    benchAndBack('Riolu')
+    endTurn()
+    press('By hand')
+    tap(/^Deck/)
+    size(21)
+    answer(YES)
+    expect(dialog().getByLabelText('Cards in it')).toHaveValue(21)
+    close()
+    expect((await savedReplay()).record.nodes).toHaveLength(1)
+    endTurn()
+    press('By hand')
     press('Set up from here')
     // The other board has the same deck: this one's can't be typed.
     tap(/^Deck/)
@@ -762,7 +865,6 @@ describe('set up from here', () => {
     openReplay()
     await openSample(/PTCG Live game/)
     goTo(20)
-    press('By hand')
   }
 
   it('starts a board with that table, ready to rearrange, and the game is unchanged', async () => {
@@ -816,11 +918,6 @@ describe('set up from here', () => {
     tap(/^Active: /)
     expect(has(/^Active: .*20 damage/)).toBe(1)
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
-    // A change by hand after it is undone as anywhere.
-    moveToBench()
-    expect(has(/^Active: .*20 damage/)).toBe(0)
-    press('Undo')
-    expect(has(/^Active: .*20 damage/)).toBe(1)
   })
 
   it('is there after a reload, where it can still change', async () => {
@@ -848,7 +945,8 @@ describe('set up from here', () => {
     place(/^Hand, tap/, /Lillie/)
     press('Damage')
     tap(/^Active: Riolu/)
-    benchAndBack('Riolu')
+    endTurn()
+    press('By hand')
     press('Set up from here')
     expect(has(/^Active: Riolu, 10 damage/)).toBe(1)
     // 8 of the 58 cards not seen, as on the board it came from ("weigh the chance a card is prized").

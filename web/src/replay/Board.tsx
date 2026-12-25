@@ -13,9 +13,10 @@ import {
   confirmFor,
   energyKind,
   group,
-  groupPrints,
   isTool,
   itemsText,
+  listed,
+  nameIt,
   optionIn,
   plural,
   pokemonLabel,
@@ -225,7 +226,7 @@ function PokemonCard({ mon, where }: { mon: Pokemon; where: string }) {
       kind: 'closeUp',
       print: mon.faceDown ? null : print,
       sections,
-      confirm: option === undefined ? undefined : confirmFor(v, option),
+      confirm: option === undefined ? nameIt(v, top, print) : confirmFor(v, option),
     }),
   )
   return (
@@ -304,13 +305,13 @@ function Prizes({ player }: { player: number }) {
     return print === undefined || print === BLANK ? null : print
   }
   const anyBlank = prizes.some((id) => state.cards[id]?.card === BLANK)
-  const items = groupPrints(prizes.map(printOf))
+  const items = listed(v, prizes, printOf)
   const hit = touched(v, prizes)
   const tap = tapOn(v, { at: 'pile', pile: 'prizes', player }, () =>
     v.show({
       kind: 'list',
       ...(own && known && !anyBlank
-        ? ownPrizeList(own, known)
+        ? ownPrizeList(v, own, known)
         : {
             title: `Prizes (${prizes.length})`,
             // Prizes have no order that matters, so the list doesn't mention one.
@@ -360,7 +361,7 @@ function Deck({ player }: { player: number }) {
   const bottomId = knownBottom(deck)
   const bottomPrint = bottomId === undefined ? null : (state.cards[bottomId]?.card ?? null)
   const sections: ListSection[] = []
-  if (deck.top.length) sections.push({ label: 'Top (top first)', items: group(state, deck.top) })
+  if (deck.top.length) sections.push({ label: 'Top (top first)', items: listed(v, deck.top) })
   sections.push(
     // With knowledge, the pool's contents come only from it: a Live import's state knows
     // your filled-in prizes, so its contents would give them away.
@@ -376,7 +377,7 @@ function Deck({ player }: { player: number }) {
           note: deck.count ? CARDS_NOT_KNOWN : undefined,
         },
   )
-  if (deck.bottom.length) sections.push(bottomSection(state, deck))
+  if (deck.bottom.length) sections.push(bottomSection(v, deck))
   const hit = v.focus?.decks.has(player) || touched(v, [...deck.top, ...deck.bottom])
   const known = [
     topPrint && `top: ${cardName(db, topPrint)}`,
@@ -388,9 +389,9 @@ function Deck({ player }: { player: number }) {
     v.show({
       kind: 'list',
       ...(own
-        ? ownDeckList(state, player, own)
+        ? ownDeckList(v, player, own)
         : theirs
-          ? opponentDeckList(state, player, theirs)
+          ? opponentDeckList(v, player, theirs)
           : { title: `Deck (${count})`, sections }),
     }),
   )
@@ -436,7 +437,7 @@ function Discard({ player, lost = false }: { player: number; lost?: boolean }) {
       sections: [
         {
           label: ids.length ? 'Newest first' : undefined,
-          items: group(state, newestFirst),
+          items: listed(v, newestFirst),
           note: ids.length ? undefined : 'Empty',
         },
       ],
@@ -511,7 +512,7 @@ function Hand({ player }: { player: number }) {
             v.show({
               kind: 'closeUp',
               print,
-              confirm: option === undefined ? undefined : confirmFor(v, option),
+              confirm: option === undefined ? nameIt(v, id, print) : confirmFor(v, option),
             }),
           )
           return (
@@ -556,7 +557,7 @@ function HandStrip({ player }: { player: number }) {
   const v = useViewer()
   const { db, state } = v
   const hand = state.players[player].hand
-  const items = group(state, hand)
+  const items = listed(v, hand)
   // Changed cards are highlighted one by one; the strip itself gets no outline.
   const hit = touched(v, hand)
   const tap = tapOn(v, { at: 'pile', pile: 'hand', player }, () =>

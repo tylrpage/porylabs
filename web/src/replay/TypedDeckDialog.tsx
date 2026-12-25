@@ -25,8 +25,8 @@ export default function TypedDeckDialog({
   onClose(): void
 }) {
   const { db } = useViewer()
-  const { cards, size } = typedDeck(state, player)
-  const named = cards.reduce((n, [, count]) => n + count, 0)
+  const { cards, size, placed: known } = typedDeck(state, player)
+  const named = cards.reduce((n, [, count]) => n + count, known)
   // What is in the box while it isn't a size the deck can have.
   const [typing, setTyping] = useState<string | null>(null)
   const change = (print: string, by: 1 | -1) => () => {
@@ -39,7 +39,7 @@ export default function TypedDeckDialog({
     onType(next, Math.max(size, named + by))
   }
   const onBoard = new Set(placed.filter((p) => p.player === player).map((p) => p.card))
-  const known = [...new Set([...cards.map(([print]) => print), ...onBoard])]
+  const prints = [...new Set([...cards.map(([print]) => print), ...onBoard])]
   return (
     <Dialog label="Your deck" className="card-list" onClose={onClose}>
       <h2>Your deck</h2>
@@ -81,7 +81,7 @@ export default function TypedDeckDialog({
         <CardSearch
           first={{
             label: 'Another copy',
-            items: known.flatMap((print): ListItem[] =>
+            items: prints.flatMap((print): ListItem[] =>
               print !== undefined && db.cardOfPrint(print)
                 ? [{ print, count: 1, pick: change(print, 1) }]
                 : [],

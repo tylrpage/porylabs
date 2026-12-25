@@ -1240,10 +1240,10 @@ The goal is every card supported; unsupported is the fallback, not a plan.
 
 ## Changes by hand and the passive opponent
 
-- **By hand** (M9.1): tools in the replay view that change the table outside the rules, each use a
-  `byHand` action of its own with free changes (`game::add_by_hand`,
-  `game::move_by_hand`). They fire no triggers: what an Ability or a Tool would do is done by hand too. Analysis after one runs as usual, with no asterisk. Spec:
-  `docs/adding-plays.md`.
+- **By hand** (M9.1): the tools that set up a board, outside the rules. They edit its placing (`game::change_placed`,
+  `game::move_placed`). Older Replays have them in games, as `byHand` actions with free changes (`game::add_by_hand`,
+  `game::move_by_hand`). They fire no triggers. Analysis runs as usual, with no asterisk. Spec:
+  `docs/adding-plays.md`, "By hand".
 - **What the record doesn't state** (M9.1 06 and 08, `engine/unstated.rs`): a script with a condition about a turn the
   record doesn't hold (the opponent's side of a set-up board's last turn), or about which card it was when a board says only that
   it happened (`BoardFacts`), is refused with `NotStated`, before anything else about it is
@@ -1253,7 +1253,7 @@ The goal is every card supported; unsupported is the fallback, not a plan.
   opponent has a 60-card deck: 59 unknown cards (7 in hand, 6 prized, 46 in the deck) and a
   **placeholder Pokémon** in the Active Spot, and takes every turn as draw then end turn. The
   placeholder is a made-up Basic with no attacks, Ability or Weakness, shown as "Opponent's
-  Pokémon" (the one card not from `cards.json`). Changes by hand can replace it or add Benched Pokémon (so Boss's Orders has a
+  Pokémon" (the one card not from `cards.json`). A set-up board can replace it or add Benched Pokémon (so Boss's Orders has a
   target). From a real record, the opponent is whatever the record holds; analysis past the
   end of your turn plays their turns as draw then end turn, keeping their real board
   (`docs/solver.md`).

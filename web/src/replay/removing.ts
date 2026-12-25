@@ -31,18 +31,36 @@ function nodesFrom(record: GameRecord, root: number): Set<number> {
   return gone
 }
 
-/** `replay` without the branch that starts at `root`: its nodes, their goals and their notes. The other
- *  nodes keep their order, so each goes on being the main line or the branch it was; a board set up from a
- *  node that went stays, and doesn't say from where any more. */
-export function withoutBranch({ record, notes, goals }: Replay, root: number): Replay {
-  const gone = nodesFrom(record, root)
+/** `replay` without the branch that starts at `root`: its nodes, their goals and their notes. */
+export const withoutBranch = (replay: Replay, root: number): Replay =>
+  without(replay, nodesFrom(replay.record, root))
+
+/** The nodes after `node`, on every branch from it. */
+function nodesAfter(record: GameRecord, node: number): Set<number> {
+  const after = nodesFrom(record, node)
+  after.delete(node)
+  return after
+}
+
+/** `replay` without all that comes after `node`: the same one when nothing does. */
+export function withoutAfter(replay: Replay, node: number): Replay {
+  const gone = nodesAfter(replay.record, node)
+  return gone.size === 0 ? replay : without(replay, gone)
+}
+
+/** `replay` without these nodes, and without their goals and notes. Whatever hangs from one is one of them. The
+ *  other nodes keep their order, so each goes on being the main line or the branch it was; a board set up from
+ *  a node that went stays, and doesn't say from where any more. */
+function without({ record, notes, goals }: Replay, gone: ReadonlySet<number>): Replay {
+  const first = Math.min(...gone)
   const now = new Map<number, number>()
   const nodes: GameRecord['nodes'] = []
   record.nodes.forEach((node, i) => {
     if (gone.has(i)) return
     now.set(i, nodes.length)
-    // Nothing before `root` changes. After it, one that hangs from the node before it still does: both stay.
-    if (i < root) return void nodes.push(node)
+    // Nothing before the first of them changes. After it, one that hangs from the node before it still does:
+    // both stay.
+    if (i < first) return void nodes.push(node)
     const { parent, setUpFrom, ...rest } = node
     const from = setUpFrom === undefined ? undefined : now.get(setUpFrom)
     nodes.push({
@@ -73,8 +91,14 @@ export interface GoesWith {
 }
 
 /** What goes with the branch that starts at `root`, besides the placing of a set-up board. */
-export function goesWith({ record, notes, goals }: Replay, root: number): GoesWith {
-  const gone = nodesFrom(record, root)
+export const goesWith = (replay: Replay, root: number): GoesWith =>
+  counted(replay, nodesFrom(replay.record, root))
+
+/** What comes after `node`, on every branch from it. */
+export const goesAfter = (replay: Replay, node: number): GoesWith =>
+  counted(replay, nodesAfter(replay.record, node))
+
+function counted({ record, notes, goals }: Replay, gone: ReadonlySet<number>): GoesWith {
   const at = [...gone].map((i) => ({ ...record.nodes[i], inPlay: playStart(record, i) !== null }))
   const there = (items: { node: NoteAt }[]) =>
     items.filter((i) => i.node !== null && gone.has(i.node)).length

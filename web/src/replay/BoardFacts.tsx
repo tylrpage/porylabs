@@ -31,7 +31,7 @@ export function BoardFactsRow({
   facts: BoardFacts
   /** The name of a card in the discard pile. */
   nameOf(id: number): string
-  /** Something was added after the placing. */
+  /** The position shown is another one of the board's line. */
   off: boolean
   onState(facts: BoardFacts): void
   /** Asks which card it was. */

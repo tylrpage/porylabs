@@ -34,6 +34,7 @@ export default function ShownDialog({ shown, onClose }: { shown: Shown; onClose:
           <CardFace db={db} print={shown.print} alt={name} large />
         </div>
         {shown.print === null && <p className="closeup-status">Unknown card</p>}
+        {shown.note && <p className="closeup-status">{shown.note}</p>}
         {note && <p className="closeup-status">{note}</p>}
         <Sections sections={shown.sections ?? []} />
       </Dialog>
@@ -43,6 +44,7 @@ export default function ShownDialog({ shown, onClose }: { shown: Shown; onClose:
   return (
     <Dialog label={shown.title} className="card-list" onClose={onClose}>
       <h2>{shown.title}</h2>
+      {shown.problem && <p className="problem error">{shown.problem}</p>}
       <Sections sections={shown.sections} />
     </Dialog>
   )
@@ -62,6 +64,7 @@ function AnyCard({
   return (
     <Dialog label={shown.title} className="card-list" onClose={onClose}>
       <h2>{shown.title}</h2>
+      {shown.problem && <p className="problem error">{shown.problem}</p>}
       <CardSearch first={shown.first} pick={shown.pick} />
     </Dialog>
   )

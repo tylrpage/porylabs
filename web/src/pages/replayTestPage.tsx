@@ -38,17 +38,20 @@ export interface SeedReplay {
   goals?: ReplayGoal[]
 }
 
-function seed(session: Session, shares?: ShareLink[]): string {
-  const saved = newSavedReplay(session, plainName(new Date()))
+function seed(session: Session, shares?: ShareLink[], at?: number): string {
+  const saved = {
+    ...newSavedReplay(session, plainName(new Date())),
+    ...(at !== undefined && { at }),
+  }
   seeded = saved.id
   void saveReplay(shares ? { ...saved, shares } : saved)
   return saved.id
 }
 
 /** Saves this Replay as a Saved Replay, the one the next `openReplay()` opens; returns its id.
- *  `shares`: the links it holds. */
-export function seedReplay(replay: SeedReplay, shares?: ShareLink[]): string {
-  return seed({ kind: 'replay', replay: replay as Replay }, shares)
+ *  `shares`: the links it holds. `at`: the node it was left on. */
+export function seedReplay(replay: SeedReplay, shares?: ShareLink[], at?: number): string {
+  return seed({ kind: 'replay', replay: replay as Replay }, shares, at)
 }
 
 /** Opens one of the sample records (game/samples.ts) as a Saved Replay, from a fresh visit. */
@@ -282,4 +285,19 @@ export const noteBox = () => within(noteBar()).queryByRole('textbox', { name: 'N
 export function writeNote(text: string) {
   if (!noteBox()) fireEvent.click(noteStrip())
   fireEvent.change(noteBox()!, { target: { value: text } })
+}
+
+/** The Replay shown as the site saved one while a game could be changed by hand: exported, its record given to
+ *  `edit` to add changes by hand to, and the file opened. It opens at the start. */
+export async function reopenWithByHand(edit: (record: GameRecord) => GameRecord) {
+  const { fileName, text } = await exportReplay()
+  const file = JSON.parse(text)
+  const imported = file.record.nodes.length
+  if (file.import) file.import.imported ??= imported
+  file.record = edit(file.record)
+  forgetSaved()
+  goHome()
+  await screen.findByRole('button', { name: 'Open a file' })
+  openFile({ fileName, text: JSON.stringify(file) })
+  await screen.findByRole('slider', { name: 'Action' })
 }

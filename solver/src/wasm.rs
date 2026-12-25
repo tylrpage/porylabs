@@ -143,6 +143,17 @@ pub fn change_placed(record: &str, board: u32, changes: &str) -> Result<String, 
     Ok(board.to_json())
 }
 
+/// The record with a card or a Pokémon (`Taken` as JSON) moved to `to` (a `Zone`) on its set-up board at node `board`,
+/// as part of the placing, as JSON (`game::move_placed`). Throws, saying why, when it can't be there.
+#[wasm_bindgen]
+pub fn move_placed(record: &str, board: u32, taken: &str, to: &str) -> Result<String, JsError> {
+    let taken: game::Taken = serde_json::from_str(taken)?;
+    let to: game::Zone = serde_json::from_str(to)?;
+    let board = game::move_placed(&parse(record)?, board as usize, &taken, to)
+        .map_err(|e| JsError::new(&e.message))?;
+    Ok(board.to_json())
+}
+
 /// The record with the deck of its set-up board at node `board`, started with an empty decklist, typed: `size` cards,
 /// `cards` (`[print, count][]`) among them and the rest blank, as JSON (`game::type_deck`). Throws, saying why, when
 /// it can't be.

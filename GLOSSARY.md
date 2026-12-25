@@ -285,9 +285,8 @@ follows from it until the next player can act. It counts for the turn and is und
 _Avoid_: move, simulate, explore
 
 **By hand**:
-A change to the table made outside the engine: move a card, add damage counters, change a card that has
-the wrong name. For unsupported cards, corrections and illegal shortcuts. The log marks the action "By
-hand". Naming an unknown card isn't one: it says what was already there.
+How a set-up board is set up, and only there: placing and moving cards, damage counters, Special Conditions, outside the
+rules. On, you set the board up; off, you play on from it. The log marks the changes in older Replays' games "By hand". Naming an unknown card isn't one: it says what was already there.
 _Avoid_: cheat, edit, adjustment, override
 
 **Name a card**:
@@ -302,7 +301,7 @@ your turn, or on the opponent's to play their attack first.
 _Avoid_: sandbox, custom board, scenario
 
 **Placing**:
-That first action: which card is where on a set-up board, and the damage and Special Conditions on its Pokémon. It can change until something is added after it.
+That first action: which card is where on a set-up board, and the damage and Special Conditions on its Pokémon. It can change at any time, which deletes what was played on the board.
 _Avoid_: layout, position (that is any node's table)
 
 **Blank card**:

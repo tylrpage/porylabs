@@ -12,8 +12,9 @@ use crate::game::queries::{
 };
 use crate::game::record::{Contents, PLACEHOLDER, Record};
 use crate::game::{
-    BoardFacts, ChangeKind, Going, Happened, Id, Placed, Taken, Zone, add_by_hand, change_placed, fold,
-    move_by_hand, new_board, place_cards, placed_cards, set_up_from, state_facts,
+    BoardFacts, ChangeKind, Going, Happened, Id, Placed, State, Taken, Zone, add_by_hand, change_placed,
+    fold, move_by_hand, move_placed, name_card, new_board, place_cards, placed_cards, set_up_from,
+    state_facts, type_deck,
 };
 
 const RIOLU: &str = "MEG-76";
@@ -157,7 +158,7 @@ fn what_the_table_or_the_deck_cannot_hold_is_refused_with_why() {
         "a player has at most 6 Prize cards"
     );
     assert_eq!(
-        refused(&[(200, 0, FIGHTING, Zone::DeckTop)]),
+        refused(&[(200, 0, FIGHTING, Zone::Deck)]),
         "a card not placed is in the deck or the prizes"
     );
     assert_eq!(
@@ -314,6 +315,284 @@ fn what_cannot_be_changed_on_the_placing_is_refused_and_the_facts_stay() {
             .message,
         "the placing can't change once something is added after it"
     );
+}
+
+/// What each player has where, by print: the ids of cards that changed hands differ.
+fn table(record: &Record, node: usize) -> Vec<String> {
+    let state = fold(record, Some(node)).unwrap();
+    let prints = |ids: &[Id]| -> Vec<String> {
+        let print = |&id: &Id| state.print_of(id).unwrap_or("?").to_string();
+        ids.iter().map(print).collect()
+    };
+    let sorted = |ids: &[Id]| {
+        let mut out = prints(ids);
+        out.sort();
+        out
+    };
+    let mut out = vec![format!("stadium {:?}", prints(&state.stadium))];
+    for (player, p) in state.players.iter().enumerate() {
+        for (spot, pk) in p
+            .active
+            .iter()
+            .map(|pk| ("active", pk))
+            .chain(p.bench.iter().map(|pk| ("bench", pk)))
+        {
+            let (stack, attached) = (prints(&pk.stack), sorted(&pk.attached));
+            let on = (&pk.counters, &pk.conditions);
+            out.push(format!("{player} {spot} {stack:?} {attached:?} {on:?}"));
+        }
+        out.push(format!("{player} hand {:?}", sorted(&p.hand)));
+        out.push(format!("{player} discard {:?}", sorted(&p.discard)));
+        out.push(format!("{player} prizes {:?}", sorted(&p.prizes)));
+        out.push(format!("{player} lost {:?}", sorted(&p.lost_zone)));
+        let mut pool = p.deck.contents.clone().unwrap_or_default();
+        pool.retain(|(_, n)| *n > 0);
+        pool.sort();
+        let (top, bottom) = (prints(&p.deck.top), prints(&p.deck.bottom));
+        out.push(format!(
+            "{player} deck {top:?} {pool:?} {} {bottom:?}",
+            p.deck.count
+        ));
+    }
+    out.sort();
+    out
+}
+
+/// Every place of `table_with_everything` a card is picked up from, and what picks it up.
+fn everything_to_take(state: &State) -> Vec<(String, Taken)> {
+    let mut out = Vec::new();
+    for (player, p) in state.players.iter().enumerate() {
+        for pk in p.active.iter().chain(&p.bench) {
+            let card = pk.stack[0];
+            out.push((format!("{player}'s Pokémon {card}"), Taken::Pokemon { card }));
+            for &card in pk.stack.iter().chain(&pk.attached) {
+                out.push((format!("card {card} of {player}'s Pokémon"), Taken::Card { card }));
+            }
+        }
+        let piles = [&p.hand, &p.discard, &p.prizes, &p.deck.top, &p.deck.bottom];
+        for &card in piles.into_iter().filter_map(|pile| pile.first()) {
+            out.push((format!("{player}'s card {card}"), Taken::Card { card }));
+        }
+    }
+    for &card in &state.stadium {
+        out.push(("the Stadium".into(), Taken::Card { card }));
+    }
+    let deck = |player, print: Option<&str>| Taken::Deck {
+        player,
+        print: print.map(Into::into),
+    };
+    out.push(("a card of your deck".into(), deck(0, Some(ABRA))));
+    out.push(("a card of their deck".into(), deck(1, None)));
+    out
+}
+
+/// A table with a card in every place, damage and conditions on both Active Pokémon, and a known card on
+/// the top and the bottom of your deck.
+fn table_with_everything() -> Record {
+    let on = 50;
+    let record = with(
+        &board(),
+        &[
+            (on, 1, BUDEW, Zone::Active),
+            (51, 1, FIGHTING, Zone::Attached { on }),
+            (52, 1, ABRA, Zone::Bench),
+            (53, 1, ABRA, Zone::Hand),
+            (54, 1, ABRA, Zone::Discard),
+            (110, 0, FIGHTING, Zone::Stadium),
+            (111, 0, ABRA, Zone::DeckTop),
+            (112, 0, RIOLU, Zone::DeckTop),
+            (113, 0, KADABRA, Zone::DeckBottom),
+        ],
+    )
+    .unwrap();
+    changed(
+        &record,
+        &[
+            counters(100, 2),
+            counters(104, 1),
+            condition(100, Some(ConditionKind::Poisoned), None),
+            condition(on, Some(ConditionKind::Asleep), None),
+        ],
+    )
+}
+
+/// "Moving a card on a board is part of setting it up": the table is the one the same move by hand leaves,
+/// and the board is still one placing that can change.
+#[test]
+fn a_move_on_a_board_is_part_of_the_placing_and_does_what_it_does_by_hand() {
+    let record = table_with_everything();
+    let state = fold(&record, Some(0)).unwrap();
+    // The last one placed on top is the top card.
+    assert_eq!(state.print_of(state.players[0].deck.top[0]), Some(RIOLU));
+    let mut wrong = Vec::new();
+    let mut moves = 0;
+    for (what, taken) in everything_to_take(&state) {
+        for to in Zone::every(100).chain([Zone::Stack { on: 50 }, Zone::Attached { on: 52 }]) {
+            let by_hand = move_by_hand(&record, Some(0), &taken, to);
+            let placed = move_placed(&record, 0, &taken, to);
+            let (expected, got) = match (by_hand, placed) {
+                (Ok(by_hand), Ok(placed)) => {
+                    moves += 1;
+                    if placed.nodes.len() != 1 || placed_cards(&placed, 0).is_err() {
+                        wrong.push(format!("{what} to {to:?}: no longer one placing"));
+                    }
+                    if !crate::game::check(&placed).is_empty() {
+                        wrong.push(format!("{what} to {to:?}: {:?}", crate::game::check(&placed)));
+                    }
+                    (table(&by_hand, 1), table(&placed, 0))
+                }
+                (Err(_), Err(_)) => continue,
+                (Ok(_), Err(e)) => {
+                    // What a board can't be: more than 6 Prize cards, and an unknown card on the deck.
+                    let more = to == Zone::Prizes && e.message == "a player has at most 6 Prize cards";
+                    let unknown = matches!(to, Zone::DeckTop | Zone::DeckBottom)
+                        && e.message
+                            == "only a Prize card or one in a hand can be placed without saying which";
+                    if !more && !unknown {
+                        wrong.push(format!("{what} to {to:?}: refused, {}", e.message));
+                    }
+                    continue;
+                }
+                (Err(e), Ok(_)) => {
+                    wrong.push(format!("{what} to {to:?}: not refused, {}", e.message));
+                    continue;
+                }
+            };
+            // The placeholder comes back to an Active Spot of the opponent's left empty (from their deck's count).
+            let emptied = !expected.iter().any(|line| line.starts_with("1 active"));
+            let same_side = |line: &&String| !(emptied && line.starts_with("1 "));
+            let back = got.iter().any(|line| line.contains(PLACEHOLDER));
+            if emptied && !back {
+                wrong.push(format!("{what} to {to:?}: no placeholder"));
+            }
+            if !expected.iter().filter(same_side).eq(got.iter().filter(same_side)) {
+                let not_in = |a: &[String], b: &[String]| -> Vec<String> {
+                    a.iter().filter(|x| !b.contains(x)).cloned().collect()
+                };
+                let (by_hand, placed) = (not_in(&expected, &got), not_in(&got, &expected));
+                wrong.push(format!(
+                    "{what} to {to:?}: by hand {by_hand:?}, placed {placed:?}"
+                ));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert!(moves > 100, "only {moves} moves were made");
+}
+
+#[test]
+fn the_placeholder_stands_for_the_empty_active_spot_and_is_not_moved() {
+    let record = with(
+        &empty(),
+        &[(50, 1, BUDEW, Zone::Bench), (51, 1, ABRA, Zone::Hand)],
+    )
+    .unwrap();
+    let placeholder = opponents_active(&record);
+    for taken in [
+        Taken::Pokemon { card: placeholder },
+        Taken::Card { card: placeholder },
+    ] {
+        let why = move_placed(&record, 0, &taken, Zone::Bench).unwrap_err().message;
+        assert_eq!(why, "it stands for the empty Active Spot: put a Pokémon there");
+    }
+    // A real one from the Bench takes its place, and it is gone.
+    let after = move_placed(&record, 0, &Taken::Pokemon { card: 50 }, Zone::Active).unwrap();
+    let state = fold(&after, Some(0)).unwrap();
+    let them = &state.players[1];
+    assert_eq!(state.print_of(opponents_active(&after)), Some(BUDEW));
+    assert_eq!(them.bench.len(), 0);
+    // And back.
+    let back = move_placed(&after, 0, &Taken::Pokemon { card: 50 }, Zone::Bench).unwrap();
+    let state = fold(&back, Some(0)).unwrap();
+    assert_eq!(state.print_of(opponents_active(&back)), Some(PLACEHOLDER));
+}
+
+#[test]
+fn a_move_keeps_what_the_board_says_of_the_turn_but_a_card_that_left_the_discard_pile() {
+    let record = saying(this(PLAYED_JANINE), this(OUT_RIOLU));
+    let moved = |card: Id, to: Zone| {
+        let after = move_placed(&record, 0, &Taken::Card { card }, to).unwrap();
+        after.nodes[0].action.kind.clone()
+    };
+    assert_eq!(moved(110, Zone::Discard), record.nodes[0].action.kind);
+    // The Pokémon Knocked Out isn't in the discard pile any more: which one it was isn't said.
+    assert_eq!(
+        moved(OUT_RIOLU, Zone::Hand),
+        saying(this(PLAYED_JANINE), YES).nodes[0].action.kind
+    );
+    let game = add_by_hand(&record, Some(0), vec![counters(100, 1)]).unwrap();
+    assert_eq!(
+        move_placed(&game, 0, &Taken::Card { card: 110 }, Zone::Discard)
+            .unwrap_err()
+            .message,
+        "the placing can't change once something is added after it"
+    );
+}
+
+/// A deck typed with no decklist: a card moved out of it leaves it, and one moved in is in it.
+#[test]
+fn a_move_out_of_a_typed_deck_and_into_it_changes_what_it_holds() {
+    let game = Session::new_game_from_your_view(cards(), vec![], 1);
+    let record = new_board(game.record(), 0).unwrap();
+    let record = type_deck(&record, 0, vec![(RIOLU.into(), 2)], 20).unwrap();
+    let in_deck = |record: &Record| {
+        let state = fold(record, Some(0)).unwrap();
+        let deck = &state.players[0].deck;
+        let riolu = deck.contents.iter().flatten().find(|(p, _)| p == RIOLU);
+        (deck.count, deck.top.len(), riolu.map_or(0, |(_, n)| *n))
+    };
+    let riolu = Taken::Deck {
+        player: 0,
+        print: Some(RIOLU.into()),
+    };
+    let record = move_placed(&record, 0, &riolu, Zone::Hand).unwrap();
+    assert_eq!(in_deck(&record), (19, 0, 1));
+    let state = fold(&record, Some(0)).unwrap();
+    let card = state.players[0].hand[0];
+    let top = move_placed(&record, 0, &Taken::Card { card }, Zone::DeckTop).unwrap();
+    assert_eq!(in_deck(&top), (19, 1, 1));
+    // Its size counts the one on top.
+    let typed = type_deck(&top, 0, vec![(RIOLU.into(), 1)], 20).unwrap();
+    assert_eq!(in_deck(&typed), (19, 1, 1));
+    let back = move_placed(&record, 0, &Taken::Card { card }, Zone::Deck).unwrap();
+    assert_eq!(in_deck(&back), (20, 0, 2));
+}
+
+/// A name given on the board itself is about what is there: it stays while the board changes, and a
+/// Prize card named isn't one the player has seen.
+#[test]
+fn a_board_with_an_unknown_card_named_on_it_can_still_change() {
+    let mut placed = placed_cards(&board(), 0).unwrap();
+    placed.push(Placed::new(200, 1, None, Zone::Hand));
+    let record = place_cards(&board(), 0, placed).unwrap();
+    let state = fold(&record, Some(0)).unwrap();
+    let prize = state.players[0].prizes[0];
+    let named = name_card(&record, Some(0), &[prize], &FEZANDIPITI_EX.to_string()).unwrap();
+    let named = name_card(&named, Some(0), &[200], &BUDEW.to_string()).unwrap();
+    let knows = |record: &Record| {
+        let known = crate::game::knowledge(record, Some(0), 0).unwrap();
+        let of = |id| known.players[0].prizes.iter().find(|c| c.id == id);
+        of(prize).and_then(|c| c.card.clone())
+    };
+    let more = [
+        with(&named, &[(300, 0, ABRA, Zone::Bench)]).unwrap(),
+        changed(&named, &[counters(100, 1)]),
+        move_placed(&named, 0, &Taken::Card { card: 106 }, Zone::Discard).unwrap(),
+    ];
+    for after in more {
+        let state = fold(&after, Some(0)).unwrap();
+        assert_eq!(state.print_of(prize), Some(FEZANDIPITI_EX));
+        assert_eq!(state.print_of(200), Some(BUDEW));
+        assert_eq!(knows(&after), None, "nobody saw that Prize card");
+    }
+    // The deck holds one Fezandipiti ex: it can't be on the Bench too.
+    let why = with(&named, &[(300, 0, FEZANDIPITI_EX, Zone::Bench)]).unwrap_err();
+    assert!(why.contains("a Prize card here was named that card"), "{why}");
+    // Off the board, its name is gone with it.
+    let mut placed = placed_cards(&named, 0).unwrap();
+    placed.retain(|p| p.id != prize);
+    let off = place_cards(&named, 0, placed).unwrap();
+    assert!(with(&off, &[(300, 0, FEZANDIPITI_EX, Zone::Bench)]).is_ok());
 }
 
 /// The Checkup rule (rulebook, Paralyzed): it ends after its owner's next turn. One set up before your turn

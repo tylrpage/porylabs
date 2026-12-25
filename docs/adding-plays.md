@@ -1,13 +1,13 @@
 # Adding plays, set-up boards and the recorder
 
 How a player adds to a record in the replay view: playing on from any position with the engine,
-changing the table by hand, setting up a board for a question, and recording a game as they watch
+setting up a board by hand for a question, and recording a game as they watch
 it. Settled with the owner (grill, 2026-12-22/23); why it isn't Explore again:
 [ADR 0018](adr/0018-adding-plays-to-a-record.md). Milestones M9.1 to M9.3 in `ROADMAP.md`.
-Built so far: damage counters, moving cards and Special Conditions by hand, and naming an unknown card
-("By hand", Built), goals on a branch and removing a branch or a board ("Branches and fixes"), and a board set up from a decklist, with none, or from
-a position, with its two dropdowns, its first-turn choice and the opponent's turn to start on ("Set-up boards", Built), and the Calculate tab saying why it is off ("When analysis
-is off", Built), and playing an attack or the end of the turn with the engine ("Playing", Built).
+Built so far: setting up a board by hand ("By hand"; "Set-up boards", Built) from a decklist, with none, or from
+a position, with its two dropdowns, its first-turn choice and the opponent's turn to start on; naming an unknown card ("Naming a card"); goals on
+a branch and removing a branch or a board ("Branches and fixes"); the Calculate tab saying why it is off ("When analysis
+is off", Built); and playing an attack or the end of the turn with the engine ("Playing", Built).
 
 It is one feature: **adding actions to a record from the node you're on**. Trying another play,
 setting up a question and recording a game differ only in where you start and who picks the draws.
@@ -18,16 +18,15 @@ setting up a question and recording a game differ only in where you start and wh
   hand never shows its attacks). The engine runs the play and stops at each choice and chance step.
 - You name what happened: the cards drawn, a search's picks, heads or tails.
 - With a decklist, a search picks from it. Without one, you pick any card (below, "The card picker").
-- Attacks apply the engine's damage without asking. Tap the damage to correct it; the correction is
-  By hand.
+- Attacks apply the engine's damage without asking. Tap the damage to correct it.
 - There is no bot. The opponent does only what you enter.
 
 **Built: attacks and the end of the turn** (M9.2 01), at any position of a game, a branch or a set-up board, for
 the player whose turn it is. Rust's `engine::play_on` answers from the record, the node and the moves so far, and
 keeps nothing between calls: what it waits for, and once the play is over its actions. They are the actions a
 `Session` writes anywhere; nothing in the rules asks whether the page is playing.
-- **Play** in the row under the timeline opens the panel (`PlayPanel.tsx`, `usePlaying.ts`), beside By hand: one of
-  the two is on at a time. **Tap the Active Pokémon** of the player whose turn it is for its attacks. One that can't
+- **Play** in the row under the timeline opens the panel (`PlayPanel.tsx`, `usePlaying.ts`). On a set-up board, Play and By hand are never on
+  together. **Tap the Active Pokémon** of the player whose turn it is for its attacks. One that can't
   be used is off and says why. The other Pokémon have none.
 - **End turn** ends it. Where the attack is already done, or the turn has ended, the button is **Go on** or
   **Next turn**: what the rules still owe there.
@@ -44,87 +43,67 @@ keeps nothing between calls: what it waits for, and once the play is over its ac
   the page can't ask (a search's picks, which cards are prized, one of several effects). So does an attack that asks
   what a card nobody has named is: the engine never takes it for no card.
 - **An all-seeing record** is played on under Both players: seen as one player, it would ask for cards the board hides.
-- Change answers moves plays as it moves changes by hand, and counts the ones that go.
+- **A finished import** is made again from its log each time it opens, so once something is added to
+  it, its session keeps the record itself (`added`). Change answers moves each play to the rebuilt
+  game when every action up to where it was made is the same there but for the prints; the rest are
+  counted in the warning before Finish.
 - Not built: every other play (a card from the hand, an Ability, a retreat), correcting an attack's damage, and what the
   turn has used, in the panel's third row.
 
 ## By hand
 
-**On set-up boards only** (owner, 2026-12-24; not built yet, the tools still work in games): a game or a branch is changed by playing on, and a table is
-rearranged on a set-up board, which **Set up from here** makes from any position. So there are two kinds of branch: one you
-played on, and a set-up board. Naming an unknown card stays in games, as an action of its own. A Replay that already has changes by hand
-still opens and shows them. The recorder brings the tools back, for itself only.
-On a board, By hand on is setting it up, off is playing on from it. You can go back to setting it up at any time: when something was played on
-the board, the first change asks, since it deletes the plays, goals and notes made after it. Below, "from any position" is the
-older rule.
+How a set-up board is set up, and only there (owner, 2026-12-24). A game, or a branch played on from one, is added to by playing. To
+rearrange its table, **Set up from here** makes a board of the position ("Set-up boards"). So there are two kinds of branch: one you
+played on, and a set-up board. The recorder brings the tools back, for itself only.
 
-Tools that change the table outside the engine: move a card anywhere, add or remove damage counters,
-Special Conditions, change a card that has the wrong name, and the other common effects. They cover:
-- **unsupported cards**: clearly labelled, they do nothing by themselves, and you do their effect by
-  hand;
-- **corrections**, where the engine and the table disagree;
-- **illegal plays**: shortcuts while recording, corrected later. They never appear among a card's
-  legal plays.
+**On a board, By hand on is setting it up, off is playing on from it.** The tools (below, "The layout") place cards, move them, and
+put on or take off damage counters and Special Conditions. Each edits the board's **placing**, its one first action, so none stops
+another, and Undo doesn't take one back: use the tool again. Its goals are asked again after each change.
 
-The log marks these actions "By hand". Odds carry **no asterisk**: the solver plays forward from the
-table as it stands, so an earlier illegal play doesn't matter to it. This replaces the cheats toolbox
-and its asterisk.
+**It can change at any time.** By hand turned on anywhere on the board's line goes to the board itself.
+- **When something was played on it, the first change asks**, since the plays no longer follow from the board. It says how many plays, goals
+  and notes made after the board go with it, on every branch off it (and names given there, and an older Replay's changes by hand). **Change the board** makes the change
+  and deletes them; **Cancel** changes nothing.
+- Opening By hand and looking deletes nothing, and a change the board refuses says why without asking.
+- Goals and notes on the board itself stay. So does a board set up from a position that went, no longer linked to it.
+- To keep the plays, use **Set up from here** on the board: that makes another.
 
-**A normal play counts, a change by hand doesn't** (owner, 2026-12-23). Attaching from the hand or
-playing a Supporter as a play uses the turn's attachment or Supporter, for the player and the solver;
-playing a card is always a play, even an unsupported one whose effect is then done by hand. A change by
-hand only edits the table and uses none of the turn's limits. The page makes clear which of the two
-you're doing. (Built as plays so far: attacks and the end of the turn. Everything else is still by hand.)
+**What the tools do** is outside the rules, and only what the table can't hold is refused, saying why:
+- **Damage:** −50 on a Pokémon with 10 damage takes off the 10.
+- **Special Conditions:** Asleep, Confused and Paralyzed replace each other.
+- **Moving** takes a card, a whole Pokémon or a card from the deck to any place (`Zone::every`):
+  - A card goes only to its **owner's side**, or onto any Pokémon.
+  - A card nobody has named can't go where everyone sees it.
+  - The last card of a Pokémon can't leave what is attached to it: move the whole Pokémon.
+  - The Active Spot holds one. A **Benched Pokémon sent to a taken Active Spot switches** with it, and so
+    does the Active tapped onto a Benched one. The placeholder Pokémon can't be moved: put a Pokémon there.
+  - The table has one place for a **Stadium**: with one there, move that one first.
+  - **Damage counters** go with a whole Pokémon within play; put onto another Pokémon as its Evolution,
+    they don't.
+  - A known card put into the **prizes** is one the player saw go in: it's face up in their list,
+    and the odds never count it as in the deck. With 6 there already, take an unknown one off first. Taking prizes in play when some are known this way and others aren't is a
+    chance over the whole set, as any (`docs/engine.md`, "Taking Prize cards"). The odds take unknown ones first.
+  - A known card can go on the **top or bottom of the deck**, where the player knows it is.
+- **Nothing fires:** no "when you play this Pokémon" or "when you attach", and nothing counts as used this turn. Only a play counts for the turn
+  (owner, 2026-12-23).
 
-A Pokémon put into play by hand during a game counts as **just played**: it can't evolve that turn. By
-hand mostly stands in for an effect that puts Pokémon onto the Bench.
+Odds carry **no asterisk**: the solver plays forward from the table as it stands. This replaces the cheats toolbox and its asterisk.
 
-**Built: damage counters** (M9.1 02). The record's action is `byHand` (`docs/game-format.md`); Rust's
-`game::add_by_hand` adds one after any node and refuses, saying why, what the fold refuses or what
-changes nothing. The rest of the site's half is in `web/src/pages/Replay.tsx`:
-- **By hand** in the row under the timeline opens the panel (`ByHandPanel.tsx`), on every Replay and
-  finished import, not at an import's questions or on a line of a goal's tree. With no tool picked,
-  taps open close-ups as usual.
-- Each tap is an action of its own. −50 on a Pokémon with 10 damage takes off the 10, and the log says so.
-- **Undo** takes back the record's newest change, while it's on the line shown; its note and goals go
-  with it. It works after a reload too.
-- **A finished import** is made again from its log each time it opens, so once something is added to
-  it, its session keeps the record itself (`added`). Change answers moves each change to the rebuilt
-  game when every action up to where it was made is the same there but for the prints; the rest are
-  counted in the warning before Finish.
-- What the rules read as "the action just before" passes over a change by hand: a triggered Ability
-  still waits after one, and a Knock Out by an attack's damage stays the attack's.
+**In Rust** `game::change_placed` and `game::move_placed` write the change into the placing. They do what `add_by_hand` and
+`move_by_hand` do to a table, so there is one set of rules for what a change does; a test tries every pair of places both ways.
 
-**Built: moving cards** (M9.1 03). `game::move_by_hand` takes a card, a whole Pokémon or a card from the
-deck, and a place, and writes the changes; `Zone::every` is the list of places, and a test tries every
-pair. In the page, `web/src/replay/moving.ts` says what each tap does. What the table can't hold is
-refused, saying why; what the rules forbid is not:
-- A card goes only to its **owner's side**, or onto any Pokémon.
-- A card the record doesn't name can't go where everyone sees it (a set-up's face-down cards aside).
-- The last card of a Pokémon can't leave what is attached to it: move the whole Pokémon.
-- The Active Spot holds one. A **Benched Pokémon sent to a taken Active Spot switches** with it, and so
-  does the Active tapped onto a Benched one.
-- The table has one place for a **Stadium**: with one there, move that one first.
-- A Pokémon out of play by hand and back is a new one, just played. Moved between the Active Spot and
-  the Bench it's the same one.
-- A move **fires no triggers**: no "when you play this Pokémon" or "when you attach". An Energy attached
-  or a Stadium put down by hand uses nothing for the turn.
-- **Damage counters** go with a whole Pokémon within play; put onto another Pokémon as its Evolution,
-  they don't.
-- A known card put into the **prizes** by hand is one the player saw go in: it's face up in their list,
-  and the odds never count it as in the deck.
-  The other player didn't see which card it was: from a hand they knew cards of, they forget those
-  (`docs/game-format.md`, "Projection").
-- Taking prizes in play when some are known this way and others aren't is a chance over the whole set, as any
-  (`docs/engine.md`, "Taking Prize cards"). The odds take unknown ones first.
-- After Change answers, a move the rebuilt table can't hold (its card is now a prize) is counted as lost.
+**A Replay saved while games could be changed by hand** opens as it was, with the same odds. Its changes are `byHand` actions
+(`docs/game-format.md`): the log marks them "By hand", **Undo** takes back the newest, and Change answers moves them as it moves plays. The
+page adds none. What the rules read as "the action just before" passes over them: a triggered Ability
+still waits after one, and a Knock Out by an attack's damage stays the attack's. A Pokémon put into play by one counts as just played.
 
-**Built: Special Conditions** (M9.1 04). Each toggle of the **Conditions** tool is a `condition` change of its
-own. The fold makes Asleep, Confused and Paralyzed replace each other. Paralysis put on by hand ends as any
-does, from the turn it was put on in.
+## Naming a card
 
-**Built: naming a card** (M9.1 04). The record knowing a card and the player having seen it are separate facts,
-and the odds read only the second.
+**Built** (M9.1 04): saying which card an unknown one is, at any position of a game, a branch or a board. It is an action of
+its own on that card, not a change by hand: it says what was already there and uses nothing for the turn. The record knowing a
+card and the player having seen it are separate facts, and the odds read only the second.
+- **Where it is on the page:** **Name it** in the unknown card's close-up, with By hand off. A tap on one in the hand opens it; in a list of cards (the
+  prizes, a hand) tap it there.
 - **Where it's written:** a name isn't a play or a change to the table, so it makes no action and no branch.
   It is a `nameCard` change in the action the position is after, and holds at every later position of every
   line from there, until the card is shuffled away. Earlier positions don't have it.
@@ -146,42 +125,40 @@ and the odds read only the second.
 - **Undo** takes back the last name given at the position shown, before anything else.
 - **Change answers** gives each name again where the game up to it is the same; the rest are counted in the
   warning before Finish.
+- **On a board that is then changed**, a name given to a card in a hand becomes part of the placing. A named Prize card stays
+  named and unseen, so the change is refused where the decklist can't hold both.
 
 ## The layout
 
-Picked by the owner from three on a throwaway page (#291, 2026-12-23), for a game and a set-up board
-alike: **tools under the board**. The other two were the actions in a card's close-up (it covers the
-board) and a tray with the tapped card's plays and by-hand actions together.
+Picked by the owner from three on a throwaway page (#291, 2026-12-23): **tools under the board**. The other two were the actions
+in a card's close-up (it covers the board) and a tray with the tapped card's plays and by-hand actions together.
+
+**The row under the timeline** has **Play** and, beside it, **By hand** on a set-up board's line or **Set up from here** in a game or a branch.
+A board something was played on has both.
 
 The panel under the board has three rows and one height, so the board never changes size:
 
-1. The **Play / By hand** switch, **Undo**, **End turn**, and **Remove** on a branch or a set-up board. A set-up board has no switch (everything
-   there is by hand) and no End turn.
+1. **Undo**, **End turn** (Play only), and **Remove** on a branch or a set-up board.
 2. **Play:** the tapped card's legal plays, or why it has none ("Supporter already played this turn").
-   **By hand:** the tools, **Move**, **Damage**, **Conditions** and **Add**.
+   **By hand:** the tools, **Place**, **Move**, **Damage** and **Conditions**.
 3. **Play:** what the turn has used (Energy, Supporter, Retreat). **By hand:** the tool's own options.
 
-A line over the board says what the next tap does ("Dipplin: tap where it goes") with **Cancel**. A
+With no tool picked, taps open close-ups as usual. A line over the board says what the next tap does ("Dipplin: tap where it goes") with **Cancel**. A
 set-up board has rows under it with whose turn it is, "This is my first turn" and the two dropdowns, there whatever the tool: Place is on from the start, so in
 the line itself they would never be seen.
 
+**Going to another position with By hand on** leaves the panel there, so the board keeps its size. The tools are then off, and picking one goes back to
+the board.
+
 **The tools:**
+- **Place:** tap a place, then pick what goes there ("Set-up boards"). A new board opens with it.
 - **Move:** tap a card, then where it goes. While a card is picked up, the third row has its own actions:
-  **Change card** (it has the wrong name), **Cards on it** (take off an Energy or a Tool) and **Look**
+  **Cards on it** (take off an Energy or a Tool) and **Look**
   (its close-up). Tapping a pile lists its cards to pick one from. Into a deck asks: on top, shuffle in
   or on the bottom.
 - **Damage:** pick an amount (+10, +50, +100, −10, −50), then tap Pokémon; each tap does it again.
 - **Conditions:** five toggles that show and change what the **Active Pokémon** has now. The Active they
   are for glows and is named over the board; tapping the other Active switches to it.
-- **Add:** pick a card once, then tap where each copy goes.
-
-**Naming an unknown card is on the Play side** (owner, 2026-12-23): it is the one thing an unknown card
-can do. It isn't a change to the table, uses nothing for the turn and isn't marked By hand. Where there
-is no Play side (a set-up board), **Name it** is among the picked-up card's actions in Move. It is there everywhere
-until the Play side has the hand's plays.
-
-As built so far, the switch is two buttons in the row under the timeline, **Play** and **By hand**, and a set-up board
-has both: Place stays off once something was played, until Undo takes it back.
 
 ## Branches and fixes
 
@@ -200,12 +177,12 @@ has both: Place stays off once something was played, until Undo takes it back.
 - **Undo** takes back what you just did.
 - **Remove** takes out a whole branch or set-up board, whatever was added since (below).
 
-**Built: removing a branch or a board** (M9.1 16; owner, #297). **Remove branch** or **Remove board**, beside Undo in both
-panels, while the position shown is on one.
+**Built: removing a branch or a board** (M9.1 16; owner, #297). **Remove branch** or **Remove board**, beside Undo in the
+panel, while the position shown is on one.
 - **Which one:** the branch nearest to the position, from its first action on, with the branches off it. So on a branch of
   a branch only that one goes. On a set-up board that is the board and everything added to it, unless the position is on a branch of the board's.
 - **The record's main line has none:** the game, what was added past its end, and the board a record starts with.
-- **It asks first**, and says what goes: the plays (each counted once, whatever its actions), the changes by hand, the names
+- **It asks first**, and says what goes: the plays (each counted once, whatever its actions), an older Replay's changes by hand, the names
   given to unknown cards, the goals and the notes. Undo can't bring them back, and goes on taking back only the newest change left.
 - **Everything else stays as it is:** the same tables, goals, notes and links. Nodes after the branch get new numbers, and the
   goals, notes and `setUpFrom` follow them. A goal whose node has a new number is asked again when its position is next shown.
@@ -218,8 +195,8 @@ panels, while the position shown is on one.
 For a calculation question with no game behind it. Two ways in:
 - **A new board**, from an empty decklist or a pasted or saved one. Cards go straight into play, the
   hand, the discard pile, the prizes and the deck.
-- **Set up from here**, off a position in a game: a branch that starts as a copy of that table, then
-  rearranged. It is a set-up board like a new one: the turn starts afresh.
+- **Set up from here**, off a position in a game or on a board: a branch that starts as a copy of that table, then
+  rearranged by hand. It is a set-up board like a new one: the turn starts afresh.
 
 **The deck and the prizes** follow the rules the odds already have, with no option of their own (owner,
 2026-12-23):
@@ -269,9 +246,8 @@ tapped place takes.
   means fewer are left. The opponent's hand can hold unknown cards too. Until they are placed they are weighed as in any game before a deck search.
 - **The opponent's hand** starts empty. Before the first card file that reads its size (Noivern's Tuning Echo), a hand
   nobody touched has to count as not known there, not as 0 (owner, 2026-12-24).
-- **The Lost Zone** is never offered, here or in Move: no Standard card uses it (owner, 2026-12-24). A record may still hold cards there.
-- **It can change** until something is added after it, by hand too (a move, a name). Undo that and it can again.
-  A goal on the board is asked again after each change.
+- **The Lost Zone** is never offered, in Place or in Move: no Standard card uses it (owner, 2026-12-24). A record may still hold cards there.
+- **It can change** at any time ("By hand").
 - **What isn't stated** is found by one question, `queries::knows_turn`: does the record hold anything from before
   that turn's end? Where it doesn't:
   - a text that asks about a **Knock Out last turn** can't be used (`Reason::NotStated`), and the odds leave the whole
@@ -284,11 +260,8 @@ tapped place takes.
 - The board is shown as your turn 2 with you first: a turn that is neither player's first, unless it is said to be your first.
 - Calculate waits for your Active Pokémon.
 
-**Built: damage and Special Conditions in the placing** (M9.1 15; owner, #296). While the placing can change, the Damage and
-Conditions tools change the placing itself (`game::change_placed`), on every Pokémon in play, the opponent's placeholder too. So cards can
-still be placed after them, and Undo has nothing to take back: a minus amount or the same toggle takes them off. Once something was added
-after the placing, the same tools add a change by hand.
-- They do what they do by hand, and are refused where they are there: the fold decides both.
+**Built: damage and Special Conditions in the placing** (M9.1 15; owner, #296). The Damage and
+Conditions tools work on every Pokémon in play, the opponent's placeholder too. A minus amount or the same toggle takes them off.
 - **They go with the Pokémon.** Taken off the board, it takes them along. Moved to the Bench, it keeps its damage and loses its
   Special Conditions. A real Pokémon placed over the placeholder starts with neither, and so does the placeholder that comes back.
 - An Evolution placed on a Pokémon takes nothing off it: a board says what is there, not how it came about.
@@ -296,7 +269,7 @@ after the placing, the same tools add a change by hand.
   On a board that starts on the opponent's turn, theirs recovers after it and yours after your next.
 
 **Built: the two dropdowns** (M9.1 08). They are `facts` of the `setUp` action (`BoardFacts`, set with
-`game::state_facts`): each is left out (No), there (Yes), or there with a `card` of the discard pile. They change only with
+`game::state_facts`): each is left out (No), there (Yes), or there with a `card` of the discard pile. They are part of
 the placing. A picked card that is taken out of the discard pile leaves a plain Yes.
 - **Read by the queries that already answered.** `supporter_played_this_turn` and `knocked_out_last_turn` read them beside
   the history, so the one-Supporter rule, the texts and the solver ask what they always asked.
@@ -311,7 +284,7 @@ the placing. A picked card that is taken out of the discard pile leaves a plain 
 - Every board starts with both at No, one set up from a position too, whatever happened in that game.
 
 **Built: your first turn** (M9.1 13). **This is my first turn** is off on every new board, one set up from a position too. Turned
-on, it asks going first or second, with going second picked. It is `firstTurn` of the same `facts`, so it changes only with the placing.
+on, it asks going first or second, with going second picked. It is `firstTurn` of the same `facts`.
 - **It sets the turn number and who went first**, as a game has them: turn 1 going first, turn 2 going second. So the engine's
   own first-turn rules hold, and the texts that lift them ("it can evolve during your first turn", "If you go first, you may
   use this card during your first turn"). Nothing asks whether the board was set up. The log says "Your turn 1".
@@ -321,7 +294,7 @@ on, it asks going first or second, with going second picked. It is `firstTurn` o
   that turn. You had no turn before, so your own attacks aren't named.
 
 **Built: the opponent's turn** (M9.2 02). **Your turn** or **Opponent's turn**, beside the first-turn choice, is yours on every new
-board, one set up from a position too. It is `opponentsTurn` of the same `facts`, so it changes only with the placing.
+board, one set up from a position too. It is `opponentsTurn` of the same `facts`.
 - **It sets whose turn the board leaves the game in**, after their draw, and nothing else. The placing is then at the end of your
   turn before it. So the record holds their whole turn, and `knows_turn` and the queries answer as in a game: what their attack
   stops, and whether one of your Pokémon was Knocked Out, and which. Nothing asks whose turn the board was set up on.
@@ -333,8 +306,8 @@ board, one set up from a position too. It is `opponentsTurn` of the same `facts`
 - **Your own turn before theirs** isn't held: an attack of yours that may have been used then, and would last into your next turn, is
   still named there (Mega Brave). One that would last into their turn counts as not used, and nothing names it.
 
-**Built: Set up from here** (M9.1 07). A button beside Undo in the By hand panel, at every position but the start (and
-a board nothing was added to yet, which can still change itself). Rust's `game::set_up_from` makes the board.
+**Built: Set up from here** (M9.1 07). A button in the row under the timeline ("The layout"), at every position but the start (and
+on a board nothing was played on yet, which can change itself). Rust's `game::set_up_from` makes the board.
 - **It is the same `setUp` action** as on a new board, on a **line of its own from the start** of the record. So its history
   holds nothing of the game: what the game's turn used, when a Pokémon came into play and whether one was
   Knocked Out last turn are answered as on any board, by the same queries. No rule asks which way a board was started.
@@ -347,7 +320,7 @@ a board nothing was added to yet, which can still change itself). Rust's `game::
 - **Damage and Special Conditions** come along, as changes of the placing. A Pokémon that goes to the Bench loses its
   Special Conditions.
 - **Not carried over:** where a card known to be on the top or bottom of a deck is (it is somewhere in the deck, and the
-  page says so), and before the first deck search, which cards must be in the deck and can't be prized. A board has no place for either.
+  page says so), and before the first deck search, which cards must be in the deck and can't be prized.
   In the setup, a Pokémon still face down to you isn't placed.
 - **Undo** takes the whole board back only while nothing on it was rearranged.
 - **Remove board** takes it back at any time ("Branches and fixes").
@@ -366,7 +339,7 @@ a board nothing was added to yet, which can still change itself). Rust's `game::
   prized, and the Calculate tab says so with the deck's size. The page shows them as unknown.
 - **In the record** the start's deck lists the board's cards, the typed ones and the blank ones, marked `typed`, with no `decklist` for the
   player (`docs/game-format.md`, "State"). Every line of a record starts with the same deck. So once there is a second board
-  (**Set up from here**) or a change by hand, the deck can't be typed, and on that second board a card taken off is in the deck,
+  (**Set up from here**) the deck can't be typed, and on that second board a card taken off is in the deck,
   as with a decklist.
 
 ## When analysis is off

@@ -47,7 +47,7 @@ export function obstacleView(
     switch (what.kind) {
       case 'handNotKnown':
         return [
-          `${plural(cards.length, 'card')} in ${whose} hand ${cards.length === 1 ? 'isn’t' : 'aren’t'} named, so the odds don’t know what ${cards.length === 1 ? 'it is' : 'they are'}. Name ${cards.length === 1 ? 'it' : 'them'} with Move, under By hand.`,
+          `${plural(cards.length, 'card')} in ${whose} hand ${cards.length === 1 ? 'isn’t' : 'aren’t'} named, so the odds don’t know what ${cards.length === 1 ? 'it is' : 'they are'}. Tap ${cards.length === 1 ? 'it' : 'one'} on the board to name it.`,
           { cards },
         ]
       case 'deckNotKnown':

@@ -70,7 +70,6 @@ import { amountText, type ByHandTool } from '../replay/byHand.ts'
 import {
   cardsOn,
   heldIds,
-  nameChoices,
   pickList,
   tapped,
   tapText,
@@ -91,6 +90,7 @@ import {
   useViewer,
   ViewerContext,
   type BoardPick,
+  type Naming,
   type Shown,
   type Side,
   type Viewer as ViewerValue,
@@ -134,7 +134,9 @@ import {
 } from '../replay/replays.ts'
 import YourReplays from '../replay/YourReplays.tsx'
 import RemoveButton from '../replay/RemoveButton.tsx'
-import { branchOf, withoutBranch } from '../replay/removing.ts'
+import GoesQuestion from '../replay/GoesQuestion.tsx'
+import { alikeGroups, nameChoices } from '../replay/naming.ts'
+import { branchOf, goesAfter, withoutAfter, withoutBranch } from '../replay/removing.ts'
 import { anchorItems, moveAdded, moveToRebuilt, namesIn } from '../replay/reanchor.ts'
 import {
   isAvailable,
@@ -1254,7 +1256,7 @@ function Viewer({
   report: ViewerReport
   /** A Replay's board: opens at the node it was left on, and says each node it shows. */
   kept?: BoardPlace
-  /** Adding to the record by hand (docs/adding-plays.md); none without this. The notes and goals
+  /** Adding to the record (docs/adding-plays.md); none without this. The notes and goals
    *  come along: a node taken back takes its own with it. */
   onEdit?(edited: Replay): void
 }) {
@@ -1467,9 +1469,8 @@ function Viewer({
   const passive = newGame ? passiveOpponent(record) : null
   const onlyNamed = passive !== null && state && nothingDealt(state, passive) ? passive : null
 
-  // Changes by hand, at the node shown (docs/adding-plays.md). Never on a line of a goal's tree,
-  // which is its own record.
-  // On a set-up board, open and placing: everything there is by hand.
+  // By hand sets up the board the line shown starts with (docs/adding-plays.md, "By hand"): open and placing
+  // when one opens. Never on a line of a goal's tree, which is its own record.
   const [byHandOpen, setByHandOpen] = useState(board)
   const [toolPicked, setToolPicked] = useState<{ tool: ByHandTool; at: NoteAt } | null>(
     board ? { tool: { tool: 'place' }, at: boardNode } : null,
@@ -1481,19 +1482,37 @@ function Viewer({
     setTapSaid(null)
     setToolPicked(t && { tool: t, at: mNode })
   }
+  /** The same from any position of the board's line: By hand works on the board itself. */
+  const setBoardTool = (t: ByHandTool | null) => {
+    setTapSaid(null)
+    setToolPicked(t && { tool: t, at: boardNode })
+    // The board is the first action of its line.
+    if (mNode !== boardNode) setPos(1)
+  }
   // A card picked up is one of the position's: it's held only there.
-  // The cards placed on a set-up board, while the placing can change.
+  const replayNow = useMemo<Replay>(
+    () => ({ record, notes: replayNotes?.notes ?? [], goals: goalBook.goals }),
+    [record, replayNotes?.notes, goalBook.goals],
+  )
+  // The Replay with nothing played on the board yet: what a change of the board is made to.
+  const unplayed = useMemo(
+    () => (boardNode === null ? replayNow : withoutAfter(replayNow, boardNode)),
+    [replayNow, boardNode],
+  )
+  const bare = unplayed.record
+  const playedOnBoard = bare !== record
+  // The cards placed on it, while its own position is shown.
   const placed = useMemo(
-    () => (boardNode === null ? null : solver.placedCards(record, boardNode)),
-    [boardNode, record, solver],
+    () => (boardNode === null ? null : solver.placedCards(bare, boardNode)),
+    [boardNode, bare, solver],
   )
   const placing = placed !== null && mNode === boardNode ? placed : null
   const tool: ByHandTool | null =
-    toolPicked?.tool.tool === 'move' && toolPicked.at !== mNode
-      ? { tool: 'move', held: null }
-      : toolPicked?.tool.tool === 'place' && !placing
-        ? null
-        : (toolPicked?.tool ?? null)
+    !toolPicked || !placing
+      ? null
+      : toolPicked.tool.tool === 'move' && toolPicked.at !== mNode
+        ? { tool: 'move', held: null }
+        : toolPicked.tool
   const [spot, setSpot] = useState<Spot | null>(null)
   const openSpot = (s: Spot | null) => {
     setTapSaid(null)
@@ -1501,33 +1520,54 @@ function Viewer({
   }
   /** Which card a fact of the board is about, while it is asked. */
   const [whichCard, setWhichCard] = useState<BoardFact | null>(null)
-  /** The record with the board changed. Every goal on it is asked again. */
+  /** The Replay has other nodes: a goal that went is dropped, and one whose node has another number now is
+   *  asked again there, since a result's lines hold the record as it was. */
+  const goalsMoved = (edited: Replay) => {
+    const now = new Map(edited.goals.map((g) => [g.id, g.node]))
+    for (const g of goalBook.goals) {
+      if (!now.has(g.id)) dropGoal(g.id)
+      else if (now.get(g.id) !== g.node) goals.forget(g.id)
+    }
+  }
+  /** A change of the board that waits for the question: what was played on it goes. */
+  const [boardAsked, setBoardAsked] = useState<GameRecord | null>(null)
+  /** `edited` in place of the board. Every goal on it is asked again. */
+  const putBoard = (edited: GameRecord) => {
+    if (!onEdit || boardNode === null) return
+    if (held) setTool({ tool: 'move', held: null })
+    if (playedOnBoard) {
+      goalsMoved(unplayed)
+      setTip(boardNode)
+    }
+    for (const g of unplayed.goals) if (g.node === boardNode) goals.forget(g.id)
+    onEdit({ ...unplayed, record: edited })
+  }
+  /** Changes the board: at once, or after the question when something was played on it. */
   const changeBoard = (edit: (board: number) => GameRecord) => {
     if (!onEdit || boardNode === null) return
     try {
       const edited = edit(boardNode)
       setTapSaid(null)
-      for (const g of goalBook.goals)
-        if (g.node !== null && comesAfter(record, g.node, boardNode)) goals.forget(g.id)
-      onEdit({ record: edited, notes: replayNotes?.notes ?? [], goals: goalBook.goals })
+      if (playedOnBoard) setBoardAsked(edited)
+      else putBoard(edited)
     } catch (e) {
       setTapSaid({ at: mNode, text: (e as Error).message })
     }
   }
   const placeCards = (cards: Placed[]) =>
-    changeBoard((node) => solver.placeCards(record, node, cards))
+    changeBoard((node) => solver.placeCards(bare, node, cards))
   const typeDeck = (cards: [string, number][], size: number) =>
-    changeBoard((node) => solver.typeDeck(record, node, cards, size))
+    changeBoard((node) => solver.typeDeck(bare, node, cards, size))
   const stateFacts = (facts: BoardFacts) =>
-    changeBoard((node) => solver.stateFacts(record, node, facts))
+    changeBoard((node) => solver.stateFacts(bare, node, facts))
   const setUpAction = boardNode === null ? null : record.nodes[boardNode].action
   const facts = setUpAction?.type === 'setUp' ? (setUpAction.facts ?? {}) : null
   const held = tool?.tool === 'move' ? tool.held : null
   // Whose Special Conditions the Conditions tool shows and changes.
   const conditionsOn =
     tool?.tool === 'conditions' ? (state?.players[tool.player].active ?? null) : null
-  const byHandOn = byHandOpen && onEdit !== undefined && !lineView
-  const damageByHand = (pokemon: number, amount: number) => {
+  const byHandOn = byHandOpen && board && onEdit !== undefined && !lineView
+  const changeDamage = (pokemon: number, amount: number) => {
     const mon = state && findPokemon(state, pokemon)
     if (!mon || !onEdit) return
     // Never more off than is on it, so the log says what came off.
@@ -1540,34 +1580,31 @@ function Viewer({
       return setTapSaid({ at: mNode, text: `${cardName(db, print)} has no damage to take off` })
     changePokemon(change)
   }
-  /** Damage or a Special Condition: part of the placing while that can change, else a change by hand. */
-  const changePokemon = (change: Change) => {
-    if (placing) changeBoard((node) => solver.changePlaced(record, node, [change]))
-    else addChange(() => solver.addByHand(record, mNode ?? undefined, [change]))
-  }
-  /** Shows the record `edit` makes, at its new last node, and returns that; or says why it can't be
-   *  made. */
-  const addChange = (edit: () => GameRecord): number | null => {
-    if (!onEdit) return null
-    try {
-      const edited = edit()
-      setTapSaid(null)
-      if (held) hold(null)
-      onEdit({ record: edited, notes: replayNotes?.notes ?? [], goals: goalBook.goals })
-      const added = edited.nodes.length - 1
-      setTip(added)
-      setPos(lineThrough(edited, added).indexOf(added) + 1)
-      return added
-    } catch (e) {
-      setTapSaid({ at: mNode, text: (e as Error).message })
-      return null
-    }
+  /** Damage or a Special Condition. */
+  const changePokemon = (change: Change) =>
+    changeBoard((node) => solver.changePlaced(bare, node, [change]))
+  /** The Replay with this record, which has new nodes at its end: shown at the last one. */
+  const showAdded = (edited: GameRecord): number => {
+    setTapSaid(null)
+    onEdit?.({ ...replayNow, record: edited })
+    const added = edited.nodes.length - 1
+    setTip(added)
+    setPos(lineThrough(edited, added).indexOf(added) + 1)
+    return added
   }
   /** "Set up from here": a board with the table shown, for the bottom player's turn, ready to rearrange. */
   const setUpFromHere = () => {
-    if (mNode === null || !state) return
-    const added = addChange(() => solver.setUpFrom(record, mNode, bottom))
-    if (added === null) return
+    if (!onEdit || mNode === null || !state) return
+    let edited: GameRecord
+    try {
+      edited = solver.setUpFrom(record, mNode, bottom)
+    } catch (e) {
+      const note = `A board can’t be set up from this position: ${(e as Error).message}.`
+      return show({ kind: 'list', title: 'Set up from here', sections: [{ items: [], note }] })
+    }
+    const added = showAdded(edited)
+    setPlayOpen(false)
+    setByHandOpen(true)
     setToolPicked({ tool: { tool: 'place' }, at: added })
     const placeKnown = state.players.some(({ deck }) =>
       [...deck.top, ...deck.bottom].some((id) => state.cards[id]?.card),
@@ -1584,8 +1621,8 @@ function Viewer({
     closeShown()
     setTool({ tool: 'move', held: h })
   }
-  const moveByHand = (taken: Taken, to: Loc) =>
-    addChange(() => solver.moveByHand(record, mNode ?? undefined, taken, to))
+  const moveCard = (taken: Taken, to: Loc) =>
+    changeBoard((node) => solver.movePlaced(bare, node, taken, to))
   const pokemonName = (mon: Pokemon) =>
     cardName(db, state?.cards[mon.stack[mon.stack.length - 1]]?.card ?? null)
   const setCondition = (kind: ConditionKind, on: boolean) => {
@@ -1605,28 +1642,32 @@ function Viewer({
       if (g.node !== null && comesAfter(record, g.node, mNode)) goals.forget(g.id)
     onEdit({ record: edited, notes: replayNotes?.notes ?? [], goals: goalBook.goals })
   }
-  const nameHeld = (h: Held, print: string) => {
-    closeShown()
+  /** One of `ids`, which nobody can tell apart, is `print` from the position shown on. */
+  const nameCard = (ids: number[], print: string) => {
+    if (!state) return
+    let edited: GameRecord
     try {
-      const edited = solver.nameCard(record, mNode ?? undefined, h.alike, print)
-      editNames(edited)
-      setTool({ tool: 'move', held: null })
-      // The board shows only what its viewer knows.
-      const seen = solver.knowledge(edited, mNode ?? undefined, view === 'all' ? 'both' : view)
-      const { prizes } = seen.players[h.owner]
-      const hidden =
-        h.from === 'prizes'
-          ? !prizes.some((c) => h.alike.includes(c.id) && c.card)
-          : view !== record.viewpoint && view !== 'all' && h.owner !== view
-      const stays = hidden ? '. It stays face down, and out of the odds, until it’s seen' : ''
-      setTapSaid({ at: mNode, text: `${cardName(db, print)} named${stays}` })
+      edited = solver.nameCard(record, mNode ?? undefined, ids, print)
     } catch (e) {
-      setTapSaid({ at: mNode, text: `Not ${cardName(db, print)}: ${(e as Error).message}` })
+      const problem = `Not ${cardName(db, print)}: ${(e as Error).message}`
+      return setShownStack((st) =>
+        st.map((s, i) => (i === st.length - 1 && s.kind !== 'closeUp' ? { ...s, problem } : s)),
+      )
     }
-  }
-  const askName = () => {
-    if (!held || !state) return
-    show(nameChoices(record, state, held.owner, (print) => nameHeld(held, print)))
+    closeShown()
+    editNames(edited)
+    // The board shows only what its viewer knows.
+    const seen = solver.knowledge(edited, mNode ?? undefined, view === 'all' ? 'both' : view)
+    const { owner } = state.cards[ids[0]]
+    const hidden = state.players[owner].prizes.includes(ids[0])
+      ? !seen.players[owner].prizes.some((c) => ids.includes(c.id) && c.card)
+      : view !== record.viewpoint && view !== 'all' && owner !== view
+    if (hidden)
+      show({
+        kind: 'closeUp',
+        print,
+        note: 'Named. It stays face down, and out of the odds, until it’s seen.',
+      })
   }
   const tapToMove = (place: Place) => {
     if (!state) return
@@ -1634,15 +1675,15 @@ function Viewer({
     if (does.do === 'hold') hold(does.held)
     else if (does.do === 'askDeck')
       setTool({ tool: 'move', held: held && { ...held, askDeck: true } })
-    else if (does.do === 'move') moveByHand(does.taken, does.to)
+    else if (does.do === 'move') moveCard(does.taken, does.to)
     else if (does.do === 'nothing') setTapSaid({ at: mNode, text: does.why })
     else
       show({
         kind: 'list',
-        ...pickList(db, record, state, knowledge, does.pile, does.player, hold),
+        ...pickList(db, state, knowledge, does.pile, does.player, hold),
       })
   }
-  // Playing on with the engine (docs/adding-plays.md, "Playing"), or changes by hand: one at a time.
+  // Playing on with the engine (docs/adding-plays.md, "Playing"), or setting up a board: one at a time.
   const [playOpen, setPlayOpen] = useState(false)
   const playOn = playOpen && onEdit !== undefined && !lineView
   // Seen as one player, an all-seeing record would ask for cards the board hides.
@@ -1658,8 +1699,26 @@ function Viewer({
     name: (p) => playerName(record.viewpoint, p),
     show: (s) => setShownStack((st) => [...st, s]),
     closeShown: () => setShownStack([]),
-    onPlay: (nodes) => addChange(() => ({ ...record, nodes: [...record.nodes, ...nodes] })),
+    onPlay: (nodes) => showAdded({ ...record, nodes: [...record.nodes, ...nodes] }),
   })
+  // Naming an unknown card (docs/adding-plays.md): in a game, on a branch and playing on from a board. While a
+  // board is being set up a card is placed, not named, and a play begun would be lost.
+  const naming: Naming | null =
+    onEdit && !lineView && mNode !== null && state && !(byHandOn && placing) && !playing.begun
+      ? {
+          groups: (ids) => alikeGroups(record, state, ids),
+          button: (ids) => ({
+            confirmed: false,
+            label: 'Name it',
+            onConfirm: () =>
+              show(
+                nameChoices(record, state, state.cards[ids[0]].owner, (print) =>
+                  nameCard(ids, print),
+                ),
+              ),
+          }),
+        }
+      : null
   // Undo takes back the last name given at the node shown, else the newest change or play, only while the line
   // shown holds it: never one out of sight.
   const newest = record.nodes.length - 1
@@ -1708,18 +1767,14 @@ function Viewer({
     setPos(parent === null ? 0 : lineThrough(edited, parent).indexOf(parent) + 1)
   }
 
+  const canSetUp = mNode !== null && !(placing && !playedOnBoard)
+
   // The branch or set-up board the position is on, which can be removed whole.
   const branch = useMemo(() => branchOf(record, mNode), [record, mNode])
   const removeBranch = () => {
     if (!onEdit || branch === null) return
-    const was = { record, notes: replayNotes?.notes ?? [], goals: goalBook.goals }
-    const edited = withoutBranch(was, branch)
-    const now = new Map(edited.goals.map((g) => [g.id, g.node]))
-    for (const g of was.goals) {
-      if (!now.has(g.id)) dropGoal(g.id)
-      // Its node has another number now, and a result's lines hold the record as it was: asked again there.
-      else if (now.get(g.id) !== g.node) goals.forget(g.id)
-    }
+    const edited = withoutBranch(replayNow, branch)
+    goalsMoved(edited)
     setTool(null)
     setSpot(null)
     onEdit(edited)
@@ -1730,12 +1785,7 @@ function Viewer({
     setPos(to === null ? 0 : lineThrough(edited.record, to).indexOf(to) + 1)
   }
   const removeButton = onEdit && branch !== null && (
-    <RemoveButton
-      key={branch}
-      replay={{ record, notes: replayNotes?.notes ?? [], goals: goalBook.goals }}
-      branch={branch}
-      onRemove={removeBranch}
-    />
+    <RemoveButton key={branch} replay={replayNow} branch={branch} onRemove={removeBranch} />
   )
 
   const goToNode = (node: number) => {
@@ -2083,6 +2133,7 @@ function Viewer({
             : pointedHere
               ? 'shown from Calculate'
               : 'changed by this action',
+        naming,
         tap: playOn
           ? playing.tap
           : !byHandOn || !tool
@@ -2094,7 +2145,7 @@ function Viewer({
                   text: () => `${amountText(tool.amount)} damage by hand`,
                   marks: () => true,
                   use: (place) => {
-                    if (place.at === 'pokemon') damageByHand(place.id, tool.amount)
+                    if (place.at === 'pokemon') changeDamage(place.id, tool.amount)
                   },
                   held: NONE_HELD,
                 }
@@ -2102,10 +2153,10 @@ function Viewer({
                 ? {
                     // The deck's list shows as usual, unless it is typed: what isn't placed is there or in the prizes.
                     look: 'byHand',
-                    takes: (at) => placing !== null && spotAt(record, state, placing, at) !== null,
+                    takes: (at) => placing !== null && spotAt(bare, state, placing, at) !== null,
                     text: () => 'choose its cards',
                     marks: () => true,
-                    use: (at) => placing && openSpot(spotAt(record, state, placing, at)),
+                    use: (at) => placing && openSpot(spotAt(bare, state, placing, at)),
                     held: NONE_HELD,
                   }
                 : tool.tool === 'conditions'
@@ -2316,6 +2367,7 @@ function Viewer({
                     : held && cardName(db, held.print)
                 }
                 said={tapSaid?.at === mNode ? tapSaid.text : null}
+                away={!placing}
                 onCancel={cancelTool}
               />
             )}
@@ -2364,57 +2416,31 @@ function Viewer({
               }}
               onUndo={canUndo ? undo : undefined}
               remove={removeButton}
-              onSetUp={
-                mNode === null || placing
-                  ? undefined
-                  : () => {
-                      setPlayOpen(false)
-                      setByHandOpen(true)
-                      setUpFromHere()
-                    }
-              }
+              onSetUp={canSetUp ? setUpFromHere : undefined}
             />
           )}
           {byHandOn && (
             <ByHandPanel
               tool={tool}
-              onTool={setTool}
-              onMove={(to) => held && moveByHand(held.taken, to)}
+              onTool={setBoardTool}
+              onMove={(to) => held && moveCard(held.taken, to)}
               onCardsOn={() =>
                 state &&
                 held?.taken.from === 'pokemon' &&
                 show({ kind: 'list', ...cardsOn(db, state, held.taken.card, hold) })
               }
               onLook={() => held && show({ kind: 'closeUp', print: held.print })}
-              // A Prize card of a board being set up is placed, not named.
-              onName={placing ? undefined : askName}
               active={conditionsOn}
               onCondition={setCondition}
               // The opponent's, which most conditions go on, unless only yours is there.
               conditionsFor={state?.players[1 - bottom].active ? 1 - bottom : bottom}
               onUndo={canUndo ? undo : undefined}
-              onSetUp={mNode === null || placing ? undefined : setUpFromHere}
               remove={removeButton}
-              placing={
-                !board
-                  ? undefined
-                  : placing
-                    ? {
-                        // A full Bench leaves no room to tap. The Lost Zone isn't offered: nothing in
-                        // Standard uses it.
-                        spots: [bottom, 1 - bottom].map((player) => {
-                          const s: Spot = { at: 'pile', zone: 'bench', player }
-                          return { label: spotName(s, bottom), open: () => openSpot(s) }
-                        }),
-                      }
-                    : {
-                        off: () =>
-                          setTapSaid({
-                            at: mNode,
-                            text: 'The placing can’t change after something was added: Undo that first',
-                          }),
-                      }
-              }
+              // A full Bench leaves no room to tap. The Lost Zone isn't offered: nothing in Standard uses it.
+              places={[bottom, 1 - bottom].map((player) => {
+                const s: Spot = { at: 'pile', zone: 'bench', player }
+                return { label: spotName(s, bottom), open: () => openSpot(s) }
+              })}
             />
           )}
           <div className="replay-controls">
@@ -2493,19 +2519,26 @@ function Viewer({
                   Play
                 </button>
               )}
-              {onEdit && !lineView && (
+              {onEdit && !lineView && board && (
                 <button
                   type="button"
                   className="by-hand"
                   aria-pressed={byHandOpen}
                   onClick={() => {
-                    // A board that can still be placed opens ready to place, as a new one does.
-                    setTool(!byHandOpen && placing ? { tool: 'place' } : null)
+                    // It opens ready to place, on the board itself.
+                    if (byHandOpen) setTool(null)
+                    else setBoardTool({ tool: 'place' })
                     setPlayOpen(false)
                     setByHandOpen(!byHandOpen)
                   }}
                 >
                   By hand
+                </button>
+              )}
+              {/* A board nothing was played on can still change itself. */}
+              {onEdit && !lineView && (!board || playedOnBoard) && (
+                <button type="button" disabled={!canSetUp} onClick={setUpFromHere}>
+                  Set up from here
                 </button>
               )}
               {!wide && (
@@ -2597,7 +2630,7 @@ function Viewer({
       )}
       {placing && spot && spot.at !== 'deck' && byHandOn && (
         <SetUpDialog
-          record={record}
+          record={bare}
           placed={placing}
           spot={spot}
           you={bottom}
@@ -2616,6 +2649,15 @@ function Viewer({
             setWhichCard(null)
           }}
           onClose={() => setWhichCard(null)}
+        />
+      )}
+      {boardAsked && boardNode !== null && (
+        <GoesQuestion
+          title="Change this board?"
+          yes="Change the board"
+          goes={goesAfter(replayNow, boardNode)}
+          onYes={() => putBoard(boardAsked)}
+          onClose={() => setBoardAsked(null)}
         />
       )}
       {shownStack.map((s, i) => (

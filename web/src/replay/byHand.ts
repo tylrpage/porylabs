@@ -1,4 +1,4 @@
-// The by-hand tools (docs/adding-plays.md, "The tools"): what is picked, and its words.
+// The by-hand tools of a set-up board (docs/adding-plays.md, "The tools"): what is picked, and its words.
 import type { ConditionKind } from '../game/types/ConditionKind'
 import type { Pokemon } from '../game/types/Pokemon'
 import type { Held } from './moving.ts'
@@ -13,7 +13,7 @@ export type ByHandTool =
   | { tool: 'move'; held: Held | null }
   /** For this player's Active Pokémon. */
   | { tool: 'conditions'; player: number }
-  /** Placing the cards of a set-up board (`setUp.ts`), until something is added after it. */
+  /** Placing the cards of the board (`setUp.ts`). */
   | { tool: 'place' }
 
 /** The Special Conditions, in the rulebook's order. */

@@ -155,7 +155,7 @@ contain` (`-x` for rows that only scroll sideways, so a vertical wheel over a wi
   has used.
 - **A tool that sets a state shows that state** (owner, 2026-12-23): the Special Conditions are toggles,
   pressed when the Active Pokémon has them, never buttons that only add.
-- **What only one card can do shows once it's tapped**, beside the general tools (Change card, Cards on
+- **What only one card can do shows once it's tapped**, beside the general tools (Cards on
   it, Look), so the tools stay few enough for a phone's width.
 - **A turned card keeps its size** (owner, 2026-12-23): Asleep and Paralyzed turn the Active sideways at
   full size; its row has room either side.
@@ -182,7 +182,8 @@ contain` (`-x` for rows that only scroll sideways, so a vertical wheel over a wi
   is "Not seen yet": prizes a Live log never names show face down in "Known in your
   prizes", and the deck doesn't split around them: they count in "Known in your deck",
   with one line ("Includes 2 prizes the log doesn't name"), as the solver counts them
-  available (owner, 2026-11-30). Known top and bottom cards come first ("Top", "Bottom"), a
+  available (owner, 2026-11-30). Before that search, the prize list also has "Face down", the prizes themselves, where
+  one can be named. Known top and bottom cards come first ("Top", "Bottom"), a
   known top card shows face up on the pile. Show what the player could know, labelled as
   such; never more.
   The opponent's deck lists "In their deck or hand" and "Seen this game" instead

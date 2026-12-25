@@ -745,8 +745,8 @@ describe('Live log import', () => {
 
     while (!caption().includes('Play Ultra Ball')) fireEvent.keyDown(window, { key: 'ArrowRight' })
     fireEvent.keyDown(window, { key: 'ArrowLeft' })
-    // Before it, your prize list is Not seen yet: no prize face up.
-    expect(prizeList(you()).names).not.toContain('6 × Unknown')
+    // Before it, your prize list is Not seen yet, and the 6 cards themselves, face down.
+    expect(prizeList(you()).names).toContain('6 × Unknown')
 
     fireEvent.keyDown(window, { key: 'ArrowRight' })
     const after = prizeList(you())
@@ -793,8 +793,12 @@ describe('Live log import', () => {
     // Your opening hand had 1 of 4 Lillie's Determination; the Switch is a prize, unseen.
     expect(deck.names).toContain("3 × Lillie's Determination")
     expect(deck.names).toContain('Switch')
-    // The prize list shows the same group.
-    expect(list(/^Prizes: /)).toEqual(deck)
+    // The prize list shows the same group, and the face-down cards, which can be named.
+    expect(list(/^Prizes: /)).toEqual({
+      ...deck,
+      headings: ['Face down'],
+      names: [...deck.names, '6 × Unknown'],
+    })
 
     // From the search on, the deck and the prizes are known, each under one title.
     fireEvent.keyDown(window, { key: 'ArrowRight' })

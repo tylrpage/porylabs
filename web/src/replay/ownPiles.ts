@@ -5,8 +5,7 @@
 // deck mentions it only beside a known top or bottom, where it isn't implied.
 import type { KnownCard } from '../game/types/KnownCard'
 import type { OwnDeck } from '../game/types/OwnDeck'
-import type { State } from '../game/solver.ts'
-import { group, groupPrints, plural, type ListItem, type ListSection } from './context.ts'
+import { listed, plural, type ListItem, type ListSection, type Viewer } from './context.ts'
 
 export const ORDER_NOT_KNOWN = 'Order not known'
 /** A deck none of whose cards are known. */
@@ -19,14 +18,14 @@ export const orderLines = (deck: { top: unknown[]; bottom: unknown[] }) =>
 /** A deck's known bottom cards. A group shuffled onto the bottom (Special Red Card's hand) has
  * no order, so the heading drops "bottom last" for "Order not known". */
 export function bottomSection(
-  state: State,
+  v: Viewer,
   deck: { bottom: number[]; bottomGroups: number[] },
 ): ListSection {
   const ordered = deck.bottomGroups.every((n) => n === 1)
   return {
     label: ordered ? 'Bottom (bottom last)' : 'Bottom',
     lines: ordered ? undefined : [ORDER_NOT_KNOWN],
-    items: group(state, deck.bottom),
+    items: listed(v, deck.bottom),
   }
 }
 
@@ -52,7 +51,11 @@ function notSeenYet(own: OwnDeck, order: string[]): ListSection {
 }
 
 /** The list's title and sections: one group's heading is the only title. */
-export function titled(pile: string, count: number, sections: ListSection[]) {
+export function titled(
+  pile: string,
+  count: number,
+  sections: ListSection[],
+): { title: string; sections: ListSection[] } {
   if (sections.length === 0) return { title: `${pile} (0)`, sections: [{ items: [] }] }
   if (sections.length > 1) return { title: `${pile} (${count})`, sections }
   const [only] = sections
@@ -62,11 +65,11 @@ export function titled(pile: string, count: number, sections: ListSection[]) {
   return { title, sections: [{ ...only, label: undefined }] }
 }
 
-export function ownDeckList(state: State, player: number, own: OwnDeck) {
-  const deck = state.players[player].deck
+export function ownDeckList(v: Viewer, player: number, own: OwnDeck) {
+  const deck = v.state.players[player].deck
   const order = orderLines(deck)
   const sections: ListSection[] = []
-  if (deck.top.length) sections.push({ label: 'Top (top first)', items: group(state, deck.top) })
+  if (deck.top.length) sections.push({ label: 'Top (top first)', items: listed(v, deck.top) })
   if (own.knownInDeck.length)
     sections.push({
       label: 'Known in your deck',
@@ -81,17 +84,23 @@ export function ownDeckList(state: State, player: number, own: OwnDeck) {
       items: items(own.knownInDeck),
     })
   if (own.notSeenYet.length) sections.push(notSeenYet(own, order))
-  if (deck.bottom.length) sections.push(bottomSection(state, deck))
+  if (deck.bottom.length) sections.push(bottomSection(v, deck))
   return titled('Deck', deck.count + deck.top.length + deck.bottom.length, sections)
 }
 
-export function ownPrizeList(own: OwnDeck, prizes: KnownCard[]) {
+export function ownPrizeList(v: Viewer, own: OwnDeck, prizes: KnownCard[]) {
+  const ids = prizes.map((c) => c.id)
+  const all = listed(v, ids, (id) => prizes.find((c) => c.id === id)?.card ?? null)
   // Before your first deck search: the cards that could be prizes. From it: your prizes, the
   // ones the record never names face down among them.
   const sections: ListSection[] = own.notSeenYet.length
     ? [notSeenYet(own, [])]
     : prizes.length
-      ? [{ label: 'Known in your prizes', items: groupPrints(prizes.map((c) => c.card ?? null)) }]
+      ? [{ label: 'Known in your prizes', items: all }]
       : []
-  return titled('Prizes', prizes.length, sections)
+  const list = titled('Prizes', prizes.length, sections)
+  // The face-down cards themselves, only where one can be named: they say nothing else.
+  const faceDown = own.notSeenYet.length ? all.filter((item) => item.pick) : []
+  if (faceDown.length) list.sections.push({ label: 'Face down', items: faceDown })
+  return list
 }

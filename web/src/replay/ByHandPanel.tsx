@@ -1,5 +1,5 @@
-// The panel under the board that adds to the record (docs/adding-plays.md, "The layout"): the
-// by-hand tools. Three rows, one height whatever they show, so the board never changes size.
+// The panel under a set-up board that sets it up (docs/adding-plays.md, "The layout"): the by-hand
+// tools. Three rows, one height whatever they show, so the board never changes size.
 import type { ReactNode } from 'react'
 import type { Pokemon } from '../game/types/Pokemon'
 import type { Loc } from '../game/types/Loc'
@@ -20,6 +20,7 @@ export function ByHandBar({
   tool,
   heldName,
   said,
+  away,
   onCancel,
 }: {
   tool: ByHandTool | null
@@ -27,11 +28,15 @@ export function ByHandBar({
   heldName: string | null
   /** Why the last tap changed nothing, or what it did that the board doesn't show. */
   said: string | null
+  /** The position shown is another one of the board's line. */
+  away: boolean
   onCancel(): void
 }) {
   const next =
     tool === null
-      ? 'Pick a tool'
+      ? away
+        ? 'Pick a tool to go back to the board'
+        : 'Pick a tool'
       : tool.tool === 'damage'
         ? `${amountText(tool.amount)} damage: tap a Pokémon`
         : tool.tool === 'conditions'
@@ -74,14 +79,12 @@ export default function ByHandPanel({
   onMove,
   onCardsOn,
   onLook,
-  onName,
   active,
   onCondition,
   conditionsFor,
   onUndo,
-  onSetUp,
   remove,
-  placing,
+  places,
 }: {
   tool: ByHandTool | null
   onTool(tool: ByHandTool | null): void
@@ -91,8 +94,6 @@ export default function ByHandPanel({
   onCardsOn(): void
   /** Opens the held card's close-up. */
   onLook(): void
-  /** Asks which card the held one is. */
-  onName?(): void
   /** The Active Pokémon the Conditions tool is for. */
   active: Pokemon | null
   /** Puts a Special Condition on it, or takes it off. */
@@ -101,12 +102,10 @@ export default function ByHandPanel({
   conditionsFor: number
   /** Takes back the last change; none when there is none on the line shown. */
   onUndo?: () => void
-  /** Starts a set-up board from the position shown; none where there is none to start. */
-  onSetUp?: () => void
   /** Removes the branch or board shown (`RemoveButton`). */
   remove?: ReactNode
-  /** A set-up board's Place tool: the spots with no place to tap, or why it is off. */
-  placing?: { spots: { label: string; open(): void }[] } | { off(): void }
+  /** The Place tool's spots with no place to tap. */
+  places: { label: string; open(): void }[]
 }) {
   const toggle = (pressed: boolean, label: ReactNode, onClick: () => void, key?: number) => (
     <button key={key} type="button" className="by-hand" aria-pressed={pressed} onClick={onClick}>
@@ -126,20 +125,12 @@ export default function ByHandPanel({
         <button type="button" disabled={!onUndo} onClick={onUndo}>
           Undo
         </button>
-        {onSetUp && (
-          <button type="button" onClick={onSetUp}>
-            Set up from here
-          </button>
-        )}
         {remove}
       </div>
       <fieldset className="by-hand-row" aria-label="Tools">
-        {placing &&
-          toggle(tool?.tool === 'place', 'Place', () =>
-            'off' in placing
-              ? placing.off()
-              : onTool(tool?.tool === 'place' ? null : { tool: 'place' }),
-          )}
+        {toggle(tool?.tool === 'place', 'Place', () =>
+          onTool(tool?.tool === 'place' ? null : { tool: 'place' }),
+        )}
         {toggle(tool?.tool === 'move', 'Move', () =>
           onTool(tool?.tool === 'move' ? null : { tool: 'move', held: null }),
         )}
@@ -174,15 +165,11 @@ export default function ByHandPanel({
             )}
             {held.taken.from === 'pokemon' && action('Cards on it', onCardsOn)}
             {held.print !== null && action('Look', onLook)}
-            {held.print === null && held.alike.length > 0 && onName && action('Name it', onName)}
             {/* A full Bench leaves no room to tap. The Lost Zone isn't offered: nothing in Standard uses it. */}
             {action('Bench', () => onMove({ zone: 'bench' }))}
           </>
         )}
-        {tool?.tool === 'place' &&
-          placing &&
-          'spots' in placing &&
-          placing.spots.map(({ label, open }) => action(label, open))}
+        {tool?.tool === 'place' && places.map(({ label, open }) => action(label, open))}
         {tool?.tool === 'conditions' &&
           active &&
           CONDITION_KINDS.map((kind, i) => {

@@ -160,7 +160,8 @@ at the node, by the viewpoint's player or players, during either player's turn
   Ruler's Roar), **Not seen yet** (every card that could still be a prize; before your
   first search they're in your deck or prizes). Your prize list shows the same Not seen
   yet group, with a line under its heading: "47 cards: 41 in your deck, 6 in your
-  prizes". No per-card odds. When only one group has cards, its heading is the only
+  prizes", and where an unknown card can be named, the prizes themselves under **Face down**, to tap
+  and name. No per-card odds. When only one group has cards, its heading is the only
   title; "Order not known" under the deck's own sections, never in a prize list.
   Built (M5 02): `Knowledge.players[p].ownDeck` for the viewer's side (both under Both
   players). The one group's heading becomes the list's title ("Not seen yet", "Known in
