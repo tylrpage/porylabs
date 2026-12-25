@@ -5,7 +5,7 @@ changing the table by hand, setting up a board for a question, and recording a g
 it. Settled with the owner (grill, 2026-12-22/23); why it isn't Explore again:
 [ADR 0018](adr/0018-adding-plays-to-a-record.md). Milestones M9.1 to M9.3 in `ROADMAP.md`.
 Built so far: damage counters, moving cards and Special Conditions by hand, and naming an unknown card
-("By hand", Built), goals on a branch ("Branches and fixes"), and a board set up from a decklist, with none, or from
+("By hand", Built), goals on a branch and removing a branch or a board ("Branches and fixes"), and a board set up from a decklist, with none, or from
 a position, with its two dropdowns, its first-turn choice and the opponent's turn to start on ("Set-up boards", Built), and the Calculate tab saying why it is off ("When analysis
 is off", Built), and playing an attack or the end of the turn with the engine ("Playing", Built).
 
@@ -155,7 +155,7 @@ board) and a tray with the tapped card's plays and by-hand actions together.
 
 The panel under the board has three rows and one height, so the board never changes size:
 
-1. The **Play / By hand** switch, **Undo** and **End turn**. A set-up board has no switch (everything
+1. The **Play / By hand** switch, **Undo**, **End turn**, and **Remove** on a branch or a set-up board. A set-up board has no switch (everything
    there is by hand) and no End turn.
 2. **Play:** the tapped card's legal plays, or why it has none ("Supporter already played this turn").
    **By hand:** the tools, **Move**, **Damage**, **Conditions** and **Add**.
@@ -198,6 +198,20 @@ has both: Place stays off once something was played, until Undo takes it back.
 - The game is fixed from the log: each action has **Edit**, **Add before** and **Delete**. The later
   actions are replayed on top. Any that no longer fit are kept and flagged, never deleted.
 - **Undo** takes back what you just did.
+- **Remove** takes out a whole branch or set-up board, whatever was added since (below).
+
+**Built: removing a branch or a board** (M9.1 16; owner, #297). **Remove branch** or **Remove board**, beside Undo in both
+panels, while the position shown is on one.
+- **Which one:** the branch nearest to the position, from its first action on, with the branches off it. So on a branch of
+  a branch only that one goes. On a set-up board that is the board and everything added to it, unless the position is on a branch of the board's.
+- **The record's main line has none:** the game, what was added past its end, and the board a record starts with.
+- **It asks first**, and says what goes: the plays (each counted once, whatever its actions), the changes by hand, the names
+  given to unknown cards, the goals and the notes. Undo can't bring them back, and goes on taking back only the newest change left.
+- **Everything else stays as it is:** the same tables, goals, notes and links. Nodes after the branch get new numbers, and the
+  goals, notes and `setUpFrom` follow them. A goal whose node has a new number is asked again when its position is next shown.
+- **A board set up from a position that went** stays, as after Change answers, and no longer says where it came from. The log
+  lists it as a branch at the first action.
+- **After it** the page shows the position the branch left from, or for a board the last position of the main line.
 
 ## Set-up boards
 
@@ -336,6 +350,7 @@ a board nothing was added to yet, which can still change itself). Rust's `game::
   page says so), and before the first deck search, which cards must be in the deck and can't be prized. A board has no place for either.
   In the setup, a Pokémon still face down to you isn't placed.
 - **Undo** takes the whole board back only while nothing on it was rearranged.
+- **Remove board** takes it back at any time ("Branches and fixes").
 - After Change answers a board stays, even when the position it came from is gone.
 
 **Built: a board with no decklist** (M9.1 09). **Set up a board** opens with the decklist box empty too.

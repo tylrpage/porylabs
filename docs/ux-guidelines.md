@@ -224,14 +224,14 @@ Settled with the owner on 2026-11-30; the design is `docs/replay-viewer.md`, "An
 Replays and notes".
 
 - **Nothing closes work away** (owner, 2026-12-17): every Replay is saved, so opening or
-  making another never asks first; only Delete loses work, and it asks, inside the page.
+  making another never asks first; only Delete, and Remove for a branch or a set-up board, lose work, and they ask, inside the page.
 - **A Replay address that opens no Replay is the home page exactly** (owner, 2026-12-20):
   an unknown `/replay/<id>` and a share link that can't be loaded show Your Replays with the
   site header and the home page's width (no menu bar, not full width), the error line over
   it. One view for both (`NotOpened` in `pages/Replay.tsx`, the layout's plain page).
 - **The Delete that confirms a delete is pink** (owner, 2026-12-19): `button.danger`, filled in
   the tertiary pink, wherever the site asks before deleting (a Replay, from the list or the
-  File menu; a goal with a note). Cancel stays a plain button.
+  File menu; a goal with a note), and on the Remove of a branch or a set-up board. Cancel stays a plain button.
 - **A Replay's actions live in its menu bar** (owner, 2026-12-17), Google Docs style: logo,
   name, File, View, Report, with the site nav under a ☰. Buttons over the board are for the
   board; the bar gives the board its height back. Its menus work by keyboard like any

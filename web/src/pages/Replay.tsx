@@ -133,6 +133,8 @@ import {
   type SavedReplay,
 } from '../replay/replays.ts'
 import YourReplays from '../replay/YourReplays.tsx'
+import RemoveButton from '../replay/RemoveButton.tsx'
+import { branchOf, withoutBranch } from '../replay/removing.ts'
 import { anchorItems, moveAdded, moveToRebuilt, namesIn } from '../replay/reanchor.ts'
 import {
   isAvailable,
@@ -1670,7 +1672,7 @@ function Viewer({
     try {
       const before = { ...record, nodes: record.nodes.slice(0, newest) }
       const again = solver.setUpFrom(before, from, bottom).nodes[newest]
-      return JSON.stringify(again) === JSON.stringify(record.nodes[newest])
+      return placingText(again) === placingText(record.nodes[newest])
     } catch {
       return false
     }
@@ -1705,6 +1707,36 @@ function Viewer({
     setTip(parent ?? undefined)
     setPos(parent === null ? 0 : lineThrough(edited, parent).indexOf(parent) + 1)
   }
+
+  // The branch or set-up board the position is on, which can be removed whole.
+  const branch = useMemo(() => branchOf(record, mNode), [record, mNode])
+  const removeBranch = () => {
+    if (!onEdit || branch === null) return
+    const was = { record, notes: replayNotes?.notes ?? [], goals: goalBook.goals }
+    const edited = withoutBranch(was, branch)
+    const now = new Map(edited.goals.map((g) => [g.id, g.node]))
+    for (const g of was.goals) {
+      if (!now.has(g.id)) dropGoal(g.id)
+      // Its node has another number now, and a result's lines hold the record as it was: asked again there.
+      else if (now.get(g.id) !== g.node) goals.forget(g.id)
+    }
+    setTool(null)
+    setSpot(null)
+    onEdit(edited)
+    const to = isSetUpBoard(record, branch)
+      ? (lineThrough(edited.record).at(-1) ?? null)
+      : parentOf(record, branch)
+    setTip(to ?? undefined)
+    setPos(to === null ? 0 : lineThrough(edited.record, to).indexOf(to) + 1)
+  }
+  const removeButton = onEdit && branch !== null && (
+    <RemoveButton
+      key={branch}
+      replay={{ record, notes: replayNotes?.notes ?? [], goals: goalBook.goals }}
+      branch={branch}
+      onRemove={removeBranch}
+    />
+  )
 
   const goToNode = (node: number) => {
     setLineShown(null)
@@ -2331,6 +2363,7 @@ function Viewer({
                 })
               }}
               onUndo={canUndo ? undo : undefined}
+              remove={removeButton}
               onSetUp={
                 mNode === null || placing
                   ? undefined
@@ -2361,6 +2394,7 @@ function Viewer({
               conditionsFor={state?.players[1 - bottom].active ? 1 - bottom : bottom}
               onUndo={canUndo ? undo : undefined}
               onSetUp={mNode === null || placing ? undefined : setUpFromHere}
+              remove={removeButton}
               placing={
                 !board
                   ? undefined
@@ -2739,6 +2773,18 @@ function Caption({ step, start }: { step: LogStep | null; start: string }) {
         </ul>
       )}
     </>
+  )
+}
+
+/** What a set-up board's node holds, with its cards numbered from its first: the record gives them their
+ *  numbers by the cards it has then, which change when a branch is removed. */
+function placingText(node: GameRecord['nodes'][number]): string {
+  const ids = node.action.changes.flatMap((c) =>
+    c.type === 'fromDeck' ? c.cards.map((card) => card.id) : [],
+  )
+  const first = Math.min(...ids)
+  return JSON.stringify(node, (key, value: unknown) =>
+    typeof value === 'number' && ['id', 'on', 'pokemon'].includes(key) ? value - first : value,
   )
 }
 

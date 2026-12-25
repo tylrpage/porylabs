@@ -106,6 +106,7 @@ export default function PlayPanel({
   onLook,
   onUndo,
   onSetUp,
+  remove,
 }: {
   playing: Playing
   db: CardDb
@@ -116,6 +117,8 @@ export default function PlayPanel({
   onUndo?: () => void
   /** Starts a set-up board from the position shown; none where there is none to start. */
   onSetUp?: () => void
+  /** Removes the branch or board shown (`RemoveButton`). */
+  remove?: ReactNode
 }) {
   const { played, going, begun } = p
   const waits = blocked ? undefined : played?.waits
@@ -227,6 +230,7 @@ export default function PlayPanel({
         >
           {ON_WORDS[stage]}
         </button>
+        {!begun && remove}
       </div>
       <fieldset className="by-hand-row" aria-label={waits?.for === 'turn' ? 'Attacks' : 'Answers'}>
         {options}

@@ -80,6 +80,7 @@ export default function ByHandPanel({
   conditionsFor,
   onUndo,
   onSetUp,
+  remove,
   placing,
 }: {
   tool: ByHandTool | null
@@ -102,6 +103,8 @@ export default function ByHandPanel({
   onUndo?: () => void
   /** Starts a set-up board from the position shown; none where there is none to start. */
   onSetUp?: () => void
+  /** Removes the branch or board shown (`RemoveButton`). */
+  remove?: ReactNode
   /** A set-up board's Place tool: the spots with no place to tap, or why it is off. */
   placing?: { spots: { label: string; open(): void }[] } | { off(): void }
 }) {
@@ -128,6 +131,7 @@ export default function ByHandPanel({
             Set up from here
           </button>
         )}
+        {remove}
       </div>
       <fieldset className="by-hand-row" aria-label="Tools">
         {placing &&
