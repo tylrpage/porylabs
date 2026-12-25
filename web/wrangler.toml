@@ -19,3 +19,11 @@ binding = "SHARES"
 database_name = "porylabs-shares"
 database_id = "0e52acc8-e59b-46c6-98e0-05916fcfb0ac"
 migrations_dir = "migrations-shares"
+
+# The drills database (docs/decklist-drilling.md, "The server"), bound to production and preview
+# alike, with its own migrations in migrations-drills/.
+[[d1_databases]]
+binding = "DRILLS"
+database_name = "porylabs-drills"
+database_id = "95e94944-7ad5-4937-8270-ac702edf4e25"
+migrations_dir = "migrations-drills"
